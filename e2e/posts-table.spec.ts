@@ -221,3 +221,69 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.getByText('Deleted 2.').waitFor();
     await expect(page.getByText('No posts match'), 'bulk delete removes the selected drafts').toBeVisible();
 });
+
+test("the posts table keeps the viewer's column layout", async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/posts');
+    await rows(page).first().waitFor();
+    const headers = () => table(page).locator('thead th[data-column]');
+    const manager = page.getByRole('dialog');
+
+    // Hide the slug, pin the title, move the category ahead of the author, widen the stage and give the rows room.
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await manager.getByRole('checkbox', { name: 'Slug' }).click();
+    await manager.getByRole('button', { name: 'Pin Title' }).click();
+    await manager.getByRole('button', { name: 'Move Category up' }).click();
+    const width = manager.getByRole('spinbutton', { name: 'Width of Stage' });
+    await width.fill('240');
+    await width.press('Enter');
+    await manager.getByRole('button', { name: 'Comfortable' }).click();
+    await page.keyboard.press('Escape');
+
+    const layout = async () => ({
+        order: await headers().evaluateAll((cells) => cells.map((cell) => cell.dataset.column)),
+        labels: (await headers().allInnerTexts()).map((text) => text.trim()),
+        titlePosition: await headers()
+            .first()
+            .evaluate((cell) => getComputedStyle(cell).position),
+        stageWidth: await table(page)
+            .locator('thead th[data-column="stage"]')
+            .evaluate((cell) => Math.round(cell.getBoundingClientRect().width)),
+        density: await page.locator('[data-density]').filter({ has: table(page) }).getAttribute('data-density'),
+    });
+    const chosen = await layout();
+    expect(chosen.order.slice(0, 2), 'the pinned title comes first').toEqual(['title', 'id']);
+    expect(chosen.order, 'the slug is hidden').not.toContain('slug');
+    expect(chosen.labels.indexOf('Category'), 'the category moved ahead of the author').toBe(
+        chosen.labels.indexOf('Author') - 1,
+    );
+    expect(chosen.titlePosition, 'the pinned title sticks as the rest scroll').toBe('sticky');
+    expect(chosen.stageWidth, 'the stage has its width').toBe(240);
+    expect(chosen.density, 'the rows have more room').toBe('comfortable');
+
+    await page.reload();
+    await rows(page).first().waitFor();
+    expect(await layout(), 'the layout survives a reload').toEqual(chosen);
+
+    // A column that the resource no longer has, as after a deploy that removes one, drops out of the layout.
+    await page.evaluate(() => {
+        const key = Object.keys(localStorage).find((name) => name.startsWith('halogen:layout:'))!;
+        const stored = JSON.parse(localStorage.getItem(key)!);
+        stored.columnOrder.unshift('removed');
+        stored.pinned.unshift('removed');
+        stored.columnSizing.removed = 300;
+        stored.columnVisibility.removed = false;
+        localStorage.setItem(key, JSON.stringify(stored));
+    });
+    await page.reload();
+    await rows(page).first().waitFor();
+    expect(await layout(), 'a removed column leaves the rest of the layout as it was').toEqual(chosen);
+
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await manager.getByRole('button', { name: 'Reset layout' }).click();
+    await page.keyboard.press('Escape');
+    await expect(headers().first(), 'Reset returns to the columns as the resource declares them').toHaveAttribute(
+        'data-column',
+        'id',
+    );
+});

@@ -165,7 +165,8 @@ CI runs every scenario against PostgreSQL on each change, in the `e2e` job of `.
 
 | Scenario | Covers |
 |---|---|
-| `posts-table.spec.ts` | The login page's first load under its budget of 150 KB of gzipped JavaScript, the asset module included; then the posts table: pagination, search, sort, filters, selection, a viewer's row and a bulk delete of the writer's own drafts. |
+| `posts-table.spec.ts` | The login page's first load under its budget of 150 KB of gzipped JavaScript, the asset module included; then the posts table: pagination, search, sort, filters, selection, a viewer's row and a bulk delete of the writer's own drafts; and the column layout an editor arranges, kept across a reload and past a removed column. |
+| `first-paint.spec.ts` | A cold load of the posts list that paints the panel's frame before the script arrives, and New post's empty form painted before the create page's response. |
 | `reactivity.spec.ts`, `dependent-options.spec.ts`, `responsive-grid.spec.ts` | The post form's conditions, the meetup's capacity that its venue fills from the server, the post's subcategory that follows its category, and the post form's grid on both sides of `md`. |
 | `meetup-seats.spec.ts` | The meetup's seats callout, a condition that compares two fields in the browser, with no request. |
 | `field-behaviour.spec.ts` | A category's slug that follows its name, and a syndicated post's disabled canonical URL. |
@@ -177,7 +178,7 @@ CI runs every scenario against PostgreSQL on each change, in the `e2e` job of `.
 | `passwords.spec.ts`, `conflict-merge.spec.ts` | The Staff form's password, and two sessions saving one staff member. |
 | `tabs-and-wizard.spec.ts` | The Staff form's vertical tabs, and the Issue wizard over Precognition. |
 | `list-states.spec.ts` | The comments queue: tabs and badges, the remembered list query, spam approved, the post filter and the poll. |
-| `table-defaults.spec.ts` | Create another, default sorts and prefetch on Comments, Issues and Posts. |
+| `table-defaults.spec.ts` | Create another, default sorts, and the posts' rows prefetched on mousedown on Comments, Issues and Posts. |
 | `locale.spec.ts` | A Vietnamese browser, and the editor's own language. |
 | `time-zones.spec.ts` | A New York browser that reads the meetups and picks a post's publication time in Hanoi time, and the board member who reads the same times in Berlin time. |
 | `panel-shell.spec.ts` | The theme of the first paint, leaving a dirty form, and an expired CSRF token. |
@@ -222,6 +223,7 @@ Each row names one place in the domain, says why the feature belongs there, and 
 | `icons`, `IconAlias::DashboardNavigationItem`, `Icon::custom` drawn by the asset module's `registerHalogenIcon` | The dashboard's navigation item, `Icon::custom("forge-anvil")`; `tests/panel/theme.rs` | The sidebar leads home under the anvil of the magazine's logo. | [Panel](../../crates/halogen/docs/panel.md#icons) |
 | `touch_icon`, `manifest`, `theme_color` | The panel, `/apple-touch-icon.png` | Staff add the panel to their phones' home screens, where it opens as an app in the page's colors. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
 | The system theme on the first paint without a client hint | A login in Safari or Firefox with a dark system theme | The color scheme that the bundle found keeps the next page from flashing light. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
+| The layout's frame painted from the server's props before the script runs | A cold load of the posts list; the login page's card | Staff on a slow connection see the sidebar and the page's frame at once. | [Panel](../../crates/halogen/docs/panel.md#layout) |
 | `database_transactions()` | The panel | Each write commits with its audit entry. Subscribers opt out. | [Panel](../../crates/halogen/docs/panel.md#requests-and-writes) |
 | `navigation_groups`, typed groups (`Desk`, `src/admin/navigation.rs`), `NavigationGroup::icon`, `collapsible`, `collapsed` | Newsroom, Events, Audience and Administration, which starts folded | The magazine's four desks. Each role works at one or two and folds the others away, and most staff work at the first ones. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
 | `navigation_item`, `NavigationItem::url`, `open_url_in_new_tab`, `icon`, `group`, `visible` | "Analytics" in Administration, `visible(AdminPolicy::view_analytics)` | Editors and admins read the traffic in an external tool, beside the panel. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
@@ -459,6 +461,9 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `split_search_terms(false)` | Comments | Moderators paste an exact spam phrase. | [Columns](../../crates/halogen/docs/columns.md#search) |
 | `max_selectable_records(500)` | Comments | Bulk moderation has a cap. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `without_record_url` | Comments | Moderation happens in the row's actions. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
+| The viewer's layout: columns shown, hidden, pinned, moved and sized, and the rows' density, kept per panel and resource | Posts | The posts list is the widest: editors keep the title in view as they scroll across it and drop the columns they don't read. | [Columns](../../crates/halogen/docs/columns.md#the-viewers-layout) |
+| Rows prefetched on mousedown, and the chosen row marked while its page loads | Posts and every linked list | An editor opening a post from a long page fetches only the one they press. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
+| The New button's instant visit, with the empty form painted before the response | Posts: New post | A writer starts typing the headline at once. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `Table::searchable([Post::id, Post::slug])` | Posts | An editor finds a post by its ID or its URL. | [Columns](../../crates/halogen/docs/columns.md#search) |
 | The table's result summary, announced once after each search | The Posts search | An editor with a screen reader hears how many posts a search found. | [Columns](../../crates/halogen/docs/columns.md#search) |
 | A search that ignores case and accents (D41), with Postgres's `unaccent` from `0001_01_01_000018_create_unaccent_extension` | Posts by title and author; Subscribers by name | Vietnamese titles and names, typed with or without accents: "pho" finds "Phở", and "huong tran" finds Trần Hương. SQLite folds ASCII case only until U23. | [Columns](../../crates/halogen/docs/columns.md#search) |
