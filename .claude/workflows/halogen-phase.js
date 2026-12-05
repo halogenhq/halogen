@@ -139,6 +139,7 @@ ${RULES}
    - keep only a large or risky task alone;
    - use at most 4 lanes per wave; 1 or 2 is right for a small wave.
    A wave lasts as long as its heaviest lane, so balance them: estimate each lane's hours from its tasks (code, tests, docs pages to rewrite) and move or split tasks until no lane is more than about 1.5 times the lightest lane of its wave, unless one large task alone sets the floor.
+   Don't let one heavy task run alone while it could run in parallel: when a task is far heavier than the rest of its wave, or a wave would hold a single lane of more than about a day, split that task across lanes by the files it owns. Until those lanes merge, type checks and tests may fail in files another lane owns; each lane fixes only its own files and lists the rest in its notes.
    Lanes in a wave must not own the same files. Copy each task's text verbatim into the lane's instructions.
 6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in it run CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
 Return the plan, with every phase's acceptance criteria in "acceptance". Implement nothing.`,
