@@ -54,7 +54,7 @@
 - **Unique per tenant by default.** Filament's `unique` ignores tenancy unless the field uses `scopedUnique()` (`03-tenancy.md:889-904`); in a column-owned resource Halogen scopes it always, because a cross-tenant `unique` tells one tenant what another stores. A value unique across tenants uses the host's own `rule(Rule::unique(..))`.
 - **No persistent middleware flag.** Filament's `tenantMiddleware(.., isPersistent: true)` exists for Livewire's AJAX requests; every Inertia request runs the panel's whole stack.
 - **Billing is hooks only (D44):** T16.8 ships the provider trait and the subscription middleware; a billing integration such as Filament's Spark package is the host's. Tenant domains and pivot ownership are T16.7.
-- **Shared wiring.** T16.1 changes the signature of every handler and middleware, so P16 runs alone in wave R, after P12 and P15 (wave P) and P51 (wave Q), and T16.1 lands before T16.2–T16.6. `panel.rs` and `routes.rs` go to one lane per wave.
+- **Shared wiring.** T16.1 changes the signature of every handler and middleware, so P16 runs alone in wave R, after P12 and P15 (wave P) and P51, P60, P61 and P62 (wave Q), and T16.1 lands before T16.2–T16.6. `panel.rs` and `routes.rs` go to one lane per wave.
 
 **Acceptance of the v1 audit additions**
 - A request to `anvil.example` sees only The Anvil's posts, and a pivot-owned record outside the tenant is a 404 (feature test).

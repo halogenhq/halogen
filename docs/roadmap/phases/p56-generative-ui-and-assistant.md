@@ -119,4 +119,4 @@
 - **Why queries, not data:** the model can't invent figures or show what the viewer may not read, and a saved screen stays current.
 - **Why the AI SDK's stream (D51):** a documented protocol with a maintained React client, typed tool parts and an approval part, which Laravel's own AI SDK emits; Inertia has no streaming chat primitive (D33).
 - **Why the host's provider:** the host decides where its data goes and pays for it; Halogen neither sees the data nor holds keys.
-- **Shared wiring.** The chat's tasks run in wave U beside P59: the chat's lane owns `panel.rs`, `routes.rs`, `install.rs`, `prune.rs`, `en.json` and the demo's `admin/mod.rs` there, and P59's lane lands its changes to them after it. The generative UI's tasks take `navigation.rs`, `resource.rs` (the macro) and `vite.config.ts` in their own wave after v1.
+- **Shared wiring.** The chat's tasks run in wave U beside P59, which shares `panel.rs`, `routes.rs`, `en.json` and the demo's `admin/mod.rs` and `README.md` with them; the README's scheduling notes give each to one lane. The generative UI's tasks run after v1 and take `navigation.rs`, `resource.rs` (the macro) and `vite.config.ts` then.
