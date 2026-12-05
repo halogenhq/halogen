@@ -70,7 +70,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
 
     await page.getByLabel('Title', { exact: true }).fill(`Fresh from the cache ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByText('Created.').waitFor();
+    await page.getByText('Post created').waitFor();
     // A create lands on the new post's edit page.
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
 

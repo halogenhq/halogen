@@ -370,7 +370,7 @@ async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> l
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     for title in ["Forged on create", "Forged on update"] {
         let post = Post::first_where(Post::title.eq(title)).await?.expect("written");
         assert!(

@@ -5,7 +5,7 @@ use halogen::form::{CheckboxList, Form, Hidden, Radio, Select, TextInput};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::widgets::Widgets;
-use halogen::{Color, HasOptions, Icon};
+use halogen::{Color, HasOptions, Icon, ResourcePage};
 use laravel::mail::{self, Message};
 use serde_json::Value;
 
@@ -79,6 +79,11 @@ impl SubscriberResource {
                 subscriber.first_name
             ));
         mail::to(&subscriber.email).queue(message).await
+    }
+
+    /// The team adds readers one after another from support requests, so a create returns to the list.
+    fn create_page_redirect(_subscriber: &Subscriber) -> ResourcePage<'_, i64> {
+        ResourcePage::Index
     }
 
     fn infolist(infolist: Infolist<Subscriber>) -> Infolist<Subscriber> {

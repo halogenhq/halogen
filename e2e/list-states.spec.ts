@@ -65,7 +65,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.getByRole('menuitem', { name: 'Edit' }).click();
     await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await page.getByText('Saved.').waitFor();
+    await page.getByText('Comment saved').waitFor();
     await sidebarLink(page, 'Comments').click();
     await page.waitForURL((url) => url.search.includes('page=2'));
     const returned = new URL(page.url()).searchParams;

@@ -71,7 +71,7 @@ test('the subcategory offers the children of the category', async ({ page, run }
     const body = JSON.parse((await request).postData() ?? '{}');
     expect(body.category_id, 'the form submits the category').toBe(loads[2]);
     expect(typeof body.subcategory_id, 'and its subcategory').toBe('string');
-    await page.getByText('Created.').waitFor();
+    await page.getByText('Post created').waitFor();
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
 
     await expect(page.locator('#subcategory_id'), 'the edit page shows the subcategory by its label').toContainText(
