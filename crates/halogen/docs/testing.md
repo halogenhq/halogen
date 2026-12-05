@@ -14,6 +14,7 @@
 - [Stale saves](#stale-saves)
 - [Actions](#actions)
 - [Live fields](#live-fields)
+- [Form actions](#form-actions)
 - [Relation managers](#relation-managers)
 - [Schema pages](#schema-pages)
 - [Smoke tests](#smoke-tests)
@@ -31,7 +32,7 @@ A Halogen page is an ordinary Inertia response, so a panel is tested with the fe
 It gives you:
 
 - request helpers named after a resource's handlers, such as `app.halogen().edit::<PostResource>(post.id)`, so that a test never spells out the panel's URLs, with the table's search, sort and filters named by the model's columns;
-- `FormData`, the input of a create, an update or a live field's change, typed by the model's columns;
+- `FormData`, the input of a create, an update, a live field's change or a form action's run, typed by the model's columns;
 - `assert_halogen()`, which reads a Halogen page and asserts on what it shows, under Filament's assertion names in snake case, such as `assert_can_see_table_records` and `assert_notified`;
 - `assert_panel_boots` and `assert_plugin_conforms`, which run the panel's boot checks in a test;
 - `assert_resource_smoke`, which walks a resource through its list, its pages and its writes, and checks that the panel refuses what the policy denies;
@@ -87,7 +88,7 @@ When the application boots, the panel checks its resources, pages and plugins, a
 - an empty label or title;
 - a relationship field, filter or relation manager whose related model has no resource in the panel;
 - what a resource's builder found wrong, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, or a cursor-paginated table sorted by a nullable column;
-- a live field outside a resource's create and edit forms, such as in an action's modal;
+- a live field outside a resource's create and edit forms, or a form action outside those and a submitting schema page's form, such as in an action's modal;
 - a plugin built for another schema version, two plugins with one ID, or a component that a plugin renders and none of its asset modules lists;
 - a panel locale without messages, messages for a key that Halogen doesn't have, a time zone outside the IANA database, and an application catalog that lacks a locale of the panel or a message of one of its keys;
 - with the application's configuration: a files disk that the configuration doesn't have or that is public, and an asset module or a host theme whose file isn't in the public directory.
@@ -840,6 +841,81 @@ async fn choosing_a_venue_fills_the_capacity(app: Application) -> laravel::Resul
 }
 ```
 
+## Form actions
+
+`call_form_action::<R, A>(input)` runs the [form action](actions.md#form-actions) `A` of the resource's form as its trigger does, on the form's state `input`, a `FormData` of the model. The state is the create page's, or with `record(key)`, the edit page's of that record. The run is authorized as the page's save is, then as the page shows the action, and writes nothing of the form. `call_page_form_action::<P, A>(input)` runs an action of a schema page's form, whose state is a `FormData` of the page's data. An action of another model's form fails to compile.
+
+Awaited, it answers a `FormStateResponse`, as a live field's change does: `assert_set(column, value)` asserts the value that the action set on a field, `assert_not_set(column)` that it left a field as the user had it, and `patch()` returns everything that it changed. The response dereferences to the framework's `TestResponse`, so `assert_json_path` reads the action's toast under `notification` and its redirect under `redirect`, and a refused run asserts as any request does:
+
+- `404` for an action that the page doesn't show the user, such as one on a field that `visible_to` hides from them, and for a record outside the resource's query scope;
+- `403` for a user whom the policy doesn't let save the form, or whom the action's `authorize`, `visible` or `disabled` refuses;
+- the status and errors of a client error from `handle`, such as `422`;
+- `429` above the action's `rate_limit`.
+
+An action that calls a service through `laravel::http::client` runs against the framework's `client::fake()`, which answers in place of the service and records what the action sent:
+
+```rust,no_run,test_harness
+use app::admin::actions::{LocateOnMap, RegenerateApiToken};
+use app::admin::resources::{StaffResource, VenueResource};
+use app::models::{User, Venue};
+use halogen::testing::prelude::*;
+use laravel::db::Json;
+use laravel::http::client;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+#[laravel::test]
+async fn an_admin_regenerates_a_writers_token(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let writer = create!(User::factory().author() { api_token: "tok_old" }).await?;
+
+    let response = app
+        .halogen()
+        .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new().set(User::api_token, "tok_old"))
+        .record(writer.id)
+        .acting_as(&admin)
+        .await;
+    response.assert_ok();
+    assert_eq!(response.patch().state["api_token"].as_str().map(str::len), Some(40));
+    assert_eq!(
+        User::find_or_fail(writer.id).await?.api_token.as_deref(),
+        Some("tok_old"),
+        "the save writes the new token"
+    );
+
+    let editor = User::factory().editor().create().await?;
+    app.halogen()
+        .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())
+        .record(writer.id)
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn locate_on_map_pins_the_address(app: Application) -> laravel::Result<()> {
+    let organiser = User::factory().moderator().create().await?;
+    let http = client::fake().with(
+        "nominatim.openstreetmap.org/*",
+        json!([{ "lat": "21.0245", "lon": "105.8532" }]),
+    );
+
+    app.halogen()
+        .call_form_action::<VenueResource, LocateOnMap>(
+            FormData::new()
+                .set(Venue::address, "12 Hang Bai")
+                .set(Venue::city, "Hanoi"),
+        )
+        .acting_as(&organiser)
+        .await
+        .assert_set(Venue::location, Some(Json(json!({ "lat": 21.0245, "lng": 105.8532 }))));
+    http.assert_sent(|request| request.url().contains("city=Hanoi"));
+    Ok(())
+}
+```
+
 ## Relation managers
 
 `relation_manager::<StaffResource, PostsRelationManager>(key)` returns a `TestRelationManager`, which sends requests to a [relation manager](resources.md#relation-managers) on the edit page of the record whose route key is `key`. A manager of a relation of another model than the resource's fails to compile.
@@ -892,13 +968,14 @@ async fn an_editor_manages_a_writers_posts(app: Application) -> laravel::Result<
 
 ## Schema pages
 
-`page::<SettingsPage>()` visits a [schema page](panel.md#schema-pages). `submit::<SettingsPage>(input)` saves its form with a `FormData` of the page's data, and `call_page_action::<SettingsPage, SendTestEmail>(input)` runs an action of its header, which `assert_page_action_visible` and `assert_page_action_hidden` find on the page:
+`page::<SettingsPage>()` visits a [schema page](panel.md#schema-pages). `submit::<SettingsPage>(input)` saves its form with a `FormData` of the page's data. `call_page_action::<SettingsPage, PurgeCache>(input)` runs an action of its header, which `assert_page_action_visible` and `assert_page_action_hidden` find on the page, and `call_page_form_action::<SettingsPage, SendTestEmail>(input)` runs an action of its form (see [Form actions](#form-actions)):
 
 ```rust,no_run,test_harness
-use app::admin::pages::{InviteStaff, SendTestEmail, SendTestEmailInput, Settings, SettingsPage};
+use app::admin::pages::{InviteStaff, PurgeCache, SendTestEmail, Settings, SettingsPage};
 use app::models::User;
 use halogen::Status;
 use halogen::testing::prelude::*;
+use laravel::mail::{self, Message};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -912,7 +989,7 @@ async fn editors_keep_the_settings(app: Application) -> laravel::Result<()> {
         .await
         .assert_halogen()
         .assert_form_field_exists("site_name")
-        .assert_page_action_visible::<SendTestEmail>()
+        .assert_page_action_visible::<PurgeCache>()
         .assert_page_action_hidden::<InviteStaff>();
 
     app.halogen()
@@ -929,11 +1006,25 @@ async fn editors_keep_the_settings(app: Application) -> laravel::Result<()> {
         .assert_notified(Status::Success, "Saved.");
 
     app.halogen()
-        .call_page_action::<SettingsPage, SendTestEmail>(SendTestEmailInput { to: "ann@theforge.example".into() })
+        .call_page_action::<SettingsPage, PurgeCache>(())
         .acting_as(&editor)
         .from(&settings)
+        .follow_redirects()
         .await
-        .assert_redirect();
+        .assert_halogen()
+        .assert_notified(Status::Success, "The website's cache was purged.");
+
+    let mail = mail::fake();
+    app.halogen()
+        .call_page_form_action::<SettingsPage, SendTestEmail>(
+            FormData::new()
+                .set(Settings::site_name, "The Forge")
+                .set(Settings::contact_email, "desk@theforge.example"),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_json_path("notification.status", "success");
+    mail.assert_sent_where::<Message>(|sent| sent.has_to(&editor.email));
     Ok(())
 }
 ```
@@ -1197,12 +1288,14 @@ async fn rows_come_in_and_go_out(app: Application) -> laravel::Result<()> {
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
 | `form_state::<PostResource>(input)` | A `TestFormState` of `POST /admin/posts/form-state`, whose `set`, `record` and `acting_as` build the change, and which answers a `FormStateResponse` |
+| `call_form_action::<StaffResource, RegenerateApiToken>(input)` | A `TestFormAction` of `POST /admin/staff/form-actions/regenerate-api-token`, whose `record` and `acting_as` build the run, and which answers a `FormStateResponse` |
 | `export::<PostResource>()` | `POST /admin/posts/exports`, with the query string in the body |
 | `import::<PostResource>(csv, mapping)` | `POST /admin/posts/import`, a multipart form of `file` and `mapping[column]`, with `mapping` an `ImportMapping<Post>` |
 | `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/staff/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options`, with `page_url()` and `prop()` |
 | `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) |
 | `submit::<SettingsPage>(input)` | `PATCH /admin/settings` with `input`, a `FormData` of the page's data, as JSON |
-| `call_page_action::<SettingsPage, SendTestEmail>(input)` | `POST /admin/settings/actions/send-test-email` with `input` as JSON |
+| `call_page_action::<SettingsPage, PurgeCache>(input)` | `POST /admin/settings/actions/purge-cache` with `input` as JSON |
+| `call_page_form_action::<SettingsPage, SendTestEmail>(input)` | A `TestFormAction` of `POST /admin/settings/form-actions/send-test-email`, with `input`, a `FormData` of the page's data |
 
 `search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of each request, and `path` sets the panel's path (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages. Two helpers run without a request:
 
@@ -1232,4 +1325,4 @@ The prelude brings the traits that give the framework's types their Halogen meth
 | `DatabaseNotificationAssertions` | the notification fake | `assert_database_notification_sent::<T>(&user, matches)` and `assert_database_notification_not_sent::<T>(&user)` |
 | `BatchAssertions` | the queue fake | `assert_export_queued::<R, _>(jobs)` and `assert_import_queued::<R, _>(jobs)` |
 
-With them come `TestPanel`, `TestRelationManager`, `TestFormState`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ImportMapping`, `ImportOutcome`, `SortDirection` and the functions above. Outside the prelude, `halogen::testing` has `IntoInput`, the values that `FormData::set` takes for a field, `WidgetData`, which types `widget_data` by a widget's content, and `TableOf` and `Of`, which type a `TestPanel` by the model whose table its query string names.
+With them come `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ImportMapping`, `ImportOutcome`, `SortDirection` and the functions above. Outside the prelude, `halogen::testing` has `IntoInput`, the values that `FormData::set` takes for a field, `WidgetData`, which types `widget_data` by a widget's content, and `TableOf` and `Of`, which type a `TestPanel` by the model whose table its query string names.

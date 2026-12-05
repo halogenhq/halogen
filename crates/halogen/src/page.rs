@@ -8,11 +8,11 @@ use laravel::auth::Access;
 use laravel::routing::Router;
 use serde_json::{Map, Value};
 
-use crate::action::{ActionResult, Input, PageActions};
+use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::form::state::live_fields_problem;
 use crate::form::{Form, FormInput, Operation};
 use crate::http::PanelUser;
-use crate::http::handlers::{page_action_runs, pages};
+use crate::http::handlers::{form_action_runs, page_action_runs, pages};
 use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
 use crate::navigation::Badge;
 use crate::options::HasLabel;
@@ -198,6 +198,16 @@ impl<P: Page> Registered<P> {
             problems.push(format!("{name}'s form: {error}"));
         }
         problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
+        problems.extend(form_action::problems::<P::User>(
+            &format!("{name}'s form"),
+            &self.form.actions().collect::<Vec<_>>(),
+        ));
+        if !P::HAS_SUBMIT {
+            problems.extend(form_action::form_actions_problem(
+                &self.form,
+                &format!("{name}'s read-only form"),
+            ));
+        }
         for field in self.form.fields() {
             let need = if field.is_unique() {
                 "a `unique` rule needs a table"
@@ -331,6 +341,12 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         route
             .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P>)
             .middleware(HandlePrecognitiveRequests);
+        if P::HAS_SUBMIT {
+            route.post(
+                &format!("{path}/form-actions/{{action}}"),
+                form_action_runs::pages::store::<P>,
+            );
+        }
     }
 }
 

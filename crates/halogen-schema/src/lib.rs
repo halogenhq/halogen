@@ -54,7 +54,7 @@ pub use color::Color;
 pub use components::*;
 pub use expr::{Expr, Operand};
 pub use flash::{Conflict, Flash};
-pub use form_state::{FieldPatch, FormStatePatch};
+pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use icon::{Icon, IconAlias};
 pub use navigation::{
     MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,

@@ -365,6 +365,7 @@ impl<M, V, S> TextInput<M, V, S> {
 
 field!(TextInput<V, S>);
 derived!(TextInput<V, S>);
+super::affix_actions!(TextInput<V, S>);
 text_rules!(TextInput<V, S> where V: Text);
 
 /// A value that [`TextInput::default`] takes for a column of type `V`: text for a text column, and

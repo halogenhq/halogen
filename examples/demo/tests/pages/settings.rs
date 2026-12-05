@@ -1,10 +1,10 @@
 //! The Settings page (T34.1): the publication's settings, a singular resource that
 //! `#[halogen::page]` reads in `mount` and writes in `submit` under its policy, with the actions in
-//! its header, one without input, one with an input and one with a repeater that only admins run.
+//! its header, one without input and one with a repeater that only admins run, and the test email
+//! beside the contact address, a form action that sends from the address as the form holds it.
 
 use app::admin::pages::{
-    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, SendTestEmailInput,
-    Settings, SettingsPage,
+    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, Settings, SettingsPage,
 };
 use app::models::{Role, Setting, User};
 use halogen::Status;
@@ -61,9 +61,14 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .assert_page_action_visible::<PurgeCache>()
         .assert_action_has_label::<PurgeCache>("Purge the website's cache")
         .equals("page.headerActions.0.requiresConfirmation", true)
-        .assert_page_action_visible::<SendTestEmail>()
         .assert_page_action_visible::<InviteStaff>()
-        .equals("page.headerActions.2.slideOver", true)
+        .equals("page.headerActions.1.slideOver", true)
+        .equals("page.form.components.0.children.2.name", "contact_email")
+        .equals(
+            "page.form.components.0.children.2.hintActions.0.name",
+            "send-test-email",
+        )
+        .equals("formActions.send-test-email", json!({}))
         .equals("record.site_name", "The Forge")
         .equals("record.tagline", "Software, written well.")
         .equals("record.structured_data", json!(null));
@@ -184,8 +189,8 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
         .assert_ok()
         .assert_halogen()
         .assert_page_action_hidden::<PurgeCache>()
-        .assert_page_action_hidden::<SendTestEmail>()
-        .assert_page_action_hidden::<InviteStaff>();
+        .assert_page_action_hidden::<InviteStaff>()
+        .missing("formActions.send-test-email");
     app.halogen()
         .submit::<SettingsPage>(settings("Nope", "{}"))
         .acting_as(&viewer)
@@ -227,28 +232,45 @@ async fn purging_the_cache_starts_a_new_generation_of_the_websites_pages(app: Ap
 }
 
 #[laravel::test]
-async fn a_test_email_goes_out_from_the_contact_address(app: Application) -> laravel::Result<()> {
+async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: Application) -> laravel::Result<()> {
     publication().await?;
     let editor = staff(Role::Editor).await?;
     let mail = mail::fake();
-    let send = |to: &str| {
+    let send = |from: &str| {
         app.halogen()
-            .call_page_action::<SettingsPage, SendTestEmail>(SendTestEmailInput { to: to.to_owned() })
+            .call_page_form_action::<SettingsPage, SendTestEmail>(
+                FormData::new()
+                    .set(Settings::site_name, "The Forge")
+                    .set(Settings::contact_email, from),
+            )
             .acting_as(&editor)
     };
 
-    let refused = send("not an address").header("accept", "application/json").await;
-    assert_eq!(error_names(&refused), ["to"]);
+    let refused = send("not an address").await;
+    assert_eq!(error_names(&refused), ["contact_email"]);
     mail.assert_nothing_sent();
 
-    send("ops@example.com")
-        .follow_redirects()
+    send("desk@example.com")
         .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Test email sent to ops@example.com.");
+        .assert_ok()
+        .assert_json_path("notification.title", format!("Test email sent to {}.", editor.email))
+        .assert_json_path("notification.status", "success");
     mail.assert_sent_where::<Message>(|sent| {
-        sent.has_to("ops@example.com") && sent.subject() == "A test email from The Forge"
+        sent.has_to(&editor.email) && sent.subject() == "A test email from The Forge"
     });
+    assert_eq!(
+        Setting::current().await?.contact_email,
+        "newsroom@example.com",
+        "the test writes no setting"
+    );
+
+    app.halogen()
+        .call_page_form_action::<SettingsPage, SendTestEmail>(
+            FormData::new().set(Settings::contact_email, "desk@example.com"),
+        )
+        .acting_as(&staff(Role::Viewer).await?)
+        .await
+        .assert_forbidden();
     Ok(())
 }
 
@@ -352,8 +374,8 @@ async fn only_admins_invite_staff(app: Application) -> laravel::Result<()> {
         .await
         .assert_halogen();
     page.assert_page_action_visible::<PurgeCache>()
-        .assert_page_action_visible::<SendTestEmail>()
-        .assert_page_action_hidden::<InviteStaff>();
+        .assert_page_action_hidden::<InviteStaff>()
+        .equals("formActions.send-test-email", json!({}));
     app.halogen()
         .call_page_action::<SettingsPage, InviteStaff>(invitation(vec![invitee("Hoa", "hoa@example.com", Role::Admin)]))
         .acting_as(&editor)

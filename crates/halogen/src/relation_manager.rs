@@ -132,6 +132,11 @@ impl Owner {
         Self(Box::new(record))
     }
 
+    /// The record, with its type erased.
+    pub(crate) fn record(&self) -> &(dyn Any + Send + Sync) {
+        &*self.0
+    }
+
     /// The record, as the model `M`. A record of another model is a `500`.
     pub fn downcast<M: 'static>(self) -> laravel::Result<M> {
         self.0.downcast().map(|record| *record).map_err(|_| laravel::abort(500))

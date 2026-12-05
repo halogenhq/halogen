@@ -7,8 +7,8 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{FormData, ImportMapping, TestFormState};
-use crate::action::{Action, ActionName, BulkAction, PageAction, ResourceAction};
+use super::{FormData, ImportMapping, TestFormAction, TestFormState};
+use crate::action::{Action, ActionName, BulkAction, FormAction, PageAction, ResourceAction};
 use crate::form::relation_name;
 use crate::relation_manager::{
     LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
@@ -262,6 +262,19 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         TestFormState::new(self.app.post(self.url::<R>("/form-state")), input)
     }
 
+    /// Runs the form action `A` of the create form, whose state is `input`:
+    /// `call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())`, then
+    /// [`record`](TestFormAction::record) for the edit form of a record.
+    #[track_caller]
+    pub fn call_form_action<R, A>(&self, input: FormData<R::Model>) -> TestFormAction<R::Model>
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: FormAction<R::Model>,
+    {
+        let path = format!("/form-actions/{}", A::NAME);
+        TestFormAction::new(self.app.post(self.url::<R>(&path)), input)
+    }
+
     /// Visits the View page of the record whose route key is `key`.
     #[track_caller]
     pub fn show<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
@@ -402,7 +415,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     /// Runs the action `A` in the header of the schema page `P`, with the `input` its modal collects:
-    /// `call_page_action::<ProfilePage, RegenerateApiToken>(())`.
+    /// `call_page_action::<SettingsPage, PurgeCache>(())`.
     #[track_caller]
     pub fn call_page_action<P, A>(&self, input: A::Input) -> TestRequest
     where
@@ -411,6 +424,18 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let url = format!("{}/actions/{}", self.page_url::<P>(), A::NAME);
         self.app.post(url).json(input_map(A::NAME, input))
+    }
+
+    /// Runs the form action `A` of the form of the schema page `P`, whose state is `input`:
+    /// `call_page_form_action::<SettingsPage, SendTestEmail>(FormData::new())`.
+    #[track_caller]
+    pub fn call_page_form_action<P, A>(&self, input: FormData<P::Data>) -> TestFormAction<P::Data>
+    where
+        P: Page<User = U>,
+        A: FormAction<P::Data>,
+    {
+        let url = format!("{}/form-actions/{}", self.page_url::<P>(), A::NAME);
+        TestFormAction::new(self.app.post(url), input)
     }
 
     #[track_caller]

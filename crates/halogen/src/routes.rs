@@ -9,8 +9,8 @@ use laravel::session::StartSession;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, assets, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options,
-    filter_options, form_states, imports, manifest, passwords, relation_managers, resource_action_runs, resources,
-    uploads, user_menu_actions,
+    filter_options, form_action_runs, form_states, imports, manifest, passwords, relation_managers,
+    resource_action_runs, resources, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
@@ -139,6 +139,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route
                     .post("/{resource}/form-state", form_states::store::<U>)
                     .middleware(precognition::throttle());
+                route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U>);
                 route.get("/{resource}/{key}", resources::show::<U>);
                 route.get("/{resource}/{key}/edit", resources::edit::<U>);
                 route

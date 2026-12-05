@@ -7,13 +7,15 @@ type Props = {
     resource: Resource;
     /** The labels of the records that the form's relationship selects start with for the user. */
     optionLabels: OptionLabels;
+    /** What each of the form's actions that run on the server is for the user. */
+    formActions: Record<string, RecordActionState>;
     /** The header's actions, which run on no record, and what each is for the user. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
 };
 
-export default function Create({ resource, optionLabels }: Props) {
-    return <ResourceForm resource={resource} optionLabels={optionLabels} />;
+export default function Create({ resource, optionLabels, formActions }: Props) {
+    return <ResourceForm resource={resource} optionLabels={optionLabels} formActions={formActions} />;
 }
 
 Create.layout = (props: Props & SharedData): LayoutProps => {

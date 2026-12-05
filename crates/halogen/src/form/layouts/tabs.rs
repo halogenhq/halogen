@@ -171,6 +171,13 @@ impl<M: 'static> FormComponent<M> for Tabs<dyn FormComponent<M>> {
             .flat_map(|tab| children_entries(&tab.components))
             .collect()
     }
+
+    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
+        self.tabs
+            .iter()
+            .flat_map(|tab| super::children_actions(&tab.components))
+            .collect()
+    }
 }
 
 impl<M: 'static> InfolistComponent<M> for Tabs<dyn InfolistComponent<M>> {

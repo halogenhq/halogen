@@ -15,6 +15,9 @@
 - [Bulk actions](#bulk-actions)
 - [Page actions](#page-actions)
   - [User menu actions](#user-menu-actions)
+- [Form actions](#form-actions)
+  - [Where a form runs its actions](#where-a-form-runs-its-actions)
+  - [Client actions](#client-actions)
 - [Built-in actions](#built-in-actions)
 
 ## Introduction
@@ -28,9 +31,10 @@ An action is one of six kinds:
 - A [bulk action](#bulk-actions) runs on the records selected in the list.
 - A [page action](#page-actions) runs on no record, from a schema page's header.
 - A [user menu action](#user-menu-actions) runs on no record, from the user menu.
+- A [form action](#form-actions) runs on a form's unsaved state, beside a field or among the form's components.
 - A [URL action](#url-actions) only opens a page.
 
-All but URL actions implement `authorize`, a required method, so none can be added without its authorization.
+All but URL actions implement `authorize`, a required method, so none can be added without its authorization. A form also takes [client actions](#client-actions), which the browser runs alone and which write nothing until the user saves.
 
 A run of a record action finds the record in the resource's `query` scope, checks that the record offers the action to the user, validates the modal's input, and runs `handle`, inside a transaction when the panel wraps its writes in one (see [Requests and writes](panel.md#requests-and-writes)). It then dispatches `halogen::events::ActionRan` with the changes that the run made to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
 
@@ -262,7 +266,7 @@ Publish's definition then adds `.extra_footer_action::<SchedulePost>()`. An acti
 | `disabled(\|record\| ..)` | Shows it disabled on the records for which the closure is true. |
 | `authorization_tooltip()` | Shows it disabled, with `authorize`'s denial as its tooltip, rather than hiding it from a user it denies. |
 | `requires_confirmation()` | Asks before running an action without input. |
-| `rate_limit(5)` | Runs at most that many times a minute for each user, on each record for a record action; above it, a `429` with a toast that says when to try again. |
+| `rate_limit(5)` | Runs at most that many times a minute for each user, on each record for a record action or a form action; above it, a `429` with a toast that says when to try again. |
 
 A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. Marking a comment as spam takes one click, and a viewer sees why they can't:
 
@@ -640,38 +644,32 @@ The panel authorizes each record: one that `authorize` denies, or that `visible`
 
 ## Page actions
 
-A page action runs from the header of a [schema page](panel.md#schema-pages), on no record. It implements `PageAction<P>`, whose `authorize` takes only the user and hides the action from a user it denies, and the page lists it in `header_actions`. Its `definition` is an `ActionDefinition<(), I>`, and its modal holds no relationship select, which needs a resource's form. The Forge's Settings page checks the publication's mail settings:
+A page action runs from the header of a [schema page](panel.md#schema-pages), on no record. It implements `PageAction<P>`, whose `authorize` takes only the user and hides the action from a user it denies, and the page lists it in `header_actions`. Its `definition` is an `ActionDefinition<(), I>`. Its modal collects input as a record action's does, such as the repeater of new colleagues that The Forge's "Invite staff" opens in a slide-over, but holds no relationship select, which needs a resource's form. The Forge's Settings page purges the website's cache after a correction, once the editor confirms:
 
 ```rust
 # use app::*;
 use halogen::action::PageAction;
-use halogen::form::TextInput;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
+use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
-use laravel::mail::{self, Message};
-use serde::{Deserialize, Serialize};
+use laravel::cache;
+use laravel::time::ToSpan;
 
-use crate::admin::pages::SettingsPage;
+use crate::admin::pages::{PAGE_CACHE_GENERATION, SettingsPage};
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
-#[derive(Input, Serialize, Deserialize)]
-pub struct SendTestEmailInput {
-    pub to: String,
-}
-
 #[derive(Action)]
-pub struct SendTestEmail;
+pub struct PurgeCache;
 
-impl PageAction<SettingsPage> for SendTestEmail {
-    type Input = SendTestEmailInput;
+impl PageAction<SettingsPage> for PurgeCache {
+    type Input = ();
 
-    fn definition(definition: ActionDefinition<(), SendTestEmailInput>) -> ActionDefinition<(), SendTestEmailInput> {
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Send a test email")
-            .icon(Icon::MailCheck)
-            .modal_submit_action_label("Send")
-            .schema((TextInput::new(SendTestEmailInput::to).label("To").email().required(),))
+            .label("Purge the website's cache")
+            .icon(Icon::RefreshCw)
+            .requires_confirmation()
+            .modal_description("Every page renders afresh on its next visit, which slows the website for a while.")
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
@@ -681,12 +679,9 @@ impl PageAction<SettingsPage> for SendTestEmail {
         })
     }
 
-    async fn handle(_user: &User, input: SendTestEmailInput) -> laravel::Result<ActionResult> {
-        let message = Message::new()
-            .subject("A test email from The Forge")
-            .text("The publication's mail settings work.");
-        mail::to(&input.to).send(message).await?;
-        Ok(ActionResult::success(format!("Test email sent to {}.", input.to)))
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        cache::increment_or_add(PAGE_CACHE_GENERATION, 1, 365.days()).await?;
+        Ok(ActionResult::success("The website's cache was purged."))
     }
 }
 # fn main() {}
@@ -741,6 +736,105 @@ impl UserMenuAction<User> for ClearMyDrafts {
 }
 # fn main() {}
 ```
+
+## Form actions
+
+A form action runs in a form, on the state that the browser holds before the user saves. It implements `FormAction<M>` for the form's model, or for a schema page's data, and its `handle` changes the form through a `FormState<M>`, as a [live field's](fields.md#live-fields) `after_state_updated` does: the page shows the values that it sets as if the user had entered them, and the save validates and writes them with the rest of the form. The action itself writes nothing of the form.
+
+A form shows a form action in one of these places:
+
+| Method | Shows the action |
+|---|---|
+| `hint_action::<A>()` | On any field, as a link beside its hint, at the end of the label's row. |
+| `prefix_action::<A>()`, `suffix_action::<A>()` | On a `TextInput`, before or after the input, inside its box. |
+| `Actions::new().add::<A>()` | In a row of its own among the form's components, for an action that no one field owns. |
+
+An action on a field shows while its field does. `halogen::form::Actions` spans the grid's columns unless `column_span` says otherwise, and the layout that holds it hides it as it hides its fields. The Forge's venue form has "Locate on map" in a row under the address, which asks OpenStreetMap for the address's coordinates through `laravel::http::client` and pins them on the map field below, and the Settings page has "Send a test email" beside the contact address, which sends from the address as the form holds it, before the editor saves it.
+
+`definition` builds an `ActionDefinition<(), ()>`. A form action has no modal of its own, only a confirmation, which `requires_confirmation`, `modal_heading` and `modal_description` shape; a definition with fields, a `fill`, footer actions or key bindings panics as the form is built. Its `visible` and `disabled` closures receive `&()`. `type User` is the panel's user, which the panel checks as it boots. `authorize` receives the record of the edit page, or `None` on a create page and on a schema page.
+
+The Forge's admins rotate a departing writer's API token beside its field, after they confirm, and copy a new colleague's:
+
+```rust
+# use app::*;
+use halogen::action::{ClientAction, FormAction};
+use halogen::form::{Form, FormState, TextInput};
+use halogen::table::{Table, TextColumn};
+use halogen::{Action, ActionDefinition, ActionResult, Icon};
+use laravel::auth::Access;
+
+use crate::models::{User, UserPolicy};
+
+#[derive(Action)]
+pub struct RegenerateApiToken;
+
+impl FormAction<User> for RegenerateApiToken {
+    type User = User;
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .label("Regenerate")
+            .icon(Icon::RefreshCw)
+            .icon_button()
+            .requires_confirmation()
+            .modal_heading("Regenerate the API token")
+            .modal_description("Apps that use the current token stop working once you save.")
+    }
+
+    async fn authorize(user: &User, _member: Option<&User>) -> laravel::Result<Access> {
+        Ok(UserPolicy::manage_api_tokens(user))
+    }
+
+    async fn handle(state: &mut FormState<User>, _user: &User) -> laravel::Result<ActionResult> {
+        state.set(User::api_token, Some(laravel::str::random(40)));
+        Ok(ActionResult::none())
+    }
+}
+
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
+impl StaffResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((
+            TextInput::new(User::name).required().max_length(255),
+            TextInput::new(User::api_token)
+                .label("API token")
+                .visible_to(UserPolicy::manage_api_tokens)
+                .min_length(32)
+                .max_length(255)
+                .suffix_action::<RegenerateApiToken>()
+                .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),
+        ))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::name).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+An action can only set a field that the user may change, so the token's field is writable for the admins who see it, and `min_length` keeps a typed token as long as a generated one.
+
+`handle` returns an `ActionResult`: its toast shows on the page, its `redirect` leaves the page as a link would, and `ActionResult::none()` shows nothing, since the changed fields show the run. A client error from `handle` shows its message as a danger toast, as `laravel::abort_with(422, "Enter the address and the city first.")` does when "Locate on map" has no address to look up, and so does the first message of a validation error, such as the test email's check of the address with `laravel::validation::Rules`. The form keeps what the user entered.
+
+### Where a form runs its actions
+
+A resource's create and edit pages run the actions of its form at `{panel}/{resource}/form-actions/{name}`, and a schema page that submits runs its form's at `{panel}/{page}/form-actions/{name}`. Any other form that holds one fails the boot, such as an action's modal, a relation manager's form, the dashboard's filters or a schema page without `submit`, whose form is read-only, and a repeater's or a builder's item panics as the form is built.
+
+The page receives what each action is for the user in its `formActions` prop. An action that `authorize` denies is hidden, unless `authorization_tooltip()` shows it disabled with the denial's message. A run sends the form's state and is authorized as the page's save: the policy's `create`, its `update` of the record within the resource's query scope, or the schema page's policy. It is then authorized as the page shows the action, so an action that the page doesn't show is a `404`, and one that is hidden, disabled or denied a `403`. `handle` reads only the fields that the page shows the user, and its values reach only the fields that the user may change. `rate_limit` counts each user's runs on each record.
+
+One action runs at a time, and never during a save: its trigger spins while it runs. A field that the user edits while the action runs keeps what they typed, as it does for a live field's answer.
+
+### Client actions
+
+A `ClientAction<M>` runs in the browser alone, without a request: a typed transform of the form's state, never script. It needs no `authorize`, since nothing it does reaches the server until the user saves, which validates its values as any other.
+
+| Action | Does |
+|---|---|
+| `ClientAction::set(label, column, from, using)` | Sets a text field from another, as `derive_from` does, with `Derive::Slug`, `Derive::Copy` or `Derive::Lowercase`, as if the user typed it. It shows disabled where the user can't change the field, and not at all on the View page. |
+| `ClientAction::copy(label, column)` | Copies the field's value to the clipboard, and says so in a toast. |
+
+A field shows one with `hint_client_action`, and a `TextInput` with `prefix_client_action` and `suffix_client_action`; a row takes one with `Actions::add_client`. Its name is its label in kebab case, and `icon`, `color`, `tooltip`, `button()`, `link()` and `icon_button()` shape its trigger. A Forge category's slug follows its name until the editor edits it, and "Generate from name" derives it again after a rename: `TextInput::new(Category::slug).derive_from(Category::name, Derive::Slug).hint_client_action(ClientAction::set("Generate from name", Category::slug, Category::name, Derive::Slug))`.
 
 ## Built-in actions
 

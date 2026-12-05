@@ -9,6 +9,7 @@ pub(super) mod section;
 pub(super) mod tabs;
 pub(super) mod wizard;
 
+use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::expr::{all_of, any_of};
 use crate::form::{Field, FieldAccess, FormComponent};
@@ -29,6 +30,13 @@ fn children_schema<M: 'static>(
 
 fn children_fields<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&Field> {
     components.iter().flat_map(|component| component.fields()).collect()
+}
+
+fn children_actions<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&FormActionEntry> {
+    components
+        .iter()
+        .flat_map(|component| component.form_actions())
+        .collect()
 }
 
 fn children_entries<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&dyn Entry<M>> {

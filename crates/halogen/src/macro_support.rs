@@ -8,6 +8,7 @@
 //! stability promise of the rest of the crate.
 
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
+pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{Normalize, decode_input};
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};

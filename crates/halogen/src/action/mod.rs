@@ -78,6 +78,7 @@
 mod builtin;
 pub(crate) mod bulk;
 mod definition;
+pub(crate) mod form_action;
 mod group;
 pub(crate) mod input;
 pub(crate) mod key_binding;
@@ -104,6 +105,7 @@ pub(crate) use self::bulk::BulkOutcome;
 pub use self::bulk::{BulkAction, BulkActionGroup, BulkActions, BulkRecordAction};
 pub use self::definition::ActionDefinition;
 use self::definition::{Fill, RecordFn};
+pub use self::form_action::{ClientAction, FormAction};
 pub use self::group::ActionGroup;
 #[cfg(test)]
 pub(crate) use self::input::decode_input;
@@ -993,7 +995,9 @@ fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
     if let Err(error) = form.check(&[]) {
         panic!("the action `{name}`'s modal: {error}");
     }
-    if let Some(problem) = live_fields_problem(form, &format!("the action `{name}`'s modal")) {
+    let owner = format!("the action `{name}`'s modal");
+    if let Some(problem) = live_fields_problem(form, &owner).or_else(|| form_action::form_actions_problem(form, &owner))
+    {
         panic!("{problem}");
     }
     if let Some(field) = form.fields().find(|field| field.is_unique()) {

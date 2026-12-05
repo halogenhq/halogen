@@ -2,6 +2,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import { FieldHeading } from '@/components/fields/field-label';
+import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -20,19 +21,21 @@ import type { FieldProps, TextInput } from '@/types';
  * A single-line input of text, a number or a password. A number input writes a JSON number, or `null` when it is
  * empty, and keeps the text as typed, such as `1.50`; an integer steps by 1 unless the field sets a step, and a
  * decimal takes any value without one. A password always starts empty, since the record never sends it, and with
- * `revealable` a button shows and hides what the user typed. The prefix and its icon show before the input, and the
- * suffix's icon and the suffix after it.
+ * `revealable` a button shows and hides what the user typed. The prefix, its icon and the prefix actions show before
+ * the input, and the suffix's icon, the suffix and the suffix actions after it.
  */
 export function TextInputField(props: FieldProps<TextInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, placeholder, helperText, maxLength, minLength, pattern, inputMode } = component;
     const { prefix, suffix, prefixIcon, suffixIcon, minValue, maxValue, step, readOnly } = component;
+    const { prefixActions, suffixActions } = component;
     const isNumber = component.type === 'number';
     const isPassword = component.type === 'password';
     const revealable = isPassword && !!component.revealable;
     const [revealed, setRevealed] = useState(false);
     const t = useTranslator();
     const [numberText, setNumberText] = useNumberText(value);
+    const hasActions = useHasAffixActions(prefixActions, suffixActions);
 
     const input = {
         id,
@@ -66,7 +69,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            {prefix || suffix || prefixIcon || suffixIcon || revealable ? (
+            {prefix || suffix || prefixIcon || suffixIcon || revealable || hasActions ? (
                 // A disabled group is inactive as a whole, its prefix and suffix included.
                 <InputGroup aria-disabled={disabled || undefined}>
                     <InputGroupInput {...input} />
@@ -76,6 +79,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
                             {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
                         </InputGroupAddon>
                     )}
+                    <AffixActions actions={prefixActions} align="inline-start" />
                     {(suffix || suffixIcon || revealable) && (
                         <InputGroupAddon align="inline-end">
                             {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
@@ -96,6 +100,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
                             )}
                         </InputGroupAddon>
                     )}
+                    <AffixActions actions={suffixActions} align="inline-end" />
                 </InputGroup>
             ) : (
                 <Input {...input} />

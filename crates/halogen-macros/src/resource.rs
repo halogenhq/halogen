@@ -3040,6 +3040,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     self.form.fields().collect()
                 }
 
+                fn form_actions(&self) -> ::std::vec::Vec<&::halogen::macro_support::FormActionEntry> {
+                    self.form.actions().collect()
+                }
+
                 fn table_actions_for<'a>(
                     &'a self,
                     user: &'a #user,

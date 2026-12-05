@@ -8,6 +8,7 @@ import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import { FieldHeading } from '@/components/fields/field-label';
+import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import * as fileUpload from '@/components/fields/file-upload';
 import * as grid from '@/components/fields/grid';
 import * as keyValue from '@/components/fields/key-value';
@@ -115,7 +116,8 @@ const MarkdownEditorField = lazy(() =>
  * the record's value under their name, and submit nothing. The host's fields and entries render the components that its
  * asset modules register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails
  * validation focuses the first invalid field. A live field sends the form's state to the server as it changes, and
- * shows what its `after_state_updated` answers: the values it set, and the options of a select it replaced.
+ * shows what its `after_state_updated` answers: the values it set, and the options of a select it replaced. A field's
+ * actions and a row of actions run on the store's state (see `FormStore.runAction`).
  */
 export function FormRenderer({
     store,
@@ -139,9 +141,11 @@ export function FormRenderer({
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
     return (
-        <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
-            <Items components={store.components} columns={context.columns} fallback="full" context={context} />
-        </grid.GridLayout>
+        <FormActionsProvider value={store}>
+            <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
+                <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+            </grid.GridLayout>
+        </FormActionsProvider>
     );
 }
 
@@ -221,7 +225,11 @@ function Items({
                     className={cn('min-w-0', span.className)}
                     style={span.style}
                 >
-                    <callout.CalloutView component={component} />
+                    {component.component === 'Callout' ? (
+                        <callout.CalloutView component={component} />
+                    ) : (
+                        <ActionsRow component={component} />
+                    )}
                 </div>
             );
         }

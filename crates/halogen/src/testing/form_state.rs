@@ -88,24 +88,27 @@ impl<M: 'static> IntoFuture for TestFormState<M> {
             "field": field,
             "state": self.state,
         }));
-        Box::pin(async move {
-            FormStateResponse {
-                response: request.await,
-                model: PhantomData,
-            }
-        })
+        Box::pin(async move { FormStateResponse::new(request.await) })
     }
 }
 
-/// The answer to a [`TestFormState`]: what the field's `after_state_updated` changed in the form,
-/// typed by the model's columns. It derefs to the framework's `TestResponse`.
+/// The answer to a [`TestFormState`] or a [`TestFormAction`](super::TestFormAction): what the
+/// field's `after_state_updated` or the action changed in the form, typed by the model's columns. It
+/// derefs to the framework's `TestResponse`.
 pub struct FormStateResponse<M> {
     response: TestResponse,
     model: PhantomData<fn() -> M>,
 }
 
 impl<M> FormStateResponse<M> {
-    /// What the hook changed in the form.
+    pub(super) fn new(response: TestResponse) -> Self {
+        Self {
+            response,
+            model: PhantomData,
+        }
+    }
+
+    /// What the hook or the action changed in the form.
     ///
     /// # Panics
     ///
@@ -122,7 +125,8 @@ impl<M> FormStateResponse<M> {
             .unwrap_or_else(|error| panic!("expected the form's new state, which doesn't parse: {error}"))
     }
 
-    /// Asserts that the hook set the field of `column` to `value`, of the type its field writes.
+    /// Asserts that the hook or the action set the field of `column` to `value`, of the type its field
+    /// writes.
     #[track_caller]
     pub fn assert_set<C>(&self, column: C, value: impl IntoInput<<C::Value as FormValue>::Input>) -> &Self
     where
@@ -134,20 +138,20 @@ impl<M> FormStateResponse<M> {
         assert_eq!(
             patch.state.get(column.name()),
             Some(&expected),
-            "expected the hook to set `{}`, but it set {:?}",
+            "expected `{}` to be set, but the form's changes are {:?}",
             column.name(),
             patch.state
         );
         self
     }
 
-    /// Asserts that the hook left the field of `column` as the user had it.
+    /// Asserts that the hook or the action left the field of `column` as the user had it.
     #[track_caller]
     pub fn assert_not_set<C: ModelColumn<M>>(&self, column: C) -> &Self {
         let patch = self.patch();
         assert!(
             !patch.state.contains_key(column.name()),
-            "expected the hook to leave `{}`, but it set {:?}",
+            "expected `{}` to be left as it was, but the form's changes are {:?}",
             column.name(),
             patch.state
         );

@@ -7,6 +7,7 @@ pub mod database_notifications;
 pub mod exports;
 pub mod field_options;
 pub mod filter_options;
+pub mod form_action_runs;
 pub mod form_states;
 pub mod imports;
 pub mod manifest;

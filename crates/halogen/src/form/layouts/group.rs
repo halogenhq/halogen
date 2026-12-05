@@ -154,6 +154,10 @@ impl<M: 'static> Group<dyn FormComponent<M>> {
     pub(super) fn children_entries(&self) -> Vec<&dyn Entry<M>> {
         children_entries(&self.components)
     }
+
+    pub(super) fn children_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
+        super::children_actions(&self.components)
+    }
 }
 
 impl<M: 'static> FormComponent<M> for Group<dyn FormComponent<M>> {
@@ -177,6 +181,10 @@ impl<M: 'static> FormComponent<M> for Group<dyn FormComponent<M>> {
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         self.children_entries()
+    }
+
+    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
+        super::children_actions(&self.components)
     }
 }
 

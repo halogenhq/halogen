@@ -1,4 +1,5 @@
 import { cn } from 'cn';
+import { HintActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { FieldLabel, FieldLegend } from '@/components/ui/field';
 import { hintId } from '@/lib/form-store';
@@ -17,16 +18,21 @@ type Props = {
 };
 
 /**
- * A field's label, which `hiddenLabel` leaves to screen readers, with the field's `hint` and `hintIcon` at the end of
- * its row. The hint has the id that `hintId` gives, so that the control can be described by it.
+ * A field's label, which `hiddenLabel` leaves to screen readers, with the field's `hint`, `hintIcon` and hint actions
+ * at the end of its row. The hint has the id that `hintId` gives, so that the control can be described by it.
  */
 export function FieldHeading({ component, id, legendId, className }: Props) {
-    const { label, hint, hintIcon, hiddenLabel } = component;
+    const { label, hint, hintIcon, hiddenLabel, hintActions } = component;
     const labelClass = cn(hiddenLabel && 'sr-only', className);
-    const note = (hint || hintIcon) && (
-        <span id={hintId(id)} className="ms-auto flex items-center gap-1 text-sm text-muted-foreground">
-            {hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />}
-            {hint}
+    const note = (hint || hintIcon || !!hintActions?.length) && (
+        <span className="ms-auto flex items-center gap-2">
+            {(hint || hintIcon) && (
+                <span id={hintId(id)} className="flex items-center gap-1 text-sm text-muted-foreground">
+                    {hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />}
+                    {hint}
+                </span>
+            )}
+            <HintActions actions={hintActions} />
         </span>
     );
     if (legendId) {

@@ -161,6 +161,10 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         children_entries(&self.components)
     }
+
+    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
+        super::children_actions(&self.components)
+    }
 }
 
 impl<M: 'static> InfolistComponent<M> for Section<dyn InfolistComponent<M>> {

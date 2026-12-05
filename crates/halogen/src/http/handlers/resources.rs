@@ -8,8 +8,8 @@ use laravel::str::Str;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::action_runs;
 use super::relation_managers::manager_props;
+use super::{action_runs, form_action_runs};
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls, save_alone};
 use crate::http::middleware::note_denial;
@@ -164,6 +164,7 @@ pub async fn create<U: PanelUser>(
     let form = resource.create_form_for(&user, fill).await?;
     let (schema, access, schema_prop) = once_schema(with_form(&*resource, &user, form).await?)?;
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
+    let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     Ok(inertia::render(
@@ -171,6 +172,7 @@ pub async fn create<U: PanelUser>(
         props! {
             resource => schema_prop,
             optionLabels => option_labels,
+            formActions => form_actions,
             headerActions => header_actions,
             actionStates => action_states,
         },
@@ -300,6 +302,12 @@ async fn record_page<U: PanelUser>(
         Operation::View => ("Halogen/Resources/View", RecordPage::View),
         _ => ("Halogen/Resources/Edit", RecordPage::Edit),
     };
+    if operation == Operation::Edit {
+        props = props.with(
+            "formActions",
+            form_action_runs::states(&**resource, user, operation, Some(key)).await?,
+        );
+    }
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
     let widgets = resource_props(panel, user, &**resource, Location::Record(key.to_owned()), query_string).await?;

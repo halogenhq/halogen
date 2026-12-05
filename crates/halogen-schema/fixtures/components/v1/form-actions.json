@@ -1,0 +1,123 @@
+{
+    "description": "Actions in a form: a field's hint, prefix and suffix actions and a row of Actions.",
+    "cases": [
+        {
+            "name": "actions beside a field's hint, inside its input's box and in a row among the form's components, which the browser runs alone or the server runs on the form's state",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "hintActions": [
+                            {
+                                "name": "shorten-title",
+                                "label": "Shorten",
+                                "view": "link",
+                                "requiresConfirmation": false
+                            }
+                        ],
+                        "name": "title",
+                        "label": "Title",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "suffixActions": [
+                            {
+                                "name": "copy-slug",
+                                "label": "Copy slug",
+                                "icon": "copy",
+                                "view": "iconButton",
+                                "requiresConfirmation": false,
+                                "transform": {
+                                    "type": "copy",
+                                    "field": "slug"
+                                }
+                            }
+                        ],
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false,
+                        "hintActions": [
+                            {
+                                "name": "generate-from-title",
+                                "label": "Generate from title",
+                                "requiresConfirmation": false,
+                                "transform": {
+                                    "type": "set",
+                                    "field": "slug",
+                                    "from": "title",
+                                    "using": "slug"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false,
+                        "prefixActions": [
+                            {
+                                "name": "suggest-keywords",
+                                "label": "Suggest keywords",
+                                "icon": "star",
+                                "view": "iconButton",
+                                "requiresConfirmation": false
+                            }
+                        ]
+                    },
+                    {
+                        "component": "Actions",
+                        "actions": [
+                            {
+                                "name": "check-links",
+                                "label": "Check links",
+                                "requiresConfirmation": true
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "title": "Hello, World!"
+            },
+            "expect": [
+                {
+                    "label": "Title"
+                },
+                {
+                    "role": "button",
+                    "name": "Shorten"
+                },
+                {
+                    "role": "button",
+                    "name": "Generate from title"
+                },
+                {
+                    "role": "button",
+                    "name": "Copy slug"
+                },
+                {
+                    "role": "button",
+                    "name": "Suggest keywords"
+                },
+                {
+                    "role": "button",
+                    "name": "Check links"
+                }
+            ],
+            "props": {
+                "formActions": {
+                    "shorten-title": {},
+                    "suggest-keywords": {},
+                    "check-links": {}
+                }
+            }
+        }
+    ]
+}

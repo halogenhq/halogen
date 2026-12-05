@@ -172,6 +172,13 @@ impl<M: 'static> FormComponent<M> for Wizard<dyn FormComponent<M>> {
             .flat_map(|step| children_entries(&step.components))
             .collect()
     }
+
+    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
+        self.steps
+            .iter()
+            .flat_map(|step| super::children_actions(&step.components))
+            .collect()
+    }
 }
 
 #[cfg(test)]

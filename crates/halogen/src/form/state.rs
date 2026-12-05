@@ -125,8 +125,8 @@ impl<M> FormState<M> {
         self.patch.fields.entry(name.to_owned()).or_default()
     }
 
-    /// The same state, of the model `N`, to hand it across the erased hook.
-    fn of<N>(self) -> FormState<N> {
+    /// The same state, of the model `N`, to hand it across an erased hook.
+    pub(crate) fn of<N>(self) -> FormState<N> {
         FormState {
             operation: self.operation,
             values: self.values,
@@ -209,6 +209,65 @@ impl fmt::Debug for StateHook {
     }
 }
 
+/// What one user may read and change of a form's state on one page: the fields that its page shows
+/// them, and of those, the ones that they may change there. A live field's hook and a form action
+/// read the state and answer through it.
+pub(crate) struct Reach<'a> {
+    fields: &'a [&'a Field],
+    access: &'a FieldAccess,
+    operation: Operation,
+}
+
+impl<'a> Reach<'a> {
+    /// What the user whose `access` it is reaches of `fields` on `operation`'s page.
+    pub(crate) fn new(fields: &'a [&'a Field], access: &'a FieldAccess, operation: Operation) -> Self {
+        Self {
+            fields,
+            access,
+            operation,
+        }
+    }
+
+    /// The page the form is on.
+    pub(crate) fn operation(&self) -> Operation {
+        self.operation
+    }
+
+    /// Whether the page shows the user the field `name`.
+    pub(crate) fn is_shown(&self, name: &str) -> bool {
+        !self.access.is_hidden(name)
+            && self
+                .fields
+                .iter()
+                .any(|field| field.name() == name && !field.is_hidden_on(self.operation))
+    }
+
+    /// Whether the user may change the field `name` on the page.
+    pub(crate) fn is_writable(&self, name: &str) -> bool {
+        !self.access.is_locked(name)
+            && self
+                .fields
+                .iter()
+                .any(|field| field.name() == name && field.is_writable_on(self.operation))
+    }
+
+    /// The state that `input`, the form's state as the browser sent it, gives the user: the values of
+    /// the fields that the page shows them.
+    pub(crate) fn state(&self, input: Map<String, Value>) -> FormState<()> {
+        let values = input.into_iter().filter(|(name, _)| self.is_shown(name)).collect();
+        FormState::new(self.operation, values)
+    }
+
+    /// What the page receives of what `state` changed: the values set in the fields that the user may
+    /// change, and the changes of how it shows those that it shows them.
+    pub(crate) fn patch(&self, state: FormState<()>) -> FormStatePatch {
+        let mut patch = state.patch;
+        patch.state.retain(|name, _| self.is_writable(name));
+        patch.fields.retain(|name, _| self.is_shown(name));
+        patch
+    }
+}
+
 /// What the `after_state_updated` of the field `field`, one of `fields`, makes of `input`, the
 /// state of their form on `operation`'s page as the browser sent it when the field changed, for
 /// `user`, who may do what `access` says with the fields: the values that it set among the fields
@@ -227,34 +286,19 @@ pub(crate) async fn update_state(
     input: Map<String, Value>,
     user: &(dyn Any + Send + Sync),
 ) -> laravel::Result<FormStatePatch> {
-    let shown = |name: &str| {
-        !access.is_hidden(name)
-            && fields
-                .iter()
-                .any(|field| field.name() == name && !field.is_hidden_on(operation))
-    };
-    let writable = |name: &str| {
-        !access.is_locked(name)
-            && fields
-                .iter()
-                .any(|field| field.name() == name && field.is_writable_on(operation))
-    };
+    let reach = Reach::new(fields, access, operation);
     let hook = fields
         .iter()
         .find(|candidate| candidate.name() == field)
-        .filter(|_| shown(field))
+        .filter(|_| reach.is_shown(field))
         .and_then(|field| field.state_hook())
         .ok_or_else(|| laravel::abort(404))?;
-    if !writable(field) {
+    if !reach.is_writable(field) {
         return Err(laravel::abort(403));
     }
-    let values = input.into_iter().filter(|(name, _)| shown(name)).collect();
-    let mut state = FormState::new(operation, values);
+    let mut state = reach.state(input);
     (hook.0)(&mut state, user).await?;
-    let mut patch = state.patch;
-    patch.state.retain(|name, _| writable(name));
-    patch.fields.retain(|name, _| shown(name));
-    Ok(patch)
+    Ok(reach.patch(state))
 }
 
 /// Why nothing would run the `after_state_updated` of the fields of `form`, `owner`'s, such as
