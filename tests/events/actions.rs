@@ -1,15 +1,19 @@
 //! The meetups' actions. `AddSpeakers` and `AddSpeakersToSelected`: a repeater in an action's
 //! slide-over, whose items are validated with the item form's rules and keep only the values of its
-//! fields, whatever a direct request sends, and a tour that goes on every selected meetup or on none.
-//! "Duplicate as next month's meetup", which copies a meetup through its form.
+//! fields, whatever a direct request sends, and a tour that goes on every selected meetup or on none,
+//! even where the resource's writes run without the panel's transactions. "Duplicate as next month's
+//! meetup", which copies a meetup through its form.
 
 use app::admin::actions::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 use app::admin::resources::MeetupResource;
-use app::models::{Meetup, Role, Speaker};
-use halogen::action::ReplicateAction;
+use app::models::{Meetup, MeetupPolicy, Role, Speaker, User};
+use halogen::action::{ActionName, BulkActions, ReplicateAction, Skip};
 use halogen::events::RecordCreated;
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Notification, Status};
+use halogen::{ActionDefinition, BulkAction, Notification, Resource, Status};
+use laravel::auth::Access;
 use laravel::db::Json;
 use laravel::event;
 use laravel::model::create;
@@ -246,6 +250,109 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
     assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
     assert_eq!(Meetup::find_or_fail(full.id).await?.speakers.0, lineup);
     Ok(())
+}
+
+/// The input of a bulk run that `run_bulk_action` takes.
+fn input_of(input: AddSpeakersInput) -> serde_json::Map<String, serde_json::Value> {
+    let serde_json::Value::Object(input) = serde_json::to_value(input).expect("the input serializes") else {
+        unreachable!("the input is an object")
+    };
+    input
+}
+
+#[laravel::test]
+async fn a_tour_rolls_back_without_the_panels_transactions(_app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let hanoi = meetup("Rust Hanoi").await?;
+    let lineup: Vec<Speaker> = (1..=8).map(|n| speaker(&format!("Speaker {n}"), 20, None)).collect();
+    let full = create!(Meetup::factory() { title: "Rust Saigon", speakers: Json(lineup.clone()) }).await?;
+
+    let outcome = MeetupResource::new()
+        .run_bulk_action(
+            &moderator,
+            AddSpeakersToSelected::NAME,
+            &[hanoi.id.to_string(), full.id.to_string()],
+            input_of(adding(vec![speaker("Linh", 30, None)])),
+            &[],
+            false,
+        )
+        .await?;
+    assert_eq!((outcome.total, outcome.succeeded, outcome.failed), (2, 0, 2));
+    assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
+    assert_eq!(Meetup::find_or_fail(full.id).await?.speakers.0, lineup);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_skip_after_a_write_rolls_back_its_meetup_without_the_panels_transactions(
+    _app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let hanoi = meetup("Rust Hanoi").await?;
+    let lineup: Vec<Speaker> = (1..=8).map(|n| speaker(&format!("Speaker {n}"), 20, None)).collect();
+    let full = create!(Meetup::factory() { title: "Rust Saigon", speakers: Json(lineup.clone()) }).await?;
+
+    let outcome = ToursWithoutTransactions::new()
+        .run_bulk_action(
+            &moderator,
+            AddThenSkipFull::NAME,
+            &[hanoi.id.to_string(), full.id.to_string()],
+            serde_json::Map::new(),
+            &[],
+            false,
+        )
+        .await?;
+    assert_eq!((outcome.total, outcome.succeeded, outcome.failed), (2, 1, 0));
+    assert_eq!(
+        Meetup::find_or_fail(hanoi.id).await?.speakers.0,
+        [speaker("Linh", 30, None)]
+    );
+    assert_eq!(Meetup::find_or_fail(full.id).await?.speakers.0, lineup);
+    Ok(())
+}
+
+// A fixture of a write before a skip: `handle` adds the speaker first, then skips a meetup that it
+// took past a full lineup, which must keep the lineup it had.
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = User, slug = "tours-without-transactions")]
+impl ToursWithoutTransactions {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required(),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<AddThenSkipFull>()
+    }
+}
+
+#[derive(halogen::Action)]
+pub struct AddThenSkipFull;
+
+impl BulkAction<ToursWithoutTransactions> for AddThenSkipFull {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Meetup>) -> ActionDefinition<Meetup> {
+        definition.atomic()
+    }
+
+    async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(meetup: &mut Meetup, _user: &User, _input: &()) -> laravel::Result<()> {
+        let mut lineup = meetup.speakers.0.clone();
+        lineup.push(speaker("Linh", 30, None));
+        let full = lineup.len() > 8;
+        meetup.update().speakers(Json(lineup)).await?;
+        if full {
+            return Err(Skip("lineup is full".into()).into());
+        }
+        Ok(())
+    }
 }
 
 #[laravel::test]
