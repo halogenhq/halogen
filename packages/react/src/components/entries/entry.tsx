@@ -101,7 +101,7 @@ function EntryContent({ component, value, renderSchema }: Omit<Props, 'url'>) {
 
 /** `content` as a link to `url`, in a new tab, or with an Inertia visit when it is a page of the panel. */
 function link(url: string, newTab: boolean, panelPath: string, content: ReactNode) {
-    const className = 'block min-w-0 underline-offset-4 hover:underline [&_p]:text-primary';
+    const className = 'block min-w-0 underline-offset-4 hover:underline [&_p]:text-primary-text';
     if (newTab) {
         return (
             <a href={url} target="_blank" rel="noopener noreferrer" className={className}>

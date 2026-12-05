@@ -1,21 +1,13 @@
 import type { Color, JsonValue } from '@/types';
 
+// Each color's text and subtle tokens (`css/app.css`), which pass 4.5:1 on every surface and on each other.
 const colors: Record<Color, { text: string; badge: string }> = {
-    primary: { text: 'text-primary', badge: 'bg-primary text-primary-foreground' },
-    gray: { text: 'text-muted-foreground', badge: 'bg-secondary text-secondary-foreground' },
-    success: {
-        text: 'text-emerald-700 dark:text-emerald-400',
-        badge: 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-    },
-    warning: {
-        text: 'text-amber-700 dark:text-amber-400',
-        badge: 'bg-amber-500/15 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
-    },
-    danger: { text: 'text-destructive', badge: 'bg-destructive/10 text-destructive dark:bg-destructive/20' },
-    info: {
-        text: 'text-sky-700 dark:text-sky-400',
-        badge: 'bg-sky-500/10 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
-    },
+    primary: { text: 'text-primary-text', badge: 'bg-primary-subtle text-primary-text' },
+    gray: { text: 'text-gray-text', badge: 'bg-gray-subtle text-gray-text' },
+    success: { text: 'text-success-text', badge: 'bg-success-subtle text-success-text' },
+    warning: { text: 'text-warning-text', badge: 'bg-warning-subtle text-warning-text' },
+    danger: { text: 'text-danger-text', badge: 'bg-danger-subtle text-danger-text' },
+    info: { text: 'text-info-text', badge: 'bg-info-subtle text-info-text' },
 };
 
 export function textColor(value: Color) {

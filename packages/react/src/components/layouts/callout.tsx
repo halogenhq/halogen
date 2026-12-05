@@ -22,12 +22,12 @@ const statusLabels: Record<Status, MessageKey> = {
 
 /** The notice's border, background and heading in its color, which its icon takes too. */
 const colors: Record<Color, string> = {
-    primary: 'border-primary/30 bg-primary/5 text-primary',
-    gray: 'bg-muted/50',
-    success: 'border-emerald-600/30 bg-emerald-600/5 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-400',
-    warning: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-    danger: 'border-destructive/30 bg-destructive/5 text-destructive',
-    info: 'border-sky-600/30 bg-sky-600/5 text-sky-700 dark:border-sky-500/30 dark:text-sky-400',
+    primary: 'border-primary/30 bg-primary-subtle text-primary-text',
+    gray: 'bg-gray-subtle text-gray-text',
+    success: 'border-success/30 bg-success-subtle text-success-text',
+    warning: 'border-warning/40 bg-warning-subtle text-warning-text',
+    danger: 'border-danger/30 bg-danger-subtle text-danger-text',
+    info: 'border-info/30 bg-info-subtle text-info-text',
 };
 
 /**

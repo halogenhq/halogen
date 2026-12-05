@@ -11,13 +11,11 @@ import type { Color, FieldProps, ToggleButtons } from '@/types';
 /** A chosen button's color: `primary` unless the field sets one for its option. */
 const pressedColors: Record<Color, string> = {
     primary: 'data-pressed:border-primary data-pressed:bg-primary data-pressed:text-primary-foreground',
-    gray: 'data-pressed:border-muted-foreground data-pressed:bg-muted-foreground data-pressed:text-background',
-    success:
-        'data-pressed:border-emerald-700 data-pressed:bg-emerald-700 data-pressed:text-white dark:data-pressed:border-emerald-500 dark:data-pressed:bg-emerald-500 dark:data-pressed:text-emerald-950',
-    warning:
-        'data-pressed:border-amber-400 data-pressed:bg-amber-400 data-pressed:text-amber-950 dark:data-pressed:border-amber-400 dark:data-pressed:bg-amber-400',
-    danger: 'data-pressed:border-destructive data-pressed:bg-destructive data-pressed:text-white',
-    info: 'data-pressed:border-sky-700 data-pressed:bg-sky-700 data-pressed:text-white dark:data-pressed:border-sky-500 dark:data-pressed:bg-sky-500 dark:data-pressed:text-sky-950',
+    gray: 'data-pressed:border-gray data-pressed:bg-gray data-pressed:text-gray-foreground',
+    success: 'data-pressed:border-success data-pressed:bg-success data-pressed:text-success-foreground',
+    warning: 'data-pressed:border-warning data-pressed:bg-warning data-pressed:text-warning-foreground',
+    danger: 'data-pressed:border-danger data-pressed:bg-danger data-pressed:text-danger-foreground',
+    info: 'data-pressed:border-info data-pressed:bg-info data-pressed:text-info-foreground',
 };
 
 /**

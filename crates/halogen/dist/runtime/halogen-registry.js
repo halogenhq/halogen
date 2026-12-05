@@ -1,1 +1,1 @@
-export{n as registerHalogenComponent,r as registerHalogenPage}from"../assets/app-DUd8TAhM.js";
+export{i as registerHalogenComponent,a as registerHalogenPage}from"../assets/app-LhA3MwFN.js";

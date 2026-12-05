@@ -1,18 +1,30 @@
 import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { createElement } from 'react';
-import type { Notification, SharedData } from '@/types';
+import { createElement, type ReactNode } from 'react';
+import { translator, type Translator } from '@/lib/i18n';
+import type { Color, Notification, SharedData, Status } from '@/types';
 
-// Sonner and its `Toaster` load on the first toast instead of with the shell chunk, which keeps them out of the first
-// page load. Sonner replays the toasts it already holds to a `Toaster` that subscribes later, so none is lost.
+/** What a toast carries for the `Toaster` besides its title and body. */
+export type ToastData = {
+    status: Status;
+    /** The notification's own icon, instead of the status's. */
+    icon?: ReactNode;
+    iconColor?: Color;
+    actions?: ReactNode;
+};
+
+// The toast manager and the `Toaster` load on the first toast instead of with the shell chunk, which keeps them out of
+// the first page load. The manager drops a toast that nothing listens to, so a toast waits for the `Toaster` to mount.
 let requested = false;
 const listeners = new Set<() => void>();
+let mounted: () => void;
+const isMounted = new Promise<void>((resolve) => (mounted = resolve));
 
-// The `Toaster` renders beside the page rather than inside it, so it can't read the page's props: the panel's path,
-// which tells an action's URL into the panel from any other, follows the visits.
-let panelPath: string | undefined;
+// The `Toaster` renders beside the page rather than inside it, so it can't read the page's props: they follow the
+// visits, for the panel's path, which tells an action's URL into the panel from any other, and the messages.
+let props: Partial<SharedData> = {};
 router.on('navigate', ({ detail: { page } }: { detail: { page: Page<SharedData> } }) => {
-    panelPath = page.props.panel?.path;
+    props = page.props;
 });
 
 /** Subscribes to the first toast, for `useSyncExternalStore`. */
@@ -26,6 +38,16 @@ export function hasToasts(): boolean {
     return requested;
 }
 
+/** Tells the toasts waiting for the `Toaster` that it listens to the manager. */
+export function toasterMounted(): void {
+    mounted();
+}
+
+/** The messages of the page shown, for the `Toaster`. */
+export function toastTranslator(): Translator {
+    return translator(props);
+}
+
 /**
  * Shows a toast in the panel's `Toaster`: its icon in its color, its body and its actions, for its duration. A
  * persistent toast stays until the user closes it, and picking an action closes it.
@@ -35,33 +57,31 @@ export async function toast({ status, title, body, icon, iconColor, duration, ac
         requested = true;
         listeners.forEach((listener) => listener());
     }
-    const [{ toast }, { textColor }, parts] = await Promise.all([
-        import('sonner'),
-        import('@/components/columns/color'),
+    const [{ toast }, parts] = await Promise.all([
+        import('@/components/ui/toast'),
         icon || actions?.length
             ? Promise.all([import('@/components/icon'), import('@/components/notification-actions')])
             : null,
+        isMounted,
     ]);
-    const show = { success: toast.success, warning: toast.warning, danger: toast.error, info: toast.info }[status];
     const [iconModule, actionsModule] = parts ?? [];
-    const persistent = duration === 'persistent';
-    const id = show(title, {
-        description:
+    const data: ToastData = {
+        status,
+        icon: icon && iconModule ? createElement(iconModule.Icon, { name: icon }) : undefined,
+        iconColor: iconColor ?? undefined,
+        actions:
             actions?.length && actionsModule
-                ? createElement(
-                      'div',
-                      null,
-                      body,
-                      createElement(actionsModule.NotificationActions, {
-                          actions,
-                          panelPath,
-                          onAction: () => toast.dismiss(id),
-                      }),
-                  )
-                : (body ?? undefined),
-        icon: icon && iconModule ? createElement(iconModule.Icon, { name: icon, className: 'size-4' }) : undefined,
-        classNames: iconColor ? { icon: textColor(iconColor) } : undefined,
-        duration: persistent ? Infinity : (duration ?? undefined),
-        closeButton: persistent || undefined,
+                ? createElement(actionsModule.NotificationActions, {
+                      actions,
+                      panelPath: props.panel?.path,
+                      onAction: () => toast.close(id),
+                  })
+                : undefined,
+    };
+    const id: string = toast.add({
+        title,
+        description: body ?? undefined,
+        timeout: duration === 'persistent' ? 0 : (duration ?? undefined),
+        data,
     });
 }

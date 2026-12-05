@@ -81,7 +81,7 @@ export function WizardLayout({ steps, renderStep, validate, validating, processi
                                     className={cn(
                                         'flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-medium [&_svg]:size-4',
                                         position === index && 'border-primary bg-primary text-primary-foreground',
-                                        position < index && 'border-primary text-primary',
+                                        position < index && 'border-primary text-primary-text',
                                         position > index && 'text-muted-foreground',
                                         errors > 0 && 'border-destructive bg-transparent text-destructive',
                                     )}

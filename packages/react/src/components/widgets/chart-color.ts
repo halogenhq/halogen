@@ -1,24 +1,18 @@
 import type { Color } from '@/types';
 
+// Each mark at 3:1 or more on a card (`css/app.css`). The warning solid is a fill beside its label only, so a warning
+// series takes the palette's amber.
 const colors: Record<Color, string> = {
-    primary: 'var(--primary)',
-    gray: 'var(--muted-foreground)',
-    danger: 'var(--destructive)',
-    // Tailwind's 500 shades, which read on both the light and the dark theme.
-    success: 'oklch(69.6% 0.17 162.48)',
-    warning: 'oklch(76.9% 0.188 70.08)',
-    info: 'oklch(68.5% 0.169 237.323)',
+    primary: 'var(--chart-1)',
+    gray: 'var(--gray)',
+    success: 'var(--success)',
+    warning: 'var(--chart-3)',
+    danger: 'var(--danger)',
+    info: 'var(--info)',
 };
 
 /** The colors that datasets and slices without their own take, in turn. */
-const palette = [
-    colors.primary,
-    colors.info,
-    colors.success,
-    colors.warning,
-    'oklch(60.6% 0.25 292.717)',
-    'oklch(64.5% 0.246 16.439)',
-];
+const palette = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
 
 /** The CSS color of `color`, or else the `index`th of the palette's. */
 export function chartColor(color: Color | null | undefined, index: number) {

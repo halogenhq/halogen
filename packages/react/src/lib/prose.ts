@@ -13,7 +13,7 @@ export const proseClass = [
     '[&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground',
     '[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em]',
     '[&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0',
-    '[&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2',
+    '[&_a]:text-primary-text [&_a]:underline [&_a]:underline-offset-2',
     '[&_img]:my-2 [&_img]:max-w-full [&_img]:rounded-md [&_hr]:border-border',
     '[&_table]:my-2 [&_table]:block [&_table]:overflow-x-auto [&_:is(th,td)]:border [&_:is(th,td)]:px-2 [&_:is(th,td)]:py-1 [&_th]:bg-muted [&_th]:text-start [&_th]:font-medium',
 ].join(' ');
