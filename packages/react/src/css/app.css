@@ -4,8 +4,6 @@
 /* Inter with its optical-size axis and JetBrains Mono, self-hosted: the panel's policy allows fonts from its own origin only. */
 @import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource-variable/jetbrains-mono';
-/* The toasts' stylesheet, which sonner would add as a `<style>` element without the policy's nonce (`vite.config.ts`). */
-@import 'sonner/dist/styles.css';
 
 @custom-variant dark (&:is(.dark *));
 

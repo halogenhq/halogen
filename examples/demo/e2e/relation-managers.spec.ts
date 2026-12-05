@@ -10,7 +10,7 @@ const managers = (page: Page) => page.getByRole('region', { name: 'Related recor
 const tab = (page: Page, name: string) => managers(page).getByRole('tab', { name });
 const panel = (page: Page) => managers(page).getByRole('tabpanel');
 const rows = (page: Page) => panel(page).locator('tr[data-record-row]');
-const toast = (page: Page, text: string) => page.locator('[data-sonner-toast]', { hasText: text }).first().waitFor();
+const toast = (page: Page, text: string) => page.locator('[data-slot="toast"]', { hasText: text }).first().waitFor();
 
 /** Opens the edit page of the staff member whose email is `email`, and returns their key. */
 async function editStaff(page: Page, email: string) {

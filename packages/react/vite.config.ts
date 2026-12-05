@@ -47,23 +47,6 @@ function runtimeEntries(): Plugin {
     };
 }
 
-// Sonner adds its stylesheet as a `<style>` element when it loads, without the nonce that the panel's strict
-// `style-src-elem` asks for, and takes no option to stop. `app.css` imports the same stylesheet, so its injection
-// becomes a no-op; the build fails if a new sonner changes the function, rather than shipping a refused style.
-const sonnerInjection = 'function __insertCSS(code) {';
-
-function sonnerWithoutInjectedCss(): Plugin {
-    return {
-        name: 'halogen:sonner-without-injected-css',
-        transform(code, id) {
-            if (!/[\\/]node_modules[\\/]sonner[\\/]dist[\\/]index\.mjs$/.test(id)) return null;
-            if (!code.includes(sonnerInjection))
-                throw new Error("sonner's `__insertCSS` changed: update vite.config.ts");
-            return code.replace(sonnerInjection, `${sonnerInjection} return;`);
-        },
-    };
-}
-
 // Lucide's `DynamicIcon` loads each icon as its own chunk through a map of every icon, and an icon that the renderer
 // imports by name is a chunk of its own too, since the map imports it as well. Each icon chunk is named by its content
 // hash, which the panel serves `immutable`, so a browser fetches an icon once per release and never revalidates it.
@@ -82,7 +65,7 @@ function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): 
 export default defineConfig({
     base: '/vendor/halogen/',
     publicDir: false,
-    plugins: [react(), tailwindcss(), facadeEntry(), runtimeEntries(), sonnerWithoutInjectedCss()],
+    plugins: [react(), tailwindcss(), facadeEntry(), runtimeEntries()],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     build: {
         outDir: '../../crates/halogen/dist',

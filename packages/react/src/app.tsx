@@ -87,14 +87,14 @@ router.on('httpException', ({ detail: { response } }) => {
     return false;
 });
 
-const Toaster = lazy(() => import('@/components/ui/sonner').then(({ Toaster }) => ({ default: Toaster })));
+const Toaster = lazy(() => import('@/components/toaster').then(({ Toaster }) => ({ default: Toaster })));
 
 /** The `Toaster`, mounted with the first toast (`lib/toast`). */
 function Toasts() {
     const shown = useSyncExternalStore(subscribeToToasts, hasToasts);
     return shown ? (
         <Suspense>
-            <Toaster richColors />
+            <Toaster />
         </Suspense>
     ) : null;
 }
