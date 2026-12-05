@@ -548,6 +548,7 @@ Each phase below lands its feature in the place that its row names, as the phase
 - the charts' axes in Halogen's date format: the subscribers' days and the posts' weeks (P11 T11.6's locale bucket labels);
 - the Redirects notice on the post's edit page alone (P18 T18.4's scoped render hooks);
 - the Calendar's previous and next months (P34 T34.4's route parameters and partial props on custom pages);
+- the contributors' portal's own words in Vietnamese, the keys of a `Portal` catalog that it registers with `catalog` (P16 T16.6);
 - the profile's `avatar` (P30 T30.4's file uploads on schema pages);
 - the post's Author select named by its relation, `Post::user`, rather than its key (P52 T52.2, U42);
 - the Posts and Subscribers searches folded for case and accents on SQLite (P45 T45.3, U23);
