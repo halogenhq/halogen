@@ -529,6 +529,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `fill`, served as the page's `actionModal` prop under the run's authorization, with its relationship select's label | `ChangeAuthor` on posts | The editor sees who writes the post before handing it over. | [Actions](../../crates/halogen/docs/actions.md#opening-on-the-record) |
 | `content`, `modal_heading_with`, `modal_icon_color` | `Approve` on comments | The moderator reads the comment whole, which the queue's row cuts short, before it shows on the website. | [Actions](../../crates/halogen/docs/actions.md#opening-on-the-record) |
 | `modal_description_with` | `Publish` on posts | The modal names the post that goes live. | [Actions](../../crates/halogen/docs/actions.md#opening-on-the-record) |
+| An action's `steps`, a wizard over Precognition on the action's endpoint | "Schedule a meetup" (`ScheduleMeetup`) in the venue View's `view_header_actions`: the event, then its time, which opens the new meetup's edit page | An organiser reading about a venue plans the next night there, and each step is checked before the next opens. | [Actions](../../crates/halogen/docs/actions.md#steps) |
 | `extra_footer_action`, `FooterAction`, a stacked modal and Precognition on the action's endpoint | `Publish`'s "Schedule instead" (`SchedulePost`) on posts | An editor who means to plan the post into the calendar rather than publish it goes on from the same modal, with the time it holds. | [Actions](../../crates/halogen/docs/actions.md#footer-actions) |
 | Unsaved-changes alerts on a modal | `ChangeAuthor` on posts, under the panel's `unsaved_changes_alerts()` | A new author chosen and then closed by mistake asks before it is lost. | [Actions](../../crates/halogen/docs/actions.md#modals-and-input) |
 | `slide_over`, `without_closing_by_clicking_away`, a `Repeater` input | `AddSpeakers` on meetups | A long list of speakers, costly to type again after a stray click. | [Actions](../../crates/halogen/docs/actions.md#shaping-the-modal) |
@@ -568,7 +569,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `hint_action` on a schema page's form | "Send a test email" (`SendTestEmail`) beside Settings `contact_email`, for editors | An editor checks that the magazine's mail goes out from an address before saving it. | [Actions](../../crates/halogen/docs/actions.md#form-actions) |
 | `hint_client_action`, `ClientAction::set` | "Generate from name" on Category `slug` | A renamed section takes the slug of its new name again, which the slug stopped following once edited. | [Actions](../../crates/halogen/docs/actions.md#client-actions) |
 | `ActionResult::success`, `notify`, `none`; `Notification`, `Status` | `Publish`'s `ActionResult::success(..)` and every other action's toast, the profile's "Profile saved.", the Redirects check's success or info through `notify`, "Locate on map"'s warning when OpenStreetMap finds nothing, and the Settings page's `none()`, which shows "Saved." | | [Actions](../../crates/halogen/docs/actions.md#results-and-notifications) |
-| `key_bindings` with `KeyBinding` and `Key`, run on the row that has the focus, and the boot check of a page's shared bindings | `Publish` on posts (`alt+shift+p`), `Approve` on comments (`a`) | An editor publishes from the list without the mouse, and a moderator works through the queue with one key per comment. | [Actions](../../crates/halogen/docs/actions.md#triggers) |
+| `key_bindings` with `KeyBinding` and `Key`, run on the row that has the focus, and the boot check of a page's shared bindings | `Publish` on posts (`alt+shift+p`), `Approve` on comments (`a`) | An editor publishes from the list without the mouse, and a moderator works through the queue with one key per comment. | [Actions](../../crates/halogen/docs/actions.md#key-bindings) |
 
 ### Relation managers
 
@@ -657,8 +658,9 @@ Each phase below lands its feature in the place that its row names, as the phase
 - the Calendar's previous and next months (P34 T34.4's route parameters and partial props on custom pages);
 - the contributors' portal's own words in Vietnamese, the keys of a `Portal` catalog that it registers with `catalog` (P16 T16.6), its drafts' resource labels, navigation and page titles among them (P52 T52.5's catalog keys for constant labels);
 - the profile's `avatar` (P30 T30.4's file uploads on schema pages);
-- "Schedule a meetup", a wizard of `steps` over Precognition, in the Venue View's `view_header_actions` (P8 T8.9's demo);
-- "Pending" in the Comments list's header, a `badge()` trigger with the queue's count as its `count_badge`, which opens the Pending tab (P8 T8.11's count that a trigger in `index_header_actions` reads per request);
+- "Pending" in the Comments list's header, a `badge()` trigger with the queue's count as its `count_badge`, which opens the Pending tab (P8 T8.13's count that a trigger in `index_header_actions` reads per request);
+- "Add comment" on the Post View shown only to the staff who may create comments (P8 T8.13's `UrlAction` authorization);
+- "Create post" in the command palette from any page, such as the Comments queue (P42 T42.10's can-create flag per resource);
 - the Settings page's refused save, asserted by its fields' typed errors in `tests/pages/settings.rs` (P10 T10.7);
 - the post's Author select named by its relation, `Post::user`, rather than its key (P52 T52.2, U42);
 - the Posts and Subscribers searches folded for case and accents on SQLite (P45 T45.3, U23);
