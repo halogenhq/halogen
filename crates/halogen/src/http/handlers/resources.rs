@@ -508,18 +508,22 @@ pub async fn update<U: PanelUser>(
     })
 }
 
-/// Where a saved record's page goes when its resource has no hook that chooses: the panel's `page`,
-/// at the record's key as saved. A record page that the user may not open falls back to the edit
-/// page, then the View page, then the list.
+/// Where a saved record's page goes when its resource has no hook that chooses (see [`saved_path`]).
 fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
+    panel.url(&saved_path(slug, saved, page))
+}
+
+/// The path in the panel of the panel's `page` for a saved record, at its key as saved. A record page
+/// that the user may not open falls back to the edit page, then the View page, then the list.
+fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
     let key = key_segment(&saved.key);
     let (update, view) = (saved.can.contains(&"update"), saved.can.contains(&"view"));
     match page {
-        RedirectPage::Index => panel.url(&format!("/{slug}")),
-        RedirectPage::View if view => panel.url(&format!("/{slug}/{key}")),
-        _ if update => panel.url(&format!("/{slug}/{key}/edit")),
-        _ if view => panel.url(&format!("/{slug}/{key}")),
-        _ => panel.url(&format!("/{slug}")),
+        RedirectPage::Index => format!("/{slug}"),
+        RedirectPage::View if view => format!("/{slug}/{key}"),
+        _ if update => format!("/{slug}/{key}/edit"),
+        _ if view => format!("/{slug}/{key}"),
+        _ => format!("/{slug}"),
     }
 }
 
@@ -610,4 +614,31 @@ pub(super) fn respond_with<U: PanelUser, T>(
     }
     toast.send()?;
     Ok(Redirect::back().into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_record_goes_to_the_panels_page_or_the_next_one_the_user_may_open() {
+        let saved = |can: &[&'static str]| SavedRecord {
+            key: "a b".into(),
+            can: can.to_vec(),
+            title: None,
+            redirect: None,
+            notification: None,
+        };
+        let all = saved(&["view", "update"]);
+        assert_eq!(saved_path("posts", &all, RedirectPage::Edit), "/posts/a%20b/edit");
+        assert_eq!(saved_path("posts", &all, RedirectPage::View), "/posts/a%20b");
+        assert_eq!(saved_path("posts", &all, RedirectPage::Index), "/posts");
+        let viewer = saved(&["view"]);
+        assert_eq!(saved_path("posts", &viewer, RedirectPage::Edit), "/posts/a%20b");
+        let editor = saved(&["update"]);
+        assert_eq!(saved_path("posts", &editor, RedirectPage::View), "/posts/a%20b/edit");
+        for page in [RedirectPage::Edit, RedirectPage::View] {
+            assert_eq!(saved_path("posts", &saved(&[]), page), "/posts");
+        }
+    }
 }

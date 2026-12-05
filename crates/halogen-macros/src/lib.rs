@@ -225,6 +225,13 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// error halts the write: a client error such as `laravel::abort_with(409, "..")` shows its message
 /// as a danger toast, and with transactions, rolls the write back.
 ///
+/// Optional `fn create_page_redirect(record: &Post) -> ResourcePage<'_, i64>` and
+/// `fn edit_page_redirect` choose the page that the create and edit pages go to once they save,
+/// over the panel's `resource_create_page_redirect` and `resource_edit_page_redirect`, and
+/// `fn created_notification(record: &Post) -> Option<Notification>` and `fn saved_notification`
+/// replace the toast that names the model and the record, or send none. A relation manager saves
+/// in a modal that stays on its page, so it takes the toasts' hooks and not the redirects'.
+///
 /// An optional `fn record_actions(actions: Actions<Self>) -> Actions<Self>` lists the actions on each
 /// row, as `actions.add::<Publish>()`, where `Publish` implements `halogen::Action<PostResource>`.
 /// The macro implements `halogen::ModelResource`, which types an action's record and user. A run of
