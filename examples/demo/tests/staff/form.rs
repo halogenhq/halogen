@@ -85,7 +85,6 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
         .store_raw::<StaffResource>(json!({
             "id": admin.id,
             "email_verified_at": "2026-01-01T00:00:00Z",
-            "api_token": "tok_forged",
             "name": "Zed",
             "email": "zed@example.com",
             "role": "author",
@@ -102,7 +101,6 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
     assert_ne!(zed.id, admin.id);
     assert_eq!(zed.role, Role::Author);
     assert!(zed.email_verified_at.is_none(), "email_verified_at isn't a form field");
-    assert!(zed.api_token.is_none(), "nor is api_token");
     assert!(laravel::hash::check("secret123", zed.password.as_ref()).await);
     app.assert_database_has(
         "users",

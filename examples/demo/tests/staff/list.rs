@@ -352,10 +352,12 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         .acting_as(&admin)
         .await
         .assert_halogen();
-    edit.equals("record.name", "Tess").missing("record.api_token");
+    edit.equals("record.name", "Tess")
+        .equals("record.api_token", "tok_secret");
     assert_eq!(
         attributes(edit.prop("record")),
         [
+            "api_token",
             "avatar",
             "bio",
             "categories",
@@ -368,5 +370,13 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         ],
         "the form's fields, without the passwords, and the record's version"
     );
+
+    app.halogen()
+        .edit::<StaffResource>(tess.id)
+        .acting_as(&staff(Role::Editor).await?)
+        .await
+        .assert_halogen()
+        .equals("record.name", "Tess")
+        .missing("record.api_token");
     Ok(())
 }
