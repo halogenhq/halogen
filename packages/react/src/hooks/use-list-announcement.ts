@@ -1,8 +1,6 @@
+import type { ListAnnouncement } from '@ui-sdk/react/combobox';
 import { useCallback } from 'react';
 import { useTranslator } from '@/lib/i18n';
-
-/** What UI SDK hands a list's `announcement`: the results as typing pauses, or a removed chip. */
-type ListAnnouncement = { type: 'results'; count: number; loading: boolean } | { type: 'removed'; label: string };
 
 /**
  * The words a searchable list announces, in the panel's language, for UI SDK's `announcement` on a combobox or a
