@@ -10,6 +10,7 @@ use super::csv;
 use super::queued::QueuedColumn;
 use crate::ModelColumn;
 use crate::i18n;
+use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::schema::{self, BuiltinColumn};
 use crate::table::{Table, TableColumn};
@@ -23,7 +24,7 @@ use crate::table::{Table, TableColumn};
 /// hidden or its `visible_when` denies them, stays out of their export.
 pub struct ExportColumn<M> {
     name: &'static str,
-    label: Option<String>,
+    label: Option<Label>,
     is_protected: bool,
     model: PhantomData<fn() -> M>,
 }
@@ -39,9 +40,9 @@ impl<M> ExportColumn<M> {
         }
     }
 
-    /// Sets the header, which defaults to the table column's label, or to the column's name, as in
-    /// "Canonical url".
-    pub fn label(mut self, label: impl Into<String>) -> Self {
+    /// Sets the header, as words or a key of the application's [`Catalog`](crate::i18n::Catalog),
+    /// which defaults to the table column's label, or to the column's name, as in "Canonical url".
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
         self
     }
@@ -95,13 +96,18 @@ impl<M: 'static> Sheet<M> {
         for column in overrides {
             match columns.iter_mut().find(|shown| shown.name == column.name) {
                 Some(shown) => {
-                    shown.label = column.label.clone().unwrap_or_else(|| shown.label.clone());
+                    if let Some(label) = &column.label {
+                        shown.label = label.text();
+                    }
                     shown.is_protected = column.is_protected;
                 }
                 None if table.is_withheld(column.name) => {}
                 None => columns.push(SheetColumn {
                     name: column.name,
-                    label: column.label.clone().unwrap_or_else(|| label_for(column.name)),
+                    label: column
+                        .label
+                        .as_ref()
+                        .map_or_else(|| label_for(column.name), Label::text),
                     format: Format::Raw,
                     is_protected: column.is_protected,
                     computed: None,

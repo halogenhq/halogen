@@ -14,6 +14,9 @@
 //! [`Panel::locale`](crate::Panel::locale) or [`Panel::locale_using`](crate::Panel::locale_using).
 //! laravel-rust has no translation module yet (upstream ask U7), so Halogen keeps its own.
 //!
+//! The application's own messages, such as its labels, are a [`Catalog`] of its own, whose keys are
+//! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers.
+//!
 //! The request's [`timezone`] comes from [`Panel::timezone`](crate::Panel::timezone) or
 //! [`Panel::timezone_using`](crate::Panel::timezone_using).
 
@@ -23,8 +26,12 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde_json::{Map, Value};
 
+mod catalog;
 mod timezone;
 
+pub(crate) use catalog::{CatalogCheck, problems as catalog_problems};
+pub use catalog::{Catalog, Label, Messages};
+pub use halogen_macros::Catalog;
 pub use timezone::timezone;
 pub(crate) use timezone::{UTC, set_timezone, start_of_day, timezone_name, zone_problem};
 
@@ -113,6 +120,11 @@ impl Translator {
                 "the panel's locale `{locale}` has no messages: add them with `Panel::translations(\"{locale}\", ..)`"
             )
         })
+    }
+
+    /// The tags of the locales that the panel has messages for, `en` among them.
+    pub(crate) fn locales(&self) -> Vec<&str> {
+        self.catalogs.keys().map(String::as_str).collect()
     }
 
     fn find(&self, tag: &str) -> Option<&str> {

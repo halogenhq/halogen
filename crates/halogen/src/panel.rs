@@ -90,6 +90,9 @@ pub struct Panel<U> {
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
+    /// The checks of the application's catalogs that [`catalog`](Self::catalog) registers, each given
+    /// the panel's locales.
+    pub(crate) catalogs: Vec<(TypeId, i18n::CatalogCheck)>,
     /// The IANA name of the zone that the panel shows and reads dates in, which
     /// [`timezone`](Self::timezone) sets.
     pub(crate) timezone: Cow<'static, str>,
@@ -172,6 +175,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             locale: Cow::Borrowed(i18n::FALLBACK),
             locale_resolver: None,
             translator: Arc::default(),
+            catalogs: Vec::new(),
             timezone: Cow::Borrowed(i18n::UTC),
             timezone_resolver: None,
             checks: BootChecks::default(),
@@ -359,6 +363,19 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     pub fn translations(mut self, locale: &str, json: &str) -> Self {
         if let Err(problem) = Arc::make_mut(&mut self.translator).add(locale, json) {
             self.checks.problem(problem);
+        }
+        self
+    }
+
+    /// Registers the application's catalog `C`, whose keys the builders take as labels, as
+    /// `.label(Forge::StartsAt)`, and which `#[derive(halogen::i18n::Catalog)]` implements.
+    ///
+    /// The panel fails to boot when a locale of the panel, `en` or one that
+    /// [`translations`](Self::translations) adds, has no messages in the catalog or lacks the message
+    /// of one of its keys, and when the catalog's messages name a key that it doesn't declare.
+    pub fn catalog<C: i18n::Catalog>(mut self) -> Self {
+        if !self.catalogs.iter().any(|(catalog, _)| *catalog == TypeId::of::<C>()) {
+            self.catalogs.push((TypeId::of::<C>(), i18n::catalog_problems::<C>));
         }
         self
     }
@@ -936,6 +953,7 @@ impl<U> Clone for Panel<U> {
             locale: self.locale.clone(),
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
+            catalogs: self.catalogs.clone(),
             timezone: self.timezone.clone(),
             timezone_resolver: self.timezone_resolver.clone(),
             checks: self.checks.clone(),

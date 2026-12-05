@@ -5,6 +5,7 @@
 mod action;
 mod args;
 mod blocks;
+mod catalog;
 mod columns;
 mod database_notification;
 mod input;
@@ -53,6 +54,18 @@ pub fn has_icon(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(HasDescription, attributes(description))]
 pub fn has_description(item: TokenStream) -> TokenStream {
     options::expand_description(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes each variant of a unit-only enum a key of the application's messages:
+/// `#[derive(halogen::i18n::Catalog)]` implements `halogen::i18n::Catalog` with the messages of each
+/// locale that `#[catalog(en = include_str!("../lang/forge/en.json"), vi = ..)]` names, and
+/// `Display` with the key's message in the request's locale. A variant's key is its
+/// `#[key("meetups.this_week")]`, or else its name in snake case, as `starts_at` for `StartsAt`.
+#[proc_macro_derive(Catalog, attributes(catalog, key))]
+pub fn catalog(item: TokenStream) -> TokenStream {
+    catalog::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

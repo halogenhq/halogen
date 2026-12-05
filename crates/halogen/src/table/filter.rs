@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::schema;
 
@@ -10,7 +11,7 @@ use crate::schema;
 pub struct Filter {
     name: &'static str,
     column: Option<&'static str>,
-    label: Option<String>,
+    label: Option<Label>,
     props: Map<String, Value>,
 }
 
@@ -45,7 +46,7 @@ impl Filter {
 
     /// The filter's label, which defaults to its name in sentence case.
     pub fn label(&self) -> String {
-        self.label.clone().unwrap_or_else(|| label_for(self.name))
+        self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
     }
 
     /// Sets a prop only this filter type knows about.
@@ -66,7 +67,7 @@ impl Filter {
         self.name = name;
     }
 
-    pub(crate) fn set_label(&mut self, label: String) {
+    pub(crate) fn set_label(&mut self, label: Label) {
         self.label = Some(label);
     }
 }
@@ -162,8 +163,9 @@ macro_rules! filter {
                 self
             }
 
-            /// Sets the label. It defaults to the filter's name, as in "Email verified at".
-            pub fn label(mut self, label: impl Into<String>) -> Self {
+            /// Sets the label, as words or a key of the application's
+            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the filter's name, as in "Email verified at".
+            pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.filter.set_label(label.into());
                 self
             }

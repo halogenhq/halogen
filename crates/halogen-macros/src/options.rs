@@ -153,7 +153,7 @@ pub fn expand_description(item: TokenStream) -> syn::Result<TokenStream> {
 }
 
 /// The variants of a unit-only enum, which the derive named `derive` takes.
-fn unit_variants<'a>(input: &'a DeriveInput, derive: &str) -> syn::Result<Vec<&'a Variant>> {
+pub(crate) fn unit_variants<'a>(input: &'a DeriveInput, derive: &str) -> syn::Result<Vec<&'a Variant>> {
     let Data::Enum(data) = &input.data else {
         return Err(syn::Error::new_spanned(
             &input.ident,

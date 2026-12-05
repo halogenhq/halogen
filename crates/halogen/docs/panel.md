@@ -235,7 +235,34 @@ Halogen's own messages are English, from its `en` catalog, [`resources/lang/en.j
 
 `locale("vi")` shows the whole panel in a locale whose messages the panel has, `en` by default. `locale_using(|request, user| ..)` picks each request's locale, such as from the user's settings or the `Accept-Language` header. A locale without messages, or `None`, falls back to `locale`, and a regional tag takes its language's messages, as `vi-VN` takes `vi`'s. The Forge is a Hanoi newsroom: each staff member's language, or else the browser's.
 
-The labels that you set, such as a field's `label` or a resource's `model_label`, are your application's to translate.
+The labels that you set are your application's own messages. Written as words, as `label("Starts")`, a label shows as it is in every locale. An application that shows its words in more than one language keeps them in a catalog of its own: an enum whose variants are the keys, which `#[derive(Catalog)]` gives each locale's messages, a flat JSON object from keys to messages as Halogen's catalogs are. A variant's key is its name in snake case, or its `#[key("..")]`. A builder's `label` takes a variant in place of words, so the compiler checks each key, and the panel shows its message in the request's locale, or else in `en`:
+
+```rust
+# use app::*;
+use halogen::i18n::Catalog;
+use halogen::table::{Table, TextColumn};
+
+use crate::models::Post;
+
+/// The words that the newsroom's pages show beside Halogen's messages.
+#[derive(Clone, Copy, Catalog)]
+#[catalog(
+    en = r#"{ "headline": "Headline", "word_count": "Words" }"#,
+    vi = r#"{ "headline": "Tiêu đề", "word_count": "Số chữ" }"#,
+)]
+pub enum Newsroom {
+    #[key("headline")]
+    Title,
+    WordCount,
+}
+
+fn table(table: Table<Post>) -> Table<Post> {
+    table.columns((TextColumn::new(Post::title).label(Newsroom::Title),))
+}
+# fn main() {}
+```
+
+An application keeps each locale's messages in a file, as `en = include_str!("../lang/newsroom/en.json")`, and `.catalog::<Newsroom>()` registers the catalog with the panel, which then fails to boot when a locale of the panel, `en` or one that `translations` adds, has no messages in the catalog or lacks the message of a key, and when the catalog's messages name a key that it doesn't declare, as a misspelt key's. Fields, columns, filters, table tabs, entries, export columns and actions take a key as their label. A key's `Display` and its `message()` give its message in the request's locale to the application's own code, such as a `HasLabel` enum's labels, and `message_with(&[("count", &3)])` replaces its `:name` placeholders. A label that the resource macro, a page or a navigation item takes as a constant, such as a resource's `model_label` or a custom page's `TITLE`, shows as it is.
 
 ## Time zones
 
@@ -541,7 +568,7 @@ A notification sent inside a write's transaction is stored only when the write c
 | `icons` | Replaces the panel's own [icons](#icons). |
 | `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
-| `translations`, `locale`, `locale_using` | [Languages](#languages). |
+| `translations`, `locale`, `locale_using`, `catalog` | [Languages](#languages). |
 | `timezone`, `timezone_using` | [Time zones](#time-zones). |
 | `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
