@@ -10,9 +10,13 @@
 
 ## Introduction
 
-A table's `.filters((..))` narrows its records. Each filter takes a typed column, a relation, or a query of the resource's own, and reads its state from the URL as `filter[name]`, so `/admin/posts?filter[published]=1&filter[stage][]=draft` is a list that can be bookmarked and shared. The list applies only the filters that the table declares, and ignores any other `filter[..]` and any value a filter doesn't offer. `filters` takes a tuple of up to 32 filters, or an array or `Vec` of one type; call it again to add more.
+Filters narrow the records of a resource's list. A table declares them with `.filters((..))`, which takes a tuple of up to 32 filters, or an array or `Vec` of one type, and adds them after those it has, so a long table can call it more than once. Each filter is bound to a typed column of the table's model, to one of its relations, or to a query method of the resource, so a filter on another model's column doesn't compile.
 
-Every filter has a `name`, the key it reads, which defaults to its column's name, and a `label`, which defaults to that name in sentence case. `tab` is the key of the list's [tabs](columns.md#tabs), so a filter of that name panics as the panel builds the table. A filter's `default` filters the list while the URL sets none of the table's filters, as when the list first opens. Each active filter shows a chip above the table that removes it, beside a Reset that removes them all. A filter on a column that the user may not see, through the column's `visible_when`, leaves the table with the column (see [Options of every column](columns.md#options-of-every-column)).
+A filter keeps its state in the URL, under `filter[name]`: `/admin/posts?filter[published]=1&filter[stage][]=draft` is a filtered list that a user can bookmark or send to a colleague. The server reads only the filters that the table declares, and only the values that a filter offers; it ignores any other `filter[..]` key and value.
+
+`name` sets the key that a filter reads. It defaults to the column's name, and `tab` is the key of the list's [tabs](columns.md#tabs), so a filter named `tab` panics as the panel builds the table. `label` defaults to the name in sentence case, as "Email verified at", and takes words or a key of the application's [catalog](panel.md#languages). `default` filters the list whenever the URL sets none of the table's filters, as when the list first opens.
+
+Each active filter shows a chip above the table, such as "Stage: Draft, Ready" or "Subscribed from 2026-01-01", that removes it. Reset, beside the chips, clears the search and returns every filter to its default, while a user who removes every chip sees the whole list, unfiltered even by the defaults. Each change visits the list, and once the records arrive the table tells screen readers what it shows. A filter on a column that the user may not see leaves the table with the column (see [Options of every column](columns.md#options-of-every-column)). A test sets a list's filters by typed column, as `filter(Post::published, true)` (see [Visiting pages](testing.md#visiting-pages)).
 
 ## Available filters
 
@@ -26,7 +30,9 @@ Every filter has a `name`, the key it reads, which defaults to its column's name
 
 ## Ternary filters
 
-A `TernaryFilter` offers yes, no and either. On a `bool` column it filters on the value; on any other nullable column, such as a post's cover, it filters on whether the column is set. `placeholder`, `true_label` and `false_label` name the three choices, which read "All", "Yes" and "No" without them:
+A `TernaryFilter` asks a yes-or-no question and lets the user leave it unasked. On a `bool` or `Option<bool>` column it keeps the records of that value; on any other nullable column, such as a post's cover, it asks whether the column is set. Its three choices read "All", "Yes" and "No" unless `placeholder`, `true_label` and `false_label` word them for the question. `default(true)` opens the list on the yes records, and `default(false)` on the no records.
+
+The Forge's posts list asks whether a post is published and whether it has a cover:
 
 ```rust
 # use app::*;
@@ -59,9 +65,13 @@ impl PostResource {
 
 ## Select filters
 
-A `SelectFilter` keeps the records whose column holds the chosen option, or with `multiple()`, one of the chosen options, as `filter[stage][]=draft&filter[stage][]=ready`. It reads the URL's value as the column's type, so `filter[views]=3` compares a number column with the number 3. Only the values of its `options` filter the list, and a filter reads at most 1,000 values. `searchable()` lets the user narrow the options by typing, and `has_empty_option()` adds a choice for the records without a value, which `empty_option_label` names; a filter can't be both `multiple` and have an empty option.
+A `SelectFilter` keeps the records whose column holds the chosen option. It takes the columns that a form's `Select` writes, and reads the URL's value as the column's type, so `filter[views]=3` compares a number column with the number 3. `options` lists the choices as `(value, label)` pairs, such as an enum's `Stage::options()`, and only those values filter the list. `placeholder` words the choice that filters nothing, "All" by default, and `searchable()` lets the user narrow a long list of choices by typing.
 
-`SelectFilter::relationship(Post::category, Category::name)` filters through a relation, as `filter[category]=3`, and is named after it. It offers the related records, labelled by the title column, that the panel's resource of the related model lets the user see: those of that resource's `query` scope, and only to a user whom its `view_any` allows. The list page carries the first 50 by title. A filter with more related records searches them on the server as the user types, starting with those 50, as a `searchable()` filter does whatever their number; a `searchable()` filter loads none with the page unless `preload()` starts it with the first ones. The chip of an active filter shows the chosen records' titles, which one query reads however many are chosen. The Forge's posts list filters by stage, author and category:
+`multiple()` lets the user choose several options, sent as `filter[stage][]=draft&filter[stage][]=ready`, and keeps the records that hold any of them; a filter reads at most 1,000 values from the URL. `has_empty_option()` adds a choice for the records without a value, labelled "None" unless `empty_option_label` says otherwise. A list query can't keep the records equal to some values and those without one, so a filter that is both `multiple` and `has_empty_option` panics as the panel builds the table.
+
+`SelectFilter::relationship(Post::category, Category::name)` filters through a relation, as `filter[category]=3`, and is named after it. Its choices are the related records, labelled by the title column, that the panel's resource of the related model lets the user see: those in that resource's `query` scope, offered only to a user whom its `view_any` allows. The list page carries the first 50 by title. Past 50, the filter searches the related records on the server as the user types, starting from those first 50. A `searchable()` filter always searches on the server, and loads no records with the page unless `preload()` starts it with the first ones, as The Forge's comments queue searches the magazine's posts without reading any as the queue opens. The chip of an active relationship filter shows the chosen records' titles, which one query reads however many are chosen.
+
+The Forge's posts list filters by stage, author and category, and lists the posts that no section holds as "Uncategorized":
 
 ```rust
 # use app::*;
@@ -85,7 +95,8 @@ impl PostResource {
                     .options(Stage::options())
                     .multiple()
                     .placeholder("Any stage"),
-                SelectFilter::relationship(Post::user, User::name).label("Author").searchable(),
+                // Past 50 staff, the filter searches the masthead on the server.
+                SelectFilter::relationship(Post::user, User::name).label("Author"),
                 SelectFilter::relationship(Post::category, Category::name)
                     .label("Category")
                     .has_empty_option()
@@ -99,7 +110,11 @@ impl PostResource {
 
 ## Date filters
 
-A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. The days of a timestamp column are UTC's, and those of a `civil::DateTime` column its own wall days. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
+A `DateFilter` keeps the records of a range of days, inclusive: from one day, until another, or between both. The user picks the days in two date inputs, and the URL holds them as `from..until`, either of which may be left out, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. A range with a day that isn't a date, or with no day at all, filters nothing.
+
+The days of a `Timestamp` column run from midnight to midnight in the [panel's time zone](panel.md#time-zones), so a filter keeps exactly the records that the list shows on those days, wherever the user's browser is. A `civil::Date` column's days are its dates, and a `civil::DateTime` column's are its own wall days, which no zone shifts.
+
+The Forge's support team works with confirmed, subscribed readers, so its subscribers list opens on them, and filters the readers by when they subscribed:
 
 ```rust
 # use app::*;
@@ -135,7 +150,9 @@ impl SubscriberResource {
 
 ## Query filters
 
-A `QueryFilter` applies a query of the resource's own, in a method marked `#[filter("name")]` that takes the list's query, the user and the filter's value. It shows as a checkbox, or with `toggle()` as a switch, and `default()` turns it on until the URL says otherwise. `#[halogen::resource]` checks that the two match: a `QueryFilter::new` with no method of its name fails to compile, and a method that no filter applies fails the boot. The Forge's organisers plan ahead, so the meetups list shows upcoming meetups unless asked otherwise:
+A `QueryFilter` narrows the list with a query of the resource's own, for a question that no column answers alone, such as "my posts" or "upcoming meetups". `QueryFilter::new("upcoming")` reads `filter[upcoming]`, and while its value is `1` or `true`, the resource's method marked `#[filter("upcoming")]` runs with the list's query, the user and the filter's value, and returns the narrowed query. The filter shows as a checkbox, or with `toggle()` as a switch, and `default()` turns it on until the URL says otherwise.
+
+`#[halogen::resource]` pairs the filters with their methods: a `QueryFilter::new` whose name no method carries doesn't compile, and a method that no filter applies fails the boot. The Forge's organisers plan ahead, so the meetups list shows the upcoming meetups unless they turn the switch off:
 
 ```rust
 # use app::*;
@@ -159,7 +176,7 @@ impl MeetupResource {
             .default_sort(Meetup::starts_at, SortDirection::Asc)
     }
 
-    /// The "Upcoming" toggle, on by default.
+    /// The "Upcoming" switch, on by default.
     #[filter("upcoming")]
     fn upcoming(query: Builder<Meetup>, _user: &User, _value: &FilterValue) -> Builder<Meetup> {
         query.filter(Meetup::starts_at.ge(Timestamp::now()))
@@ -170,4 +187,4 @@ impl MeetupResource {
 
 ## Layout
 
-Up to three filters show above the table, and the rest in a popover behind a Filters button. `.filters_layout(FiltersLayout::AboveContent)` shows them all above the table, as The Forge's posts list does, and `FiltersLayout::Dropdown` puts them all in the popover, as its subscribers list does.
+A table of up to three filters shows them side by side above the records. A table of four or more puts them all in a popover behind a Filters button, whose badge counts the active ones. `.filters_layout(FiltersLayout::AboveContent)` keeps every filter above the table however many there are, as The Forge's posts list does with its six, and `FiltersLayout::Dropdown` puts even a few in the popover, as its subscribers list does with its three.

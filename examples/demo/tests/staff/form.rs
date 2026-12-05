@@ -453,3 +453,31 @@ async fn the_view_page_tells_when_the_email_was_verified(app: Application) -> la
         .assert_forbidden();
     Ok(())
 }
+
+#[laravel::test]
+async fn a_staff_member_away_from_the_newsroom_gets_their_time_zone(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let dung = staff(Role::Viewer).await?;
+    let update = |zone: Option<&str>| {
+        app.halogen()
+            .update::<StaffResource>(
+                dung.id,
+                member("Dung", &dung.email, Role::Viewer).set(User::timezone, zone.map(str::to_owned)),
+            )
+            .acting_as(&admin)
+    };
+
+    update(Some("Mars/Olympus"))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["timezone"]);
+    update(Some("Europe/Berlin")).await.assert_redirect();
+    assert_eq!(
+        User::find_or_fail(dung.id).await?.timezone.as_deref(),
+        Some("Europe/Berlin")
+    );
+    // Back on the newsroom's zone.
+    update(None).await.assert_redirect();
+    assert_eq!(User::find_or_fail(dung.id).await?.timezone, None);
+    Ok(())
+}

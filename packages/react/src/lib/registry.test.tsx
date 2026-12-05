@@ -2,8 +2,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
+import { Icon } from '@/components/icon';
 import { useFormStore, type FormStore } from '@/lib/form-store';
-import { registerHalogenComponent, registerHalogenPage, type CustomFieldProps } from '@/lib/registry';
+import {
+    registerHalogenComponent,
+    registerHalogenIcon,
+    registerHalogenPage,
+    type CustomFieldProps,
+} from '@/lib/registry';
 import type { AnyComponent, ResourceRecord } from '@/types';
 
 afterEach(cleanup);
@@ -73,5 +79,18 @@ describe('the host registry', () => {
         expect(() => registerHalogenPage('Halogen/Reports', page)).toThrow();
         registerHalogenPage('Reports', page);
         expect(() => registerHalogenPage('Reports', page)).toThrow();
+    });
+
+    it('draws a custom icon with what its asset module registers, and leaves an unregistered one empty', () => {
+        registerHalogenIcon('forge-anvil', (props) => <svg data-testid="anvil" {...props} />);
+        const { container } = render(
+            <>
+                <Icon name="custom:forge-anvil" className="size-4" />
+                <Icon name="custom:missing" />
+            </>,
+        );
+        expect(screen.getByTestId('anvil').getAttribute('class')).toBe('size-4');
+        expect(container.querySelectorAll('svg')).toHaveLength(2);
+        expect(() => registerHalogenIcon('forge-anvil', () => null)).toThrow();
     });
 });

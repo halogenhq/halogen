@@ -1,53 +1,54 @@
-import { formatDate } from '@halogenhq/react';
+import { Badge, Card, CardContent, formatDate, useTimeZone } from '@halogenhq/react';
 import { Link } from '@inertiajs/react';
 import { createElement as h } from 'react';
 
 /**
- * The month's published posts and meetups as a month grid, Monday first, inside the panel's layout, which shows the
- * page's title. Each event links to the record's page that the user may open, and its time reads as the panel's
- * columns show times.
+ * The month's published posts and meetups as a month grid, Monday first, on a card inside the panel's layout, which
+ * shows the page's title. Each event links to the record's page that the user may open, and its time reads as the
+ * panel's columns show times. The panel's card and badge draw it, and the demo's theme (`Panel::theme`) compiles its
+ * own utilities, such as the grid's fixed layout and its days' height, which Halogen's stylesheet doesn't have.
  *
  * @param {import('@halogenhq/react').CustomPageProps<import('../../../resources/js/halogen/calendar.gen').CalendarProps>} props
  */
 export default function Calendar({ props }) {
     return h(
-        'div',
-        { className: 'overflow-x-auto' },
+        Card,
+        null,
         h(
-            'table',
-            {
-                className: 'w-full text-sm',
-                style: { tableLayout: 'fixed', minWidth: '42rem' },
-                'data-calendar': props.month,
-            },
-            h('caption', { className: 'sr-only' }, `Posts and meetups in ${month(props.month)}`),
+            CardContent,
+            { className: 'overflow-x-auto' },
             h(
-                'thead',
-                null,
+                'table',
+                { className: 'w-full min-w-2xl table-fixed text-sm', 'data-calendar': props.month },
+                h('caption', { className: 'sr-only' }, `Posts and meetups in ${month(props.month)}`),
                 h(
-                    'tr',
+                    'thead',
                     null,
-                    props.weeks[0].map((day) =>
-                        h(
-                            'th',
-                            {
-                                key: day.date,
-                                scope: 'col',
-                                className: 'px-2 py-1 text-left font-medium text-muted-foreground',
-                            },
-                            weekday(day.date),
+                    h(
+                        'tr',
+                        null,
+                        props.weeks[0].map((day) =>
+                            h(
+                                'th',
+                                {
+                                    key: day.date,
+                                    scope: 'col',
+                                    className: 'px-2 py-1 text-left font-medium text-muted-foreground',
+                                },
+                                weekday(day.date),
+                            ),
                         ),
                     ),
                 ),
-            ),
-            h(
-                'tbody',
-                null,
-                props.weeks.map((week) =>
-                    h(
-                        'tr',
-                        { key: week[0].date },
-                        week.map((day) => h(Day, { key: day.date, day })),
+                h(
+                    'tbody',
+                    null,
+                    props.weeks.map((week) =>
+                        h(
+                            'tr',
+                            { key: week[0].date },
+                            week.map((day) => h(Day, { key: day.date, day })),
+                        ),
                     ),
                 ),
             ),
@@ -60,10 +61,7 @@ function Day({ day }) {
     const date = formatDate('date', day.date);
     return h(
         'td',
-        {
-            className: `border p-1 ${day.inMonth ? '' : 'text-muted-foreground'}`,
-            style: { verticalAlign: 'top', height: '6rem' },
-        },
+        { className: `h-24 border p-1 align-top ${day.inMonth ? '' : 'text-muted-foreground'}` },
         h('time', { dateTime: day.date, title: date?.full, className: 'tabular-nums' }, Number(day.date.slice(8))),
         day.events.length > 0
             ? h(
@@ -77,9 +75,9 @@ function Day({ day }) {
 
 /** An event: what it is, when, and its title, which links to the record when the user may open it. */
 function Event({ event }) {
-    const time = formatDate('time', event.at);
+    const time = formatDate('time', event.at, { timeZone: useTimeZone() });
     const content = [
-        h('span', { key: 'kind', className: 'text-muted-foreground' }, event.kind === 'meetup' ? 'Meetup: ' : 'Post: '),
+        h(Badge, { key: 'kind', variant: 'secondary', className: 'me-1' }, event.kind === 'meetup' ? 'Meetup' : 'Post'),
         time
             ? h(
                   'time',

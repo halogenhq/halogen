@@ -13,9 +13,11 @@ use super::fields::repeater::Items;
 use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
+use super::state::StateHook;
+use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::resource::{BoxFuture, RecordOptions};
-use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, Visibility};
+use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Visibility};
 
 /// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
@@ -25,7 +27,7 @@ pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edi
 #[derive(Debug, Clone)]
 pub struct Field {
     name: &'static str,
-    label: Option<String>,
+    label: Option<Label>,
     hidden_on: Vec<Operation>,
     visible_on: Vec<Operation>,
     disabled_on: Vec<Operation>,
@@ -59,6 +61,8 @@ pub struct Field {
     max_items_for_processing: Option<usize>,
     is_virtual: bool,
     unique_where: Option<UniqueWhere>,
+    live: Option<LiveField>,
+    after_state_updated: Option<StateHook>,
 }
 
 impl Field {
@@ -100,6 +104,8 @@ impl Field {
             max_items_for_processing: None,
             is_virtual: false,
             unique_where: None,
+            live: None,
+            after_state_updated: None,
         }
     }
 
@@ -119,7 +125,7 @@ impl Field {
 
     /// The label, which defaults to the column's name in sentence case.
     pub fn label(&self) -> String {
-        self.label.clone().unwrap_or_else(|| label_for(self.name))
+        self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
     }
 
     /// Whether both the create and the edit page require a value.
@@ -296,6 +302,11 @@ impl Field {
             required_when: self.required_when.clone(),
             disabled_when: self.disabled_when.clone(),
             derive_from: self.derive_from.clone(),
+            // Only a hook makes a request worth sending.
+            live: self
+                .after_state_updated
+                .as_ref()
+                .map(|_| self.live.unwrap_or(super::live::ON_CHANGE)),
         }
     }
 
@@ -338,7 +349,7 @@ impl Field {
         &mut self.rules
     }
 
-    pub(crate) fn set_label(&mut self, label: String) {
+    pub(crate) fn set_label(&mut self, label: Label) {
         self.label = Some(label);
     }
 
@@ -522,6 +533,19 @@ impl Field {
         self.max_items_for_processing = items;
     }
 
+    /// The field's `after_state_updated`, which its changes run on the server.
+    pub(crate) fn state_hook(&self) -> Option<&StateHook> {
+        self.after_state_updated.as_ref()
+    }
+
+    pub(crate) fn set_live(&mut self, live: LiveField) {
+        self.live = Some(live);
+    }
+
+    pub(crate) fn set_after_state_updated(&mut self, hook: StateHook) {
+        self.after_state_updated = Some(hook);
+    }
+
     /// Whether a policy method decides who may see or change the field.
     pub(crate) fn has_policy(&self) -> bool {
         self.visible_to.is_some() || self.editable_by.is_some()
@@ -665,8 +689,9 @@ async fn allows(ability: Option<&FieldAbility>, user: &(dyn Any + Send + Sync)) 
 macro_rules! field {
     ($ty:ident $(<$($v:ident),+>)?) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
-            /// Sets the label. It defaults to the column's name, as in "Created at".
-            pub fn label(mut self, label: impl Into<String>) -> Self {
+            /// Sets the label, as words or a key of the application's
+            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
+            pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.field.set_label(label.into());
                 self
             }
@@ -996,6 +1021,8 @@ macro_rules! field {
                 self
             }
         }
+
+        $crate::form::live::modifiers!($ty $(<$($v),+>)?);
 
         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
             fn to_schema(&self) -> $crate::schema::Component {

@@ -3,7 +3,7 @@ import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from '
 import { Fragment, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { textColor } from '@/components/columns/color';
-import { Icon } from '@/components/icon';
+import { AliasedIcon, Icon } from '@/components/icon';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -132,15 +132,15 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                                     onValueChange={(value) => updateAppearance(value as Appearance)}
                                 >
                                     <DropdownMenuRadioItem value="light">
-                                        <SunIcon />
+                                        <AliasedIcon alias="themeSwitcherLightButton" fallback={SunIcon} />
                                         {t('layout.user_menu.theme.light')}
                                     </DropdownMenuRadioItem>
                                     <DropdownMenuRadioItem value="dark">
-                                        <MoonIcon />
+                                        <AliasedIcon alias="themeSwitcherDarkButton" fallback={MoonIcon} />
                                         {t('layout.user_menu.theme.dark')}
                                     </DropdownMenuRadioItem>
                                     <DropdownMenuRadioItem value="system">
-                                        <MonitorIcon />
+                                        <AliasedIcon alias="themeSwitcherSystemButton" fallback={MonitorIcon} />
                                         {t('layout.user_menu.theme.system')}
                                     </DropdownMenuRadioItem>
                                 </DropdownMenuRadioGroup>
@@ -154,7 +154,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                             router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })
                         }
                     >
-                        <LogOutIcon />
+                        <AliasedIcon alias="userMenuLogoutButton" fallback={LogOutIcon} />
                         {t('layout.user_menu.logout')}
                     </DropdownMenuItem>
                 </DropdownMenuContent>

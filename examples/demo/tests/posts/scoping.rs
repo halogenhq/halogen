@@ -133,16 +133,17 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .assert_ok()
         .assert_halogen()
         .component("Halogen/Resources/View")
-        .resource("posts")
+        .resource::<PostResource>()
         .equals("record.id", published.id)
         .equals("record.title", "The news")
-        .equals("headerActions.0.name", "edit")
+        .assert_header_action_hidden::<EditAction>()
         .assert_record_action_hidden::<EditAction>(published.id);
     app.halogen()
         .show::<PostResource>(published.id)
         .acting_as(&editor)
         .await
         .assert_halogen()
+        .assert_header_action_visible::<EditAction>()
         .equals(
             "actionStates.edit",
             json!({ "url": format!("http://localhost/admin/posts/{}/edit", published.id) }),

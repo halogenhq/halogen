@@ -46,7 +46,8 @@ async fn the_title_is_required_and_at_most_255_characters(app: Application) -> l
         .with_cookies_from(&too_long)
         .await
         .assert_halogen()
-        .assert_has_form_errors(["title"]);
+        .resource::<PostResource>()
+        .assert_has_form_errors([Post::title]);
 
     app.halogen()
         .store::<PostResource>(new_post(&author, &"x".repeat(255)))
@@ -309,8 +310,8 @@ async fn the_publication_time_is_an_instant_after_the_founding(app: Application)
             .assert_unprocessable()
             .assert_invalid(&["published_at"]);
     }
-    // Back-dated imports can't predate the magazine.
-    reschedule("2019-03-31T23:00:00Z")
+    // Back-dated imports can't predate the magazine, on the newsroom's calendar: 23:00 on 31 March in Hanoi.
+    reschedule("2019-03-31T16:00:00Z")
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("published_at", "2019-04-01")]);
@@ -483,7 +484,8 @@ async fn editors_feature_a_post_with_a_checkbox(app: Application) -> laravel::Re
             .with_cookies_from(&rejected)
             .await
             .assert_halogen()
-            .assert_has_form_errors(["featured"]);
+            .resource::<PostResource>()
+            .assert_has_form_errors([Post::featured]);
     }
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::featured, false))
@@ -725,11 +727,9 @@ async fn entries_show_the_record_on_the_edit_page_and_write_nothing(app: Applica
     let author = User::factory().author().create().await?;
 
     let page = create_page(&app, &author).await;
-    let created = page.form_field("created_at");
-    assert_eq!(created["component"], "TextEntry");
-    assert_eq!(created["label"], "Created");
-    assert_eq!(created["hiddenOn"], json!(["create"]));
-    assert_eq!(page.form_field("word_count")["hiddenOn"], json!(["create"]));
+    page.assert_infolist_entry_hidden("created_at")
+        .assert_infolist_entry_hidden("word_count");
+    assert_eq!(page.form_field("created_at")["label"], "Created");
 
     let post = create!(Post::factory() { user: &author, content: "<p>Three <em>short</em> words</p>" }).await?;
     app.halogen()
@@ -747,7 +747,7 @@ async fn entries_show_the_record_on_the_edit_page_and_write_nothing(app: Applica
         .await
         .assert_halogen()
         .has("record.created_at")
-        .equals("record.word_count", 3);
+        .assert_infolist_entry_state("word_count", 3);
     Ok(())
 }
 

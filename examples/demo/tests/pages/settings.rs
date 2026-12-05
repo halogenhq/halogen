@@ -58,10 +58,11 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .equals("page.form.components.0.component", "Section")
         .equals("page.form.components.0.children.0.name", "site_name")
         .equals("page.form.components.1.children.0.name", "structured_data")
-        .equals("page.headerActions.0.name", "purge-cache")
+        .assert_page_action_visible::<PurgeCache>()
+        .assert_action_has_label::<PurgeCache>("Purge the website's cache")
         .equals("page.headerActions.0.requiresConfirmation", true)
-        .equals("page.headerActions.1.name", "send-test-email")
-        .equals("page.headerActions.2.name", "invite-staff")
+        .assert_page_action_visible::<SendTestEmail>()
+        .assert_page_action_visible::<InviteStaff>()
         .equals("page.headerActions.2.slideOver", true)
         .equals("record.site_name", "The Forge")
         .equals("record.tagline", "Software, written well.")
@@ -111,12 +112,22 @@ async fn an_invalid_submit_goes_back_with_the_errors(app: Application) -> larave
     let setting = publication().await?;
     let editor = staff(Role::Editor).await?;
 
-    app.halogen()
+    let refused = app
+        .halogen()
         .submit::<SettingsPage>(settings("", "{ not json"))
         .submitted_from(&app.halogen().page_url::<SettingsPage>())
         .acting_as(&editor)
+        .await;
+    refused.assert_redirect_back_with_errors(&["site_name", "structured_data"]);
+    // The errors show by their fields, without a toast.
+    app.halogen()
+        .page::<SettingsPage>()
+        .acting_as(&editor)
+        .with_cookies_from(&refused)
         .await
-        .assert_redirect_back_with_errors(&["site_name", "structured_data"]);
+        .assert_halogen()
+        .has("errors.site_name")
+        .assert_not_notified();
     app.assert_database_has("settings", json!({ "id": setting.id, "site_name": "The Forge" }))
         .await;
     Ok(())
@@ -172,7 +183,9 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
         .await
         .assert_ok()
         .assert_halogen()
-        .missing("page.headerActions");
+        .assert_page_action_hidden::<PurgeCache>()
+        .assert_page_action_hidden::<SendTestEmail>()
+        .assert_page_action_hidden::<InviteStaff>();
     app.halogen()
         .submit::<SettingsPage>(settings("Nope", "{}"))
         .acting_as(&viewer)
@@ -338,8 +351,9 @@ async fn only_admins_invite_staff(app: Application) -> laravel::Result<()> {
         .acting_as(&editor)
         .await
         .assert_halogen();
-    page.has_count("page.headerActions", 2)
-        .equals("page.headerActions.1.name", "send-test-email");
+    page.assert_page_action_visible::<PurgeCache>()
+        .assert_page_action_visible::<SendTestEmail>()
+        .assert_page_action_hidden::<InviteStaff>();
     app.halogen()
         .call_page_action::<SettingsPage, InviteStaff>(invitation(vec![invitee("Hoa", "hoa@example.com", Role::Admin)]))
         .acting_as(&editor)

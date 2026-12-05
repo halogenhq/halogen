@@ -23,7 +23,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | Frontend | `npm --prefix packages/react run check`, `types:check`, `build` |
 | Demo | `cargo test -p halogen-demo` with `DATABASE_URL` pointing at Postgres, or another engine with its feature (`examples/demo/README.md`). `refresh_database` gives each test its own database. |
 
-Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI fails when they drift.
+Rebuild and commit `crates/halogen/dist` and the demo's theme (`npm --prefix examples/demo run build:theme`) whenever `packages/react` changes; CI fails when they drift.
 
 ## Rules
 

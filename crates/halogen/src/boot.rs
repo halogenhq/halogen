@@ -323,7 +323,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
     /// Checks that the panel can boot, as [`check`](Self::check) does, and with the application's
     /// final `config`, that the disks of its files are configured and private, and that the files of
-    /// its asset modules are in the public directory.
+    /// its asset modules and its theme are in the public directory.
     pub(crate) fn check_with(&self, config: Option<&Config>) -> Result<(), BootError> {
         let mut problems = self.checks.problems.clone();
         if let Some(config) = config {
@@ -332,6 +332,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                 self.asset_modules
                     .iter()
                     .filter_map(|module| module.file_problem(&config.app)),
+            );
+            problems.extend(
+                self.branding
+                    .host_theme
+                    .as_ref()
+                    .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
         problems.extend(self.checks.slug_problems());
@@ -362,6 +368,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         if let Err(problem) = self.translator.panel_locale(&self.locale) {
             problems.push(problem);
         }
+        let locales = self.translator.locales();
+        problems.extend(self.catalogs.iter().flat_map(|(_, check)| check(&locales)));
         match problems.is_empty() {
             true => Ok(()),
             false => Err(BootError {
@@ -675,6 +683,41 @@ mod tests {
         fn remember_token(&self) -> Option<&str> {
             None
         }
+    }
+
+    #[test]
+    fn a_catalog_key_missing_from_a_locale_of_the_panel_fails_the_boot() {
+        use std::sync::LazyLock;
+
+        use crate::i18n::{Catalog, Messages};
+
+        #[derive(Clone, Copy)]
+        enum Desk {
+            Newsroom,
+        }
+
+        impl Catalog for Desk {
+            const KEYS: &'static [Self] = &[Self::Newsroom];
+            const LOCALES: &'static [(&'static str, &'static str)] =
+                &[("en", r#"{ "newsroom": "Newsroom" }"#), ("vi", "{}")];
+
+            fn key(self) -> &'static str {
+                "newsroom"
+            }
+
+            fn messages() -> &'static Messages {
+                static MESSAGES: LazyLock<Messages> = LazyLock::new(|| Messages::new(Desk::LOCALES));
+                &MESSAGES
+            }
+        }
+
+        let panel = || Panel::new(crate::any_user::<User>).catalog::<Desk>().catalog::<Desk>();
+        assert!(panel().check().is_ok(), "the panel's one locale is `en`");
+        assert_eq!(
+            panel().translations("vi", "{}").check().unwrap_err().problems,
+            ["the `Desk` catalog's `vi` messages lack `newsroom`"],
+            "once, however often the catalog is registered"
+        );
     }
 
     #[test]

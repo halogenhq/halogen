@@ -370,7 +370,7 @@ fn is_plain_name(name: &str) -> bool {
 }
 
 /// A hash of `contents`, in hex.
-fn content_hash(contents: &[u8]) -> String {
+pub(crate) fn content_hash(contents: &[u8]) -> String {
     let mut hasher = DefaultHasher::new();
     contents.hash(&mut hasher);
     format!("{:016x}", hasher.finish())

@@ -159,8 +159,8 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         match role {
             Role::Admin | Role::Editor | Role::Viewer => {
                 list.assert_halogen()
-                    .resource("redirects")
-                    .assert_table_column_exists("from_path")
+                    .resource::<RedirectResource>()
+                    .assert_table_column_exists(Redirect::from_path)
                     .assert_can_see_table_records([old_feed.id]);
             }
             _ => {
@@ -314,7 +314,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
     // By code point: upper case first, and an accented letter after every unaccented one.
     let sorted = app
         .halogen()
-        .sort("from_path")
+        .sort(Redirect::from_path, SortDirection::Asc)
         .index::<RedirectResource>()
         .acting_as(&editor)
         .await

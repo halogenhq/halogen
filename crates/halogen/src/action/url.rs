@@ -19,7 +19,7 @@ pub(super) type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
 /// A record whose URL is `None`, or whose URL has a scheme other than `http`, `https`, `mailto` or
 /// `tel`, hides the action. Its name is its label in kebab case, such as `view-on-blog`.
 pub struct UrlAction<M> {
-    pub(super) name: String,
+    pub(crate) name: String,
     trigger: Trigger,
     pub(super) url: Option<Box<UrlFn<M>>>,
     open_url_in_new_tab: bool,
@@ -33,7 +33,7 @@ impl<M> UrlAction<M> {
         Self {
             name: kebab_case(&label),
             trigger: Trigger {
-                label: Some(label),
+                label: Some(label.into()),
                 ..Trigger::default()
             },
             url: None,
@@ -66,7 +66,12 @@ impl<M> UrlAction<M> {
     pub(super) fn to_schema(&self) -> schema::Action {
         schema::Action {
             name: self.name.clone(),
-            label: self.trigger.label.clone().unwrap_or_default(),
+            label: self
+                .trigger
+                .label
+                .as_ref()
+                .map(crate::i18n::Label::text)
+                .unwrap_or_default(),
             icon: self.trigger.icon,
             color: self.trigger.color,
             view: self.trigger.view,

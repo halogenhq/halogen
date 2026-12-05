@@ -1,8 +1,11 @@
 use std::marker::PhantomData;
 
+use laravel::time::ToSpan;
 use laravel::time::civil::Date;
+use laravel::time::tz::TimeZone;
 use serde_json::Value;
 
+use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
@@ -10,8 +13,8 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 /// Filters a date, date and time, or timestamp column on a range of days: the records from one
 /// day, until another, or both, inclusive. The query string holds the range as `from..until`,
 /// either of which may be left out, as in `filter[created_at]=2026-01-01..2026-01-31` or
-/// `filter[created_at]=..2026-01-31`. The days of a timestamp column are UTC's, and those of a
-/// `civil::DateTime` column are its own wall days.
+/// `filter[created_at]=..2026-01-31`. The days of a timestamp column are those of the panel's
+/// [time zone](crate::Panel::timezone), and those of a `civil::DateTime` column are its own wall days.
 ///
 /// ```ignore
 /// DateFilter::new(Post::created_at).label("Created")
@@ -61,14 +64,21 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
         };
         let (from, until) = (day(from).ok()?, day(until).ok()?);
         // A date and time is compared with the first and the last moment of each day, and a
-        // timestamp with those of the day in UTC.
-        let zone = if self.without_timezone { "" } else { "Z" };
-        let (from, until) = match self.without_time {
-            true => (from.map(|day| day.to_string()), until.map(|day| day.to_string())),
-            false => (
-                from.map(|day| format!("{day}T00:00:00{zone}")),
-                until.map(|day| format!("{day}T23:59:59.999999{zone}")),
+        // timestamp with those of the day in the request's zone.
+        let (from, until) = match (self.without_time, self.without_timezone) {
+            (true, _) => (from.map(|day| day.to_string()), until.map(|day| day.to_string())),
+            (false, true) => (
+                from.map(|day| format!("{day}T00:00:00")),
+                until.map(|day| format!("{day}T23:59:59.999999")),
             ),
+            (false, false) => {
+                let zone = i18n::timezone();
+                let moment = |day: Option<Date>, at: fn(Date, &TimeZone) -> Option<String>| match day {
+                    Some(day) => at(day, &zone).map(Some),
+                    None => Some(None),
+                };
+                (moment(from, first_moment)?, moment(until, last_moment)?)
+            }
         };
         match (from.map(Value::String), until.map(Value::String)) {
             (Some(from), Some(until)) => Some(Constraint::Between(column, from, until)),
@@ -77,6 +87,17 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
             (None, None) => None,
         }
     }
+}
+
+/// The first moment of `day` in `zone`, in RFC 3339.
+fn first_moment(day: Date, zone: &TimeZone) -> Option<String> {
+    i18n::start_of_day(day, zone).map(|start| start.to_string())
+}
+
+/// The last microsecond of `day` in `zone`, the precision that laravel-rust stores, in RFC 3339.
+fn last_moment(day: Date, zone: &TimeZone) -> Option<String> {
+    let next = i18n::start_of_day(day.tomorrow().ok()?, zone)?;
+    next.checked_sub(1.microsecond()).ok().map(|last| last.to_string())
 }
 
 #[cfg(test)]
@@ -109,6 +130,19 @@ mod tests {
         assert_eq!(
             filter.constraint(&"..2026-01-31".into()),
             Some(Constraint::Lte("created_at", json!("2026-01-31T23:59:59.999999Z")))
+        );
+    }
+
+    #[test]
+    fn a_timestamps_days_are_those_of_the_zone() {
+        let hanoi = TimeZone::get("Asia/Ho_Chi_Minh").unwrap();
+        assert_eq!(
+            first_moment(civil::date(2026, 1, 1), &hanoi).as_deref(),
+            Some("2025-12-31T17:00:00Z")
+        );
+        assert_eq!(
+            last_moment(civil::date(2026, 1, 31), &hanoi).as_deref(),
+            Some("2026-01-31T16:59:59.999999Z")
         );
     }
 

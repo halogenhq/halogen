@@ -7,17 +7,23 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::ops::Not;
 
+use laravel::numeric::Decimal;
+use laravel::time::{Timestamp, civil};
 use serde_json::{Map, Value};
 
-use super::Field;
+use super::{Field, List};
 use crate::model_column::{Boolean, ModelColumn};
-use crate::schema::Expr;
+use crate::schema::{Expr, Operand};
 
 /// The live value of the form's field for `column`, to build a [`Condition`] on, as in
 /// `DateTimePicker::new(Post::published_at).visible_when(field(Post::published).is_true())`.
 ///
 /// The value is the one the form submits: a select's options are strings, which equal the numbers
 /// they write, and a field that submits nothing, because it is hidden or disabled, reads as `null`.
+/// Which conditions a field takes depends on its column's type: [`gt`](FieldRef::gt) and the other
+/// comparisons on a number or a date, [`contains`](FieldRef::contains) and
+/// [`starts_with`](FieldRef::starts_with) on text, [`count_gt`](FieldRef::count_gt) on a list and
+/// [`is_true`](FieldRef::is_true) on a `bool`.
 pub fn field<M, C: ModelColumn<M>>(column: C) -> FieldRef<M, C::Value> {
     FieldRef {
         name: column.name(),
@@ -54,6 +60,95 @@ impl<M, T> FieldRef<M, T> {
             field: self.name.into(),
         })
     }
+
+    /// The value is `null`, blank text, an empty list or an empty object: the field isn't
+    /// [`filled`](Self::filled).
+    pub fn blank(self) -> Condition<M> {
+        self.filled().not()
+    }
+
+    /// The value is greater than `than`: a value, such as `100` for a number or a `Timestamp` for an
+    /// instant, or another field whose values compare with this one's, as in
+    /// `field(Meetup::reserved_seats).gt(field(Meetup::capacity))`. Numbers compare with numbers of
+    /// any type, and a date with a date of its own type. A field without a value compares with
+    /// nothing, so every comparison fails for it, and its [`not`](Condition::not) holds.
+    pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+    where
+        T: Ordered,
+    {
+        Condition::from_expr(Expr::Gt {
+            field: self.name.into(),
+            than: than.into_operand(),
+        })
+    }
+
+    /// The value is greater than or equal to `than`, as [`gt`](Self::gt) compares them.
+    pub fn gte(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+    where
+        T: Ordered,
+    {
+        Condition::from_expr(Expr::Gte {
+            field: self.name.into(),
+            than: than.into_operand(),
+        })
+    }
+
+    /// The value is less than `than`, as [`gt`](Self::gt) compares them.
+    pub fn lt(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+    where
+        T: Ordered,
+    {
+        Condition::from_expr(Expr::Lt {
+            field: self.name.into(),
+            than: than.into_operand(),
+        })
+    }
+
+    /// The value is less than or equal to `than`, as [`gt`](Self::gt) compares them.
+    pub fn lte(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+    where
+        T: Ordered,
+    {
+        Condition::from_expr(Expr::Lte {
+            field: self.name.into(),
+            than: than.into_operand(),
+        })
+    }
+
+    /// The text holds `text`, case-sensitively.
+    pub fn contains(self, text: impl Into<String>) -> Condition<M>
+    where
+        T: TextCondition,
+    {
+        Condition::from_expr(Expr::Contains {
+            field: self.name.into(),
+            value: text.into(),
+        })
+    }
+
+    /// The text starts with `text`, case-sensitively, as in
+    /// `field(Meetup::stream_url).starts_with("https://")`.
+    pub fn starts_with(self, text: impl Into<String>) -> Condition<M>
+    where
+        T: TextCondition,
+    {
+        Condition::from_expr(Expr::StartsWith {
+            field: self.name.into(),
+            value: text.into(),
+        })
+    }
+
+    /// The list holds more than `count` items, such as the options of a multiple select or the
+    /// items of a repeater.
+    pub fn count_gt(self, count: u32) -> Condition<M>
+    where
+        T: List,
+    {
+        Condition::from_expr(Expr::CountGt {
+            field: self.name.into(),
+            count,
+        })
+    }
 }
 
 impl<M, T: Boolean> FieldRef<M, T> {
@@ -64,6 +159,101 @@ impl<M, T: Boolean> FieldRef<M, T> {
         })
     }
 }
+
+/// A column type whose values [`gt`](FieldRef::gt), [`gte`](FieldRef::gte), [`lt`](FieldRef::lt)
+/// and [`lte`](FieldRef::lte) compare: a number, a `Timestamp`, a `civil::Date` or a
+/// `civil::DateTime`, or an `Option` of one.
+#[diagnostic::on_unimplemented(
+    message = "a condition can't compare the values of a column of type `{Self}`",
+    label = "this column isn't a number or a date",
+    note = "`gt`, `gte`, `lt` and `lte` take a number, `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one"
+)]
+pub trait Ordered {
+    /// The type that the values compare as: `f64` for every number, so that numbers of any type
+    /// compare, or the date type itself, so that an instant never compares with a wall time.
+    type Order;
+}
+
+macro_rules! ordered_numbers {
+    ($($ty:ty),*) => {
+        $(
+            impl Ordered for $ty {
+                type Order = f64;
+            }
+
+            impl Ordered for Option<$ty> {
+                type Order = f64;
+            }
+        )*
+    };
+}
+
+ordered_numbers!(i8, i16, i32, i64, u8, u16, u32, u64, usize, f32, f64, Decimal);
+
+macro_rules! ordered_dates {
+    ($($ty:ty),*) => {
+        $(
+            impl Ordered for $ty {
+                type Order = $ty;
+            }
+
+            impl Ordered for Option<$ty> {
+                type Order = $ty;
+            }
+
+            impl<M> IntoOperand<M, $ty> for $ty {
+                fn into_operand(self) -> Operand {
+                    Operand::Value(Value::String(self.to_string()))
+                }
+            }
+        )*
+    };
+}
+
+ordered_dates!(Timestamp, civil::Date, civil::DateTime);
+
+/// What a comparison of a field of a `Form<M>` whose values compare as `O` (see [`Ordered`])
+/// compares it with: a value, a number for a number or a date of the same type, or another field of
+/// the form whose values compare as `O` too.
+#[diagnostic::on_unimplemented(
+    message = "a condition can't compare a field whose values compare as `{O}` with `{Self}`",
+    label = "this isn't a value or a field of the same kind",
+    note = "a number compares with a number or a number field, and a date with a date or a date field of its own type: a `Timestamp`, a `civil::Date` or a `civil::DateTime`"
+)]
+pub trait IntoOperand<M, O> {
+    /// What the condition compares with, in the schema.
+    fn into_operand(self) -> Operand;
+}
+
+impl<M, O, U: Ordered<Order = O>> IntoOperand<M, O> for FieldRef<M, U> {
+    fn into_operand(self) -> Operand {
+        Operand::Field(self.name.into())
+    }
+}
+
+macro_rules! number_operands {
+    ($($ty:ty),*) => {
+        $(impl<M> IntoOperand<M, f64> for $ty {
+            fn into_operand(self) -> Operand {
+                Operand::Value(self.into())
+            }
+        })*
+    };
+}
+
+number_operands!(i8, i16, i32, i64, u8, u16, u32, u64, usize, f32, f64);
+
+/// A column type whose text [`contains`](FieldRef::contains) and
+/// [`starts_with`](FieldRef::starts_with) look in: a `String` or an `Option<String>`.
+#[diagnostic::on_unimplemented(
+    message = "a text condition can't read a column of type `{Self}`",
+    label = "this column isn't text",
+    note = "`contains` and `starts_with` take a `String` or `Option<String>` column; on a list, `is_in([item])` holds when the list holds the item"
+)]
+pub trait TextCondition {}
+
+impl TextCondition for String {}
+impl TextCondition for Option<String> {}
 
 /// A condition on the live values of a `Form<M>`, built from [`field`]. It combines with
 /// [`and`](Self::and), [`or`](Self::or) and [`not`](Self::not), or `!`.
@@ -303,8 +493,18 @@ fn cycle_from(
 /// Adds the names of the fields that `expr` reads to `names`.
 pub(crate) fn fields_read<'a>(expr: &'a Expr, names: &mut Vec<&'a str>) {
     match expr {
-        Expr::IsTrue { field } | Expr::Eq { field, .. } | Expr::IsIn { field, .. } | Expr::Filled { field } => {
+        Expr::IsTrue { field }
+        | Expr::Eq { field, .. }
+        | Expr::IsIn { field, .. }
+        | Expr::Filled { field }
+        | Expr::Contains { field, .. }
+        | Expr::StartsWith { field, .. }
+        | Expr::CountGt { field, .. } => names.push(field),
+        Expr::Gt { field, than } | Expr::Gte { field, than } | Expr::Lt { field, than } | Expr::Lte { field, than } => {
             names.push(field);
+            if let Operand::Field(other) = than {
+                names.push(other);
+            }
         }
         Expr::And { exprs } | Expr::Or { exprs } => exprs.iter().for_each(|expr| fields_read(expr, names)),
         Expr::Not { expr } => fields_read(expr, names),
@@ -318,7 +518,9 @@ mod tests {
     use laravel::validation::InvalidInput;
 
     use super::*;
-    use crate::form::{DateTimePicker, FieldAccess, Form, FormComponent, Operation, Select, TextInput, Toggle};
+    use crate::form::{
+        DateTimePicker, FieldAccess, Form, FormComponent, Operation, SchemaError, Select, TextInput, Toggle,
+    };
     use crate::model_column::fixtures::Post;
 
     fn json<M>(condition: Condition<M>) -> Value {
@@ -354,6 +556,65 @@ mod tests {
             json(field(Post::BODY).eq(None::<String>)),
             json!({ "op": "eq", "field": "body", "value": null })
         );
+    }
+
+    #[test]
+    fn typed_fields_build_comparisons() {
+        assert_eq!(
+            json(field(Post::VIEWS).gt(100)),
+            json!({ "op": "gt", "field": "views", "than": { "value": 100 } })
+        );
+        assert_eq!(
+            json(field(Post::RATING).lte(4.5)),
+            json!({ "op": "lte", "field": "rating", "than": { "value": 4.5 } })
+        );
+        assert_eq!(
+            json(field(Post::SHARES).gte(field(Post::VIEWS))),
+            json!({ "op": "gte", "field": "shares", "than": { "field": "views" } }),
+            "numbers of any type compare"
+        );
+        assert_eq!(
+            json(field(Post::PRICE).lt(field(Post::RATING))),
+            json!({ "op": "lt", "field": "price", "than": { "field": "rating" } })
+        );
+        let at: Timestamp = "2026-12-02T10:00:00Z".parse().unwrap();
+        assert_eq!(
+            json(field(Post::PUBLISHED_AT).gt(at)),
+            json!({ "op": "gt", "field": "published_at", "than": { "value": "2026-12-02T10:00:00Z" } })
+        );
+        assert_eq!(
+            json(field(Post::CREATED_AT).lt(field(Post::PUBLISHED_AT))),
+            json!({ "op": "lt", "field": "created_at", "than": { "field": "published_at" } })
+        );
+        assert_eq!(
+            json(field(Post::EXPIRES_ON).gte(civil::date(2026, 12, 2))),
+            json!({ "op": "gte", "field": "expires_on", "than": { "value": "2026-12-02" } })
+        );
+        assert_eq!(
+            json(field(Post::REMIND_AT).lt(civil::date(2026, 12, 2).at(9, 30, 0, 0))),
+            json!({ "op": "lt", "field": "remind_at", "than": { "value": "2026-12-02T09:30:00" } })
+        );
+    }
+
+    #[test]
+    fn text_and_list_fields_build_their_conditions() {
+        assert_eq!(
+            json(field(Post::TITLE).contains("Rust")),
+            json!({ "op": "contains", "field": "title", "value": "Rust" })
+        );
+        assert_eq!(
+            json(field(Post::BODY).starts_with("https://")),
+            json!({ "op": "startsWith", "field": "body", "value": "https://" })
+        );
+        assert_eq!(
+            json(field(Post::TAGS).count_gt(2)),
+            json!({ "op": "countGt", "field": "tags", "count": 2 })
+        );
+        assert_eq!(
+            json(field(Post::BODY).blank()),
+            json!({ "op": "not", "expr": { "op": "filled", "field": "body" } })
+        );
+        assert_eq!(json(!field(Post::BODY).blank()), json(field(Post::BODY).filled()));
     }
 
     #[test]
@@ -517,6 +778,25 @@ mod tests {
             None,
             "required_when doesn't change a value, and a name that isn't a field reads as null"
         );
+    }
+
+    #[test]
+    fn a_cycle_through_a_compared_field_fails_the_check() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::VIEWS).hidden_when(field(Post::SHARES).gt(field(Post::RATING))),
+            TextInput::new(Post::RATING).disabled_when(field(Post::PRICE).lte(field(Post::VIEWS))),
+        ));
+        assert_eq!(
+            form.check(&[]),
+            Err(SchemaError::ConditionCycle(vec!["views", "rating"])),
+            "`shares` and `price` aren't fields, so only the fields they compare with close the cycle"
+        );
+        let settled = Form::<Post>::new().components((
+            TextInput::new(Post::VIEWS),
+            TextInput::new(Post::RATING).required_when(field(Post::SHARES).gt(field(Post::RATING))),
+            TextInput::new(Post::SHARES).hidden_when(field(Post::VIEWS).gte(field(Post::RATING))),
+        ));
+        assert_eq!(settled.check(&[]), Ok(()));
     }
 
     #[derive(serde::Deserialize)]

@@ -4,9 +4,9 @@
 use app::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role};
-use halogen::Status;
 use halogen::action::DeleteBulkAction;
 use halogen::testing::prelude::*;
+use halogen::{Color, Status};
 use laravel::testing::prelude::*;
 
 use crate::support::{draft, pending_comment, staff};
@@ -30,7 +30,8 @@ async fn a_moderator_approves_or_marks_a_comment_in_one_click(app: Application) 
                 "view": "iconButton", "tooltip": "Show on the website", "requiresConfirmation": false,
             }),
         )
-        .equals("resource.table.recordActions.1.name", "mark-as-spam")
+        .assert_action_has_label::<MarkAsSpam>("Mark as spam")
+        .assert_action_has_color::<MarkAsSpam>(Color::Danger)
         .equals("resource.table.recordActions.1.view", "iconButton")
         .equals(
             "resource.table.recordActions.1.tooltip",
@@ -93,9 +94,9 @@ async fn others_see_mark_as_spam_disabled_with_the_reason(app: Application) -> l
             .await
             .assert_halogen()
             .assert_record_action_hidden::<Approve>(comment.id)
-            .equals(
-                &format!("recordActions.{}.mark-as-spam", comment.id),
-                json!({ "disabled": true, "tooltip": "Only moderators and editors moderate comments." }),
+            .assert_record_action_disabled::<MarkAsSpam>(
+                comment.id,
+                Some("Only moderators and editors moderate comments."),
             );
         app.halogen()
             .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
@@ -125,7 +126,10 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
         .assert_halogen()
         .equals("resource.table.toolbarActions.0.group.0.name", "approve-selected")
         .equals("resource.table.toolbarActions.0.group.1.name", "mark-selected-as-spam")
-        .equals("resource.table.toolbarActions.0.group.2.name", "delete");
+        .equals("resource.table.toolbarActions.0.group.2.name", "delete")
+        .assert_bulk_action_visible::<ApproveSelected>()
+        .assert_bulk_action_visible::<MarkSelectedAsSpam>()
+        .assert_bulk_action_visible::<DeleteBulkAction>();
 
     app.halogen()
         .call_bulk_action::<CommentResource, ApproveSelected>([first, second], ())

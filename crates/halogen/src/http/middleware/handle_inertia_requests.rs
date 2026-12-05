@@ -20,22 +20,29 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
+            .with_html("stylesheet", self.0.branding.stylesheet())
             .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
             .with_html("asset_modules", crate::plugin::head(&self.versioned_modules()))
             .render()
     }
 
-    /// The content hashes of Halogen's script and stylesheet and of the asset modules, folded into
-    /// one: a deploy that changes any of them reloads the pages that browsers have open. It holds no
-    /// origin, so that every host name of the application agrees on it.
+    /// The content hashes of Halogen's script and fonts, of the page's stylesheet, Halogen's or the
+    /// host's theme that replaces it, and of the asset modules, folded into one: a deploy that changes
+    /// any of them reloads the pages that browsers have open. It holds no origin, so that every host
+    /// name of the application agrees on it.
     fn version(&self) -> Option<String> {
-        let halogen = ["app.js", "app.css"].map(|file| {
+        let halogen = |file| {
             let url = laravel::url::vendor_asset("halogen", file);
             url.split_once("?id=").map(|(_, hash)| hash.to_owned())
-        });
+        };
+        let stylesheet = match &self.0.branding.host_theme {
+            Some(theme) => theme.version(),
+            None => halogen("app.css"),
+        };
+        let bundle = [halogen("app.js"), halogen("fonts.css"), stylesheet];
         let modules = self.0.asset_modules.iter().map(|module| module.versioned().version);
-        Some(version(halogen.into_iter().chain(modules)))
+        Some(version(bundle.into_iter().chain(modules)))
     }
 
     /// The props of every page. Each prop that reads more than the panel and the user is a closure,
@@ -66,6 +73,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale: locale.clone(),
+            timezone: i18n::timezone_name(),
             navigation: Vec::new(),
             // The browser writes the cookie, `false` once the user collapses the sidebar.
             sidebar: self
@@ -78,6 +86,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
+            icons: self.0.icons.clone(),
             asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
             render_hooks: render_hook::visible(&self.0.render_hooks, member.is_some()),
             database_notifications: self

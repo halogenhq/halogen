@@ -4,8 +4,9 @@ const listeners = new Set<(message: string) => void>();
 
 /**
  * Has screen readers read `message` politely, once they finish what they are reading, without moving the focus:
- * for a change the user didn't move to, such as the page a visit lands on, an optimistic update rolled back, or an
- * undo or restore that succeeded. Toasts announce themselves.
+ * for a change the user didn't move to, such as the page a visit lands on, the records that a table's search, filter,
+ * tab or page brings, an optimistic update rolled back, or an undo or restore that succeeded. Toasts announce
+ * themselves.
  */
 export function announce(message: string) {
     for (const listener of listeners) listener(message);
@@ -32,7 +33,7 @@ export function LiveRegion() {
     }, []);
 
     return (
-        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        <div data-slot="live-region" role="status" aria-live="polite" aria-atomic="true" className="sr-only">
             {message}
         </div>
     );

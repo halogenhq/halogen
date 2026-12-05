@@ -1,7 +1,8 @@
 //! Helpers for testing a panel from the host application's feature tests.
 //!
 //! [`TestPanel`] sends requests to a resource's pages and endpoints, with the input that [`FormData`]
-//! types by the model's columns, [`AssertableHalogenPage`] asserts on the pages Halogen renders,
+//! types by the model's columns, and writes an import's row or reads an export's rows without a
+//! queue; [`AssertableHalogenPage`] asserts on the pages Halogen renders, typed by their resource;
 //! [`assert_panel_boots`] runs the checks of the panel's boot, [`assert_resource_smoke`] walks a
 //! resource through every page and write, as an allowed user and as denied ones, and
 //! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own.
@@ -21,12 +22,13 @@
 //!
 //!     app.halogen()
 //!         .search(&post.title)
+//!         .sort(Post::title, SortDirection::Desc)
 //!         .index::<PostResource>()
 //!         .acting_as(&admin)
 //!         .await
 //!         .assert_halogen()
-//!         .resource("posts")
-//!         .assert_table_column_exists("title")
+//!         .resource::<PostResource>()
+//!         .assert_table_column_exists(Post::title)
 //!         .assert_can_see_table_records([post.id]);
 //!
 //!     app.halogen()
@@ -45,11 +47,14 @@ mod boot;
 mod database_notifications;
 mod events;
 mod form_data;
+mod form_state;
 mod page;
 mod panel;
 mod plugin;
+mod rows;
 mod smoke;
 mod snapshot;
+mod widgets;
 
 use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
@@ -59,21 +64,25 @@ pub use self::boot::assert_panel_boots;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_data::{FormData, IntoInput};
+pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::page::AssertableHalogenPage;
-pub use self::panel::{TestPanel, TestRelationManager};
+pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
 pub use self::plugin::assert_plugin_conforms;
+pub use self::rows::{ImportMapping, ImportOutcome};
 pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
+pub use self::widgets::WidgetData;
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse` and the notification fake
 /// their Halogen methods, the forms' typed input and the assertions of write and security events.
 pub mod prelude {
     pub use super::{
         AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, FormData,
-        InteractsWithHalogen, SubmitsHalogenForms, TestPanel, TestRelationManager, assert_panel_boots,
-        assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot, assert_security_event,
-        assert_write_event,
+        FormStateResponse, ImportMapping, ImportOutcome, InteractsWithHalogen, SubmitsHalogenForms, TestFormState,
+        TestPanel, TestRelationManager, assert_panel_boots, assert_plugin_conforms, assert_resource_smoke,
+        assert_schema_snapshot, assert_security_event, assert_write_event,
     };
+    pub use crate::table::SortDirection;
 }
 
 /// Sends requests to a panel: `app.halogen().index::<PostResource>()`.
@@ -88,7 +97,7 @@ impl InteractsWithHalogen for Application {
     }
 }
 
-/// Asserts on a Halogen page: `response.assert_halogen().resource("posts")`.
+/// Asserts on a Halogen page: `response.assert_halogen().resource::<PostResource>()`.
 pub trait AssertsHalogenPages {
     /// Reads the response's Inertia page, as `assert_inertia` does, for Halogen's assertions. Its
     /// [`component`](AssertableHalogenPage::component) needn't have a page file in the host's
@@ -96,14 +105,23 @@ pub trait AssertsHalogenPages {
     ///
     /// # Panics
     ///
-    /// Panics when the response doesn't contain an Inertia page.
+    /// Panics when the response doesn't contain an Inertia page, such as a redirect that the request
+    /// didn't follow, naming its status and where it leads.
     fn assert_halogen(&self) -> AssertableHalogenPage;
 }
 
 impl AssertsHalogenPages for TestResponse {
     #[track_caller]
     fn assert_halogen(&self) -> AssertableHalogenPage {
-        AssertableHalogenPage::new(self.assert_inertia())
+        let status = self.status();
+        if status.is_redirection() {
+            panic!(
+                "expected a Halogen page, but the response is a {status} redirect to {}: send the request with \
+                 `follow_redirects()`",
+                self.header("location").unwrap_or_default()
+            );
+        }
+        AssertableHalogenPage::new(self.assert_inertia(), status)
     }
 }
 

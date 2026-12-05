@@ -43,24 +43,20 @@ async fn the_panel_shows_the_magazines_branding(app: Application) {
         .equals("panel.brandLogo", "/logo.svg")
         .equals("panel.darkModeBrandLogo", "/logo-dark.svg")
         .equals("panel.brandLogoHeight", "2rem");
-    // The colors and the theme stylesheet follow Halogen's stylesheet, so that they override its tokens,
-    // and the colors carry the page's nonce.
+    // The accent's shades follow the page's stylesheet, The Forge's theme, so that they override its
+    // tokens, and carry the page's nonce.
     let html = login.text();
-    let (stylesheet, favicon, colors, theme) = (
-        html.find("/vendor/halogen/app.css").unwrap(),
+    let (stylesheet, favicon, colors) = (
+        html.find("/build/halogen/theme.css").unwrap(),
         html.find(r#"<link rel="icon" href="/favicon.ico">"#).unwrap(),
-        html.find(":root{--primary:oklch(0.488 0.243 264.376);").unwrap(),
-        html.find("/css/admin.css").unwrap(),
+        html.find(":root{--primary:#").unwrap(),
     );
-    assert!(stylesheet < favicon && favicon < colors && stylesheet < theme, "{html}");
+    assert!(stylesheet < favicon && favicon < colors, "{html}");
     assert!(
         html[..colors].ends_with(r#"">"#) && html[..colors].rfind("<style nonce=\"") > Some(favicon),
         "{html}"
     );
-    assert!(
-        html.contains(".dark{--primary:oklch(0.707 0.165 254.624);--sidebar-primary:oklch(0.707 0.165 254.624);"),
-        "{html}"
-    );
+    assert!(html[colors..].contains(".dark{--primary:#"), "{html}");
 }
 
 #[laravel::test]
@@ -117,7 +113,9 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
     login.assert_ok().assert_header("content-encoding", "gzip");
 
     let html = app.get("/admin/login").await.text();
-    let start = html.find("/vendor/halogen/app.css?id=").expect("a versioned app.css");
+    let start = html
+        .find("/vendor/halogen/fonts.css?id=")
+        .expect("a versioned fonts.css");
     let stylesheet = &html[start..start + html[start..].find('"').expect("a closing quote")];
     app.get(stylesheet)
         .header("accept-encoding", "br")
@@ -127,7 +125,7 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
         .assert_header_contains("cache-control", "immutable")
         .assert_header("content-encoding", "br");
     // The stylesheet keeps its name, so only its hash makes it immutable.
-    app.get("/vendor/halogen/app.css")
+    app.get("/vendor/halogen/fonts.css")
         .await
         .assert_ok()
         .assert_header("cache-control", "no-cache")
@@ -160,7 +158,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     visit.assert_ok();
     let page = visit.assert_halogen();
     page.component("Halogen/Resources/Index")
-        .resource("staff")
+        .resource::<StaffResource>()
         .equals("panel.navigation.0.items.0.url", "/admin/posts")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
@@ -285,7 +283,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
         .header("x-inertia-except-once-props", "halogen.schema.categories.stale")
         .await
         .assert_halogen()
-        .resource("categories");
+        .resource::<CategoryResource>();
     Ok(())
 }
 

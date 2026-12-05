@@ -38,6 +38,7 @@ mod components;
 mod corpus;
 mod expr;
 mod flash;
+mod form_state;
 mod icon;
 mod navigation;
 mod notification;
@@ -49,9 +50,10 @@ mod width;
 pub use action::{Action, ActionGroup, ActionItem, ActionView, BuiltinActionName, RecordActionState};
 pub use color::Color;
 pub use components::*;
-pub use expr::Expr;
+pub use expr::{Expr, Operand};
 pub use flash::{Conflict, Flash};
-pub use icon::Icon;
+pub use form_state::{FieldPatch, FormStatePatch};
+pub use icon::{Icon, IconAlias};
 pub use navigation::{
     MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
     UserMenuPosition,
@@ -110,6 +112,9 @@ pub struct Panel {
     pub login_field: String,
     /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
     pub locale: String,
+    /// The IANA name of the time zone that the page shows dates in and its pickers read them in,
+    /// such as `Asia/Ho_Chi_Minh`, whatever the browser's.
+    pub timezone: String,
     /// The sidebar: the links to the resources the current user can view, in groups.
     pub navigation: Vec<NavigationGroup>,
     /// How the sidebar collapses, and whether it is collapsed.
@@ -135,6 +140,9 @@ pub struct Panel {
     /// renderer loads before the first page of the panel's layout.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_modules: Vec<String>,
+    /// The icons that replace the panel's own, by the place they show in.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub icons: BTreeMap<IconAlias, Icon>,
     /// The components of the asset modules that render in the layout's [`RenderHook`]s, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub render_hooks: Vec<RenderHookComponent>,
@@ -715,6 +723,7 @@ mod tests {
             brand_logo: Some("/logo.svg".into()),
             login_field: "email".into(),
             locale: "pt-BR".into(),
+            timezone: "Asia/Ho_Chi_Minh".into(),
             navigation: vec![NavigationGroup {
                 items: vec![NavigationItem {
                     label: "Users".into(),
@@ -732,6 +741,7 @@ mod tests {
         assert!(panel.get("darkModeBrandLogo").is_none() && panel.get("brandLogoHeight").is_none());
         assert_eq!(panel["loginField"], json!("email"));
         assert_eq!(panel["locale"], json!("pt-BR"));
+        assert_eq!(panel["timezone"], json!("Asia/Ho_Chi_Minh"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
         assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
         assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());

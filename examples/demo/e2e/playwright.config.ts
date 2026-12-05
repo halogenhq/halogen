@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,14 @@ process.env.SERVER_LOG ??= join(tmpdir(), `halogen-demo-e2e-${port}.log`);
 const target = process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../../target', import.meta.url));
 const demo = join(target, 'debug/halogen-demo');
 
+// Rendering differs between operating systems, so the screenshots come from one browser wherever the suite runs:
+// Playwright's Linux image, of the release installed here, which `run-server` serves from Docker. The visual scenarios
+// connect to it, and it reaches the demo on the host through that connection. It listens 1000 ports above the demo, so
+// that runs on different ports don't share it. The baselines are its arm64 build's, which an Apple silicon Mac and
+// CI's arm64 runner both run natively; rendering differs between CPUs too.
+const playwright = (createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }).version;
+const browserPort = port + 1000;
+
 /**
  * The database that `migrate:fresh --seed` empties for the run, on the engine the demo was built for: Postgres by
  * default, MySQL and MariaDB with the `mysql` feature, SQLite with `sqlite` (README, "Runs on"). It comes from the
@@ -26,22 +35,52 @@ function database(): string {
 }
 
 export default defineConfig({
-    testMatch: '*.spec.ts',
-    // The scenarios share one seed and count what they read, so they run one at a time.
+    // The scenarios share one seed and count what they read, so they run one at a time, and the screenshots, which
+    // come first, see the seed before any scenario writes to it.
     workers: 1,
     forbidOnly: !!process.env.CI,
     timeout: 120_000,
     reporter: process.env.CI ? [['github'], ['list']] : 'list',
+    snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',
     use: { baseURL, browserName: 'chromium', trace: 'retain-on-failure' },
-    webServer: server
-        ? undefined
-        : {
-              command: `"${demo}" migrate:fresh --seed --force && exec "${demo}" serve --port ${port} 2> "${process.env.SERVER_LOG}"`,
-              // The demo's directory, for its `.env`.
-              cwd: '..',
-              url: `${baseURL}/admin/login`,
-              // Without Node on its PATH, which proves that the host needs none.
-              env: { APP_URL: baseURL, DATABASE_URL: database(), QUEUE_CONNECTION: 'sync', PATH: '/usr/bin:/bin' },
-              timeout: 180_000,
-          },
+    projects: [
+        {
+            name: 'visual',
+            testMatch: 'visual.spec.ts',
+            use: { connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' } },
+        },
+        { name: 'chromium', testMatch: '*.spec.ts', testIgnore: 'visual.spec.ts' },
+    ],
+    webServer: [
+        ...(server
+            ? []
+            : [
+                  {
+                      command: `"${demo}" migrate:fresh --seed --force && exec "${demo}" serve --port ${port} 2> "${process.env.SERVER_LOG}"`,
+                      // The demo's directory, for its `.env`.
+                      cwd: '..',
+                      url: `${baseURL}/admin/login`,
+                      // Without Node on its PATH, which proves that the host needs none.
+                      env: {
+                          APP_URL: baseURL,
+                          DATABASE_URL: database(),
+                          QUEUE_CONNECTION: 'sync',
+                          PATH: '/usr/bin:/bin',
+                      },
+                      timeout: 180_000,
+                  },
+              ]),
+        {
+            command:
+                `docker run --rm --init -p 127.0.0.1:${browserPort}:3000 --user pwuser ` +
+                `--workdir /home/pwuser mcr.microsoft.com/playwright:v${playwright}-noble ` +
+                `npx -y playwright@${playwright} run-server --port 3000 --host 0.0.0.0`,
+            url: `http://127.0.0.1:${browserPort}/`,
+            reuseExistingServer: true,
+            // Docker passes the signal on to the server, so the container stops with the run.
+            gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+            // The first run pulls the image.
+            timeout: 600_000,
+        },
+    ],
 });

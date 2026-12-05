@@ -1,3 +1,4 @@
+use crate::i18n::Label;
 use crate::schema::ActionView;
 use crate::{Color, Icon};
 
@@ -5,7 +6,7 @@ use crate::{Color, Icon};
 /// icon, and its tooltip.
 #[derive(Default)]
 pub(crate) struct Trigger {
-    pub(crate) label: Option<String>,
+    pub(crate) label: Option<Label>,
     pub(crate) icon: Option<Icon>,
     pub(crate) color: Option<Color>,
     pub(crate) view: Option<ActionView>,
@@ -17,7 +18,7 @@ macro_rules! trigger_methods {
     () => {
         /// The trigger's label, which names it for assistive technology when it shows only its
         /// icon.
-        pub fn label(mut self, label: impl Into<String>) -> Self {
+        pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
             self.trigger.label = Some(label.into());
             self
         }

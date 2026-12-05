@@ -7,26 +7,48 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::FormData;
+use super::{FormData, ImportMapping, TestFormState};
 use crate::action::{Action, ActionName, BulkAction, PageAction};
+use crate::form::relation_name;
 use crate::relation_manager::{
     LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
 };
 use crate::resource::key_segment;
-use crate::{ModelResource, Page, Resource};
+use crate::table::SortDirection;
+use crate::{HasRelation, ModelColumn, ModelResource, Page, Resource};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`, and to its schema pages, such as
 /// `app.halogen().page::<SettingsPage>()`. Each returns the framework's `TestRequest`, to
 /// authenticate and send as any other: `.acting_as(&user).await`.
 ///
-/// `U` is the panel's user model, which the resource determines.
-pub struct TestPanel<'a, U> {
+/// `U` is the panel's user model, which the resource determines. `T` is the model whose table the
+/// query string sorts and filters: `()` until [`sort`](Self::sort),
+/// [`sort_relationship`](Self::sort_relationship), [`filter`](Self::filter) or
+/// [`filter_relationship`](Self::filter_relationship) names one of its columns or relations, and
+/// then [`Of<M>`], so that the list of another model's resource fails to compile.
+pub struct TestPanel<'a, U, T = ()> {
     app: &'a Application,
     path: String,
     query: String,
-    user: PhantomData<fn() -> U>,
+    types: PhantomData<fn() -> (U, T)>,
 }
+
+/// The model `M` whose table a [`TestPanel`]'s query string sorts and filters.
+pub struct Of<M>(PhantomData<fn() -> M>);
+
+/// The table that a [`TestPanel`]'s query string may sort and filter: any, until the query names a
+/// column or a relation of a model, and then that model's.
+#[diagnostic::on_unimplemented(
+    message = "the query sorts or filters the table of another model than `{M}`",
+    label = "the query names the columns of another model",
+    note = "`sort`, `sort_relationship`, `filter` and `filter_relationship` name the columns and relations of the resource's model, as `sort(Post::title, SortDirection::Desc)` before `index::<PostResource>()`"
+)]
+pub trait TableOf<M> {}
+
+impl<M> TableOf<M> for () {}
+
+impl<M> TableOf<M> for Of<M> {}
 
 impl<'a, U> TestPanel<'a, U> {
     pub(super) fn new(app: &'a Application) -> Self {
@@ -34,10 +56,12 @@ impl<'a, U> TestPanel<'a, U> {
             app,
             path: "/admin".to_owned(),
             query: String::new(),
-            user: PhantomData,
+            types: PhantomData,
         }
     }
+}
 
+impl<'a, U, T> TestPanel<'a, U, T> {
     /// The path the panel is mounted at, as given to `Panel::path`.
     pub fn path(mut self, path: &str) -> Self {
         self.path = path.trim_end_matches('/').to_owned();
@@ -61,19 +85,90 @@ impl<'a, U> TestPanel<'a, U> {
         self.query([("search", search)])
     }
 
-    /// Sorts the table by a column, as clicking its header does: `sort("title")` sorts ascending,
-    /// and `sort("-title")` descending, as the query string spells it.
-    pub fn sort(self, column: &str) -> Self {
-        self.query([("sort", column)])
+    /// Sorts the table by `column`, as clicking its header does: `sort(Post::title,
+    /// SortDirection::Desc)` is `?sort=-title`.
+    pub fn sort<M, C: ModelColumn<M>>(self, column: C, direction: SortDirection) -> TestPanel<'a, U, Of<M>>
+    where
+        T: TableOf<M>,
+    {
+        self.query([("sort", sort_value(column.name(), direction))]).of()
     }
 
-    /// Sets the table's filter `name`, as the filters form does: `?filter[name]=value`.
-    pub fn filter(self, name: &str, value: impl Display) -> Self {
-        self.query([(format!("filter[{name}]"), value)])
+    /// Sorts the table by the relation column that shows `column` of `relation`, as clicking its
+    /// header does: `sort_relationship(Post::user, User::name, SortDirection::Asc)` is
+    /// `?sort=user__name`.
+    pub fn sort_relationship<M, R, Q, C>(
+        self,
+        _relation: R,
+        column: C,
+        direction: SortDirection,
+    ) -> TestPanel<'a, U, Of<M>>
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        T: TableOf<M>,
+    {
+        let key = format!("{}__{}", relation_name::<R>(), column.name());
+        self.query([("sort", sort_value(&key, direction))]).of()
+    }
+
+    /// Sets the table's filter on `column` to `value`, as the filters form does:
+    /// `filter(Post::published, true)` is `?filter[published]=true`, a list sets each of its values,
+    /// and a date filter takes its range as text, as `"2026-01-01..2026-01-31"`.
+    #[track_caller]
+    pub fn filter<M, C: ModelColumn<M>>(self, column: C, value: impl Serialize) -> TestPanel<'a, U, Of<M>>
+    where
+        T: TableOf<M>,
+    {
+        self.query(filter_pairs(column.name(), value)).of()
+    }
+
+    /// Sets the table's relationship filter on `relation` to the related record whose route key is
+    /// `key`, as `filter_relationship(Post::category, news.id)`.
+    pub fn filter_relationship<M, R, Q>(self, _relation: R, key: impl Display) -> TestPanel<'a, U, Of<M>>
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        T: TableOf<M>,
+    {
+        self.query([(format!("filter[{}]", relation_name::<R>()), key)]).of()
+    }
+
+    /// Sorts the table by its computed column `name`, which `TextColumn::computed("name", ..)` named
+    /// and its `sortable_by` columns order, as no column of the model does.
+    pub fn sort_computed(self, name: &str, direction: SortDirection) -> Self {
+        self.query([("sort", sort_value(name, direction))])
+    }
+
+    /// Sets the table's filter `name` to `value`, for a filter that no column names: a query filter,
+    /// which the resource's `#[filter("name")]` method applies, as `filter_named("mine", true)`, or
+    /// a filter that the resource renamed with `name`.
+    #[track_caller]
+    pub fn filter_named(self, name: &str, value: impl Serialize) -> Self {
+        self.query(filter_pairs(name, value))
+    }
+
+    /// The query string that the requests carry, without its `?`.
+    pub(super) fn query_string(&self) -> &str {
+        &self.query
+    }
+
+    fn of<M>(self) -> TestPanel<'a, U, Of<M>> {
+        TestPanel {
+            app: self.app,
+            path: self.path,
+            query: self.query,
+            types: PhantomData,
+        }
     }
 
     /// The URL of the resource's list page, such as `/admin/posts`, with the query string.
-    pub fn index_url<R: Resource<U> + Default>(&self) -> String {
+    pub fn index_url<R>(&self) -> String
+    where
+        R: Resource<U> + ModelResource + Default,
+        T: TableOf<R::Model>,
+    {
         self.url::<R>("")
     }
 
@@ -94,7 +189,11 @@ impl<'a, U> TestPanel<'a, U> {
 
     /// Visits the list page.
     #[track_caller]
-    pub fn index<R: Resource<U> + Default>(&self) -> TestRequest {
+    pub fn index<R>(&self) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        T: TableOf<R::Model>,
+    {
         self.app.get(self.index_url::<R>())
     }
 
@@ -108,23 +207,25 @@ impl<'a, U> TestPanel<'a, U> {
     /// Export button does: a redirect to the one-time link of a file to download, which
     /// `follow_redirects` takes, or a queued export.
     #[track_caller]
-    pub fn export<R: Resource<U> + Default>(&self) -> TestRequest {
+    pub fn export<R>(&self) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        T: TableOf<R::Model>,
+    {
         self.app
             .post(format!("{}/{}/exports", self.path, R::default().slug()))
             .json(json!({ "query": self.query }))
     }
 
-    /// Imports `csv`, the text of a CSV file, as the list's import dialog sends it: `mapping` names the
-    /// file's header that each of the import's columns reads, an empty one leaves the column out, and
-    /// a column that it doesn't name reads the header that is its name or label.
+    /// Imports `csv`, the text of a CSV file, as the list's import dialog sends it, with the headers
+    /// that `mapping` gives the import's columns.
     #[track_caller]
-    pub fn import<'m, R: Resource<U> + Default>(
-        &self,
-        csv: &str,
-        mapping: impl IntoIterator<Item = (&'m str, &'m str)>,
-    ) -> TestRequest {
-        let mapping: Vec<(String, &str)> = mapping
-            .into_iter()
+    pub fn import<R>(&self, csv: &str, mapping: ImportMapping<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let mapping: Vec<(String, String)> = mapping
+            .into_pairs()
             .map(|(column, header)| (format!("mapping[{column}]"), header))
             .collect();
         self.app
@@ -147,6 +248,18 @@ impl<'a, U> TestPanel<'a, U> {
     #[track_caller]
     pub fn store_raw<R: Resource<U> + Default>(&self, input: impl Serialize) -> TestRequest {
         self.app.post(self.url::<R>("")).json(input)
+    }
+
+    /// Changes a live field of the create form, whose state before the change is `input`, which runs
+    /// the field's `after_state_updated`: `form_state::<MeetupResource>(FormData::new())`, then
+    /// [`set`](TestFormState::set) with the field's new value, and [`record`](TestFormState::record)
+    /// for the edit form of a record.
+    #[track_caller]
+    pub fn form_state<R>(&self, input: FormData<R::Model>) -> TestFormState<R::Model>
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        TestFormState::new(self.app.post(self.url::<R>("/form-state")), input)
     }
 
     /// Visits the View page of the record whose route key is `key`.
@@ -228,6 +341,7 @@ impl<'a, U> TestPanel<'a, U> {
     where
         R: Resource<U> + ModelResource + Default,
         A: BulkAction<R>,
+        T: TableOf<R::Model>,
     {
         self.bulk_action::<R, A>(json!({ "all": true, "input": input_map(A::NAME, input) }))
     }
@@ -316,6 +430,33 @@ fn input_map(action: &str, input: impl Serialize) -> Map<String, Value> {
     }
 }
 
+/// The value of `sort` that orders a table by `column` in `direction`: `title` or `-title`.
+fn sort_value(column: &str, direction: SortDirection) -> String {
+    match direction {
+        SortDirection::Asc => column.to_owned(),
+        SortDirection::Desc => format!("-{column}"),
+    }
+}
+
+/// The query string pairs that set the filter `name` to `value`: text as it is, a number or a
+/// boolean as JSON writes it, and each value of a list as `filter[name][]`.
+#[track_caller]
+fn filter_pairs(name: &str, value: impl Serialize) -> Vec<(String, String)> {
+    let text = |value: &Value| match value {
+        Value::String(text) => text.clone(),
+        Value::Number(_) | Value::Bool(_) => value.to_string(),
+        other => panic!("the filter `{name}` takes text, a number or a boolean, not {other}"),
+    };
+    match serde_json::to_value(value) {
+        Ok(Value::Array(values)) => values
+            .iter()
+            .map(|value| (format!("filter[{name}][]"), text(value)))
+            .collect(),
+        Ok(value) => vec![(format!("filter[{name}]"), text(&value))],
+        Err(error) => panic!("the value of the filter `{name}` doesn't serialize: {error}"),
+    }
+}
+
 /// Requests to a relation manager of a record, such as
 /// `app.halogen().relation_manager::<UserResource, PostsRelationManager>(user.id)`, which each
 /// return the framework's `TestRequest`. The page's requests carry the manager's table state in its
@@ -369,14 +510,17 @@ impl<U, N> TestRelationManager<'_, U, N> {
         self.query([("search", search)])
     }
 
-    /// Sorts the manager's table, as `sort("-title")`.
-    pub fn sort(self, column: &str) -> Self {
-        self.query([("sort", column)])
+    /// Sorts the manager's table by `column` of the related model, as `sort(Post::title,
+    /// SortDirection::Desc)`, which is `posts[sort]=-title`.
+    pub fn sort<C: ModelColumn<N>>(self, column: C, direction: SortDirection) -> Self {
+        self.query([("sort", sort_value(column.name(), direction))])
     }
 
-    /// Sets the manager's filter `name`: `posts[filter][name]=value`.
-    pub fn filter(self, name: &str, value: impl Display) -> Self {
-        self.query([(format!("filter[{name}]"), value)])
+    /// Sets the manager's filter on `column` of the related model to `value`, as
+    /// [`TestPanel::filter`] does: `posts[filter][published]=true`.
+    #[track_caller]
+    pub fn filter<C: ModelColumn<N>>(self, column: C, value: impl Serialize) -> Self {
+        self.query(filter_pairs(column.name(), value))
     }
 
     /// The edit page's prop that holds the manager's table, such as `relationManager:posts`.

@@ -1,0 +1,63 @@
+{
+    "description": "A Select whose options follow the values of several fields.",
+    "cases": [
+        {
+            "name": "options that follow the values of two other fields",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ],
+                        "name": "status",
+                        "label": "Status",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "inputMode": "numeric",
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "required": false,
+                        "type": "number",
+                        "nullable": true
+                    },
+                    {
+                        "component": "Select",
+                        "optionsFrom": [
+                            "status",
+                            "reading_time"
+                        ],
+                        "name": "category",
+                        "label": "Category",
+                        "required": false,
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Status"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Category"
+                }
+            ]
+        }
+    ]
+}

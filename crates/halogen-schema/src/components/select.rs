@@ -44,13 +44,26 @@ pub struct Select {
     /// The relationship whose related records are the options, when the field edits one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
-    /// The field whose value the options depend on, which the renderer loads them for from the
+    /// The fields whose values the options depend on, which the renderer loads them for from the
     /// field-options endpoint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub options_from: Option<String>,
+    pub options_from: Option<OptionsFrom>,
 }
 
 builtin!(Select);
+
+/// The fields whose values the options of a [`Select`] depend on: one field, sent to the
+/// field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
+/// order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(untagged)]
+pub enum OptionsFrom {
+    /// The name of the one field.
+    Field(String),
+    /// The names of the fields, in order.
+    Fields(Vec<String>),
+}
 
 /// Options of a [`Select`] shown under a heading.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

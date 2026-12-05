@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, label_for};
 use crate::schema::{self, Icon};
 use crate::table::Constraint;
@@ -20,7 +21,7 @@ use crate::table::Constraint;
 /// ```
 pub struct Tab<M> {
     name: &'static str,
-    label: Option<String>,
+    label: Option<Label>,
     icon: Option<Icon>,
     constraints: Vec<Constraint>,
     badge_count: bool,
@@ -40,8 +41,8 @@ impl<M> Tab<M> {
         }
     }
 
-    /// The tab's text.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
+    /// The tab's text, as words or a key of the application's [`Catalog`](crate::i18n::Catalog).
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
         self
     }
@@ -92,7 +93,7 @@ impl<M> Tab<M> {
     pub(super) fn to_schema(&self) -> schema::TableTab {
         schema::TableTab {
             name: self.name.into(),
-            label: self.label.clone().unwrap_or_else(|| label_for(self.name)),
+            label: self.label.as_ref().map_or_else(|| label_for(self.name), Label::text),
             icon: self.icon,
             badge_count: self.badge_count,
         }

@@ -20,7 +20,7 @@ pub mod events;
 pub mod export;
 pub mod form;
 mod http;
-mod i18n;
+pub mod i18n;
 pub mod import;
 pub mod macro_support;
 mod model_column;
@@ -42,7 +42,7 @@ mod url;
 pub mod widgets;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
-pub use branding::{Colors, ThemeColor};
+pub use branding::{Colors, Font, ThemeColor};
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
@@ -50,11 +50,11 @@ pub use halogen_macros::{
     relation_manager, resource,
 };
 pub use halogen_schema as schema;
-pub use halogen_schema::{Color, Icon, Status, ThemeMode, UserMenuPosition, Width};
+pub use halogen_schema::{Color, Icon, IconAlias, Status, ThemeMode, UserMenuPosition, Width};
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
-    Boolean, DateTime, FilePath, HasRelation, ModelColumn, Numeric, RichContent, Searchable, Ternary, Text,
-    TextInputValue, TextList, TextMap, Time,
+    Boolean, DateTime, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent, Searchable, Ternary,
+    Text, TextInputValue, TextList, TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};

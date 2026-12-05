@@ -33,8 +33,9 @@ impl<M> QueryFilter<M> {
         }
     }
 
-    /// Sets the label. It defaults to the filter's name, as in "Mine".
-    pub fn label(mut self, label: impl Into<String>) -> Self {
+    /// Sets the label, as words or a key of the application's [`Catalog`](crate::i18n::Catalog). It
+    /// defaults to the filter's name, as in "Mine".
+    pub fn label(mut self, label: impl Into<crate::i18n::Label>) -> Self {
         self.filter.set_label(label.into());
         self
     }

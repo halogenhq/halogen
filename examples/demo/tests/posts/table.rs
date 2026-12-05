@@ -57,7 +57,8 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
 
     let index = index(&app, &editor).await;
     index
-        .assert_table_column_exists("stage")
+        .resource::<PostResource>()
+        .assert_table_column_exists(Post::stage)
         .equals("records.data.0.stage", "in_review")
         .equals("records.data.0.excerpt", "The teaser");
     let title = column(&index, "title").expect("the title column");
@@ -118,7 +119,7 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
 
     let index = app
         .halogen()
-        .sort("title")
+        .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
         .acting_as(&editor)
         .await
@@ -159,7 +160,7 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
 
     let admins = app
         .halogen()
-        .sort("title")
+        .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
         .acting_as(&admin)
         .await
@@ -255,13 +256,18 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
         create!(Post::factory() { user: &author, title: title }).await?;
     }
 
-    let page = |sort: &str| app.halogen().sort(sort).index::<PostResource>().acting_as(&editor);
+    let page = |direction| {
+        app.halogen()
+            .sort_relationship(Post::user, User::name, direction)
+            .index::<PostResource>()
+            .acting_as(&editor)
+    };
     assert_eq!(
-        titles(&page("user__name").await.assert_halogen()),
+        titles(&page(SortDirection::Asc).await.assert_halogen()),
         ["By Alice", "By Bob", "By Carol"]
     );
     assert_eq!(
-        titles(&page("-user__name").await.assert_halogen()),
+        titles(&page(SortDirection::Desc).await.assert_halogen()),
         ["By Carol", "By Bob", "By Alice"]
     );
     let found = app
@@ -313,9 +319,9 @@ async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) 
     let covered = create!(Post::factory() { user: &editor, cover: "covers/a.jpg", cover_licensed: true }).await?;
     let bare = create!(Post::factory() { user: &editor }).await?;
 
-    for (value, shown, hidden) in [(1, covered.id, bare.id), (0, bare.id, covered.id)] {
+    for (value, shown, hidden) in [(true, covered.id, bare.id), (false, bare.id, covered.id)] {
         app.halogen()
-            .filter("cover", value)
+            .filter(Post::cover, value)
             .index::<PostResource>()
             .acting_as(&editor)
             .await
@@ -335,17 +341,17 @@ async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel:
 
     index(&app, &ann).await.assert_can_see_table_records([anns.id, bobs.id]);
     app.halogen()
-        .filter("mine", 1)
+        .filter_named("mine", true)
         .index::<PostResource>()
         .acting_as(&ann)
         .await
         .assert_halogen()
-        .equals("query.filters.mine", "1")
+        .equals("query.filters.mine", "true")
         .assert_can_see_table_records([anns.id])
         .assert_can_not_see_table_records([bobs.id]);
     // Off, the toggle doesn't filter.
     app.halogen()
-        .filter("mine", 0)
+        .filter_named("mine", false)
         .index::<PostResource>()
         .acting_as(&ann)
         .await
@@ -375,7 +381,7 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
         .assert_can_see_table_records([pitch.id, ready.id])
         .assert_can_not_see_table_records([review.id]);
     app.halogen()
-        .filter("stage", "in_review")
+        .filter(Post::stage, Stage::InReview)
         .index::<PostResource>()
         .acting_as(&editor)
         .await
@@ -428,7 +434,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
         .assert_can_see_table_records([cats.id])
         .assert_can_not_see_table_records([anns.id, bobs.id]);
     app.halogen()
-        .filter("user_id", ann.id)
+        .filter(Post::user_id, ann.id)
         .index::<PostResource>()
         .acting_as(&ann)
         .await
@@ -461,7 +467,7 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
         json!({ news.id.to_string(): "News", opinion.id.to_string(): "Opinion" })
     );
     app.halogen()
-        .filter("category", news.id)
+        .filter_relationship(Post::category, news.id)
         .index::<PostResource>()
         .acting_as(&editor)
         .await
@@ -469,7 +475,7 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
         .assert_can_see_table_records([filed.id])
         .assert_can_not_see_table_records([argued.id, loose.id]);
     app.halogen()
-        .filter("category", EMPTY_OPTION)
+        .filter_relationship(Post::category, EMPTY_OPTION)
         .index::<PostResource>()
         .acting_as(&editor)
         .await
@@ -570,18 +576,18 @@ async fn drafts_without_a_publication_date_come_last_either_way(app: Application
     create!(Post::factory().published() { user: &editor, title: "Newer", published_at: now - 1.hours() }).await?;
     create!(Post::factory() { user: &editor, title: "Draft" }).await?;
 
-    let sorted = async |sort: &str| -> Vec<String> {
+    let sorted = async |direction| -> Vec<String> {
         titles(
             &app.halogen()
-                .sort(sort)
+                .sort(Post::published_at, direction)
                 .index::<PostResource>()
                 .acting_as(&editor)
                 .await
                 .assert_halogen(),
         )
     };
-    assert_eq!(sorted("published_at").await, ["Older", "Newer", "Draft"]);
-    assert_eq!(sorted("-published_at").await, ["Newer", "Older", "Draft"]);
+    assert_eq!(sorted(SortDirection::Asc).await, ["Older", "Newer", "Draft"]);
+    assert_eq!(sorted(SortDirection::Desc).await, ["Newer", "Older", "Draft"]);
     Ok(())
 }
 
@@ -592,10 +598,10 @@ async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> lar
         create!(Post::factory() { user: &editor, title: title }).await?;
     }
 
-    let sorted = async |sort: &str| -> Vec<String> {
+    let sorted = async |direction| -> Vec<String> {
         titles(
             &app.halogen()
-                .sort(sort)
+                .sort(Post::title, direction)
                 .index::<PostResource>()
                 .acting_as(&editor)
                 .await
@@ -603,11 +609,11 @@ async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> lar
         )
     };
     assert_eq!(
-        sorted("title").await,
+        sorted(SortDirection::Asc).await,
         ["Apple pie", "apricot jam", "banana bread", "Cherry tart"]
     );
     assert_eq!(
-        sorted("-title").await,
+        sorted(SortDirection::Desc).await,
         ["Cherry tart", "banana bread", "apricot jam", "Apple pie"]
     );
     Ok(())

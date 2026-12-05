@@ -180,7 +180,7 @@ describe('ToggleField', () => {
         fireEvent.click(toggle);
         expect(onChange).toHaveBeenLastCalledWith(true);
         expect(toggle.getAttribute('aria-checked')).toBe('true');
-        expect(toggle.className).toContain('data-checked:bg-emerald-600');
+        expect(toggle.className).toContain('data-checked:bg-success');
         expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('right-1');
     });
 
@@ -311,17 +311,13 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith('2026-11-01T17:00:00.000Z');
     });
 
-    it('bounds an instant by the start and the end of its dates in UTC, in local time', () => {
-        const component = { ...base, minDate: '2026-01-01', maxDate: '2026-12-31' };
+    it('bounds an instant by the start and the end of its dates in the zone it shows', () => {
+        const component = { ...base, timezone: 'Asia/Ho_Chi_Minh', minDate: '2026-01-01', maxDate: '2026-12-31' };
         controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
-        const local = (instant: string) => {
-            const date = new Date(instant);
-            return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
-        };
         expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([
-            local('2026-01-01T00:00:00Z'),
-            local('2026-12-31T23:59:59Z'),
+            '2026-01-01T00:00:00',
+            '2026-12-31T23:59:59',
         ]);
     });
 
@@ -554,6 +550,36 @@ describe('SelectField with options from another field', () => {
         await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Paris'));
         expect(onChange).not.toHaveBeenCalled();
     });
+
+    it('loads the options of several parents for all their values, and none while one has no value', async () => {
+        const rooms = { ...base, name: 'room', nullable: true, optionsFrom: ['city_id', 'floor'] };
+        const request = vi.fn(async ({ params }: { params: { parent: string[] } }) => ({
+            data: JSON.stringify([{ value: params.parent.join('-'), label: `Room ${params.parent[1]}` }]),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        let set: (parents: FormDataConvertible[]) => void = () => {};
+        function Room(props: Contract) {
+            const [parents, setParents] = useState<FormDataConvertible[]>([10, 2]);
+            set = setParents;
+            return <SelectField component={rooms} optionsUrl={url} parentValue={parents} {...props} />;
+        }
+        const { onChange } = controlled('10-2', (props) => <Room {...props} />);
+        const parents = () => request.mock.calls.map(([config]) => config.params.parent);
+        await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Room 2'));
+        expect(parents()).toEqual([['10', '2']]);
+
+        act(() => set([10, null]));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+        expect(parents()).toEqual([['10', '2']]);
+
+        act(() => set([10, 3]));
+        await waitFor(() =>
+            expect(parents()).toEqual([
+                ['10', '2'],
+                ['10', '3'],
+            ]),
+        );
+    });
 });
 
 describe('ToggleButtonsField', () => {
@@ -565,7 +591,7 @@ describe('ToggleButtonsField', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith('published');
         const published = screen.getByRole('button', { name: 'Published' });
-        expect(published.className).toContain('data-pressed:bg-emerald-700');
+        expect(published.className).toContain('data-pressed:bg-success');
         fireEvent.click(published);
         expect(onChange).toHaveBeenCalledTimes(1);
     });

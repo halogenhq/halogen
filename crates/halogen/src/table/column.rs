@@ -5,6 +5,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::form::FileStorage;
+use crate::i18n::Label;
 use crate::model_column::{RelationKey, RelationSource, RelationValue, label_for};
 use crate::resource::BoxAbility;
 use crate::schema::{self, Alignment, Breakpoint};
@@ -15,7 +16,7 @@ use crate::schema::{self, Alignment, Breakpoint};
 pub struct Column {
     name: &'static str,
     source: Source,
-    label: Option<String>,
+    label: Option<Label>,
     sortable: bool,
     searchable: bool,
     toggleable: bool,
@@ -126,7 +127,7 @@ impl Column {
 
     /// The header's text, which defaults to the column's name in sentence case.
     pub fn label(&self) -> String {
-        self.label.clone().unwrap_or_else(|| label_for(self.name))
+        self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
     }
 
     /// Whether the header sorts the table by the column.
@@ -247,7 +248,7 @@ impl Column {
         });
     }
 
-    pub(crate) fn set_label(&mut self, label: String) {
+    pub(crate) fn set_label(&mut self, label: Label) {
         self.label = Some(label);
     }
 
@@ -329,8 +330,9 @@ impl Column {
 macro_rules! column {
     ($ty:ident<$($param:ident),*>) => {
         impl<M, $($param),*> $ty<M, $($param),*> {
-            /// Sets the header. It defaults to the column's name, as in "Created at".
-            pub fn label(mut self, label: impl Into<String>) -> Self {
+            /// Sets the header, as words or a key of the application's
+            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
+            pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.column.set_label(label.into());
                 self
             }

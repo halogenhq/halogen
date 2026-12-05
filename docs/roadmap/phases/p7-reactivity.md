@@ -1,8 +1,8 @@
 # P7: Field conditions and dependent options
 
-- **Milestone:** M3; the v1 audit additions (T7.4–T7.5) in M6
-- **Status:** todo
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T7.4–T7.5, and the earlier tasks stay done.
+- **Milestone:** M3; the v1 audit additions (T7.4–T7.6) in M6
+- **Status:** in progress
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T7.4–T7.6, and the earlier tasks stay done. T7.6 holds what T7.4 left to the forms that send their state through other routes.
 - **Effort:** +8 d for the v1 audit additions
 - **Depends on:** P5; T7.3 also depends on R4
 
@@ -13,8 +13,9 @@ Visibility, required and disabled state are evaluated in the browser without a s
 | T7.1 | `field(Post::published).is_true()`, `.eq(v)`, `.is_in(..)`, `.filled()` and `.and()`/`.or()`/`.not()` build `Expr`, which drives `visible_when`, `hidden_when`, `required_when` and `disabled_when`.<br>- The server resolves conditions against the effective values, with create defaults applied first.<br>- Hidden and disabled fields are neither required nor written.<br>- A cycle of conditions is rejected when the form is checked at boot. | `crates/halogen/src/form/{expr,rules,input}.rs` | done |
 | T7.2 | `packages/react/src/lib/expr.ts` evaluates conditions over live form values. Rust and TypeScript share one fixture, `fixtures/expr-cases.json`. | `packages/react/src/lib/expr.ts`, `form-renderer.tsx` | done |
 | T7.3 | Dependent options: `Select::new(Post::city_id).options_from(Post::country_id, \|country: i64\| async move { .. })`. The closure returns `(value, label)` pairs for the parent's value, typed by the parent column through `ParentValue` (an `Option` column's inner type), so it covers a database query and a static mapping alike, as Filament's `options(fn (Get $get) => ..)` does.<br>- Options come from the field-options endpoint, called with the parent value (`?parent=`).<br>- The client debounces requests and clears stale values.<br>- The server checks `exists` together with the parent scope: it reruns the closure for the parent value it writes (or the record's) and rejects a choice outside it, except on an edit that keeps both. An edit that changes only the parent checks the choice the record keeps, so a category can't change under another's subcategory.<br>- Runs on R4's form store. | `form/fields/select.rs`, `http/handlers/field_options.rs`, `fields/select.tsx` | done |
-| T7.4 | **Server-side reactivity (FRM-01).** See the notes below. | `crates/halogen/src/form/{live,state}.rs` (new), `crates/halogen/src/http/handlers/form_states.rs` (new), `crates/halogen/src/routes.rs`, `crates/halogen/src/testing/form_state.rs` (new), `packages/react/src/lib/form-store.ts`, `packages/react/src/hooks/use-live-field.ts` (new) | todo |
-| T7.5 | **Richer conditions and parents (FRM-02, FRM-03).** Typed `gt`, `gte`, `lt` and `lte` on number and date values, `blank`, `contains`, `starts_with`, `count_gt` and comparisons between fields (`field(Meetup::reserved_seats).gte(field(Meetup::capacity))`), bounded by the value type, in both evaluators and `fixtures/expr-cases.json`; `options_from` over a tuple of parents, validated against each. Demo: a Meetup Callout once the reserved seats reach the capacity. | `crates/halogen/src/form/expr.rs`, `packages/react/src/lib/expr.ts`, `crates/halogen-schema/fixtures/expr-cases.json`, `crates/halogen/src/form/fields/select.rs` | todo |
+| T7.4 | **Server-side reactivity (FRM-01).** See the notes below. | `crates/halogen/src/form/{live,state}.rs` (new), `crates/halogen/src/http/handlers/form_states.rs` (new), `crates/halogen/src/routes.rs`, `crates/halogen/src/testing/form_state.rs` (new), `packages/react/src/lib/form-store.ts`, `packages/react/src/hooks/use-live-field.ts` (new) | done |
+| T7.6 | **Live fields beyond a resource's form.** Each form that T7.4's boot check refuses a live field in sends its state through a route of its own, authorized as its own submit: an action's modal (as the action's run), a schema page (as its `submit`), a relation manager's create and edit forms (as their saves), and a repeater's or builder's item, whose hook reads and sets the item's fields by its path. Demo: the Issue story block fills its title, summary and URL from the post it chooses, once P32 T32.4 lets a block choose a post. | `crates/halogen/src/form/state.rs`, `crates/halogen/src/http/handlers/{action_runs,pages,relation_managers}.rs`, `crates/halogen/src/form/fields/{repeater,builder}.rs`, `packages/react/src/lib/form-store.ts` | todo |
+| T7.5 | **Richer conditions and parents (FRM-02, FRM-03).** Typed `gt`, `gte`, `lt` and `lte` on number and date values, `blank`, `contains`, `starts_with`, `count_gt` and comparisons between fields (`field(Meetup::reserved_seats).gte(field(Meetup::capacity))`), bounded by the value type, in both evaluators and `fixtures/expr-cases.json`; `options_from` over a tuple of parents, validated against each. Demo: a Meetup Callout once the reserved seats reach the capacity. | `crates/halogen/src/form/expr.rs`, `packages/react/src/lib/expr.ts`, `crates/halogen-schema/fixtures/expr-cases.json`, `crates/halogen/src/form/fields/select.rs` | done |
 
 ## Acceptance
 
@@ -27,9 +28,10 @@ Visibility, required and disabled state are evaluated in the browser without a s
 - **API:** `.live()`, `.live_on_blur()` and `.live_debounced(Duration)` on every field, and `.after_state_updated(|state: &mut FormState<M>, user| async ..)`. `FormState<M>` has typed `get(col)` and `set(col, value)` over `ModelColumn<M>`, and patches options and schema props (hidden, required, disabled) of named fields.
 - **Transport:** a changed live field posts the form's state to `POST {panel}/{resource}/form-state` (action `create` or `update`, with the record's key on edit), authorized and projected as a save is, on D29's Precognition path, so nothing is written. The answer is a typed patch merged into the R4 store; an answer older than the latest request is dropped.
 - **Why not Filament's shape:** Filament re-renders the whole Livewire component on every live change. Halogen sends one typed patch and keeps `Expr` for the zero-latency cases, so a field can use both.
-- **Everywhere:** action modals and schema pages get the same mechanism through their own endpoints.
+- **Where:** a resource's create and edit forms. A live field anywhere else fails the boot until T7.6 gives that form its route.
+- **Throttle:** the route shares the 60 a minute per user of D29's Precognition requests, whatever headers a request sends.
 - **Test kit (D35):** `app.halogen().form_state::<MeetupResource>(..).set(Meetup::venue_id, 3).assert_set(Meetup::capacity, 120)`.
-- **Demo:** Meetup `venue_id` fills `capacity` from the venue; the Issue story block fills its title, summary and URL from the chosen post.
+- **Demo:** Meetup `venue_id` fills `capacity` from the venue. The Issue story block's fill is T7.6's.
 
 **Acceptance of the v1 audit additions**
 - Choosing a venue fills the capacity with one request and no write (feature test with the query listener, E2E).

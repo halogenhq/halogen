@@ -24,6 +24,8 @@ mod make_relation_manager;
 #[cfg(feature = "generators")]
 mod make_resource;
 #[cfg(feature = "generators")]
+mod make_theme;
+#[cfg(feature = "generators")]
 mod make_widget;
 #[cfg(feature = "generators")]
 mod model;

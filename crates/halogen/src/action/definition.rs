@@ -133,7 +133,11 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
         let mut action = schema::Action {
             name: name.to_owned(),
-            label: self.trigger.label.clone().unwrap_or_else(|| default_label(name)),
+            label: self
+                .trigger
+                .label
+                .as_ref()
+                .map_or_else(|| default_label(name), crate::i18n::Label::text),
             icon: self.trigger.icon,
             color: self.trigger.color,
             view: self.trigger.view,

@@ -69,6 +69,7 @@ fn generate() -> String {
         RenderHook,
         RenderHookComponent,
         Icon,
+        IconAlias,
         Color,
         PanelUser,
         Notification,
@@ -77,6 +78,8 @@ fn generate() -> String {
         DatabaseNotification,
         Flash,
         Conflict,
+        FormStatePatch,
+        FieldPatch,
         Resource,
         Page,
         Dashboard,
@@ -95,6 +98,7 @@ fn generate() -> String {
         FieldBase,
         DeriveFrom,
         Derive,
+        LiveField,
         Breakpoints<u8>,
         Breakpoint,
         Alignment,
@@ -106,6 +110,7 @@ fn generate() -> String {
         Select,
         SelectOption,
         OptionGroup,
+        OptionsFrom,
         Relationship,
         Toggle,
         DateTimePicker,
@@ -172,6 +177,7 @@ fn generate() -> String {
         ActionItem,
         RecordActionState,
         Expr,
+        Operand,
         Value
     );
     let lines: Vec<&str> = bindings.out.trim_end().lines().map(str::trim_end).collect();

@@ -1,0 +1,14 @@
+/*
+ * The panel's stylesheet, which `Panel::theme` loads in place of Halogen's own. It imports Halogen's stylesheet, with
+ * the Precision tokens and every class of Halogen's components, and Tailwind compiles it with the classes of your
+ * components in one pass, so that `bg-primary` or `text-muted-foreground` follow the panel's colors, fonts and light and
+ * dark modes, and every utility sits in Tailwind's own order. Override a token under `:root` or `.dark` below it, such
+ * as `--radius`.
+ *
+ * Build it with `npm run build:theme`, and again whenever Halogen or one of your components changes.
+ */
+
+@import '@halogenhq/react/app.css';
+
+/* Your components, whose classes Tailwind compiles beside Halogen's. */
+@source '../../../public/build/halogen/*.js';

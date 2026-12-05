@@ -1,0 +1,74 @@
+error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
+  --> tests/ui/page_assertion_of_another_model.rs:35:37
+   |
+35 |     page.assert_table_column_exists(User::name);
+   |          -------------------------- ^^^^^^^^^^ expected a column of `Post`
+   |          |
+   |          required by a bound introduced by this call
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/page_assertion_of_another_model.rs:8:1
+   |
+ 8 | support::model!(Post { id: i64, title: String });
+   | ------------------------------------------------ in this macro invocation
+note: required by a bound in `AssertableHalogenPage::<R>::assert_table_column_exists`
+  --> src/testing/page.rs
+   |
+   | impl<R: ModelResource> AssertableHalogenPage<R> {
+...
+   |     pub fn assert_table_column_exists<C: ModelColumn<R::Model>>(&self, column: C) -> &Self {
+   |                                          ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `AssertableHalogenPage::<R>::assert_table_column_exists`
+
+error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
+  --> tests/ui/page_assertion_of_another_model.rs:36:33
+   |
+36 |     page.assert_has_form_errors([User::name]);
+   |          ---------------------- ^^^^^^^^^^^^ expected a column of `Post`
+   |          |
+   |          required by a bound introduced by this call
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, std::string::String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/page_assertion_of_another_model.rs:8:1
+   |
+ 8 | support::model!(Post { id: i64, title: String });
+   | ------------------------------------------------ in this macro invocation
+   = note: required for `[support::Column<User, std::string::String>; 1]` to implement `IntoModelColumns<Post>`
+note: required by a bound in `AssertableHalogenPage::<R>::assert_has_form_errors`
+  --> src/testing/page.rs
+   |
+   | impl<R: ModelResource> AssertableHalogenPage<R> {
+...
+   |     pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<R::Model>) -> &Self {
+   |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `AssertableHalogenPage::<R>::assert_has_form_errors`

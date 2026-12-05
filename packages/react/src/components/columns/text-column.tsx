@@ -8,13 +8,13 @@ import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, useTimeZone } from '@/lib/format';
 import { useTranslator, type Translator } from '@/lib/i18n';
 import type { TextColumn } from '@/types';
 
 /**
  * The value as text: its `labels[value]`, a number or an amount of money with `numeric`, or a timestamp in the
- * viewer's locale and time zone with `format`, between `prefix` and `suffix`. A list shows its items separated by
+ * viewer's locale and the panel's time zone with `format`, between `prefix` and `suffix`. A list shows its items separated by
  * commas, or one per line with `list`, the first `limitList` of them. A `badge` shows each in a badge, and
  * `colors[value]` or `color` (gray by default) colors it. `limit` cuts the text with the whole text on hover, and
  * `wrap` and `lineClamp` let it run onto more lines. A missing value shows `default` as any other, or else the
@@ -89,11 +89,12 @@ type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 
 /** One value: in its badge, or colored text followed by a comma when it isn't the last of a list. */
 export function TextItem({ format, item, last }: ItemProps) {
+    const timeZone = useTimeZone();
     const tone = forValue(format.colors, item)?.color ?? format.color ?? undefined;
     const content = (
         <>
             {format.prefix}
-            {formatted(format, item)}
+            {formatted(format, item, timeZone)}
             {format.suffix}
         </>
     );
@@ -106,13 +107,13 @@ export function TextItem({ format, item, last }: ItemProps) {
     );
 }
 
-/** The value as its label, number, date or text, which `limit` cuts. */
-function formatted(options: TextFormat, item: unknown): ReactNode {
+/** The value as its label, number, date in `timeZone` or text, which `limit` cuts. */
+function formatted(options: TextFormat, item: unknown, timeZone: string): ReactNode {
     const label = forValue(options.labels, item)?.label;
     if (label !== undefined) return <Cut text={label} limit={options.limit} />;
     const number = options.numeric && formatNumber(item, options.numeric);
     if (number) return number;
-    const date = options.format && typeof item === 'string' ? formatDate(options.format, item) : null;
+    const date = options.format && typeof item === 'string' ? formatDate(options.format, item, { timeZone }) : null;
     if (date) {
         return (
             <time dateTime={date.machine} title={options.format === 'dateTime' ? undefined : date.full}>

@@ -7,6 +7,7 @@ use std::any::TypeId;
 use serde_json::{Map, Value};
 
 use crate::form::{OPERATIONS, hide_within};
+use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::resource::BoxFuture;
 pub use crate::schema::Alignment;
@@ -104,7 +105,7 @@ type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
 /// and URL come from. An entry type holds it as `entry`, and [`entry!`] gives the type its modifiers.
 pub(crate) struct EntryBase<M> {
     name: &'static str,
-    label: Option<String>,
+    label: Option<Label>,
     hidden_label: bool,
     inline_label: bool,
     hidden_on: Vec<Operation>,
@@ -164,7 +165,7 @@ impl<M> EntryBase<M> {
         self.name
     }
 
-    pub(crate) fn set_label(&mut self, label: String) {
+    pub(crate) fn set_label(&mut self, label: Label) {
         self.label = Some(label);
     }
 
@@ -246,7 +247,7 @@ impl<M> EntryBase<M> {
     pub(crate) fn to_schema(&self) -> schema::EntryBase {
         schema::EntryBase {
             name: self.name.into(),
-            label: self.label.clone().unwrap_or_else(|| label_for(self.name)),
+            label: self.label.as_ref().map_or_else(|| label_for(self.name), Label::text),
             hidden_label: self.hidden_label,
             inline_label: self.inline_label,
             hidden_on: OPERATIONS
@@ -304,8 +305,9 @@ pub(crate) trait EntryKind<M> {
 macro_rules! entry {
     ([$($param:ident),*] $ty:ty) => {
         impl<M, $($param),*> $ty {
-            /// Sets the label. It defaults to the name, as in "Created at".
-            pub fn label(mut self, label: impl Into<String>) -> Self {
+            /// Sets the label, as words or a key of the application's
+            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the name, as in "Created at".
+            pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.entry.set_label(label.into());
                 self
             }

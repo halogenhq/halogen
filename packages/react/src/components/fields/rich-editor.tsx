@@ -347,7 +347,7 @@ export function RichEditorField(props: Props) {
             <FieldHeading component={component} id={id} />
             <div
                 className={cn(
-                    'overflow-hidden rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30',
+                    'overflow-hidden rounded-lg border border-input-border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring dark:bg-input',
                     error && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
                     locked && 'opacity-50',
                 )}

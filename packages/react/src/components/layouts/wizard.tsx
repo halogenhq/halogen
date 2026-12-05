@@ -75,13 +75,13 @@ export function WizardLayout({ steps, renderStep, validate, validating, processi
                                 disabled={position > reached}
                                 aria-current={position === index ? 'step' : undefined}
                                 onClick={() => go(position)}
-                                className="flex items-center gap-3 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
+                                className="flex items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
                             >
                                 <span
                                     className={cn(
                                         'flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-medium [&_svg]:size-4',
                                         position === index && 'border-primary bg-primary text-primary-foreground',
-                                        position < index && 'border-primary text-primary',
+                                        position < index && 'border-primary text-primary-text',
                                         position > index && 'text-muted-foreground',
                                         errors > 0 && 'border-destructive bg-transparent text-destructive',
                                     )}

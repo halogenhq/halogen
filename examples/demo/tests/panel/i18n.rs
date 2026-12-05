@@ -127,7 +127,7 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
     let notifications = notification::fake();
 
     app.halogen()
-        .import::<SubscriberResource>("Email,First name\r\nlan@example.com,Lan\r\n", [])
+        .import::<SubscriberResource>("Email,First name\r\nlan@example.com,Lan\r\n", ImportMapping::new())
         .acting_as(&moderator)
         .follow_redirects()
         .await

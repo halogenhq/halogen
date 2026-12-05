@@ -3,6 +3,7 @@
 
 use app::admin::resources::PostResource;
 use app::models::{Comment, Post, Stage, Tag, User};
+use halogen::action::EditAction;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::storage;
@@ -30,9 +31,10 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
         .equals("resource.infolist.components.0.name", "title")
         .equals("resource.infolist.components.11.lazy", "activity")
         .equals("record.id", post.id)
-        .equals("record.title", "Hello")
+        .assert_infolist_entry_state("title", "Hello")
+        .assert_infolist_entry_exists("word_count")
         .equals("entryUrls.canonical_url", "https://example.com/hello")
-        .equals("headerActions.0.name", "edit")
+        .assert_header_action_visible::<EditAction>()
         // The record holds the infolist's entries alone: no form field, version or option label.
         .missing("record.content")
         .missing("record.version")

@@ -1,5 +1,6 @@
 use std::any::TypeId;
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,7 +15,7 @@ use laravel::routing::Router;
 use serde::Serialize;
 
 use crate::boot::{BootChecks, short_name};
-use crate::branding::{Branding, Colors};
+use crate::branding::{Branding, Colors, HostTheme};
 use crate::console::doctor::is_any_user;
 use crate::console::{PanelDoctor, PanelFiles};
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
@@ -32,7 +33,7 @@ use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::resource::{BoxAbility, Resource};
-use crate::schema::{self, Icon, Width};
+use crate::schema::{self, Icon, IconAlias, Width};
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -62,6 +63,8 @@ pub struct Panel<U> {
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
+    /// The icons that replace the panel's own, which [`icons`](Self::icons) sets.
+    pub(crate) icons: BTreeMap<IconAlias, Icon>,
     /// The plugins that the panel registers as it registers itself.
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
@@ -87,6 +90,13 @@ pub struct Panel<U> {
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
+    /// The checks of the application's catalogs that [`catalog`](Self::catalog) registers, each given
+    /// the panel's locales.
+    pub(crate) catalogs: Vec<(TypeId, i18n::CatalogCheck)>,
+    /// The IANA name of the zone that the panel shows and reads dates in, which
+    /// [`timezone`](Self::timezone) sets.
+    pub(crate) timezone: Cow<'static, str>,
+    pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
     /// What the builder found wrong with what it added, which the panel's boot reports.
     pub(crate) checks: BootChecks,
     /// Failed logins from one IP address, whatever the login, which [`login_rate_limit`](Self::login_rate_limit) sets.
@@ -113,6 +123,8 @@ pub(crate) struct Profile {
 
 /// Picks a request's locale from the request and its logged-in user.
 pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
+/// Picks the time zone of a logged-in user's requests.
+pub(crate) type BoxTimezoneResolver<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
 /// The name that the panel shows for a user.
 pub(crate) type BoxUserName<U> = Arc<dyn Fn(&U) -> String + Send + Sync>;
 /// The URL of a user's avatar, if they have one.
@@ -143,6 +155,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             dashboard: None,
             asset_modules: Vec::new(),
             render_hooks: Vec::new(),
+            icons: BTreeMap::new(),
             plugins: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
@@ -162,6 +175,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             locale: Cow::Borrowed(i18n::FALLBACK),
             locale_resolver: None,
             translator: Arc::default(),
+            catalogs: Vec::new(),
+            timezone: Cow::Borrowed(i18n::UTC),
+            timezone_resolver: None,
             checks: BootChecks::default(),
             login_rate_limit: LOGIN_RATE_LIMIT,
             max_pending_upload_bytes: None,
@@ -209,17 +225,47 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Replaces some of the theme's colors, such as the primary color, in light and dark mode.
+    /// Replaces some of the theme's colors, such as the primary color, each derived from one brand
+    /// color into its light and dark shades.
     pub fn colors(mut self, colors: Colors) -> Self {
         self.branding.colors = colors;
         self
     }
 
-    /// Adds the stylesheet at `url`, such as `/css/admin.css`, after Halogen's own, so that it can
-    /// override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or
-    /// `--sidebar`. The [`colors`](Self::colors) apply after it.
-    pub fn theme_stylesheet(mut self, url: impl Into<Cow<'static, str>>) -> Self {
-        self.branding.theme_stylesheet = Some(url.into());
+    /// Replaces Halogen's stylesheet with the host's theme, the stylesheet at `url` that
+    /// `make:halogen-theme`'s entry compiles into the public directory, such as
+    /// `/build/halogen/theme.css`, as Filament's `viteTheme`. The entry imports Halogen's stylesheet
+    /// (`@halogenhq/react/app.css`), with its tokens and the sources of Halogen's components, and adds
+    /// the host's components as sources, so that Tailwind compiles the panel's utilities and the host's
+    /// in one pass and in its own order, against the same tokens. It may override any of the tokens
+    /// under `:root` and `.dark`, such as `--radius`. Halogen's fonts load from a stylesheet of their
+    /// own beside it, and the [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
+    ///
+    /// The page loads the file at its content hash, which joins the panel's Inertia version, as an
+    /// [`asset_module`](Self::asset_module)'s does. The panel fails to boot when `url` isn't a path of
+    /// the public directory, or its file isn't there. Rebuild the theme whenever Halogen is updated, so
+    /// that it holds the classes of Halogen's components.
+    pub fn theme(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        let theme = HostTheme::new(url.into());
+        if let Some(problem) = theme.problem() {
+            self.checks.problem(problem);
+        }
+        self.branding.host_theme = Some(theme);
+        self
+    }
+
+    /// Replaces the icons that the panel shows of its own, by the place they show in, with lucide's
+    /// or with icons that an [`asset_module`](Self::asset_module) registers, as Filament's
+    /// `FilamentIcon::register`:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).icons([
+    ///     (IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil")),
+    ///     (IconAlias::TablesSearchField, Icon::TextSearch),
+    /// ])
+    /// ```
+    pub fn icons(mut self, icons: impl IntoIterator<Item = (IconAlias, Icon)>) -> Self {
+        self.icons.extend(icons);
         self
     }
 
@@ -322,6 +368,52 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         if let Err(problem) = Arc::make_mut(&mut self.translator).add(locale, json) {
             self.checks.problem(problem);
         }
+        self
+    }
+
+    /// Registers the application's catalog `C`, whose keys the builders take as labels, as
+    /// `.label(Forge::StartsAt)`, and which `#[derive(halogen::i18n::Catalog)]` implements.
+    ///
+    /// The panel fails to boot when a locale of the panel, `en` or one that
+    /// [`translations`](Self::translations) adds, has no messages in the catalog or lacks the message
+    /// of one of its keys, and when the catalog's messages name a key that it doesn't declare.
+    pub fn catalog<C: i18n::Catalog>(mut self) -> Self {
+        if !self.catalogs.iter().any(|(catalog, _)| *catalog == TypeId::of::<C>()) {
+            self.catalogs.push((TypeId::of::<C>(), i18n::catalog_problems::<C>));
+        }
+        self
+    }
+
+    /// Shows and reads dates in the IANA time zone `zone`, such as `Asia/Ho_Chi_Minh`, whatever the
+    /// browser's: the date and time columns and entries, the date and time pickers that set no zone
+    /// of their own, the days of the date filters and the timestamps of the exports. It defaults to
+    /// UTC, the zone of laravel-rust's clock. A host's code reads the request's zone with
+    /// [`halogen::i18n::timezone()`](crate::i18n::timezone).
+    ///
+    /// The panel fails to boot when `zone` isn't a zone of the IANA database.
+    pub fn timezone(mut self, zone: impl Into<Cow<'static, str>>) -> Self {
+        let zone = zone.into();
+        if let Some(problem) = i18n::zone_problem(&zone) {
+            self.checks.problem(format!("the panel's time zone: {problem}"));
+        }
+        self.timezone = zone;
+        self
+    }
+
+    /// Picks the time zone of each logged-in user, such as from their settings. A user whose zone is
+    /// `None`, or isn't a zone of the IANA database, and a guest get the panel's
+    /// [`timezone`](Self::timezone).
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .timezone("Asia/Ho_Chi_Minh")
+    ///     .timezone_using(|user: &User| user.timezone.clone())
+    /// ```
+    pub fn timezone_using<F>(mut self, resolve: F) -> Self
+    where
+        F: Fn(&U) -> Option<String> + Send + Sync + 'static,
+    {
+        self.timezone_resolver = Some(Arc::new(resolve));
         self
     }
 
@@ -662,6 +754,18 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         Ok(self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK))
     }
 
+    /// The time zone of `request`: the one that [`timezone_using`](Self::timezone_using) picks for
+    /// its user, when it is a zone, or else the panel's.
+    pub(crate) async fn resolve_timezone(&self, request: &Request) -> laravel::Result<String> {
+        if let Some(resolve) = &self.timezone_resolver
+            && let Some(user) = request.user::<U>().await?
+            && let Some(zone) = resolve(&user).filter(|zone| i18n::zone_problem(zone).is_none())
+        {
+            return Ok(zone);
+        }
+        Ok(self.timezone.to_string())
+    }
+
     /// The panel's name, which its registration gives it.
     pub(crate) fn brand(&self) -> &str {
         self.brand_name.as_deref().unwrap_or_default()
@@ -833,6 +937,7 @@ impl<U> Clone for Panel<U> {
             dashboard: self.dashboard.clone(),
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
+            icons: self.icons.clone(),
             plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
@@ -852,6 +957,9 @@ impl<U> Clone for Panel<U> {
             locale: self.locale.clone(),
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
+            catalogs: self.catalogs.clone(),
+            timezone: self.timezone.clone(),
+            timezone_resolver: self.timezone_resolver.clone(),
             checks: self.checks.clone(),
             login_rate_limit: self.login_rate_limit,
             max_pending_upload_bytes: self.max_pending_upload_bytes,

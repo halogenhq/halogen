@@ -153,7 +153,7 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 | `Checkbox`, `visible_to` | Post `featured`, `visible_to(PostPolicy::feature)` | Editors feature. |
 | `Checkbox::accepted` | Post `cover_licensed`, `visible_when(field(Post::cover).filled())` | Nobody uploads a cover without the rights to it. |
 | `DateTimePicker`, `min_date` | Post `published_at`, `min_date(FOUNDED_ON)` | Back-dated imports can't predate the magazine. |
-| `timezone`, `without_seconds`, `prefix_icon` | Meetup `starts_at`, `timezone("Asia/Ho_Chi_Minh")` | Meetups run on Hanoi time, whatever the organiser's browser. |
+| `timezone`, `without_seconds`, `prefix_icon` | Meetup `starts_at`, `timezone("Asia/Ho_Chi_Minh")` | Meetups run on Hanoi time, whatever the organiser's own zone. |
 | `after` | Meetup `ends_at`, `after(Meetup::starts_at)` | |
 | `before_or_equal` | Meetup `registration_closes_at` | Registration closes by the start. |
 | `DatePicker` | Post `expires_on` | The last day the post is shown. |

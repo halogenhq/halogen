@@ -1,7 +1,7 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::form::{
-    Callout, CheckboxList, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form, Group, Repeater, RichEditor,
-    RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
+    Callout, CheckboxList, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form, FormState, Group, Repeater,
+    RichEditor, RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
@@ -13,7 +13,7 @@ use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
 use crate::admin::navigation::Desk;
 use crate::models::{AgendaItem, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
-/// Meetups run on Hanoi time, whatever the organiser's browser says.
+/// Meetups run on Hanoi time, whatever the organiser's own zone.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
 
 const LANGUAGES: [(&str, &str); 6] = [
@@ -87,7 +87,8 @@ impl MeetupResource {
                     .preload()
                     .option_label(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
                     .hidden_when(field(Meetup::online).is_true())
-                    .prohibited_if(Meetup::online, true),
+                    .prohibited_if(Meetup::online, true)
+                    .after_state_updated(fill_capacity),
                 Group::new()
                     .visible_when(field(Meetup::online).is_true())
                     .column_span_full()
@@ -115,6 +116,12 @@ impl MeetupResource {
                     .min_value(0)
                     .lte(Meetup::capacity)
                     .visible_when(field(Meetup::capacity).filled()),
+                // The organiser sees at once when the sponsors' seats leave none for public registration.
+                Callout::new("Sponsors hold every seat")
+                    .description("Public registration has no seats left until the capacity grows.")
+                    .status(Status::Warning)
+                    .visible_when(field(Meetup::reserved_seats).gte(field(Meetup::capacity)))
+                    .column_span_full(),
                 Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
                 TextInput::new(Meetup::price)
                     .min_value(10_000)
@@ -250,4 +257,15 @@ impl MeetupResource {
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.add::<AddSpeakersToSelected>().add::<DeleteBulkAction>()
     }
+}
+
+/// A meetup fills the room it's held in: choosing a venue sets the capacity to the room's, which the
+/// organiser can still lower for a smaller event.
+async fn fill_capacity(state: &mut FormState<Meetup>, _user: &User) -> laravel::Result<()> {
+    if let Some(venue) = state.get(Meetup::venue_id).flatten()
+        && let Some(venue) = Venue::find(venue).await?
+    {
+        state.set(Meetup::capacity, venue.capacity);
+    }
+    Ok(())
 }

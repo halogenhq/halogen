@@ -2,7 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { badgeColor } from '@/components/columns/color';
-import { Icon } from '@/components/icon';
+import { AliasedIcon, Icon } from '@/components/icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
     DropdownMenu,
@@ -121,7 +121,7 @@ export function NavMain() {
     const dashboard: NavLink = {
         url: path,
         label: t('pages.dashboard.title'),
-        icon: <LayoutGridIcon />,
+        icon: <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />,
         active: url === path,
     };
     // The Dashboard leads the unlabelled group, which holds the items without a group.
@@ -131,7 +131,7 @@ export function NavMain() {
     ];
 
     return (
-        <nav aria-label={t('layout.navigation')}>
+        <nav aria-label={t('layout.navigation')} data-halogen-navigation="">
             <SidebarGroup>
                 <NavLinks
                     path={path}
@@ -196,10 +196,14 @@ function NavGroup({
         <Collapsible open={open} onOpenChange={onOpenChange} render={<SidebarGroup />}>
             <SidebarGroupLabel
                 render={<CollapsibleTrigger />}
-                className="group/label w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                className="group/label w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:h-(--nav-item-h)"
             >
                 {label}
-                <ChevronRightIcon className="ml-auto transition-transform group-data-panel-open/label:rotate-90 rtl:rotate-180" />
+                <AliasedIcon
+                    alias="sidebarGroupCollapseButton"
+                    fallback={ChevronRightIcon}
+                    className="ml-auto transition-transform group-data-panel-open/label:rotate-90 rtl:rotate-180"
+                />
             </SidebarGroupLabel>
             <CollapsibleContent>{children}</CollapsibleContent>
         </Collapsible>

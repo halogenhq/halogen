@@ -359,7 +359,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
         configure: impl FnOnce(WidgetOptions<U>) -> WidgetOptions<U>,
     ) -> Self {
         let type_name = type_name::<W>();
-        let name = type_name.rsplit("::").next().unwrap_or_default().kebab();
+        let name = name::<W>();
         assert!(
             self.widgets.iter().all(|widget| widget.type_name != type_name),
             "the widget `{name}` is added twice",
@@ -416,6 +416,11 @@ fn content<W: Widget>(
         };
         W::content(&context).await?.into_data()
     })
+}
+
+/// The name of the widget `W`, its type's name in kebab case, such as `posts-overview`.
+pub(crate) fn name<W>() -> String {
+    type_name::<W>().rsplit("::").next().unwrap_or_default().kebab()
 }
 
 /// The prop of a page that holds the data of the widget named `name`, such as `widget:posts-overview`.

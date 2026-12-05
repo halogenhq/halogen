@@ -81,7 +81,7 @@ function ModalView(props: RecordViewProps) {
                     {t('resources.pages.view.title', { title: recordTitle(props.resource, props.record) })}
                 </DialogTitle>
             </DialogHeader>
-            <div className="max-h-[60vh] overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto">
                 <RecordView {...props} />
             </div>
         </>

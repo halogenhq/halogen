@@ -59,7 +59,7 @@ impl<R: ModelResource> ActionGroup<R> {
     pub(super) fn to_schema(&self) -> schema::ActionGroup {
         schema::ActionGroup {
             group: self.actions.iter().map(|action| action.schema.clone()).collect(),
-            label: self.trigger.label.clone(),
+            label: self.trigger.label.as_ref().map(crate::i18n::Label::text),
             icon: self.trigger.icon,
             color: self.trigger.color,
             view: self.trigger.view,

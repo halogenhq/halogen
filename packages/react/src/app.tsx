@@ -1,4 +1,3 @@
-import './css/app.css';
 import { CSPProvider } from '@base-ui/react/csp-provider';
 import { Tooltip } from '@base-ui/react/tooltip';
 import type { Page } from '@inertiajs/core';
@@ -87,14 +86,14 @@ router.on('httpException', ({ detail: { response } }) => {
     return false;
 });
 
-const Toaster = lazy(() => import('@/components/ui/sonner').then(({ Toaster }) => ({ default: Toaster })));
+const Toaster = lazy(() => import('@/components/toaster').then(({ Toaster }) => ({ default: Toaster })));
 
 /** The `Toaster`, mounted with the first toast (`lib/toast`). */
 function Toasts() {
     const shown = useSyncExternalStore(subscribeToToasts, hasToasts);
     return shown ? (
         <Suspense>
-            <Toaster richColors />
+            <Toaster />
         </Suspense>
     ) : null;
 }

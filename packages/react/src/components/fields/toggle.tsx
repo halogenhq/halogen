@@ -9,31 +9,31 @@ import type { Color, FieldProps, Toggle } from '@/types';
 /** The track's color while the switch is on: `primary` unless the field sets one. */
 const onColors: Record<Color, string> = {
     primary: 'data-checked:bg-primary',
-    gray: 'data-checked:bg-muted-foreground',
-    success: 'data-checked:bg-emerald-600 dark:data-checked:bg-emerald-500',
-    warning: 'data-checked:bg-amber-500 dark:data-checked:bg-amber-400',
-    danger: 'data-checked:bg-destructive',
-    info: 'data-checked:bg-sky-600 dark:data-checked:bg-sky-500',
+    gray: 'data-checked:bg-gray',
+    success: 'data-checked:bg-success',
+    warning: 'data-checked:bg-warning',
+    danger: 'data-checked:bg-danger',
+    info: 'data-checked:bg-info',
 };
 
 /** The track's color while the switch is off: `gray` unless the field sets one. */
 const offColors: Record<Color, string> = {
-    primary: 'data-unchecked:bg-primary dark:data-unchecked:bg-primary',
-    gray: 'data-unchecked:bg-input dark:data-unchecked:bg-input/80',
-    success: 'data-unchecked:bg-emerald-600 dark:data-unchecked:bg-emerald-500',
-    warning: 'data-unchecked:bg-amber-500 dark:data-unchecked:bg-amber-400',
-    danger: 'data-unchecked:bg-destructive dark:data-unchecked:bg-destructive',
-    info: 'data-unchecked:bg-sky-600 dark:data-unchecked:bg-sky-500',
+    primary: 'data-unchecked:bg-primary',
+    gray: 'data-unchecked:bg-input-border',
+    success: 'data-unchecked:bg-success',
+    warning: 'data-unchecked:bg-warning',
+    danger: 'data-unchecked:bg-danger',
+    info: 'data-unchecked:bg-info',
 };
 
 /** The icon's color in the thumb, which matches the track. */
 const iconColors: Record<Color, string> = {
     primary: 'text-primary',
-    gray: 'text-muted-foreground',
-    success: 'text-emerald-600 dark:text-emerald-500',
-    warning: 'text-amber-500 dark:text-amber-400',
-    danger: 'text-destructive',
-    info: 'text-sky-600 dark:text-sky-500',
+    gray: 'text-gray',
+    success: 'text-success',
+    warning: 'text-warning',
+    danger: 'text-danger',
+    info: 'text-info',
 };
 
 /**
