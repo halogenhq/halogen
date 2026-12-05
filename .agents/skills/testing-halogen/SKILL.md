@@ -34,7 +34,8 @@ The demo is The Forge, the reference app (`AGENTS.md`, Demo). `examples/demo/REA
 - **Placement:** test a feature on the record where the coverage map places it, in that area's crate. `halogen-components` says how to find or add the place.
 - **Denials** come from a role (`User::factory().contributor()`) or a rule on the record.
 - **Fixtures:** a resource defined in a test only covers misuse that must fail at boot, a hostile configuration, a race or a security opt-out. Anything else belongs in the domain.
-- **Requests:** use `halogen::testing`, never the framework's `assert_inertia().component("Halogen/…")`, which looks for the page in the host's `resources/js/pages`. A form submission that should redirect back with the error bag needs `.submitted_from(page)`; without it, validation answers 422 JSON. The session is in memory, so carry it across requests with `.with_cookies_from(&response)`.
+- **Requests:** use `halogen::testing`, never the framework's `assert_inertia().component("Halogen/…")`, which looks for the page in the host's `resources/js/pages`. Name the table's state by the model, as `.sort(Post::title, SortDirection::Desc)`, `.filter(Post::published, true)` and `.filter_relationship(Post::category, id)`; text names only what no column names, a query filter or a renamed one (`.filter_named("mine", true)`) and a computed column (`.sort_computed("name", ..)`). A form submission that should redirect back with the error bag needs `.submitted_from(page)`; without it, validation answers 422 JSON. The session is in memory, so carry it across requests with `.with_cookies_from(&response)`.
+- **Assertions:** assert with the typed helpers of `AssertableHalogenPage` rather than `equals` on a prop's path, wherever one exists: `.resource::<PostResource>()` and then `.assert_table_column_exists(Post::title)` or `.assert_has_form_errors([Post::title])`, the action assertions typed by the action (`assert_record_action_disabled::<MarkAsSpam>(id, Some(..))`, `assert_action_halted()`), the widget assertions typed by the widget (`widget_data::<PostsPerWeek>().await`), and `import_row` and `export_rows` for what an import or an export does with its rows. `equals` stays for what no helper covers, such as a component's own props. A failed assertion prints the page's status, message, component and URL first, so read its first lines before its props.
 - **Search:** factory emails are random and can match a search term, so a search test sets its records' emails.
 
 ## E2E
@@ -58,7 +59,7 @@ The maintainer works in parallel on the same machine (`AGENTS.md`, Working on th
 
 1. Unit tests for pure logic, and a compile-fail case for each new type bound.
 2. A feature test in the demo's domain area for each behaviour, with its denials and its invalid input.
-3. An async feature ships its assertion in `halogen::testing`, built on the framework's fakes (D35).
+3. An async feature ships its assertion in `halogen::testing`, built on the framework's fakes (D35), and a feature that a page shows ships the typed assertion that a host's test needs to check it.
 4. An E2E scenario, or a step in one, for behaviour the browser decides.
 5. The generated schema types, the corpus, `dist` and the doctests are current, and the whole suite passes: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and `npm --prefix packages/react run check`, `types:check`, `test` and `build`.
 6. Docs: rewrite the user docs page(s) the feature belongs to, whole, per AGENTS.md (User docs and skills).
