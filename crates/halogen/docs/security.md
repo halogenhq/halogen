@@ -57,7 +57,7 @@ Every write is validated on the server, with Laravel for Rust's validator and th
 
 The URLs that the panel links to from your data pass a scheme allow-list, in Rust and again in the browser: a URL action's, a record URL, an entry's, a notification action's, and the rich editor's links and images. Relative URLs, `http`, `https`, `mailto` and `tel` pass, as a browser parses them, so a `javascript:` URL hidden behind spaces, tabs or capitals is refused. The allow-list stops script and nothing else: it doesn't check that a host is yours, so build links that must stay in your application from your routes.
 
-`Panel::colors`, `Panel::theme`, `Panel::icons` and the props of a custom component or a render hook are configuration. A render hook of the document or of the login form renders for guests too, so its props are public; the others reach only the users that the panel lets in. A color refuses `;`, `{`, `}`, `<` and `>`, which would break out of its declaration, so validate a user's colors against what you support before they reach a builder.
+`Panel::colors`, `Panel::font`, `Panel::theme`, `Panel::icons` and the props of a custom component or a render hook are configuration. A render hook of the document or of the login form renders for guests too, so its props are public; the others reach only the users that the panel lets in. A brand color of `Colors` must parse as an opaque CSS color, which the panel writes back as a hex of its own; a `ThemeColor` refuses `;`, `{`, `}`, `<` and `>`, and a font's family a quote and a backslash too, which would break out of their declarations. Each panics on what it refuses, so validate a user's colors and fonts against what you support before they reach a builder.
 
 ## HTML sanitization
 
@@ -101,7 +101,7 @@ Every write of the panel passes Laravel for Rust's `PreventRequestForgery`, whic
 | Password reset | 2 requests and 2 resets a minute |
 | Email verification | 2 links sent a minute |
 | The current password, when the profile asks for it | 5 attempts a minute |
-| Live validation (Precognition) | 60 requests a minute |
+| Live validation (Precognition) and [live fields](fields.md#live-fields) | 60 requests a minute for each user, the two together |
 | An action with `rate_limit(n)` | `n` runs a minute for each user, and on each record for a record action. Above it the action doesn't run, and the answer is a `429` with a toast |
 | Export starts | 10 a minute for each user, across the panel's resources; above it a `429` with a toast |
 | Import starts | 5 a minute for each user, across the panel's resources; above it a `429` with a toast |
@@ -175,7 +175,7 @@ frame-ancestors 'self'
 
 Scripts run only with the request's nonce, along with the scripts they load through `'strict-dynamic'`, so an [asset module](plugins.md#asset-modules) needs no source of its own. The policy has no `'unsafe-eval'`: the panel evaluates its forms' conditions with an interpreter, never as code. The nonce reaches the bundle's `<script>`, the import map, the module preloads, the colors' `<style>` and a `csp-nonce` meta tag. The middleware of `Panel::middleware` runs after the policy is set, so it can read the nonce with `laravel::view::csp_nonce()` and give it to a script of its own.
 
-Style elements need the nonce too. The stylesheets come from the panel's origin, and the `<style>` elements that the components add, the chart's colors, the rich editor's, Base UI's and the progress bar's, carry the nonce that the page's `csp-nonce` meta tag holds for the whole document; the toasts' styles are part of the bundle's stylesheet. Only `style` attributes keep `'unsafe-inline'`, in `style-src-attr`, since the components place and size what they show with them. A component of your asset module that adds a `<style>` element gives it the same nonce, `document.querySelector('meta[property="csp-nonce"]').nonce`, or the browser refuses it.
+Style elements need the nonce too. The stylesheets come from the panel's origin: Halogen's, or the [custom theme](panel.md#custom-theme) that replaces it, its fonts' and those of `Panel::font`. The `<style>` elements that the components add, the chart's colors, the rich editor's, Base UI's and the progress bar's, carry the nonce that the page's `csp-nonce` meta tag holds for the whole document, and the toasts, Base UI's, take their styles from the stylesheet. Only `style` attributes keep `'unsafe-inline'`, in `style-src-attr`, since the components place and size what they show with them. A component of your asset module that adds a `<style>` element gives it the same nonce, `document.querySelector('meta[property="csp-nonce"]').nonce`, or the browser refuses it.
 
 In debug mode, the framework's error page of a server error goes without the policy, since its inline script and styles carry no nonce. A server error during a visit still shows in Inertia's error dialog, which takes the page's policy, so read its details in the log or on a full page load.
 

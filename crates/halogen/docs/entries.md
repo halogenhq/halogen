@@ -91,7 +91,7 @@ An infolist lays its entries out in two columns, as a form does, unless `infolis
 
 | Entry | Column types | Options of its own |
 |---|---|---|
-| `TextEntry` | Any | `badge`, `color`, `colors`, `labels`, `icon`, `prefix`, `suffix`, `limit`, `line_clamp`, `copyable`; on a number, `numeric`, `money`; on a timestamp or a date, `date`, `date_time`, `time`, `since`; on a list, `list`, `bulleted`, `limit_list` |
+| `TextEntry` | Any | `badge`, `color`, `colors`, `labels`, `icon`, `prefix`, `suffix`, `limit`, `line_clamp`, `copyable`; on a number, `numeric`, `money`; on a `Timestamp`, `civil::Date` or `civil::DateTime`, `date`, `date_time`, `time`, `since`; on a list, `list`, `bulleted`, `limit_list` |
 | `TextEntry::relationship(Post::user, User::name)` | A column of a related record, or of each related record | as `TextEntry` |
 | `TextEntry::state("word_count", \|post: &Post\| ..)` | What the closure computes from the record | as `TextEntry` |
 | `IconEntry` | Any | `icons`, `colors`; on a `bool`, `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
@@ -103,11 +103,11 @@ An entry of your own, whose content is your React, is a [custom entry](plugins.m
 
 ## Options of every entry
 
-Every entry has `label`, which defaults to its name in sentence case, `hidden_label`, which screen readers still read, `inline_label`, which shows the label beside the value rather than above it, `placeholder`, which shows for an empty value, `helper_text`, `tooltip`, `alignment`, the grid options `column_span`, `column_span_full` and `column_start`, and `hidden_on` and `visible_on`, which leave it off a page, with its value. `url(|record| ..)` links the value, and `open_url_in_new_tab()` opens the link in a new tab; it links only to a relative URL or an `http`, `https`, `mailto` or `tel` one.
+Every entry has `label`, which defaults to its name in sentence case and takes words or a key of the application's [catalog](panel.md#languages), `hidden_label`, which screen readers still read, `inline_label`, which shows the label beside the value rather than above it, `placeholder`, which shows for an empty value, `helper_text`, `tooltip`, `alignment`, the grid options `column_span`, `column_span_full` and `column_start`, and `hidden_on` and `visible_on`, which leave it off a page, with its value. `url(|record| ..)` links the value, and `open_url_in_new_tab()` opens the link in a new tab; it links only to a relative URL or an `http`, `https`, `mailto` or `tel` one.
 
 ## Text entries
 
-`TextEntry` formats a value as a [text column](columns.md#text-columns) does, in the viewer's locale and the panel's time zone, with the same `badge`, `colors` and `labels`. `TextEntry::state` shows what a closure computes from the record, under a name of its own, such as a post's word count, and `list()` with `bulleted()` shows a list one item per line, as a subscriber's editions:
+`TextEntry` formats a value as a [text column](columns.md#text-columns) does, with the same `badge`, `colors` and `labels`: an instant in the viewer's locale and the [panel's time zone](panel.md#time-zones), and a date or a wall time as it is, in every zone. `TextEntry::state` shows what a closure computes from the record, under a name of its own, such as a post's word count, and `list()` with `bulleted()` shows a list one item per line, as a subscriber's editions:
 
 ```rust
 # use app::*;

@@ -14,7 +14,7 @@
 - **A Laravel for Rust application** on `laravel-rust` 0.2.0 or later, below 0.3, with the database driver feature of PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres`. This page starts from the application that `laravel new example-app --rust` creates, as the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) shows: a `User` model in `src/models/user.rs`, a library named `app`, and session authentication configured in `src/app.rs`.
 - **On PostgreSQL, the `unaccent` extension**, with which the tables' search ignores accents: a migration of yours creates it, as [Search](columns.md#search) shows.
 - **Rust 1.99** or later, which Laravel for Rust needs too.
-- **No Node.** The panel's frontend ships inside the crate, so the panel needs no Vite config and no frontend build. Your application may still use Node for a frontend of its own.
+- **No Node.** The panel's frontend ships inside the crate, so the panel needs no Vite config and no frontend build. Node comes in only for your own frontend code: a [custom theme](panel.md#custom-theme), which the Tailwind CLI compiles, and custom components written in TypeScript.
 - **rustfmt**, which comes with Rust and which the generators format the code they write with.
 
 ## Installing Halogen
@@ -317,7 +317,7 @@ laravel dev
 
 Visit `/admin` at the address that `laravel dev` prints. The panel sends you to its login page; log in as `test@example.com` with `password`, and choose "Staff" in the sidebar. You can search, sort and filter the list, create and edit users, and select several users to delete them at once.
 
-The panel's assets come from the crate, so it needs no frontend build: `laravel serve --port 8001` serves the application without Vite, on a port of your choice.
+The panel's assets come from the crate, so it needs no frontend build: `laravel serve --port 8001` serves the application without Vite, on a port of your choice. A panel with a [custom theme](panel.md#custom-theme) needs the theme compiled into `public` before it starts.
 
 ## Generators
 
@@ -333,7 +333,7 @@ Each generator writes a starting point that you then edit as your own code:
 | `make:halogen-widget PostsOverview` | A stats overview [widget](panel.md#widgets), or with `--chart` a chart, or with `--table --resource PostResource` a table |
 | `make:halogen-component MapPicker` | A [custom field](plugins.md#custom-fields-columns-and-entries) and its React component, or with `--column` or `--entry` a column or an entry |
 | `make:halogen-action Publish --resource PostResource` | An [action](actions.md) of the resource's rows, or with `--bulk` of its selected records, or with `--page Settings` of a page's header, and its test |
-| `make:halogen-theme` | The Tailwind entry of a [custom theme](panel.md#custom-theme), `resources/css/halogen/theme.css`, and its place in the panel, `.theme("/build/halogen/theme.css")` |
+| `make:halogen-theme` | The Tailwind entry of a [custom theme](panel.md#custom-theme), `resources/css/halogen/theme.css`, which compiles Halogen's stylesheet with your components' utilities, its place in the panel, `.theme("/build/halogen/theme.css")`, and the commands that install the Tailwind CLI and build it |
 | `make:halogen-plugin Redirects` | A [plugin](plugins.md#writing-a-plugin) of the application, or with `--crate` a plugin crate under `packages/`, and its conformance test |
 
 ### The flags they share
@@ -381,6 +381,7 @@ The command copies the templates that the generators write from to `stubs/haloge
 - **"`Post` has no `halogen::columns!` line, so Halogen's builders can't reach its columns"**, at the resource's `model = Post`, followed by "`laravel::model::Column<Post, String>` isn't a column of `_`" on each of its columns: add `halogen::columns!(Post);` below the model.
 - **"a text input can't edit a column of type `bool`"**, or "a boolean component can't show a column of type `String`": the field or column doesn't fit the column's type. The error's note names the ones that do, such as `Toggle` for a `bool`.
 - **"the panel at `/admin` can't boot"** when the application starts, followed by a list such as "PostResource: a create could leave out `title`, whose column the model requires": the panel reports every problem of its resources and pages at once. In this example, a column that is neither an `Option` nor `#[default]` needs a field that the create page requires, with `required()` or `required_on(Operation::Create)`, or that has a `default(..)`, so the mistake can't reach a user as a failed `INSERT`. The `panel_boots` test runs the same checks in `cargo test`.
+- **"the theme `/build/halogen/theme.css` isn't in the public directory"** in that list: the panel loads a [custom theme](panel.md#custom-theme) that hasn't been compiled. Build it with the Tailwind CLI command that `make:halogen-theme` printed, and again whenever Halogen or your components change.
 - **"`PostPolicy` lacks a method that `#[halogen::resource]` authorizes with"**: the policy needs `view_any`, `create`, `update` and `delete`, as [the policy](#the-policy) shows.
 - **The login page says the credentials don't match** for a user whose password is right: `AdminPolicy::view_panel` denies the user. The login page doesn't tell a denied user apart from a wrong password.
 - **Nobody can log in outside local development and tests**: the installed `view_panel` lets users in only while `APP_ENV` is `local` or `testing`. Write your own rule in `src/policies/admin.rs`.

@@ -17,13 +17,13 @@
 
 A resource's `table` builds its list page: the columns, the [filters](filters.md), the tabs, the search, the sorting and the pagination. Every column takes a typed column, such as `Post::title`, and the options that format a value compile only for the column types they fit: `date_time()` on a timestamp or a date, `money("VND")` on a number, `IconColumn::boolean()` on a `bool`.
 
-The list's state lives in the URL, as `/admin/posts?search=rust&sort=-published_at&filter[stage][]=draft&page=2`, so that a filtered list can be bookmarked and shared. The browser remembers each list's last query, and a visit to the list without one, such as from the sidebar or after a save, returns to it. The server reads only what the table declares, its searchable and sortable columns, its filters and its tabs, whatever else the URL says.
+The list's state lives in the URL, as `/admin/posts?search=rust&sort=-published_at&filter[stage][]=draft&page=2`, so that a filtered list can be bookmarked and shared. The browser remembers each list's last query, and a visit to the list without one, such as from the sidebar or after a save, returns to it. The server reads only what the table declares, its searchable and sortable columns, its filters and its tabs, whatever else the URL says. When a search, a filter, a tab, a sort or another page brings its records, the table tells screen readers what it shows, in the words of its pagination, such as "Showing 1 to 10 of 12 results"; a typed search is announced once the typing pauses.
 
 ## Available columns
 
 | Column | Column types | Options of its own |
 |---|---|---|
-| `TextColumn` | Any | `sortable`, `searchable` (text only), `without_search_folding`, `sort_collation`, `description`, `limit`, `wrap`, `line_clamp`, `copyable`, `badge`, `color`, `colors`, `labels`, `prefix`, `suffix`, `placeholder`, `default`, `icon`, `tooltip`; on a number, `numeric(0)`, `money("VND")`; on a `Timestamp` or `civil::Date`, `date`, `date_time`, `time`, `since`; on a list such as `Json<Vec<String>>`, `list`, `limit_list(2)` |
+| `TextColumn` | Any | `sortable`, `searchable` (text only), `without_search_folding`, `sort_collation`, `description`, `limit`, `wrap`, `line_clamp`, `copyable`, `badge`, `color`, `colors`, `labels`, `prefix`, `suffix`, `placeholder`, `default`, `icon`, `tooltip`; on a number, `numeric(0)`, `money("VND")`; on a `Timestamp`, `civil::Date` or `civil::DateTime`, `date`, `date_time`, `time`, `since`; on a list such as `Json<Vec<String>>`, `list`, `limit_list(2)` |
 | `TextColumn::relationship(Post::user, User::name)` | A column of a related record | As `TextColumn`; `sortable` through a `#[belongs_to]` relation |
 | `TextColumn::count(Post::comments)` | How many records a relation relates | As `TextColumn` |
 | `TextColumn::exists`, `sum(User::posts, Post::fee)`, `avg` | Whether a relation relates any record, or the sum or average of their column | As `TextColumn`, without `sortable` and `searchable` |
@@ -37,7 +37,7 @@ A column of your own, whose cell is your React, is a [custom column](plugins.md#
 
 Every column has these options:
 
-- `label`, which defaults to the column's name in sentence case, and `header_tooltip`, which explains the column in its header.
+- `label`, which defaults to the column's name in sentence case and takes words or a key of the application's [catalog](panel.md#languages), and `header_tooltip`, which explains the column in its header.
 - `toggleable()`, which lets users hide the column, and `toggleable_hidden_by_default()`, which hides it until they show it. The browser remembers which columns each user hid, per panel and resource.
 - `alignment(Alignment::Center)`, `width("8rem")` and `visible_from(Breakpoint::Md)`, which shows the column only on screens at least that wide.
 - `sort_nulls(Nulls::First)`, which orders the records without a value (see [Sorting](#sorting)).
@@ -47,7 +47,7 @@ A column that the user may not see leaves the page whole: its values leave the r
 
 ## Text columns
 
-`TextColumn` shows a value as text. A timestamp shows as stored until `date_time`, `date`, `time` or `since` formats it in the viewer's locale and the [panel's time zone](panel.md#time-zones), and a number until `numeric(2)` formats it with that many decimal places, or `money("VND")` as an amount of an ISO 4217 currency; a formatted number aligns at the end.
+`TextColumn` shows a value as text. A timestamp shows as stored until `date_time`, `date`, `time` or `since` formats it in the viewer's locale and the [panel's time zone](panel.md#time-zones), while a `civil::Date` or a `civil::DateTime` has no zone and reads the same everywhere. A number shows as stored until `numeric(2)` formats it with that many decimal places, or `money("VND")` as an amount of an ISO 4217 currency; a formatted number aligns at the end.
 
 `badge()` shows the value as a badge, gray unless `color` or `colors` colors it, and `labels` shows a label for each value. `colors` and `labels`, as `IconColumn`'s `icons` and `colors`, take pairs of a value of the column's own type and what it shows, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins. An enum gives them all at once: one that implements `halogen::HasOptions` gives its labels as `Stage::options()`, and one that derives `halogen::HasColor` or `HasIcon` gives its colors as `Stage::colors()` and its icons as `Stage::icons()` (see [Choices](fields.md#choices)). `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
 
@@ -139,7 +139,7 @@ impl StaffResource {
 
 ## Icon and image columns
 
-`IconColumn` shows an icon for each value, which `icons` and `colors` choose. On a `bool` column, `boolean()` shows a check or a cross, which `true_icon`, `false_icon`, `true_color` and `false_color` change.
+`IconColumn` shows an icon for each value, which `icons` and `colors` choose: one of lucide's, such as `Icon::MapPin`, or one that the application's asset module draws, as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)). On a `bool` column, `boolean()` shows a check or a cross, which `true_icon`, `false_icon`, `true_color` and `false_color` change.
 
 `ImageColumn` shows an image from its URL, or with `disk`, from a path on that disk, such as a `FileUpload`'s. The disk named `public` serves public URLs, and any other disk signed URLs that last 30 minutes, unless `visibility` says otherwise. An image column compiles only once `alt` describes its images, or `decorative()` says that they add nothing the row doesn't say, so that every image has a text alternative. `circular()` crops the images round, `size` sets their height in pixels, 40 unless set, and `default_url` shows an image for a record without one; on a list of images, `stacked()` overlaps them, and `limit(3)` shows the first ones and how many more there are.
 
@@ -286,7 +286,7 @@ impl SubscriberResource {
 
 ## Tabs
 
-`.tabs([..])` puts tabs above the list, which the URL names as `?tab=pending`; the first is open without one. `Tab::new("pending")` is labelled "Pending" unless `label` says otherwise, and `icon` adds an icon. `filter(Comment::status, CommentStatus::Pending)` keeps the records whose column holds the value, or is `NULL` for `None`, and each further `filter` narrows them again. `badge_count()` shows how many records the tab holds, in a table that pages by number.
+`.tabs([..])` puts tabs above the list, which the URL names as `?tab=pending`; the first is open without one. `Tab::new("pending")` is labelled "Pending" unless `label` gives other words or a catalog key, and `icon` adds an icon. `filter(Comment::status, CommentStatus::Pending)` keeps the records whose column holds the value, or is `NULL` for `None`, and each further `filter` narrows them again. `badge_count()` shows how many records the tab holds, in a table that pages by number.
 
 The Forge's moderation queue has a tab per status, newest comments first. The same table sets the empty state, the polling, the selection and the rows that the next sections describe:
 

@@ -84,8 +84,9 @@ The panel checks its resources, pages and plugins when the application boots, an
 - a relationship field, filter or relation manager whose related model has no resource in the panel;
 - what each resource found as the panel built it, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, or a cursor-paginated table sorted by a nullable column;
 - a component that a plugin renders and none of its asset modules lists;
-- a panel locale that has no messages;
-- with the application's configuration, a files disk that the configuration lacks or that is public, and an asset module whose file isn't in the public directory.
+- a live field outside a resource's create and edit forms, such as in an action's modal;
+- a panel locale that has no messages, a time zone that the zone database doesn't know, and an application catalog that lacks a locale of the panel or a message of one of its keys;
+- with the application's configuration, a files disk that the configuration lacks or that is public, and an asset module or a custom theme whose file isn't in the public directory.
 
 ```text
 the panel at `/admin` can't boot:

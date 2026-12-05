@@ -12,7 +12,7 @@
 
 A table's `.filters((..))` narrows its records. Each filter takes a typed column, a relation, or a query of the resource's own, and reads its state from the URL as `filter[name]`, so `/admin/posts?filter[published]=1&filter[stage][]=draft` is a list that can be bookmarked and shared. The list applies only the filters that the table declares, and ignores any other `filter[..]` and any value a filter doesn't offer. `filters` takes a tuple of up to 32 filters, or an array or `Vec` of one type; call it again to add more.
 
-Every filter has a `name`, the key it reads, which defaults to its column's name, and a `label`, which defaults to that name in sentence case. `tab` is the key of the list's [tabs](columns.md#tabs), so a filter of that name panics as the panel builds the table. A filter's `default` filters the list while the URL sets none of the table's filters, as when the list first opens. Each active filter shows a chip above the table that removes it, beside a Reset that removes them all. A filter on a column that the user may not see, through the column's `visible_when`, leaves the table with the column (see [Options of every column](columns.md#options-of-every-column)).
+Every filter has a `name`, the key it reads, which defaults to its column's name, and a `label`, which defaults to that name in sentence case and takes words or a key of the application's [catalog](panel.md#languages). `tab` is the key of the list's [tabs](columns.md#tabs), so a filter of that name panics as the panel builds the table. A filter's `default` filters the list while the URL sets none of the table's filters, as when the list first opens. Each active filter shows a chip above the table that removes it, beside a Reset that removes them all. A filter on a column that the user may not see, through the column's `visible_when`, leaves the table with the column (see [Options of every column](columns.md#options-of-every-column)).
 
 ## Available filters
 
@@ -99,7 +99,7 @@ impl PostResource {
 
 ## Date filters
 
-A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. The days of a timestamp column are those of the [panel's time zone](panel.md#time-zones), and those of a `civil::DateTime` column its own wall days. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
+A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. The days of a timestamp column run from midnight to midnight in the [panel's time zone](panel.md#time-zones), so that a filter keeps the records that the list shows on those days, and the days of a `civil::DateTime` column are its own wall days. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
 
 ```rust
 # use app::*;
