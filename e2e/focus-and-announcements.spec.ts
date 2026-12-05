@@ -128,7 +128,7 @@ test("a tab's name tells its errors apart from its label", async ({ page, errors
     // Taken by the seeded admin, which only the server knows.
     await page.getByLabel('Email', { exact: true }).fill('test@example.com');
     await page.getByRole('tab', { name: 'Security' }).click();
-    await page.getByLabel('Password', { exact: true }).fill('a-password');
+    await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a-password');
     await page.getByLabel('Confirm password', { exact: true }).fill('a-password');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(

@@ -55,7 +55,7 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     // Taken by the seeded admin, which only the server knows.
     await page.getByLabel('Email', { exact: true }).fill('test@example.com');
     await tab(page, 'Security').click();
-    await page.getByLabel('Password', { exact: true }).fill('a-password');
+    await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a-password');
     await page.getByLabel('Confirm password', { exact: true }).fill('a-password');
     await tab(page, 'Beats').click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();

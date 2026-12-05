@@ -48,7 +48,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await admin.getByLabel('Name', { exact: true }).fill(name);
     await admin.getByLabel('Email', { exact: true }).fill(email);
     await admin.getByRole('tab', { name: 'Security' }).click();
-    await admin.getByLabel('Password', { exact: true }).fill('first-password');
+    await admin.getByRole('textbox', { name: 'Password', exact: true }).fill('first-password');
     await admin.getByLabel('Confirm password', { exact: true }).fill('first-password');
     await admin.getByRole('button', { name: 'Create', exact: true }).click();
     await admin.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);

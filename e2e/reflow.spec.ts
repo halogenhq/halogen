@@ -125,19 +125,20 @@ test('the top bar stays on screen and the header folds on a phone', async ({ pag
     await expect(header.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     await expect(header.getByRole('link', { name: 'Back to Posts' })).toBeHidden();
 
-    // The settings' three tools: on a phone the first stays a button and the others fold into one menu.
+    // The draft issue's three tools, the seed's last issue: on a phone the first stays a button and the
+    // others fold into one menu.
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/admin/settings');
+    await page.goto('/admin/issues/6');
     const actions = page.locator('[data-slot="page-header-actions"]');
-    await expect(actions.getByRole('button', { name: "Purge the website's cache" })).toBeVisible();
-    await expect(actions.getByRole('button', { name: 'Send a test email' })).toHaveCount(0);
+    await expect(actions.getByRole('button', { name: 'Send test' })).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
     await actions.getByRole('button', { name: 'Open actions' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Send a test email' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Invite staff' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Send', exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
     await page.keyboard.press('Escape');
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(actions.getByRole('button', { name: 'Send a test email' })).toBeVisible();
-    await expect(actions.getByRole('button', { name: 'Invite staff' })).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Edit' })).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Open actions' })).toHaveCount(0);
 });

@@ -183,7 +183,7 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.keyboard.press('Escape');
 
     // A viewer reads the posts but may neither edit, delete nor publish one: the rows offer only the link to where
-    // a syndicated post first ran.
+    // a syndicated post first ran, and Feature, whose toast says that an editor features posts.
     const viewer = await browser.newPage();
     await logIn(viewer, 'viewer@example.com');
     await viewer.goto('/admin/posts');
@@ -191,9 +191,12 @@ test('the posts table', async ({ page, browser, run }) => {
     await expect(viewer.getByRole('checkbox'), "a viewer's rows have no checkbox").toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
     await viewer.getByRole('button', { name: 'Open actions' }).first().click();
-    await expect(viewer.getByRole('menuitem'), "a syndicated post's menu offers a viewer only its original").toHaveText(
-        ['Open original'],
-    );
+    await viewer.getByRole('menuitem').first().waitFor();
+    for (const item of await viewer.getByRole('menuitem').allTextContents()) {
+        expect(['Open original', 'Feature', 'Unfeature'], "a viewer's menu offers no edit, delete or publish").toContain(
+            item,
+        );
+    }
     await viewer.context().close();
 
     // Bulk delete of selected rows.

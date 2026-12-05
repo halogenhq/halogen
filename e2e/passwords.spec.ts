@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
 
-const password = (page: Page) => page.getByLabel('Password', { exact: true });
+const password = (page: Page) => page.getByRole('textbox', { name: 'Password', exact: true });
 const confirmation = (page: Page) => page.getByLabel('Confirm password', { exact: true });
 
 /** Fills the password and its confirmation on the Security tab. */
