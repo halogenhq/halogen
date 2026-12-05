@@ -13,8 +13,8 @@ export type ViewModalProps = {
     url: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Where the focus returns when the modal closes. */
-    finalFocus: () => HTMLElement | false;
+    /** Where the focus returns when the modal closes, or `null` for UI SDK's own return. */
+    finalFocus: () => HTMLElement | null;
     /** Runs once the modal has closed and its animation has ended. */
     onClosed: () => void;
 };
@@ -76,7 +76,7 @@ function ModalView(props: RecordViewProps) {
     const t = useTranslator();
     return (
         <>
-            <DialogHeader className="pr-8">
+            <DialogHeader className="pe-8">
                 <DialogTitle>
                     {t('resources.pages.view.title', { title: recordTitle(props.resource, props.record) })}
                 </DialogTitle>

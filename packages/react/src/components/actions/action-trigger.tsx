@@ -212,7 +212,7 @@ export function ActionTrigger({ action: schema, state, view: fallback, running, 
     if (reason) return <DisabledTrigger button={props} content={content} reason={reason} />;
     const trigger =
         state.url && !state.disabled && !action.inModal ? (
-            <Button {...props} nativeButton={false} render={link(state.url, action, panel.path)}>
+            <Button {...props} render={link(state.url, action, panel.path)}>
                 {content}
             </Button>
         ) : (
@@ -253,10 +253,8 @@ function DisabledTrigger({
 }) {
     const id = useId();
     return (
-        <Popover>
+        <Popover openOnHover delay={REASON_DELAY}>
             <PopoverTrigger
-                openOnHover
-                delay={REASON_DELAY}
                 render={
                     <Button
                         {...button}
@@ -271,7 +269,7 @@ function DisabledTrigger({
             <span id={id} hidden>
                 {reason}
             </span>
-            <PopoverContent side="top" initialFocus={false} className="w-auto max-w-xs px-2 py-1 text-xs">
+            <PopoverContent side="top" initialFocus="none" className="w-auto max-w-xs px-2 py-1 text-xs">
                 {reason}
             </PopoverContent>
         </Popover>
@@ -325,7 +323,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
             variant={variant}
             className={className}
             disabled={state.disabled === true || running}
-            onClick={onRun}
+            onSelect={onRun}
         >
             {content}
         </DropdownMenuItem>
