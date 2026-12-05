@@ -45,6 +45,7 @@ mod boot;
 mod database_notifications;
 mod events;
 mod form_data;
+mod form_state;
 mod page;
 mod panel;
 mod plugin;
@@ -59,6 +60,7 @@ pub use self::boot::assert_panel_boots;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_data::{FormData, IntoInput};
+pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{TestPanel, TestRelationManager};
 pub use self::plugin::assert_plugin_conforms;
@@ -70,9 +72,9 @@ pub use self::snapshot::assert_schema_snapshot;
 pub mod prelude {
     pub use super::{
         AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, FormData,
-        InteractsWithHalogen, SubmitsHalogenForms, TestPanel, TestRelationManager, assert_panel_boots,
-        assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot, assert_security_event,
-        assert_write_event,
+        FormStateResponse, InteractsWithHalogen, SubmitsHalogenForms, TestFormState, TestPanel, TestRelationManager,
+        assert_panel_boots, assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot,
+        assert_security_event, assert_write_event,
     };
 }
 

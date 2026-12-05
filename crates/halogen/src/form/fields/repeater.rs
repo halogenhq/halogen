@@ -114,9 +114,9 @@ impl<M, I: 'static> Repeater<M, I> {
     /// # Panics
     ///
     /// When a field of the item form is `unique`, uploads files, chooses related records, takes
-    /// its options from another field, has `visible_to` or `editable_by`, or repeats related
-    /// records itself, which only a form's own fields can, or when its conditions read one another
-    /// in a cycle, so that the panel fails to boot.
+    /// its options from another field, has `visible_to` or `editable_by`, repeats related records
+    /// itself or is live, which only a form's own fields can, or when its conditions read one
+    /// another in a cycle, so that the panel fails to boot.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = build(Form::new().columns(1));
@@ -271,6 +271,8 @@ pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
             Some("`visible_to` or `editable_by`")
         } else if item.items().is_some_and(|items| items.has_many.is_some()) {
             Some("a has-many repeater")
+        } else if item.state_hook().is_some() {
+            Some("live, with `after_state_updated`")
         } else {
             None
         };

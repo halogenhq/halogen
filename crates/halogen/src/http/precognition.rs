@@ -26,6 +26,12 @@ const KEY: &str = "halogen.precognition";
 /// How many Precognition requests one user may make a minute, across the panel's resources.
 const PER_MINUTE: u32 = 60;
 
+/// The throttle of the requests that a form sends as the user goes: its Precognition requests, and
+/// its live fields' changes, which share one budget a user.
+pub(crate) fn throttle() -> Throttle {
+    Throttle::per_minute(PER_MINUTE).bucket(KEY)
+}
+
 /// Marks a Precognition request for the save that it reaches, and throttles it: a wizard's steps and
 /// live validation send one as the user goes, which a save never does.
 pub struct HandlePrecognitiveRequests;
@@ -44,7 +50,7 @@ impl Middleware for HandlePrecognitiveRequests {
                 .collect()
         });
         laravel::context::add_hidden(KEY, Precognition { only });
-        match Throttle::per_minute(PER_MINUTE).bucket(KEY).handle(request, next).await {
+        match throttle().handle(request, next).await {
             Ok(response) => Ok(response.with_header("precognition", "true")),
             Err(error) => Err(error.with_header("precognition", "true")),
         }

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { resourceCacheTag } from '@/lib/cache-tags';
-import { useFormStore, type FormEndpoint } from '@/lib/form-store';
+import { useFormStore, type FormEndpoint, type LiveEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordUrl } from '@/lib/record';
 import { failed } from '@/lib/writes';
@@ -46,7 +46,10 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
     const endpoint: FormEndpoint = record
         ? { method: 'patch', url: recordUrl(base, resource, record) }
         : { method: 'post', url: base };
-    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint);
+    const live: LiveEndpoint = record
+        ? { url: `${base}/form-state`, action: 'update', key: recordKey(resource, record) }
+        : { url: `${base}/form-state`, action: 'create' };
+    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint, live);
     useUnsavedChanges(store.isDirty);
     const invalidateCacheTags = resourceCacheTag(resource.slug);
 

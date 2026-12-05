@@ -13,6 +13,7 @@
 - [Notifications and denied writes](#notifications-and-denied-writes)
 - [Actions](#actions)
 - [Relationship select options](#relationship-select-options)
+- [Live fields](#live-fields)
 - [Relation managers](#relation-managers)
 - [Schema pages](#schema-pages)
 - [Write events](#write-events)
@@ -26,7 +27,7 @@
 
 Halogen's pages are ordinary Inertia responses, so a panel is tested with the feature tests you already write for Laravel for Rust: send a request, then assert on the response. `halogen::testing` adds what a panel needs on top of them:
 
-- Request helpers named after a resource's handlers, such as `app.halogen().edit::<PostResource>(post.id)`, so that tests don't spell out the panel's URLs, and `FormData`, the input of a create or an update, typed by the model's columns.
+- Request helpers named after a resource's handlers, such as `app.halogen().edit::<PostResource>(post.id)`, so that tests don't spell out the panel's URLs, and `FormData`, the input of a create or an update, or the state of a form whose live field changes, typed by the model's columns.
 - `assert_halogen()`, which reads a Halogen page and asserts on what it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and its notification. The assertions take Filament's names in snake case, such as `assert_can_see_table_records` and `assert_notified`.
 - `assert_schema_snapshot`, which keeps what each role may see of a resource in a file of its own, so that a change to one role's view shows in that file's diff.
 - `assert_resource_smoke`, which walks a resource through its list, its pages and its writes in one test, and checks that the panel refuses the users whom its policy denies.
@@ -600,6 +601,44 @@ async fn the_reviewer_is_found_by_name(app: Application) -> laravel::Result<()> 
 }
 ```
 
+## Live fields
+
+`form_state` changes a [live field](fields.md#live-fields) of a resource's form as the browser does: it sends the form's state, which a `FormData` gives, with the field that `set` changes, and runs the field's `after_state_updated`. The state is the create page's, or with `record(key)` the edit page's of that record. `assert_set` asserts the value that the hook set on a field, and `assert_not_set` that it left a field as the user had it; `patch()` returns everything that it changed, such as the options and the hidden fields. A denied change answers as any request, such as `403` for a user who may not save the form:
+
+```rust,no_run,test_harness
+use app::admin::resources::MeetupResource;
+use app::models::{Meetup, User, Venue};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn choosing_a_venue_fills_the_capacity(app: Application) -> laravel::Result<()> {
+    let organiser = User::factory().moderator().create().await?;
+    let hall = create!(Venue::factory() { capacity: 120 }).await?;
+
+    app.halogen()
+        .form_state::<MeetupResource>(FormData::new().set(Meetup::title, "Rust Hanoi"))
+        .set(Meetup::venue_id, hall.id)
+        .acting_as(&organiser)
+        .await
+        .assert_set(Meetup::capacity, 120)
+        .assert_not_set(Meetup::title);
+    assert_eq!(Meetup::query().count().await?, 0, "a live change writes nothing");
+
+    let author = User::factory().author().create().await?;
+    app.halogen()
+        .form_state::<MeetupResource>(FormData::new())
+        .set(Meetup::venue_id, hall.id)
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
+    Ok(())
+}
+```
+
+A field that the page doesn't show, or that has no `after_state_updated`, answers `404`.
+
 ## Relation managers
 
 `relation_manager::<StaffResource, PostsRelationManager>(key)` sends requests to a [relation manager](resources.md#relation-managers) on the edit page of the record whose route key is `key`. `page()` visits the edit page with the manager's tab open, which sends its table with the page, under the prop that `prop()` names; `reload(version)` asks for that prop alone, as the tab's `<WhenVisible>` does, for the panel's asset version that a page's `page().version` holds. `search`, `sort`, `filter` and `query` set the table's state under the relation's name, as `posts[search]`:
@@ -867,6 +906,7 @@ async fn a_stale_save_conflicts(app: Application) -> laravel::Result<()> {
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
+| `form_state::<PostResource>(input)` | A `TestFormState` of `POST /admin/posts/form-state`, whose `set`, `record` and `acting_as` build the change, and which answers a `FormStateResponse` |
 | `export::<PostResource>()` | `POST /admin/posts/exports`, with the query string in the body |
 | `import::<PostResource>(csv, mapping)` | `POST /admin/posts/import`, a multipart form of `file` and `mapping[column]` |
 | `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/staff/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options`, with `page_url()` and `prop()` |
@@ -885,4 +925,4 @@ async fn a_stale_save_conflicts(app: Application) -> laravel::Result<()> {
 | `assert_write_event::<E>(&events, matches)` | A write event `E` that matches was dispatched. |
 | `assert_security_event::<E>(&events, matches)` | A security event `E` that matches was dispatched. |
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude brings them with `TestPanel`, `TestRelationManager`, `AssertableHalogenPage`, `FormData` and the functions above.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude brings them with `TestPanel`, `TestRelationManager`, `TestFormState`, `FormStateResponse`, `AssertableHalogenPage`, `FormData` and the functions above.

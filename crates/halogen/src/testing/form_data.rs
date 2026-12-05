@@ -79,8 +79,9 @@ impl<M> FormData<M> {
     }
 }
 
-/// A value that [`FormData::set`] takes for a field that writes `T`: a `T`, or text where `T` is
-/// text or a password, and a value of `T` where `T` is an `Option` or a JSON column.
+/// A value that [`FormData::set`] and [`FormState::set`](crate::form::FormState::set) take for a
+/// field that writes `T`: a `T`, or text where `T` is text or a password, and a value of `T` where
+/// `T` is an `Option` or a JSON column.
 #[diagnostic::on_unimplemented(
     message = "a field that writes `{T}` can't take `{Self}`",
     label = "expected a value of `{T}`",

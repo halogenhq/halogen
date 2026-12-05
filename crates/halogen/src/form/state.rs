@@ -1,0 +1,419 @@
+//! Server-side reactivity: a live field's `after_state_updated`, which reads and changes its form's
+//! state as the browser holds it, and answers with what it changed (FRM-01).
+
+use std::any::{Any, type_name};
+use std::fmt;
+use std::marker::PhantomData;
+use std::sync::Arc;
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+use super::{Field, FieldAccess, Form, FormValue, Operation};
+use crate::model_column::ModelColumn;
+use crate::resource::BoxFuture;
+use crate::schema::{FieldPatch, FormStatePatch, SelectOption};
+use crate::table::option_text;
+use crate::testing::IntoInput;
+
+/// The state of a form of the model `M` as the browser holds it when one of its live fields
+/// changes, which the field's [`after_state_updated`](crate::form::TextInput::after_state_updated)
+/// reads and changes: the values of the fields that the user may see, typed by their columns, and
+/// how the page shows each field.
+///
+/// What the hook changes is what the page shows: the save validates by the fields' own rules and
+/// conditions, which the server evaluates again. A field that a save must leave out or require
+/// takes `visible_when`, `disabled_when` or `required_when`, and a hook sets the values that the
+/// conditions read.
+pub struct FormState<M> {
+    operation: Operation,
+    values: Map<String, Value>,
+    patch: FormStatePatch,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> FormState<M> {
+    pub(crate) fn new(operation: Operation, values: Map<String, Value>) -> Self {
+        Self {
+            operation,
+            values,
+            patch: FormStatePatch::default(),
+            model: PhantomData,
+        }
+    }
+
+    /// The page the form is on: the create page or the edit page.
+    pub fn operation(&self) -> Operation {
+        self.operation
+    }
+
+    /// The value of `column`'s field, as its field writes it, after what the hook set. `None` when
+    /// the state has no value for it that the column takes, such as a field the user may not see:
+    /// an `Option` column's empty value is `Some(None)`.
+    pub fn get<C>(&self, column: C) -> Option<<C::Value as FormValue>::Input>
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+    {
+        <C::Value as FormValue>::decode(self.values.get(column.name())?.clone())
+    }
+
+    /// Sets the value of `column`'s field, of the type its field writes, as in
+    /// `set(Meetup::capacity, 120)`. The page shows it as if the user had entered it.
+    pub fn set<C>(&mut self, column: C, value: impl IntoInput<<C::Value as FormValue>::Input>)
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+    {
+        let value = <C::Value as FormValue>::encode(value.into_input());
+        self.values.insert(column.name().to_owned(), value.clone());
+        self.patch.state.insert(column.name().to_owned(), value);
+    }
+
+    /// Replaces the options that `column`'s select offers with `(value, label)` pairs, as
+    /// [`Select::options`](crate::form::Select::options) takes them. The save still checks the
+    /// choice against the select's own options, so these narrow them.
+    ///
+    /// # Errors
+    ///
+    /// A server error when an option's value doesn't serialize to text or a number.
+    pub fn set_options<C, O, L>(&mut self, column: C, options: impl IntoIterator<Item = (O, L)>) -> laravel::Result<()>
+    where
+        C: ModelColumn<M>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = column.name();
+        let options = options
+            .into_iter()
+            .map(|(value, label)| {
+                let value = option_text(&serde_json::to_value(value)?).ok_or_else(|| {
+                    laravel::abort_with(
+                        500,
+                        format!("an option of the `{name}` select must serialize to a string or a number"),
+                    )
+                })?;
+                Ok(SelectOption {
+                    value,
+                    label: label.into(),
+                })
+            })
+            .collect::<laravel::Result<_>>()?;
+        self.field(name).options = Some(options);
+        Ok(())
+    }
+
+    /// Hides `column`'s field from the page, or shows it again, whatever its schema says. Its
+    /// conditions still hide it while they hold.
+    pub fn set_hidden<C: ModelColumn<M>>(&mut self, column: C, hidden: bool) {
+        self.field(column.name()).hidden = Some(hidden);
+    }
+
+    /// Shows `column`'s field required on the page, or not. Its rules and conditions still require
+    /// it on the save.
+    pub fn set_required<C: ModelColumn<M>>(&mut self, column: C, required: bool) {
+        self.field(column.name()).required = Some(required);
+    }
+
+    /// Shows `column`'s field disabled on the page, or not, so that it submits nothing while
+    /// disabled. Its schema and conditions still disable it.
+    pub fn set_disabled<C: ModelColumn<M>>(&mut self, column: C, disabled: bool) {
+        self.field(column.name()).disabled = Some(disabled);
+    }
+
+    fn field(&mut self, name: &str) -> &mut FieldPatch {
+        self.patch.fields.entry(name.to_owned()).or_default()
+    }
+
+    /// The same state, of the model `N`, to hand it across the erased hook.
+    fn of<N>(self) -> FormState<N> {
+        FormState {
+            operation: self.operation,
+            values: self.values,
+            patch: self.patch,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> fmt::Debug for FormState<M> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FormState")
+            .field("operation", &self.operation)
+            .field("values", &self.values)
+            .field("patch", &self.patch)
+            .finish()
+    }
+}
+
+/// A field's [`after_state_updated`](crate::form::TextInput::after_state_updated) hook: an
+/// `async fn`, or an async closure, that takes the form's state and the user, whose future is `Send`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't an `after_state_updated` hook of a `FormState<{M}>` for a `{U}`",
+    label = "expected an async closure or function that takes `&mut FormState<{M}>` and `&{U}`",
+    note = "write it as `async |state: &mut FormState<{M}>, user: &{U}| {{ .. }}`, or as an `async fn` of those \
+            arguments, returning `laravel::Result<()>`; its future must be `Send`"
+)]
+pub trait StateUpdated<'s, M: 's, U: 's>: Fn(&'s mut FormState<M>, &'s U) -> Self::Future {
+    /// The hook's future.
+    type Future: Future<Output = laravel::Result<()>> + Send + 's;
+}
+
+impl<'s, M: 's, U: 's, F, Fut> StateUpdated<'s, M, U> for F
+where
+    F: Fn(&'s mut FormState<M>, &'s U) -> Fut,
+    Fut: Future<Output = laravel::Result<()>> + Send + 's,
+{
+    type Future = Fut;
+}
+
+type HookFn = dyn for<'s> Fn(&'s mut FormState<()>, &'s (dyn Any + Send + Sync)) -> BoxFuture<'s, ()> + Send + Sync;
+
+/// A field's `after_state_updated`, with the form's model and the user's type erased: a user of
+/// another type than the one it takes is a server error.
+#[derive(Clone)]
+pub(crate) struct StateHook(Arc<HookFn>);
+
+impl StateHook {
+    pub(crate) fn new<M, U, F>(name: &'static str, hook: F) -> Self
+    where
+        M: 'static,
+        U: Send + Sync + 'static,
+        F: for<'s> StateUpdated<'s, M, U> + Send + Sync + 'static,
+    {
+        let hook = Arc::new(hook);
+        Self(Arc::new(move |state, user| {
+            let hook = Arc::clone(&hook);
+            Box::pin(async move {
+                let user = user.downcast_ref::<U>().ok_or_else(|| {
+                    laravel::abort_with(
+                        500,
+                        format!(
+                            "the `{name}` field's `after_state_updated` takes a `{}`, not the panel's user",
+                            type_name::<U>()
+                        ),
+                    )
+                })?;
+                let mut typed = std::mem::replace(state, FormState::new(Operation::Create, Map::new())).of::<M>();
+                let updated = hook(&mut typed, user).await;
+                *state = typed.of();
+                updated
+            })
+        }))
+    }
+}
+
+impl fmt::Debug for StateHook {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("StateHook")
+    }
+}
+
+/// What the `after_state_updated` of the field `field`, one of `fields`, makes of `input`, the
+/// state of their form on `operation`'s page as the browser sent it when the field changed, for
+/// `user`, who may do what `access` says with the fields: the values that it set among the fields
+/// that the user may change there, and what it changed of how the page shows those that they may see.
+/// The hook reads only the values of the fields that the user may see there.
+///
+/// # Errors
+///
+/// A `404` when the page doesn't show the field or it has no `after_state_updated`, a `403` when
+/// the user may not change it, and the hook's own errors.
+pub(crate) async fn update_state(
+    fields: &[&Field],
+    access: &FieldAccess,
+    operation: Operation,
+    field: &str,
+    input: Map<String, Value>,
+    user: &(dyn Any + Send + Sync),
+) -> laravel::Result<FormStatePatch> {
+    let shown = |name: &str| {
+        !access.is_hidden(name)
+            && fields
+                .iter()
+                .any(|field| field.name() == name && !field.is_hidden_on(operation))
+    };
+    let writable = |name: &str| {
+        !access.is_locked(name)
+            && fields
+                .iter()
+                .any(|field| field.name() == name && field.is_writable_on(operation))
+    };
+    let hook = fields
+        .iter()
+        .find(|candidate| candidate.name() == field)
+        .filter(|_| shown(field))
+        .and_then(|field| field.state_hook())
+        .ok_or_else(|| laravel::abort(404))?;
+    if !writable(field) {
+        return Err(laravel::abort(403));
+    }
+    let values = input.into_iter().filter(|(name, _)| shown(name)).collect();
+    let mut state = FormState::new(operation, values);
+    (hook.0)(&mut state, user).await?;
+    let mut patch = state.patch;
+    patch.state.retain(|name, _| writable(name));
+    patch.fields.retain(|name, _| shown(name));
+    Ok(patch)
+}
+
+/// Why nothing would run the `after_state_updated` of the fields of `form`, `owner`'s, such as
+/// "the action `publish`'s modal": only the create and edit forms of a resource send their state.
+/// `None` when no field of the form has one.
+pub fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
+    let names: Vec<String> = form
+        .fields()
+        .filter(|field| field.state_hook().is_some())
+        .map(|field| format!("`{}`", field.name()))
+        .collect();
+    (!names.is_empty()).then(|| {
+        format!(
+            "{owner} can't run the `after_state_updated` of {}: only a resource's create and edit forms send their \
+             state",
+            names.join(", ")
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::form::{FormComponent, Select, TextInput, Toggle};
+    use crate::model_column::fixtures::Post;
+
+    fn ready<F: Future>(future: F) -> F::Output {
+        let mut future = pin!(future);
+        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("the future waited"),
+        }
+    }
+
+    fn object(value: Value) -> Map<String, Value> {
+        let Value::Object(map) = value else { unreachable!() };
+        map
+    }
+
+    struct Editor;
+
+    async fn fill_views(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<()> {
+        let title = state.get(Post::TITLE).unwrap_or_default();
+        let views = state.get(Post::VIEWS).unwrap_or_default();
+        state.set(Post::VIEWS, views + i32::try_from(title.len()).unwrap());
+        state.set(Post::BODY, "leaked");
+        state.set_hidden(Post::PUBLISHED, true);
+        state.set_required(Post::BODY, true);
+        state.set_options(Post::ID, [(1, "One"), (2, "Two")])?;
+        Ok(())
+    }
+
+    fn form() -> Form<Post> {
+        Form::new().components((
+            TextInput::new(Post::TITLE).after_state_updated(fill_views),
+            TextInput::new(Post::VIEWS),
+            TextInput::new(Post::BODY).read_only(),
+            Select::new(Post::ID).options([(1, "One"), (2, "Two"), (3, "Three")]),
+            Toggle::new(Post::PUBLISHED).live_on_blur(),
+        ))
+    }
+
+    fn update(form: &Form<Post>, access: &FieldAccess, field: &str, input: Value) -> laravel::Result<FormStatePatch> {
+        let fields: Vec<&Field> = form.fields().collect();
+        ready(update_state(
+            &fields,
+            access,
+            Operation::Create,
+            field,
+            object(input),
+            &Editor,
+        ))
+    }
+
+    #[test]
+    fn a_live_field_says_when_it_sends_the_state() {
+        let form = form();
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(schema["components"][0]["live"], json!({}));
+        assert!(
+            schema["components"][4].get("live").is_none(),
+            "a field without a hook has nothing to send"
+        );
+        let debounced = TextInput::new(Post::TITLE)
+            .live_debounced(std::time::Duration::from_millis(500))
+            .after_state_updated(fill_views);
+        assert_eq!(
+            serde_json::to_value(FormComponent::<Post>::to_schema(&debounced)).unwrap()["live"],
+            json!({ "debounce": 500 })
+        );
+    }
+
+    #[test]
+    fn the_hook_answers_with_what_the_user_may_see_and_change() {
+        let form = form();
+        let input = json!({ "title": "Hello", "views": "2", "unknown": true });
+        let patch = update(&form, &FieldAccess::default(), "title", input).unwrap();
+        assert_eq!(
+            serde_json::to_value(&patch).unwrap(),
+            json!({
+                "state": { "views": 7 },
+                "fields": {
+                    "body": { "required": true },
+                    "published": { "hidden": true },
+                    "id": { "options": [{ "value": "1", "label": "One" }, { "value": "2", "label": "Two" }] },
+                },
+            }),
+            "a read-only field's value can't change"
+        );
+
+        let access = FieldAccess {
+            hidden: vec!["views", "published"],
+            ..FieldAccess::default()
+        };
+        let patch = update(&form, &access, "title", json!({ "title": "Hello", "views": 2 })).unwrap();
+        assert!(
+            patch.state.is_empty() && !patch.fields.contains_key("published"),
+            "a field hidden from the user is neither read, set nor shown"
+        );
+    }
+
+    #[test]
+    fn a_field_without_a_hook_or_that_the_user_may_not_change_is_refused() {
+        let form = form();
+        let access = FieldAccess::default();
+        assert_eq!(update(&form, &access, "views", json!({})).unwrap_err().status(), 404);
+        assert_eq!(update(&form, &access, "missing", json!({})).unwrap_err().status(), 404);
+        let locked =
+            Form::<Post>::new().components((TextInput::new(Post::TITLE).read_only().after_state_updated(fill_views),));
+        assert_eq!(update(&locked, &access, "title", json!({})).unwrap_err().status(), 403);
+    }
+
+    #[test]
+    fn a_hook_of_another_user_type_is_a_server_error() {
+        let form = form();
+        let fields: Vec<&Field> = form.fields().collect();
+        let other = ready(update_state(
+            &fields,
+            &FieldAccess::default(),
+            Operation::Create,
+            "title",
+            Map::new(),
+            &"guest",
+        ));
+        assert_eq!(other.unwrap_err().status(), 500);
+    }
+
+    #[test]
+    fn a_form_that_sends_no_state_names_its_live_fields() {
+        assert_eq!(
+            live_fields_problem(&form(), "the action `publish`'s modal").unwrap(),
+            "the action `publish`'s modal can't run the `after_state_updated` of `title`: only a resource's create \
+             and edit forms send their state"
+        );
+        assert!(live_fields_problem(&Form::<Post>::new().components((TextInput::new(Post::TITLE),)), "x").is_none());
+    }
+}

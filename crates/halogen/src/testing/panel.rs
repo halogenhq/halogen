@@ -7,7 +7,7 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::FormData;
+use super::{FormData, TestFormState};
 use crate::action::{Action, ActionName, BulkAction, PageAction};
 use crate::relation_manager::{
     LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
@@ -147,6 +147,18 @@ impl<'a, U> TestPanel<'a, U> {
     #[track_caller]
     pub fn store_raw<R: Resource<U> + Default>(&self, input: impl Serialize) -> TestRequest {
         self.app.post(self.url::<R>("")).json(input)
+    }
+
+    /// Changes a live field of the create form, whose state before the change is `input`, which runs
+    /// the field's `after_state_updated`: `form_state::<MeetupResource>(FormData::new())`, then
+    /// [`set`](TestFormState::set) with the field's new value, and [`record`](TestFormState::record)
+    /// for the edit form of a record.
+    #[track_caller]
+    pub fn form_state<R>(&self, input: FormData<R::Model>) -> TestFormState<R::Model>
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        TestFormState::new(self.app.post(self.url::<R>("/form-state")), input)
     }
 
     /// Visits the View page of the record whose route key is `key`.

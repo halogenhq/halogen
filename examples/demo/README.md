@@ -120,7 +120,7 @@ E2E_PORT=8002 npx playwright test      # on another port
 | Scenario | Covers |
 |---|---|
 | `posts-table.spec.ts` | The posts table: the first load's budget of 150 KB of gzipped JavaScript, pagination, search, sort, filters, selection, a viewer's row and a bulk delete of its own drafts. |
-| `reactivity.spec.ts`, `dependent-options.spec.ts`, `responsive-grid.spec.ts` | The post form's conditions, its subcategory that follows the category, and its grid on both sides of `md`. |
+| `reactivity.spec.ts`, `dependent-options.spec.ts`, `responsive-grid.spec.ts` | The post form's conditions, the meetup's capacity that its venue fills from the server, the post's subcategory that follows the category, and the post form's grid on both sides of `md`. |
 | `field-behaviour.spec.ts` | A category's slug that follows its name, and a syndicated post's disabled canonical URL. |
 | `list-visits.spec.ts` | The posts list's partial reloads, prefetch and cache tags. |
 | `action-modals.spec.ts` | Publish and Change author on a post, and the focus after each modal. |
@@ -327,6 +327,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `and`, `filled()` | Meetup `stream_key`, once `online` and `stream_url` is filled | | [Fields](../../crates/halogen/docs/fields.md#conditions) |
 | `hidden_when`, `prohibited_if(Meetup::online, true)` | Meetup `venue_id` | An online meetup has no venue. | [Fields](../../crates/halogen/docs/fields.md#conditions) |
 | `required_when`, `disabled_when`, `prohibited_unless(Meetup::paid, true)` | Meetup `price` | A price only for paid entry. | [Fields](../../crates/halogen/docs/fields.md#conditions) |
+| `after_state_updated`, `FormState::get`, `FormState::set` | Meetup `venue_id`, which fills `capacity` with the venue's | A meetup fills the room it's held in, which the organiser can still lower for a smaller event. | [Fields](../../crates/halogen/docs/fields.md#live-fields) |
 | `unique_where`, `validation_message(RuleKind::Unique, ..)` | Category `name`, unique among top-level categories | News › Releases and Events › Releases may share a name. | [Fields](../../crates/halogen/docs/fields.md#validation) |
 | `derive_from(.., Derive::Slug)` | Category `slug` | | [Fields](../../crates/halogen/docs/fields.md#derived-and-transformed-values) |
 | `derive_from(.., Derive::Copy)` | Post `seo_title`, from `title` | Search engines get the title until edited. | [Fields](../../crates/halogen/docs/fields.md#derived-and-transformed-values) |
@@ -537,7 +538,8 @@ Each phase below lands its feature in the place that its row names, as the phase
 - the Calendar's previous and next months (P34 T34.4's route parameters and partial props on custom pages), and its days in the panel's time zone (P35 T35.4);
 - the profile's `avatar` (P30 T30.4's file uploads on schema pages);
 - the post's Author select named by its relation, `Post::user`, rather than its key (P52 T52.2, U42);
-- the Posts and Subscribers searches folded for case and accents on SQLite (P45 T45.3, U23).
+- the Posts and Subscribers searches folded for case and accents on SQLite (P45 T45.3, U23);
+- the Issue story block that fills its title, summary and URL from the post it chooses (P32 T32.4's relationship select in a block, and P7 T7.6's live fields in items).
 
 | Phase | Place in the domain |
 |---|---|
@@ -570,6 +572,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `FormData::set_virtual`, `store_raw`, `update_raw` | `tests/staff` (password confirmation), `tests/panel` (hostile payloads) | [Testing](../../crates/halogen/docs/testing.md#form-input) |
 | `search`, `sort`, `filter`, `options` | `tests/posts`, `tests/staff`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#visiting-pages) |
 | `filter_options` | `tests/comments` | [Testing](../../crates/halogen/docs/testing.md#relationship-select-options) |
+| `form_state`, `assert_set`, `assert_not_set` | `tests/events` (the meetup's venue) | [Testing](../../crates/halogen/docs/testing.md#live-fields) |
 | `call_action`, `call_bulk_action`, `call_bulk_action_on_matching`, `assert_record_action_visible`, `assert_record_action_hidden`, `assert_notified` | `tests/posts`, `tests/comments`, `tests/events` | [Testing](../../crates/halogen/docs/testing.md#actions) |
 | `page`, `call_page_action` | `tests/pages` | [Testing](../../crates/halogen/docs/testing.md#schema-pages) |
 | `link`, `linkable` | `tests/posts`, `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#relation-managers) |
@@ -591,6 +594,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 These have no honest place in the domain. Each is decided:
 
 - **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`), `ActionResult::danger` (beside `success` and `notify`). Crate unit tests cover their rules and schema; [the docs](../../crates/halogen/docs/README.md) document them.
+- **A live field's other timings and patches:** `live_on_blur` and `live_debounced`, beside the venue's change, and `FormState::set_options`, `set_hidden`, `set_required` and `set_disabled`, beside `set`. A venue chosen from a select is the only change that the magazine's forms look up on the server, and the room only sets a value, as the Issue story block's post will. Crate unit tests (`form/state.rs`), the schema corpus (`live-fields.json`) and Vitest (`use-live-field.test.tsx`) cover them, and [Fields](../../crates/halogen/docs/fields.md#live-fields) documents them.
 - **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and [Fields](../../crates/halogen/docs/fields.md#validation).
 - **Column types the magazine's schema doesn't use:** `Decimal`, with `money()` on it and its sums in stats and trends, unsigned integers, `Uuid` and `Ulid` keys, a `civil::DateTime` in a picker and an IP address in a text input. The Forge sells nothing in a currency with cents, keys its records with `i64`, stores its moments as `Timestamp` and keeps no IP address. Crate unit tests cover them, and CI builds the `laravel/rust` skeleton, whose `User` has a `u64` key, with Halogen installed and a generated resource (`skeleton` in `.github/workflows/tests.yml`). [Fields](../../crates/halogen/docs/fields.md#text) documents them.
 - **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), `TableWidget::per_page` (the moderation queue keeps the comments table's own size), `ExportAction::max_rows` and `timeout`, `ImportAction::max_rows` and `chunk_size` (the posts and subscribers keep the defaults, which their tests reach), and `ExportAction::queued` (the posts stream below the row cap and the subscribers' workbook is always queued, over the same batch). [The docs](../../crates/halogen/docs/README.md) and crate tests.

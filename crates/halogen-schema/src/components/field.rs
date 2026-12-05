@@ -79,6 +79,24 @@ pub struct FieldBase {
     /// Fills the field from another field's value as the user types it, until the user edits this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub derive_from: Option<DeriveFrom>,
+    /// Sends the form's state to the server when the field changes, whose `after_state_updated`
+    /// answers with what it changed in the form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<LiveField>,
+}
+
+/// When a live field sends the form's state: as its value changes, unless it waits for the user to
+/// leave it or to stop typing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct LiveField {
+    /// Whether it waits for the user to leave the field.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub on_blur: bool,
+    /// How many milliseconds it waits after the last change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub debounce: Option<u32>,
 }
 
 /// Where a field takes its value from while the user hasn't edited it: another field's value, as
@@ -170,6 +188,7 @@ mod tests {
             "hiddenLabel",
             "autofocus",
             "deriveFrom",
+            "live",
         ] {
             assert!(plain.get(absent).is_none(), "{absent}");
         }
@@ -184,6 +203,10 @@ mod tests {
                 field: "title".into(),
                 using: Derive::Slug,
             }),
+            live: Some(LiveField {
+                on_blur: true,
+                debounce: None,
+            }),
             ..field("slug")
         };
         let json = serde_json::to_value(&slug).unwrap();
@@ -191,6 +214,7 @@ mod tests {
         assert_eq!(json["readOnly"], json!(true));
         assert_eq!(json["hintIcon"], json!("info"));
         assert_eq!(json["deriveFrom"], json!({ "field": "title", "using": "slug" }));
+        assert_eq!(json["live"], json!({ "onBlur": true }));
         assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), slug);
     }
 

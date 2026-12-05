@@ -13,6 +13,7 @@
 - [Who sees and changes a field](#who-sees-and-changes-a-field)
 - [Conditions](#conditions)
 - [Derived and transformed values](#derived-and-transformed-values)
+- [Live fields](#live-fields)
 - [Layouts](#layouts)
 
 ## Introduction
@@ -59,7 +60,7 @@ A field of your own, whose control is your React, is a [custom field](plugins.md
 
 ## Options of every field
 
-Every field has `label`, which defaults to its column's name, so `published_at` reads "Published at", `placeholder`, `helper_text`, which shows below the field, `hint` and `hint_icon`, which show beside its label, `hidden_label`, which screen readers still read, `autofocus`, and the grid options `column_span(2)`, `column_span_full()` and `column_start(2)`. Every field takes the [validation](#validation) rules that aren't about text, numbers or dates, the access options of [Who sees and changes a field](#who-sees-and-changes-a-field), the [conditions](#conditions) and the [transforms](#derived-and-transformed-values). `default`, the value that the create page starts with and that a create writes when the input leaves the field out, belongs to the fields that the table above lists it for.
+Every field has `label`, which defaults to its column's name, so `published_at` reads "Published at", `placeholder`, `helper_text`, which shows below the field, `hint` and `hint_icon`, which show beside its label, `hidden_label`, which screen readers still read, `autofocus`, and the grid options `column_span(2)`, `column_span_full()` and `column_start(2)`. Every field takes the [validation](#validation) rules that aren't about text, numbers or dates, the access options of [Who sees and changes a field](#who-sees-and-changes-a-field), the [conditions](#conditions), the [transforms](#derived-and-transformed-values) and the [live options](#live-fields). `default`, the value that the create page starts with and that a create writes when the input leaves the field out, belongs to the fields that the table above lists it for.
 
 ## Text
 
@@ -348,7 +349,7 @@ impl PostResource {
 
 ## Lists and blocks
 
-A `Repeater` edits a list of items that each fill a form of their own, bound to a `Json<Vec<T>>` column of a struct that derives `halogen::Input`, whose typed keys, such as `Speaker::name`, the item form's fields take. The server validates each item with its form's rules, reading the item's own values in its conditions, and reports an item's errors under its path, such as `speakers.0.name`. An item form holds only fields that need nothing beyond the item: a `unique`, file, relationship or `options_from` field, a `visible_to` or `editable_by` one, or a has-many repeater fails the boot.
+A `Repeater` edits a list of items that each fill a form of their own, bound to a `Json<Vec<T>>` column of a struct that derives `halogen::Input`, whose typed keys, such as `Speaker::name`, the item form's fields take. The server validates each item with its form's rules, reading the item's own values in its conditions, and reports an item's errors under its path, such as `speakers.0.name`. An item form holds only fields that need nothing beyond the item: a `unique`, file, relationship or `options_from` field, a `visible_to`, `editable_by` or live one, or a has-many repeater fails the boot.
 
 `Repeater::has_many(Meetup::agenda_items)` edits the records of a `#[has_many]` relation instead, which the save writes after the record, in its transaction and through the related model's setters: an item with a record's key updates it, any other item creates one, and the records that the save leaves out are deleted, unless the repeater is `without_deleting()`. The policy of the related model's resource authorizes each write, and a denial rolls back the whole save. `order_column` keeps the items' order in an integer column. A has-many repeater suits a few records that only make sense with their owner; a [relation manager](resources.md#relation-managers) suits many, or records with a table and actions of their own.
 
@@ -652,6 +653,62 @@ impl SubscriberResource {
 }
 # fn main() {}
 ```
+
+## Live fields
+
+A field with `after_state_updated` is live: when the user changes it, the browser sends the form's state to the server, which runs the hook and answers with what it changed, so that a form fills or adjusts its fields from the database as the user goes. The hook is an `async fn`, or an async closure such as `async |state: &mut FormState<Meetup>, user: &User| { .. }`, that takes the form's `FormState` and the panel's user and returns `laravel::Result<()>`. The Forge fills a meetup's capacity with the room's when the organiser chooses its venue:
+
+```rust
+# use app::*;
+use halogen::form::{Form, FormState, Select, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Meetup, MeetupPolicy, User, Venue};
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
+impl MeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            Select::relationship(Meetup::venue_id, Venue::name)
+                .label("Venue")
+                .preload()
+                .after_state_updated(fill_capacity),
+            TextInput::new(Meetup::capacity).min_value(1).placeholder("Unlimited"),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title).sortable().searchable(),))
+    }
+}
+
+/// A meetup fills the room it's held in, which the organiser can still lower for a smaller event.
+async fn fill_capacity(state: &mut FormState<Meetup>, _user: &User) -> laravel::Result<()> {
+    if let Some(venue) = state.get(Meetup::venue_id).flatten()
+        && let Some(venue) = Venue::find(venue).await?
+    {
+        state.set(Meetup::capacity, venue.capacity);
+    }
+    Ok(())
+}
+# fn main() {}
+```
+
+`FormState` reads and changes the form as the browser holds it, by typed column:
+
+| Method | |
+|---|---|
+| `get(Meetup::venue_id)` | The field's value, of the type its field writes, or `None` when the state holds no value that the column takes, such as a field the user may not see. An `Option` column's empty value is `Some(None)`. |
+| `set(Meetup::capacity, 120)` | Sets the field's value, which the page shows as if the user had entered it. |
+| `set_options(Meetup::level, [(Level::Open, "Open to all")])` | Replaces the options that a select offers. The save still checks the choice against the select's own options, so these narrow them. |
+| `set_hidden`, `set_required`, `set_disabled` | Shows the field hidden, required or disabled on the page, or not. A field shown hidden or disabled submits nothing. |
+| `operation()` | The page the form is on: `Operation::Create` or `Operation::Edit`. |
+
+A live field sends the state as its value changes. `live_on_blur()` sends it once the user leaves the field after changing it, and `live_debounced(Duration::from_millis(500))` once its value has stopped changing for that long, which suits a text input; `live()` restores the default. A field without `after_state_updated` sends nothing, whatever these say.
+
+The browser posts the state to `{panel}/{resource}/form-state`, which is authorized as the page's save is and writes nothing: the create page's by the policy's `create`, and the edit page's by its `update` of the record, within the resource's query scope, so a user who may not save the form gets a `403` and a record outside the scope a `404`. The hook reads only the fields that the page shows the user, its values reach only the fields that the user may change, and a field that the user may not change can't be live for them. The answer to a change that a later change overtook is dropped. The requests share the throttle of live validation, 60 a minute per user.
+
+What a hook changes is what the page shows. The save validates by the fields' own rules and conditions, which the server evaluates again, so a field that a save must leave out or require takes `visible_when`, `disabled_when` or `required_when`, and the hook sets the values those conditions read; a [condition](#conditions) also shows or hides a field without a request, where a hook needs one. Only a resource's create and edit forms send their state: a live field in an action's modal, a schema page, a relation manager's form or a repeater's or builder's item fails the boot.
 
 ## Layouts
 

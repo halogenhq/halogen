@@ -106,6 +106,7 @@ pub(crate) use self::url::kebab_case;
 use self::url::{UrlFn, safe_url};
 pub(crate) use self::user_menu::MenuAction;
 pub use self::user_menu::UserMenuAction;
+use crate::form::state::live_fields_problem;
 use crate::form::{Form, Operation};
 use crate::http::PanelUser;
 pub use crate::relation_manager::{AssociateAction, AttachAction, CreateAction, DetachAction, DissociateAction};
@@ -621,6 +622,9 @@ fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
     };
     if let Err(error) = form.check(&[]) {
         panic!("the action `{name}`'s modal: {error}");
+    }
+    if let Some(problem) = live_fields_problem(form, &format!("the action `{name}`'s modal")) {
+        panic!("{problem}");
     }
     if let Some(field) = form.fields().find(|field| field.is_unique()) {
         panic!(

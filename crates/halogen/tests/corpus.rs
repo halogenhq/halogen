@@ -14,12 +14,14 @@ mod support;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, DetachAction, DissociateAction,
     EditAction, UrlAction, ViewAction,
 };
 use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
+use halogen::form::FormState;
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, FileUpload, Form, Grid, Group,
     Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorTool,
@@ -699,6 +701,32 @@ fn wall_time_picker() -> Vec<Value> {
             .without_seconds(),)),
         json!({ "launch_party_at": "2026-11-02T19:30:00" }),
         vec![label("Launch party at")],
+    )]
+}
+
+/// The `after_state_updated` of the live fields' cases, which the corpus never runs.
+async fn fill_slug(_: &mut FormState<Post>, _: &()) -> laravel::Result<()> {
+    Ok(())
+}
+
+fn live_fields() -> Vec<Value> {
+    vec![form(
+        "fields that send their state as it changes, once the user leaves them, and once typing stops",
+        Operation::Create,
+        Form::<Post>::new().components((
+            Select::new(Post::category)
+                .options([("news", "News"), ("guides", "Guides")])
+                .after_state_updated(fill_slug),
+            TextInput::new(Post::title)
+                .live_on_blur()
+                .after_state_updated(fill_slug),
+            TextInput::new(Post::keywords)
+                .live_debounced(Duration::from_millis(500))
+                .after_state_updated(fill_slug),
+            TextInput::new(Post::slug),
+        )),
+        json!({}),
+        vec![label("Category"), label("Title"), label("Keywords"), label("Slug")],
     )]
 }
 
@@ -1844,6 +1872,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             wall_time_picker(),
         ),
         ("checkbox", "Checkbox.", checkbox()),
+        (
+            "live-fields",
+            "Live fields, which send the form's state to their `after_state_updated`.",
+            live_fields(),
+        ),
         ("checkbox-list", "CheckboxList.", checkbox_list()),
         ("radio", "Radio.", radio()),
         ("hidden", "Hidden.", hidden()),
