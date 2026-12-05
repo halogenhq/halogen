@@ -13,7 +13,7 @@ Four research documents shape the roadmap:
 - The v1 audit is in [`docs/research/v1-audit-2026-12-04.md`](../research/v1-audit-2026-12-04.md). Nine audits of parity, UI/UX, DX and production found 428 gaps. Each is a task in the phase that owns it (reopening done phases where needed) or in one of the new phases P44–P52, and its section 8 records the product decisions it left open, which the maintainer answered on 2026-12-04 (D38–D44, and amendments to D1, D13, D16, D22, D25 and D34).
 - The AI and MCP research is in [`docs/research/ai-and-mcp-2026-12-05.md`](../research/ai-and-mcp-2026-12-05.md). It records the maintainer's decisions of 2026-12-05 after Taylor Otwell's post about a free, AI-forward first-party admin: Halogen stays independent and puts AI in core (D46–D52, and amendments to D16, D25 and D34). It adds the phases P54–P57 and the upstream asks U33–U41, and schedules what the Rust-first research left in its backlog: "the MCP gateway and agent tokens" (P54, P55) and "an AI query bar" (P56's assistant).
 
-P21's spec, not yet written, must include its additions from section 5 of the parity research. P13 and P14 run before P43, which moves their demo usage there.
+P21's spec, not yet written, must include its additions from section 5 of the parity research, and the first npm release of `@halogenhq/react`: `make:halogen-theme` and panel.md's host theming tell a host to `npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react`, which works only once the package is published (the demo links it with `file:`). P13 and P14 run before P43, which moves their demo usage there.
 
 ## Milestones
 
@@ -108,10 +108,10 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [R5](phases/r5-clean-tree-sweep.md) | Clean-tree sweep: dead, redundant, incorrect or superseded code, deps and docs (D36) | M2 | R1 | done |
 | [S5](phases/s5-typed-relations-spike.md) | Typed relations spike: decides the relationship form (D21) | M2 | R2 | done |
 | [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3, M6 | P5, R4 | todo |
-| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | todo |
+| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | in progress |
 | [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3, M6 | P7, R2, P22 | todo |
 | [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3, M6 | P8, P22 | todo |
-| [P10](phases/p10-test-helpers.md) | Test helpers | M3, M6 | P5, R3 | todo |
+| [P10](phases/p10-test-helpers.md) | Test helpers | M3, M6 | P5, R3 | in progress |
 | [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3, M6 | R1, R2, R4 | todo |
 | [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3, M5 | R2, R4 | review |
 | [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3, M6 | R3, P22, S5 | todo |
@@ -124,7 +124,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | todo |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | todo |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | todo |
-| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3, M6 | R2 | done |
+| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3, M6 | R2 | review |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | todo |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | todo |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | todo |
