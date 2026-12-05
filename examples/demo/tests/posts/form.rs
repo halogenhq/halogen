@@ -984,3 +984,23 @@ async fn a_create_link_fills_only_the_fields_that_the_writer_may_change(app: App
     assert!(page.form_field("expires_on").get("default").is_none());
     Ok(())
 }
+
+#[laravel::test]
+async fn saving_a_live_post_says_that_readers_see_it(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Rust 2027", published: true }).await?;
+    let view = laravel::url::to(&app.halogen().show_url::<PostResource>(post.id));
+    app.halogen()
+        .update::<PostResource>(post.id, edit_of(&post))
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notification(
+            halogen::Notification::new("Post saved")
+                .status(Status::Success)
+                .body("Rust 2027 is live: readers see this version now.")
+                .actions([halogen::NotificationAction::new("View").url(view)]),
+        );
+    Ok(())
+}
