@@ -1,15 +1,21 @@
 import { Head, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
-import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { LiveRegion } from '@/components/live-region';
 import { RenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { useKeyBindingListener, useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRouteFocus } from '@/hooks/use-route-focus';
 import { useTranslator } from '@/lib/i18n';
 import { MAX_WIDTHS } from '@/lib/width';
 import type { LayoutProps } from '@/types';
+
+// Loaded when first opened, since a page doesn't show it until the user asks for it.
+const ShortcutSheet = lazy(() =>
+    import('@/components/shortcut-sheet').then((module) => ({ default: module.ShortcutSheet })),
+);
 
 /** The id of the page's content, which the skip link leads to. Field ids are column names, so it is prefixed. */
 const CONTENT_ID = 'halogen-content';
@@ -23,6 +29,8 @@ const CONTENT_ID = 'halogen-content';
  * The content keeps to the middle, no wider than the page's width or the panel's (1280 px unless set, D45), while the
  * top bar spans the window. Every flex column down to the content is `min-w-0`, so that a wide table scrolls in its own
  * box rather than widening the page, and the heading wraps, with the header's actions under it when they don't fit.
+ *
+ * The layout listens for the page's keyboard shortcuts.
  */
 export default function AppLayout({
     title,
@@ -93,7 +101,38 @@ export default function AppLayout({
                 </div>
             </SidebarInset>
             <LiveRegion />
+            <KeyboardShortcuts />
             <RenderHook hook="bodyEnd" />
         </SidebarProvider>
+    );
+}
+
+/**
+ * The panel's keyboard: the listener of the page's shortcuts, and `?`, which opens the sheet of the shortcuts. A
+ * component of its own, so that the shortcuts that the page's rows declare as they mount don't render the layout again.
+ */
+function KeyboardShortcuts() {
+    const t = useTranslator();
+    const [sheet, setSheet] = useState({ open: false, loaded: false });
+    const openSheet = (open: boolean) => setSheet({ open, loaded: true });
+    useKeyBindings([
+        {
+            id: 'halogen:shortcuts',
+            label: t('shortcuts.open_sheet'),
+            keys: ['shift+/'],
+            isPanel: true,
+            run: () => openSheet(true),
+        },
+    ]);
+    useKeyBindingListener();
+
+    return (
+        <>
+            {sheet.loaded && (
+                <Suspense>
+                    <ShortcutSheet open={sheet.open} onOpenChange={openSheet} />
+                </Suspense>
+            )}
+        </>
     );
 }

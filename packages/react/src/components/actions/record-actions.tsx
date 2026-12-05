@@ -1,8 +1,10 @@
 import { cn } from 'cn';
+import { useRef } from 'react';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
+import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator, type Translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
 import type { Action, ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@/types';
@@ -35,12 +37,13 @@ export function RecordActions({ items, states, resource, record, recordUrl, runn
         (action.inModal && states[action.name]?.url) || `${recordUrl}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) =>
         runner.run(action, url(action), trigger, wording(action, resource, record, t));
-    const running = items
-        .flatMap((item) => ('group' in item ? item.group : [item]))
-        .find((action) => runner.running === url(action))?.name;
+    const actions = items.flatMap((item) => ('group' in item ? item.group : [item]));
+    const running = actions.find((action) => runner.running === url(action))?.name;
+    const element = useRef<HTMLDivElement>(null);
+    useActionKeyBindings(actions, states, run, running, element);
 
     return (
-        <div className={cn('flex items-center justify-end gap-3', className)}>
+        <div ref={element} className={cn('flex items-center justify-end gap-3', className)}>
             {items.map((item, index) =>
                 'group' in item ? (
                     <ActionGroupMenu

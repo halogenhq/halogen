@@ -9,6 +9,7 @@ import { hasWizard } from '@/components/resource-form';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { UpdatePasswordForm } from '@/components/update-password-form';
+import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -86,6 +87,7 @@ function HeaderActions({ page }: { page: Page }) {
     const endpoint = (action: Action) => `${url}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => runner.run(action, endpoint(action), trigger);
     const running = actions.find((action) => runner.running === endpoint(action))?.name;
+    useActionKeyBindings(actions, states, run, running);
     return (
         <div className="flex flex-wrap items-center gap-3">
             {items.map((item, index) =>
