@@ -346,6 +346,8 @@ The maintainer also accepted the scope as the gate the same day: about 380 lane-
 
 On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48). The same day the maintainer moved them after v1 (D53), so the set is the 2026-12-04 scope again.
 
+Later on 2026-12-05 the maintainer added P58, the move to shadcn's UI SDK base (D54), between waves J and K.
+
 ### D34: Open-core boundary
 
 Core ships complete contracts and the features users reach for daily, free: write events (D25) and the activity log built on them (P53), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22), and Halogen's AI: the MCP server, AI access, generative UI, the in-panel assistant and dev-time MCP (D46–D52). The paid plugins planned in `commercial.md` build on core's contracts and never take a feature that core users reach for daily.
@@ -440,6 +442,30 @@ The layout defaults it fixes (D39):
 - **Content width (PNL-02):** 1280 px.
 - **Forms (LAY-01):** a main column of sections and a 320 px aside, filling the content width. Below 1100 px the aside moves under the main column, and below `sm` every grid is one column.
 - **Sidebar breakpoint (PNL-03):** below `lg` (1024 px) the sidebar is an off-canvas sheet.
+
+### D54: The renderer on shadcn's UI SDK base
+
+On 2026-12-05 the maintainer decided to move the renderer's primitives from shadcn on Base UI (`@base-ui/react`, style `base-nova`) to shadcn's UI SDK base: Vercel's UI SDK (`@ui-sdk/react` and `@ui-sdk/core`, [ui-sdk.dev](https://ui-sdk.dev), [vercel-labs/ui](https://github.com/vercel-labs/ui)), which shadcn CLI 4.24.0 ships as `--base ui-sdk` with the `ui-sdk-nova` style ([shadcn-ui/ui#12942](https://github.com/shadcn-ui/ui/pull/12942)). In the maintainer's words, "diem ko hop co the chap nhan duoc" (the downsides are acceptable).
+
+The trade-offs accepted:
+- **A beta:** `0.1.0-beta.24` on 2026-12-05, under Vercel's beta terms, whose APIs may change. Halogen pins the exact version and upgrades on purpose (P58 T58.1).
+- **Heavier components:** select is about 47.6 kB gzip and combobox 50.7 kB in UI SDK's own budget, each with its core, against the shell's 130 kB budget. The budgets are measured again and rise only by the measured amount, with the reason (P58 T58.4).
+- **CSS added at run time:** UI SDK takes the nonce from the `<meta property="csp-nonce">` that the panel's page already renders, and needs `style-src-attr 'unsafe-inline'` only for server-rendered pages, which Halogen doesn't have. The policy keeps its directives (P46), with no new `'unsafe-inline'` (P58 T58.2).
+- **Toasts redone:** wave I had just moved them to Base UI (P44 T44.7); they move again.
+
+Why: one library of tested behaviors under every primitive, in the top layer without portals or providers, which also covers what later phases would otherwise take from other libraries or build by hand (a command palette, keyboard shortcuts, a date picker, time input, color picker, tree, OTP input, image cropper and resizable panes), and an agent bridge on the same components for the AI phases. The research is `docs/research/ui-sdk-2026-12-05.md`.
+
+The switch is one clean rewrite, and these rules bind P58:
+- **One base only.** Every primitive comes from shadcn's ui-sdk base and UI SDK: no mix of Base UI and UI SDK, no compatibility wrapper, no adapter that keeps an old component API alive, and no fallback to Base UI where UI SDK lacks something.
+- **Rewrite, don't patch.** The shadcn CLI regenerates every `components/ui/**` file on the ui-sdk base, and each Halogen component that uses them (fields, tables, actions, toasts, the command palette, the layouts) is rewritten to UI SDK's documented API, with no shimmed props.
+- **Superseded code goes in the same phase (D36):** `@base-ui/react`, `cmdk`, `tinykeys` and any other library UI SDK replaces, with their code, CSS selectors, tests, docs and dependencies.
+- **A genuine gap is decided, never hidden.** Where UI SDK lacks something Halogen needs, P58's spec names the gap and decides it: the standard way to fill it, or an issue on vercel-labs/ui. The old library never stays silently.
+- **CSP the documented way:** UI SDK's `csp-nonce` meta, or its constructed style sheets, with every changed directive written down and why, and no blanket `'unsafe-inline'`.
+- **No feature flag and no dual path:** P58 lands the switch whole.
+
+It supersedes the choice of Base UI for the primitives (the base under P44's components, and its T44.7 toasts) and cmdk under P42's command palette. The Precision design stays (D45): its tokens, density, surfaces, motion and layout defaults are reapplied on the new components. The phase is P58, after wave J and before wave K, so waves K–S build on the new base.
+
+UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `allow`, and the `data-agent-confirm`, `data-agent-hidden` and `data-agent-secret` marks) comes after v1, with P55 and P56 (D53).
 
 ## Framework gaps
 
