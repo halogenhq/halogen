@@ -190,7 +190,7 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take,
 /// and what it writes.
-const GENERATORS: [&str; 13] = [
+const GENERATORS: [&str; 14] = [
     "make:halogen-resource --model User -G -F",
     "make:halogen-exporter --model User -G -F",
     "make:halogen-importer --model User -F",
@@ -204,6 +204,7 @@ const GENERATORS: [&str; 13] = [
     "make:halogen-action Reindex --page Reports -F",
     "make:halogen-plugin Redirects -F",
     "make:halogen-plugin LinkChecker --crate -F",
+    "make:halogen-theme -F",
 ];
 
 #[laravel::test]
@@ -246,6 +247,7 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         "make:halogen-component MapPicker -F -G",
         "make:halogen-action Reindex --page Reports -F --model User",
         "make:halogen-plugin Redirects -F --model User",
+        "make:halogen-theme -F --model User",
     ] {
         app.command(generator)
             .await
