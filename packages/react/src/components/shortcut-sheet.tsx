@@ -10,6 +10,7 @@ import {
     useSingleKeyShortcuts,
     type RegisteredKeyBinding,
 } from '@/hooks/use-key-bindings';
+import { ROW_KEYS, useHasRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator, type Translator } from '@/lib/i18n';
 
 /** Whether the device is an Apple one, whose ⌘ key `mod` means, as tinykeys decides it. */
@@ -30,6 +31,9 @@ function keyLabels(binding: string, t: Translator) {
         enter: isApple ? '↵' : t('shortcuts.keys.enter'),
         backspace: isApple ? '⌫' : t('shortcuts.keys.backspace'),
         del: isApple ? '⌦' : t('shortcuts.keys.delete'),
+        space: t('shortcuts.keys.space'),
+        arrowup: '↑',
+        arrowdown: '↓',
     };
     return [...held, named[key] ?? key.toUpperCase()];
 }
@@ -57,8 +61,11 @@ function Shortcuts({ keys }: { keys: string[] }) {
     );
 }
 
+/** A shortcut as the sheet lists it: what it does, its keys, and the row it runs on, if any. */
+type Listed = Pick<RegisteredKeyBinding, 'id' | 'label' | 'keys'> & { row?: Element | null };
+
 /** A section of the sheet: its heading and its shortcuts, each beside its keys. */
-function ShortcutList({ heading, bindings }: { heading: string; bindings: RegisteredKeyBinding[] }) {
+function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed[] }) {
     const t = useTranslator();
     const id = useId();
     return (
@@ -88,9 +95,20 @@ function ShortcutList({ heading, bindings }: { heading: string; bindings: Regist
     );
 }
 
+/** The keys that move along a table's rows, open a row's record and select the row. */
+function rowKeys(t: Translator): Listed[] {
+    return [
+        { id: 'previous', label: t('shortcuts.row.previous'), keys: [ROW_KEYS.previous] },
+        { id: 'next', label: t('shortcuts.row.next'), keys: [ROW_KEYS.next] },
+        { id: 'open', label: t('shortcuts.row.open'), keys: [ROW_KEYS.open] },
+        { id: 'select', label: t('shortcuts.row.select'), keys: [...ROW_KEYS.select] },
+    ];
+}
+
 /**
  * The sheet that `?` opens: the panel's shortcuts, the page's, those of a table's rows marked as running on the
- * focused row, and the switch that turns single-key shortcuts off (WCAG 2.1.4).
+ * focused row, the keys that move along a table's rows when the page shows one, and the switch that turns single-key
+ * shortcuts off (WCAG 2.1.4). The rows' keys run only while a row has the focus, so the switch leaves them on.
  */
 export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const t = useTranslator();
@@ -98,6 +116,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     const [singleKeys, setSingleKeys] = useSingleKeyShortcuts();
     const switchId = useId();
     const page = pageKeyBindings(bindings);
+    const hasRows = useHasRowNavigation();
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg">
@@ -111,6 +130,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                 ) : (
                     <p className="text-muted-foreground">{t('shortcuts.none')}</p>
                 )}
+                {hasRows && <ShortcutList heading={t('shortcuts.rows')} bindings={rowKeys(t)} />}
                 <Field orientation="horizontal">
                     <Switch
                         id={switchId}

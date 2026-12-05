@@ -156,13 +156,18 @@ fn every_corpus_renders_one_page_and_expects_what_it_shows() {
             }
             let expect = case["expect"].as_array().unwrap();
             assert!(!expect.is_empty(), "{name} expects nothing");
-            for query in expect.iter().chain(case.get("click")) {
+            // A case clicks one element, or several in turn, such as a row's menu and then its item.
+            let clicks = match case.get("click") {
+                Some(Value::Array(clicks)) => clicks.iter().collect(),
+                click => click.into_iter().collect::<Vec<_>>(),
+            };
+            for query in expect.iter().chain(clicks.iter().copied()) {
                 assert!(
                     is_query(query),
                     "{name} queries {query}, which is no role, label or text"
                 );
             }
-            if let Some(click) = case.get("click") {
+            for click in clicks {
                 assert!(click.get("role").is_some(), "{name} clicks {click}, which is no role");
             }
         }

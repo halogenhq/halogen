@@ -91,7 +91,8 @@ impl<M> Default for RecordModal<M> {
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
-    /// The modal's heading, which defaults to the action's label.
+    /// The modal's heading, which defaults to the action's label, followed by the record's title for a
+    /// record action, as `Publish “Hello”`.
     pub fn modal_heading(mut self, heading: impl Into<String>) -> Self {
         self.modal.heading = Some(heading.into());
         self
@@ -104,8 +105,8 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// The text under the modal's heading. A confirmation asks whether to go on unless this says
-    /// otherwise.
+    /// The text under the modal's heading, such as what the action changes. The modal has none
+    /// unless this or [`modal_description_with`](Self::modal_description_with) sets it.
     pub fn modal_description(mut self, description: impl Into<String>) -> Self {
         self.modal.description = Some(description.into());
         self
@@ -134,8 +135,8 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// The label of the modal's button that runs the action, which defaults to "Confirm" for a
-    /// confirmation and to "Submit" otherwise.
+    /// The label of the modal's button that runs the action, which defaults to the action's label,
+    /// so that the button says what it does.
     pub fn modal_submit_action_label(mut self, label: impl Into<String>) -> Self {
         self.modal.submit_action_label = Some(label.into());
         self

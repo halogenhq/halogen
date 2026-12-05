@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { HttpResponseError } from '@inertiajs/core';
 import { http, router } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore, type ActionsEndpoint, type FormStore } from '@/lib/form-store';
@@ -164,7 +164,10 @@ describe('a form action', () => {
         expect(screen.queryByRole('button', { name: 'Regenerate' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Check links' }));
         expect(pending).toHaveLength(0);
-        fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+        const confirmation = await screen.findByRole('alertdialog', { name: 'Check links' });
+        const submit = within(confirmation).getByRole('button', { name: 'Check links' });
+        await waitFor(() => expect(document.activeElement, 'the focus starts on the button').toBe(submit));
+        fireEvent.click(submit);
         expect(pending.map(({ url }) => url)).toEqual(['/admin/users/form-actions/check-links']);
     });
 

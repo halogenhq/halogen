@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../../crates/halogen/resources/lang/en.json';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -106,7 +106,7 @@ describe('HeaderActions', () => {
 });
 
 describe('DataTableBulkBar', () => {
-    function Toolbar({ selected }: { selected: string[] }) {
+    function Toolbar({ selected, table = resource.table }: { selected: string[]; table?: Resource['table'] }) {
         const runner = useActionRunner('posts', '/admin/posts');
         return (
             <DataTableBulkBar
@@ -122,7 +122,7 @@ describe('DataTableBulkBar', () => {
                     setAllMatching: () => {},
                     clear: () => {},
                 }}
-                resource={resource}
+                resource={{ ...resource, table }}
                 records={records}
                 query={query}
                 base="/admin/posts"
@@ -150,5 +150,21 @@ describe('DataTableBulkBar', () => {
         render(<Toolbar selected={['1']} />);
         expect(screen.getByRole('button', { name: 'Publish selected' }).getAttribute('aria-disabled')).not.toBe('true');
         expect(screen.getByText('1 selected')).not.toBeNull();
+    });
+
+    it('takes the bulk actions into the selection bar, as two buttons and a menu once there are more than three', () => {
+        const bulk = ['Approve', 'Mark as spam', 'Archive', 'Delete'].map((label): Action => ({
+            name: label.toLowerCase(),
+            label,
+            requiresConfirmation: false,
+        }));
+        render(<Toolbar selected={['1', '2']} table={{ ...resource.table, toolbarActions: bulk }} />);
+        const bar = screen.getByRole('region', { name: 'Selected posts' });
+        expect(within(bar).getByRole('status').textContent).toBe('2 selected');
+        expect(
+            within(bar)
+                .getAllByRole('button')
+                .map((button) => button.textContent || button.ariaLabel),
+        ).toEqual(['Approve', 'Mark as spam', 'More actions', 'Clear selection']);
     });
 });

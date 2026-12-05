@@ -160,6 +160,8 @@ fn generate() -> String {
         ImportColumn,
         TableTab,
         FiltersLayout,
+        TableDensity,
+        ColumnManagerLayout,
         Live,
         DefaultSort,
         Column,

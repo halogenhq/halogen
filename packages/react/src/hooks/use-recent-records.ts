@@ -36,15 +36,6 @@ export function recentRecords(user: string | undefined): RecentRecord[] {
     return stored && user !== undefined && stored.user === user ? stored.records : [];
 }
 
-/** Forgets the records that the browser's user opened, as their logout does, so that the next user can't see them. */
-export function clearRecentRecords() {
-    try {
-        window.localStorage.removeItem(STORAGE);
-    } catch {
-        return;
-    }
-}
-
 /** The URL of a recent record's page under the panel's `path`. */
 export function recentRecordUrl(path: string, record: RecentRecord) {
     return `${path}/${record.slug}/${encodeURIComponent(record.key)}${record.edit ? '/edit' : ''}`;

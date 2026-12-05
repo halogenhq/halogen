@@ -24,7 +24,7 @@ pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, Pag
 pub use tab::Tab;
 
 pub use crate::model_column::{RelationKey, RelationValue};
-pub use crate::schema::{Alignment, Breakpoint, FiltersLayout};
+pub use crate::schema::{Alignment, Breakpoint, ColumnManagerLayout, FiltersLayout, TableDensity};
 
 /// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
 /// [`TableQuery`] holds it among its filters, so that a table's constraints read it as they read
@@ -168,6 +168,11 @@ pub struct Table<M> {
     create_another: bool,
     empty_state: EmptyState,
     poll: Option<Duration>,
+    selectable: bool,
+    without_query_persistence: bool,
+    density: Option<TableDensity>,
+    column_manager_layout: Option<ColumnManagerLayout>,
+    column_manager_columns: Option<u8>,
 }
 
 /// What a list says when it has no records at all.
@@ -235,6 +240,11 @@ impl<M: 'static> Table<M> {
             create_another: true,
             empty_state: EmptyState::default(),
             poll: None,
+            selectable: false,
+            without_query_persistence: false,
+            density: None,
+            column_manager_layout: None,
+            column_manager_columns: None,
         }
     }
 
@@ -366,6 +376,11 @@ impl<M: 'static> Table<M> {
             create_another: self.create_another,
             empty_state: self.empty_state.clone(),
             poll: self.poll,
+            selectable: self.selectable,
+            without_query_persistence: self.without_query_persistence,
+            density: self.density,
+            column_manager_layout: self.column_manager_layout,
+            column_manager_columns: self.column_manager_columns,
         })
     }
 
@@ -426,6 +441,56 @@ impl<M: 'static> Table<M> {
             },
             RowLink::Disabled => RecordUrl::Disabled,
         }
+    }
+
+    /// Lets the rows be selected without a bulk action, for the record actions whose definition
+    /// [`access_selected_records`](crate::ActionDefinition::access_selected_records) reads the
+    /// selection, as "Copy category to selected" copies a post's category to the selected posts.
+    pub fn selectable(mut self) -> Self {
+        self.selectable = true;
+        self
+    }
+
+    /// Forgets the list's search, filters, sort and page once the user leaves it. By default the
+    /// browser keeps them for each user, and a visit to the list without a query, such as from the
+    /// sidebar, returns to them.
+    pub fn without_query_persistence(mut self) -> Self {
+        self.without_query_persistence = true;
+        self
+    }
+
+    /// How dense the rows are until the viewer chooses in the column manager: compact by default,
+    /// or comfortable for a list read row by row on touch screens.
+    pub fn density(mut self, density: TableDensity) -> Self {
+        self.density = Some(density);
+        self
+    }
+
+    /// Opens the column manager in a modal rather than a dropdown, for a table with many columns.
+    /// The manager shows once a column is [`toggleable`](crate::table::TextColumn::toggleable).
+    pub fn column_manager_layout(mut self, layout: ColumnManagerLayout) -> Self {
+        self.column_manager_layout = Some(layout);
+        self
+    }
+
+    /// Lists the table's columns in the column manager in `columns` columns, from 1 to 4.
+    ///
+    /// # Panics
+    ///
+    /// When `columns` is 0 or more than 4.
+    pub fn column_manager_columns(mut self, columns: u8) -> Self {
+        assert!(
+            (1..=4).contains(&columns),
+            "a column manager lists its columns in 1 to 4 columns"
+        );
+        self.column_manager_columns = Some(columns);
+        self
+    }
+
+    /// The most records that a bulk action, or a record action that reads the selection, runs on
+    /// (see [`max_selectable_records`](Self::max_selectable_records)).
+    pub fn selection_limit(&self) -> u64 {
+        self.pagination.max_selectable_records
     }
 
     /// Leaves "Create & create another" off the create page.
@@ -683,6 +748,11 @@ impl<M: 'static> Table<M> {
             default_pagination_page_option: self.default_per_page(),
             max_selectable_records: self.pagination.max_selectable_records,
             select_current_page_only: self.pagination.select_current_page_only,
+            selectable: self.selectable,
+            without_query_persistence: self.without_query_persistence,
+            density: self.density,
+            column_manager_layout: self.column_manager_layout,
+            column_manager_columns: self.column_manager_columns,
             tabs: self.tabs.iter().map(Tab::to_schema).collect(),
             filters_layout: self.filters_layout,
             empty_state_heading: self.empty_state.heading.clone(),
@@ -1307,6 +1377,33 @@ mod tests {
         for key in ["tabs", "filtersLayout", "emptyStateHeading", "pollingInterval"] {
             assert!(plain.get(key).is_none(), "{key}");
         }
+    }
+
+    #[test]
+    fn selection_persistence_density_and_column_manager_are_in_the_schema_and_survive_a_user_check() {
+        let plain = serde_json::to_value(table().to_schema()).unwrap();
+        for key in [
+            "selectable",
+            "withoutQueryPersistence",
+            "density",
+            "columnManagerLayout",
+            "columnManagerColumns",
+        ] {
+            assert!(plain.get(key).is_none(), "{key}");
+        }
+        let table = table()
+            .selectable()
+            .without_query_persistence()
+            .density(TableDensity::Comfortable)
+            .column_manager_layout(ColumnManagerLayout::Modal)
+            .column_manager_columns(2);
+        let checked = ready(table.visible_to(&Viewer { is_admin: false })).unwrap();
+        let schema = serde_json::to_value(checked.to_schema()).unwrap();
+        assert_eq!(schema["selectable"], json!(true));
+        assert_eq!(schema["withoutQueryPersistence"], json!(true));
+        assert_eq!(schema["density"], json!("comfortable"));
+        assert_eq!(schema["columnManagerLayout"], json!("modal"));
+        assert_eq!(schema["columnManagerColumns"], json!(2));
     }
 
     #[test]

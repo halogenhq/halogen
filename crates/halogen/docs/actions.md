@@ -9,6 +9,7 @@
   - [Shaping the modal](#shaping-the-modal)
 - [How an action shows](#how-an-action-shows)
   - [Triggers](#triggers)
+  - [In a table's rows](#in-a-tables-rows)
   - [On each record](#on-each-record)
   - [When the policy denies](#when-the-policy-denies)
   - [Rate limits](#rate-limits)
@@ -21,9 +22,11 @@
 - [Resource actions](#resource-actions)
 - [URL actions](#url-actions)
 - [Bulk actions](#bulk-actions)
+  - [The selection bar](#the-selection-bar)
   - [Skipped and failed records](#skipped-and-failed-records)
   - [All or nothing](#all-or-nothing)
   - [Collection actions](#collection-actions)
+  - [Actions that read the selection](#actions-that-read-the-selection)
 - [Page actions](#page-actions)
   - [User menu actions](#user-menu-actions)
 - [Form actions](#form-actions)
@@ -252,11 +255,13 @@ Publish's definition then adds `.extra_footer_action::<SchedulePost>()`. An acti
 
 ### Shaping the modal
 
+A modal speaks of the action and of what it runs on, so that the user knows what a click does before they make it:
+
 | Method | Sets | Unless set |
 |---|---|---|
-| `modal_heading` | The modal's heading | The action's label |
-| `modal_description` | The text under the heading | A confirmation asks whether to go on |
-| `modal_submit_action_label` | The label of the button that runs the action | "Confirm" for a confirmation, "Submit" for a modal with fields |
+| `modal_heading` | The modal's heading | The action's label, followed by the record's title for a record action, as Publish “Hello”, or by the selection for a bulk action, as Approve (3 comments) |
+| `modal_description` | The text under the heading, such as what the action changes | None, so the modal says nothing that its heading and button don't |
+| `modal_submit_action_label` | The label of the button that runs the action | The action's label, so the button says what it does |
 | `modal_icon` | The icon beside the heading | A warning sign for a confirmation |
 | `modal_icon_color` | The icon's color, such as `Color::Success` for an approval | Gray |
 | `modal_width` | How wide the modal is at most | `Width::Medium` for a confirmation or a slide-over, `Width::TwoExtraLarge` for a modal with fields |
@@ -268,11 +273,13 @@ Publish's definition then adds `.extra_footer_action::<SchedulePost>()`. An acti
 
 `modal_width` takes a `halogen::Width`, the same sizes that the panel's [content width](panel.md#layout) takes, from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`. A slide-over keeps its heading and buttons in view.
 
+The button that runs the action is filled with the action's color, and a `Color::Danger` action's is solid red. A confirmation puts the focus on that button, so that Enter runs what the user asked for, but on the heading for a danger action, so that Enter never deletes what the user hasn't read about yet. A modal with fields puts the focus on its heading, so that the user reads what the modal is for before the first field, unless one of its fields sets `autofocus()`; a modal with nothing to fill, such as Approve's, which shows the comment, asks as a confirmation does, so a moderator approves the focused comment with `A` and Enter. The built-in deletes word their own: "Delete “Hello”?", what goes, and a "Delete post" or "Delete 3 posts" button.
+
 ## How an action shows
 
 ### Triggers
 
-An action shows as its trigger: in a table's rows, a link unless it says otherwise, and in a page's header, a button.
+An action shows as its trigger: in a table's row, a link unless it says otherwise, in the [place](#in-a-tables-rows) the row gives it, and in a page's header, a button.
 
 | Option | Does |
 |---|---|
@@ -284,12 +291,17 @@ An action shows as its trigger: in a table's rows, a link unless it says otherwi
 | `icon_position(IconPosition::After)` | Puts the icon after the label rather than before it. |
 | `labeled_from(Breakpoint::Md)` | Shows the label from the breakpoint up, and the icon alone below it, named by the label, as a phone has room for. |
 | `count_badge(Badge::new(12))` | A count on the trigger's corner, in the subtle tint of the badge's `color` and with its `tooltip`: the [navigation's `Badge`](panel.md#navigation). |
-| `tooltip("..")` | The text that shows when the pointer or the focus rests on the trigger. |
+| `tooltip("..")` | The text that shows when the pointer or the focus rests on the trigger, and the reason that a disabled trigger gives. |
 | `visible(\|record\| ..)` | Hides the action on the records for which the closure is false. |
-| `disabled(\|record\| ..)` | Shows it disabled on the records for which the closure is true. |
+| `disabled(\|record\| ..)` | Shows it disabled on the records for which the closure is true. A disabled trigger with a `tooltip` gives it as the reason, on hover, on focus and on a tap, and assistive technology reads it with the trigger. |
 | `requires_confirmation()` | Asks before running an action without input. |
+| `key_bindings([KeyBinding::new(Key::A)])` | Runs the action from the keyboard, as its trigger would: in a page's header, or on the table row that has the focus. |
 
-`ActionSize`, `IconPosition` and `Breakpoint` are in `halogen::schema`. A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. Marking a comment as spam takes one click, and a viewer sees why they can't:
+`ActionSize`, `IconPosition` and `Breakpoint` are in `halogen::schema`; `Key` and `KeyBinding` are in `halogen`. A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request.
+
+A key binding is a key alone, `KeyBinding::new(Key::A)`, or with the platform's primary modifier, `KeyBinding::primary(Key::S)`, ⌘ on Apple devices and Ctrl elsewhere, and `.alt()` and `.shift()` add those keys. A character key without ⌘, Ctrl or Alt is a single-key shortcut, which doesn't run while the focus is in a field, and which each user can turn off. The sheet that `?` opens lists the page's shortcuts, and the command palette offers the header's actions. The panel fails to boot when two actions of one page share a binding, or one takes the command palette's `mod+k` or the sheet's `?`.
+
+Marking a comment as spam takes one click, and a viewer sees why they can't:
 
 ```rust
 # use app::*;
@@ -327,6 +339,17 @@ impl Action<CommentResource> for MarkAsSpam {
 }
 # fn main() {}
 ```
+
+### In a table's rows
+
+Every table lays its rows' actions out the same way, so that the lists of a panel look alike and a trigger stays where the user found it on the row before:
+
+- **The row opens the record.** A click on the row goes where the table's [`record_url`](columns.md#rows-and-selection) says, so the built-in Edit and View go in the row's menu. Where no row opens anything, as in a table `without_record_url` or a relation manager's, they may show inline.
+- **One action shows inline:** the first of the list that is neither a danger action nor a delete, or a `button_group()` group, such as the comments queue's Approve and Mark as spam.
+- **The others go in the menu at the row's end**, behind an icon button named "Open actions", which keeps a single group's label and sections. A delete or a danger action never shows as a link on the row, so that a stray click can't start one.
+- **The slots are stable.** A slot that one row leaves empty, since its action hides on that record, keeps its room when another row of the page fills it, so the triggers line up down the table.
+
+The keyboard moves along the rows, and an action's [key binding](#triggers) runs it on the focused row (see [Rows and selection](columns.md#rows-and-selection)).
 
 ### On each record
 
@@ -388,7 +411,7 @@ A record whose `authorize` denies the user hides the action. Two options show it
 
 | Option | Shows |
 |---|---|
-| `authorization_tooltip()` | The action disabled, with the denial's message as its tooltip. |
+| `authorization_tooltip()` | The action disabled, with the denial's message as its reason, which shows on hover, on focus and on a tap, and which assistive technology reads with the trigger. |
 | `authorization_notification()` | The action as usual, and the denial's message as a danger toast when the user clicks it, without running it. |
 | `authorization_message("..")` | The message of a denial that gives none of its own, such as a policy's `false` or a denial as not found. |
 
@@ -518,8 +541,8 @@ A resource lists its actions by where they show, each list in the order it shows
 
 | Function | Place | Unless declared |
 |---|---|---|
-| `record_actions(actions: Actions<Self>)` | Each row of the list | Edit and Delete in one menu |
-| `toolbar_actions(actions: BulkActions<Self>)` | The table's toolbar | A bulk delete |
+| `record_actions(actions: Actions<Self>)` | Each row of the list | Edit and Delete, in the row's menu |
+| `toolbar_actions(actions: BulkActions<Self>)` | The table's toolbar and its selection bar | A bulk delete |
 | `index_header_actions(actions: Actions<Self>)` | The list's header, beside New | The import and the export that the resource configures, unless the toolbar shows them |
 | `create_header_actions(actions: Actions<Self>)` | The create page's header | Nothing |
 | `edit_header_actions(actions: Actions<Self>)` | The edit page's header | View and Delete |
@@ -529,7 +552,7 @@ Each function returns the list it is given, with `add::<A>()` for a record or bu
 
 An action compiles in a resource's list only when it is that resource's. The panel fails to boot when an action shows where it can't run, and names the place: a record action in the header of the list or the create page, which have no record; a resource action in a row; the export or the import anywhere but the list's header or the toolbar, or placed without the `fn export` or `fn import` that configures it, or configured and placed nowhere. Two actions of one name in one place, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot too.
 
-The edit and View pages show their record actions with what each is on the record, as the row does, and their resource actions beside them. The moderation queue approves a comment once the moderator has read it whole in the modal, which the list's row cuts short, or approves the selected ones at once:
+The edit and View pages show their record actions with what each is on the record, as the row does, and their resource actions beside them. The moderation queue approves a comment once the moderator has read it whole in the modal, which the list's row cuts short, or approves the selected ones at once. Approve shows inline, as a row of buttons that The Forge's queue joins with Mark as spam, and Edit and Delete wait in the row's menu:
 
 ```rust
 # use app::*;
@@ -539,7 +562,7 @@ use halogen::action::{
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding};
 use laravel::auth::Access;
 
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
@@ -589,6 +612,7 @@ impl Action<CommentResource> for Approve {
             .modal_icon(Icon::Check)
             .modal_icon_color(Color::Success)
             .visible(|comment| comment.status != CommentStatus::Approved)
+            .key_bindings([KeyBinding::new(Key::A)])
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
@@ -638,19 +662,26 @@ An `ActionGroup` shows its actions in a dropdown menu, whose trigger is an icon 
 | `max_height(240)` | How tall the menu grows, in pixels, before it scrolls; by default, as tall as the page leaves it room. |
 | `button_group()` | Shows the actions as one row of joined buttons rather than in a menu, with an icon button outlined as a button, and each section as a menu at the row's end. |
 
-`DropdownPlacement` is in `halogen::schema`. A group or a section with no action that the record offers isn't shown. The Forge's post rows keep the editorial calls, Feature and Change author, apart from Open original, Edit and Delete:
+`DropdownPlacement` is in `halogen::schema`. A group or a section with no action that the record offers isn't shown. In a table's row, a group without `button_group()` goes in the row's menu, with its label and sections. The Forge's post rows keep the editorial calls, Feature, Change author and Copy category to selected, apart from Open original, Edit and Delete, and show Publish inline:
 
 ```rust
 # use app::*;
 use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction};
 
-use crate::admin::actions::{ChangeAuthor, Feature, Publish};
+use crate::admin::actions::{ChangeAuthor, CopyCategoryToSelected, Feature, Publish, open_original};
 use crate::admin::resources::PostResource;
 
 fn record_actions(actions: Actions<PostResource>) -> Actions<PostResource> {
     actions.add::<Publish>().group(
         ActionGroup::new()
-            .group(ActionGroup::new().label("Editorial").add::<Feature>().add::<ChangeAuthor>())
+            .group(
+                ActionGroup::new()
+                    .label("Editorial")
+                    .add::<Feature>()
+                    .add::<ChangeAuthor>()
+                    .add::<CopyCategoryToSelected>(),
+            )
+            .add_url(open_original())
             .add::<EditAction>()
             .add::<DeleteAction>(),
     )
@@ -792,7 +823,7 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
 # fn main() {}
 ```
 
-The toolbar shows above the table whenever it has an action. A bulk action in it stays disabled, with a tooltip that asks to select records first, until some are selected, while a resource action, the export and the import run from it at once. The export downloads the records that the list's search, filters, tab and sort select, wherever it shows. `halogen::testing` runs a resource action with `call_resource_action::<PostResource, SyncPartnerFeed>(())`, and `assert_header_action_visible` finds it in the header of any of the resource's pages (see [Testing](testing.md#actions)).
+The toolbar shows above the table whenever it has an action. A bulk action in it stays disabled, with the reason that records must be selected first, until some are, while a resource action, the export and the import run from it at once. The export downloads the records that the list's search, filters, tab and sort select, wherever it shows. `halogen::testing` runs a resource action with `call_resource_action::<PostResource, SyncPartnerFeed>(())`, and `assert_header_action_visible` finds it in the header of any of the resource's pages (see [Testing](testing.md#actions)).
 
 ## URL actions
 
@@ -889,6 +920,12 @@ impl BulkAction<PostResource> for PublishSelected {
 The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record is read again, locked and authorized again, then runs in its own transaction, when the panel wraps its writes in them, and dispatches `BulkActionRan`. The toast sums up the run: a success when it ran on every record, a warning when it skipped or failed on some, and a danger when it ran on none.
 
 `deselect_records_after_completion()` clears the selection after the run; by default it stays, so that another bulk action can run on the same records. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on none. A Precognition request to a bulk action's endpoint validates its input once, whatever the selection.
+
+### The selection bar
+
+Once a row is selected, the bulk actions move from the toolbar into the selection bar, which floats over the table rather than taking a place in the page, so that selecting a row never moves the rows. It stays in view at the top of the table as the page scrolls, and sits at the bottom of the screen on a phone or a touch screen, where the thumb reaches it. It counts the selection, offers to select every record that the list matches when a page is selected whole and the table allows it, and clears the selection. It shows up to three bulk actions as buttons, or with more, the first two and a "More actions" menu of the rest, in the order of `toolbar_actions`, so the actions a resource lists first are the ones a click away. Each modal names the selection it runs on, as "Approve (3 comments)", and the bulk delete's button says "Delete 3 comments".
+
+The Forge's moderators work through the comments queue on a phone this way: they tick the comments of a spam wave, and Approve, Mark as spam and Delete wait at the bottom of the screen as they scroll.
 
 ### Skipped and failed records
 
@@ -1012,6 +1049,94 @@ impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
 # fn main() {}
 ```
 
+### Actions that read the selection
+
+A record action can read the rows that the user selected, for work that runs from one record onto others, such as copying a post's category to the posts selected beside it. `access_selected_records(CopyCategoryInput::posts)` names a field of the input, a `Vec` of the model's route key, which receives the selected rows' keys whenever the action runs from a row. A key of another type fails to compile. The run keeps only the keys of records within the resource's `query` scope, and a list longer than the table's `max_selectable_records` is a `422`. A page's header has no selection, so the field is empty there, and a row's action that reads the selection is disabled, with the reason that records must be selected first, until some are.
+
+Selecting a record authorizes nothing on it, so `handle` checks the policy on each record it writes. A table whose records no bulk action selects offers its checkboxes for such an action with [`selectable()`](columns.md#rows-and-selection). The Forge's editors file a series under another section by selecting its posts and copying the category from one of them:
+
+```rust
+# use app::*;
+use halogen::action::{ActionGroup, Actions};
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
+use laravel::auth::Access;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Post, PostPolicy, User};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required().max_length(255),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+            .columns((TextColumn::new(Post::title).sortable().searchable(),))
+            .selectable()
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(ActionGroup::new().add::<CopyCategoryToSelected>())
+    }
+}
+
+/// Files the selected posts under the category and subcategory of the post whose row runs it.
+#[derive(Action)]
+pub struct CopyCategoryToSelected;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct CopyCategoryInput {
+    /// The selected posts, within the posts list's scope.
+    pub posts: Vec<i64>,
+}
+
+impl Action<PostResource> for CopyCategoryToSelected {
+    type Input = CopyCategoryInput;
+
+    fn definition(definition: ActionDefinition<Post, CopyCategoryInput>) -> ActionDefinition<Post, CopyCategoryInput> {
+        definition
+            .label("Copy category to selected")
+            .icon(Icon::FolderInput)
+            .requires_confirmation()
+            .modal_description("The selected posts take this post's category and subcategory.")
+            .modal_submit_action_label("Copy category")
+            .access_selected_records(CopyCategoryInput::posts)
+            .visible(|post| post.category_id.is_some())
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::update(user, post))
+    }
+
+    async fn handle(post: &mut Post, user: &User, input: CopyCategoryInput) -> laravel::Result<ActionResult> {
+        let selected = Post::query().filter(Post::id.is_in(input.posts)).get().await?;
+        let (mut copied, mut skipped) = (0, 0);
+        for mut other in selected.into_iter().filter(|other| other.id != post.id) {
+            if !PostPolicy::update(user, &other).allowed() {
+                skipped += 1;
+                continue;
+            }
+            other
+                .update()
+                .category_id(post.category_id)
+                .subcategory_id(post.subcategory_id)
+                .await?;
+            copied += 1;
+        }
+        Ok(ActionResult::success(match skipped {
+            0 => format!("Copied the category to {copied} posts."),
+            _ => format!("Copied the category to {copied} posts; you may not edit {skipped}."),
+        }))
+    }
+}
+# fn main() {}
+```
+
+`halogen::testing` passes the selection as the input's field, as `call_action::<PostResource, CopyCategoryToSelected>(&post.id, CopyCategoryInput { posts: vec![2, 3] })` does (see [Testing](testing.md#actions)).
+
 ## Page actions
 
 A page action runs from the header of a [schema page](panel.md#schema-pages), on no record. It implements `PageAction<P>`, whose `authorize` takes only the user and hides the action from a user it denies, and the page lists it in `header_actions`. Its `definition` is an `ActionDefinition<(), I>`. Its modal collects input as a record action's does, such as the repeater of new colleagues that The Forge's "Invite staff" opens in a slide-over, but holds no relationship select, which needs a resource's form. The Forge's Settings page purges the website's cache after a correction, once the editor confirms:
@@ -1121,7 +1246,7 @@ A form shows a form action in one of these places:
 
 An action on a field shows while its field does. `halogen::form::Actions` spans the grid's columns unless `column_span` says otherwise, and the layout that holds it hides it as it hides its fields. The Forge's venue form has "Locate on map" in a row under the address, which asks OpenStreetMap for the address's coordinates through `laravel::http::client` and pins them on the map field below, and the Settings page has "Send a test email" beside the contact address, which sends from the address as the form holds it, before the editor saves it.
 
-`definition` builds an `ActionDefinition<(), ()>`. A form action has no modal of its own, only a confirmation, which `requires_confirmation`, `modal_heading` and `modal_description` shape; a definition with fields, a `fill`, footer actions or key bindings panics as the form is built. Its `visible` and `disabled` closures receive `&()`. `type User` is the panel's user, which the panel checks as it boots. `authorize` receives the record of the edit page, or `None` on a create page and on a schema page.
+`definition` builds an `ActionDefinition<(), ()>`. A form action has no modal of its own, only a confirmation, which `requires_confirmation`, `modal_heading` and `modal_description` shape as a record action's: its heading and button name the action unless they say otherwise. A definition with fields, a `fill`, footer actions or key bindings panics as the form is built. Its `visible` and `disabled` closures receive `&()`. `type User` is the panel's user, which the panel checks as it boots. `authorize` receives the record of the edit page, or `None` on a create page and on a schema page.
 
 The Forge's admins rotate a departing writer's API token beside its field, after they confirm, and copy a new colleague's:
 
@@ -1212,9 +1337,9 @@ A field shows one with `hint_client_action`, and a `TextInput` with `prefix_clie
 |---|---|---|
 | `EditAction` | Rows, the View page's header, relation managers | Opens the record's edit page, or a relation manager's edit modal. |
 | `ViewAction` | Rows, the edit page's header | Opens the record's View page, or with `in_modal()` shows it in a modal over the list. |
-| `DeleteAction` | Rows, the edit page's header, relation managers | Deletes the record, after the policy's `delete` allows it and the user confirms. |
+| `DeleteAction` | Rows, the edit page's header, relation managers | Deletes the record, after the policy's `delete` allows it and the user confirms in a modal that names the record. |
 | `ReplicateAction` | Rows, the edit and View pages' headers | Creates a copy of the record through the resource's form, after the policy's `create` allows it and the user confirms (see [Copying a record](#copying-a-record)). |
-| `DeleteBulkAction` | The toolbar | Deletes each selected record that the policy's `delete` allows. |
+| `DeleteBulkAction` | The toolbar | Deletes each selected record that the policy's `delete` allows, after the user confirms how many go. |
 | The export, `add_export()` | The list's header or the toolbar | Downloads the records that the list's search, filters, tab and sort select, as the resource's `fn export` configures it. |
 | The import, `add_import()` | The list's header or the toolbar | Opens the dialog of the resource's `fn import`, which writes records from a CSV file. |
 | `CreateAction` | A relation manager's header | Creates a related record through the relation, in a modal of the manager's form. |

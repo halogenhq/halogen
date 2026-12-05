@@ -1,7 +1,8 @@
 // Keyboard-first work: the command palette that ⌘K or Ctrl+K opens, with the pages that a moderator may list and the
 // records that the staff member opened last, which their logout forgets; `Approve` on the focused row of the Comments
-// queue by its `A`; and the sheet that `?` opens, which lists it and whose switch turns single-key shortcuts off. It
-// files two pending comments from readers named for the run, and approves one.
+// queue by its `A`, then Enter; the queue's rows, which the arrow keys move along and Space and `x` select; and the
+// sheet that `?` opens, which lists them and whose switch turns single-key shortcuts off. It files pending comments
+// from readers named for the run, and approves one.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -75,6 +76,12 @@ test('a moderator approves the focused comment with A, until they turn single-ke
     const row = rows(page).filter({ hasText: first });
     await row.getByRole('checkbox').focus();
     await page.keyboard.press('a');
+    const approve = page.getByRole('dialog', { name: `Approve ${first}'s comment?` });
+    await expect(
+        approve.getByRole('button', { name: 'Approve', exact: true }),
+        'the modal, which has nothing to fill, opens on its button',
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
     await page.locator('[data-slot="toast"]').filter({ hasText: 'Comment approved.' }).waitFor();
     await expect(rows(page), 'the approved comment leaves the Pending tab').toHaveCount(1);
 
@@ -93,4 +100,31 @@ test('a moderator approves the focused comment with A, until they turn single-ke
     await expect(rows(page), 'a single key runs nothing once turned off').toHaveCount(1);
     await page.keyboard.press('Shift+Slash');
     await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveCount(0);
+});
+
+test('a moderator moves along the queue by keyboard and selects rows with Space and x', async ({ page, run }) => {
+    await logIn(page);
+    const [first, second] = [`Row reader ${run}`, `Next row reader ${run}`];
+    await filePending(page, first);
+    await filePending(page, second);
+
+    await page.goto(`/admin/comments?search=${encodeURIComponent(run)}`);
+    await expect(rows(page)).toHaveCount(2);
+    await rows(page).first().getByRole('checkbox').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows(page).nth(1), '↓ moves the focus to the next row').toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(rows(page).nth(1).getByRole('checkbox'), 'Space selects the focused row').toBeChecked();
+    await page.keyboard.press('ArrowUp');
+    await expect(rows(page).first(), '↑ moves it back').toBeFocused();
+    await page.keyboard.press('x');
+    await expect(rows(page).first().getByRole('checkbox'), 'x selects the focused row').toBeChecked();
+    await expect(page.getByRole('region', { name: 'Selected comments' }).getByRole('status')).toHaveText(
+        '2 selected',
+    );
+
+    await page.keyboard.press('Shift+Slash');
+    const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await expect(sheet.getByText('Rows of the table'), 'the sheet lists the keys of the rows').toBeVisible();
+    await expect(sheet.getByText('Select the row')).toBeVisible();
 });

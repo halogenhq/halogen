@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use laravel::auth::Access;
 use laravel::rate_limit::Limit;
+use laravel::routing::RouteModel;
 use laravel::time::ExactDuration;
 
 use super::builtin::Replica;
@@ -10,12 +11,12 @@ use super::bulk::Titles;
 use super::modal::{Modal, RecordModal};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::url::UrlFn;
-use super::{Action, Footer, FooterAction, RecordAction};
+use super::{Action, Footer, FooterAction, InputField, RecordAction};
 use crate::form::{Form, FormComponent, FormData, IntoComponents, Step, Wizard};
 use crate::i18n::Label;
 use crate::model_column::IntoModelColumns;
 use crate::schema::{self, KeyBinding};
-use crate::{Badge, Color, Icon, ModelResource, Notification};
+use crate::{Badge, Color, Icon, ModelColumn, ModelResource, Notification};
 
 /// A closure that decides something about a record, such as whether it shows the action.
 pub(super) type RecordFn<M> = dyn Fn(&M) -> bool + Send + Sync;
@@ -146,6 +147,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) disabled: Option<Box<RecordFn<M>>>,
     pub(super) authorization: Authorization,
     deselect_records_after_completion: bool,
+    pub(super) selected_records: Option<&'static str>,
     pub(super) in_modal: bool,
     pub(super) rate_limit: Option<RateLimit>,
     /// The page that a built-in action, such as `EditAction`, opens for a record instead of running.
@@ -174,6 +176,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             disabled: None,
             authorization: Authorization::default(),
             deselect_records_after_completion: false,
+            selected_records: None,
             in_modal: false,
             rate_limit: None,
             url: None,
@@ -370,6 +373,32 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
+    /// Gives the record action the table's selected records, as "Copy category to selected" copies
+    /// a post's category from its row to the posts the user selected: the input's `field` receives
+    /// their route keys, typed by the model's route key. A row runs the action with the selected
+    /// rows of the list, and the run keeps only the keys of records within the resource's query
+    /// scope, at most the table's `max_selectable_records`; a page header has no selection, so the
+    /// field is empty there. Selecting a record authorizes nothing: `handle` checks the policy on
+    /// each record it writes. The table offers the selection without a bulk action once it is
+    /// [`selectable`](crate::table::Table::selectable).
+    ///
+    /// ```ignore
+    /// #[derive(Input, Serialize, Deserialize)]
+    /// pub struct CopyCategoryInput {
+    ///     pub posts: Vec<i64>,
+    /// }
+    ///
+    /// definition.access_selected_records(CopyCategoryInput::posts)
+    /// ```
+    pub fn access_selected_records<K>(mut self, field: InputField<I, Vec<K>>) -> Self
+    where
+        M: RouteModel<Key = K>,
+        K: 'static,
+    {
+        self.selected_records = Some(ModelColumn::<I>::name(&field));
+        self
+    }
+
     /// Shows the record's View page in a modal over the current page instead of going to it, for the
     /// built-in `ViewAction`: `actions.add_with::<ViewAction>(|definition| definition.in_modal())`.
     pub fn in_modal(mut self) -> Self {
@@ -490,14 +519,18 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// # Panics
     ///
     /// When the definition fills its modal from a record, words it, draws its trigger or shows
-    /// content per record, or offers footer actions, which only a record action has: a record action
-    /// takes them out first.
+    /// content per record, offers footer actions or reads the selection, which only a record action
+    /// has: a record action takes them out first.
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
         assert!(
-            self.fill.is_none() && !self.record_modal.is_set() && self.footers.is_empty() && !self.per_record.is_set(),
+            self.fill.is_none()
+                && !self.record_modal.is_set()
+                && self.footers.is_empty()
+                && !self.per_record.is_set()
+                && self.selected_records.is_none(),
             "the action `{name}` has no one record for `fill`, `content`, `modal_heading_with`, \
-             `modal_description_with`, `extra_footer_action`, `label_with`, `icon_with`, `color_with` \
-             or `badge_with`: only a record action has one",
+             `modal_description_with`, `extra_footer_action`, `label_with`, `icon_with`, `color_with`, \
+             `badge_with` or `access_selected_records`: only a record action has one",
         );
         let mut action = schema::Action {
             name: name.to_owned(),

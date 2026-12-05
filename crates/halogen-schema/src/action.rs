@@ -63,13 +63,14 @@ pub struct Action {
     /// Whether a notification's action marks the notification as unread.
     #[serde(default, skip_serializing_if = "is_false")]
     pub should_mark_as_unread: bool,
-    /// The modal's heading, which defaults to the action's label.
+    /// The modal's heading, which defaults to the action's label, followed by the record's title for a
+    /// record action, as `Publish “Hello”`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_heading: Option<String>,
-    /// The text under the heading, which a confirmation defaults to asking whether to go on.
+    /// The text under the heading, which has none unless set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_description: Option<String>,
-    /// The label of the button that runs the action: "Confirm" for a confirmation, "Submit" otherwise.
+    /// The label of the button that runs the action, which defaults to the action's label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_submit_action_label: Option<String>,
     /// The icon beside the heading, which a confirmation defaults to a warning sign.
@@ -124,6 +125,10 @@ pub struct Action {
     /// Whether a bulk action clears the selection once it has run.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deselect_records_after_completion: bool,
+    /// The field of a record action's input that receives the route keys of the table's selected
+    /// records when the action runs on a row, as "Copy category to selected" reads them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_records_field: Option<String>,
     /// Whether the action runs on the queue, reporting its progress, rather than during the request.
     /// Always false in v1, which runs every action during the request.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -476,6 +481,7 @@ mod tests {
             in_modal: true,
             is_resource_action: true,
             deselect_records_after_completion: true,
+            selected_records_field: Some("posts".into()),
             queued: true,
             key_bindings: vec![KeyBinding::primary(Key::P)],
             ..publish()
@@ -492,6 +498,7 @@ mod tests {
         assert_eq!(action["slideOver"], json!(true));
         assert_eq!(action["inModal"], json!(true));
         assert_eq!(action["deselectRecordsAfterCompletion"], json!(true));
+        assert_eq!(action["selectedRecordsField"], json!("posts"));
         assert_eq!(action["queued"], json!(true));
         assert_eq!(action["keyBindings"], json!(["mod+p"]));
     }

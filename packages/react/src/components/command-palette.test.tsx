@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { CommandPalette } from '@/components/command-palette';
-import { clearRecentRecords } from '@/hooks/use-recent-records';
+import { forgetUserStorage } from '@/lib/user-storage';
 
 beforeAll(() => {
     // cmdk measures its list and scrolls to the selected item, which jsdom doesn't.
@@ -18,7 +18,7 @@ beforeAll(() => {
 
 afterEach(() => {
     cleanup();
-    clearRecentRecords();
+    forgetUserStorage();
     vi.mocked(usePage).mockReset();
 });
 

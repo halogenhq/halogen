@@ -18,7 +18,9 @@
 
 The list page of a resource is the table that its `table` method builds. A table holds columns, and around them the [filters](filters.md), the tabs, the search, the sort and the pagination. A column is bound to a typed model column, such as `Post::title`, and each formatting option exists only for the column types it suits: `date_time()` compiles on a timestamp or a date, `money("VND")` on a number and `IconColumn::boolean()` on a `bool`, and nowhere else.
 
-Everything the user sets on a list is in its URL, such as `/admin/posts?search=rust&sort=-published_at&filter[stage][]=draft&page=2`, so a filtered list can be bookmarked or sent to a colleague. The browser keeps each list's last query, and opening the list without one, from the sidebar or after a save, brings it back. The server reads from the URL only what the table declares, its searchable and sortable columns, its filters and its tabs, and ignores the rest.
+Everything the user sets on a list is in its URL, such as `/admin/posts?search=rust&sort=-published_at&filter[stage][]=draft&page=2`, so a filtered list can be bookmarked or sent to a colleague. The browser keeps each user's last query of each list, and opening the list without one, from the sidebar or after a save, brings it back. The server reads from the URL only what the table declares, its searchable and sortable columns, its filters and its tabs, and ignores the rest.
+
+What the browser keeps for a user, their lists' last queries, their tables' layouts and the records they opened last, is stored under their ID, so another user of the same browser never sees it, and logging out forgets all of it. `.without_query_persistence()` keeps no query at all for a list whose searches are themselves private, as The Forge's subscriber list, which staff search by readers' email addresses.
 
 After a search, a filter, a tab, a sort or a page change, the table tells screen readers what it holds, in its pagination's summary, such as "Showing 1 to 10 of 12 results". The summary waits until the records have stopped changing for half a second, so a search typed letter by letter is read once.
 
@@ -41,7 +43,7 @@ When none of these fits, a [custom column](plugins.md#custom-fields-columns-and-
 These options apply to every kind of column:
 
 - `label` replaces the header, which is the column's name in sentence case unless set. It takes words, or a key of the application's [catalog](panel.md#languages) for a header in the user's language. `header_tooltip` adds an explanation to the header.
-- `toggleable()` lets users hide the column in the table's Columns menu, and `toggleable_hidden_by_default()` keeps it hidden until they show it (see [The viewer's layout](#the-viewers-layout)).
+- `toggleable()` lets users hide the column in the table's column manager, and `toggleable_hidden_by_default()` keeps it hidden until they show it (see [The viewer's layout](#the-viewers-layout)).
 - `alignment(Alignment::Center)` aligns the cells, `width("8rem")` fixes the column's width, and `visible_from(Breakpoint::Md)` hides the column on screens narrower than the breakpoint.
 - `sort_nulls(Nulls::First)` places the records without a value first when the list is sorted (see [Sorting](#sorting)).
 - `visible_when(PostPolicy::view_fee)` shows the column only to the users whom a `#[policy]` method without a record allows, and `hidden()` shows it to no one.
@@ -65,12 +67,12 @@ The other options shape the cell:
 - `placeholder("Uncategorized")` shows muted text for an empty value, while `default(0)` stands in for it with a value of the column's type, formatted like any other.
 - A list shows its items separated by commas, or one per line with `list()`, and `limit_list(2)` shows the first items and how many more there are.
 
-The Forge's posts list colors each post's stage, names its author and category, and shows its fee to the admins alone:
+The Forge's posts list colors each post's stage, names its author and category, and shows its fee to the admins alone. Its many columns lay out in a modal of two columns in the column manager (see [The viewer's layout](#the-viewers-layout)), and its rows can be selected for "Copy category to selected" (see [Rows and selection](#rows-and-selection)):
 
 ```rust
 # use app::*;
 use halogen::form::{Form, TextInput};
-use halogen::table::{Alignment, Breakpoint, IconColumn, Table, TextColumn};
+use halogen::table::{Alignment, Breakpoint, ColumnManagerLayout, IconColumn, Table, TextColumn};
 use halogen::{HasColor, HasOptions};
 
 use crate::models::{Category, Post, PostPolicy, Stage, User};
@@ -82,31 +84,35 @@ impl PostResource {
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((
-            TextColumn::new(Post::id).label("ID").sortable().toggleable(),
-            TextColumn::new(Post::title)
-                .description(Post::excerpt)
-                .sortable()
-                .searchable(),
-            TextColumn::new(Post::stage)
-                .badge()
-                .labels(Stage::options())
-                .colors(Stage::colors()),
-            TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable(),
-            TextColumn::relationship(Post::category, Category::name)
-                .label("Category")
-                .placeholder("Uncategorized"),
-            IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
-            TextColumn::new(Post::published_at).date_time().sortable(),
-            TextColumn::new(Post::reading_time)
-                .numeric(0)
-                .suffix(" min")
-                .visible_from(Breakpoint::Md)
-                .toggleable_hidden_by_default(),
-            // Staff writers' posts carry no fee, and show ₫0. Only admins see pay.
-            TextColumn::new(Post::fee).money("VND").default(0).visible_when(PostPolicy::view_fee),
-            TextColumn::count(Post::comments).label("Comments").numeric(0),
-        ))
+        table
+            .columns((
+                TextColumn::new(Post::id).label("ID").sortable().toggleable(),
+                TextColumn::new(Post::title)
+                    .description(Post::excerpt)
+                    .sortable()
+                    .searchable(),
+                TextColumn::new(Post::stage)
+                    .badge()
+                    .labels(Stage::options())
+                    .colors(Stage::colors()),
+                TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable(),
+                TextColumn::relationship(Post::category, Category::name)
+                    .label("Category")
+                    .placeholder("Uncategorized"),
+                IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
+                TextColumn::new(Post::published_at).date_time().sortable(),
+                TextColumn::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .visible_from(Breakpoint::Md)
+                    .toggleable_hidden_by_default(),
+                // Staff writers' posts carry no fee, and show ₫0. Only admins see pay.
+                TextColumn::new(Post::fee).money("VND").default(0).visible_when(PostPolicy::view_fee),
+                TextColumn::count(Post::comments).label("Comments").numeric(0),
+            ))
+            .selectable()
+            .column_manager_layout(ColumnManagerLayout::Modal)
+            .column_manager_columns(2)
     }
 }
 # fn main() {}
@@ -278,7 +284,7 @@ Counting the records of a large table is slow, so two modes skip the count:
 - `.simple_paginate()` offers previous and next only, and tells whether a next page exists by fetching one record more than it shows.
 - `.cursor_paginate()` also offers previous and next only, and pages after a cursor rather than an offset, so deep pages stay fast. A cursor holds the values of the sorted columns, which can't be `NULL`: a cursor-paginated table may sort only by columns that never hold `NULL`, including those of `sortable_by` and `default_sort`, and never by a `count`. The panel refuses to boot otherwise, and names the sort and the column.
 
-The Forge's subscriber list is long. Not every reader gives a last name, so the name column sorts by first name, then by email address, which every reader has:
+The Forge's subscriber list is long. Not every reader gives a last name, so the name column sorts by first name, then by email address, which every reader has. Staff search it by readers' addresses, which the browser doesn't keep once they leave the list:
 
 ```rust
 # use app::*;
@@ -309,6 +315,7 @@ impl SubscriberResource {
             .select_current_page_only()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
+            .without_query_persistence()
     }
 }
 # fn main() {}
@@ -318,14 +325,14 @@ impl SubscriberResource {
 
 `.tabs([..])` adds tabs above the list. The URL names the open tab, as `?tab=pending`, and the first tab is open when it names none. `Tab::new("pending")` is labelled "Pending" from its name, unless `label` gives other words or a catalog key, and `icon` puts an icon before the label. `filter(Comment::status, CommentStatus::Pending)` keeps the records whose column equals the value, or is `NULL` when the value is `None`; further `filter` calls narrow the tab, so a record must match them all. `badge_count()` shows how many records the tab holds, which only a table that pages by number counts.
 
-The Forge's moderation queue has a tab for each status of a comment and shows the newest comments first. The same table also sets the empty state, the polling, the selection and the rows that the next two sections describe:
+The Forge's moderation queue has a tab for each status of a comment and shows the newest comments first. The same table also sets the empty state, the polling, the selection, the rows and their density that the next sections describe:
 
 ```rust
 # use app::*;
 use std::time::Duration;
 
 use halogen::form::{Form, TextInput};
-use halogen::table::{SortDirection, Tab, Table, TextColumn};
+use halogen::table::{SortDirection, Tab, Table, TableDensity, TextColumn};
 use halogen::Icon;
 
 use crate::models::{Comment, CommentPolicy, CommentStatus};
@@ -365,6 +372,7 @@ impl CommentResource {
             .split_search_terms(false)
             .max_selectable_records(500)
             .without_record_url()
+            .density(TableDensity::Comfortable)
     }
 }
 # fn main() {}
@@ -380,11 +388,17 @@ A list with no records at all shows an empty state headed by the resource's plur
 
 A row links to its record's edit page, or to its View page for a user who may only view the record. The page behind the link is prefetched when the mouse button goes down on the row, so it is often on its way before the click completes, and a pointer that sweeps across the rows fetches nothing. The row the user chose is marked at once while its page loads. `.record_url(|post: &Post| ..)` links each row to a URL of your own, which may be relative or use `http`, `https`, `mailto` or `tel`; a row whose URL is `None`, or has another scheme, isn't a link. `.without_record_url()` leaves every row unlinked, as in the moderation queue, which works through its row actions. The list's New button paints the create page's empty form at once, from the schema the list already holds, and the server's answer fills in the rest without disturbing what the user has typed. The create page offers "Create & create another", which saves and opens a blank form, unless the table sets `.without_create_another()`.
 
-The checkboxes of the rows select records for the [bulk actions](actions.md#bulk-actions), on the current page or across every record the list matches. A bulk action runs on at most 1,000 records, or the number that `.max_selectable_records(500)` sets, and on none when the selection holds more; the list offers to select every matching record only when they fit that limit. `.select_current_page_only()` removes that offer, so a selection holds only rows that the user ticked page by page, which suits a cursor-paginated table, since it has no total to select.
+The rows take one stop in the page's tab order, on the row that last had the focus, and the keyboard works along them: ↑ and ↓ move to the previous and next row, Home and End to the first and last, Enter opens the row's record, and Space or `x` selects the row. The keys work only while a row has the focus, and leave a field in the row alone, so they stay on when the user turns single-key shortcuts off. The shortcut sheet that `?` opens lists them under "Rows of the table", with the row actions' own [shortcuts](actions.md#triggers), which run on the focused row. A moderator works through the queue this way, approving the focused comment with `A`.
+
+Each row shows its [actions](actions.md#record-actions) in the same two places: at most one action inline, and the others in a menu at the row's end, so the lists of a panel look alike and the actions line up down the table.
+
+The checkboxes of the rows select records for the [bulk actions](actions.md#bulk-actions), on the current page or across every record the list matches. Once a row is selected, the selection bar floats over the table, without moving its rows: it stays in view at the top of the table as the page scrolls, and sits at the bottom of the screen on a phone or a touch screen. It counts the selection, offers to select every record the list matches, and shows two or three bulk actions as buttons, with the rest in a "More actions" menu. A bulk action runs on at most 1,000 records, or the number that `.max_selectable_records(500)` sets, and on none when the selection holds more; the bar offers every matching record only when they fit that limit. `.select_current_page_only()` removes that offer, so a selection holds only rows that the user ticked page by page, which suits a cursor-paginated table, since it has no total to select.
+
+`.selectable()` shows the checkboxes for a table whose records no bulk action needs, for the record actions that read the selection with [`access_selected_records`](actions.md#actions-that-read-the-selection), as an editor copies a post's category to the posts they selected.
 
 ## The viewer's layout
 
-The table's Columns menu lets each user arrange the list for their own work, with no code in the resource:
+The table's column manager lets each user arrange the list for their own work, with no code in the resource:
 
 - show or hide each `toggleable()` column;
 - pin columns to the start of the table, where they stay in view as the rest scroll sideways, with the selection checkboxes before them;
@@ -392,6 +406,8 @@ The table's Columns menu lets each user arrange the list for their own work, wit
 - give a column a width in pixels, from 48 to 960, or clear the width to let the column fit its content; a pinned column keeps the width it had when it was pinned;
 - choose compact or comfortable rows.
 
-The browser keeps this layout per panel and resource, so it survives a reload and every later visit, and Reset layout returns to the columns as the resource declares them. The layout belongs to the browser and never reaches the server. A column that the resource no longer has, after a deploy that removes or renames it, drops out of the stored layout while the rest of it stays; a browser that keeps no storage, as in some private windows, shows the declared layout each time. Every control in the menu is a checkbox, a button or a number field, so the layout can be changed with a keyboard or a screen reader as well as a pointer.
+The manager's Columns button shows once a column is `toggleable()`; a table whose columns can't be hidden, as The Forge's categories, shows none. The changes wait until Apply, so the table doesn't shift at each click, and Reset returns the draft to the columns as the resource declares them. The manager opens as a dropdown, or with `.column_manager_layout(ColumnManagerLayout::Modal)` as a modal, which suits a table with many columns, and `.column_manager_columns(2)` lists the columns in two columns, up to four. `.density(TableDensity::Comfortable)` gives the rows the room of the comfortable density until the user chooses, as the moderation queue does for the two lines of each comment and a tap on a phone; the rows are compact otherwise.
+
+The browser keeps each user's layout per panel and resource, so it survives a reload and every later visit, and logging out forgets it. The layout belongs to the browser and never reaches the server. A column that the resource no longer has, after a deploy that removes or renames it, drops out of the stored layout while the rest of it stays; a browser that keeps no storage, as in some private windows, shows the declared layout each time. Every control in the manager is a checkbox, a button or a number field, so the layout can be changed with a keyboard or a screen reader as well as a pointer.
 
 On The Forge's posts list, an editor pins the title, hides the slug and widens the stage, and the newsroom's admins each keep the columns they read most first.

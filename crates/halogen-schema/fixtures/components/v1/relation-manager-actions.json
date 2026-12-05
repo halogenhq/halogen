@@ -111,7 +111,7 @@
                 {
                     "role": "button",
                     "name": {
-                        "message": "actions.detach"
+                        "message": "table.actions.open"
                     }
                 }
             ]
@@ -209,13 +209,7 @@
                 {
                     "role": "button",
                     "name": {
-                        "message": "actions.delete"
-                    }
-                },
-                {
-                    "role": "button",
-                    "name": {
-                        "message": "actions.dissociate"
+                        "message": "table.actions.open"
                     }
                 }
             ]

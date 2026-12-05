@@ -1,3 +1,4 @@
+import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
@@ -20,9 +21,14 @@ export type Selection = { keys: string[] } | { all: true };
 export type RunOptions = {
     /** The records of a bulk action, which the run posts beside the modal's input. */
     selection?: Selection;
-    /** The modal's heading and description where the page words them, such as for a built-in delete. */
+    /** The modal's heading, description and submit label where the page words them, such as for a built-in delete. */
     heading?: string;
     description?: string;
+    submit?: string;
+    /** The title of the record the action runs on, which a modal without a heading of its own names. */
+    record?: string;
+    /** What the run posts beside the modal's input, such as the selected records an action reads. */
+    input?: Record<string, FormDataConvertible>;
     /** Runs once the action has run without failing. */
     onSuccess?: () => void;
     /** The page props that the page the run comes back to reloads, such as a relation manager's table alone. */
@@ -112,7 +118,7 @@ export function useActionRunner(slug: string, resourceUrl: string, deepLinks?: A
             setOpen(true);
             return;
         }
-        router.post(url, body(options.selection, {}), {
+        router.post(url, body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
@@ -173,8 +179,9 @@ function nearest({ scope, index }: Opened): HTMLElement | false {
     return (row && firstControl(row)) ?? table.caption ?? false;
 }
 
-/** A row's link to its record, or else its first control. */
+/** The row itself when the keyboard moves along the rows, or else its link to its record, or else its first control. */
 function firstControl(row: HTMLElement) {
+    if (row.hasAttribute('tabindex')) return row;
     return (
         row.querySelector<HTMLElement>('a[href]:not([tabindex="-1"])') ??
         row.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]')
