@@ -90,10 +90,10 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                         <SidebarMenuItem>
                             <DropdownMenuTrigger
                                 ref={trigger}
-                                render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}
+                                render={<SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent" />}
                             >
                                 <UserAvatar user={auth.user} />
-                                <div className="grid flex-1 text-left text-sm leading-tight">
+                                <div className="grid flex-1 text-start text-sm leading-tight">
                                     <span className="truncate font-medium">{auth.user.name}</span>
                                     {auth.user.email && (
                                         <span className="truncate text-xs text-muted-foreground">
@@ -101,7 +101,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                                         </span>
                                     )}
                                 </div>
-                                <ChevronsUpDownIcon className="ml-auto size-4" />
+                                <ChevronsUpDownIcon className="ms-auto size-4" />
                             </DropdownMenuTrigger>
                         </SidebarMenuItem>
                     </SidebarMenu>
@@ -115,7 +115,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                 )}
                 <DropdownMenuContent
                     className="min-w-56"
-                    side={placement === 'topbar' || isMobile ? 'bottom' : 'right'}
+                    side={placement === 'topbar' || isMobile ? 'bottom' : 'inline-end'}
                     align="end"
                 >
                     {groups.map((group, index) => (

@@ -27,18 +27,11 @@ export const EMPTY_OPTION = '__empty';
  */
 export function FilterSelect({ filter, value, onChange, options }: FilterProps & { options: FilterOption[] }) {
     const t = useTranslator();
-    const labelOf = (key: string) => options.find((option) => option.value === key)?.label ?? key;
+    const all = placeholder(filter, t);
     const trigger = (
         <SelectTrigger aria-label={filter.label} className="w-48">
             <SelectValue>
-                {(selected: string | string[]) =>
-                    t('table.filters.indicator', {
-                        label: filter.label,
-                        value:
-                            (Array.isArray(selected) ? selected.map(labelOf).join(', ') : labelOf(selected)) ||
-                            placeholder(filter, t),
-                    })
-                }
+                {(state) => t('table.filters.indicator', { label: filter.label, value: state.label || all })}
             </SelectValue>
         </SelectTrigger>
     );
@@ -48,8 +41,9 @@ export function FilterSelect({ filter, value, onChange, options }: FilterProps &
             <Select
                 multiple
                 items={options}
+                placeholder={all}
                 value={toList(value)}
-                onValueChange={(next: string[]) => onChange(next.length ? next : undefined)}
+                onValueChange={(next) => onChange(next.length ? next : undefined)}
             >
                 {trigger}
                 <SelectContent>
@@ -62,12 +56,13 @@ export function FilterSelect({ filter, value, onChange, options }: FilterProps &
             </Select>
         );
 
-    const items = [{ value: '', label: placeholder(filter, t) }, ...options];
+    const items = [{ value: '', label: all }, ...options];
     return (
         <Select
             items={items}
+            placeholder={all}
             value={typeof value === 'string' ? value : ''}
-            onValueChange={(next) => onChange((next as string | null) || undefined)}
+            onValueChange={(next) => onChange(next || undefined)}
         >
             {trigger}
             <SelectContent>

@@ -49,7 +49,7 @@ export function RelationManagerForm({ resource, managerUrl, record, optionLabels
             onOpenChangeComplete={(next) => !next && onClosed()}
         >
             <DialogContent className="sm:max-w-2xl!">
-                <DialogHeader className="pr-8">
+                <DialogHeader className="pe-8">
                     <DialogTitle>{title}</DialogTitle>
                 </DialogHeader>
                 <form

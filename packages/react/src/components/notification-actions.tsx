@@ -57,7 +57,7 @@ function NotificationAction({
     );
     if (!action.url) return <Button {...props}>{content}</Button>;
     return (
-        <Button {...props} nativeButton={false} render={link(action.url, action, panelPath)}>
+        <Button {...props} render={link(action.url, action, panelPath)}>
             {content}
         </Button>
     );

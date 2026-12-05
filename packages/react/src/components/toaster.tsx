@@ -1,6 +1,6 @@
 import { cn } from 'cn';
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { textColor } from '@/components/columns/color';
 import {
     Toast,
@@ -8,15 +8,18 @@ import {
     ToastClose,
     ToastContent,
     ToastDescription,
-    ToastPortal,
-    ToastProvider,
+    ToastRegion,
     ToastTitle,
-    ToastViewport,
-    toast,
-    useToastManager,
+    createToaster,
 } from '@/components/ui/toast';
-import { toasterMounted, toastTranslator, type ToastData } from '@/lib/toast';
+import { toastTranslator, type ToastData } from '@/lib/toast';
 import type { Status } from '@/types';
+
+/**
+ * The panel's queue of toasts, which `toast()` (`lib/toast`) adds to. It keeps a toast until a region shows it, so a
+ * toast added while the `Toaster` still loads shows once it mounts.
+ */
+export const toaster = createToaster<ReactNode>();
 
 /** Each status's icon in its solid color (`css/app.css`), which stands beside the toast's title. */
 const statuses: Record<Status, { icon: typeof InfoIcon; color: string }> = {
@@ -27,31 +30,23 @@ const statuses: Record<Status, { icon: typeof InfoIcon; color: string }> = {
 };
 
 /**
- * The panel's toasts (`lib/toast`), bottom right on a popover surface: the status's icon or the notification's own in
- * its color, the title, the body, the actions, the renderer's own button, such as Retry, and the close button.
+ * The panel's toasts, bottom end on a popover surface: the status's icon or the notification's own in its color, the
+ * title, the body, the actions, the renderer's own button, such as Retry, and the close button. The region is named
+ * and its pending work announced in the panel's language.
  */
 export function Toaster() {
-    // Runs after the provider's own effect, which subscribes to the manager, so a waiting toast reaches it.
-    useEffect(toasterMounted, []);
-    return (
-        <ToastProvider toastManager={toast}>
-            <ToastPortal>
-                <Toasts />
-            </ToastPortal>
-        </ToastProvider>
-    );
-}
-
-function Toasts() {
-    const { toasts } = useToastManager<ToastData>();
     const t = toastTranslator();
     return (
-        <ToastViewport aria-label={t('notifications.heading')}>
-            {toasts.map((item) => {
-                const { status, icon, iconColor, actions } = item.data ?? { status: 'info' };
+        <ToastRegion
+            toaster={toaster}
+            aria-label={t('notifications.heading')}
+            pendingAnnouncement={t('controls.pending')}
+        >
+            {(item) => {
+                const { status, icon, iconColor, actions } = item.data as ToastData;
                 const StatusIcon = statuses[status].icon;
                 return (
-                    <Toast key={item.id} toast={item}>
+                    <Toast>
                         <ToastContent className="items-start">
                             <span
                                 data-slot="toast-icon"
@@ -72,7 +67,7 @@ function Toasts() {
                         </ToastContent>
                     </Toast>
                 );
-            })}
-        </ToastViewport>
+            }}
+        </ToastRegion>
     );
 }

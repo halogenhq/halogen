@@ -9,7 +9,8 @@ import { XIcon } from 'lucide-react';
 // A sheet is a modal dialog at an edge of the window, which makes the page behind it inert, as `ui/dialog` describes.
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Dialog>) {
-    return <SheetPrimitive.Dialog {...props} />;
+    const t = useTranslator();
+    return <SheetPrimitive.Dialog pendingAnnouncement={t('controls.pending')} {...props} />;
 }
 
 function SheetTrigger({ ...props }: React.ComponentProps<typeof SheetPrimitive.DialogTrigger>) {

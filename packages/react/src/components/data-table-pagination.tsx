@@ -71,7 +71,7 @@ export function DataTablePagination({ records, options, onChange }: Props) {
                             items={items}
                             value={String(records.per_page)}
                             onValueChange={(value) =>
-                                onChange({ per_page: Number(value), page: undefined, cursor: undefined })
+                                value && onChange({ per_page: Number(value), page: undefined, cursor: undefined })
                             }
                         >
                             <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">

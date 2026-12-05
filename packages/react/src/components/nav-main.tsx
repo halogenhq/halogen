@@ -202,7 +202,7 @@ function NavGroup({
                 <AliasedIcon
                     alias="sidebarGroupCollapseButton"
                     fallback={ChevronRightIcon}
-                    className="ml-auto transition-transform group-data-panel-open/label:rotate-90 rtl:rotate-180"
+                    className="ms-auto transition-transform group-data-open/label:rotate-90 rtl:rotate-180"
                 />
             </SidebarGroupLabel>
             <CollapsibleContent>{children}</CollapsibleContent>
@@ -230,7 +230,7 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
                             <span>{group.label}</span>
                         </SidebarMenuButton>
                         {links.some((item) => item.badge) && <BadgeDot />}
-                        <DropdownMenuContent side="right" align="start" className="min-w-48">
+                        <DropdownMenuContent side="inline-end" align="start" className="min-w-48">
                             <DropdownMenuGroup>
                                 <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
                                 {links.map((item) => (
@@ -279,7 +279,7 @@ function NavLinks({ path, links }: { path: string; links: NavLink[] }) {
                         <SidebarMenuButton
                             isActive={item.active}
                             tooltip={item.label}
-                            className={badge && 'pr-8'}
+                            className={badge && 'pe-8'}
                             render={linkElement(path, item, badge)}
                         >
                             {item.icon}
@@ -310,7 +310,7 @@ function Badge({ badge }: { badge: NavigationBadge }) {
                 {label}
                 <span className="sr-only">{badge.tooltip}</span>
             </TooltipTrigger>
-            <TooltipContent side="right">{badge.tooltip}</TooltipContent>
+            <TooltipContent side="inline-end">{badge.tooltip}</TooltipContent>
         </Tooltip>
     );
 }
@@ -320,7 +320,7 @@ function BadgeDot() {
     return (
         <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1 right-1 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block"
+            className="pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block"
         />
     );
 }

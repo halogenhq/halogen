@@ -21,7 +21,7 @@ export function DateFilter({ filter, value, onChange }: FilterProps) {
                 type="date"
                 value={from}
                 max={until || undefined}
-                onChange={(event) => change([event.target.value, until])}
+                onValueChange={(next) => change([next, until])}
                 aria-label={t('table.filters.date.from')}
                 className="w-40"
             />
@@ -32,7 +32,7 @@ export function DateFilter({ filter, value, onChange }: FilterProps) {
                 type="date"
                 value={until}
                 min={from || undefined}
-                onChange={(event) => change([from, event.target.value])}
+                onValueChange={(next) => change([from, next])}
                 aria-label={t('table.filters.date.until')}
                 className="w-40"
             />

@@ -62,7 +62,7 @@ export function ImageValue({
                 />
             ))}
             {more > 0 && (
-                <span className={cn('text-xs text-muted-foreground', format.stacked && 'pl-3')}>
+                <span className={cn('text-xs text-muted-foreground', format.stacked && 'ps-3')}>
                     {t('table.list.more', { count: more })}
                 </span>
             )}

@@ -1,5 +1,7 @@
 import { http } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useAsyncOptions } from '@ui-sdk/react/async-options';
+import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
+import { useState } from 'react';
 import {
     EMPTY_OPTION,
     placeholder,
@@ -21,19 +23,13 @@ import {
 } from '@/components/ui/combobox';
 import { useTranslator } from '@/lib/i18n';
 
-const optionProps = {
-    itemToStringLabel: (option: FilterOption) => option.label,
-    itemToStringValue: (option: FilterOption) => option.value,
-    isItemEqualToValue: (option: FilterOption, value: FilterOption) => option.value === value.value,
-};
-
 /** How long the search waits for the user to stop typing before it asks the server. */
 const DEBOUNCE_MS = 200;
 
 /**
- * A `searchable` select filter: a button that opens a search over its choices. A relationship filter searches the
- * related records on the server as the user types. One whose options the page doesn't carry loads the first ones
- * when it opens, and one that preloads them shows those until the user searches.
+ * A `searchable` select filter: a button that opens a search over its choices, with the search field in the popup. A
+ * relationship filter searches the related records on the server as the user types. One whose options the page
+ * doesn't carry loads the first ones when it opens, and one that preloads them shows those until the user searches.
  */
 export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: FilterProps) {
     const t = useTranslator();
@@ -41,25 +37,42 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
     const remote = searchesServer(filter);
     const preloaded = filter.options !== undefined;
     const url = `${optionsUrl}/filters/${encodeURIComponent(filter.name)}/options`;
-    const found = useFoundOptions(remote ? url : null);
+    const found = useAsyncOptions<FilterOption>(
+        async (search, { signal }) => {
+            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
+            const response = await http.getClient().request({
+                method: 'get',
+                url,
+                params: search === '' ? {} : { search },
+                headers: { Accept: 'application/json' },
+                signal,
+            });
+            return JSON.parse(response.data) as FilterOption[];
+        },
+        // A preloaded filter's first options are the page's, which the server needn't find again.
+        { debounce: DEBOUNCE_MS, minLength: preloaded ? 1 : 0 },
+    );
+    const [query, setQuery] = useState('');
+    const [button, setButton] = useState<HTMLButtonElement | null>(null);
     const local = selectOptions(filter, t);
-    const searching = remote && (!preloaded || Boolean(found.term));
-    const options = searching ? [...local.filter((option) => option.value === EMPTY_OPTION), ...found.options] : local;
-    // A preloaded filter shows its preloaded options for no search, which the server needn't find again.
-    const search = (text: string) => found.search(preloaded && text === '' ? null : text);
-    const chosen = toList(value).map((key) => ({ value: key, label: labels[key] ?? key }));
     const all: FilterOption = { value: '', label: placeholder(filter, t) };
-    const shown = chosen.map((option) => option.label).join(', ') || all.label;
+    const withAll = (options: FilterOption[]) => (multiple ? options : [all, ...options]);
+    const items = withAll(
+        remote ? [...local.filter((option) => option.value === EMPTY_OPTION), ...found.items] : local,
+    );
+    const chosen = toList(value);
+    const shown = chosen.map((key) => labels[key] ?? key).join(', ') || all.label;
     const empty =
         found.status === 'loading'
             ? t('forms.fields.select.searching')
-            : found.status === 'failed'
+            : found.status === 'error'
               ? t('forms.fields.select.failed')
               : t('forms.fields.select.empty');
 
     const content = (
         <>
             <ComboboxTrigger
+                ref={setButton}
                 render={
                     <Button
                         variant="outline"
@@ -70,8 +83,9 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
             >
                 <span className="truncate">{t('table.filters.indicator', { label: filter.label, value: shown })}</span>
             </ComboboxTrigger>
-            <ComboboxContent>
+            <ComboboxContent anchor={button}>
                 <ComboboxInput
+                    autoFocus
                     showTrigger={false}
                     placeholder={t('forms.fields.select.search')}
                     aria-label={filter.label}
@@ -79,7 +93,7 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
                 <ComboboxEmpty>{empty}</ComboboxEmpty>
                 <ComboboxList>
                     {(option: FilterOption) => (
-                        <ComboboxItem key={option.value} value={option}>
+                        <ComboboxItem key={option.value} value={option.value} label={option.label}>
                             {option.label}
                         </ComboboxItem>
                     )}
@@ -87,86 +101,50 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
             </ComboboxContent>
         </>
     );
+    // The search field is the popup's, so it starts empty at each opening, and the focus goes back to the button.
     const searchProps = {
-        ...optionProps,
-        filter: remote ? null : undefined,
-        onOpenChange: (open: boolean) => {
-            if (open) search('');
+        items,
+        emptyItems: remote && preloaded ? withAll(local) : undefined,
+        filter: remote ? (false as const) : undefined,
+        status: remote ? found.status : undefined,
+        itemToLabel: (key: string) => labels[key] ?? key,
+        query,
+        onQueryChange: (text: string, details: { reason: ComboboxQueryChangeReason }) => {
+            setQuery(text);
+            if (remote && details.reason === 'input-change') found.setQuery(text);
         },
-        onInputValueChange: (text: string, details: { reason: string }) => {
-            if (details.reason === 'input-change' || details.reason === 'input-clear') search(text);
+        onOpenChange: (open: boolean) => {
+            if (!open) return;
+            setQuery('');
+            if (remote) found.setQuery('');
+        },
+        onOpenChangeComplete: (open: boolean) => {
+            if (!open) button?.focus();
         },
     };
 
     if (multiple)
         return (
-            <Combobox
+            <Combobox<string, true>
                 {...searchProps}
                 multiple
-                items={options}
                 value={chosen}
-                onValueChange={(next: FilterOption[]) =>
-                    onChange(next.length ? next.map((option) => option.value) : undefined)
-                }
+                onValueChange={(next) => onChange(next.length ? next : undefined)}
             >
                 {content}
             </Combobox>
         );
 
     return (
-        <Combobox
+        <Combobox<string>
             {...searchProps}
-            items={[all, ...options]}
-            value={chosen[0] ?? all}
-            onValueChange={(next: FilterOption | null) => {
-                const key = next?.value || undefined;
+            value={chosen[0] ?? ''}
+            onValueChange={(next) => {
+                const key = next || undefined;
                 if (key !== value) onChange(key);
             }}
         >
             {content}
         </Combobox>
     );
-}
-
-type Found = {
-    options: FilterOption[];
-    status: 'idle' | 'loading' | 'failed';
-    /** The latest search, or `null` before any or once it is cleared. */
-    term: string | null;
-    search: (text: string | null) => void;
-};
-
-/** The related records that the filter-options endpoint at `url` finds for the latest search. */
-function useFoundOptions(url: string | null): Found {
-    const [search, setSearch] = useState<string | null>(null);
-    const [options, setOptions] = useState<FilterOption[]>([]);
-    const [status, setStatus] = useState<Found['status']>('idle');
-
-    useEffect(() => {
-        if (url === null || search === null) return;
-        const controller = new AbortController();
-        const timer = setTimeout(async () => {
-            setStatus('loading');
-            try {
-                // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-                const response = await http.getClient().request({
-                    method: 'get',
-                    url,
-                    params: search === '' ? {} : { search },
-                    headers: { Accept: 'application/json' },
-                    signal: controller.signal,
-                });
-                setOptions(JSON.parse(response.data) as FilterOption[]);
-                setStatus('idle');
-            } catch {
-                if (!controller.signal.aborted) setStatus('failed');
-            }
-        }, DEBOUNCE_MS);
-        return () => {
-            clearTimeout(timer);
-            controller.abort();
-        };
-    }, [url, search]);
-
-    return { options, status, term: search, search: setSearch };
 }

@@ -52,7 +52,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
 
     return (
         <>
-            <SheetHeader className="gap-2 border-b pr-12">
+            <SheetHeader className="gap-2 border-b pe-12">
                 <SheetTitle>{t('notifications.heading')}</SheetTitle>
                 {notifications && notifications.length > 0 && (
                     <div className="flex gap-4">
@@ -162,12 +162,12 @@ function NotificationIcon({ notification: { icon, iconColor, status } }: { notif
 function Loading({ rows }: { rows: number }) {
     const t = useTranslator();
     return (
-        <div aria-busy="true" className="space-y-4 px-4 py-3">
+        <div aria-busy="true" className="flex flex-col gap-4 px-4 py-3">
             <span className="sr-only">{t('notifications.loading')}</span>
             {Array.from({ length: rows }, (_, row) => (
                 <div key={row} className="flex gap-3">
                     <Skeleton className="size-5 rounded-full" />
-                    <div className="flex-1 space-y-2">
+                    <div className="flex flex-1 flex-col gap-2">
                         <Skeleton className="h-4 w-2/3" />
                         <Skeleton className="h-3 w-1/3" />
                     </div>

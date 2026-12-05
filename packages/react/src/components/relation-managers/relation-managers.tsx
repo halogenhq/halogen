@@ -39,7 +39,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false }: P
 
     return (
         <section aria-label={t('relation_managers.label')} className="min-w-0">
-            <Tabs value={open} onValueChange={(value: string) => setOpen(value)}>
+            <Tabs value={open} onValueChange={(value) => value !== null && setOpen(value)}>
                 <TabsList className="max-w-full justify-start overflow-x-auto">
                     {tabs.map((tab) => (
                         <TabsTrigger key={tab.name} value={tab.name}>
