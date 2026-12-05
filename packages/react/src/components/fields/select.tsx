@@ -288,13 +288,17 @@ type SingleProps = { choice: Choice; value: string | null; onChange: (key: strin
 
 type ListProps = { choice: Choice; value: string[]; onChange: (keys: string[]) => void };
 
-/** A select, which a nullable column clears with the button beside its value. */
+/**
+ * A select, which a nullable column clears with the button beside its value. Like the plain multiple select, it keeps
+ * the focus on its trigger while its list is open, as WAI-ARIA's select-only combobox does, with `virtualFocus`.
+ */
 function PlainSingle({ choice, value, onChange }: SingleProps) {
     const t = useTranslator();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
 
     return (
         <SelectRoot
+            virtualFocus
             name={choice.name}
             items={listData(choice, isDisabled)}
             placeholder={choice.placeholder}
@@ -338,6 +342,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
     return (
         <SelectRoot
             multiple
+            virtualFocus
             name={choice.name}
             items={listData(choice, isDisabled)}
             placeholder={choice.placeholder}
