@@ -1,12 +1,16 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
+import { useAsyncOptions } from '@ui-sdk/react/async-options';
+import { SelectClear, type ListData } from '@ui-sdk/react/select';
+import { XIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { FieldHeading } from '@/components/fields/field-label';
+import { Button } from '@/components/ui/button';
 import {
     Combobox,
     ComboboxChip,
     ComboboxChips,
     ComboboxChipsInput,
-    ComboboxCollection,
     ComboboxContent,
     ComboboxEmpty,
     ComboboxGroup,
@@ -17,7 +21,6 @@ import {
     ComboboxValue,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
-import { FieldHeading } from '@/components/fields/field-label';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import {
     Select as SelectRoot,
@@ -46,7 +49,7 @@ type Props = FieldProps<Select> & {
     recordKey?: string;
 };
 
-/** Options shown under a heading, or without one when `label` is empty, as the combobox groups its items. */
+/** Options shown under a heading, or without one when `label` is empty. */
 type Group = { label: string; items: SelectOption[] };
 
 /** What every kind of select renders with. */
@@ -57,8 +60,10 @@ type Choice = {
     options: SelectOption[];
     /** The options by heading, when some have one. */
     groups: Group[] | null;
-    /** Whether an option is shown but can't be chosen, given the current choices. */
-    isDisabled: (value: string, chosen: string[]) => boolean;
+    /** The options that are shown but can't be chosen. */
+    disabledOptions: string[];
+    /** How many options a multiple select holds at most. */
+    maxItems: number | null;
     required: boolean;
     clearable: boolean;
     disabled: boolean;
@@ -94,8 +99,6 @@ export function SelectField(props: Props) {
           ]
         : (dependent?.options ?? component.options ?? []);
     const optionGroups = component.optionGroups ?? [];
-    const disabledOptions = component.disabledOptions ?? [];
-    const maxItems = component.maxItems ?? null;
     const choice: Choice = {
         name,
         id,
@@ -107,9 +110,8 @@ export function SelectField(props: Props) {
                       ...(ungrouped.length > 0 ? [{ label: '', items: ungrouped }] : []),
                       ...optionGroups.map((group) => ({ label: group.label, items: group.options })),
                   ],
-        // A multiple select offers no more options once it holds `maxItems`.
-        isDisabled: (key, chosen) =>
-            disabledOptions.includes(key) || (maxItems !== null && chosen.length >= maxItems && !chosen.includes(key)),
+        disabledOptions: component.disabledOptions ?? [],
+        maxItems: component.maxItems ?? null,
         required,
         clearable: !!component.nullable && !required,
         disabled: disabled || !!dependent?.loading,
@@ -263,135 +265,134 @@ function toList(value: unknown) {
     return Array.isArray(value) ? value.map(String) : [];
 }
 
-function find(options: SelectOption[], value: string | null) {
-    return options.find((option) => option.value === value) ?? null;
+/** The label of the option `key` among `options`, or the key itself when none has it. */
+function labelOf(options: SelectOption[], key: string) {
+    return options.find((option) => option.value === key)?.label ?? key;
 }
 
-const optionProps = {
-    itemToStringLabel: (option: SelectOption) => option.label,
-    itemToStringValue: (option: SelectOption) => option.value,
-    isItemEqualToValue: (option: SelectOption, value: SelectOption) => option.value === value.value,
-};
+/**
+ * The choice's options as UI SDK's list data, under their headings when they have some, each that can't be chosen
+ * disabled, so that the list knows every label before it first opens.
+ */
+function listData(choice: Choice, isDisabled: (key: string) => boolean): ListData {
+    const item = ({ value, label }: SelectOption) => ({ value, label, disabled: isDisabled(value) });
+    if (choice.groups === null) return choice.options.map(item);
+    return choice.groups.flatMap((group): ListData =>
+        group.label === ''
+            ? group.items.map(item)
+            : [{ type: 'group' as const, label: group.label, items: group.items.map(item) }],
+    );
+}
 
 type SingleProps = { choice: Choice; value: string | null; onChange: (key: string | null) => void };
 
 type ListProps = { choice: Choice; value: string[]; onChange: (keys: string[]) => void };
 
+/** A select, which a nullable column clears with the button beside its value. */
 function PlainSingle({ choice, value, onChange }: SingleProps) {
-    const items: { value: string | null; label: string }[] = choice.options;
-    // Without a value-less item, a chosen option couldn't be cleared from the select itself.
-    const none = { value: null, label: choice.placeholder ?? '—' };
-    const all = choice.clearable ? [none, ...items] : items;
+    const t = useTranslator();
+    const isDisabled = (key: string) => choice.disabledOptions.includes(key);
 
     return (
         <SelectRoot
             name={choice.name}
-            items={all}
+            items={listData(choice, isDisabled)}
+            placeholder={choice.placeholder}
             required={choice.required}
             disabled={choice.disabled}
             value={value}
             onValueChange={onChange}
         >
-            <Trigger choice={choice}>
-                <SelectValue placeholder={choice.placeholder} />
-            </Trigger>
-            <SelectContent>
+            <div className="relative">
+                <Trigger choice={choice} className={choice.clearable && value !== null ? 'pe-14' : undefined}>
+                    <SelectValue />
+                </Trigger>
                 {choice.clearable && (
-                    <SelectItem value={null}>
-                        <span className="text-muted-foreground">{none.label}</span>
-                    </SelectItem>
+                    <SelectClear
+                        aria-label={t('actions.clear')}
+                        render={
+                            <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                className="absolute end-8 top-1/2 -translate-y-1/2 text-muted-foreground"
+                            />
+                        }
+                    >
+                        <XIcon />
+                    </SelectClear>
                 )}
-                <SelectOptions choice={choice} chosen={value === null ? [] : [value]} />
+            </div>
+            <SelectContent>
+                <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
     );
 }
 
 function PlainMultiple({ choice, value, onChange }: ListProps) {
+    // A multiple select offers no more options once it holds `maxItems`.
+    const isDisabled = (key: string) =>
+        choice.disabledOptions.includes(key) ||
+        (choice.maxItems !== null && value.length >= choice.maxItems && !value.includes(key));
+
     return (
         <SelectRoot
             multiple
             name={choice.name}
-            items={choice.options}
+            items={listData(choice, isDisabled)}
+            placeholder={choice.placeholder}
             required={choice.required}
             disabled={choice.disabled}
             value={value}
             onValueChange={onChange}
         >
             <Trigger choice={choice}>
-                <SelectValue>
-                    {(chosen: string[]) =>
-                        chosen.length > 0 ? (
-                            chosen.map((key) => find(choice.options, key)?.label ?? key).join(', ')
-                        ) : (
-                            <span className="text-muted-foreground">{choice.placeholder}</span>
-                        )
-                    }
-                </SelectValue>
+                <SelectValue />
             </Trigger>
             <SelectContent>
-                <SelectOptions choice={choice} chosen={value} />
+                <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
     );
 }
 
 function SearchableSingle({ choice, value, onChange }: SingleProps) {
+    const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     return (
         <Combobox
-            {...optionProps}
-            items={choice.groups ?? choice.options}
+            items={listData(choice, isDisabled)}
+            itemToLabel={(key) => labelOf(choice.options, key)}
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
-            value={find(choice.options, value)}
-            onValueChange={(option) => onChange(option?.value ?? null)}
+            value={value}
+            onValueChange={onChange}
         >
             <SearchInput choice={choice} />
-            <Options choice={choice} chosen={value === null ? [] : [value]} />
+            <Options choice={choice} options={choice.options} isDisabled={isDisabled} />
         </Combobox>
     );
 }
 
 function SearchableMultiple({ choice, value, onChange }: ListProps) {
-    const t = useTranslator();
     const anchor = useComboboxAnchor();
+    const isDisabled = (key: string) => choice.disabledOptions.includes(key);
+    const label = (key: string) => labelOf(choice.options, key);
 
     return (
         <Combobox
-            {...optionProps}
             multiple
-            items={choice.groups ?? choice.options}
+            items={listData(choice, isDisabled)}
+            itemToLabel={label}
+            maxSelected={choice.maxItems ?? undefined}
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
-            value={value.flatMap((key) => find(choice.options, key) ?? [])}
-            onValueChange={(options) => onChange(options.map((option) => option.value))}
+            value={value}
+            onValueChange={onChange}
         >
-            <ComboboxChips ref={anchor}>
-                <ComboboxValue>
-                    {(chosen: SelectOption[]) =>
-                        chosen.map((option) => (
-                            <ComboboxChip
-                                key={option.value}
-                                removeLabel={t('forms.fields.select.remove', { label: option.label })}
-                            >
-                                {option.label}
-                            </ComboboxChip>
-                        ))
-                    }
-                </ComboboxValue>
-                <ComboboxChipsInput
-                    id={choice.id}
-                    disabled={choice.disabled}
-                    onBlur={choice.onBlur}
-                    aria-invalid={choice.invalid}
-                    aria-describedby={choice.describedBy}
-                    placeholder={choice.placeholder}
-                    className="bg-transparent placeholder:text-muted-foreground"
-                />
-            </ComboboxChips>
-            <Options choice={choice} chosen={value} anchor={anchor} />
+            <Chips choice={choice} anchor={anchor} label={label} placeholder={choice.placeholder} />
+            <Options choice={choice} options={choice.options} isDisabled={isDisabled} anchor={anchor} />
         </Combobox>
     );
 }
@@ -410,34 +411,30 @@ function RelationshipSingle({
     label,
     related: search,
 }: SingleProps & { label?: string; related: Related }) {
-    const [initial] = useState(() => (value === null ? null : { value, label: label ?? value }));
     // The chosen record keeps its label while the options show the results of another search.
-    const [chosen, setChosen] = useState(initial);
-    const related = useRelatedSearch(search, initial ? [initial] : []);
+    const [known, setKnown] = useState<SelectOption[]>(() =>
+        value === null ? [] : [{ value, label: label ?? value }],
+    );
+    const related = useRelatedSearch(search, known);
     const t = useTranslator();
+    const isDisabled = (key: string) => choice.disabledOptions.includes(key);
 
     return (
         <Combobox
-            {...optionProps}
-            items={related.options}
-            filter={null}
+            {...related.props}
+            itemToLabel={(key) => labelOf([...known, ...related.options], key)}
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
-            value={
-                value === null
-                    ? null
-                    : ([chosen, initial].find((option) => option?.value === value) ?? { value, label: value })
-            }
-            onValueChange={(option) => {
-                setChosen(option);
-                onChange(option?.value ?? null);
+            value={value}
+            onValueChange={(key) => {
+                const option = related.options.find((option) => option.value === key);
+                if (option) setKnown([option]);
+                onChange(key);
             }}
-            onOpenChange={related.onOpenChange}
-            onInputValueChange={related.onInputValueChange}
         >
             <SearchInput choice={choice} placeholder={choice.placeholder ?? t('forms.fields.select.search')} />
-            <Options choice={choice} chosen={value === null ? [] : [value]} empty={related.empty} />
+            <Options choice={choice} options={related.options} isDisabled={isDisabled} failed={related.failed} />
         </Combobox>
     );
 }
@@ -458,115 +455,96 @@ function RelationshipMultiple({
     const related = useRelatedSearch(search, []);
     const t = useTranslator();
     const anchor = useComboboxAnchor();
-    const option = (key: string) =>
-        known.find((option) => option.value === key) ?? find(related.options, key) ?? { value: key, label: key };
+    const isDisabled = (key: string) => choice.disabledOptions.includes(key);
+    const label = (key: string) => labelOf([...known, ...related.options], key);
 
     return (
         <Combobox
-            {...optionProps}
+            {...related.props}
             multiple
-            items={related.options}
-            filter={null}
+            itemToLabel={label}
+            maxSelected={choice.maxItems ?? undefined}
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
-            value={value.map(option)}
-            onValueChange={(chosen) => {
-                setKnown((known) => [...known, ...chosen.filter((option) => !find(known, option.value))]);
-                onChange(chosen.map((option) => option.value));
+            value={value}
+            onValueChange={(keys) => {
+                const added = related.options.filter(
+                    (option) => keys.includes(option.value) && !known.some((other) => other.value === option.value),
+                );
+                if (added.length > 0) setKnown((known) => [...known, ...added]);
+                onChange(keys);
             }}
-            onOpenChange={related.onOpenChange}
-            onInputValueChange={related.onInputValueChange}
         >
-            <ComboboxChips ref={anchor}>
-                <ComboboxValue>
-                    {(chosen: SelectOption[]) =>
-                        chosen.map((option) => (
-                            <ComboboxChip
-                                key={option.value}
-                                removeLabel={t('forms.fields.select.remove', { label: option.label })}
-                            >
-                                {option.label}
-                            </ComboboxChip>
-                        ))
-                    }
-                </ComboboxValue>
-                <ComboboxChipsInput
-                    id={choice.id}
-                    disabled={choice.disabled}
-                    onBlur={choice.onBlur}
-                    aria-invalid={choice.invalid}
-                    aria-describedby={choice.describedBy}
-                    placeholder={choice.placeholder ?? t('forms.fields.select.search')}
-                    className="bg-transparent placeholder:text-muted-foreground"
-                />
-            </ComboboxChips>
-            <Options choice={choice} chosen={value} anchor={anchor} empty={related.empty} />
+            <Chips
+                choice={choice}
+                anchor={anchor}
+                label={label}
+                placeholder={choice.placeholder ?? t('forms.fields.select.search')}
+            />
+            <Options
+                choice={choice}
+                options={related.options}
+                isDisabled={isDisabled}
+                anchor={anchor}
+                failed={related.failed}
+            />
         </Combobox>
     );
 }
 
 /**
- * The options of a relationship's combobox: `initial` until it first opens, or with `preload` until it shows, which
- * loads the first records from its field-options endpoint, and then the records that the typed search finds.
+ * The options of a relationship's combobox, through UI SDK's async options: `initial` until it first opens, or with
+ * `preload` until it shows, which loads the first records from its field-options endpoint, and then the records that
+ * the typed search finds. The server filters them, so the combobox keeps every one it gets.
  */
 function useRelatedSearch({ url, preload, params }: Related, initial: SelectOption[]) {
-    const [options, setOptions] = useState(initial);
-    const [loading, setLoading] = useState(false);
-    const [failed, setFailed] = useState(false);
-    const [search, setSearch] = useState<string | null>(preload ? '' : null);
-    const t = useTranslator();
-    // The params as text, so that the search runs again only when they change.
-    const sent = JSON.stringify(params);
-
-    useEffect(() => {
-        if (search === null) return;
-        const controller = new AbortController();
-        const timer = setTimeout(async () => {
-            setLoading(true);
-            try {
-                // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-                const response = await http.getClient().request({
-                    method: 'get',
-                    url,
-                    params: { ...(JSON.parse(sent) as Record<string, string>), ...(search === '' ? {} : { search }) },
-                    headers: { Accept: 'application/json' },
-                    signal: controller.signal,
-                });
-                setOptions(JSON.parse(response.data) as SelectOption[]);
-                setFailed(false);
-            } catch {
-                if (!controller.signal.aborted) setFailed(true);
-            } finally {
-                if (!controller.signal.aborted) setLoading(false);
-            }
-        }, 200);
-        return () => {
-            clearTimeout(timer);
-            controller.abort();
-        };
-    }, [search, url, sent]);
+    const [opened, setOpened] = useState(preload);
+    const async = useAsyncOptions<SelectOption>(
+        async (search, { signal }) => {
+            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
+            const response = await http.getClient().request({
+                method: 'get',
+                url,
+                params: { ...params, ...(search === '' ? {} : { search }) },
+                headers: { Accept: 'application/json' },
+                signal,
+            });
+            return JSON.parse(response.data) as SelectOption[];
+        },
+        { immediate: preload },
+    );
+    const options = opened ? async.items : initial;
 
     return {
         options,
-        empty: loading ? t('forms.fields.select.searching') : failed ? t('forms.fields.select.failed') : undefined,
-        onOpenChange: (open: boolean) => {
-            if (open && search === null) setSearch('');
-        },
-        onInputValueChange: (text: string, details: { reason: string }) => {
-            if (details.reason === 'input-change' || details.reason === 'input-clear') setSearch(text);
+        failed: async.status === 'error',
+        props: {
+            items: options,
+            filter: false as const,
+            status: async.status,
+            onOpenChange: (open: boolean) => {
+                if (!open || opened) return;
+                setOpened(true);
+                async.reload();
+            },
+            onQueryChange: (search: string, details: { reason: string; composing?: boolean }) => {
+                if (details.reason === 'input-change' || details.reason === 'clear-press') {
+                    async.setQuery(search, details);
+                }
+            },
         },
     };
 }
 
-function Trigger({ choice, children }: { choice: Choice; children: ReactNode }) {
+function Trigger({ choice, className, children }: { choice: Choice; className?: string; children: ReactNode }) {
     return (
         <SelectTrigger
             id={choice.id}
             onBlur={choice.onBlur}
             aria-invalid={choice.invalid}
             aria-describedby={choice.describedBy}
-            className="w-full"
+            className={className ? `w-full ${className}` : 'w-full'}
         >
             {children}
         </SelectTrigger>
@@ -588,10 +566,51 @@ function SearchInput({ choice, placeholder = choice.placeholder }: { choice: Cho
     );
 }
 
+/** The chosen options of a multiple combobox as chips, each with its button that removes it, before its input. */
+function Chips({
+    choice,
+    anchor,
+    label,
+    placeholder,
+}: {
+    choice: Choice;
+    anchor: RefObject<HTMLDivElement | null>;
+    label: (key: string) => string;
+    placeholder?: string;
+}) {
+    const t = useTranslator();
+    return (
+        <ComboboxChips ref={anchor}>
+            <ComboboxValue>
+                {(chosen: string[]) =>
+                    chosen.map((key) => (
+                        <ComboboxChip
+                            key={key}
+                            value={key}
+                            removeLabel={t('forms.fields.select.remove', { label: label(key) })}
+                        >
+                            {label(key)}
+                        </ComboboxChip>
+                    ))
+                }
+            </ComboboxValue>
+            <ComboboxChipsInput
+                id={choice.id}
+                disabled={choice.disabled}
+                onBlur={choice.onBlur}
+                aria-invalid={choice.invalid}
+                aria-describedby={choice.describedBy}
+                placeholder={placeholder}
+                className="bg-transparent placeholder:text-muted-foreground"
+            />
+        </ComboboxChips>
+    );
+}
+
 /** The items of a plain select's options, under their headings when they have some. */
-function SelectOptions({ choice, chosen }: { choice: Choice; chosen: string[] }) {
+function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabled: (key: string) => boolean }) {
     const item = (option: SelectOption) => (
-        <SelectItem key={option.value} value={option.value} disabled={choice.isDisabled(option.value, chosen)}>
+        <SelectItem key={option.value} value={option.value} disabled={isDisabled(option.value)}>
             {option.label}
         </SelectItem>
     );
@@ -608,34 +627,53 @@ function SelectOptions({ choice, chosen }: { choice: Choice; chosen: string[] })
     );
 }
 
+/**
+ * A combobox's list of `options`, under their headings when the choice has some, which the combobox filters as the
+ * user types, or which a relationship's search has filtered. While none shows, it says why: the search is running, it
+ * `failed`, or nothing matches.
+ */
 function Options({
     choice,
-    chosen,
+    options,
+    isDisabled,
     anchor,
-    empty,
+    failed,
 }: {
     choice: Choice;
-    chosen: string[];
+    options: SelectOption[];
+    isDisabled: (key: string) => boolean;
     anchor?: RefObject<HTMLDivElement | null>;
-    empty?: string;
+    failed?: boolean;
 }) {
     const t = useTranslator();
     const item = (option: SelectOption) => (
-        <ComboboxItem key={option.value} value={option} disabled={choice.isDisabled(option.value, chosen)}>
+        <ComboboxItem key={option.value} value={option.value} label={option.label} disabled={isDisabled(option.value)}>
             {option.label}
         </ComboboxItem>
     );
     return (
         <ComboboxContent anchor={anchor}>
-            <ComboboxEmpty>{empty ?? t('forms.fields.select.empty')}</ComboboxEmpty>
+            <ComboboxEmpty>
+                {(state) =>
+                    state.loading
+                        ? t('forms.fields.select.searching')
+                        : failed
+                          ? t('forms.fields.select.failed')
+                          : t('forms.fields.select.empty')
+                }
+            </ComboboxEmpty>
             <ComboboxList>
                 {choice.groups === null
-                    ? item
-                    : (group: Group) => (
-                          <ComboboxGroup key={group.label} items={group.items}>
-                              {group.label !== '' && <ComboboxLabel>{group.label}</ComboboxLabel>}
-                              <ComboboxCollection>{item}</ComboboxCollection>
-                          </ComboboxGroup>
+                    ? options.map(item)
+                    : choice.groups.map((group) =>
+                          group.label === '' ? (
+                              group.items.map(item)
+                          ) : (
+                              <ComboboxGroup key={group.label}>
+                                  <ComboboxLabel>{group.label}</ComboboxLabel>
+                                  {group.items.map(item)}
+                              </ComboboxGroup>
+                          ),
                       )}
             </ComboboxList>
         </ComboboxContent>

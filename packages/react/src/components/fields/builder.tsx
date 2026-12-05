@@ -172,7 +172,7 @@ export function BuilderField(props: Props) {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">
                                 {blocks.map((block) => (
-                                    <DropdownMenuItem key={block.name} onClick={() => add(block)}>
+                                    <DropdownMenuItem key={block.name} onSelect={() => add(block)}>
                                         {block.label}
                                     </DropdownMenuItem>
                                 ))}

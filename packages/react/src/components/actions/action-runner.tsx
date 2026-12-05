@@ -170,13 +170,13 @@ export function body<T>(selection: Selection | undefined, input: T) {
  * Where the focus goes once a modal closes when its trigger is gone: the first control of the trigger's row, or of
  * the row now at its place, which followed a deleted row, or else the last row, or else the table's caption.
  */
-function nearest({ scope, index }: Opened): HTMLElement | false {
-    if (scope?.isConnected) return firstControl(scope) ?? scope.closest('table')?.caption ?? false;
+function nearest({ scope, index }: Opened): HTMLElement | null {
+    if (scope?.isConnected) return firstControl(scope) ?? scope.closest('table')?.caption ?? null;
     const table = document.querySelector<HTMLTableElement>('table:has(> caption)');
-    if (!table) return false;
+    if (!table) return null;
     const rows = table.querySelectorAll<HTMLElement>('tr[data-record-row]');
     const row = index >= 0 ? rows[Math.min(index, rows.length - 1)] : undefined;
-    return (row && firstControl(row)) ?? table.caption ?? false;
+    return (row && firstControl(row)) ?? table.caption ?? null;
 }
 
 /** The row itself when the keyboard moves along the rows, or else its link to its record, or else its first control. */

@@ -51,7 +51,7 @@ const WIDTHS: Record<Width, string> = {
     full: 'w-(--available-width)!',
 };
 
-/** A placement's side of the trigger and alignment on it, as Base UI's positioner takes them. */
+/** A placement's side of the trigger and alignment on it, as the menu's content takes them. */
 function position(placement: DropdownPlacement | null | undefined) {
     const [side, align = 'center'] = (placement ?? 'bottom-end').split('-') as [
         'top' | 'bottom' | 'left' | 'right',

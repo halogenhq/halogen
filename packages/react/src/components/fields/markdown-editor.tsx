@@ -100,7 +100,7 @@ export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
             <FieldHeading component={component} id={id} />
             <Tabs
                 value={tab}
-                onValueChange={(next) => setTab(String(next))}
+                onValueChange={(next) => next !== null && setTab(next)}
                 className={cn(
                     'gap-0 overflow-hidden rounded-lg border border-input-border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring dark:bg-input',
                     error && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
@@ -120,10 +120,10 @@ export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
                         <EditorToolbar
                             groups={component.toolbarButtons}
                             label={t('forms.fields.editor.toolbar', { label })}
-                            renderTool={(tool, button) => {
+                            renderTool={(tool) => {
                                 const { icon: ToolIcon, label: toolLabel } = tools[tool];
                                 return (
-                                    <ToolButton key={tool} {...button} label={t(toolLabel)} onClick={() => run(tool)}>
+                                    <ToolButton key={tool} label={t(toolLabel)} onClick={() => run(tool)}>
                                         <ToolIcon aria-hidden="true" />
                                     </ToolButton>
                                 );
