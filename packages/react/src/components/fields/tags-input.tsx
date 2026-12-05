@@ -86,17 +86,15 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                         aria-describedby={ariaDescribedBy}
                     />
                 </ComboboxChips>
-                {!!suggestions?.length && (
-                    <ComboboxContent anchor={anchor}>
-                        <ComboboxList>
-                            {suggestions.map((suggestion) => (
-                                <ComboboxItem key={suggestion} value={suggestion}>
-                                    {suggestion}
-                                </ComboboxItem>
-                            ))}
-                        </ComboboxList>
-                    </ComboboxContent>
-                )}
+                <ComboboxContent anchor={anchor}>
+                    <ComboboxList>
+                        {(suggestions ?? []).map((suggestion) => (
+                            <ComboboxItem key={suggestion} value={suggestion}>
+                                {suggestion}
+                            </ComboboxItem>
+                        ))}
+                    </ComboboxList>
+                </ComboboxContent>
             </Combobox>
             {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
             <FieldError id={errorId(id)}>{error}</FieldError>
