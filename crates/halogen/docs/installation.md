@@ -11,21 +11,20 @@
 
 ## Requirements
 
-- **A Laravel for Rust application** on `laravel-rust` 0.2.0 or later, below 0.3, with the database driver feature of PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres`. This page starts from the application that `laravel new example-app --rust` creates, as the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) shows: a `User` model in `src/models/user.rs`, a library named `app`, and session authentication configured in `src/app.rs`.
-- **On PostgreSQL, the `unaccent` extension**, with which the tables' search ignores accents: a migration of yours creates it, as [Search](columns.md#search) shows.
-- **Rust 1.99** or later, which Laravel for Rust needs too.
-- **No Node.** The panel's frontend ships inside the crate, so the panel needs no Vite config and no frontend build. Node comes in only for your own frontend code: a [custom theme](panel.md#custom-theme), which the Tailwind CLI compiles, and custom components written in TypeScript.
-- **rustfmt**, which comes with Rust and which the generators format the code they write with.
+- **A Laravel for Rust application** on `laravel-rust` 0.2.0 or later, below 0.3, with the database driver feature of PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres`. This page starts from the application that `laravel new example-app --rust` creates, as described in the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md): a library named `app`, a `User` model in `src/models/user.rs`, and session authentication configured in `src/app.rs`.
+- **Rust 1.99** or later, the version that Laravel for Rust requires too, with **rustfmt**, which ships with Rust and formats the code that the generators write.
+- **On PostgreSQL, the `unaccent` extension**, which lets the tables' search ignore accents. A migration of the application creates it, as [Search](columns.md#search) shows.
+- **No Node for the panel itself.** The panel's frontend is built into the crate, so it needs no Vite configuration and no frontend build. Node is needed only for frontend code of your own: a [custom theme](panel.md#custom-theme), which the Tailwind CLI compiles, and custom components written in TypeScript.
 
 ## Installing Halogen
 
-Halogen isn't on crates.io yet, so add it from its repository:
+Halogen is installed from its repository, as it isn't published on crates.io yet:
 
 ```shell
 cargo add halogen --git https://github.com/halogenhq/halogen
 ```
 
-Register `HalogenServiceProvider` in `src/app.rs`, with a `with_providers` call at the end of the builder in `configure`. It registers Halogen's commands and nothing else, so that `halogen:install` can scaffold the panel:
+Then register `HalogenServiceProvider` in `src/app.rs`, with a `with_providers` call at the end of the builder in `configure`. The provider registers Halogen's console commands and nothing else, which is all that `halogen:install` needs to scaffold the panel:
 
 ```rust
 use laravel::Application;
@@ -42,11 +41,11 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-The panel registers the same commands, so the provider is optional once the panel is registered, and keeping both is harmless. Two of the commands work on a registered panel only: `halogen:prune`, which deletes the panel's stale files, and [`halogen:doctor`](deployment.md#checking-a-release), which checks the panel against its database.
+A registered panel registers the same commands, so the provider becomes optional once the panel exists, and keeping both does no harm. Two commands need a registered panel: `halogen:prune`, which deletes the panel's stale files, and [`halogen:doctor`](deployment.md#checking-a-release), which checks the panel against its database.
 
 ### Cargo features
 
-Three features of the crate are on by default, each for a part of Halogen that pulls in dependencies of its own:
+The crate has three features, all on by default, each covering a part of Halogen that brings dependencies of its own:
 
 | Feature | What it adds |
 |---|---|
@@ -54,7 +53,7 @@ Three features of the crate are on by default, each for a part of Halogen that p
 | `custom-components` | The [fields, columns, entries, pages, widgets and render hooks](plugins.md) that your own React renders, and `halogen::TS`, which types their props |
 | `generators` | `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands |
 
-An application that doesn't use all of them builds fewer crates when it turns the defaults off and names the features it uses:
+An application that doesn't use all three compiles fewer crates by turning the defaults off and naming the features it uses:
 
 ```toml
 [dependencies]
@@ -67,16 +66,18 @@ halogen = { git = "https://github.com/halogenhq/halogen", default-features = fal
 laravel halogen:install
 ```
 
-The command scaffolds the panel, its access rule, a test that the panel boots and a command that creates its users:
+The command scaffolds the panel with its access rule, a test that it boots, and a command that creates its users:
 
 - `src/policies/admin.rs` holds `AdminPolicy`, which `src/policies/mod.rs` exports.
-- `src/admin/mod.rs` holds the panel, and `src/admin/resources/mod.rs` its resources, none yet.
+- `src/admin/mod.rs` holds the panel, and `src/admin/resources/mod.rs` its resources, of which there are none yet.
 - `src/lib.rs` declares the `admin` and `policies` modules.
 - `src/app.rs` imports `crate::admin` and adds `providers.add(admin::panel());` to `with_providers`.
-- `tests/panel_boots.rs` runs [the boot check](testing.md#the-boot-check) in `cargo test`, which fails on a slug that two resources share, an empty label or a relationship whose model has no resource, and lists every problem it finds.
-- `src/console/make_halogen_user.rs` is your application's own `make:halogen-user`, declared in `src/console/mod.rs`. It creates a user from your `User` model, which is why Halogen itself needs no database driver.
+- `tests/panel_boots.rs` runs [the boot check](testing.md#the-boot-check) under `cargo test`. It lists every problem it finds, such as a slug that two resources share, an empty label, or a relationship whose model has no resource.
+- `src/console/make_halogen_user.rs` is the application's own `make:halogen-user` command, declared in `src/console/mod.rs`. It creates users with your `User` model, which is how Halogen itself stays free of any database driver.
 
-The installer edits the files it changes in place: a module declaration joins the others in sorted order, and every Rust file it writes is formatted with rustfmt and your `rustfmt.toml`. It leaves existing files as they are, so running it again changes nothing, and when it can't edit a file safely it prints the code to add. When your `User` has a required column that `make:halogen-user` can't fill, such as a role, the installer prints the command's code for you to finish instead of writing it. Two options write more:
+The installer edits existing files in place: a module declaration joins the others in sorted order, and every Rust file it writes is formatted with rustfmt and your `rustfmt.toml`. It never overwrites a file that exists, so running it twice changes nothing, and when it can't edit a file safely it prints the code to add by hand. When `User` has a required column that `make:halogen-user` can't fill, such as a role, the installer prints the command's code for you to complete rather than writing it.
+
+Two options write more:
 
 - `--notifications` writes the model and the migration of the users' [database notifications](panel.md#database-notifications), and prints the line that shows them in the panel.
 - `--agents` writes the coding agent skill described [below](#coding-agents).
@@ -87,7 +88,7 @@ The installer edits the files it changes in place: a module declaration joins th
 laravel make:halogen-user --name Ann --email ann@example.com --verified
 ```
 
-The command asks for each value that its flags don't give, and for the password without echoing it, unless `--password` gives it. It validates what it's given with Laravel for Rust's own rules before it creates the user: the email must be a valid address that no user has already, and the password must pass your application's password rule, at least 8 characters unless you configure another. It prints the message of each rule that fails, as "The email has already been taken.", and exits with an error. `--name` is there when your `User` has a `name` column, and `--verified`, which marks the email address as verified, when it has an `email_verified_at` column.
+The command prompts for every value that its flags leave out, and for the password without echoing it unless `--password` gives it. It validates the input with Laravel for Rust's own rules before creating the user: the email must be a valid address that no other user has, and the password must pass the application's password rule, at least 8 characters unless configured otherwise. On failure it prints each failing rule's message, such as "The email has already been taken.", and exits with an error. `--name` exists when `User` has a `name` column, and `--verified`, which marks the email address as verified, when it has an `email_verified_at` column.
 
 ### Coding agents
 
@@ -95,11 +96,11 @@ The command asks for each value that its flags don't give, and for the password 
 laravel halogen:install --agents
 ```
 
-The `halogen` agent skill in `.agents/skills/halogen/` teaches a coding agent Halogen's conventions and the Halogen name of each Filament concept. Its `scripts/docs-path.sh` prints the directory of these pages as they ship with the Halogen version in your `Cargo.lock`, so the agent reads the docs of the version you compile against. The command leaves a skill file that you have edited as it is; delete it and run the command again to take the bundled one.
+The command writes the `halogen` agent skill to `.agents/skills/halogen/`. The skill teaches a coding agent Halogen's conventions and the Halogen name of each Filament concept. Its `scripts/docs-path.sh` prints the directory of these pages as shipped with the Halogen version in your `Cargo.lock`, so the agent reads the documentation of the version you compile against. A skill file that you have edited is left as it is; delete it and run the command again to get the bundled version.
 
 ## Who may enter the panel
 
-Only the users that the panel's access rule allows may enter it. The rule is a policy method, and `halogen:install` writes this one in `src/policies/admin.rs`:
+Only the users whom the panel's access rule allows can enter it. The rule is a policy method, and `halogen:install` writes this one in `src/policies/admin.rs`:
 
 ```rust
 # use app::*;
@@ -122,9 +123,9 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-It lets in every user with a verified email address while `APP_ENV` is `local`, which is enough to try the panel, or `testing`, which your feature tests run in, so a test's verified user reaches the panel. In every other environment it lets nobody in. When your `User` model has no `email_verified_at` column, the rule checks only the environment. Replace it with your own rule before you deploy. The Forge lets in every staff member, and the panel's [email verification](panel.md#authentication-pages) holds those who haven't verified their address on a prompt.
+The installed rule admits every user with a verified email address, but only while `APP_ENV` is `local`, which is enough to try the panel out, or `testing`, which feature tests run in, so a test's verified user can reach the panel. In every other environment it admits no one. When `User` has no `email_verified_at` column, the rule checks the environment alone. Replace it with your own rule before you deploy. The Forge admits every staff member, and holds those who haven't verified their address on the panel's [email verification](panel.md#authentication-pages) prompt.
 
-The panel itself is in `src/admin/mod.rs`. A panel is a [service provider](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) that mounts its pages, its login page and its assets at `/admin`:
+The panel itself lives in `src/admin/mod.rs`. A panel is a [service provider](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) that mounts its pages, its login page and its assets at `/admin`:
 
 ```rust
 # use app::*;
@@ -139,23 +140,23 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The panel brings its own routes and middleware stack, so don't add it to your `web` routes. It logs users in through your application's session guard, with the user model's login field (`email` in the skeleton) and password. [Panel configuration](panel.md) covers everything else a panel takes.
+The panel brings its own routes and middleware stack, so it doesn't belong in the application's `web` routes. It logs users in through the application's session guard, with the user model's login field (`email` in the skeleton) and password. [Panel configuration](panel.md) covers everything else that a panel takes.
 
 ## Your first resource
 
-A resource gives a model a list page, a create page and an edit page. The Forge's first resource is its staff, the users of the panel:
+A resource gives a model a list page, a create page and an edit page. The Forge's first resource is its staff, who are the panel's users:
 
 ```shell
 laravel make:halogen-resource User --generate
 ```
 
-The command finds the `User` struct through your crate's modules, from `src/lib.rs` down through each `mod` declaration, then:
+The command finds the `User` struct by following your crate's modules from `src/lib.rs` through each `mod` declaration, and then:
 
-- adds `halogen::columns!(User);` below the struct, which binds the model's typed columns to Halogen's builders. Every model with a resource needs this line once.
-- writes `UserPolicy` in `src/policies/user.rs`, unless the crate has a `UserPolicy` already, and exports it from `src/policies/mod.rs`.
+- adds `halogen::columns!(User);` below the struct. The line binds the model's typed columns to Halogen's builders, and every model with a resource needs it once.
+- writes `UserPolicy` in `src/policies/user.rs`, unless the crate already has a `UserPolicy`, and exports it from `src/policies/mod.rs`.
 - writes `UserResource` in `src/admin/resources/users.rs`, exports it from `src/admin/resources/mod.rs`, and adds it to the panel in `src/admin/mod.rs`.
 
-`--generate` (`-G`) gives the resource a form field, a table column and a filter for each column that Halogen can show, chosen from the column's Rust type and the model's relations:
+`--generate` (`-G`) fills the resource in: a form field, a table column and a filter for each model column that Halogen can show, chosen by the column's Rust type and the model's relations:
 
 | Model column | Form field | Table column | Filter |
 |---|---|---|---|
@@ -170,21 +171,24 @@ The command finds the `User` struct through your crate's modules, from `src/lib.
 | The key of a `#[belongs_to]` relation, such as `user_id` | `Select::relationship`, which labels the related records by their text column | | `SelectFilter::relationship` through the relation |
 | `PasswordHash` | `TextInput` with `password().revealable()`, which the create page requires | | |
 
-A field is `required()` when its column is neither an `Option` nor `#[default]`. The columns the framework manages, such as `id` and the timestamps, get a table column but no field, and the remember token is left out. The command names each column it gives no field, so you can add one by hand. Without `--generate`, the form and the table start empty.
+A field is `required()` when its column is neither an `Option` nor `#[default]`. The columns that the framework manages, such as `id` and the timestamps, get a table column but no field, and the remember token gets neither. The command names each column it leaves without a field, so you can add one by hand. Without `--generate`, the form and the table start empty.
 
-`--generate` writes two more things. Each `#[has_many]` or `#[belongs_to_many]` relation to another model of your crate gets a [relation manager](resources.md#relation-managers), which the command writes as `make:halogen-relation-manager` does and lists in the resource's `fn relation_managers`; it leaves a relation manager file that exists already as it is, and says so. And `tests/users_resource.rs` holds the resource's [smoke test and schema snapshot](testing.md#smoke-tests), which run as a user from `User::factory()` on records from the model's factory; the command warns when a model has no factory. The snapshot test's first run writes the snapshot for you to review and commit.
+`--generate` writes two more things:
 
-The command takes the [flags that every generator shares](#the-flags-they-share), and these of its own:
+- A [relation manager](resources.md#relation-managers) for each `#[has_many]` or `#[belongs_to_many]` relation to another model of your crate, written as `make:halogen-relation-manager` writes it and listed in the resource's `fn relation_managers`. A relation manager file that already exists stays as it is, and the command says so.
+- `tests/users_resource.rs`, the resource's [smoke test and schema snapshot](testing.md#smoke-tests), which run as a user from `User::factory()` on records from the model's factory; the command warns when a model has no factory. The snapshot test's first run writes the snapshot, for you to review and commit.
 
-- `--record-title-attribute email` names the column that labels the records. By default a text column such as `name` or `title` does.
+Besides the [flags that every generator shares](#the-flags-they-share), the command takes these:
+
+- `--record-title-attribute email` names the column that labels each record. A text column such as `name` or `title` does unless set.
 - `--view` authorizes the View page with the policy's own `view` method rather than `update`.
-- `--all` writes a resource for each model of your crate that has none, and applies `--generate`, `--view` and `--force`, when given, to each. It names each model it skips and why, such as Halogen's database notifications, whose slug is one of the panel's own paths. It takes no model, `--path` or `--record-title-attribute`.
+- `--all` writes a resource for every model of your crate that has none, applying `--generate`, `--view` and `--force` to each when given. It names each model it skips and why, such as Halogen's database notifications, whose slug is one of the panel's own paths. It takes no model, `--path` or `--record-title-attribute`.
 
-Without a model, `--model` or `--all`, the command asks for the model. `--force` overwrites an existing resource, its test and its relation managers, which the command otherwise never does.
+Given no model, `--model` or `--all`, the command asks which model to use. It never overwrites an existing resource, its test or its relation managers unless `--force` says so.
 
 ### The policy
 
-A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. A method returns a `bool`, or a `laravel::auth::Access`, whose denial message the panel shows. The generated `UserPolicy` lets every panel user do everything, as the command warns, so narrow it. At The Forge, staff edit their own record, nobody deletes themselves, and only admins delete staff or decide their roles:
+A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. Each returns a `bool`, or a `laravel::auth::Access`, whose denial message the panel shows to the user. The generated `UserPolicy` lets every panel user do everything, as the command warns, so narrow it. At The Forge, staff edit their own record, nobody deletes themselves, and only admins delete staff or decide their roles:
 
 ```rust
 # use app::*;
@@ -228,11 +232,11 @@ impl UserPolicy {
 # fn main() {}
 ```
 
-A policy may hold more methods than the four. `assign_role` here decides who may change a staff member's role, as the resource below uses it.
+A policy may hold more methods than the four it needs. `assign_role` decides who may change a staff member's role, and the resource below uses it.
 
 ### The resource
 
-The generated resource is a starting point to edit. Here is The Forge's staff resource, cut down to its profile fields, with a minimum password length and a filter on verified staff:
+The generated resource is a starting point to edit. This is The Forge's staff resource, cut down to its profile fields, with a minimum password length and a filter for verified staff:
 
 ```rust
 # use app::*;
@@ -285,11 +289,11 @@ impl StaffResource {
 # fn main() {}
 ```
 
-`#[halogen::resource]` declares `pub struct StaffResource` and implements its list, create, edit and delete endpoints. Each endpoint checks the policy, and only the table's sortable and searchable columns may be sorted and searched. Every user who may update a record may edit all of its fields unless a field says otherwise, so the role field is `editable_by(UserPolicy::assign_role)`: without it, a writer editing their own record could make themselves an admin. Anyone else sees the role read-only, and the server ignores a role that their save sends.
+`#[halogen::resource]` declares `pub struct StaffResource` and implements its list, create, edit and delete endpoints. Every endpoint checks the policy, and the list may be sorted and searched only by the columns that the table marks so. A user who may update a record may edit all of its fields unless a field says otherwise, which is why the role field is `editable_by(UserPolicy::assign_role)`: without it, a writer editing their own record could make themselves an admin. Every other user sees the role read-only, and the server ignores a role that their save sends.
 
-Writes go through the model's own setters, so your model hooks and events run. The password field writes through `PasswordHash`, which hashes it, and a blank password on the edit page keeps the current one. [Resources](resources.md) covers the macro's arguments and everything else a resource may declare.
+Writes go through the model's own setters, so the model's hooks and events run. The password field writes through `PasswordHash`, which hashes it, and a blank password on the edit page keeps the current one. [Resources](resources.md) covers the macro's arguments and everything else that a resource may declare.
 
-Add the resource to the panel:
+Finally, add the resource to the panel:
 
 ```rust
 # use app::*;
@@ -307,7 +311,7 @@ pub fn panel() -> Panel<User> {
 
 ## Running the panel
 
-Create the database tables and a user to log in with. The skeleton's seeder creates `test@example.com`, whose password is `password` and whose email is verified:
+Create the database tables and a user to log in with. The skeleton's seeder creates `test@example.com`, with the password `password` and a verified email address:
 
 ```shell
 laravel migrate
@@ -315,39 +319,39 @@ laravel db:seed
 laravel dev
 ```
 
-Visit `/admin` at the address that `laravel dev` prints. The panel sends you to its login page; log in as `test@example.com` with `password`, and choose "Staff" in the sidebar. You can search, sort and filter the list, create and edit users, and select several users to delete them at once.
+Open `/admin` at the address that `laravel dev` prints. The panel redirects to its login page; log in as `test@example.com` with `password`, and choose "Staff" in the sidebar. The list can be searched, sorted and filtered, users can be created and edited, and several users can be selected and deleted at once.
 
-The panel's assets come from the crate, so it needs no frontend build: `laravel serve --port 8001` serves the application without Vite, on a port of your choice. A panel with a [custom theme](panel.md#custom-theme) needs the theme compiled into `public` before it starts.
+The panel's assets come from the crate, so the panel needs no frontend build: `laravel serve --port 8001` serves the application without Vite, on any free port. A panel with a [custom theme](panel.md#custom-theme) is the exception, as its theme must be compiled into `public` before the server starts.
 
 ## Generators
 
-Each generator writes a starting point that you then edit as your own code:
+Each generator writes a starting point that becomes your own code to edit:
 
 | Command | What it writes |
 |---|---|
 | `make:halogen-resource Post` | A resource, its policy when the model has none, and its place in the panel, as [above](#your-first-resource), or with `--all` one for each model that has none |
 | `make:halogen-relation-manager Post tags` | A [relation manager](resources.md#relation-managers) of the model's relation, added to its resource |
 | `make:halogen-exporter Post` | The resource's [`fn export`](resources.md#exports-and-imports), with `--xlsx` for an Excel workbook |
-| `make:halogen-importer Post` | The resource's [`fn import`](resources.md#exports-and-imports), with a column for each of the model's columns that a field of the form writes, including the fields of the functions that `fn form` calls |
+| `make:halogen-importer Post` | The resource's [`fn import`](resources.md#exports-and-imports), with a column for each model column that a field of the form writes, including the fields of the functions that `fn form` calls |
 | `make:halogen-page Settings` | A [schema page](panel.md#schema-pages), or with `--react` a [custom page](plugins.md#custom-pages) and its component, or with `--profile` the user's profile |
 | `make:halogen-widget PostsOverview` | A stats overview [widget](panel.md#widgets), or with `--chart` a chart, or with `--table --resource PostResource` a table |
 | `make:halogen-component MapPicker` | A [custom field](plugins.md#custom-fields-columns-and-entries) and its React component, or with `--column` or `--entry` a column or an entry |
 | `make:halogen-action Publish --resource PostResource` | An [action](actions.md) of the resource's rows, or with `--bulk` of its selected records, or with `--page Settings` of a page's header, and its test |
-| `make:halogen-theme` | The Tailwind entry of a [custom theme](panel.md#custom-theme), `resources/css/halogen/theme.css`, which compiles Halogen's stylesheet with your components' utilities, its place in the panel, `.theme("/build/halogen/theme.css")`, and the commands that install the Tailwind CLI and build it |
+| `make:halogen-theme` | A [custom theme](panel.md#custom-theme): its Tailwind entry, `resources/css/halogen/theme.css`, which compiles Halogen's stylesheet with your components' utilities, and `.theme("/build/halogen/theme.css")` in the panel. It prints the commands that install the Tailwind CLI and build the theme |
 | `make:halogen-plugin Redirects` | A [plugin](plugins.md#writing-a-plugin) of the application, or with `--crate` a plugin crate under `packages/`, and its conformance test |
 
 ### The flags they share
 
-Every generator takes the same flags, which mean the same in each:
+The generators share these flags, which mean the same in each:
 
 - `--model Post` names the model that the generated code is for. A command that also takes the model as its argument requires the two to agree.
 - `--path src/domain/post.rs` reads the model from a file that your crate's modules don't lead to.
 - `--generate` (`-G`) fills the generated code in from the model's columns.
-- `--force` (`-F`) overwrites the files the command writes, which it otherwise leaves as they are.
+- `--force` (`-F`) overwrites the files that the command writes, which it otherwise leaves as they are.
 
-A generator that reads no model, such as `make:halogen-page`, refuses `--model`, `--path` and `--generate` with an error rather than ignoring them, and `make:halogen-action` and `make:halogen-importer` refuse `--generate`: an action's modal asks for its own input, and an import's columns are the form's.
+A generator that reads no model, such as `make:halogen-page` or `make:halogen-theme`, refuses `--model`, `--path` and `--generate` with an error rather than ignoring them. `make:halogen-action` and `make:halogen-importer` refuse `--generate` too: an action's modal asks for its own input, and an import's columns are those of the form.
 
-The generators find your models, resources, pages and policies as the compiler does, through the `mod` declarations from `src/lib.rs`, or `src/main.rs`, and the `pub use` lines that re-export them, so a model in `src/domain/` or a policy re-exported from `crate::policies` is imported from where your code imports it. Each file they write or edit is formatted with rustfmt and your `rustfmt.toml`, and the module declarations and exports they add join the others in sorted order, so `cargo fmt --check` passes on what they leave.
+The generators find your models, resources, pages and policies the way the compiler does, through the `mod` declarations from `src/lib.rs`, or `src/main.rs`, and the `pub use` lines that re-export them, so a model in `src/domain/` or a policy re-exported from `crate::policies` is imported from where your code imports it. Every file they write or edit is formatted with rustfmt and your `rustfmt.toml`, and the module declarations and exports they add join the others in sorted order, so `cargo fmt --check` passes on what they leave.
 
 ### Actions
 
@@ -355,9 +359,9 @@ The generators find your models, resources, pages and policies as the compiler d
 laravel make:halogen-action Feature --resource PostResource --input
 ```
 
-The command writes `Feature` in `src/admin/actions/feature.rs`, exports it from `src/admin/actions/mod.rs`, and writes its test in `tests/feature_action.rs`. It reads the model and the policy from the resource's `#[halogen::resource(..)]`, so the action runs on a `Post` for the users whom `PostPolicy::update` allows. `--bulk` writes a `BulkAction` of the records selected in the resource's table. `--page Settings` writes a `PageAction` of the page's header instead, which the page's own policy authorizes. `--input` gives the action an input struct, which its modal asks for with a `Textarea`.
+The command writes `Feature` in `src/admin/actions/feature.rs`, exports it from `src/admin/actions/mod.rs`, and writes its test in `tests/feature_action.rs`. It reads the model and the policy from the resource's `#[halogen::resource(..)]`, so the action runs on a `Post` for the users whom `PostPolicy::update` allows. `--bulk` writes a `BulkAction` of the records selected in the resource's table, and `--page Settings` a `PageAction` of the page's header, which the page's own policy authorizes. `--input` gives the action an input struct, which its modal asks for with a `Textarea`.
 
-The test runs the action as a user that `User::factory()` creates, on a record of `Post::factory()`, and expects its success notification. The command warns when a model has no factory. It prints the method to list the action in, such as the resource's `record_actions`, since only you know where it belongs among the others.
+The test runs the action as a user that `User::factory()` creates, on a record from `Post::factory()`, and expects the action's success notification; the command warns when a model has no factory. Only you know where the action belongs among the others, so the command prints the method to list it in, such as the resource's `record_actions`, rather than adding it.
 
 ### Plugins
 
@@ -366,7 +370,7 @@ laravel make:halogen-plugin Redirects
 laravel make:halogen-plugin LinkChecker --crate
 ```
 
-The first writes the `Redirects` plugin in `src/admin/plugins/redirects.rs`, with its config section, exports it from `src/admin/plugins/mod.rs`, and adds it to the panel with `.plugin::<plugins::Redirects>()`. The second writes a library crate in `packages/link-checker`, whose service provider discovers its config section and whose plugin serves a panel of any user type; it prints the commands that add the crate to your application, register its provider and add the plugin to the panel. Both write `tests/<name>_plugin.rs`, which runs [`assert_plugin_conforms`](plugins.md#what-the-boot-checks) on the plugin.
+The first command writes the `Redirects` plugin, with its config section, in `src/admin/plugins/redirects.rs`, exports it from `src/admin/plugins/mod.rs`, and adds it to the panel with `.plugin::<plugins::Redirects>()`. The second writes a library crate in `packages/link-checker`, whose service provider discovers its config section and whose plugin serves a panel of any user type; it prints the commands that add the crate to the application, register its provider and add the plugin to the panel. Both write `tests/<name>_plugin.rs`, which runs [`assert_plugin_conforms`](plugins.md#what-the-boot-checks) on the plugin.
 
 ### Customizing what they write
 
@@ -374,16 +378,16 @@ The first writes the `Redirects` plugin in `src/admin/plugins/redirects.rs`, wit
 laravel halogen:stubs
 ```
 
-The command copies the templates that the generators write from to `stubs/halogen/`, one file each, such as `resource.rs.stub` and `action.rs.stub`. A generator reads your copy of a template when there is one, and its own otherwise, so you may edit a template or delete the copies you don't change. A `{{ key }}` in a template is a value that the generator fills in. Running the command again copies only the templates you don't have; `--force` replaces your copies with Halogen's.
+The command copies the templates that the generators write from into `stubs/halogen/`, one file each, such as `resource.rs.stub` and `action.rs.stub`. A generator uses your copy of a template when there is one and its own otherwise, so edit the templates you want to change and delete the copies you don't. A `{{ key }}` in a template is a value that the generator fills in. Running the command again copies only the templates you don't have, and `--force` replaces your copies with Halogen's.
 
 ## Troubleshooting
 
 - **"`Post` has no `halogen::columns!` line, so Halogen's builders can't reach its columns"**, at the resource's `model = Post`, followed by "`laravel::model::Column<Post, String>` isn't a column of `_`" on each of its columns: add `halogen::columns!(Post);` below the model.
-- **"a text input can't edit a column of type `bool`"**, or "a boolean component can't show a column of type `String`": the field or column doesn't fit the column's type. The error's note names the ones that do, such as `Toggle` for a `bool`.
-- **"the panel at `/admin` can't boot"** when the application starts, followed by a list such as "PostResource: a create could leave out `title`, whose column the model requires": the panel reports every problem of its resources and pages at once. In this example, a column that is neither an `Option` nor `#[default]` needs a field that the create page requires, with `required()` or `required_on(Operation::Create)`, or that has a `default(..)`, so the mistake can't reach a user as a failed `INSERT`. The `panel_boots` test runs the same checks in `cargo test`.
-- **"the theme `/build/halogen/theme.css` isn't in the public directory"** in that list: the panel loads a [custom theme](panel.md#custom-theme) that hasn't been compiled. Build it with the Tailwind CLI command that `make:halogen-theme` printed, and again whenever Halogen or your components change.
+- **"a text input can't edit a column of type `bool`"**, or "a boolean component can't show a column of type `String`": the field or column doesn't suit the column's type. The error's note names the ones that do, such as `Toggle` for a `bool`.
+- **"the panel at `/admin` can't boot"** when the application starts, followed by a list such as "PostResource: a create could leave out `title`, whose column the model requires": the panel reports every problem of its resources and pages at once. In this example, a column that is neither an `Option` nor `#[default]` needs a field that the create page requires, with `required()` or `required_on(Operation::Create)`, or that has a `default(..)`, so the mistake can't reach a user as a failed `INSERT`. The `panel_boots` test runs the same checks under `cargo test`.
+- **"the theme `/build/halogen/theme.css` isn't in the public directory"** in that list: the panel loads a [custom theme](panel.md#custom-theme) that hasn't been compiled. Build it with the Tailwind CLI command that `make:halogen-theme` printed, and build it again whenever Halogen or your components change.
 - **"`PostPolicy` lacks a method that `#[halogen::resource]` authorizes with"**: the policy needs `view_any`, `create`, `update` and `delete`, as [the policy](#the-policy) shows.
-- **The login page says the credentials don't match** for a user whose password is right: `AdminPolicy::view_panel` denies the user. The login page doesn't tell a denied user apart from a wrong password.
-- **Nobody can log in outside local development and tests**: the installed `view_panel` lets users in only while `APP_ENV` is `local` or `testing`. Write your own rule in `src/policies/admin.rs`.
+- **The login page says the credentials don't match** for a user whose password is right: `AdminPolicy::view_panel` denies the user. The login page doesn't distinguish a denied user from a wrong password.
+- **Nobody can log in outside local development and tests**: the installed `view_panel` admits users only while `APP_ENV` is `local` or `testing`. Write your own rule in `src/policies/admin.rs`.
 - **"There's no `#[model] struct Post` in the modules of src/lib.rs"** from a generator: no `mod` declaration leads to the model's file. Declare its module, or pass the file with `--path`.
 - **A relationship select has no options**: the related model has no resource in the panel, or that resource's policy denies the user `view_any`.
