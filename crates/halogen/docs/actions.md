@@ -3,6 +3,10 @@
 - [Introduction](#introduction)
 - [Record actions](#record-actions)
 - [Modals and input](#modals-and-input)
+  - [Opening on the record](#opening-on-the-record)
+  - [Steps](#steps)
+  - [Footer actions](#footer-actions)
+  - [Shaping the modal](#shaping-the-modal)
 - [How an action shows](#how-an-action-shows)
 - [Results and notifications](#results-and-notifications)
 - [Listing a resource's actions](#listing-a-resources-actions)
@@ -93,7 +97,22 @@ A modal's fields work as a form's do, conditions included, within these limits:
 - A relationship select chooses among the records that the resource's form offers on the column of the same name and title, so that both keep to the same scope and policy. The panel fails to boot when the form has no such select.
 - A file field uploads for a column of a resource's form, so a modal holds none.
 
-Handing a post to another writer chooses among the staff that the post form's author select offers:
+Each action's endpoint answers [Precognition](https://laravel.com/docs/precognition) requests: the server authorizes the request as it would the run, validates the input, or only the fields that the request names, and stops before `handle` with a `204` when the input is valid. The modal sends one before a wizard's next [step](#steps) and before a [footer action](#footer-actions) opens. A Precognition request runs nothing, so it doesn't count against the action's `rate_limit`; Precognition requests are throttled to 60 a minute per user.
+
+When the panel turns [`unsaved_changes_alerts()`](panel.md#requests-and-writes) on, closing a modal whose fields the user changed, by Cancel, Escape, the close button or a click outside it, asks first whether to discard the changes, and leaving the page asks as a form does.
+
+### Opening on the record
+
+A record action's modal can show the record it opens for. The page asks for what the modal shows of the record when the modal opens, as a partial reload of the page's `actionModal` prop, which the server authorizes as the run: a user who may not run the action on the record gets the run's `403`, which shows as a danger toast, and no modal.
+
+| Method | Shows |
+|---|---|
+| `fill(\|record, user: &User\| Input { .. })` | The input that the fields start from, in place of their defaults. A relationship select shows the label of the record it starts on. A field that the user may not see receives nothing. |
+| `modal_heading_with(\|record\| ..)` | The heading, worded for the record, in place of `modal_heading`. |
+| `modal_description_with(\|record\| ..)` | The text under the heading, worded for the record, in place of `modal_description`. |
+| `content(Infolist::new().components((..)))` | The record's entries above the fields, read-only, as the View page shows its infolist (see [Entries](entries.md)). The panel fails to boot when it has a lazy section, which the modal shows at once. |
+
+`fill`'s user is the resource's user type, which the panel checks as it boots. A bulk, page or user menu action has no one record to show, so the panel fails to boot when one of them sets these. Handing a post to another writer opens on the post's current author, among the staff that the post form's author select offers:
 
 ```rust
 # use app::*;
@@ -122,6 +141,7 @@ impl Action<PostResource> for ChangeAuthor {
             .schema((Select::relationship(ChangeAuthorInput::user_id, User::name)
                 .label("New author")
                 .required(),))
+            .fill(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
             .modal_heading("Hand the post over")
             .modal_description("The new author can edit, publish and delete it.")
             .modal_submit_action_label("Change author")
@@ -142,7 +162,76 @@ impl Action<PostResource> for ChangeAuthor {
 # fn main() {}
 ```
 
-The definition's `modal_*` methods shape the modal:
+### Steps
+
+`steps([Step::new("Event").schema((..)), Step::new("Time").schema((..))])` lays a long modal out as a wizard of `halogen::form::Step`s, in place of `schema((..))`, which the user goes through one step at a time. "Next" sends the step's fields to the action's endpoint as a Precognition request and opens the next step once they are valid, and the last step runs the action. The modal keeps its open step to itself, out of the page's URL, and starts again at the first step each time it opens. Each kind of action, bulk and page actions included, takes steps.
+
+### Footer actions
+
+`extra_footer_action::<A>()` offers another record action beside the modal's submit button, which runs instead of this one. It validates this modal's input first, as a Precognition request, then opens `A`'s modal over this one, starting from what `A`'s `FooterAction::fill` reads of that input. When `A` runs, both modals close; when its modal closes, this one is as the user left it, with the focus back on `A`'s button. `A` runs at its parent's endpoint, as `publish.schedule-post`, under its own `authorize`, and may offer footer actions of its own.
+
+Publish's modal offers "Schedule instead", which plans the post into the editorial calendar at the time that Publish's modal holds, without publishing it yet:
+
+```rust
+# use app::*;
+use halogen::action::FooterAction;
+use halogen::form::DateTimePicker;
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
+use laravel::auth::Access;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::admin::actions::PublishInput;
+use crate::admin::resources::PostResource;
+use crate::models::{Post, PostPolicy, Stage, User};
+
+#[derive(Action)]
+pub struct SchedulePost;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct SchedulePostInput {
+    pub publish_on: Option<Timestamp>,
+}
+
+impl Action<PostResource> for SchedulePost {
+    type Input = SchedulePostInput;
+
+    fn definition(definition: ActionDefinition<Post, SchedulePostInput>) -> ActionDefinition<Post, SchedulePostInput> {
+        definition
+            .label("Schedule instead")
+            .icon(Icon::CalendarClock)
+            .schema((DateTimePicker::new(SchedulePostInput::publish_on)
+                .label("Publish on")
+                .required(),))
+            .modal_submit_action_label("Schedule")
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::publish(user, post))
+    }
+
+    async fn handle(post: &mut Post, _user: &User, input: SchedulePostInput) -> laravel::Result<ActionResult> {
+        post.update()
+            .stage(Stage::Ready)
+            .published_at(input.publish_on)
+            .await?;
+        Ok(ActionResult::success("Scheduled."))
+    }
+}
+
+impl FooterAction<PublishInput> for SchedulePost {
+    type Resource = PostResource;
+
+    fn fill(_post: &Post, _user: &User, publish: PublishInput) -> SchedulePostInput {
+        SchedulePostInput { publish_on: publish.published_at }
+    }
+}
+# fn main() {}
+```
+
+Publish's definition then adds `.extra_footer_action::<SchedulePost>()`. An action whose input isn't the parent's `FooterAction` input, or of another resource, fails to compile.
+
+### Shaping the modal
 
 | Method | Sets | Unless set |
 |---|---|---|
@@ -150,9 +239,15 @@ The definition's `modal_*` methods shape the modal:
 | `modal_description` | The text under the heading | A confirmation asks whether to go on |
 | `modal_submit_action_label` | The label of the button that runs the action | "Confirm" for a confirmation, "Submit" for a modal with fields |
 | `modal_icon` | The icon beside the heading | A warning sign for a confirmation |
+| `modal_icon_color` | The icon's color, such as `Color::Success` for an approval | Gray |
 | `modal_width` | How wide the modal is at most | `Width::Medium` for a confirmation or a slide-over, `Width::TwoExtraLarge` for a modal with fields |
+| `modal_alignment` | Where the icon, heading, description and buttons align, as a `halogen::schema::Alignment` | Centered in a modal of `Width::Small`; otherwise the header at the start and the buttons at the end |
+| `sticky_modal_header`, `sticky_modal_footer` | Keeps the heading and the buttons in view while the body scrolls between them | A dialog scrolls as a whole |
+| `without_closing_by_clicking_away()` | Leaves the modal open on a click outside it, for a form that would be costly to fill again | A click outside closes it; Escape, the close button and Cancel always do |
+| `slide_over()` | Opens the modal as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers | A dialog |
+| `slide_over_position` | The side a slide-over enters from, `SlideOverPosition::Start` or `End`, which follow the page's writing direction | The end |
 
-`modal_width` takes a `halogen::Width`, the same sizes that the panel's [content width](panel.md#layout) takes, from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`. `slide_over()` opens the modal as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers.
+`modal_width` takes a `halogen::Width`, the same sizes that the panel's [content width](panel.md#layout) takes, from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`. A slide-over keeps its heading and buttons in view.
 
 ## How an action shows
 
@@ -167,7 +262,7 @@ The definition's `modal_*` methods shape the modal:
 | `requires_confirmation()` | Asks before running an action without input. |
 | `rate_limit(5)` | Runs at most that many times a minute for each user, on each record for a record action; above it, a `429` with a toast that says when to try again. |
 
-A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. The moderation queue's actions are one click each, and a viewer sees why they can't mark a comment as spam:
+A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. Marking a comment as spam takes one click, and a viewer sees why they can't:
 
 ```rust
 # use app::*;
@@ -225,13 +320,14 @@ A `Notification` has a title and a `body`, and a `status`, `Success`, `Warning`,
 
 A resource lists its record actions in `record_actions`, in the order the rows show them, and groups some in a dropdown menu with `ActionGroup`. It lists its bulk actions in `toolbar_actions`, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in action's. Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete.
 
-An action compiles in a resource's list only when it is that resource's. Two actions of one name, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot. The moderation queue approves a comment, or the selected ones, with one click:
+An action compiles in a resource's list only when it is that resource's. Two actions of one name, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot. The moderation queue approves a comment once the moderator has read it whole in the modal, which the list's row cuts short, or approves the selected ones at once:
 
 ```rust
 # use app::*;
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction,
 };
+use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
@@ -273,6 +369,11 @@ impl Action<CommentResource> for Approve {
             .color(Color::Success)
             .icon_button()
             .tooltip("Show on the website")
+            .modal_heading_with(|comment| format!("Approve {}'s comment?", comment.author_name))
+            .content(Infolist::new().components((TextEntry::new(Comment::body).hidden_label(),)))
+            .modal_submit_action_label("Approve")
+            .modal_icon(Icon::Check)
+            .modal_icon_color(Color::Success)
             .visible(|comment| comment.status != CommentStatus::Approved)
     }
 
@@ -402,7 +503,7 @@ impl BulkAction<PostResource> for PublishSelected {
 
 The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record runs in its own transaction, when the panel wraps its writes in them, and dispatches `BulkActionRan`; an error from `handle` rolls that record back and counts it as failed. The toast sums up the run: a success when it ran on every record, a warning when it skipped or failed on some, and a danger when it ran on none.
 
-`deselect_records_after_completion()` clears the selection after the run; by default it stays, so that another bulk action can run on the same records. A bulk action's `rate_limit` counts each run of it by a user. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on none.
+`deselect_records_after_completion()` clears the selection after the run; by default it stays, so that another bulk action can run on the same records. A bulk action's `rate_limit` counts each run of it by a user. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on none. A Precognition request to a bulk action's endpoint validates its input once, whatever the selection.
 
 ## Page actions
 
