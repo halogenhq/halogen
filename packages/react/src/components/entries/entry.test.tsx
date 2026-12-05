@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { usePage } from '@inertiajs/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryView } from '@/components/entries/entry';
 import type { EntryComponent, TextEntry } from '@/types';
 
@@ -131,5 +132,31 @@ describe('EntryView', () => {
         cleanup();
         render(<EntryView component={{ ...cover, placeholder: 'No cover' }} value={null} />);
         expect(screen.getByText('No cover')).toBeTruthy();
+    });
+});
+
+describe('a date and time entry in the panel’s zone', () => {
+    const browser = process.env.TZ;
+
+    afterEach(() => {
+        if (browser === undefined) delete process.env.TZ;
+        else process.env.TZ = browser;
+        vi.mocked(usePage).mockReset();
+    });
+
+    // The panel runs on Hanoi time, seven hours ahead of UTC, in browsers of other zones.
+    it.each(['UTC', 'America/New_York', 'Asia/Tokyo'])('keeps a wall time’s clock in a %s browser', (zone) => {
+        process.env.TZ = zone;
+        const page = usePage();
+        vi.mocked(usePage).mockReturnValue({
+            ...page,
+            props: { ...page.props, panel: { ...page.props.panel, timezone: 'Asia/Ho_Chi_Minh' } },
+        });
+        const expected = new Date('2026-03-04T09:30:00Z').toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+            timeZone: 'UTC',
+        });
+        expect(shown('2026-03-04T09:30:00', { ...entry, format: 'dateTime' })).toBe(expected);
     });
 });

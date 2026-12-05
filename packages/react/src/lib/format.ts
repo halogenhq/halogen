@@ -41,23 +41,39 @@ export type FormattedDate = { text: string; machine: string; full: string };
 export type DateOptions = { timeZone?: string; now?: number };
 
 /**
- * A timestamp, or a calendar date such as `2026-03-04`, in `format`, in the viewer's locale and in `timeZone`, which
- * is the panel's that `useTimeZone` gives. Null when the text isn't one.
+ * A timestamp, a calendar date such as `2026-03-04`, or a wall time such as `2026-03-04T09:30:00`, in `format`, in the
+ * viewer's locale. A timestamp shows in `timeZone`, which is the panel's that `useTimeZone` gives. Null when the text
+ * isn't one.
  */
 export function formatDate(
     format: DateFormat,
     text: string,
     { timeZone, now = Date.now() }: DateOptions = {},
 ): FormattedDate | null {
-    // A calendar date has no time zone: show it as the day it names, not as midnight UTC moved to another zone.
+    // A calendar date and a wall time have no time zone: they show the day and the time they name, which they hold as
+    // UTC and show in UTC, whatever the browser's zone and the panel's.
     const calendar = /^\d{4}-\d{2}-\d{2}$/.test(text);
-    const date = new Date(text);
+    const wall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text);
+    const date = new Date(wall ? `${text}Z` : text);
     if (Number.isNaN(date.getTime())) return null;
-    const zone = { timeZone: calendar ? 'UTC' : timeZone };
+    const zone = { timeZone: calendar || wall ? 'UTC' : timeZone };
     const full = date.toLocaleString(undefined, { ...(calendar ? dateFormats.date : dateFormats.dateTime), ...zone });
-    const machine = calendar ? text : date.toISOString();
-    if (format === 'since') return { text: since(date, now), machine, full };
+    const machine = calendar || wall ? text : date.toISOString();
+    if (format === 'since') return { text: since(wall ? inZone(date, timeZone) : date, now), machine, full };
     return { text: date.toLocaleString(undefined, { ...dateFormats[format], ...zone }), machine, full };
+}
+
+/**
+ * The moment when the clocks of `timeZone`, or else the browser's, show the wall time that `wall` holds as UTC: how
+ * long ago a wall time was is how long ago it was there.
+ */
+function inZone(wall: Date, timeZone?: string): Date {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
+        .formatToParts(wall)
+        .find((part) => part.type === 'timeZoneName')?.value;
+    const [, sign, hours, minutes] = /^GMT([+-])(\d{2}):(\d{2})$/.exec(name ?? '') ?? [];
+    const offset = sign ? (sign === '+' ? 1 : -1) * (Number(hours) * 60 + Number(minutes)) : 0;
+    return new Date(wall.getTime() - offset * 60_000);
 }
 
 /**

@@ -66,6 +66,17 @@ describe('formatDate', () => {
         );
     });
 
+    it('shows a wall time’s clock in any zone, and how long ago it was in the panel’s', () => {
+        const options = { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } as const;
+        const wall = formatDate('dateTime', '2026-03-04T09:30:00', { timeZone: 'Asia/Ho_Chi_Minh' });
+        expect(wall?.text).toBe(new Date('2026-03-04T09:30:00Z').toLocaleString(undefined, options));
+        expect(wall?.machine).toBe('2026-03-04T09:30:00');
+        const now = Date.parse('2026-03-04T04:30:00Z');
+        expect(formatDate('since', '2026-03-04T09:30:00', { timeZone: 'Asia/Ho_Chi_Minh', now })?.text).toBe(
+            new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-2, 'hour'),
+        );
+    });
+
     it('formats nothing that isn’t a date', () => {
         expect(formatDate('dateTime', 'soon')).toBeNull();
     });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { usePage } from '@inertiajs/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { TextColumnCell } from '@/components/columns/text-column';
 import type { ImageColumn, ResourceRecord, TextColumn } from '@/types';
@@ -42,6 +43,33 @@ describe('TextColumnCell', () => {
 
     it('shows the record’s description below the value', () => {
         expect(text({ description: 'slug' }, 'Hello', { slug: 'hello' })).toBe('Hellohello');
+    });
+});
+
+describe('a date and time column in the panel’s zone', () => {
+    const browser = process.env.TZ;
+
+    afterEach(() => {
+        if (browser === undefined) delete process.env.TZ;
+        else process.env.TZ = browser;
+        vi.mocked(usePage).mockReset();
+    });
+
+    // The panel runs on Hanoi time, seven hours ahead of UTC, in browsers of other zones.
+    it.each(['UTC', 'America/New_York', 'Asia/Tokyo'])('keeps a wall time’s clock in a %s browser', (zone) => {
+        process.env.TZ = zone;
+        const page = usePage();
+        vi.mocked(usePage).mockReturnValue({
+            ...page,
+            props: { ...page.props, panel: { ...page.props.panel, timezone: 'Asia/Ho_Chi_Minh' } },
+        });
+        const shown = (text: string, timeZone: string) =>
+            new Date(text).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone });
+        expect(text({ format: 'dateTime' }, '2026-03-04T09:30:00')).toBe(shown('2026-03-04T09:30:00Z', 'UTC'));
+        cleanup();
+        expect(text({ format: 'dateTime' }, '2026-03-04T09:30:00Z'), 'an instant shows in the panel’s zone').toBe(
+            shown('2026-03-04T09:30:00Z', 'Asia/Ho_Chi_Minh'),
+        );
     });
 });
 
