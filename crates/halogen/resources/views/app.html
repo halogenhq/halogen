@@ -8,10 +8,67 @@
         <link rel="stylesheet" href="{{ vendor_asset("halogen", "fonts.css") }}">
         {{ stylesheet }}
         {{ branding }}
+        {% if shell %}
+        {#
+            The shell that the page paints before the bundle runs: the panel's layout, from the props that the page
+            already holds, with placeholders where the page will be. React renders into `#app`, which hides it.
+        #}
+        <style nonce="{{ csp_nonce() }}">
+            #app:not(:empty) ~ [data-halogen-shell] { display: none; }
+            [data-halogen-shell] { display: flex; min-height: 100svh; background: var(--background); color: var(--foreground); }
+            [data-halogen-shell] .bar { border-radius: var(--radius); background: var(--inset); animation: halogen-shell-pulse 1.6s ease-in-out infinite; }
+            [data-halogen-shell="app"] .sidebar { display: none; flex-direction: column; gap: 0.25rem; flex: none; width: var(--sidebar-width, 14.5rem); padding: 0.5rem; border-inline-end: 1px solid var(--sidebar-border); background: var(--sidebar); color: var(--sidebar-foreground); font-size: 0.875rem; }
+            [data-halogen-shell="app"] .brand { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; font-weight: 600; color: var(--foreground); }
+            [data-halogen-shell="app"] .group { padding: 0.75rem 0.5rem 0.25rem; font-size: 0.75rem; font-weight: 500; color: var(--sidebar-muted); }
+            [data-halogen-shell="app"] .item { display: flex; align-items: center; height: var(--nav-item-h); padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+            [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--sidebar-width-icon, 3rem); }
+            [data-halogen-shell="app"][data-collapsed] :is(.brand, .group, .item) { visibility: hidden; }
+            [data-halogen-shell="app"] .main { flex: 1; min-width: 0; }
+            [data-halogen-shell="app"] .header { height: 3.5rem; border-bottom: 1px solid var(--border); }
+            [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: 1.5rem; max-width: 80rem; margin-inline: auto; padding: 1.5rem; }
+            [data-halogen-shell="auth"] { align-items: center; justify-content: center; padding: 1.5rem; }
+            [data-halogen-shell="auth"] .card { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 24rem; }
+            @media (min-width: 40rem) { [data-breakpoint="sm"] .sidebar { display: flex; } }
+            @media (min-width: 48rem) { [data-breakpoint="md"] .sidebar { display: flex; } }
+            @media (min-width: 64rem) { [data-breakpoint="lg"] .sidebar { display: flex; } }
+            @media (min-width: 80rem) { [data-breakpoint="xl"] .sidebar { display: flex; } }
+            @keyframes halogen-shell-pulse { 50% { opacity: 0.5; } }
+            @media (prefers-reduced-motion: reduce) { [data-halogen-shell] .bar { animation: none; } }
+        </style>
+        {% endif %}
         <script type="module" src="{{ vendor_asset("halogen", "app.js") }}" nonce="{{ csp_nonce() }}"></script>
         {{ inertia_head }}
     </head>
     <body class="h-full antialiased">
         {{ inertia }}
+        {% if shell == "app" %}
+        {% set sidebar = page.props.panel.sidebar or {} %}
+        <div data-halogen-shell="app" data-breakpoint="{{ sidebar.breakpoint or "lg" }}" {% if sidebar.isCollapsed %}data-collapsed{% endif %} aria-hidden="true" style="{% if sidebar.width %}--sidebar-width: {{ sidebar.width }};{% endif %}{% if sidebar.collapsedWidth %}--sidebar-width-icon: {{ sidebar.collapsedWidth }};{% endif %}">
+            <div class="sidebar">
+                <div class="brand">{{ page.props.panel.brandName }}</div>
+                {% for group in page.props.panel.navigation or [] %}
+                {% if group.label %}<div class="group">{{ group.label }}</div>{% endif %}
+                {% for item in group.items %}<div class="item">{{ item.label }}</div>{% endfor %}
+                {% endfor %}
+            </div>
+            <div class="main">
+                <div class="header"></div>
+                <div class="content">
+                    <div class="bar" style="width: 12rem; height: 2rem"></div>
+                    <div class="bar" style="height: 2rem; max-width: 24rem"></div>
+                    <div class="bar" style="height: 20rem"></div>
+                </div>
+            </div>
+        </div>
+        {% elif shell == "auth" %}
+        <div data-halogen-shell="auth" aria-hidden="true">
+            <div class="card">
+                <div class="bar" style="height: 2rem; width: 60%; align-self: center"></div>
+                <div class="bar" style="height: 2.25rem"></div>
+                <div class="bar" style="height: 2.25rem"></div>
+                <div class="bar" style="height: 2.25rem"></div>
+            </div>
+        </div>
+        {% endif %}
     </body>
 </html>

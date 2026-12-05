@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
 import { InboxIcon, PlusIcon, SearchXIcon } from 'lucide-react';
+import { CreateLink } from '@/components/create-link';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
@@ -53,7 +53,7 @@ export function DataTableEmpty({ resource, narrowed, createUrl, onReset }: Props
                 </Button>
             ) : (
                 createUrl && (
-                    <Button className="mt-2" render={<Link href={createUrl} />}>
+                    <Button className="mt-2" render={<CreateLink href={createUrl} />}>
                         <PlusIcon />
                         {t('resources.actions.new', { label: resource.modelLabel })}
                     </Button>
