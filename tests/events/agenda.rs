@@ -515,7 +515,7 @@ async fn a_save_conflicts_with_a_record_that_changed_since_the_page_opened(app: 
     stale_save(&app, &saved, &current, keys)
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Meetup saved");
     assert_eq!(agenda(&saved).await?, ordered(&[("Doors open", 30), ("Talks", 90)]));
     Ok(())
 }

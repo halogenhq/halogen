@@ -1,9 +1,10 @@
 //! The post's licensed cover and the images of its content, which stay on the private `local` disk:
-//! uploads that wait for a save, who may upload, how often and how much, signed previews and the
-//! files a save replaces.
+//! uploads that wait for a save, who may upload, how often and how much, signed previews, and the
+//! files a save replaces and a delete removes.
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, User};
+use halogen::action::DeleteAction;
 use halogen::testing::prelude::*;
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -79,6 +80,27 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
     assert!(path.starts_with("covers/") && path.ends_with(".png"), "{path}");
     local.assert_exists(&path).await;
     assert!(waiting_uploads(&local).await?.is_empty(), "the save took the upload");
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = User::factory().author().create().await?;
+    local.put("covers/gone.png", "gone").await?;
+    local.put("covers/kept.png", "kept").await?;
+    let post = covered(&author, "Covered", "covers/gone.png").await?;
+    let other = covered(&author, "Also covered", "covers/kept.png").await?;
+
+    // `after_delete` takes the cover off the private disk, and the post's alone.
+    app.halogen()
+        .call_action::<PostResource, DeleteAction>(post.id, ())
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    local.assert_missing("covers/gone.png").await;
+    local.assert_exists("covers/kept.png").await;
+    app.assert_database_has("posts", json!({ "id": other.id })).await;
     Ok(())
 }
 

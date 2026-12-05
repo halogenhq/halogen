@@ -14,22 +14,83 @@ use crate::edit_of;
 use crate::support::{draft, new_post};
 
 #[laravel::test]
-async fn a_new_post_starts_with_its_writer_as_the_author(app: Application) -> laravel::Result<()> {
+async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Result<()> {
     let contributor = User::factory().contributor().create().await?;
     let page = app.halogen().create::<PostResource>().acting_as(&contributor).await;
     let page = page.assert_halogen();
-    assert_eq!(page.form_field("user_id")["default"], json!(contributor.id.to_string()));
-    page.equals("optionLabels", json!({ "user_id": contributor.name }));
+    assert!(page.form_field("user_id").get("default").is_none());
+    page.equals("optionLabels", json!({}));
 
     app.halogen()
-        .store_raw::<PostResource>(json!({ "title": "Mine by default" }))
+        .store_raw::<PostResource>(json!({ "title": "Mine" }))
         .acting_as(&contributor)
         .await
         .assert_redirect_contains("/edit");
-    let post = Post::first_where(Post::title.eq("Mine by default"))
-        .await?
-        .expect("created");
+    let post = Post::first_where(Post::title.eq("Mine")).await?.expect("created");
     assert_eq!(post.user_id, contributor.id);
+
+    // The author shows read-only: Change author hands the post over.
+    let page = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&contributor)
+        .await
+        .assert_halogen();
+    assert_eq!(page.form_field("user_id")["readOnly"], true);
+    page.equals("optionLabels", json!({ "user_id": contributor.name }));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_published_without_a_date_goes_out_now(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let before = laravel::now().timestamp();
+
+    // `mutate_before_create` dates it once the input is valid, before the model's setters run.
+    app.halogen()
+        .store_raw::<PostResource>(json!({ "title": "Out now", "published": true, "published_at": null }))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    let post = Post::first_where(Post::title.eq("Out now")).await?.expect("created");
+    assert!(post.published_at.expect("dated") >= before);
+
+    // A draft keeps no date.
+    app.halogen()
+        .store_raw::<PostResource>(json!({ "title": "Not yet", "published": false }))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    let draft = Post::first_where(Post::title.eq("Not yet")).await?.expect("created");
+    assert_eq!(draft.published_at, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let words = "word ".repeat(450);
+    let untimed = create!(Post::factory() { user: &editor, content: format!("<p>{words}</p>") }).await?;
+    let timed = create!(Post::factory() { user: &editor, reading_time: 7 }).await?;
+
+    // `mutate_before_fill` estimates 450 words at three minutes; a save keeps what the form shows.
+    app.halogen()
+        .edit::<PostResource>(untimed.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("record.reading_time", 3);
+    assert_eq!(
+        Post::find_or_fail(untimed.id).await?.reading_time,
+        None,
+        "filling writes nothing"
+    );
+    app.halogen()
+        .edit::<PostResource>(timed.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("record.reading_time", 7);
     Ok(())
 }
 
@@ -315,6 +376,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
     let post = create!(Post::factory().published() { user: &editor }).await?;
     let at = post.published_at;
     assert!(at.is_some(), "a published post has a date");
+    let republished_at: Timestamp = "2026-12-03T08:00:00Z".parse().expect("a valid timestamp");
 
     app.halogen()
         .update::<PostResource>(
@@ -350,14 +412,18 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
             edit_of(&post)
                 .set(Post::title, "Republished")
                 .set(Post::published, true)
-                .set(Post::published_at, None),
+                .set(Post::published_at, Some(republished_at)),
         )
         .acting_as(&editor)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     let republished = Post::find_or_fail(post.id).await?;
     assert!(republished.published);
-    assert_eq!(republished.published_at, None, "a shown field writes its value");
+    assert_eq!(
+        republished.published_at,
+        Some(republished_at),
+        "a shown field writes its value"
+    );
     Ok(())
 }
 
@@ -443,7 +509,7 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("optionLabels", json!({}));
+        .equals("optionLabels", json!({ "user_id": "Zoe Editor" }));
     Ok(())
 }
 
@@ -870,5 +936,71 @@ async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) ->
         .assert_notified(Status::Danger, refused);
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Kept");
     assert_eq!(tag_names(&post).await?, ["Rust"], "the detach rolled back too");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_create_link_fills_only_the_fields_that_the_writer_may_change(app: Application) -> laravel::Result<()> {
+    let contributor = User::factory().contributor().create().await?;
+    let admin = User::factory().admin().create().await?;
+    let url = format!(
+        "{}?fill[title]=Pitch&fill[reading_time]=5&fill[fee]=500&fill[published]=1&fill[featured]=1\
+         &fill[user_id]={}&fill[unknown]=x",
+        app.halogen().create_url::<PostResource>(),
+        admin.id,
+    );
+
+    // A contributor can't see the fee or the featured flag, nor publish, and no one chooses the
+    // author.
+    let page = app.get(&url).acting_as(&contributor).await;
+    let page = page.assert_halogen();
+    assert_eq!(page.form_field("title")["default"], "Pitch");
+    assert_eq!(
+        page.form_field("reading_time")["default"],
+        5,
+        "the text is read as the column's number"
+    );
+    assert_ne!(
+        page.form_field("published")["default"],
+        true,
+        "a field they can't change keeps its own"
+    );
+    for hidden in ["fee", "featured"] {
+        page.assert_form_field_does_not_exist(hidden);
+    }
+    assert!(
+        page.form_field("user_id").get("default").is_none(),
+        "the server sets the author"
+    );
+    page.equals("optionLabels", json!({}));
+
+    // An admin sees and changes them, and a value that isn't one of its column's is left out.
+    let url = format!("{url}&fill[expires_on]=soon");
+    let page = app.get(&url).acting_as(&admin).await;
+    let page = page.assert_halogen();
+    assert_eq!(page.form_field("fee")["default"], 500);
+    assert_eq!(page.form_field("published")["default"], true);
+    assert_eq!(page.form_field("featured")["default"], true);
+    assert!(page.form_field("expires_on").get("default").is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn saving_a_live_post_says_that_readers_see_it(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Rust 2027", published: true }).await?;
+    let view = laravel::url::to(&app.halogen().show_url::<PostResource>(post.id));
+    app.halogen()
+        .update::<PostResource>(post.id, edit_of(&post))
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notification(
+            halogen::Notification::new("Post saved")
+                .status(Status::Success)
+                .body("Rust 2027 is live: readers see this version now.")
+                .actions([halogen::NotificationAction::new("View").url(view)]),
+        );
     Ok(())
 }
