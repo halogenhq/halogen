@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
+import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +21,7 @@ import { TextareaField } from '@/components/fields/textarea';
 import { TimePickerField } from '@/components/fields/time-picker';
 import { ToggleField } from '@/components/fields/toggle';
 import { ToggleButtonsField } from '@/components/fields/toggle-buttons';
-import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, SelectOption } from '@/types';
+import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, Select, SelectOption } from '@/types';
 
 afterEach(cleanup);
 
@@ -580,6 +581,65 @@ describe('SelectField with options from another field', () => {
                 ['10', '3'],
             ]),
         );
+    });
+});
+
+describe("the selects and the tags input as WAI-ARIA's combobox", () => {
+    const url = '/admin/posts';
+
+    afterEach(() => vi.restoreAllMocks());
+
+    /**
+     * Runs UI SDK's check of the combobox pattern on a field: its role, name, expanded state and popup, the references
+     * between them, and its keys. The select's popup follows the select-only combobox, and a search's the editable one.
+     */
+    async function checkCombobox() {
+        await act(async () => {
+            await checkPattern(screen.getByRole('combobox').closest('[data-slot="field"]')!, 'combobox');
+        });
+    }
+
+    it.each<[string, Partial<Select>]>([
+        ['a select', { options }],
+        ['a multiple select', { options, multiple: true }],
+        ['a searchable select', { options, searchable: true }],
+        ['a searchable multiple select', { options, searchable: true, multiple: true }],
+        [
+            'a select with option groups',
+            { options, optionGroups: [{ label: 'Archive', options: [{ value: 'archived', label: 'Archived' }] }] },
+        ],
+    ])('builds %s', async (_, select) => {
+        const component = { ...base, label: 'Status', ...select };
+        controlled(component.multiple ? [] : null, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        await checkCombobox();
+    });
+
+    it("builds a relationship select on the server's search", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = {
+            ...base,
+            name: 'tags',
+            label: 'Tags',
+            multiple: true,
+            relationship: { titleAttribute: 'name' },
+        };
+        controlled([], (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        await checkCombobox();
+    });
+
+    it('builds the tags input with suggestions', async () => {
+        controlled([], (props) => (
+            <TagsInputField component={{ ...base, label: 'Tags', suggestions: ['rust', 'laravel'] }} {...props} />
+        ));
+        await checkCombobox();
+    });
+
+    it('builds the tags input without suggestions', async () => {
+        controlled(['rust'], (props) => <TagsInputField component={{ ...base, label: 'Tags' }} {...props} />);
+        await checkCombobox();
     });
 });
 
