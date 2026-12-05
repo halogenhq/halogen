@@ -10,6 +10,22 @@ Filament is the reference for feature coverage and a source of familiar names. I
 
 Wherever Rust, laravel-rust or a real SPA allows a better design, Halogen uses it. That covers compile-time guarantees, generated types, performance, async, queues and durable workflows, realtime, and single-binary deploys. When Halogen's design departs from Filament's, the phase spec says why. Halogen wins by being better, not by being a port.
 
+### D46: Independent, complete and AI-forward
+
+On 2026-12-04 Taylor Otwell posted that he is "very interested in the next-gen Nova / admin for Rust / Go", that "it will be very AI forward, possibly a mix of generative UI and fixed, and have MCP", and that he would "like it to be free and open source" (https://x.com/taylorotwell/status/2128905845635428441). It is an intent; no product exists. A free first-party admin would compete with Halogen for the same users.
+
+The maintainer decided on 2026-12-05 that Halogen keeps going independently, under the MIT licence, and competes on four things at once:
+- **Type-safe:** builders bound to typed columns, relations and actions, so misuse fails `cargo check` (D7, D21, D26).
+- **Complete:** full Filament 6.x parity and what Nova, React-Admin and Refine do better, in v1 (D16).
+- **Fast:** a real SPA on Inertia 3 (D33) and a Rust server measured by the bench (P38 T38.2).
+- **AI-forward in core:** an MCP server (D47), AI access through tokens and OAuth (D48) under the policies (D49), generative UI (D50), an in-panel chat on the host's own provider (D51) and dev-time MCP for coding agents (D52), all free (D34).
+
+Two rules follow:
+- **Standards, not Halogen-only protocols:** MCP 2026-07-28, MCP Apps, OAuth 2.1 as MCP's authorization spec profiles it, and the AI SDK's UI message stream, so any MCP host and client works with a Halogen panel.
+- **On the framework's own facilities:** MCP, tokens, OAuth and AI go to laravel-rust first (D38), and Halogen moves onto each as it lands. Halogen never competes with the framework: a first-party admin and Halogen would share its base.
+
+The research behind D46–D52 is `docs/research/ai-and-mcp-2026-12-05.md`.
+
 ### D33: Inertia 3 primitives before hand-rolled code
 
 D23 applied to the frontend. Before writing a custom equivalent, use what Inertia 3 already ships and tests: native optimistic visits, cache tags and invalidation, `optional` props with `<WhenVisible>`, instant visits, `rememberKey`/`dontRemember`, live props and Precognition. Specs cite the Inertia source they build on (`IN/packages/core/src/router.ts`, `response.ts:136-141`).
@@ -138,7 +154,7 @@ The response is never 409 or 423: Inertia reserves 409 for version and location 
 
 ### D25: Write events are a core contract
 
-`RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` are dispatched inside the P22 transaction, so `#[listener(at_dispatch)]` listeners commit or roll back with the write (`LR/docs/events.md:376-396`). They carry a projected diff, with `PasswordHash` and `Encrypted<T>` values masked by type, and the actor from `context::add_hidden("halogen.actor")`.
+`RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` are dispatched inside the P22 transaction, so `#[listener(at_dispatch)]` listeners commit or roll back with the write (`LR/docs/events.md:376-396`). They carry a projected diff, with `PasswordHash` and `Encrypted<T>` values masked by type, the actor from `context::add_hidden("halogen.actor")`, and the origin: the panel, an MCP token or OAuth client, or the panel's assistant (D49, P55 T55.6).
 
 Panel writes stay instance writes, because bulk query writes fire no events (`LR/docs/models.md:1638-1642`). The event shape is plugin API and is frozen by P18. On 2026-12-04 the maintainer put the audit trail in core (D34): P53's activity log stores the events, with a timeline and diffs on View pages and a filterable panel page; until then audit storage and the timeline UI were left to a paid plugin.
 
@@ -206,6 +222,98 @@ They match or exceed Filament 6.x, and typed builders let Halogen enforce them a
 
 The default policy is `script-src 'nonce-…' 'strict-dynamic'` with no `'unsafe-eval'`, and a Playwright test fails on any violation. A strict `style-src` is claimed only after it is measured. The theme comes from an `appearance` cookie that Halogen middleware renders into `<html>`. That replaces next-themes and its inline script, which would otherwise need a nonce. With no SSR, the server is the only place to set the theme before first paint. Filament can't drop `'unsafe-eval'` (`F6/docs/09-advanced/06-security.md:516`).
 
+## AI and MCP
+
+### D47: An MCP server in core
+
+Each panel can serve a Model Context Protocol server at `{panel}/mcp`, in core and free (P55). The host turns it on with `Panel::mcp(..)`, and `halogen:install` turns it on for a new application. It speaks MCP 2026-07-28 over Streamable HTTP, and the initialize-based versions that its SDK still serves, since which clients speak 2026-07-28 is unverified.
+
+- **A few generic tools, not one per resource:** `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. A model chooses tools worse past 30–50 of them (`docs/research/ai-and-mcp-2026-12-05.md`, section 5), and a tool per resource and operation grows with the panel. `describe-resources` returns each reachable resource's fields, filters, sorts and actions, with the JSON Schemas of their inputs generated from the typed forms and action inputs (D26).
+- **Listed per caller:** `tools/list` holds only the tools the credential's scopes and the user's policies allow, which the spec permits (it may vary by credentials, never by connection).
+- **The panel's own code path:** a tool runs the resource's query scope, projection, validation, transaction, write events and action handlers. It is another door into the same handlers, not a second implementation, so a fix or a policy applies to both.
+- **On the framework's MCP:** P55 builds on laravel-rust's `mcp` feature once it lands (U33). Until then it mounts rmcp 3.x, the Tier 1 Rust SDK, with laravel-rust's public API, carrying the request's context into rmcp's tasks with `Context::scope` (D38's first case), and moves to the framework's API when it lands.
+
+This supersedes D34's MCP gateway, which was not in v1 "because it exposes real permissions to prompt-injected agents and needs its own token and scope design". D48 is that design and D49 bounds what an agent can do; leaving the server out was the alternative, and the maintainer chose to answer the risk instead.
+
+The maintainer decided the server in core on 2026-12-05, and the same day that it is opt-in per panel with `Panel::mcp(..)`, which `halogen:install` turns on for a new application, while an existing panel opts in.
+
+### D48: AI clients sign in as the user
+
+An AI client always acts as a user of the panel, never as a service account, through one of two credentials. Both carry scopes (D49), and neither ever reaches further than the user can in the panel.
+
+- **Personal access tokens:** a user creates them on their account page (P54): a name, read-only or read-and-write scopes, optionally narrowed to some resources, and an expiry. The token is shown once, stored as a hash, revocable, and records its last use; creating one asks for a recent confirmation (P51 T51.3). For CI and clients without OAuth.
+- **OAuth 2.1, as MCP's authorization spec profiles it:**
+  - Halogen is the resource server: RFC 9728 protected-resource metadata, RFC 8707 audience validation, `WWW-Authenticate` challenges with `resource_metadata` and `scope`, 403 `insufficient_scope` for step-up, `Origin` validation, and no token issued for anything else accepted or passed on.
+  - The authorization server registers clients by Client ID Metadata Documents, and by Dynamic Client Registration only as a fallback, since 2026-07-28 deprecates it. It checks the RFC 9207 issuer and asks the user's consent on a panel page that names the client, its redirect URI and the scopes, where the user can narrow them; the user revokes a client on the same account page.
+  - **Enterprise-managed authorization:** the authorization server also takes MCP's Enterprise-Managed Authorization extension (`io.modelcontextprotocol/enterprise-managed-authorization`, Stable, revision 2026-07-28). An organization's identity provider issues an Identity Assertion JWT Authorization Grant, which the client exchanges through the RFC 7523 JWT bearer grant with no consent screen, since the IdP's policy grants the access. Halogen trusts only the issuer the deploy configures, links the assertion's subject to an existing user and never creates one, issues no refresh token, and caps the grant with the user's policies (D49), as for any credential (P54 T54.7).
+- **Upstream first (D38).** laravel-rust 0.2.0 has neither, only `RequestGuard`:
+  - Personal access tokens are U36, which revives Taylor Otwell's own #268, closed with its base branch. Halogen can build them correctly with the public API, a host-generated token store and its own guard, so it ships them meanwhile (D38's first case) and moves to the framework's when they land.
+  - The authorization server is U37. Halogen first writes it as the upstream pull request, so every laravel-rust application gets the same server. If upstream declines it, or hasn't merged it when P54 runs, Halogen builds its own on laravel-rust's public API (D38's first case), and moves to the framework's when it lands, deleting its own (D36).
+  - Either way the server is written from the specifications, since no maintained Rust OAuth server library covers MCP's profile (oxide-auth's last release is 0.6.1, of 2024-06-02): OAuth 2.1 with PKCE, RFC 8414 metadata, RFC 9728, RFC 8707 audiences, RFC 9207's `iss`, Client ID Metadata Documents with Dynamic Client Registration only as a fallback, and the consent screen in the panel. The MCP conformance suite's authorization-server scenarios run against it in CI.
+  - The resource server's challenges need U35's request-guard hooks. Until they land, Halogen's MCP route answers its own challenges, which the public API allows.
+
+The maintainer decided the two credentials and upstream first on 2026-12-05, and later that day that Halogen builds its own authorization server when U37 hasn't merged, so no part of v1 waits for U37, and that enterprise-managed authorization is in v1.
+
+### D49: What an AI client may do
+
+- **The policies are the ceiling.** What a call may do is the intersection of the user's policies, the credential's scopes and the resource's AI access. A token can narrow what the user may do, and nothing widens it.
+- **Read by default:** in a panel with MCP on, every resource can be described, listed, read and searched under its policies. A resource opts out with `McpAccess::none()`.
+- **Writes are opt-in per resource:** `McpAccess::read().create().update().delete()`, and actions one by one by type, `.action::<Publish>()` (D26).
+- **Fields are what the panel shows that user:** lists carry the table's projection and reads the View page's (D11), narrowed by `visible_to` (P27). `PasswordHash` and `Encrypted<T>` values, hidden fields and undeclared columns never leave the server, and `.without_fields([Post::fee])` keeps a field that the user may see away from AI clients.
+- **Destructive work is confirmed by the user:** a delete, and an action that requires confirmation or is marked destructive, answers `input_required` with a form elicitation that names what will change, its state signed and bound to the user (MCP's multi-round-trip requests). A client without form elicitation gets a URL elicitation to the panel's own confirmation modal (P8 T8.11's deep links); a client with neither is refused. A consent or a token's scope is not a confirmation.
+- **Annotations tell the truth:** `readOnlyHint`, `destructiveHint` and `idempotentHint` per tool, and `openWorldHint: false`, since a tool never reaches outside the application.
+- **Rate limits:** per credential and per user, after authentication, and per address before it, through the framework's limiter; MCP's tools page requires them.
+- **Every write keeps its origin:** write events carry the origin (the panel, an MCP token or OAuth client, or the panel's assistant), and the activity log shows it, such as "Minh Nguyen via Claude" (P53). Creating a token, a consent, a step-up and a revocation are security events (P46 T46.4).
+- **Record content is data, never instructions:**
+  - a result carries `structuredContent` and a text block that marks record values as untrusted data from the application;
+  - tool and server descriptions come only from code and the host's labels, never from records;
+  - results are bounded (at most 50 rows a page, long text truncated with the way to read it whole);
+  - no tool runs SQL, code or a URL that the model supplies;
+  - state between calls is a signed handle bound to the user, never a credential.
+
+The maintainer decided the read default, opt-in writes, the elicitation, the origin and the rate limits on 2026-12-05. The field rules and the untrusted-data handling follow from D11 and MCP's security guidance.
+
+### D50: Generative UI is Halogen's schema, emitted by the model
+
+The AI composes interfaces from Halogen's own component catalog (D2): it emits Halogen schema, and the prebuilt renderer draws it. It never writes code, HTML, CSS or styles, and nothing it writes is executed.
+
+- **Constrained and checked twice.** A generated screen is a composition of a subset of the catalog: layouts (grid, section, tabs), stats, charts, tables, record views and Markdown text. A JSON Schema generated from the Rust types constrains the model's output (the tool's input schema, or structured output), and the server validates it again: every resource, column, filter, aggregate and action it names must be declared, reachable and visible to the viewer.
+- **Queries, not data.** A chart or a table names a resource, its filters, a typed aggregate and a grouping (P11's typed aggregates), and the server runs it under the viewer's query scope and projection. The model can't invent a number or read past a policy, and a saved screen shows today's data.
+- **Mixed with the declared UI.** A generated screen opens beside the declared pages. The user can save it as a dashboard of their own or share it with the team, stored on the server as saved views are (D22), and pin it to the navigation. It never replaces or changes a declared page.
+- **In MCP hosts, through MCP Apps.** One `ui://` resource holds Halogen's prebuilt catalog; `list-records`, `get-record` and `render-view` point at it, and paging, saving and actions inside it are app-only tools, authorized as every tool is (D49). Claude, ChatGPT, VS Code and Microsoft 365 Copilot render it.
+- **Versioned with the schema.** Compositions are schema v1 and join the corpus (D31).
+
+Alternatives:
+- **A2UI 1.0** is the same pattern as a generic standard: a flat component list bound to a data model, with a catalog per renderer. Halogen's catalog carries the resource, column, field and policy semantics that the server checks; A2UI would add a second format and a data-binding model, and it has no Rust SDK.
+- **Model-written code or HTML,** as an artifact, would run model output on the panel's privileged origin.
+
+The maintainer decided full generative UI in v1, both surfaces, on 2026-12-05. The research (section 6) chose the mechanism: A2UI and json-render standardise it, and MCP Apps is the one cross-host standard.
+
+### D51: An in-panel assistant on the host's provider
+
+The panel ships an AI chat in core, free, off until the host configures a provider (P56). The host chooses the provider and model and supplies its own key in its configuration, as Laravel's `config/ai.php` does. Halogen ships no key, no proxy, no hosted service and no telemetry.
+
+- **The same tools and rules as MCP:** the assistant calls the MCP server's tools in the process, as the logged-in user with their session, under D49: the policies, the resources' AI access, the field rules, the confirmation of destructive work (shown as the panel's own confirmation modal), the rate limits and the origin ("via the assistant").
+- **Generative UI** (D50) appears in the conversation and opens as a screen.
+- **A standard stream:** the AI SDK's UI message stream over laravel-rust's streamed responses, read by `@ai-sdk/react`'s `useChat`. Inertia has no streaming chat primitive (D33), and the protocol is documented for custom servers, typed per tool and emitted by Laravel's own AI SDK. AG-UI was the alternative; its React layer is CopilotKit's.
+- **The provider layer:** rig-core, the maintained multi-provider crate, behind Halogen's configuration and out of its public API, until laravel-rust ships an official AI package (U41); then Halogen switches to it and drops rig-core (D38's first case, D36). Neither Anthropic nor OpenAI publishes a Rust SDK yet.
+- **Conversations are the user's:** stored per user in a host-generated table, never shown to others, and pruned by `halogen:prune`. The docs say what reaches the provider: the user's messages and the results of the tools it calls.
+- **Cost:** a per-user rate limit and a daily token budget that the host sets.
+
+The research's "AI query bar" is this assistant, opened from the command palette (P42).
+
+The maintainer decided the assistant in core on the host's provider on 2026-12-05, and the same day rig-core until the framework's AI package, then the switch. Halogen supports that package upstream with a comment on #799, posted after the maintainer reviews its draft (U41).
+
+### D52: Dev-time MCP for coding agents
+
+Coding agents get Halogen's context through MCP while a developer builds a panel (P57). It is local-only (stdio), read-only, and fails closed outside `local` and `testing`, as Laravel Boost does.
+
+- **What it serves:** a search of Halogen's version-matched docs that the crate bundles (P19 T19.2); each resource's declaration (fields, columns, filters, actions and the policy matrix); the schema a page emits for a role (P41 T41.4); `halogen:doctor`'s report (P41 T41.1); and the bundled agent skill.
+- **On rmcp first, then the framework's MCP and Laravel Boost:** the tools run on Halogen's own local server, over rmcp's stdio transport behind `halogen:mcp` until the framework's MCP lands (U33), then through it, until Boost lets a package add tools to its server. Halogen's guideline and skill ship as Boost package resources once Boost takes them, as PHP packages ship theirs (U39, U40); until then `halogen:install --agents` writes the skill (D38's first case).
+- **Never records:** the dev server reads code, schema and configuration. Records go only through the runtime server, under D48 and D49.
+
+The maintainer decided on 2026-12-05 that dev-time MCP is in v1, and the same day that it runs early, in wave I after P41's doctor: it needs nothing else that isn't done, and only its move onto the framework's MCP and Boost (P57 T57.5) waits for upstream.
+
 ## Release
 
 ### D8: Release gate
@@ -226,11 +334,15 @@ MariaDB joined the production targets later on 2026-12-04 (the v1 audit's open d
 
 The maintainer also accepted the scope as the gate the same day: about 380 lane-days by the v1 audit's estimate (section 8, decision 16), with the answers to its open decisions.
 
+On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48).
+
 ### D34: Open-core boundary
 
-Core ships complete contracts and the features users reach for daily, free: write events (D25) and the activity log built on them (P53), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22). The paid plugins planned in `commercial.md` build on core's contracts: the AI assistant. An MCP gateway is not in v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design. Whether it ships in core or in the paid AI plugin is still open; the research recommends the plugin.
+Core ships complete contracts and the features users reach for daily, free: write events (D25) and the activity log built on them (P53), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22), and Halogen's AI: the MCP server, AI access, generative UI, the in-panel assistant and dev-time MCP (D46–D52). The paid plugins planned in `commercial.md` build on core's contracts and never take a feature that core users reach for daily.
 
 On 2026-12-04 the maintainer moved two planned paid plugins into core: named saved views and per-user layouts (D22, P49 T49.6), and the audit trail: recording who did what to which record, its timeline and diff UI, and its filters (D25, P53).
+
+On 2026-12-05 the maintainer moved AI into core (D46, D47). Until then an MCP gateway was out of v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design, and whether it shipped in core or in the paid AI assistant plugin was open; D48 and D49 now answer those risks.
 
 ### D5: v0.1.0 date
 
