@@ -8,8 +8,14 @@
   - [Footer actions](#footer-actions)
   - [Shaping the modal](#shaping-the-modal)
 - [How an action shows](#how-an-action-shows)
+  - [Triggers](#triggers)
+  - [On each record](#on-each-record)
+  - [When the policy denies](#when-the-policy-denies)
+  - [Rate limits](#rate-limits)
 - [Results and notifications](#results-and-notifications)
 - [Listing a resource's actions](#listing-a-resources-actions)
+  - [Groups](#groups)
+  - [Linking to an action](#linking-to-an-action)
 - [URL actions](#url-actions)
 - [Bulk actions](#bulk-actions)
 - [Page actions](#page-actions)
@@ -39,7 +45,7 @@ The Forge's editors publish a post, at once or at the time the modal sets:
 ```rust
 # use app::*;
 use halogen::form::DateTimePicker;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Input, Notification};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -62,6 +68,7 @@ impl Action<PostResource> for Publish {
     fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
         definition
             .icon(Icon::Send)
+            .color(Color::Success)
             .requires_confirmation()
             .schema((DateTimePicker::new(PublishInput::published_at)
                 .label("Publish at")
@@ -97,7 +104,7 @@ A modal's fields work as a form's do, conditions included, within these limits:
 - A relationship select chooses among the records that the resource's form offers on the column of the same name and title, so that both keep to the same scope and policy. The panel fails to boot when the form has no such select.
 - A file field uploads for a column of a resource's form, so a modal holds none.
 
-Each action's endpoint answers [Precognition](https://laravel.com/docs/precognition) requests: the server authorizes the request as it would the run, validates the input, or only the fields that the request names, and stops before `handle` with a `204` when the input is valid. The modal sends one before a wizard's next [step](#steps) and before a [footer action](#footer-actions) opens. A Precognition request runs nothing, so it doesn't count against the action's `rate_limit`; Precognition requests are throttled to 60 a minute per user.
+Each action's endpoint answers [Precognition](https://laravel.com/docs/precognition) requests: the server authorizes the request as it would the run, validates the input, or only the fields that the request names, and stops before `handle` with a `204` when the input is valid. The modal sends one before a wizard's next [step](#steps) and before a [footer action](#footer-actions) opens. A Precognition request runs nothing, so it doesn't count against the action's [rate limit](#rate-limits); Precognition requests are throttled to 60 a minute per user.
 
 When the panel turns [`unsaved_changes_alerts()`](panel.md#requests-and-writes) on, closing a modal whose fields the user changed, by Cancel, Escape, the close button or a click outside it, asks first whether to discard the changes, and leaving the page asks as a form does.
 
@@ -251,18 +258,26 @@ Publish's definition then adds `.extra_footer_action::<SchedulePost>()`. An acti
 
 ## How an action shows
 
+### Triggers
+
+An action shows as its trigger: in a table's rows, a link unless it says otherwise, and in a page's header, a button.
+
 | Option | Does |
 |---|---|
-| `label`, `icon`, `color` | The trigger's text, icon and color. The label defaults to the type's name in sentence case, "Publish selected" for `PublishSelected`. |
-| `button()`, `link()`, `icon_button()` | Shows the trigger as a button, a link, or its icon alone, which its label still names for assistive technology and shows as its tooltip. |
+| `label`, `icon` | The trigger's text and icon. The label defaults to the type's name in sentence case, "Publish selected" for `PublishSelected`. |
+| `button()`, `link()`, `icon_button()`, `badge()` | Shows the trigger as a button, a link, its icon alone, which its label still names for assistive technology and shows as its tooltip, or a badge, as a status that the user can act on. |
+| `color(Color::Success)` | The trigger's color, through the panel's color tokens in both themes. A button is filled with it, a link and an icon button take it as their text's, and a badge is tinted with it. A button without a color is outlined on the card. In a group's menu, `Color::Danger` reads as destructive and any other color tints the item's text. |
+| `outlined()` | Outlines a button in its color rather than filling it, for an action less pressing than the filled one beside it. |
+| `size(ActionSize::Large)` | The trigger's size, `ExtraSmall`, `Small`, the default, which a table row's controls share, `Medium` or `Large`. |
+| `icon_position(IconPosition::After)` | Puts the icon after the label rather than before it. |
+| `labeled_from(Breakpoint::Md)` | Shows the label from the breakpoint up, and the icon alone below it, named by the label, as a phone has room for. |
+| `count_badge(Badge::new(12))` | A count on the trigger's corner, in the subtle tint of the badge's `color` and with its `tooltip`: the [navigation's `Badge`](panel.md#navigation). |
 | `tooltip("..")` | The text that shows when the pointer or the focus rests on the trigger. |
 | `visible(\|record\| ..)` | Hides the action on the records for which the closure is false. |
 | `disabled(\|record\| ..)` | Shows it disabled on the records for which the closure is true. |
-| `authorization_tooltip()` | Shows it disabled, with `authorize`'s denial as its tooltip, rather than hiding it from a user it denies. |
 | `requires_confirmation()` | Asks before running an action without input. |
-| `rate_limit(5)` | Runs at most that many times a minute for each user, on each record for a record action; above it, a `429` with a toast that says when to try again. |
 
-A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. Marking a comment as spam takes one click, and a viewer sees why they can't:
+`ActionSize`, `IconPosition` and `Breakpoint` are in `halogen::schema`. A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. Marking a comment as spam takes one click, and a viewer sees why they can't:
 
 ```rust
 # use app::*;
@@ -282,7 +297,7 @@ impl Action<CommentResource> for MarkAsSpam {
         definition
             .label("Mark as spam")
             .icon(Icon::ShieldX)
-            .color(Color::Danger)
+            .color(Color::Warning)
             .icon_button()
             .tooltip("Hide from the website as spam")
             .authorization_tooltip()
@@ -301,6 +316,112 @@ impl Action<CommentResource> for MarkAsSpam {
 # fn main() {}
 ```
 
+### On each record
+
+A record action can word, draw and color its trigger by the record, so that one action does what reads as two:
+
+| Method | Gives, on each record |
+|---|---|
+| `label_with(\|record\| ..)` | The label, in place of `label`. The modal's heading follows it unless the modal sets its own. |
+| `icon_with(\|record\| ..)` | The icon, in place of `icon`. |
+| `color_with(\|record\| ..)` | The color, in place of `color`. |
+| `badge_with(\|record\| ..)` | The count badge, in place of `count_badge`, or `None` for none. |
+
+The page receives them in each record's state beside the schema, which keeps `label` as the action's name elsewhere, such as in a test. A bulk, page or user menu action has no one record to read them from, so the panel fails to boot when one of them sets these. The Forge's editors pin a published post to the top of the home page, and take it down again, with one action:
+
+```rust
+# use app::*;
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
+use laravel::auth::Access;
+
+use crate::admin::resources::PostResource;
+use crate::models::{Post, PostPolicy, User};
+
+#[derive(Action)]
+pub struct Feature;
+
+impl Action<PostResource> for Feature {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
+        definition
+            .label("Feature")
+            .label_with(|post| if post.featured { "Unfeature" } else { "Feature" })
+            .icon_with(|post| if post.featured { Icon::PinOff } else { Icon::Pin })
+            .color_with(|post| if post.featured { Color::Gray } else { Color::Primary })
+            .authorization_notification()
+            .authorization_message("An editor features posts on the home page.")
+            .visible(|post| post.published || post.featured)
+    }
+
+    async fn authorize(user: &User, _post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::feature(user).into())
+    }
+
+    async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let featured = !post.featured;
+        post.update().featured(featured).await?;
+        Ok(ActionResult::success(match featured {
+            true => "Featured on the home page.",
+            false => "Taken off the home page.",
+        }))
+    }
+}
+# fn main() {}
+```
+
+### When the policy denies
+
+A record whose `authorize` denies the user hides the action. Two options show it instead, with why the user may not run it:
+
+| Option | Shows |
+|---|---|
+| `authorization_tooltip()` | The action disabled, with the denial's message as its tooltip. |
+| `authorization_notification()` | The action as usual, and the denial's message as a danger toast when the user clicks it, without running it. |
+| `authorization_message("..")` | The message of a denial that gives none of its own, such as a policy's `false` or a denial as not found. |
+
+A denial without a message of its own, and without `authorization_message`, still hides the action, so that the user never sees a trigger that does nothing. A request that runs a denied action anyway gets the run's `403`. In The Forge, writers see Feature on their published posts, and learn from its toast that an editor features posts.
+
+### Rate limits
+
+`rate_limit(5)` lets each user run the action five times a minute, on each record for a record action, counted by the framework's rate limiter in the default cache store. `rate_limit_with(Limit::per_day(3))` takes any `laravel::rate_limit::Limit`, whose attempts come back one by one over its period. Above it, the action doesn't run, and the answer is a `429` with a toast that says when to try again; `rate_limited_notification(|wait| ..)` words that toast, from the `laravel::time::ExactDuration` until the next attempt. The Forge's editors send five test emails an hour, so that a mail provider never takes the magazine for a spammer:
+
+```rust
+# use app::*;
+# use halogen::action::PageAction;
+# use halogen::form::TextInput;
+# use halogen::{Action, ActionResult, Input};
+# use laravel::auth::Access;
+# use serde::{Deserialize, Serialize};
+# use crate::admin::pages::SettingsPage;
+# use crate::models::User;
+use halogen::{ActionDefinition, Notification, Status};
+use laravel::rate_limit::Limit;
+# #[derive(Input, Serialize, Deserialize)]
+# pub struct SendTestEmailInput { pub to: String }
+# #[derive(Action)]
+# pub struct SendTestEmail;
+# impl PageAction<SettingsPage> for SendTestEmail {
+#     type Input = SendTestEmailInput;
+#     async fn authorize(_user: &User) -> laravel::Result<Access> { Ok(Access::allow()) }
+#     async fn handle(_user: &User, _input: SendTestEmailInput) -> laravel::Result<ActionResult> { Ok(ActionResult::none()) }
+
+fn definition(definition: ActionDefinition<(), SendTestEmailInput>) -> ActionDefinition<(), SendTestEmailInput> {
+    definition
+        .schema((TextInput::new(SendTestEmailInput::to).label("To").email().required(),))
+        .rate_limit_with(Limit::per_hour(5))
+        .rate_limited_notification(|wait| {
+            Notification::new("Five test emails an hour")
+                .body(format!("Send the next one in {} minutes.", wait.as_millis().div_ceil(60_000)))
+                .status(Status::Warning)
+        })
+}
+# }
+# fn main() {}
+```
+
+A bulk action's limit counts each run of it by a user, and a page or user menu action's each run by a user.
+
 ## Results and notifications
 
 `handle` returns an `ActionResult`, which says what the user sees after the run:
@@ -314,11 +435,11 @@ impl Action<CommentResource> for MarkAsSpam {
 
 `.redirect(url)` sends the user to another page after any of them, as `ActionResult::success("Duplicated.").redirect(PostResource::url(ResourcePage::Edit(&copy.id))?)` opens a copy's edit page (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)). Without it, the user stays on the page the action ran from.
 
-A `Notification` has a title and a `body`, and a `status`, `Success`, `Warning`, `Danger` or `Info`, the default, which gives its color and icon; `icon` and `icon_color` replace them. Its toast closes on its own after the panel's usual time or the `duration` it sets, and `persistent()` keeps it until the user dismisses it. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server; a link whose URL isn't relative or `http`, `https`, `mailto` or `tel` keeps the notification from being sent. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post.
+A `Notification` has a title and a `body`, and a `status`, `Success`, `Warning`, `Danger` or `Info`, the default, which gives its color and icon; `icon` and `icon_color` replace them. Its toast closes on its own after the panel's usual time or the `duration` it sets, and `persistent()` keeps it until the user dismisses it. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server; a link whose URL isn't relative or `http`, `https`, `mailto` or `tel` keeps the notification from being sent. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post, and its links can open an action on a record (see [Linking to an action](#linking-to-an-action)).
 
 ## Listing a resource's actions
 
-A resource lists its record actions in `record_actions`, in the order the rows show them, and groups some in a dropdown menu with `ActionGroup`. It lists its bulk actions in `toolbar_actions`, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in action's. Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete.
+A resource lists its record actions in `record_actions`, in the order the rows show them, and groups some with `ActionGroup`. It lists its bulk actions in `toolbar_actions`, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in action's. Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete.
 
 An action compiles in a resource's list only when it is that resource's. Two actions of one name, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot. The moderation queue approves a comment once the moderator has read it whole in the modal, which the list's row cuts short, or approves the selected ones at once:
 
@@ -347,7 +468,7 @@ impl CommentResource {
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
-            .add::<Approve>()
+            .group(ActionGroup::new().button_group().add::<Approve>())
             .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
     }
 
@@ -412,9 +533,68 @@ impl BulkAction<CommentResource> for ApproveSelected {
 # fn main() {}
 ```
 
+### Groups
+
+An `ActionGroup` shows its actions in a dropdown menu, whose trigger is an icon button named "Open actions", or for bulk actions a "Bulk actions" button. The group takes a trigger's options, `label`, `icon`, `color`, `button()` and the others of [Triggers](#triggers), and these of its own:
+
+| Option | Does |
+|---|---|
+| `group(ActionGroup::new().label("Editorial").add::<Feature>())` | A section of the menu, set apart from the actions around it by a divider, under its label when it has one. A section takes sections of its own. The built-in Delete is set apart from the actions before it as well. |
+| `dropdown_placement(DropdownPlacement::TopStart)` | Where the menu opens beside its trigger, such as above it for a trigger at the foot of the page. It opens below the trigger, up to its end, by default. |
+| `dropdown_width(Width::Small)` | How wide the menu is, from the panel's widths; by default, as wide as its longest label. |
+| `max_height(240)` | How tall the menu grows, in pixels, before it scrolls; by default, as tall as the page leaves it room. |
+| `button_group()` | Shows the actions as one row of joined buttons rather than in a menu, with an icon button outlined as a button, and each section as a menu at the row's end. |
+
+`DropdownPlacement` is in `halogen::schema`. A group or a section with no action that the record offers isn't shown. The Forge's post rows keep the editorial calls, Feature and Change author, apart from Open original, Edit and Delete:
+
+```rust
+# use app::*;
+use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction};
+
+use crate::admin::actions::{ChangeAuthor, Feature, Publish};
+use crate::admin::resources::PostResource;
+
+fn record_actions(actions: Actions<PostResource>) -> Actions<PostResource> {
+    actions.add::<Publish>().group(
+        ActionGroup::new()
+            .group(ActionGroup::new().label("Editorial").add::<Feature>().add::<ChangeAuthor>())
+            .add::<EditAction>()
+            .add::<DeleteAction>(),
+    )
+}
+# fn main() {}
+```
+
+### Linking to an action
+
+A list page whose address names one of its record actions and a record, as `/admin/posts?action=publish&record=12` does, opens that action's modal on the record once the page has authorized it, as the modal's [record content](#opening-on-the-record) is authorized: a user who may not run the action on the record sees the refusal as a toast, and no modal. An action without a modal never runs from an address, so a link can't run anything on its own. The record's edit and View pages open the actions of their headers the same way. The page's address then drops the two, so that the modal opens once.
+
+The resource's `action_url::<A>(&key)` gives that address, typed by the action and the record's key, for a notification's link. The Forge's reviewer of a post finds "Review now" in their notification, which opens Publish on the post:
+
+```rust
+# use app::*;
+use halogen::{Notification, NotificationAction};
+
+use crate::admin::actions::Publish;
+use crate::admin::resources::PostResource;
+use crate::models::{Post, User};
+
+async fn notify(reviewer: &User, post: &Post) -> laravel::Result<()> {
+    let review = NotificationAction::new("Review now")
+        .url(PostResource::action_url::<Publish>(&post.id)?)
+        .mark_as_read();
+    Notification::new("You review a post")
+        .body(post.title.clone())
+        .actions([review])
+        .send_to_database(reviewer)
+        .await
+}
+# fn main() {}
+```
+
 ## URL actions
 
-A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens the page in another tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action, since a `javascript:` URL could run script in the panel. A URL action has no `authorize`, since it writes nothing, so link only to what the user may see. `add_url` lists it, in a group or on its own. A syndicated post links to where it first ran:
+A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens the page in another tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action, since a `javascript:` URL could run script in the panel. A URL action has no `authorize`, since it writes nothing, so link only to what the user may see. It takes a trigger's options, and `add_url` lists it, in a group or on its own. A syndicated post links to where it first ran:
 
 ```rust
 # use app::*;
@@ -503,7 +683,7 @@ impl BulkAction<PostResource> for PublishSelected {
 
 The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record runs in its own transaction, when the panel wraps its writes in them, and dispatches `BulkActionRan`; an error from `handle` rolls that record back and counts it as failed. The toast sums up the run: a success when it ran on every record, a warning when it skipped or failed on some, and a danger when it ran on none.
 
-`deselect_records_after_completion()` clears the selection after the run; by default it stays, so that another bulk action can run on the same records. A bulk action's `rate_limit` counts each run of it by a user. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on none. A Precognition request to a bulk action's endpoint validates its input once, whatever the selection.
+`deselect_records_after_completion()` clears the selection after the run; by default it stays, so that another bulk action can run on the same records. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on none. A Precognition request to a bulk action's endpoint validates its input once, whatever the selection.
 
 ## Page actions
 

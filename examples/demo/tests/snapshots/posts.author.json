@@ -822,6 +822,7 @@
         "name": "publish",
         "label": "Publish",
         "icon": "send",
+        "color": "success",
         "requiresConfirmation": true,
         "schema": [
           {
@@ -862,27 +863,37 @@
       {
         "group": [
           {
-            "name": "change-author",
-            "label": "Change author",
-            "icon": "user-pen",
-            "requiresConfirmation": false,
-            "schema": [
+            "group": [
               {
-                "component": "Select",
-                "relationship": {
-                  "titleAttribute": "name"
-                },
-                "name": "user_id",
-                "label": "New author",
-                "required": true
+                "name": "feature",
+                "label": "Feature",
+                "requiresConfirmation": false
+              },
+              {
+                "name": "change-author",
+                "label": "Change author",
+                "icon": "user-pen",
+                "requiresConfirmation": false,
+                "schema": [
+                  {
+                    "component": "Select",
+                    "relationship": {
+                      "titleAttribute": "name"
+                    },
+                    "name": "user_id",
+                    "label": "New author",
+                    "required": true
+                  }
+                ],
+                "modalHeading": "Hand the post over",
+                "modalDescription": "The new author can edit, publish and delete it.",
+                "modalSubmitActionLabel": "Change author",
+                "modalIcon": "user-pen",
+                "modalWidth": "md",
+                "hasRecordModal": true
               }
             ],
-            "modalHeading": "Hand the post over",
-            "modalDescription": "The new author can edit, publish and delete it.",
-            "modalSubmitActionLabel": "Change author",
-            "modalIcon": "user-pen",
-            "modalWidth": "md",
-            "hasRecordModal": true
+            "label": "Editorial"
           },
           {
             "name": "open-original",
