@@ -252,6 +252,14 @@ impl PostPolicy {
         }
     }
 
+    /// Files the syndication partners' new articles as drafts.
+    pub fn sync_partner_feed(user: &User) -> Access {
+        match user.role.can_edit() {
+            true => Access::allow(),
+            false => Access::deny("An editor syncs the partner feed."),
+        }
+    }
+
     /// Pins a post to the home page.
     pub fn feature(user: &User) -> bool {
         user.role.can_edit()

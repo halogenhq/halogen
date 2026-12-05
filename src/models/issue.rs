@@ -101,6 +101,14 @@ impl IssuePolicy {
     pub fn send_test(user: &User, _issue: &Issue) -> Access {
         composes(user)
     }
+
+    /// Sends the issue to the subscribers, once.
+    pub fn send(user: &User, issue: &Issue) -> Access {
+        match issue.status {
+            IssueStatus::Sent => Access::deny("The issue is already sent."),
+            _ => composes(user),
+        }
+    }
 }
 
 fn composes(user: &User) -> Access {
