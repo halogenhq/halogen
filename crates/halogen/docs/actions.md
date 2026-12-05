@@ -151,7 +151,7 @@ An action compiles in a list only when it is that list's resource's. The panel t
 - The export and the import show only in the list's header or the toolbar, and only with the `fn export` or `fn import` that configures them; one that the resource configures must show somewhere.
 - A place may not hold two actions of one name, and no action may take a built-in action's name.
 - A modal must be one that the user can submit, so its fields' conditions may not read each other in a cycle (see [Modals and input](#modals-and-input)).
-- No two actions of one page may share a [key binding](#key-bindings).
+- The [key bindings](#key-bindings) of one page may not clash, and each must be one that the browser can match.
 
 The Forge's moderators approve a comment once they have read it whole in the modal, which the row cuts short, or approve the selected comments at once. The row shows Approve inline, as a row of joined buttons, and keeps Edit and Delete in its menu:
 
@@ -436,15 +436,20 @@ A denial without a message, and without `authorization_message`, still hides the
 
 ### Key bindings
 
-`key_bindings` runs an action from the keyboard wherever its trigger shows: in a page's header, or on the table row that has the focus, as its trigger would, so an action with a modal opens it. A binding is a key alone, `KeyBinding::new(Key::A)`, or with the platform's primary modifier, `KeyBinding::primary(Key::P)`, which is ⌘ on Apple devices and Ctrl elsewhere; `.alt()` and `.shift()` add those keys, as Publish's `KeyBinding::new(Key::P).alt().shift()` does. `Key` and `KeyBinding` are in `halogen`.
+`key_bindings` runs an action from the keyboard wherever its trigger shows: in a page's header, or on the table row that has the focus, as its trigger would, so an action with a modal opens it. A binding is a key alone, `KeyBinding::new(Key::A)`, or with the platform's primary modifier, `KeyBinding::primary(Key::P)`, which is ⌘ on Apple devices and Ctrl elsewhere; `.alt()` and `.shift()` add those keys, as Publish's `KeyBinding::new(Key::P).alt().shift()` does. An action may take several bindings, any of which runs it. `Key` and `KeyBinding` are in `halogen`; a `Key` is a letter, a digit, Enter, Backspace, Delete, `,`, `.` or `/`.
 
-A character key without ⌘, Ctrl or Alt is a single-key shortcut. It doesn't run while the focus is in a field, and each user can turn single-key shortcuts off in the sheet of shortcuts, for speech input or a stray press; the browser keeps that choice across logins. `?` opens the sheet, which lists the panel's shortcuts, the page's, marking those that run on the focused row, and the keys that move along a table's rows. ⌘K or Ctrl+K opens the command palette, which offers the header's actions that have key bindings beside the records the user opened last, the list's Create, and the sidebar's pages.
+A binding reads as the schema and the boot's reports write it: the held keys in the order `mod`, `alt`, `shift`, then the key, joined by `+`, as `mod+shift+p` or `alt+shift+p`, and an action's several bindings apart by spaces, as `p mod+shift+p`. Shift with `/` is written `?`, the character that it types. `KeyBinding`'s `Display` writes this form, and its `FromStr` reads it.
+
+The browser matches a letter or a digit by the key itself, so Publish's `alt+shift+p` runs on a Mac, where ⌥ turns P into another character, and on a keyboard of another alphabet. It matches `?` however the keyboard's layout types it. It matches `,`, `.` and `/` only by the character they type, which Alt and Shift change: ⌥, types `≤` on a Mac, and Shift with `,` types `<` on a US layout. The boot therefore refuses those keys with Alt, and `,` and `.` with Shift, with a message that names the browser library's issue ([vercel-labs/ui#1974](https://github.com/vercel-labs/ui/issues/1974)); the refusal goes once a release of the library matches them.
+
+A character key without ⌘, Ctrl or Alt is a single-key shortcut, with Shift or without. It doesn't run while the focus is in a field, and each user can turn single-key shortcuts off in the sheet of shortcuts, for speech input or a stray press; the browser keeps that choice across logins. An action bound to both a single key and a combination keeps its combination. A binding with ⌘, Ctrl or Alt runs in a field too. `?` opens the sheet, which lists the panel's shortcuts, the page's, and those of the row that has the focus as it opens, marked so, and the keys that move along a table's rows. ⌘K or Ctrl+K opens the command palette, which offers the header's actions that have key bindings beside the records the user opened last, the list's Create, and the sidebar's pages.
 
 The panel checks each page's bindings as it boots, and fails with a report that names the actions:
 
 - Two actions of one page may not share a binding. The list's page holds its rows' actions and its header's; the create, edit and View pages and each schema page hold their own header's.
 - No action may take the panel's own shortcuts: `mod+k`, which opens the command palette, `?`, which opens the sheet, and on the create and edit pages, `mod+s`, which saves the form.
 - Enter needs ⌘, Ctrl or Alt, since Enter alone also presses the focused button.
+- `,`, `.` and `/` take no Alt, and `,` and `.` no Shift, since the browser can't yet match them on every keyboard.
 - A bulk action takes no binding, since it runs on a selection. A form action takes none either, which its definition rejects as the form is built.
 
 ## Modals and input

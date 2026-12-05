@@ -1,6 +1,6 @@
 ---
 name: halogen-components
-description: Adds or changes Halogen form fields, layouts, table columns, filters, entries, actions and resource features end to end — the typed Rust builder bound to model columns, the schema it emits, its validation, the React renderer, its place in the demo, its tests and its docs. Use for any roadmap lane that adds or changes one of them.
+description: Adds or changes Halogen form fields, layouts, table columns, filters, entries, actions and resource features end to end — the typed Rust builder bound to model columns, the schema it emits, its validation, the React renderer on shadcn's ui-sdk base, its place in the demo, its tests and its docs. Use for any roadmap lane that adds or changes one of them.
 ---
 
 # Building Halogen components
@@ -30,6 +30,7 @@ A component is one feature across five layers: the Rust builder, the schema it e
 - **Validation:** a field contributes `laravel::validation::Rule`s for its column, and client hints (`required`, `maxLength`) in the schema. The server is the source of truth; the hints are UX only.
 - **Writing:** a field's input decodes through `FormValue` (`crates/halogen/src/form/input.rs`), which maps the column's type to the JSON it reads and encodes it back for `halogen::testing::FormData`. A column type without an impl fails to compile at the field.
 - **Labels can't be empty.** The panel's boot check rejects an empty label, naming the resource and the control (D37).
+- **Key bindings are typed.** An action's `key_bindings` take `KeyBinding` and `Key` (`crates/halogen-schema/src/components/key_binding.rs`), never a string. The schema carries them as one string in UI SDK's shortcut syntax, such as `p mod+shift+p`, which the renderer registers as it is, and the boot check refuses a binding that clashes or that UI SDK can't match (`crates/halogen/src/action/key_binding.rs`).
 - **A heavy dependency goes behind a default-on cargo feature** of `crates/halogen/Cargo.toml`, as `xlsx`, `custom-components` and `generators` do, and CI's `--no-default-features` clippy run keeps the crate building without it.
 - **No string-typed escape hatch** for what the type system can express, and no framework internals (`writing-laravel-rust-packages`).
 
@@ -44,7 +45,7 @@ A component is one feature across five layers: the Rust builder, the schema it e
 - Props are the generated schema type (`src/types/schema.gen.ts`), never a hand-written duplicate.
 - A field exports `<Name>Field`, a controlled component over `FieldProps` (`component`, `value`, `onChange`, `onBlur`, `id`, `ariaDescribedBy`, `error`, `disabled`) that writes the JSON value the server receives. It renders `Field`, `FieldHeading` (`fields/field-label.tsx`), `FieldDescription` and `FieldError`, with the `error` that the form store passes it. `initialValue` in `lib/form-store.ts` gives the value it starts with, and `fields/fields.test.tsx` covers its `value` and `onChange`.
 - `form-renderer.tsx`, `columns/column-cell.tsx` and `infolist-renderer.tsx` narrow with `isBuiltin` and switch on `component`, so `tsc` flags a built-in until it has its case. A filter's `component` is a plain string, so a filter needs its case in `filters/table-filters.tsx` by hand: an unknown one renders nothing.
-- Build from the shadcn primitives in `src/components/ui`, label every control, keep it keyboard-accessible, and use the theme's CSS variables in light and dark mode. `halogen-frontend` has the stack, the Base UI composition rules, code splitting and the build.
+- Build from the primitives in `src/components/ui`, shadcn's ui-sdk files on UI SDK, through their documented API: read the component's page in `node_modules/@ui-sdk/react/docs/components/` before using a prop the shadcn file doesn't use, and take behavior UI SDK provides, such as a combobox's chips or free values, rather than handling keys by hand. Label every control, keep it keyboard-accessible, and use the theme's CSS variables in light and dark mode. `halogen-frontend` has the stack, UI SDK's conventions (composition with `render`, the top layer, state attributes, logical sides), the toasts and shortcuts, code splitting and the build.
 
 ## Placing the feature in the demo
 
@@ -74,6 +75,6 @@ Shared `mod.rs` and panel files take appended lines only, so that parallel lanes
 1. A feature test in the demo, in the tests of the domain area where the coverage map places the feature: write through the panel's routes and assert the database and the error bag (`testing-halogen`).
 2. A `trybuild` compile-fail case for each type bound.
 3. `cargo test -p halogen-schema` and `cargo test -p halogen --test corpus`, then commit the regenerated `schema.gen.ts` and corpus files.
-4. `npm --prefix packages/react run check`, `types:check`, `test` and `build`, then commit `crates/halogen/dist`.
+4. `npm --prefix packages/react run check`, `types:check`, `test` and `build`, then commit `crates/halogen/dist` and the demo's theme.
 5. An E2E step in the demo when the behaviour is visual (`testing-halogen`).
 6. Docs: rewrite the user docs page or pages that the feature belongs to, whole, as `AGENTS.md` (User docs and skills) has it.
