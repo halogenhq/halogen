@@ -57,11 +57,11 @@ const unread = (notifications: DatabaseNotification[]) =>
     notifications.filter((notification) => !notification.readAt).length;
 
 /**
- * The user's notifications in the open drawer, which it asks for as it opens and again when the count rises, after any
- * write in flight, and the changes to them. Each change shows at once in the list and the count, as an optimistic
- * visit that rolls back, with a toast, when the server refuses it.
+ * The user's notifications in the open drawer, which it asks for each time it opens and again when the count rises,
+ * after any write in flight, and the changes to them. Each change shows at once in the list and the count, as an
+ * optimistic visit that rolls back, with a toast, when the server refuses it.
  */
-export function useDatabaseNotifications() {
+export function useDatabaseNotifications(open: boolean) {
     const { props } = usePage();
     const t = useTranslator();
     const base = `${props.panel.path}/database-notifications`;
@@ -76,9 +76,17 @@ export function useDatabaseNotifications() {
         requested.current = true;
         router.reload({ only: [LIST], reset: [LIST], preserveErrors: true, onFinish: () => setLoaded(true) });
     };
+    // Per opening rather than per mount: a drawer reopened while it still closes keeps its content mounted, though the
+    // visit that closed it may have left the page whose list it loaded.
     useEffect(() => {
-        if (!requested.current && !writing && !isWriting()) load();
-    }, [writing]);
+        if (!open) {
+            requested.current = false;
+            return;
+        }
+        if (requested.current || writing || isWriting()) return;
+        setLoaded(false);
+        load();
+    }, [open, writing]);
     const seen = useRef(count);
     useEffect(() => {
         const rose = count > seen.current;

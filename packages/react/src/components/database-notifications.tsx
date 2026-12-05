@@ -33,7 +33,15 @@ type DatabaseNotificationsProps = {
  */
 export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsProps) {
     const t = useTranslator();
-    const { notifications, count, mark, remove, markAllAsRead, clear, open: openAction } = useDatabaseNotifications();
+    const {
+        notifications,
+        count,
+        mark,
+        remove,
+        markAllAsRead,
+        clear,
+        open: openAction,
+    } = useDatabaseNotifications(open);
     const panelPath = usePage().props.panel.path;
     const writing = useIsWriting();
     const items = notifications?.map((stored) => (
