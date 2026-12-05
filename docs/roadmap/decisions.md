@@ -235,6 +235,8 @@ Each panel can serve a Model Context Protocol server at `{panel}/mcp`, in core a
 
 This supersedes D34's MCP gateway, which was not in v1 "because it exposes real permissions to prompt-injected agents and needs its own token and scope design". D48 is that design and D49 bounds what an agent can do; leaving the server out was the alternative, and the maintainer chose to answer the risk instead.
 
+The maintainer decided the server in core on 2026-12-05, and the same day that it is opt-in per panel with `Panel::mcp(..)`, which `halogen:install` turns on for a new application, while an existing panel opts in.
+
 ### D48: AI clients sign in as the user
 
 An AI client always acts as a user of the panel, never as a service account, through one of two credentials. Both carry scopes (D49), and neither ever reaches further than the user can in the panel.
@@ -293,11 +295,13 @@ The panel ships an AI chat in core, free, off until the host configures a provid
 - **The same tools and rules as MCP:** the assistant calls the MCP server's tools in the process, as the logged-in user with their session, under D49: the policies, the resources' AI access, the field rules, the confirmation of destructive work (shown as the panel's own confirmation modal), the rate limits and the origin ("via the assistant").
 - **Generative UI** (D50) appears in the conversation and opens as a screen.
 - **A standard stream:** the AI SDK's UI message stream over laravel-rust's streamed responses, read by `@ai-sdk/react`'s `useChat`. Inertia has no streaming chat primitive (D33), and the protocol is documented for custom servers, typed per tool and emitted by Laravel's own AI SDK. AG-UI was the alternative; its React layer is CopilotKit's.
-- **The provider layer:** the framework's AI package once it lands (U41); until then rig-core, the maintained multi-provider crate, behind Halogen's configuration and out of its public API (D38's first case). Neither Anthropic nor OpenAI publishes a Rust SDK yet.
+- **The provider layer:** rig-core, the maintained multi-provider crate, behind Halogen's configuration and out of its public API, until laravel-rust ships an official AI package (U41); then Halogen switches to it and drops rig-core (D38's first case, D36). Neither Anthropic nor OpenAI publishes a Rust SDK yet.
 - **Conversations are the user's:** stored per user in a host-generated table, never shown to others, and pruned by `halogen:prune`. The docs say what reaches the provider: the user's messages and the results of the tools it calls.
 - **Cost:** a per-user rate limit and a daily token budget that the host sets.
 
 The research's "AI query bar" is this assistant, opened from the command palette (P42).
+
+The maintainer decided the assistant in core on the host's provider on 2026-12-05, and the same day rig-core until the framework's AI package, then the switch. Halogen supports that package upstream with a comment on #799, posted after the maintainer reviews its draft (U41).
 
 ### D52: Dev-time MCP for coding agents
 
