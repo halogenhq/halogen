@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { matchesShortcut } from '@ui-sdk/core';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
@@ -25,6 +26,143 @@ function SingleKeySwitch() {
     const [enabled, setEnabled] = useSingleKeyShortcuts();
     return <button onClick={() => setEnabled(!enabled)}>{enabled ? 'on' : 'off'}</button>;
 }
+
+/**
+ * A key press as a keyboard's layout types it: the physical key's `code`, the character it types with the modifiers
+ * held, and the modifiers. `mod` holds ⌘ on Apple devices and Ctrl elsewhere.
+ */
+type Press = { code: string; key: string; mod?: boolean; alt?: boolean; shift?: boolean };
+
+function press(platform: 'apple' | 'other', { code, key, mod = false, alt = false, shift = false }: Press) {
+    return new KeyboardEvent('keydown', {
+        code,
+        key,
+        metaKey: mod && platform === 'apple',
+        ctrlKey: mod && platform === 'other',
+        altKey: alt,
+        shiftKey: shift,
+    });
+}
+
+describe("the schema's key bindings on UI SDK's matchesShortcut", () => {
+    // How the user types each binding that `KeyBinding` writes with a punctuation key, a letter or a digit: on a US
+    // layout, and on a Russian one, where `,` is Shift with the `/` key, `.` is the `/` key, `/` is Shift with `\`, `?`
+    // is Shift with 7, and the letters type Cyrillic.
+    const bindings: [binding: string, platforms: ('apple' | 'other')[], layouts: Record<string, Press>][] = [
+        [',', ['apple', 'other'], { us: { code: 'Comma', key: ',' }, ru: { code: 'Slash', key: ',', shift: true } }],
+        ['.', ['apple', 'other'], { us: { code: 'Period', key: '.' }, ru: { code: 'Slash', key: '.' } }],
+        [
+            '/',
+            ['apple', 'other'],
+            { us: { code: 'Slash', key: '/' }, ru: { code: 'Backslash', key: '/', shift: true } },
+        ],
+        [
+            '?',
+            ['apple', 'other'],
+            { us: { code: 'Slash', key: '?', shift: true }, ru: { code: 'Digit7', key: '?', shift: true } },
+        ],
+        [
+            'mod+,',
+            ['apple', 'other'],
+            { us: { code: 'Comma', key: ',', mod: true }, ru: { code: 'Slash', key: ',', mod: true, shift: true } },
+        ],
+        [
+            'mod+.',
+            ['apple', 'other'],
+            { us: { code: 'Period', key: '.', mod: true }, ru: { code: 'Slash', key: '.', mod: true } },
+        ],
+        [
+            'mod+/',
+            ['apple', 'other'],
+            { us: { code: 'Slash', key: '/', mod: true }, ru: { code: 'Backslash', key: '/', mod: true, shift: true } },
+        ],
+        [
+            'mod+?',
+            ['apple', 'other'],
+            {
+                us: { code: 'Slash', key: '?', mod: true, shift: true },
+                ru: { code: 'Digit7', key: '?', mod: true, shift: true },
+            },
+        ],
+        ['a', ['apple', 'other'], { us: { code: 'KeyA', key: 'a' }, ru: { code: 'KeyA', key: 'ф' } }],
+        [
+            'mod+k',
+            ['apple', 'other'],
+            { us: { code: 'KeyK', key: 'k', mod: true }, ru: { code: 'KeyK', key: 'л', mod: true } },
+        ],
+        [
+            'mod+shift+p',
+            ['apple', 'other'],
+            {
+                us: { code: 'KeyP', key: 'P', mod: true, shift: true },
+                ru: { code: 'KeyP', key: 'З', mod: true, shift: true },
+            },
+        ],
+        // ⌥ on macOS types another character, which UI SDK matches a letter or a digit by its key's place.
+        [
+            'alt+shift+p',
+            ['apple'],
+            {
+                us: { code: 'KeyP', key: '∏', alt: true, shift: true },
+                ru: { code: 'KeyP', key: '’', alt: true, shift: true },
+            },
+        ],
+        [
+            'alt+1',
+            ['apple'],
+            { us: { code: 'Digit1', key: '¡', alt: true }, ru: { code: 'Digit1', key: '!', alt: true } },
+        ],
+        [
+            'alt+shift+p',
+            ['other'],
+            {
+                us: { code: 'KeyP', key: 'P', alt: true, shift: true },
+                ru: { code: 'KeyP', key: 'З', alt: true, shift: true },
+            },
+        ],
+        [
+            'alt+1',
+            ['other'],
+            { us: { code: 'Digit1', key: '1', alt: true }, ru: { code: 'Digit1', key: '1', alt: true } },
+        ],
+    ];
+
+    for (const [binding, platforms, layouts] of bindings) {
+        for (const platform of platforms) {
+            for (const [layout, keys] of Object.entries(layouts)) {
+                it(`matches ${binding} on ${platform === 'apple' ? 'macOS' : 'Windows and Linux'} with a ${layout} layout`, () => {
+                    setPlatform(platform);
+                    expect(matchesShortcut(press(platform, keys), binding)).toBe(true);
+                });
+            }
+        }
+    }
+
+    // The builder refuses Alt with `,`, `.` or `/`, and Shift with `,` or `.`, at boot, since UI SDK matches punctuation
+    // only by the character typed, which ⌥ on macOS and Shift on a US layout change (vercel-labs/ui#1974). When one of
+    // these matches, a UI SDK release has fixed it, and the refusal in `crates/halogen/src/action/key_binding.rs` goes.
+    it.each<[string, Press]>([
+        ['alt+,', { code: 'Comma', key: '≤', alt: true }],
+        ['alt+.', { code: 'Period', key: '≥', alt: true }],
+        ['alt+/', { code: 'Slash', key: '÷', alt: true }],
+        ['alt+?', { code: 'Slash', key: '¿', alt: true, shift: true }],
+        ['mod+alt+,', { code: 'Comma', key: '≤', mod: true, alt: true }],
+    ])('still misses %s on macOS, which the builder refuses', (binding, keys) => {
+        setPlatform('apple');
+        expect(matchesShortcut(press('apple', keys), binding)).toBe(false);
+    });
+
+    it.each<[string, Press]>([
+        ['shift+,', { code: 'Comma', key: '<', shift: true }],
+        ['shift+.', { code: 'Period', key: '>', shift: true }],
+        ['mod+shift+,', { code: 'Comma', key: '<', mod: true, shift: true }],
+    ])('still misses %s on a US layout, which the builder refuses', (binding, keys) => {
+        for (const platform of ['apple', 'other'] as const) {
+            setPlatform(platform);
+            expect(matchesShortcut(press(platform, keys), binding)).toBe(false);
+        }
+    });
+});
 
 describe('isSingleKey', () => {
     it('tells single-key shortcuts from those with mod or alt', () => {

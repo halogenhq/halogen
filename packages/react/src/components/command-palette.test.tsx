@@ -1,31 +1,13 @@
 // @vitest-environment jsdom
 import { usePage } from '@inertiajs/react';
-import { setPlatform } from '@ui-sdk/core/testing';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { checkPattern, setPlatform, settle } from '@ui-sdk/core/testing';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { CommandPalette } from '@/components/command-palette';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { forgetUserStorage } from '@/lib/user-storage';
-
-beforeAll(() => {
-    // UI SDK's stubs for a popup in jsdom, which has no top layer, and the window's width and the list's scrolling to
-    // its highlighted command, which jsdom doesn't do.
-    HTMLElement.prototype.showPopover ??= function () {};
-    HTMLElement.prototype.hidePopover ??= function () {};
-    Element.prototype.getAnimations ??= () => [];
-    document.head.append(
-        Object.assign(document.createElement('style'), { textContent: '[popover] { display: block !important }' }),
-    );
-    window.matchMedia ??= (query: string) =>
-        ({
-            matches: false,
-            media: query,
-            addEventListener() {},
-            removeEventListener() {},
-        }) as unknown as MediaQueryList;
-    Element.prototype.scrollIntoView ??= () => {};
-});
 
 beforeEach(() => setPlatform('other'));
 
@@ -119,5 +101,45 @@ describe('CommandPalette', () => {
 
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'P', code: 'KeyP', ctrlKey: true, shiftKey: true });
         expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    // UI SDK's Command is a combobox whose listbox is always shown, and Escape closes the palette rather than the list,
+    // which `checkPattern`'s combobox doesn't describe: the combobox's own parts are checked by hand.
+    it('is a combobox over an always-shown listbox in a modal dialog, which Escape closes back to the focus', async () => {
+        page();
+        function Palette() {
+            const [open, setOpen] = useState(false);
+            return (
+                <>
+                    <button onClick={() => setOpen(true)}>Search</button>
+                    <CommandPalette open={open} onOpenChange={setOpen} onShowShortcuts={() => {}} />
+                </>
+            );
+        }
+        render(<Palette />);
+        const search = screen.getByRole('button', { name: 'Search' });
+        const open = async () => {
+            act(() => search.focus());
+            await act(async () => {
+                fireEvent.click(search);
+                await settle();
+            });
+        };
+
+        await open();
+        const input = screen.getByRole('combobox');
+        expect(document.activeElement).toBe(input);
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+        const list = document.getElementById(input.getAttribute('aria-controls')!);
+        expect(list?.getAttribute('role')).toBe('listbox');
+        expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Dashboard' }).id);
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Posts' }).id);
+
+        await act(async () => {
+            await checkPattern(document.body, 'dialog');
+        });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(search);
     });
 });

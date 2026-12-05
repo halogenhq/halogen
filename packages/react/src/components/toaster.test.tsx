@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { settle } from '@ui-sdk/core/testing';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import translations from '../../../../crates/halogen/resources/lang/en.json';
+import { Toaster, toaster } from '@/components/toaster';
+import { toast } from '@/lib/toast';
+
+beforeAll(() => {
+    // The `Toaster` renders beside the page and reads the panel's messages from the visit that showed it.
+    document.dispatchEvent(
+        new CustomEvent('inertia:navigate', { detail: { page: { props: { panel: { locale: 'en' }, translations } } } }),
+    );
+});
+
+afterEach(async () => {
+    await act(async () => {
+        toaster.dismiss();
+        await settle();
+    });
+    cleanup();
+});
+
+/** Shows `notification` as `toast()` does, and waits for the region to show it. */
+async function show(notification: Parameters<typeof toast>[0]) {
+    await act(async () => {
+        await toast(notification);
+        await settle();
+    });
+}
+
+describe('Toaster', () => {
+    it('shows a toast queued before it mounted, in a region named in the panel’s language', async () => {
+        await act(async () => {
+            await toast({ status: 'success', title: 'Post saved' });
+        });
+        expect(screen.queryByRole('region')).toBeNull();
+
+        render(<Toaster />);
+        await act(settle);
+        const region = screen.getByRole('region', { name: 'Notifications' });
+        expect(region.getAttribute('aria-keyshortcuts')).toBe('F6');
+        expect(within(region).getByText('Post saved')).toBeTruthy();
+    });
+
+    it('names each toast by its title and describes it by its body, with its status as its type', async () => {
+        render(<Toaster />);
+        await show({ status: 'danger', title: 'Not saved', body: 'The post changed since you opened it.' });
+        const item = screen.getByText('Not saved').closest('[data-slot="toast"]') as HTMLElement;
+        expect(item.getAttribute('data-type')).toBe('error');
+        expect(document.getElementById(item.getAttribute('aria-labelledby')!)?.textContent).toBe('Not saved');
+        expect(document.getElementById(item.getAttribute('aria-describedby')!)?.textContent).toBe(
+            'The post changed since you opened it.',
+        );
+        expect(item.querySelector('[data-slot="toast-icon"]')?.className).toContain('text-danger');
+    });
+
+    it('announces a danger toast assertively and any other politely, once each', async () => {
+        render(<Toaster />);
+        // What each of UI SDK's shared live regions says, as it changes.
+        const heard: string[] = [];
+        const said = new Map<Element, string>();
+        const observer = new MutationObserver(() => {
+            for (const region of document.querySelectorAll('[data-ui-sdk-announcer]')) {
+                const text = region.textContent ?? '';
+                if (text && said.get(region) !== text) heard.push(`${region.getAttribute('aria-live')}: ${text}`);
+                said.set(region, text);
+            }
+        });
+        observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+        try {
+            await show({ status: 'danger', title: 'Not saved', body: 'The post changed since you opened it.' });
+            await show({ status: 'success', title: 'Post saved' });
+            await waitFor(() =>
+                expect(heard).toEqual([
+                    'assertive: Not saved. The post changed since you opened it.',
+                    'polite: Post saved',
+                ]),
+            );
+        } finally {
+            observer.disconnect();
+        }
+    });
+
+    it('moves the focus to the newest toast with F6 and back, and closes the focused one with Escape', async () => {
+        render(
+            <>
+                <button>Save</button>
+                <Toaster />
+            </>,
+        );
+        await show({ status: 'info', title: 'Older' });
+        await show({ status: 'info', title: 'Newer' });
+        const save = screen.getByRole('button', { name: 'Save' });
+        act(() => save.focus());
+
+        await act(async () => {
+            fireEvent.keyDown(save, { key: 'F6', code: 'F6' });
+            await settle();
+        });
+        const newer = screen.getByText('Newer').closest('[data-slot="toast"]') as HTMLElement;
+        expect(document.activeElement).toBe(newer);
+
+        await act(async () => {
+            fireEvent.keyDown(newer, { key: 'Escape', code: 'Escape' });
+            await settle();
+        });
+        expect(screen.queryByText('Newer')).toBeNull();
+        expect(screen.getByText('Older')).toBeTruthy();
+    });
+
+    it('closes a toast by its Close button, and runs and closes the button the renderer put on it', async () => {
+        const retry = vi.fn();
+        render(<Toaster />);
+        await show({ status: 'warning', title: 'Offline', button: { label: 'Retry', onClick: retry } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+            await settle();
+        });
+        expect(retry).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText('Offline')).toBeNull();
+
+        await show({ status: 'success', title: 'Published' });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+            await settle();
+        });
+        expect(screen.queryByText('Published')).toBeNull();
+    });
+
+    it('keeps a persistent toast until the user closes it, and closes another after its duration', async () => {
+        vi.useFakeTimers();
+        try {
+            render(<Toaster />);
+            await act(async () => {
+                await toast({ status: 'info', title: 'Import running', duration: 'persistent' });
+                await toast({ status: 'info', title: 'Copied', duration: 2000 });
+                await vi.advanceTimersByTimeAsync(100);
+            });
+            expect(screen.getByText('Copied')).toBeTruthy();
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(60_000);
+            });
+            expect(screen.queryByText('Copied')).toBeNull();
+            expect(screen.getByText('Import running')).toBeTruthy();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
