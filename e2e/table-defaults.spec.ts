@@ -52,7 +52,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await page.goto('/admin/comments/create');
     await fillComment(page, `First reader ${run}`);
     await page.getByRole('button', { name: 'Create & create another' }).click();
-    await page.getByText('Comment created').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Comment created').waitFor();
     await page.waitForLoadState('networkidle');
     expect(new URL(page.url()).pathname, 'create another stays on the create page').toBe('/admin/comments/create');
     await expect(
@@ -107,7 +107,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
 
     // A save invalidates every prefetched page of the resource, so the other row prefetches again.
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await page.getByText('Post saved').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Post saved').waitFor();
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL('/admin/posts');
     const again = prefetchOfAnEditPage(page);

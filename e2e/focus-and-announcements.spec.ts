@@ -13,8 +13,8 @@ const holds = (container: Locator) => container.evaluate((element) => element.co
 /**
  * Tabs forward past the modal's last control and backward past its first, a full round and more each way, and expects
  * the focus to come back inside it each time, while the page behind it is hidden from assistive technology and takes
- * no pointer. Base UI wraps the focus through a guard at each end of the modal, which hands it on in the next frame,
- * so each step waits for the focus to settle.
+ * no pointer. UI SDK's modal makes that page inert, and moves the focus from its last control to its first, or from its
+ * first to its last, on the key press itself; each step polls, so it holds however the focus moves.
  */
 async function expectContained(page: Page, modal: Locator, name: string) {
     await expect(modal).toBeVisible();
@@ -93,7 +93,8 @@ test("a search announces the list's result summary once", async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/posts');
     await page.locator('tbody tr').first().waitFor();
-    const region = page.locator('[data-slot="live-region"]');
+    // UI SDK's polite live region, which `announce` writes to.
+    const region = page.locator('[data-ui-sdk-announcer][aria-live=polite]');
     await region.evaluate((element) => {
         const announced: string[] = [];
         (window as unknown as { announced: string[] }).announced = announced;

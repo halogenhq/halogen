@@ -131,7 +131,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     ).toHaveCount(1);
     await expect(item.locator('time'), 'with its date').toHaveCount(1);
     await expect(item.getByText(titles[0]), 'its body').toHaveCount(1);
-    await expect(item.getByRole('button', { name: 'Open the post' }), 'and its action').toHaveCount(1);
+    await expect(item.getByRole('link', { name: 'Open the post' }), 'and its action').toHaveCount(1);
     await audit(page, 'the page with the drawer open');
 
     // Mark as read shows at once and survives a reload.
@@ -153,7 +153,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
     await expect(label, 'the change shows before it fails').toHaveAttribute('aria-label', unread(1));
     fail();
-    await page.getByText(t('notifications.failed')).waitFor();
+    await page.locator('[data-slot="toast"]').getByText(t('notifications.failed')).waitFor();
     await expect(item.getByRole('button', { name: MARK_AS_UNREAD }), 'a failed change rolls the list back').toHaveCount(
         1,
     );
@@ -189,7 +189,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     const toast = await publishDraft(editor, titles[1]);
     await editor.clock.fastForward(20_000);
     await expect(toast, 'a persistent toast stays').toBeVisible();
-    await expect(toast.getByRole('button', { name: 'View post' }), 'with its action').toHaveCount(1);
+    await expect(toast.getByRole('link', { name: 'View post' }), 'with its action').toHaveCount(1);
     // The close button reaches the accessibility tree once the toasts expand, on hover or focus.
     await toast.hover();
     await toast.getByRole('button', { name: 'Close' }).click();
@@ -222,7 +222,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     item = drawer.getByRole('listitem').first();
     await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
     await expect(label, 'the notification is unread again').toHaveAttribute('aria-label', unread(1));
-    await item.getByRole('button', { name: 'Open the post' }).click();
+    await item.getByRole('link', { name: 'Open the post' }).click();
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
     await expect(label, 'Open the post marks the notification as read as it opens').toHaveAttribute(
         'aria-label',
