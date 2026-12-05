@@ -449,6 +449,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `split_search_terms(false)` | Comments | Moderators paste an exact spam phrase. | [Columns](../../crates/halogen/docs/columns.md#search) |
 | `max_selectable_records(500)` | Comments | Bulk moderation has a cap. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `without_record_url` | Comments | Moderation happens in the row's actions. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
+| The New button's instant visit, with the empty form painted before the response | Posts: New post | A writer starts typing the headline at once. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `Table::searchable([Post::id, Post::slug])` | Posts | An editor finds a post by its ID or its URL. | [Columns](../../crates/halogen/docs/columns.md#search) |
 | The table's result summary, announced once after each search | The Posts search | An editor with a screen reader hears how many posts a search found. | [Columns](../../crates/halogen/docs/columns.md#search) |
 | A search that ignores case and accents (D41), with Postgres's `unaccent` from `0001_01_01_000018_create_unaccent_extension` | Posts by title and author; Subscribers by name | Vietnamese titles and names, typed with or without accents: "pho" finds "Phở", and "huong tran" finds Trần Hương. SQLite folds ASCII case only until U23. | [Columns](../../crates/halogen/docs/columns.md#search) |

@@ -1,6 +1,6 @@
-import { Link } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 import { useMemo } from 'react';
+import { CreateLink } from '@/components/create-link';
 import { DataTable } from '@/components/data-table';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
@@ -82,7 +82,7 @@ Index.layout = (props: Props & SharedData): LayoutProps => {
         title: resource.navigationLabel,
         maxContentWidth: resource.maxContentWidth,
         actions: canCreate && (
-            <Button render={<Link href={`${panel.path}/${resource.slug}/create`} />}>
+            <Button render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}>
                 <PlusIcon />
                 {translator(props)('resources.actions.new', { label: resource.modelLabel })}
             </Button>
