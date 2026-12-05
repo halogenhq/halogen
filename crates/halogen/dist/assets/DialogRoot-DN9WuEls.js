@@ -1,0 +1,1 @@
+import{tt as e}from"./inertValue-TyWZhsq7.js";import{n as t}from"./DialogTitle-C7n3Jjjv.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

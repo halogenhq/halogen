@@ -1,0 +1,103 @@
+/*
+ * Halogen's Tailwind preset: the Precision tokens (D45) as Tailwind utilities, with the variants and animations that
+ * Halogen's components use. Halogen's own stylesheet imports it, and so does a host's theme (`make:halogen-theme`),
+ * which compiles the utilities of the host's components against the same tokens: `bg-primary`, `text-muted-foreground`,
+ * `border-border` and `rounded-lg` read the panel's variables, so they follow its light and dark modes, `Panel::colors`
+ * and `Panel::font`. The tokens' values are in Halogen's stylesheet, which the panel loads before the theme.
+ */
+
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Real variables, so that `Panel::font`, `mono_font` and `serif_font` replace them. */
+@theme {
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-inset: var(--inset);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-input: var(--input);
+    --color-inverse: var(--inverse);
+    --color-inverse-foreground: var(--inverse-foreground);
+    --color-border: var(--border);
+    --color-border-strong: var(--border-strong);
+    --color-input-border: var(--input-border);
+    --color-ring: var(--ring);
+    --color-overlay: var(--overlay);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-subtle: var(--primary-subtle);
+    --color-primary-text: var(--primary-text);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-success-hover: var(--success-hover);
+    --color-success-subtle: var(--success-subtle);
+    --color-success-text: var(--success-text);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-warning-hover: var(--warning-hover);
+    --color-warning-subtle: var(--warning-subtle);
+    --color-warning-text: var(--warning-text);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-info-hover: var(--info-hover);
+    --color-info-subtle: var(--info-subtle);
+    --color-info-text: var(--info-text);
+    --color-danger: var(--danger);
+    --color-danger-foreground: var(--danger-foreground);
+    --color-danger-hover: var(--danger-hover);
+    --color-danger-subtle: var(--danger-subtle);
+    --color-danger-text: var(--danger-text);
+    --color-gray: var(--gray);
+    --color-gray-foreground: var(--gray-foreground);
+    --color-gray-hover: var(--gray-hover);
+    --color-gray-subtle: var(--gray-subtle);
+    --color-gray-text: var(--gray-text);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-muted: var(--sidebar-muted);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --shadow-xs: var(--elevation-xs);
+    --shadow-md: var(--elevation-md);
+    --shadow-lg: var(--elevation-lg);
+    /* 4 px for badges and checkboxes, `--radius` (6 px) for buttons and inputs, 8 px for cards, menus and dialogs, and
+       12 px for the bottom drawer, under the class names that shadcn's components use for each. */
+    --radius-sm: calc(var(--radius) - 2px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 2px);
+    --radius-2xl: calc(var(--radius) + 6px);
+    --radius-3xl: calc(var(--radius) + 6px);
+    --radius-4xl: calc(var(--radius) + 6px);
+}

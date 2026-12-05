@@ -4,7 +4,8 @@
     "private": true,
     "license": "MIT",
     "files": [
-        "dist"
+        "dist",
+        "tailwind-preset.css"
     ],
     "type": "module",
     "exports": {
@@ -15,7 +16,8 @@
         "./registry": {
             "types": "./dist/registry.d.ts",
             "import": "./dist/registry.js"
-        }
+        },
+        "./tailwind-preset.css": "./tailwind-preset.css"
     },
     "scripts": {
         "build": "vite build",
