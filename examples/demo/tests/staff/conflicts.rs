@@ -54,7 +54,7 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
     theirs.sort();
     assert_eq!(
         theirs,
-        ["avatar", "bio", "categories", "email", "id", "name", "role"],
+        ["avatar", "bio", "categories", "email", "id", "name", "role", "timezone"],
         "the edit page's attributes, without its passwords or the API token"
     );
     assert_eq!(User::find_or_fail(tess.id).await?.name, "Tessa");
