@@ -66,7 +66,7 @@ When conventions disagree, this order wins: the Rust API Guidelines, then larave
 
 | Area | Convention | Example |
 |---|---|---|
-| Crates, packages | kebab-case, `halogen` prefix | `halogen-schema`, `halogen-demo`, `@halogenhq/react` |
+| Crates, packages | kebab-case, `halogen` prefix; a renderer is a crate and a package of the same framework name (D57) | `halogen-schema`, `halogen-demo`, `@halogenhq/core`, `halogen-react` and `@halogenhq/react` |
 | Rust | snake_case modules and functions; UpperCamelCase types; SCREAMING_SNAKE_CASE constants; predicates `is_`, `has_`, `can_`, `should_`; opt-outs `without_` | `can_view_any`, `without_login`, `LOGIN_LIMIT` |
 | Handlers and middleware | Laravel resource verbs; framework middleware names | `index` … `destroy`, `show_login`; `HandleInertiaRequests` |
 | Views, assets, session | Lowercase namespace | `halogen::app`, `/vendor/halogen/*` |
@@ -74,9 +74,9 @@ When conventions disagree, this order wins: the Rust API Guidelines, then larave
 | Query string | snake_case | `search`, `sort=-name`, `filter[verified]=1`, `page`, `per_page` |
 | Halogen JSON | camelCase, Filament property names | `modelLabel`, `recordTitleAttribute`, `recordRouteKeyName` |
 | Record attributes, framework JSON | Left as stored or as the framework emits them | `created_at`; paginator `current_page` |
-| Inertia components, React pages | PascalCase under `Halogen/` | `Halogen/Resources/Index` → `pages/Resources/Index.tsx` |
+| Inertia components, renderer pages | PascalCase under `Halogen/`, typed as `PageComponent` | `Halogen/Resources/Index` → `pages/Resources/Index.tsx` in the React renderer |
 | React components, layouts, hooks, lib | kebab-case files with named exports; pages and layouts default-export | `app-sidebar.tsx` → `AppSidebar` |
-| TS types | `types/*.ts`, `types/global.d.ts`, generated `types/schema.gen.ts` | `SharedData`, `LayoutProps` |
+| TS types | `@halogenhq/core`'s generated `schema.gen.ts` and hand-written `types/*.ts`; a renderer's own in its `types/` | `SharedData`, `LayoutProps` |
 | Env vars, databases | `HALOGEN_` prefix; snake_case | `HALOGEN_DATABASE_URL`, `halogen_demo` |
 | Markdown files | Lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL` | `phases/p1-schema-builders.md` |
 | Roadmap IDs, branches, commits | Uppercase IDs; lowercase branches; imperative commit subjects | `P1`, `T1.2`; `phase/p1-l1`; `Add the Select field` |
@@ -87,13 +87,13 @@ The laravel-rust docs write `auth/Login` with a lowercase directory. Halogen kee
 
 ### D1: TypeScript generation with ts-rs
 
-`halogen-schema` generates TypeScript with `ts-rs` 12, using the `serde-json-impl` feature. Large integers are exported as `number` (`TS_RS_LARGE_INT=number`). The export runs in `cargo test`, so CI fails when the generated types drift from the Rust ones.
+`halogen-schema` generates TypeScript with `ts-rs` 12, using the `serde-json-impl` feature. Large integers are exported as `number` (`TS_RS_LARGE_INT=number`). The export runs in `cargo test`, so CI fails when the generated types drift from the Rust ones. The types go to `@halogenhq/core`, which every renderer imports (D57, P63).
 
 Alternatives considered:
 - **specta 2:** only release candidates, and `serde_json::Value` can be exported only with a global bigint remap.
 - **specta 1:** emits `any` and gets optional fields wrong.
 
-The union of built-in and plugin components is hand-written in `@halogenhq/react`, as `AnyComponent` plus an `isBuiltin` guard. A generated "built-ins plus fallback" union breaks TypeScript narrowing.
+The union of built-in and plugin components is hand-written in `@halogenhq/core`, as `AnyComponent` plus an `isBuiltin` guard. A generated "built-ins plus fallback" union breaks TypeScript narrowing.
 
 Record values are not schema types. On 2026-12-04 the maintainer decided that an unsigned value above 2^53, a key above all, goes over the wire as a string, since a JSON number past JavaScript's `Number.MAX_SAFE_INTEGER` loses digits in the browser (the v1 audit's DX-01, P52 T52.1). Smaller values stay numbers, and Halogen's decoders take both forms.
 
@@ -113,9 +113,9 @@ This is stricter than Filament's whole-model exposure, which matters because an 
 
 ### D13: Typed icons
 
-`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union of the 2,169 names that lucide-react's `dynamicIconImports` lists. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error.
+`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union of the 2,169 names that lucide-react's `dynamicIconImports` lists. From P63 the list follows a lucide release, checked against `lucide-static`'s `icon-nodes.json`, and every renderer pins its framework's lucide package at that release, since lucide versions all its packages together (D57). It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error.
 
-Icons load the way lucide-react and the bundler document, with no machinery of Halogen's own (AGENTS.md, standard over custom):
+In the React renderer, icons load the way lucide-react and the bundler document, with no machinery of Halogen's own (AGENTS.md, standard over custom); another renderer loads them through its framework's lucide package the same way:
 - **An icon that the schema names** renders through lucide-react's `DynamicIcon` (`lucide-react/dynamic`), loaded with `React.lazy` on the first one. Its map imports every icon, so each icon is a chunk of its own.
 - **The renderer's own icons** are lucide-react static named imports. The map imports them too, so they are chunks of their own as well, which the page that shows them preloads: the posts list loads 28, 7.2 KB of gzip.
 - **Every icon chunk is named by its content hash**, and the panel serves it `immutable` (P41 T41.6), so a browser fetches an icon once per release and never revalidates it. The icon runtime and React are a chunk of their own, so the icons keep their hashes when the panel's code changes. The map is 37 KB of gzip, 18 KB more than with unhashed names, and loads once per release.
@@ -124,13 +124,13 @@ The renderer's 72 icons could join the shell chunk: Rolldown's lazy barrel optim
 
 ### D14: Controlled form state
 
-One Inertia `useForm` store holds JSON values, switching to multipart only while files are pending. Every field takes `{ value, onChange, onBlur, id, ariaDescribedBy, error, disabled }`, and this is also the contract for plugin fields.
+One Inertia `useForm` store holds JSON values, switching to multipart only while files are pending. Every field takes `{ value, onChange, onBlur, id, ariaDescribedBy, error, disabled }`, and this is also the contract for plugin fields. The values' rules and the props' types are `@halogenhq/core`'s, and each renderer binds them with its own framework's form (D57).
 
 The previous approach read values back from the DOM, which blocks repeaters, uploads, dirty tracking and plugin fields.
 
 ### D15: Extension contract before the schema freeze
 
-P34 ships before P18. It covers custom pages (schema pages that need no Node, and host React pages loaded as a registered ES module) and custom field, column and entry components with ts-rs props. No Node remains the default.
+P34 ships before P18. It covers custom pages (schema pages that need no Node, and host pages loaded as a registered ES module) and custom field, column and entry components with ts-rs props. The host writes them for the panel's renderer, React in v1 (D57). No Node remains the default.
 
 This is the ground Filament's `feat/inertia-pages` contests, and that branch can neither render resource pages nor generate types.
 
@@ -170,7 +170,7 @@ The maintainer decided this on 2026-12-04 (the v1 audit's PF-10 and open decisio
 
 ### D24: Stale-write protection is on by default
 
-Every edit carries a version token: an integer `version` column, else `updated_at`, else a hash of the projected form columns. `update` re-reads the row with `lock_for_update` inside the P22 transaction. On a mismatch nothing is written, and the response is `Redirect::back()` with a typed `conflict` flash limited to projected, policy-visible fields; React merges per field. Opt out with `without_version_check`.
+Every edit carries a version token: an integer `version` column, else `updated_at`, else a hash of the projected form columns. `update` re-reads the row with `lock_for_update` inside the P22 transaction. On a mismatch nothing is written, and the response is `Redirect::back()` with a typed `conflict` flash limited to projected, policy-visible fields; the renderer merges per field. Opt out with `without_version_check`.
 
 The response is never 409 or 423: Inertia reserves 409 for version and location conflicts, and any other non-Inertia status opens its error modal. Filament keeps the last write silently.
 
@@ -209,11 +209,39 @@ The `store` and `update` routes answer Precognition requests: authorize, validat
 
 ### D31: Schema compatibility is a CI fact
 
-A fixture corpus per schema version is generated from the real builders, frozen at release, and rendered by Vitest with axe on every change. The renderer accepts schema N-1. It keeps D2's open component model compatible across versions, and it extends the `crates/halogen-schema/fixtures/expr-cases.json` pattern.
+A fixture corpus per schema version is generated from the real builders, frozen at release, and rendered with axe on every change by every renderer, through `@halogenhq/conformance` (D57). Every renderer accepts schema N-1. It keeps D2's open component model compatible across versions, and it extends the `crates/halogen-schema/fixtures/expr-cases.json` pattern.
 
 ### D32: Plugins are typed and checked at boot
 
 `halogen::Plugin<U>` has `const ID`, `type Config`, `const SCHEMA` and `register(&self, panel, &config)`. `Config` is a struct that derives `laravel::config::Section`; laravel-rust 0.1.x has no `Section` trait to bound it by (U21), so the bound is `Default + Send + Sync + 'static`. A panel adds a plugin as it adds its resources, pages and dashboard, by type: `.plugin::<Redirects>()` builds it with `Default`, and the deployment configures it through its section rather than through fields set in code (P52 T52.4, the v1 audit's DX-25). Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision, an unset config section or a component with no renderer. `halogen::testing::assert_plugin_conforms::<User, Redirects>()` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
+
+Since D57 (P63), an asset module is built for one renderer and is typed by it, and boot also fails, naming the plugin and the component, when a component that the plugin renders has no module for the panel's renderer. A plugin with no components of its own runs on any renderer.
+
+### D57: Renderer-neutral, with React as v1's renderer
+
+On 2026-12-06 the maintainer decided that Halogen is fully prepared for other frontend stacks, Vue and Svelte first, so that adding one is a new renderer and nothing else: nothing in the Rust crates, the schema, the plugin contract, the theme, the generators or the tests is redesigned for it. He asked for it to be ready, not recommended. v1 still ships one renderer, React; the Vue and Svelte renderers come after v1, as the roadmap's Backlog records. The research is `docs/research/renderer-neutral-2026-12-06.md`, and the phase is P63.
+
+The contract:
+- **A framework-free core.** `@halogenhq/core` holds what two renderers would otherwise each write: the generated types, the page names, the evaluator and field states, value decoding, URLs, cache tags, the writes queue on `@inertiajs/core`'s router, the translator and formatting, the registry, the props that custom components receive, and Precision's tokens, preset and fonts. It depends on no UI framework and no framework adapter, as `@inertiajs/core` doesn't.
+- **Types from one source.** The shared props and each page's props are Rust types that ts-rs exports into core beside the schema's, and the Inertia page names are a typed `PageComponent`, so a renderer that misses a page or a renamed key fails `tsc`, as Filament's specification asks of a shared frontend. TypeScript is the contract's language: every renderer in view is written in it, and a renderer written in Rust would use `halogen-schema` itself, so v1 generates no JSON Schema of the UI schema.
+- **A renderer is a pair:** an npm package that renders the schema on one framework, and a Rust crate that embeds its built bundle and generator stubs and implements `halogen::Renderer`. In v1 they are `@halogenhq/react` and `halogen-react`, and `halogen` names no framework. A panel chooses by type, `.renderer::<React>()`, and fails to boot without one unless it serves no UI; `HalogenServiceProvider::<React>` gives the installer and the generators the renderer before a panel exists. The renderer selects the bundle, served at `/vendor/halogen-{id}/`, the framework half of the import map, the theme's stylesheet and the stubs. Halogen owns the neutral half of the import map (`@halogenhq/core`, its registry and `@inertiajs/core`).
+- **Plugins** without components of their own run on any renderer; components come in asset modules typed by their renderer (D32). Components and pages register by loaders and custom icons as lucide icon nodes, so a module's registrations read the same on every renderer.
+- **The theme contract** is Tailwind 4 with core's preset, Precision's tokens and the frozen `data-halogen-*` hooks (P44 T44.5). A host theme targets nothing else, never `data-slot` or a renderer's classes.
+- **Conformance:** every renderer renders the schema corpus through `@halogenhq/conformance`, runs the demo's E2E scenarios as its own Playwright project, with selectors by role, label and text only and axe, and passes `halogen::testing::assert_renderer_conforms::<R>()`.
+- **A gate** in `npm run check` keeps framework names and imports out of `halogen`, `halogen-schema`, `halogen-macros`, core and the conformance package.
+- **No speculative second renderer.** The contract is proved by core's tests, which run with no framework installed, by a fixture renderer in `halogen`'s own tests, and by the gate, not by a half-built Vue package.
+
+Why: Inertia, which Halogen stands on, is a framework-free core with an adapter per framework, and laravel-rust documents Inertia with React, Vue and Svelte (`LR/docs/documentation.md:28`). Refine shares its logic and a UI test suite across its UI packages the same way (`@refinedev/core`, `@refinedev/ui-tests`). Making the split later would move package paths and change the plugin contract after the schema's v1 freeze and after waves K–U had written their frontend code against the old paths, so it runs now, alone, as wave J3, right after P58.
+
+Amends:
+- **D1:** the types are generated into core.
+- **D6:** the crates and packages, the page files and the TS types rows name core and the renderer.
+- **D13:** the icon names follow a lucide release, not lucide-react's map, and each renderer draws them.
+- **D14, D15:** the form store's semantics and the custom components' props are core's; each renderer binds them.
+- **D16:** the must-v1 set adds P63, about 18 lane-days.
+- **D18:** charts are the React renderer's choice; the schema's chart stays library-neutral.
+- **D31:** every renderer renders the corpus.
+- **D32:** asset modules are typed by renderer, and the boot check covers it.
 
 ### D44: Tenant billing is hooks only
 
@@ -393,6 +421,8 @@ Later on 2026-12-05 the maintainer made Filament's cross-language specification 
 
 Later on 2026-12-05 the maintainer added P58, the move to shadcn's UI SDK base (D54), between waves J and K.
 
+On 2026-12-06 the maintainer added P63, a renderer-neutral core and the renderer contract with React as v1's renderer (D57), about 18 lane-days, as wave J3 after P58.
+
 ### D34: Open-core boundary
 
 Core ships complete contracts and the features users reach for daily, free: write events (D25) and the activity log built on them (P53), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22), and Halogen's AI: the MCP server, AI access, generative UI, the in-panel assistant and dev-time MCP (D46–D52). The paid plugins planned in `commercial.md` build on core's contracts and never take a feature that core users reach for daily.
@@ -439,7 +469,7 @@ Each phase's review checks for leftovers, and R5 sweeps the whole repository onc
 
 ### D18: Charts
 
-Charts use shadcn `chart.tsx` vendored on top of Recharts.
+The React renderer's charts use shadcn `chart.tsx` vendored on top of Recharts. The schema's chart is labels and datasets, which any chart library draws, so another renderer chooses its own (D57).
 
 ### D20: Version floors
 
