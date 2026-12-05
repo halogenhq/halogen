@@ -215,33 +215,34 @@ A fixture corpus per schema version is generated from the real builders, frozen 
 
 `halogen::Plugin<U>` has `const ID`, `type Config`, `const SCHEMA` and `register(&self, panel, &config)`. `Config` is a struct that derives `laravel::config::Section`; laravel-rust 0.1.x has no `Section` trait to bound it by (U21), so the bound is `Default + Send + Sync + 'static`. A panel adds a plugin as it adds its resources, pages and dashboard, by type: `.plugin::<Redirects>()` builds it with `Default`, and the deployment configures it through its section rather than through fields set in code (P52 T52.4, the v1 audit's DX-25). Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision, an unset config section or a component with no renderer. `halogen::testing::assert_plugin_conforms::<User, Redirects>()` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
 
-Since D57 (P63), an asset module is built for one renderer and is typed by it, and boot also fails, naming the plugin and the component, when a component that the plugin renders has no module for the panel's renderer. A plugin with no components of its own runs on any renderer.
+Since D57 (P63), an asset module is typed by its target, one renderer or `CustomElements`, and boot also fails, naming the plugin, the component and the renderer, when a component that the plugin renders has neither a module for the panel's renderer nor a custom-element module. A plugin with no components of its own, or whose components are all custom elements, runs on any renderer.
 
 ### D57: Renderer-neutral, with React as v1's renderer
 
-On 2026-12-06 the maintainer decided that Halogen is fully prepared for other frontend stacks, Vue and Svelte first, so that adding one is a new renderer and nothing else: nothing in the Rust crates, the schema, the plugin contract, the theme, the generators or the tests is redesigned for it. He asked for it to be ready, not recommended. v1 still ships one renderer, React; the Vue and Svelte renderers come after v1, as the roadmap's Backlog records. The research is `docs/research/renderer-neutral-2026-12-06.md`, and the phase is P63.
+On 2026-12-06 the maintainer decided that Halogen is fully prepared for other frontend stacks, Vue and Svelte first, so that adding one takes a renderer and nothing else: nothing in the Rust crates, the schema, the plugin contract, the theme, the generators or the tests is redesigned for it, and a plugin's component can be written once for every renderer. He asked for it to be ready, not recommended. v1 ships one renderer, React; the Vue and Svelte renderers come after v1, as the roadmap's Backlog records. The research is `docs/research/renderer-neutral-2026-12-06.md`, and the phase is P63.
 
 The contract:
 - **A framework-free core.** `@halogenhq/core` holds what two renderers would otherwise each write: the generated types, the page names, the evaluator and field states, value decoding, URLs, cache tags, the writes queue on `@inertiajs/core`'s router, the translator and formatting, the registry, the props that custom components receive, and Precision's tokens, preset and fonts. It depends on no UI framework and no framework adapter, as `@inertiajs/core` doesn't.
 - **Types from one source.** The shared props and each page's props are Rust types that ts-rs exports into core beside the schema's, and the Inertia page names are a typed `PageComponent`, so a renderer that misses a page or a renamed key fails `tsc`, as Filament's specification asks of a shared frontend. TypeScript is the contract's language: every renderer in view is written in it, and a renderer written in Rust would use `halogen-schema` itself, so v1 generates no JSON Schema of the UI schema.
 - **A renderer is a pair:** an npm package that renders the schema on one framework, and a Rust crate that embeds its built bundle and generator stubs and implements `halogen::Renderer`. In v1 they are `@halogenhq/react` and `halogen-react`, and `halogen` names no framework. A panel chooses by type, `.renderer::<React>()`, and fails to boot without one unless it serves no UI; `HalogenServiceProvider::<React>` gives the installer and the generators the renderer before a panel exists. The renderer selects the bundle, served at `/vendor/halogen-{id}/`, the framework half of the import map, the theme's stylesheet and the stubs. Halogen owns the neutral half of the import map (`@halogenhq/core`, its registry and `@inertiajs/core`).
 - **Plugins** without components of their own run on any renderer; components come in asset modules typed by their renderer (D32). Components and pages register by loaders and custom icons as lucide icon nodes, so a module's registrations read the same on every renderer.
+- **Framework-free components on Custom Elements,** Filament's `JsField` counterpart on the platform's standard: a field, column, entry, widget, render hook or page written as a custom element, in a module typed `CustomElements`, runs on every renderer, which hosts it with properties in and a `halogen-change` event out, in its light DOM. It goes through the plugin boot check and the conformance suite like a renderer's component, and the generators write it with `--element`. The Rust side keeps one type per kind; the module decides the technology.
 - **The theme contract** is Tailwind 4 with core's preset, Precision's tokens and the frozen `data-halogen-*` hooks (P44 T44.5). A host theme targets nothing else, never `data-slot` or a renderer's classes.
-- **Conformance:** every renderer renders the schema corpus through `@halogenhq/conformance`, runs the demo's E2E scenarios as its own Playwright project, with selectors by role, label and text only and axe, and passes `halogen::testing::assert_renderer_conforms::<R>()`.
+- **Conformance:** every renderer renders the schema corpus and hosts the suite's custom elements through `@halogenhq/conformance`, runs the demo's E2E scenarios as its own Playwright project, with selectors by role, label and text only and axe, and passes `halogen::testing::assert_renderer_conforms::<R>()`.
 - **A gate** in `npm run check` keeps framework names and imports out of `halogen`, `halogen-schema`, `halogen-macros`, core and the conformance package.
 - **No speculative second renderer.** The contract is proved by core's tests, which run with no framework installed, by a fixture renderer in `halogen`'s own tests, and by the gate, not by a half-built Vue package.
 
-Why: Inertia, which Halogen stands on, is a framework-free core with an adapter per framework, and laravel-rust documents Inertia with React, Vue and Svelte (`LR/docs/documentation.md:28`). Refine shares its logic and a UI test suite across its UI packages the same way (`@refinedev/core`, `@refinedev/ui-tests`). Making the split later would move package paths and change the plugin contract after the schema's v1 freeze and after waves K–U had written their frontend code against the old paths, so it runs now, alone, as wave J3, right after P58.
+Why: Inertia, which Halogen stands on, is a framework-free core with an adapter per framework, and laravel-rust documents Inertia with React, Vue and Svelte (`LR/docs/documentation.md:28`). Refine shares its logic and a UI test suite across its UI packages the same way (`@refinedev/core`, `@refinedev/ui-tests`). Filament's `JsField` shows that plugin authors want one component for every framework; Custom Elements give it a platform contract that every framework renders and produces, where `JsField`'s `mount` function is Filament's own. Making the split later would move package paths and change the plugin contract after the schema's v1 freeze and after waves K–U had written their frontend code against the old paths, so it runs before them, alone, as wave J3, right after P58.
 
 Amends:
 - **D1:** the types are generated into core.
 - **D6:** the crates and packages, the page files and the TS types rows name core and the renderer.
 - **D13:** the icon names follow a lucide release, not lucide-react's map, and each renderer draws them.
 - **D14, D15:** the form store's semantics and the custom components' props are core's; each renderer binds them.
-- **D16:** the must-v1 set adds P63, about 18 lane-days.
+- **D16:** the must-v1 set adds P63, about 20.5 lane-days.
 - **D18:** charts are the React renderer's choice; the schema's chart stays library-neutral.
 - **D31:** every renderer renders the corpus.
-- **D32:** asset modules are typed by renderer, and the boot check covers it.
+- **D32:** asset modules are typed by renderer or as custom elements, and the boot check covers both.
 
 ### D44: Tenant billing is hooks only
 
@@ -421,7 +422,7 @@ Later on 2026-12-05 the maintainer made Filament's cross-language specification 
 
 Later on 2026-12-05 the maintainer added P58, the move to shadcn's UI SDK base (D54), between waves J and K.
 
-On 2026-12-06 the maintainer added P63, a renderer-neutral core and the renderer contract with React as v1's renderer (D57), about 18 lane-days, as wave J3 after P58.
+On 2026-12-06 the maintainer added P63, a renderer-neutral core and the renderer contract with React as v1's renderer (D57), about 20.5 lane-days, as wave J3 after P58.
 
 ### D34: Open-core boundary
 
