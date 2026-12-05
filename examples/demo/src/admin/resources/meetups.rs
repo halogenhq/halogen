@@ -13,7 +13,7 @@ use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
 use crate::admin::navigation::Desk;
 use crate::models::{AgendaItem, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
-/// Meetups run on Hanoi time, whatever the organiser's browser says.
+/// Meetups run on Hanoi time, whatever the organiser's own zone.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
 
 const LANGUAGES: [(&str, &str); 6] = [

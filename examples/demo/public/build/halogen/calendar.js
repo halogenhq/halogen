@@ -1,4 +1,4 @@
-import { Badge, Card, CardContent, formatDate } from '@halogenhq/react';
+import { Badge, Card, CardContent, formatDate, useTimeZone } from '@halogenhq/react';
 import { Link } from '@inertiajs/react';
 import { createElement as h } from 'react';
 
@@ -75,7 +75,7 @@ function Day({ day }) {
 
 /** An event: what it is, when, and its title, which links to the record when the user may open it. */
 function Event({ event }) {
-    const time = formatDate('time', event.at);
+    const time = formatDate('time', event.at, { timeZone: useTimeZone() });
     const content = [
         h(Badge, { key: 'kind', variant: 'secondary', className: 'me-1' }, event.kind === 'meetup' ? 'Meetup' : 'Post'),
         time

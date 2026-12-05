@@ -66,6 +66,9 @@ pub struct User {
     /// The language the panel speaks to them, `en` or `vi`.
     #[default]
     pub locale: String,
+    /// The IANA time zone that the panel shows them times in, for staff who work away from the
+    /// newsroom, or none for the newsroom's own, Hanoi's.
+    pub timezone: Option<String>,
     /// The token of the host's own API, which the model serializes but the panel never shows.
     pub api_token: Option<String>,
     pub created_at: Timestamp,

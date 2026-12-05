@@ -1,4 +1,4 @@
-import { Badge, formatDate } from '@halogenhq/react';
+import { Badge, formatDate, useTimeZone } from '@halogenhq/react';
 import { createElement as h } from 'react';
 import { LocationEntry } from './location.js';
 
@@ -26,7 +26,7 @@ export default function NextMeetup({ data }) {
             'dl',
             { className: 'grid grid-cols-[auto_1fr] gap-x-3 gap-y-1' },
             h('dt', { className: 'text-muted-foreground' }, 'When'),
-            h('dd', null, when(data.startsAt)),
+            h('dd', null, h(When, { startsAt: data.startsAt })),
             h('dt', { className: 'text-muted-foreground' }, 'Where'),
             h('dd', null, data.venue ?? 'Online'),
         ),
@@ -34,8 +34,9 @@ export default function NextMeetup({ data }) {
     );
 }
 
-/** When the meetup starts, as the panel's date-time columns show it. */
-function when(startsAt) {
-    const date = startsAt ? formatDate('dateTime', startsAt) : null;
+/** When the meetup starts, as the panel's date-time columns show it, in the panel's time zone. */
+function When({ startsAt }) {
+    const timeZone = useTimeZone();
+    const date = startsAt ? formatDate('dateTime', startsAt, { timeZone }) : null;
     return date ? h('time', { dateTime: date.machine, title: date.full }, date.text) : null;
 }
