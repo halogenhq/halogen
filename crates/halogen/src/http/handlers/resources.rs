@@ -581,7 +581,7 @@ fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
     }
 }
 
-/// The result of a [`ReplicateAction`](crate::ReplicateAction)'s run that created `saved`, a copy
+/// The result of a [`ReplicateAction`](crate::action::ReplicateAction)'s run that created `saved`, a copy
 /// of a record of `resource`: the create's toast, then the copy's edit page, or else the page of it
 /// that the user may open.
 pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRecord) -> laravel::Result<ActionResult> {
