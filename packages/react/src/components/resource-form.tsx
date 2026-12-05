@@ -102,7 +102,7 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
                     />
                 </WizardActions>
                 {!hasWizard(resource.form.components) && (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         {submit}
                         {cancel}
                     </div>
