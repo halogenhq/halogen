@@ -9,6 +9,7 @@
   - [Shaping the modal](#shaping-the-modal)
 - [How an action shows](#how-an-action-shows)
   - [Triggers](#triggers)
+  - [Key bindings](#key-bindings)
   - [In a table's rows](#in-a-tables-rows)
   - [On each record](#on-each-record)
   - [When the policy denies](#when-the-policy-denies)
@@ -186,7 +187,80 @@ impl Action<PostResource> for ChangeAuthor {
 
 ### Steps
 
-`steps([Step::new("Event").schema((..)), Step::new("Time").schema((..))])` lays a long modal out as a wizard of `halogen::form::Step`s, in place of `schema((..))`, which the user goes through one step at a time. "Next" sends the step's fields to the action's endpoint as a Precognition request and opens the next step once they are valid, and the last step runs the action. The modal keeps its open step to itself, out of the page's URL, and starts again at the first step each time it opens. Each kind of action, bulk, resource and page actions included, takes steps.
+`steps([..])` lays a long modal out as a wizard of `halogen::form::Step`s, in place of `schema((..))`, which the user goes through one step at a time. "Next" sends the step's fields to the action's endpoint as a Precognition request and opens the next step once they are valid, and the last step runs the action. The modal keeps its open step to itself, out of the page's URL, and starts again at the first step each time it opens. Each kind of action, bulk, resource and page actions included, takes steps; a modal takes either `schema` or `steps`, and a definition that sets both panics as it is built.
+
+The Forge's organisers plan a meetup from the View page of the venue that hosts it: first what the night is, then when it runs, which must end after it starts. The meetup takes the venue's capacity, and its edit page opens for the rest:
+
+```rust
+# use app::*;
+use halogen::form::{DateTimePicker, Step, TextInput, ToggleButtons};
+use halogen::{Action, ActionDefinition, ActionResult, HasColor, HasIcon, HasOptions, Icon, Input, ResourcePage};
+use laravel::auth::Access;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::admin::resources::{MeetupResource, VenueResource};
+use crate::models::{Meetup, MeetupKind, MeetupPolicy, User, Venue};
+
+#[derive(Action)]
+pub struct ScheduleMeetup;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct ScheduleMeetupInput {
+    pub title: String,
+    pub kind: MeetupKind,
+    pub starts_at: Timestamp,
+    pub ends_at: Option<Timestamp>,
+}
+
+impl Action<VenueResource> for ScheduleMeetup {
+    type Input = ScheduleMeetupInput;
+
+    fn definition(
+        definition: ActionDefinition<Venue, ScheduleMeetupInput>,
+    ) -> ActionDefinition<Venue, ScheduleMeetupInput> {
+        definition
+            .label("Schedule a meetup")
+            .icon(Icon::CalendarPlus)
+            .steps([
+                Step::new("Event").schema((
+                    TextInput::new(ScheduleMeetupInput::title).required().max_length(255),
+                    ToggleButtons::new(ScheduleMeetupInput::kind)
+                        .options(MeetupKind::options())
+                        .colors(MeetupKind::colors())
+                        .icons(MeetupKind::icons())
+                        .default(MeetupKind::Talk)
+                        .required()
+                        .grouped(),
+                )),
+                Step::new("Time").schema((
+                    DateTimePicker::new(ScheduleMeetupInput::starts_at).required(),
+                    DateTimePicker::new(ScheduleMeetupInput::ends_at).after(ScheduleMeetupInput::starts_at),
+                )),
+            ])
+            .modal_submit_action_label("Schedule")
+    }
+
+    async fn authorize(user: &User, _venue: &Venue) -> laravel::Result<Access> {
+        Ok(MeetupPolicy::create(user))
+    }
+
+    async fn handle(venue: &mut Venue, _user: &User, input: ScheduleMeetupInput) -> laravel::Result<ActionResult> {
+        let meetup = Meetup::create()
+            .venue_id(venue.id)
+            .title(input.title)
+            .kind(input.kind)
+            .starts_at(input.starts_at)
+            .ends_at(input.ends_at)
+            .capacity(Some(venue.capacity))
+            .await?;
+        Ok(ActionResult::success("Meetup scheduled.").redirect(MeetupResource::url(ResourcePage::Edit(&meetup.id))?))
+    }
+}
+# fn main() {}
+```
+
+The venue resource shows it with `view_header_actions`, as `actions.add::<ScheduleMeetup>().add::<EditAction>()` (see [Listing a resource's actions](#listing-a-resources-actions)).
 
 ### Footer actions
 
@@ -295,11 +369,9 @@ An action shows as its trigger: in a table's row, a link unless it says otherwis
 | `visible(\|record\| ..)` | Hides the action on the records for which the closure is false. |
 | `disabled(\|record\| ..)` | Shows it disabled on the records for which the closure is true. A disabled trigger with a `tooltip` gives it as the reason, on hover, on focus and on a tap, and assistive technology reads it with the trigger. |
 | `requires_confirmation()` | Asks before running an action without input. |
-| `key_bindings([KeyBinding::new(Key::A)])` | Runs the action from the keyboard, as its trigger would: in a page's header, or on the table row that has the focus. |
+| `key_bindings([KeyBinding::new(Key::A)])` | Runs the action from the keyboard, as its trigger would (see [Key bindings](#key-bindings)). |
 
-`ActionSize`, `IconPosition` and `Breakpoint` are in `halogen::schema`; `Key` and `KeyBinding` are in `halogen`. A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request.
-
-A key binding is a key alone, `KeyBinding::new(Key::A)`, or with the platform's primary modifier, `KeyBinding::primary(Key::S)`, ⌘ on Apple devices and Ctrl elsewhere, and `.alt()` and `.shift()` add those keys. A character key without ⌘, Ctrl or Alt is a single-key shortcut, which doesn't run while the focus is in a field, and which each user can turn off. The sheet that `?` opens lists the page's shortcuts, and the command palette offers the header's actions. The panel fails to boot when two actions of one page share a binding, or one takes the command palette's `mod+k` or the sheet's `?`.
+`ActionSize`, `IconPosition` and `Breakpoint` are in `halogen::schema`. A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request.
 
 Marking a comment as spam takes one click, and a viewer sees why they can't:
 
@@ -340,6 +412,19 @@ impl Action<CommentResource> for MarkAsSpam {
 # fn main() {}
 ```
 
+### Key bindings
+
+`key_bindings` runs the action from the keyboard where its trigger shows: in a page's header, or on the table row that has the focus. A key binding is a key alone, `KeyBinding::new(Key::A)`, or with the platform's primary modifier, `KeyBinding::primary(Key::P)`, ⌘ on Apple devices and Ctrl elsewhere, and `.alt()` and `.shift()` add those keys; `Key` and `KeyBinding` are in `halogen`. A character key without ⌘, Ctrl or Alt is a single-key shortcut, which doesn't run while the focus is in a field, and which each user can turn off. The sheet that `?` opens lists the page's shortcuts, and the command palette offers the header's actions.
+
+The panel checks each page's bindings as it boots, and fails with a report that names the actions:
+
+- Two actions of one page may not share a binding. The list's page holds its rows' actions and its header's; the create, edit and View pages each hold their own header's.
+- No action may take the panel's own shortcuts: the command palette's `mod+k` and the sheet's `?`, and on the create and edit pages, the form's save, `mod+s`.
+- Enter needs ⌘, Ctrl or Alt, since Enter alone also presses the focused button.
+- A bulk action takes no binding, since it runs on a selection.
+
+The Forge's moderators approve the focused comment of the queue with `A` (see [Listing a resource's actions](#listing-a-resources-actions)).
+
 ### In a table's rows
 
 Every table lays its rows' actions out the same way, so that the lists of a panel look alike and a trigger stays where the user found it on the row before:
@@ -349,7 +434,7 @@ Every table lays its rows' actions out the same way, so that the lists of a pane
 - **The others go in the menu at the row's end**, behind an icon button named "Open actions", which keeps a single group's label and sections. A delete or a danger action never shows as a link on the row, so that a stray click can't start one.
 - **The slots are stable.** A slot that one row leaves empty, since its action hides on that record, keeps its room when another row of the page fills it, so the triggers line up down the table.
 
-The keyboard moves along the rows, and an action's [key binding](#triggers) runs it on the focused row (see [Rows and selection](columns.md#rows-and-selection)).
+The keyboard moves along the rows, and an action's [key binding](#key-bindings) runs it on the focused row (see [Rows and selection](columns.md#rows-and-selection)).
 
 ### On each record
 
@@ -412,7 +497,7 @@ A record whose `authorize` denies the user hides the action. Two options show it
 | Option | Shows |
 |---|---|
 | `authorization_tooltip()` | The action disabled, with the denial's message as its reason, which shows on hover, on focus and on a tap, and which assistive technology reads with the trigger. |
-| `authorization_notification()` | The action as usual, and the denial's message as a danger toast when the user clicks it, without running it. |
+| `authorization_notification()` | The action as usual, and the denial's message as a danger toast when the user clicks it or presses its key binding, without running it. |
 | `authorization_message("..")` | The message of a denial that gives none of its own, such as a policy's `false` or a denial as not found. |
 
 A denial without a message of its own, and without `authorization_message`, still hides the action, so that the user never sees a trigger that does nothing. A resource action in a header or the toolbar, and a [form action](#form-actions) in its form, take the same options for the user's denial. A request that runs a denied action anyway gets the run's `403`. In The Forge, writers see Feature on their published posts, and learn from its toast that an editor features posts.
@@ -474,7 +559,7 @@ Without more, the user stays on the page the action ran from. A result goes else
 
 | Method | Goes |
 |---|---|
-| `.redirect(url)` | To another page with an Inertia visit, as `ActionResult::success("Duplicated.").redirect(PostResource::url(ResourcePage::Edit(&copy.id))?)` opens a copy's edit page (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)). A redirect to the list that the run came from keeps the list's search, filters and page. |
+| `.redirect(url)` | To another page with an Inertia visit, as "Schedule a meetup" opens the new meetup's edit page with `.redirect(MeetupResource::url(ResourcePage::Edit(&meetup.id))?)` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)). A redirect to the list that the run came from keeps the list's search, filters and page. |
 | `.redirect_external(url)` | To another site's page with a full page load, through `inertia::location`, such as a payment provider's checkout. |
 | `.open_in_new_tab()` | Opens the redirect's URL in a new tab instead, while the page stays and shows the run's toast. |
 
@@ -550,7 +635,7 @@ A resource lists its actions by where they show, each list in the order it shows
 
 Each function returns the list it is given, with `add::<A>()` for a record or bulk action, `add_collection::<A>()` for a bulk [collection action](#collection-actions), `add_resource_action::<A>()` for a [resource action](#resource-actions), `add_url` for a [URL action](#url-actions), and `add_export()` and `add_import()` for the list's [export and import](resources.md#exports-and-imports). `ActionGroup` and `BulkActionGroup` gather some in a dropdown menu (see [Groups](#groups)), and `add_with` changes a definition as it adds the action, such as a built-in action's. A list that a resource declares replaces the default whole, so the edit page keeps Delete only when `edit_header_actions` adds it.
 
-An action compiles in a resource's list only when it is that resource's. The panel fails to boot when an action shows where it can't run, and names the place: a record action in the header of the list or the create page, which have no record; a resource action in a row; the export or the import anywhere but the list's header or the toolbar, or placed without the `fn export` or `fn import` that configures it, or configured and placed nowhere. Two actions of one name in one place, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot too.
+An action compiles in a resource's list only when it is that resource's. The panel fails to boot when an action shows where it can't run, and names the place: a record action in the header of the list or the create page, which have no record; a resource action in a row; the export or the import anywhere but the list's header or the toolbar, or placed without the `fn export` or `fn import` that configures it, or configured and placed nowhere. Two actions of one name in one place, a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, and [key bindings](#key-bindings) that clash on a page fail the boot too.
 
 The edit and View pages show their record actions with what each is on the record, as the row does, and their resource actions beside them. The moderation queue approves a comment once the moderator has read it whole in the modal, which the list's row cuts short, or approves the selected ones at once. Approve shows inline, as a row of buttons that The Forge's queue joins with Mark as spam, and Edit and Delete wait in the row's menu:
 
@@ -827,7 +912,7 @@ The toolbar shows above the table whenever it has an action. A bulk action in it
 
 ## URL actions
 
-A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens the page in another tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action, since a `javascript:` URL could run script in the panel. A URL action has no `authorize`, since it writes nothing, so link only to what the user may see. It takes a trigger's options, and `add_url` lists it in a row or in the edit or View page's header, in a group or on its own. A syndicated post links to where it first ran:
+A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens the page in another tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action, since a `javascript:` URL could run script in the panel. A URL action has no `authorize`, since it writes nothing, so it shows to every user who sees its place: link only to what they may see, and let the page it opens refuse the others. It takes a trigger's options, and `add_url` lists it in a row or in the edit or View page's header, in a group or on its own. A syndicated post links to where it first ran:
 
 ```rust
 # use app::*;
@@ -929,7 +1014,7 @@ The Forge's moderators work through the comments queue on a phone this way: they
 
 ### Skipped and failed records
 
-An error from `handle` rolls its record back and counts it as failed. Two errors say why, and the toast's body counts the records that each reason held back:
+An error from `handle` counts its record as failed, and rolls its writes back when the record runs in a transaction. Two errors say why, and the toast's body counts the records that each reason held back:
 
 | Error | Counts the record as |
 |---|---|
@@ -947,7 +1032,7 @@ The body still counts the reasons under either. In The Forge, "Publish selected"
 
 ### All or nothing
 
-`atomic()` runs a bulk action on every selected record or on none: the records run in one transaction, each in a savepoint of it, so that a `Skip` rolls back its own record alone, while a `Fail` or any other error rolls back the whole run and fails every record that it didn't skip. The panel's [transactions](panel.md#requests-and-writes) carry it, so a resource that runs its writes without them rolls nothing back. The Forge adds a touring speaker's dates to every selected meetup or to none, since a tour is announced whole, and a meetup whose lineup the speakers would take past eight fails it:
+`atomic()` runs a bulk action on every selected record or on none: the records run in one transaction, each in a savepoint of it, so that a `Skip` rolls back its own record's writes alone, while a `Fail` or any other error rolls back the whole run and fails every record that it didn't skip. The run promises that, so it takes its transaction whatever the panel's [transactions](panel.md#requests-and-writes) are, even on a resource whose other writes run without one. The Forge adds a touring speaker's dates to every selected meetup or to none, since a tour is announced whole, and a meetup whose lineup the speakers would take past eight fails it:
 
 ```rust
 # use app::*;
@@ -994,7 +1079,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
 
 A bulk collection action handles the selected records together, once, such as one email to every selected reader. It implements `BulkCollectionAction<R>`, as a bulk action implements `BulkAction<R>`, and a resource lists it with `add_collection::<A>()`, in its toolbar or in a `BulkActionGroup`. Its `handle` receives every selected record that the user may run it on, and returns an `ActionResult`, whose toast and redirect stand in for the panel's count; without a toast of its own, the toast counts the records.
 
-The panel authorizes each record as it does a bulk action's, under the same selection cap, then reads the allowed records again, locked and authorized again in one transaction, and runs `handle` once. Each record dispatches `BulkActionRan` with what `handle` changed in it, and an error from `handle` rolls every record back. A collection action runs once already, so the panel fails to boot when one is `atomic()`. `halogen::testing` runs one on the records whose route keys it is given, with `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([reader.id], input)` (see [Testing](testing.md#actions)). The Forge's community team writes to the selected readers in one email, whose readers are blind copies:
+The panel authorizes each record as it does a bulk action's, under the same selection cap, then reads the allowed records again, locked and authorized again, and runs `handle` once, in one transaction when the panel wraps its writes in them. Each record dispatches `BulkActionRan` with what `handle` changed in it, and under that transaction an error from `handle` rolls every record back. A collection action runs once already, so the panel fails to boot when one is `atomic()`. `halogen::testing` runs one on the records whose route keys it is given, with `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([reader.id], input)` (see [Testing](testing.md#actions)). The Forge's community team writes to the selected readers in one email, whose readers are blind copies:
 
 ```rust
 # use app::*;

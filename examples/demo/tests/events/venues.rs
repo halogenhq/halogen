@@ -1,23 +1,26 @@
 //! Venues: the form, whose map picker is a host field with typed props, which "Locate on map" fills
 //! from the address through OpenStreetMap; the list's and the View page's location, host components
-//! too; the View page's logistics, its meetups and the footer widget that counts them; and the
-//! Meetups manager.
+//! too; the View page's logistics, its meetups and the footer widget that counts them; "Schedule a
+//! meetup", the View page's wizard; and the Meetups manager.
 
 use std::collections::BTreeMap;
 
-use app::admin::actions::{LocateOnMap, NOMINATIM};
+use app::admin::actions::{LocateOnMap, NOMINATIM, ScheduleMeetup, ScheduleMeetupInput};
 use app::admin::relation_managers::MeetupsRelationManager;
-use app::admin::resources::VenueResource;
+use app::admin::resources::{MeetupResource, VenueResource};
 use app::models::{Amenity, Meetup, MeetupKind, Role, User, Venue};
+use halogen::Status;
+use halogen::action::EditAction;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::{Dates, ToSpan};
+use laravel::time::{Dates, Timestamp, ToSpan};
 use serde_json::{Value, json};
 
+use crate::error_names;
 use crate::support::staff;
 
 /// A save's input of a venue in Hanoi called `name`, with `fields` besides.
@@ -306,6 +309,93 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
     );
     assert_eq!(meetups["children"][3]["numeric"], json!({ "currency": "VND" }));
     assert_eq!(meetups["children"][2]["format"], "time");
+    Ok(())
+}
+
+fn night(title: &str, starts_at: &str, ends_at: &str) -> ScheduleMeetupInput {
+    ScheduleMeetupInput {
+        title: title.into(),
+        kind: MeetupKind::Workshop,
+        starts_at: starts_at.parse().expect("a time"),
+        ends_at: Some(ends_at.parse().expect("a time")),
+    }
+}
+
+#[laravel::test]
+async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let loft = create!(Venue::factory() { name: "The Forge Loft", capacity: 60 }).await?;
+
+    app.halogen()
+        .show::<VenueResource>(loft.id)
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_header_action_visible::<ScheduleMeetup>()
+        .assert_header_action_visible::<EditAction>()
+        .equals("headerActions.0.schema.0.component", "Wizard")
+        .equals("headerActions.0.schema.0.children.0.label", "Event")
+        .equals("headerActions.0.schema.0.children.1.label", "Time");
+
+    // The night ends after it starts.
+    let refused = app
+        .halogen()
+        .call_action::<VenueResource, ScheduleMeetup>(
+            loft.id,
+            night("Async Rust workshop", "2027-03-04T12:00:00Z", "2027-03-04T11:00:00Z"),
+        )
+        .acting_as(&moderator)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(error_names(&refused), ["ends_at"]);
+    assert_eq!(Meetup::query().count().await?, 0);
+
+    let scheduled = app
+        .halogen()
+        .call_action::<VenueResource, ScheduleMeetup>(
+            loft.id,
+            night("Async Rust workshop", "2027-03-04T11:00:00Z", "2027-03-04T13:00:00Z"),
+        )
+        .acting_as(&moderator)
+        .await;
+    let meetup = Meetup::first_where(Meetup::title.eq("Async Rust workshop"))
+        .await?
+        .expect("the meetup");
+    scheduled.assert_redirect_to(app.halogen().edit_url::<MeetupResource>(meetup.id));
+    assert_eq!(
+        (meetup.venue_id, meetup.kind, meetup.capacity),
+        (Some(loft.id), MeetupKind::Workshop, Some(60))
+    );
+    assert_eq!(meetup.starts_at, "2027-03-04T11:00:00Z".parse::<Timestamp>()?);
+    app.halogen()
+        .edit::<MeetupResource>(meetup.id)
+        .acting_as(&moderator)
+        .with_cookies_from(&scheduled)
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Meetup scheduled.");
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_community_team_schedules_a_meetup(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
+    app.halogen()
+        .show::<VenueResource>(loft.id)
+        .acting_as(&viewer)
+        .await
+        .assert_halogen()
+        .assert_header_action_hidden::<ScheduleMeetup>();
+    app.halogen()
+        .call_action::<VenueResource, ScheduleMeetup>(
+            loft.id,
+            night("Rust night", "2027-03-04T11:00:00Z", "2027-03-04T13:00:00Z"),
+        )
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    assert_eq!(Meetup::query().count().await?, 0);
     Ok(())
 }
 
