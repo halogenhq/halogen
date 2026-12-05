@@ -2,6 +2,7 @@
 //! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
 
 use std::collections::BTreeMap;
+use std::marker::PhantomData;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
@@ -18,6 +19,7 @@ use super::fields::relation::{add_invalid_choice, attached};
 use super::{Form, Operation};
 use crate::Resource;
 use crate::http::precognition::Precognition;
+use crate::model_column::ModelColumn;
 use crate::table::option_text;
 
 /// A column type that a form field can write, and the type its JSON input decodes into, which the
@@ -514,7 +516,9 @@ impl FormInput {
     /// JSON request with the errors.
     ///
     /// A Precognition request validates only the fields it names, and keeps only those (see
-    /// [`stop_precognition`](Self::stop_precognition)).
+    /// [`stop_precognition`](Self::stop_precognition)). A create also writes the value that each
+    /// [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create) gives for `user`, which no
+    /// input holds.
     #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
     pub async fn validate<M: 'static, U: Send + Sync + 'static, R: Into<Rule>>(
         form: &Form<M>,
@@ -560,6 +564,13 @@ impl FormInput {
         let mut input = Self::new(input, &writable);
         if let Some(precognition) = precognition {
             input.values.retain(|field, _| precognition.validates(field));
+        }
+        if operation == Operation::Create {
+            for field in form.fields() {
+                if let Some(value) = field.fill_on_create(user)? {
+                    input.values.insert(field.name().to_owned(), value);
+                }
+            }
         }
         Ok(input)
     }
@@ -679,6 +690,17 @@ impl FormInput {
         self.values
     }
 
+    /// Moves the values out, typed by the model `M`, for a hook to change before the write takes them
+    /// back through [`put_data`](Self::put_data).
+    pub fn take_data<M>(&mut self) -> FormData<M> {
+        FormData::from_values(std::mem::take(&mut self.values))
+    }
+
+    /// Puts back the values that [`take_data`](Self::take_data) moved out.
+    pub fn put_data<M>(&mut self, data: FormData<M>) {
+        self.values = data.values;
+    }
+
     /// Fails with the field errors, if any value didn't decode.
     pub fn finish(self) -> laravel::Result<()> {
         if self.errors.is_empty() {
@@ -686,6 +708,71 @@ impl FormInput {
         } else {
             Err(self.errors.into())
         }
+    }
+}
+
+/// The values of a form, typed by its model `M`: what a create or an update writes once its input is
+/// valid, which a resource's `mutate_before_create` and `mutate_before_save` change before the
+/// model's setters take them, and the record that the edit and View pages start from, which its
+/// `mutate_before_fill` changes.
+///
+/// ```ignore
+/// fn mutate_before_create(data: &mut FormData<Post>, user: &User) -> laravel::Result<()> {
+///     if data.get(Post::excerpt).flatten().is_none() {
+///         data.set(Post::excerpt, Some(format!("By {}", user.name)));
+///     }
+///     Ok(())
+/// }
+/// ```
+///
+/// Only the form's columns are written, so a value set for a column without a field goes nowhere.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FormData<M> {
+    values: Map<String, Value>,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> FormData<M> {
+    /// No values.
+    pub fn new() -> Self {
+        Self::from_values(Map::new())
+    }
+
+    pub(crate) fn from_values(values: Map<String, Value>) -> Self {
+        Self {
+            values,
+            model: PhantomData,
+        }
+    }
+
+    pub(crate) fn into_values(self) -> Map<String, Value> {
+        self.values
+    }
+
+    /// The value of `column`, as its field writes it: `None` when there is none, or when it isn't
+    /// one the column takes.
+    pub fn get<C>(&self, column: C) -> Option<<C::Value as FormValue>::Input>
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+    {
+        <C::Value as FormValue>::decode(self.values.get(column.name())?.clone())
+    }
+
+    /// Sets the value of `column`, as in `data.set(Post::title, "Hello")`.
+    pub fn set<C>(&mut self, column: C, value: impl Into<<C::Value as FormValue>::Input>)
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+    {
+        let value = <C::Value as FormValue>::encode(value.into());
+        self.values.insert(column.name().to_owned(), value);
+    }
+}
+
+impl<M> Default for FormData<M> {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

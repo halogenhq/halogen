@@ -14,22 +14,83 @@ use crate::edit_of;
 use crate::support::{draft, new_post};
 
 #[laravel::test]
-async fn a_new_post_starts_with_its_writer_as_the_author(app: Application) -> laravel::Result<()> {
+async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Result<()> {
     let contributor = User::factory().contributor().create().await?;
     let page = app.halogen().create::<PostResource>().acting_as(&contributor).await;
     let page = page.assert_halogen();
-    assert_eq!(page.form_field("user_id")["default"], json!(contributor.id.to_string()));
-    page.equals("optionLabels", json!({ "user_id": contributor.name }));
+    assert!(page.form_field("user_id").get("default").is_none());
+    page.equals("optionLabels", json!({}));
 
     app.halogen()
-        .store_raw::<PostResource>(json!({ "title": "Mine by default" }))
+        .store_raw::<PostResource>(json!({ "title": "Mine" }))
         .acting_as(&contributor)
         .await
         .assert_redirect_contains("/edit");
-    let post = Post::first_where(Post::title.eq("Mine by default"))
-        .await?
-        .expect("created");
+    let post = Post::first_where(Post::title.eq("Mine")).await?.expect("created");
     assert_eq!(post.user_id, contributor.id);
+
+    // The author shows read-only: Change author hands the post over.
+    let page = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&contributor)
+        .await
+        .assert_halogen();
+    assert_eq!(page.form_field("user_id")["readOnly"], true);
+    page.equals("optionLabels", json!({ "user_id": contributor.name }));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_published_without_a_date_goes_out_now(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let before = laravel::now().timestamp();
+
+    // `mutate_before_create` dates it once the input is valid, before the model's setters run.
+    app.halogen()
+        .store_raw::<PostResource>(json!({ "title": "Out now", "published": true, "published_at": null }))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    let post = Post::first_where(Post::title.eq("Out now")).await?.expect("created");
+    assert!(post.published_at.expect("dated") >= before);
+
+    // A draft keeps no date.
+    app.halogen()
+        .store_raw::<PostResource>(json!({ "title": "Not yet", "published": false }))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    let draft = Post::first_where(Post::title.eq("Not yet")).await?.expect("created");
+    assert_eq!(draft.published_at, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let words = "word ".repeat(450);
+    let untimed = create!(Post::factory() { user: &editor, content: format!("<p>{words}</p>") }).await?;
+    let timed = create!(Post::factory() { user: &editor, reading_time: 7 }).await?;
+
+    // `mutate_before_fill` estimates 450 words at three minutes; a save keeps what the form shows.
+    app.halogen()
+        .edit::<PostResource>(untimed.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("record.reading_time", 3);
+    assert_eq!(
+        Post::find_or_fail(untimed.id).await?.reading_time,
+        None,
+        "filling writes nothing"
+    );
+    app.halogen()
+        .edit::<PostResource>(timed.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("record.reading_time", 7);
     Ok(())
 }
 
@@ -315,6 +376,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
     let post = create!(Post::factory().published() { user: &editor }).await?;
     let at = post.published_at;
     assert!(at.is_some(), "a published post has a date");
+    let republished_at: Timestamp = "2026-12-03T08:00:00Z".parse().expect("a valid timestamp");
 
     app.halogen()
         .update::<PostResource>(
@@ -350,14 +412,18 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
             edit_of(&post)
                 .set(Post::title, "Republished")
                 .set(Post::published, true)
-                .set(Post::published_at, None),
+                .set(Post::published_at, Some(republished_at)),
         )
         .acting_as(&editor)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     let republished = Post::find_or_fail(post.id).await?;
     assert!(republished.published);
-    assert_eq!(republished.published_at, None, "a shown field writes its value");
+    assert_eq!(
+        republished.published_at,
+        Some(republished_at),
+        "a shown field writes its value"
+    );
     Ok(())
 }
 
@@ -443,7 +509,7 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("optionLabels", json!({}));
+        .equals("optionLabels", json!({ "user_id": "Zoe Editor" }));
     Ok(())
 }
 

@@ -18,11 +18,11 @@
         },
         "name": "user_id",
         "label": "Author",
-        "required": true,
+        "required": false,
         "hiddenOn": [
-          "edit"
+          "create"
         ],
-        "default": "[default_for]"
+        "readOnly": true
       },
       {
         "component": "TextInput",

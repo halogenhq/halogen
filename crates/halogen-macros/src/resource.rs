@@ -309,6 +309,34 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let after_create = hook("after_create", quote!(&record, user));
     let before_save = hook("before_save", quote!(&record, user));
     let after_save = hook("after_save", quote!(&record, user));
+    let before_delete = hook("before_delete", quote!(&record, user));
+    // The model's `delete` takes the record, so the hook sees a copy of it as it was.
+    let after_delete = hook("after_delete", quote!(&deleted, user));
+    let keep_deleted = (!after_delete.is_empty()).then(|| quote!(let deleted = ::core::clone::Clone::clone(&record);));
+    // A `mutate_before_*` hook changes the form's values, typed by the model, once they are valid
+    // and before the model's setters take them.
+    let mutate = |name: &str, arguments: TokenStream| {
+        let call = hook(name, arguments);
+        (!call.is_empty()).then(|| {
+            quote! {
+                let mut data = form.take_data::<ResourceModel>();
+                #call
+                form.put_data(data);
+            }
+        })
+    };
+    let mutate_before_create = mutate("mutate_before_create", quote!(&mut data, user));
+    let mutate_before_save = mutate("mutate_before_save", quote!(&mut data, &record, user));
+    let mutate_before_fill = hook("mutate_before_fill", quote!(&mut data, model, user));
+    let mutate_before_fill = (!mutate_before_fill.is_empty()).then(|| {
+        quote! {
+            if let Value::Object(values) = &mut record {
+                let mut data = ::halogen::macro_support::form_data::<ResourceModel>(::core::mem::take(values));
+                #mutate_before_fill
+                *values = ::halogen::macro_support::form_values(data);
+            }
+        }
+    });
     let database_transactions = match args.database_transactions {
         Some(enabled) => quote!({
             let _ = database_transactions;
@@ -1355,6 +1383,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             .await?;
                         #take_links
                         #take_children
+                        #mutate_before_create
                         #before_create
                         let record = trace.write(create_record(form, scope)).await?;
                         #sync_create
@@ -1418,6 +1447,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             .await?;
                         #take_links
                         #take_children
+                        #mutate_before_save
                         #before_save
                         // Called as a function, so that a struct that isn't a model stays one error.
                         let before = ::core::clone::Clone::clone(&record);
@@ -2006,10 +2036,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::core::result::Result::Ok(())
             }
 
-            /// Deletes the record of the resource at `slug`, and dispatches `RecordDeleted`.
+            /// Deletes the record of the resource at `slug` between the `before_delete` and
+            /// `after_delete` hooks, and dispatches `RecordDeleted`.
             async fn delete_record(slug: &str, user: &#user, record: ResourceModel) -> ::laravel::Result<()> {
+                #before_delete
                 let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
                 let key = key_value(&record)?;
+                #keep_deleted
                 ::halogen::macro_support::Trace::new(slug, "delete").write(record.delete()).await?;
                 let (panel, actor) = ::halogen::macro_support::origin(user)?;
                 ::laravel::event::dispatch(::halogen::events::RecordDeleted {
@@ -2019,7 +2052,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     actor,
                     changes,
                 })
-                .await
+                .await?;
+                #after_delete
+                ::core::result::Result::Ok(())
             }
 
             /// The record's key, as the write events carry it.
@@ -2221,6 +2256,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #child_record
                         #add_version
                         #link_record
+                        #mutate_before_fill
                         (record, entries)
                     }
                 };
@@ -4573,7 +4609,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 18] = [
+const HOOKS: [&str; 23] = [
     "form",
     "table",
     "infolist",
@@ -4592,6 +4628,11 @@ const HOOKS: [&str; 18] = [
     "after_create",
     "before_save",
     "after_save",
+    "before_delete",
+    "after_delete",
+    "mutate_before_fill",
+    "mutate_before_create",
+    "mutate_before_save",
 ];
 
 /// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would

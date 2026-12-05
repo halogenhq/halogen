@@ -24,13 +24,25 @@ pub use crate::table::search::{contains_pattern, quote_identifier};
 pub use crate::trace::Trace;
 
 use laravel::auth::Authenticatable;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::events::PANEL;
+use crate::form::FormData;
 
 /// The panel and the actor of a write by `user`, which the write events that the generated code
 /// dispatches carry.
 pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> {
     let panel = laravel::context::get_hidden(PANEL).unwrap_or_default();
     Ok((panel, serde_json::to_value(user.auth_id())?))
+}
+
+/// The record that the edit or View page starts from, typed by its model `M`, for its resource's
+/// `mutate_before_fill`.
+pub fn form_data<M>(record: Map<String, Value>) -> FormData<M> {
+    FormData::from_values(record)
+}
+
+/// The record that `mutate_before_fill` changed, as the page receives it.
+pub fn form_values<M>(data: FormData<M>) -> Map<String, Value> {
+    data.into_values()
 }

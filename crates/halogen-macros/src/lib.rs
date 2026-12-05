@@ -215,10 +215,15 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// and no such method is a compile error, and the panel fails to boot on any other mismatch.
 ///
 /// Optional hooks run inside the write, and its transaction when the panel has one: `before_create(user)`,
-/// `after_create(record, user)`, and on an update `before_save(record, user)` and
-/// `after_save(record, user)`. Each returns `laravel::Result<()>` and may be `async`. An error halts
-/// the write: a client error such as `laravel::abort_with(409, "..")` shows its message as a danger
-/// toast, and with transactions, rolls the write back.
+/// `after_create(record, user)`, on an update `before_save(record, user)` and
+/// `after_save(record, user)`, and around each delete, a bulk delete's included,
+/// `before_delete(record, user)` and `after_delete(record, user)`. `mutate_before_create(data, user)`
+/// and `mutate_before_save(data, record, user)` change the form's values, a
+/// `&mut halogen::form::FormData<Post>` read and written by typed column, once they are valid and
+/// before the model's setters take them, and `mutate_before_fill(data, record, user)` the record that
+/// the edit and View pages start from. Each returns `laravel::Result<()>` and may be `async`. An
+/// error halts the write: a client error such as `laravel::abort_with(409, "..")` shows its message
+/// as a danger toast, and with transactions, rolls the write back.
 ///
 /// An optional `fn record_actions(actions: Actions<Self>) -> Actions<Self>` lists the actions on each
 /// row, as `actions.add::<Publish>()`, where `Publish` implements `halogen::Action<PostResource>`.
