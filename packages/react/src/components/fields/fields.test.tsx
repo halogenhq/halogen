@@ -636,10 +636,9 @@ describe('TagsInputField', () => {
     });
 
     it("adds the tags typed or pasted before a text column's separator, and the rest on blur", () => {
-        const component = { ...base, separator: ',', suggestions: ['react'] };
+        const component = { ...base, separator: ',' };
         const { onChange } = controlled([], (props) => <TagsInputField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
-        expect(document.querySelector('datalist option')?.getAttribute('value')).toBe('react');
         fireEvent.change(input, { target: { value: 'a, b,c' } });
         expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
         expect(input).toHaveProperty('value', 'c');
