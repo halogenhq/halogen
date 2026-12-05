@@ -87,6 +87,11 @@
 - **CSP:** `csp.spec.ts` sees no violation on any page, with a toast, a select's popup, a dialog, the command palette and the rich editor open.
 - **Keyboard:** the command palette, every key binding (with ⌥ on macOS and on a non-Latin layout), row navigation, the shortcut sheet and the single-key preference, end to end.
 
+**T58.6 outcome**
+- `npm uninstall @base-ui/react cmdk tinykeys` takes the three out of `package.json` and the lock file, and the demo's lock file follows its `@halogenhq/react` link; `npm ls @base-ui/react cmdk tinykeys` is empty. No other dependency goes: T58.3's review keeps the rest.
+- No import, type, provider or Base UI part (`CSPProvider`, `Tooltip.Provider`, the toast's provider, portal, viewport and manager, `merge-props`, `use-render`) or `tinykeysBinding` is left in `packages/react` after T58.2 and T58.3; the `field` chunk group in `vite.config.ts` names UI SDK's modules (T58.4). `data-popup-open`, `data-panel-open` and `data-behind` are gone. `data-highlighted` (the command, menu, listbox, select and combobox items) and `data-swipe-direction` (the toast) are UI SDK's own documented attributes as well, so they stay where UI SDK sets them.
+- The E2E's comments describe UI SDK: the 1 px input that a checkbox, switch or radio renders for its form (`accessibility.spec.ts`), and the modal that makes the page inert and wraps Tab on the key press (`focus-and-announcements.spec.ts`).
+
 **T58.7 notes**
 - Each page and skill that names Base UI, cmdk, tinykeys or the old toast API is rewritten whole, as it is today (AGENTS.md): the `halogen-frontend` skill (the base, the components, the `ui-sdk` layer, the CSP nonce, the upgrade procedure of T58.1, where UI SDK's docs live in `node_modules/@ui-sdk/react/docs`), the `halogen-components` skill, `panel.md`'s "UI primitives" and custom theme sections, `security.md`'s styles paragraph, the bundled agent skill where it names primitives, and the demo's README where it names them. `CHANGELOG.md` records the switch.
 

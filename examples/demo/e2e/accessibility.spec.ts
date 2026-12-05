@@ -208,7 +208,7 @@ function smallTargets(page: Page, min: number) {
             return [...document.querySelectorAll<HTMLElement>(selector)]
                 .filter((element) => !element.closest('[aria-hidden="true"], [inert]') && element.checkVisibility())
                 .flatMap((element) => {
-                    // A visually hidden input stands in for the control that Base UI draws beside it.
+                    // The 1 px input that UI SDK renders beside a checkbox, switch or radio for the form is no control.
                     const own = element.getBoundingClientRect();
                     if (own.width <= 1 || own.height <= 1) return [];
                     const group = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]');
@@ -338,7 +338,7 @@ function faintIndicators(page: Page, focus = false) {
             return [...document.querySelectorAll<HTMLElement>(selector)]
                 .filter((element) => !element.closest('[aria-hidden="true"], [inert]') && element.checkVisibility())
                 .flatMap((element) => {
-                    // A visually hidden input stands in for the control that Base UI draws beside it.
+                    // The 1 px input that UI SDK renders beside a checkbox, switch or radio for the form is no control.
                     const own = element.getBoundingClientRect();
                     if (own.width <= 1 || own.height <= 1) return [];
                     const box = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element;
