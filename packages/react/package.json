@@ -26,7 +26,8 @@
         "types:check": "tsc --noEmit",
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
-        "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs",
+        "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs && npm run bundle:check",
+        "bundle:check": "git grep --untracked -a -l -F data-agent- -- ':/crates/halogen/dist'; test $? -eq 1",
         "test": "vitest run",
         "size": "size-limit"
     },
@@ -109,6 +110,17 @@
             ],
             "gzip": true,
             "limit": "25 kB"
+        },
+        {
+            "name": "The posts list's whole first load: the shell, the layout, the page, and every chunk and icon they import",
+            "path": [
+                "../../crates/halogen/dist/app.js",
+                "../../crates/halogen/dist/assets/{app,rolldown-runtime,icon-runtime,app-layout,Index,data-table}-????????.js",
+                "../../crates/halogen/dist/assets/{action-trigger,announce,button,card,checkbox,collapsible,dialog,field,format,grid,header-actions,host-component,icon,keyboard,live,nav-main,notification-actions,popup,presence,record-actions,render-hook,sheet,skeleton,switch,tooltip,use-list-announcement,use-mobile,use-row-navigation,user-storage,widget,width,with-selector}-????????.js",
+                "../../crates/halogen/dist/assets/icons/{arrow-down,arrow-left,arrow-up,arrow-up-down,bell,bell-off,check,chevron-down,chevron-left,chevron-right,chevrons-up-down,circle-check,circle-question-mark,circle-x,columns-3,copy,download,ellipsis,eye,file-text,funnel,inbox,info,layout-grid,link,link-broken,loader-circle,log-out,monitor,moon,panel-left,pencil,plus,search,search-x,sun,trash,triangle-exclamation-point,upload,wifi-off,x}-????????.js"
+            ],
+            "gzip": true,
+            "limit": "320 kB"
         }
     ],
     "engines": {

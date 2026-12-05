@@ -32,7 +32,7 @@ registerHalogenPage('Calendar', () => import('./halogen/calendar.js'));
 
 `lazy` and a dynamic `import()` load each component the first time a page shows it, so the module itself stays small. Registering a name twice throws, and so does a component name of Halogen's own or a page in its `Halogen/` namespace.
 
-The page maps `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@halogenhq/react/registry` to the panel's own copies with an import map. Build the module with those left external, and its components share the panel's React, its Inertia router, its form state and its registry. An application with a frontend build writes the module in TypeScript, typed by the `.gen.ts` files that `cargo test` exports, and builds it with Vite's library mode:
+The page maps `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@halogenhq/react/registry` to the panel's own copies with an import map. Build the module with those left external, and its components share the panel's React, its Inertia router, its form state, its registry and its UI primitives. Leave `@ui-sdk` external too, for the reason given in [What a component builds with](#what-a-component-builds-with). An application with a frontend build writes the module in TypeScript, typed by the `.gen.ts` files that `cargo test` exports, and builds it with Vite's library mode:
 
 ```ts
 // vite.halogen.config.ts, built with `vite build --config vite.halogen.config.ts`
@@ -46,7 +46,7 @@ export default defineConfig({
         emptyOutDir: false,
         lib: { entry: 'resources/js/halogen-extensions.ts', formats: ['es'], fileName: 'halogen-extensions' },
         rolldownOptions: {
-            external: ['react', 'react/jsx-runtime', 'react-dom', '@inertiajs/react', /^@halogenhq\/react/],
+            external: ['react', 'react/jsx-runtime', 'react-dom', '@inertiajs/react', /^@halogenhq\/react/, /^@ui-sdk\//],
         },
     },
 });
@@ -62,9 +62,11 @@ The page asks for the module at a URL that carries its version, as `/build/halog
 
 `@halogenhq/react` gives the module's components what the panel's own pages use:
 
-- the panel's UI primitives, such as `Button`, `Card`, `Badge` and `Dialog`, so a component looks like the panel's in both modes and in its accent (see [UI primitives](panel.md#ui-primitives));
+- the panel's UI primitives, such as `Button`, `Card`, `Badge`, `Dialog` and `Popover`, so a component looks like the panel's in both modes and in its accent (see [UI primitives](panel.md#ui-primitives));
 - the formatter of the panel's columns and entries. `formatDate('dateTime', meetup.startsAt, { timeZone: useTimeZone() })` returns a moment's `text` in the viewer's language and the [panel's time zone](panel.md#time-zones), its `machine` form for `<time dateTime>` and its `full` form for a tooltip, and `formatNumber(fee, { currency: 'VND' })` returns an amount as money;
 - the translator, the panel's hooks, and the types of what each kind of component receives: `CustomFieldProps`, `CustomColumnProps`, `CustomEntryProps`, `CustomWidgetProps`, `CustomPageProps` and `RenderHookProps`, each typed by the props that ts-rs exports.
+
+The primitives are built on UI SDK, whose core keeps the page's one stack of open layers: it decides which popup Escape or an outside click closes, where the focus returns, and whose shortcuts run. Composed from `@halogenhq/react`, a component's popover inside one of the panel's dialogs joins that stack, so Escape closes the popover and leaves the dialog open, and closing the popover returns the focus inside the dialog. A component never imports `@ui-sdk/react` or `@ui-sdk/core` itself. The page maps no UI SDK module, so either one would be bundled into the asset module as a second copy of the core, while UI SDK asks for one copy per page, and it would tie the module to a UI SDK beta that the panel moves past when Halogen upgrades. Leaving `@ui-sdk` external, as the configuration above does, makes such an import fail as the module loads, before it can run.
 
 The Tailwind utilities that the components use compile into the panel's [custom theme](panel.md#custom-theme), together with Halogen's stylesheet and against its tokens, and the panel loads the theme in place of its own stylesheet.
 
@@ -314,7 +316,7 @@ const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
 
 An application installs the plugin with `Panel::new(..).plugin::<Redirects>()`. Plugins register with the panel, in the order they were added, once the application's configuration is final, so each `register` receives its section; a plugin may add another plugin, which registers after it. The section is a struct that derives `laravel::config::Section`, whose fields read the environment, as `REDIRECTS_POST_PATH` does. The application discovers the sections of the plugins in its own crate with its own. A plugin crate discovers its section in its service provider's `config`, with `config.discover(env!("CARGO_CRATE_NAME"), env)`, and the application adds that provider.
 
-A plugin carries its asset module in its binary. `laravel::embed!` embeds the built bundle's directory, and `AssetModule::embedded("redirects", BUNDLE, "redirects.js")` serves it at `/vendor/redirects/`, as a package's assets are served, so the application copies nothing into `public`. The module imports its chunks by relative paths, and the import map loads the module and every chunk at the embedded file's content hash, which joins the panel's Inertia version. `.components([..])` and `.pages([..])` declare what the module registers, so the boot can check that every component the plugin renders has a module behind it.
+A plugin carries its asset module in its binary. `laravel::embed!` embeds the built bundle's directory, and `AssetModule::embedded("redirects", BUNDLE, "redirects.js")` serves it at `/vendor/redirects/`, as a package's assets are served, so the application copies nothing into `public`. The module imports its chunks by relative paths, and the import map loads the module and every chunk at the embedded file's content hash, which joins the panel's Inertia version. A plugin's bundle leaves the same modules external as an application's, UI SDK among them, and its components build on `@halogenhq/react` as an application's do. `.components([..])` and `.pages([..])` declare what the module registers, so the boot can check that every component the plugin renders has a module behind it.
 
 Beyond the panel's builder, a plugin may listen to the panel's [write events](resources.md#transactions-and-write-events), which every resource's writes dispatch. The Redirects plugin records a renamed post's old link inside the transaction of the save that renamed it.
 

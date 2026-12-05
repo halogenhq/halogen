@@ -176,6 +176,8 @@ const HEADER: &str =
     "// Registers the host's components and pages with the panel, which loads it through `Panel::asset_module`.\n";
 
 /// A Vite config that builds the asset module, whose shared imports the panel's import map resolves.
+/// UI SDK stays external too, so a direct import of it fails as the module loads rather than
+/// bundling a second copy of its core.
 const BUILD: &str = "// vite.halogen.config.ts, built with `vite build --config vite.halogen.config.ts`
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -187,7 +189,7 @@ export default defineConfig({
         emptyOutDir: false,
         lib: { entry: 'resources/js/halogen-extensions.ts', formats: ['es'], fileName: 'halogen-extensions' },
         rolldownOptions: {
-            external: ['react', 'react/jsx-runtime', 'react-dom', '@inertiajs/react', /^@halogenhq\\/react/],
+            external: ['react', 'react/jsx-runtime', 'react-dom', '@inertiajs/react', /^@halogenhq\\/react/, /^@ui-sdk\\//],
         },
     },
 });";
