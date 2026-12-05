@@ -9,7 +9,7 @@ use halogen::{Color, HasOptions, Icon, ResourcePage};
 use laravel::mail::{self, Message};
 use serde_json::Value;
 
-use crate::admin::actions::UnsubscribeSelected;
+use crate::admin::actions::{EmailSelectedSubscribers, UnsubscribeSelected};
 use crate::admin::navigation::Desk;
 use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
 use crate::http::handlers::subscriptions;
@@ -181,7 +181,10 @@ impl SubscriberResource {
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<UnsubscribeSelected>().add::<DeleteBulkAction>()
+        actions
+            .add::<UnsubscribeSelected>()
+            .add_collection::<EmailSelectedSubscribers>()
+            .add::<DeleteBulkAction>()
     }
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
