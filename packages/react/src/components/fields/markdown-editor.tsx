@@ -107,10 +107,7 @@ export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
                     disabled && 'opacity-50',
                 )}
             >
-                <TabsList
-                    variant="line"
-                    className="h-9 w-full justify-start rounded-none border-b border-input-border px-1"
-                >
+                <TabsList className="h-9 w-full justify-start rounded-none border-b border-input-border px-1">
                     <TabsTrigger value="write" className="flex-none px-2">
                         {t('forms.fields.editor.write')}
                     </TabsTrigger>

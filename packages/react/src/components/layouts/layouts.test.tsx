@@ -78,11 +78,11 @@ describe('TabsLayout', () => {
         expect(replace).not.toHaveBeenCalled();
     });
 
-    it('marks an inactive tab whose fields have errors with their count', () => {
+    it('marks an inactive tab whose fields have errors with their count, named apart from its label', () => {
         render(<Form schema={tabs} overrides={{ errors: { recovery_code: 'Too long.', hint: 'Too short.' } }} />);
-        const recovery = screen.getByRole('tab', { name: /Recovery/ });
+        const recovery = screen.getByRole('tab', { name: 'Recovery, 2 errors' });
         expect(recovery.getAttribute('aria-selected')).toBe('false');
-        expect(recovery.textContent).toContain('2 errors');
+        expect(recovery.textContent).toBe('Recovery2');
         expect(screen.getByRole('tab', { name: 'Profile' }).textContent).toBe('Profile');
     });
 

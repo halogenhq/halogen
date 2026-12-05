@@ -38,7 +38,7 @@ export function AppSidebarHeader({ title, breadcrumbs }: { title: string; breadc
             {(isMobile || panel.sidebar?.collapsible !== 'none') && (
                 <>
                     <SidebarTrigger className="-ml-1" />
-                    <Separator orientation="vertical" className="mr-2 data-vertical:h-4" />
+                    <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-center" />
                 </>
             )}
             {crumbs.length > 0 && (

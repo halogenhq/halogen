@@ -92,10 +92,7 @@ function ToastClose({
         <ToastPrimitive.Close
             data-slot="toast-close"
             render={render}
-            className={cn(
-                "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",
-                className,
-            )}
+            className={cn('shrink-0 text-muted-foreground hover:text-foreground', className)}
             {...props}
         >
             {children ?? <XIcon aria-hidden="true" />}

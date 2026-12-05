@@ -28,10 +28,16 @@ import { useActionRunner, type ActionRunner } from '@/components/actions/action-
 import { RecordActions } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { DataTableEmpty } from '@/components/data-table-empty';
-import { DataTablePagination, isCursorPaginator, recordsTotal } from '@/components/data-table-pagination';
+import {
+    DataTablePagination,
+    isCursorPaginator,
+    paginationSummary,
+    recordsTotal,
+} from '@/components/data-table-pagination';
 import { DataTableTabs } from '@/components/data-table-tabs';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { ImportDialog } from '@/components/import-dialog';
+import { announce } from '@/components/live-region';
 import { TableFilters } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
@@ -129,6 +135,11 @@ const SKELETON_ROWS = 5;
 
 /** Prefetching on hover costs a request per row the pointer crosses, so a long page prefetches on mousedown only. */
 const HOVER_PREFETCH_MAX_ROWS = 50;
+/**
+ * How long, in milliseconds, the records of the table's last visit stay before their summary is announced, so that
+ * quick changes, such as paging through, are read once.
+ */
+const ANNOUNCE_DELAY = 500;
 
 const NO_RECORD_URLS: RecordUrls = {};
 const NO_RECORD_ACTIONS: RecordActionStates = {};
@@ -240,8 +251,21 @@ export function DataTable({
         return cleared ? { ...data, 'filter[]': '' } : data;
     };
 
+    // A visit of the table's own, after a search, a filter, a tab, a page or a sort, announces the summary of the
+    // records it brings, which a screen reader otherwise doesn't hear of (WCAG 2.2 SC 4.1.3).
+    const announcing = useRef(false);
+    useEffect(() => {
+        if (!announcing.current) return;
+        const timer = setTimeout(() => {
+            announcing.current = false;
+            announce(paginationSummary(records, t));
+        }, ANNOUNCE_DELAY);
+        return () => clearTimeout(timer);
+    }, [records]);
+
     /** Visits the list with `changes` to its query string, filtered by `next`, as `listParams` builds it. */
     const visit = (changes: Params, next = filters, defaults = false) => {
+        announcing.current = true;
         const state = listParams(changes, next, defaults);
         if (embedded)
             router.get(withoutNamespace(embedded.namespace), namespaced(embedded.namespace, state), visitOptions);
