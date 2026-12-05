@@ -437,7 +437,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
 | `Action` with an `Input` and a modal `schema`, `requires_confirmation`, `visible`, `Notification::body` | `Publish` on posts | Publish at once or at a set time. | [Actions](../../crates/halogen/docs/actions.md#record-actions) |
-| `modal_heading`, `modal_description`, `modal_submit_action_label`, `modal_icon`, `modal_width`, `rate_limit` | `ChangeAuthor` on posts | Hand a post to another writer; five times a minute. | [Actions](../../crates/halogen/docs/actions.md#modals-and-input) |
+| `modal_heading`, `modal_description`, `modal_submit_action_label`, `modal_icon`, `modal_width`, `rate_limit`, a halt by `abort_with` | `ChangeAuthor` on posts | Hand a post to another writer; five times a minute. Handing it to the writer who has it halts with a danger toast. | [Actions](../../crates/halogen/docs/actions.md#modals-and-input) |
 | `slide_over`, a `Repeater` input | `AddSpeakers` on meetups | A long list of speakers. | [Actions](../../crates/halogen/docs/actions.md#modals-and-input) |
 | `UrlAction`, `open_url_in_new_tab` | `open_original` on posts | Where a syndicated post first ran. | [Actions](../../crates/halogen/docs/actions.md#url-actions) |
 | `ActionGroup`, `EditAction`, `DeleteAction` | Posts and Meetups rows | | [Actions](../../crates/halogen/docs/actions.md#built-in-actions) |
@@ -569,15 +569,21 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `index`, `create`, `store`, `edit`, `update`, `show`, `*_url`, `prop`, `query`, `FormData::{set, set_relationship, version}` | `tests/posts`, `tests/staff`, and each area's CRUD | [Testing](../../crates/halogen/docs/testing.md#writing-records) |
 | `submit`, `reload` | `tests/pages`, `tests/panel`; `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#schema-pages) |
 | `FormData::set_virtual`, `store_raw`, `update_raw` | `tests/staff` (password confirmation), `tests/panel` (hostile payloads) | [Testing](../../crates/halogen/docs/testing.md#form-input) |
-| `search`, `sort`, `filter`, `options` | `tests/posts`, `tests/staff`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#visiting-pages) |
+| `search`, `sort`, `sort_relationship`, `filter`, `filter_relationship`, `options` | `tests/posts`, `tests/staff`, `tests/audience`, `tests/comments` | [Testing](../../crates/halogen/docs/testing.md#visiting-pages) |
+| `filter_named`, `sort_computed` | `tests/posts` and `tests/events` (the "My posts" and "Upcoming" query filters), `tests/staff` (the renamed `verified` filter), `tests/audience` (the subscriber's computed name) | [Testing](../../crates/halogen/docs/testing.md#visiting-pages) |
 | `filter_options` | `tests/comments` | [Testing](../../crates/halogen/docs/testing.md#relationship-select-options) |
 | `form_state`, `assert_set`, `assert_not_set` | `tests/events` (the meetup's venue) | [Testing](../../crates/halogen/docs/testing.md#live-fields) |
 | `call_action`, `call_bulk_action`, `call_bulk_action_on_matching`, `assert_record_action_visible`, `assert_record_action_hidden`, `assert_notified` | `tests/posts`, `tests/comments`, `tests/events` | [Testing](../../crates/halogen/docs/testing.md#actions) |
+| `assert_record_action_disabled`, `assert_record_action_enabled`, `assert_action_has_label`, `assert_action_has_color`, `assert_bulk_action_visible`, `assert_bulk_action_hidden` | `tests/comments` (Mark as spam, disabled with its reason for writers), `tests/posts` (Publish selected, Change author) | [Testing](../../crates/halogen/docs/testing.md#actions-on-the-page) |
+| `assert_record_action_has_url`, `assert_header_action_visible`, `assert_header_action_hidden`, `assert_action_halted` | `tests/posts` (Open original, the View page's Edit, Change author to the post's own writer and over its rate limit) | [Testing](../../crates/halogen/docs/testing.md#actions) |
+| `assert_page_action_visible`, `assert_page_action_hidden`, `assert_not_notified` | `tests/pages` (the Settings page's actions by role, and its invalid submit) | [Testing](../../crates/halogen/docs/testing.md#schema-pages) |
+| `assert_widget_visible`, `assert_widget_hidden`, `widget_data` | `tests/posts` (Published per week), `tests/pages` (the dashboard's overview and the writers' fees by role) | [Testing](../../crates/halogen/docs/testing.md#widgets) |
+| `assert_infolist_entry_exists`, `assert_infolist_entry_hidden`, `assert_infolist_entry_state` | `tests/posts` (the View page's infolist and the post form's entries) | [Testing](../../crates/halogen/docs/testing.md#entries) |
 | `page`, `call_page_action` | `tests/pages` | [Testing](../../crates/halogen/docs/testing.md#schema-pages) |
 | `link`, `linkable` | `tests/posts`, `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#relation-managers) |
 | `relation_manager` | `tests/staff`, `tests/posts`, `tests/events` | [Testing](../../crates/halogen/docs/testing.md#relation-managers) |
 | `assert_plugin_conforms` | `tests/panel` (the Redirects plugin) | [Testing](../../crates/halogen/docs/testing.md#the-boot-check) |
-| `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records`, `assert_table_column_exists`, `assert_table_filter_exists` | `tests/posts`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
+| `resource`, `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records`, `assert_table_column_exists`, `assert_computed_column_exists`, `assert_table_filter_exists` | `tests/posts`, `tests/audience`, `tests/staff`, `tests/events` | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `assert_form_field_*`, `assert_has_form_errors`, `assert_has_no_form_errors` | `tests/posts`, `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `form_field` | Each area's form tests | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
@@ -586,7 +592,8 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `assert_write_event` | `tests/posts` (writes and actions) | [Testing](../../crates/halogen/docs/testing.md#write-events) |
 | `assert_security_event` | `tests/panel` (logins, logouts, password resets and a viewer's denied create page), `tests/posts` and `tests/audience` (export downloads and the import) | [Testing](../../crates/halogen/docs/testing.md#security-events) |
 | `assert_database_notification_sent` | `tests/posts` (reviewer chosen) | [Testing](../../crates/halogen/docs/testing.md#database-notifications) |
-| `export`, `import`, `assert_export_queued`, `assert_import_queued` | `tests/posts`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#exports-and-imports) |
+| `export`, `import`, `ImportMapping`, `assert_export_queued`, `assert_import_queued` | `tests/posts`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#exports-and-imports) |
+| `import_row`, `export_rows` | `tests/posts` (a partner's syndicated row, and the export's order and filters), `tests/audience` (a sign-up sheet's row) | [Testing](../../crates/halogen/docs/testing.md#exports-and-imports) |
 
 ### Not placed
 
