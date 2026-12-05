@@ -252,6 +252,49 @@ async fn a_test_email_goes_out_from_the_contact_address(app: Application) -> lar
     Ok(())
 }
 
+#[laravel::test]
+async fn an_editor_sends_five_test_emails_an_hour(app: Application) -> laravel::Result<()> {
+    publication().await?;
+    let editor = staff(Role::Editor).await?;
+    let mail = mail::fake();
+    let version = app
+        .get("/admin")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .page()
+        .version
+        .clone();
+    let send = || {
+        app.halogen()
+            .call_page_action::<SettingsPage, SendTestEmail>(SendTestEmailInput {
+                to: "ops@example.com".to_owned(),
+            })
+            .acting_as(&editor)
+            .from("/admin/settings")
+            .header("x-inertia", "true")
+            .header("x-inertia-version", &version)
+            .header("accept", "text/html, application/xhtml+xml")
+    };
+
+    for _ in 0..5 {
+        send().await.assert_redirect();
+    }
+    let throttled = send().await;
+    throttled.assert_status(429).assert_header_present("retry-after");
+    let page = throttled.assert_halogen();
+    let toast = &page.page().flash["toast"];
+    assert_eq!(toast["title"], "Five test emails an hour");
+    // The hour gives the attempts back one by one, every twelve minutes.
+    assert_eq!(toast["body"], "Send the next one in 12 minutes.");
+    assert_eq!(toast["status"], "warning");
+    mail.assert_sent_times::<Message>(5);
+
+    app.travel(12.minutes());
+    send().await.assert_redirect();
+    Ok(())
+}
+
 fn invitee(name: &str, email: &str, role: Role) -> Invitee {
     Invitee {
         name: name.into(),

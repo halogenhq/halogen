@@ -1,9 +1,11 @@
 //! The posts' record actions: `Publish` with its modal and its "Schedule instead", the row menu of
-//! "Change author" and "Open original", the modals that open on the record, Precognition on their
-//! endpoint, their rate limits, and runs that race another write. The fixtures below are a hostile
-//! modal select and a race harness.
+//! "Feature" and "Change author" in its Editorial section and "Open original", the modals that open
+//! on the record, Precognition on their endpoint, their rate limits, and runs that race another
+//! write. The fixtures below are a hostile modal select and a race harness.
 
-use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput, PublishSelected, open_original};
+use app::admin::actions::{
+    ChangeAuthor, ChangeAuthorInput, Feature, Publish, PublishInput, PublishSelected, open_original,
+};
 use app::admin::resources::{PostResource, StaffResource};
 use app::models::{Post, PostPolicy, Stage, User};
 use halogen::action::{Actions, BulkActions};
@@ -11,7 +13,7 @@ use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Resource, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Input, Resource, Status};
 use laravel::auth::Access;
 use laravel::db;
 use laravel::event;
@@ -34,6 +36,7 @@ async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result
         .equals("resource.table.recordActions.0.name", "publish")
         .equals("resource.table.recordActions.0.label", "Publish")
         .equals("resource.table.recordActions.0.icon", "send")
+        .assert_action_has_color::<Publish>(Color::Success)
         .equals("resource.table.recordActions.0.requiresConfirmation", true)
         .equals("resource.table.recordActions.0.schema.0.name", "published_at")
         .equals("resource.table.recordActions.0.schema.0.label", "Publish at")
@@ -149,9 +152,10 @@ async fn an_unknown_action_or_a_record_outside_the_scope_is_missing(app: Applica
 }
 
 #[laravel::test]
-async fn the_row_menu_groups_change_author_and_open_original(app: Application) -> laravel::Result<()> {
+async fn the_row_menu_groups_the_editorial_actions_and_open_original(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
-    let change_author = "resource.table.recordActions.1.group.0";
+    let editorial = "resource.table.recordActions.1.group.0";
+    let change_author = "resource.table.recordActions.1.group.0.group.1";
     let open_original = "resource.table.recordActions.1.group.1";
     app.halogen()
         .index::<PostResource>()
@@ -159,6 +163,8 @@ async fn the_row_menu_groups_change_author_and_open_original(app: Application) -
         .await
         .assert_halogen()
         .equals("resource.table.recordActions.0.name", "publish")
+        .equals(&format!("{editorial}.label"), "Editorial")
+        .equals(&format!("{editorial}.group.0.name"), "feature")
         .equals(&format!("{change_author}.name"), "change-author")
         .assert_action_has_label::<ChangeAuthor>("Change author")
         .equals(&format!("{change_author}.modalHeading"), "Hand the post over")
@@ -215,6 +221,71 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
         .assert_halogen()
         .assert_record_action_hidden::<Publish>(pitched.id)
         .assert_record_action_hidden::<ChangeAuthor>(pitched.id);
+    Ok(())
+}
+
+#[laravel::test]
+async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory().published() { user: &editor, title: "Rust 2027" }).await?;
+    let pinned = create!(Post::factory().published() { user: &editor, featured: true }).await?;
+    let draft = create!(Post::factory() { user: &editor }).await?;
+
+    // The trigger reads, draws and colors itself by the post, and a draft has nothing to feature.
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_action_has_label::<Feature>("Feature")
+        .equals(
+            &format!("recordActions.{}.feature", post.id),
+            json!({ "label": "Feature", "icon": "pin", "color": "primary" }),
+        )
+        .equals(
+            &format!("recordActions.{}.feature", pinned.id),
+            json!({ "label": "Unfeature", "icon": "pin-off", "color": "gray" }),
+        )
+        .assert_record_action_hidden::<Feature>(draft.id);
+
+    for (post, featured, toast) in [
+        (&post, true, "Featured on the home page."),
+        (&pinned, false, "Taken off the home page."),
+    ] {
+        app.halogen()
+            .call_action::<PostResource, Feature>(post.id, ())
+            .acting_as(&editor)
+            .from("/admin/posts")
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Success, toast);
+        assert_eq!(Post::find_or_fail(post.id).await?.featured, featured);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let post = create!(Post::factory().published() { user: &author }).await?;
+
+    // The policy's `false` has no words of its own, so the action's fallback tells the writer.
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals(
+            &format!("recordActions.{}.feature.authorizationNotification", post.id),
+            "An editor features posts on the home page.",
+        );
+    app.halogen()
+        .call_action::<PostResource, Feature>(post.id, ())
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
+    assert!(!Post::find_or_fail(post.id).await?.featured);
     Ok(())
 }
 

@@ -23,7 +23,7 @@ use laravel::storage;
 use laravel::time::civil;
 use serde_json::Value;
 
-use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
+use crate::admin::actions::{ChangeAuthor, Feature, Publish, PublishSelected, open_original};
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::admin::widgets::PostsPerWeek;
@@ -427,7 +427,12 @@ impl PostResource {
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<Publish>().group(
             ActionGroup::new()
-                .add::<ChangeAuthor>()
+                .group(
+                    ActionGroup::new()
+                        .label("Editorial")
+                        .add::<Feature>()
+                        .add::<ChangeAuthor>(),
+                )
                 .add_url(open_original())
                 .add::<EditAction>()
                 .add::<DeleteAction>(),
@@ -543,7 +548,11 @@ async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> larave
     let (Some(reviewer), Some(post)) = (User::find(reviewer).await?, Post::find(key).await?) else {
         return Ok(());
     };
-    PostResource::open_the_post(Notification::new("You review a post"), &post)?
+    // "Review now" opens Publish's modal on the post, on the list, once the list authorizes it.
+    let review = NotificationAction::new("Review now")
+        .url(PostResource::action_url::<Publish>(&post.id)?)
+        .mark_as_read();
+    PostResource::open_the_post(Notification::new("You review a post"), &post, [review])?
         .send_to_database(&reviewer)
         .await
 }
@@ -556,13 +565,18 @@ impl PostResource {
     pub const FOUNDED_ON: civil::Date = civil::date(2019, 4, 1);
 
     /// `notification` about `post`, with its title and a link to its edit page, where its writer and
-    /// its reviewer work on it.
-    pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result<Notification> {
+    /// its reviewer work on it, followed by the links of `more`.
+    pub fn open_the_post(
+        notification: Notification,
+        post: &Post,
+        more: impl IntoIterator<Item = NotificationAction>,
+    ) -> laravel::Result<Notification> {
         let url = Self::url(ResourcePage::Edit(&post.id))?;
+        let open = NotificationAction::new("Open the post").url(url).mark_as_read();
         Ok(notification
             .body(post.title.clone())
             .status(Status::Info)
             .icon(Icon::Newspaper)
-            .actions([NotificationAction::new("Open the post").url(url).mark_as_read()]))
+            .actions(std::iter::once(open).chain(more)))
     }
 }
