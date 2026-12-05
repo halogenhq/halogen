@@ -769,6 +769,22 @@ fn conditions() -> Vec<Value> {
     )]
 }
 
+fn select_parents() -> Vec<Value> {
+    vec![form(
+        "options that follow the values of two other fields",
+        Operation::Create,
+        Form::<Post>::new().components((
+            Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]),
+            TextInput::new(Post::reading_time),
+            Select::new(Post::category).options_from((Post::status, Post::reading_time), |_: (String, i32)| async {
+                Ok([("rust", "Rust")])
+            }),
+        )),
+        json!({}),
+        vec![role("combobox", "Status"), role("combobox", "Category")],
+    )]
+}
+
 fn checkbox() -> Vec<Value> {
     vec![form(
         "a checked checkbox, and one that must be accepted",
@@ -1920,6 +1936,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "conditions",
             "Conditions that compare numbers, dates and fields, read text and count a list's items.",
             conditions(),
+        ),
+        (
+            "select-parents",
+            "A Select whose options follow the values of several fields.",
+            select_parents(),
         ),
         ("checkbox-list", "CheckboxList.", checkbox_list()),
         ("radio", "Radio.", radio()),

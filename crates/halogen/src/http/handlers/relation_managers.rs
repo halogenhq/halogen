@@ -366,7 +366,7 @@ fn query_value(request: &Request, name: &str) -> Option<String> {
 /// The options of a select of a manager's form that loads them,
 /// `GET .../relations/{relation}/fields/{field}/options`, as a resource's form's are (see
 /// `field_options::index`): a relationship select's for its `?search=..`, and those of a select whose
-/// options depend on another field's for that field's `?parent=..`.
+/// options depend on other fields' for their `?parent=..` or `?parent[]=..`.
 pub mod field_options {
     use super::*;
 
@@ -382,8 +382,10 @@ pub mod field_options {
             return Err(laravel::abort(403));
         }
         if !manager.relationships().iter().any(|(name, _)| *name == field) {
-            let parent = query_value(&request, "parent").map_or(Value::Null, Value::String);
-            return match manager.dependent_options(&field, parent).await? {
+            return match manager
+                .dependent_options(&field, crate::http::handlers::field_options::parent(&request))
+                .await?
+            {
                 Some(options) => Ok(Json(options)),
                 None => Err(laravel::abort(404)),
             };

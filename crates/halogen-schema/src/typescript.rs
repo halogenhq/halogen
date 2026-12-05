@@ -109,6 +109,7 @@ fn generate() -> String {
         Select,
         SelectOption,
         OptionGroup,
+        OptionsFrom,
         Relationship,
         Toggle,
         DateTimePicker,

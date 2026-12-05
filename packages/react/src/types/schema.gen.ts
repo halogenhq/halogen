@@ -1285,10 +1285,10 @@ maxItems?: number | null,
  */
 relationship?: Relationship | null,
 /**
- * The field whose value the options depend on, which the renderer loads them for from the
+ * The fields whose values the options depend on, which the renderer loads them for from the
  * field-options endpoint.
  */
-optionsFrom?: string | null,
+optionsFrom?: OptionsFrom | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -1410,6 +1410,13 @@ label: string,
  * The options in the group, in order.
  */
 options: Array<SelectOption>, };
+
+/**
+ * The fields whose values the options of a [`Select`] depend on: one field, sent to the
+ * field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
+ * order.
+ */
+export type OptionsFrom = string | Array<string>;
 
 /**
  * The related model that a [`Select`] chooses a record of.

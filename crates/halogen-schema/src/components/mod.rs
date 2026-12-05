@@ -117,7 +117,7 @@ pub use repeatable_entry::RepeatableEntry;
 pub use repeater::Repeater;
 pub use rich_editor::{RichEditor, RichEditorTool};
 pub use section::Section;
-pub use select::{OptionGroup, Relationship, Select, SelectOption};
+pub use select::{OptionGroup, OptionsFrom, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::TagsInput;
 pub use text_column::{DateFormat, NumberFormat, TextColumn};

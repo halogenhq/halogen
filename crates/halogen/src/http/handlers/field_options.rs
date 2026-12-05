@@ -12,9 +12,10 @@ use crate::schema::SelectOption;
 ///   `?search=ann`, narrowed by its `modify_query`. The user must be allowed to `view_any` the related
 ///   model by its resource in the panel, whose query scope the options keep to. On an edit page,
 ///   `?record=37` names the record being edited, which a select that ignores it leaves out.
-/// - A select whose options depend on another field's (see
-///   [`Select::options_from`](crate::form::Select::options_from)) gets them for that field's value:
-///   `?parent=3`. The user must be allowed to `view_any` or `create` the resource's records.
+/// - A select whose options depend on other fields' (see
+///   [`Select::options_from`](crate::form::Select::options_from)) gets them for those fields' values:
+///   `?parent=3` for one, or `?parent[]=3&parent[]=en` for several, in order. The user must be allowed
+///   to `view_any` or `create` the resource's records.
 ///
 /// A field hidden from the user (`visible_to`), or a relationship select they may not change
 /// (`editable_by`), is a `403`. Any other field is a `404`.
@@ -57,9 +58,25 @@ pub async fn index<U: PanelUser>(
     if !resource.can_view_any(&user).await? && !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    let parent = query("parent").map_or(Value::Null, Value::String);
-    match resource.dependent_options(&field, parent).await? {
+    match resource.dependent_options(&field, parent(&request)).await? {
         Some(options) => Ok(Json(options)),
         None => Err(laravel::abort(404)),
     }
+}
+
+/// The value of a dependent select's parent in a request's query string, `?parent=3`, or the values
+/// of its parents, in their order, `?parent[]=3&parent[]=en`, as the renderer sends them. A parent
+/// without one is `null`.
+pub(crate) fn parent(request: &Request) -> Value {
+    let mut one = Value::Null;
+    let mut several = Vec::new();
+    for (key, value) in form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
+        let value = value.trim();
+        match &*key {
+            "parent" if !value.is_empty() => one = Value::String(value.to_owned()),
+            "parent[]" => several.push(Value::String(value.to_owned())),
+            _ => {}
+        }
+    }
+    if several.is_empty() { one } else { Value::Array(several) }
 }

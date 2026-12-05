@@ -508,8 +508,8 @@ impl FormInput {
     /// import names in `imported` the columns it writes, even those that the page shows disabled or
     /// read-only, and on edit only those (see [`ImportAction`](crate::import::ImportAction)); the
     /// pages pass none. Once they
-    /// pass, a select whose options depend on another field must choose among those of that field's
-    /// value (see [`Select::options_from`](crate::form::Select::options_from)). The errors
+    /// pass, a select whose options depend on other fields must choose among those of their
+    /// values (see [`Select::options_from`](crate::form::Select::options_from)). The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
     ///

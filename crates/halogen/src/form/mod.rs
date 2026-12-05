@@ -33,7 +33,7 @@ pub(crate) use fields::repeater::format_items;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater};
 pub use fields::repeater_relationship::{Child, ChildPolicy, ChildWrite, ChildWrites, Children, HasMany, Position};
 pub use fields::rich_editor::RichEditor;
-pub use fields::select::{ParentValue, Select};
+pub use fields::select::{ParentValue, Parents, Select};
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
