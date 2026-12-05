@@ -1,6 +1,6 @@
 ---
 name: halogen-frontend
-description: Works on Halogen's React renderer in packages/react — Inertia v3 pages, forms and live fields, shadcn's ui-sdk base on UI SDK (@ui-sdk/react, @ui-sdk/core) with its toasts, command palette and keyboard shortcuts, TanStack Table v9 server-driven tables, the Precision tokens and the stylesheet that host themes import, icons, messages and dates, the panel bundle built into crates/halogen/dist, the @halogenhq/react library for host code, UI SDK upgrades, and the dev loop. Use when editing anything under packages/react or crates/halogen/dist.
+description: Works on Halogen's React renderer in packages/react — Inertia v3 pages, forms and live fields, shadcn's ui-sdk base on UI SDK (@ui-sdk/react, @ui-sdk/core) with its toasts, command palette and keyboard shortcuts, TanStack Table v9 server-driven tables, the Precision tokens and the stylesheet that host themes import, icons, messages and dates, the panel bundle built into crates/halogen/dist with its budgets and checks, the @halogenhq/react library for host code, UI SDK upgrades, and the dev loop. Use when editing anything under packages/react or crates/halogen/dist.
 ---
 
 # Halogen's frontend (packages/react)
@@ -18,7 +18,7 @@ The vendored `inertia-frontend` skill describes an application's own `resources/
 React 19, `@inertiajs/react` 3.x, stock Vite 8 with Rolldown, and Tailwind 4. Every UI primitive comes from shadcn's `ui-sdk` base in the `ui-sdk-nova` style (shadcn CLI `4.24.1`), on Vercel's UI SDK: `@ui-sdk/react` and `@ui-sdk/core`, both pinned to exactly `0.1.0-beta.24` (D54). Tables run on `@tanstack/react-table`, pinned to exactly `9.3.1`. Icons come from lucide, the rich editor from Tiptap, and charts from Recharts under shadcn's `chart.tsx` (D18). Inter and JetBrains Mono are self-hosted from Fontsource. The tokens' contrast test uses culori, and the bundle's budgets use size-limit. Node is 24 (`.node-version`).
 
 - UI SDK is a beta. Pin both packages to the same exact version, never with a caret, which on a prerelease takes the next beta, and upgrade them only as [Upgrading UI SDK](#upgrading-ui-sdk) says.
-- UI SDK is the one base. Never add another headless library, a second toast, command or shortcut library, or a wrapper that keeps another library's component API alive. Where UI SDK lacks something, record the gap and its decision in the phase spec and file it on vercel-labs/ui; never fall back to another library.
+- UI SDK is the one base. Never add another headless library, a second toast, command or shortcut library, or a wrapper that keeps another library's component API alive. Where UI SDK lacks something, record the gap and its decision in the phase spec and file it on vercel-labs/ui; never fall back to another library. `npm run check` enforces this (see [Checks](#checks)).
 - Never add `@tanstack/react-store` or `@tanstack/store` as a direct dependency: a second copy silently stops table updates (TanStack issue #6677).
 - Never enable the React Compiler: TanStack Table v9 has open issues against it.
 
@@ -59,7 +59,7 @@ src/types/             index.ts, components.ts, global.d.ts, and schema.gen.ts (
 
 ### UI SDK's docs
 
-UI SDK ships its docs with the package, for the installed version: `node_modules/@ui-sdk/react/docs`. `llms.txt` is the index, `components/<name>.md` is one component, `hooks/shortcuts.md` and `hooks/async-options.md` are the hooks, and `popups.md`, `styling-and-animation.md`, `state-and-events.md` and `parts-and-composition.md` are the guides. A shadcn file's name can differ from its page: `ToggleGroup` is in `toggle.md`, `RadioGroup` in `radio.md`, `DropdownMenu` in `menu.md`. Read the page before using a prop or part that the shadcn file doesn't already use, never `dist/`, and never write UI SDK's API from memory.
+UI SDK ships its docs with the package, for the installed version: `node_modules/@ui-sdk/react/docs`. `llms.txt` is the index, `components/<name>.md` is one component, `hooks/shortcuts.md` and `hooks/async-options.md` are the hooks, and `popups.md`, `styling-and-animation.md`, `state-and-events.md` and `parts-and-composition.md` are the guides. A shadcn file's name can differ from its page: `ToggleGroup` is in `toggle.md`, `RadioGroup` in `radio.md`, `DropdownMenu` in `menu.md`. Read the page before using a prop or part that the shadcn file doesn't already use, never `dist/`, and never write UI SDK's API from memory. Its testing guide, with the jsdom stubs and `checkPattern`, is `skills/ui-sdk/references/testing.md` in `@ui-sdk/core`.
 
 ### Conventions
 
@@ -68,6 +68,7 @@ These are shadcn's rules for the ui-sdk base (`skills/shadcn/rules/ui-sdk.md` on
 - **Composition.** Compose with `render={<Link … />}`; there is no `asChild` and no `nativeButton`. A rendered element keeps its own semantics, so an `<a>` stays a link.
 - **No providers.** UI SDK needs no `TooltipProvider`, `DirectionProvider`, CSP provider or toast provider, and the app has none. Components read the direction from `<html dir>`.
 - **Values.** `Select` takes `placeholder` on its root, and `items` when the options come from data, so `SelectValue` shows a label before the list opens. Slider values are arrays, Accordion and ToggleGroup values are strings, a select-all checkbox passes `checked="indeterminate"`, dates are ISO strings, and a `ComboboxChip` takes the `value` it stands for. `onValueChange` receives `(value, details)`, with `details.reason`.
+- **WAI-ARIA's patterns.** Write each composition to pass `checkPattern` from `@ui-sdk/core/testing` for its pattern, and test it so. A form's select is the select-only combobox, so it keeps the focus on its trigger with `virtualFocus`. A combobox always renders its `ComboboxContent` and `ComboboxList`, even with no options, so that its `aria-controls` names a list. A tab list has a name, and its tabs control a `TabsContent`: the list's tabs control the list under them. An alert dialog always has its `AlertDialogDescription`.
 - **The top layer.** Popovers, menus, selects, tooltips and dialogs render in place and open in the browser's top layer, with no portal. A parent's rule for its children (`*:`, `space-y-*`, `divide-y`, `& > *`) matches open content too, so write it to skip `[popover]`, as `field.tsx` does with `*:not-[:where([popover])]:w-full`. An ancestor's `overflow-hidden` doesn't clip a popup and `z-*` doesn't order it, so never add either for that. A dialog that holds a form never renders inside another form: render it outside, or move it with `container`.
 - **Placement.** `side` takes `top`, `bottom`, `left`, `right`, `start` or `end`. `data-side` on the open popup is always physical, so style it with `data-[side=left]:` and `data-[side=right]:`; everything else uses logical sides (`ms-`, `pe-`, `start-`, `text-start`).
 - **State attributes.** Style state with UI SDK's attributes: `data-open`, `data-closed`, `data-starting-style`, `data-ending-style`, `data-checked`, `data-unchecked`, `data-indeterminate`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-selected`. Boolean ones are empty strings. Tailwind compiles `data-pressed:` to the presence test `[data-pressed]`, so both `data-pressed:` and the bracket form `data-[selected]:` match them; never test them for `=true`. Animate entry and exit with `data-starting-style` and `data-ending-style`, since `data-closed` doesn't keep an element mounted for its exit. `data-slot` belongs to the part; mark an element of Halogen's with another attribute.
@@ -93,7 +94,7 @@ Shortcuts run on UI SDK's shortcuts (`hooks/shortcuts.md`). Keys are written in 
 - The command palette (`components/command-palette.tsx`) is shadcn's ui-sdk `command` on `@ui-sdk/react/command`: a `CommandDialog` with its groups, the fuzzy filter over each item's `label` and `keywords`, and `shortcut` on an item, which also names its keys to screen readers.
 - The shortcut sheet (`components/shortcut-sheet.tsx`) lists what `shortcuts.list()` says can run as it opens, so a row's bindings show only when a row holds the focus. It writes each binding with `useShortcutHint`: `⌥⇧P` on Apple devices and `Alt+Shift+P` elsewhere, with its `ariaKeyshortcuts` for screen readers.
 - Row navigation (`hooks/use-row-navigation.ts`) matches its keys, `ROW_KEYS`, with `matchesShortcut` from `@ui-sdk/core/shortcuts`.
-- UI SDK matches `,`, `.` and `/` only by the character they type, which Alt and Shift change, so the boot refuses those keys with Alt, and `,` and `.` with Shift (vercel-labs/ui#1974). The refusal goes when a UI SDK release fixes it.
+- UI SDK matches `,`, `.` and `/` only by the character they type, which Alt and Shift change, so the boot refuses those keys with Alt, and `,` and `.` with Shift (vercel-labs/ui#1974). `use-key-bindings.test.tsx` runs every such combination through `matchesShortcut` on both platforms and two layouts, so it fails once a UI SDK release fixes the issue, and the refusal goes with it.
 
 ### Upgrading UI SDK
 
@@ -131,6 +132,7 @@ Style only with these utilities. Never hard-code a color, size or duration. When
 `src/index.ts`, `src/registry.ts` and `src/css/app.css` are stable API, documented in `crates/halogen/docs/panel.md` and `plugins.md`. A host's asset modules import the first two through the page's import map; its theme imports the third.
 
 - **UI primitives.** `index.ts` re-exports, under their shadcn names, each `components/ui` part that host code may compose: alert, alert dialog, avatar, badge, breadcrumb, button, card, checkbox, collapsible, combobox (with its chips and `useComboboxAnchor`), dialog, dropdown menu, field, input, input group, label, popover, radio group, select, separator, sheet, skeleton, switch, table, tabs, textarea, toggle group and tooltip. They follow UI SDK's parts, so there is no tooltip provider, portal or select scroll button. The chart, the command, the sidebar, the kbd, the button group and the toast stay internal. An exported primitive keeps its props from release to release, so export one only when host code needs it, and change `panel.md`'s list with `index.ts`.
+- **One UI SDK core.** `@ui-sdk/react` and `@ui-sdk/core` stay out of `SHARED_MODULES` and the import map. A host's components compose the primitives above, which run on the panel's own core, and the Vite build that `make:halogen-component` prints leaves `/^@ui-sdk\//` external, so a direct import fails as the module loads rather than bundling a second core, which UI SDK's installation guide rules out. A host that needs a primitive Halogen doesn't export asks for its export (`plugins.md`, "What a component builds with").
 - **Registry.** `registerHalogenComponent`, `registerHalogenPage` and `registerHalogenIcon` throw on a name registered twice. The renderer reads them with `registeredComponent`, `registeredPage` and `registeredIcon` (`lib/registry.ts`).
 - **Dates and numbers.** `formatDate`, `formatNumber` and `useTimeZone` are exported, so host components show values exactly as the columns and entries do.
 
@@ -162,7 +164,7 @@ Only one change waits at a time. A save first sends the waiting change and waits
 - Render an icon that the schema names (`Icon`) with `components/icon.tsx`. A lucide name loads lucide's `DynamicIcon` on first use. A `custom:<name>` icon (`Icon::custom`) renders the component that the host registered with `registerHalogenIcon`, or an empty placeholder of an icon's size.
 - Import an icon that the renderer shows on its own from `lucide-react` by name. Where `Panel::icons` may replace it, render `<AliasedIcon alias="tablesSearchField" fallback={SearchIcon} />`, which reads `panel.icons` from the shared props. For a place that has no alias yet, first add its variant to `IconAlias` in `crates/halogen-schema/src/icon.rs`.
 - Every lucide icon is its own chunk named by its content hash (`assets/icons/<name>-<hash>.js`), which the panel serves `immutable`. The icons import lucide's runtime from a separate `icon-runtime` chunk, so a change to the renderer keeps the icons' hashes and the browser's cached copies (D13).
-- Load the code of a modal or a heavy field with `import()` and `React.lazy`, as the action modal, the view modal, the command palette, the shortcut sheet, the chart widget, the rich and Markdown editors and the `Toaster` do, so a list loads none of it. UI SDK's entries are split per component, so a chunk carries only the primitives it imports.
+- Load the code of a modal or a heavy field with `import()` and `React.lazy`, as the action modal, the view modal, the command palette, the shortcut sheet, the chart widget, the rich and Markdown editors and the `Toaster` do, so a list loads none of it. UI SDK's entries are split per component, so a chunk carries only the primitives it imports. The `field` group in `vite.config.ts`'s documented chunking options keeps the input and field modules of both UI SDK packages, with `ui/field` and `ui/input`, in one chunk that the list, the forms and the login share.
 
 ## Messages
 
@@ -183,16 +185,33 @@ Every text the renderer shows is a message of `crates/halogen/resources/lang/en.
 - Render with `<table.FlexRender header|cell />`. Rows, columns and cells use prototype methods, so never destructure them (`const { getValue } = row` breaks).
 - Selection across pages and "all matching" live in `hooks/use-bulk-selection.ts`.
 
-## Building, budgets and the dev loop
+## Building and the dev loop
 
-- `npm run check` runs oxfmt, oxlint (D4) and the string lint. `npm test` runs Vitest. `npm run types:check` runs `tsc`.
-- Vitest runs in jsdom, which has no top layer, animations, scrolling or media queries: `vitest.setup.ts` stubs them as UI SDK's testing guide says, at a desktop's width. A test of keys sets the platform with `setPlatform("apple")` or `setPlatform("other")` from `@ui-sdk/core/testing`.
 - `npm run build` writes `crates/halogen/dist`:
   - the stable `app.js`, `app.css` and `fonts.css`, and the hashed chunks and fonts in `assets/`;
   - the `runtime/` entries, which the page's import map gives a host's asset modules (`SHARED_MODULES` in `crates/halogen/src/plugin.rs`, mirrored by `vite.config.ts`) so they share the panel's module instances.
 - Each runtime entry is an input of the build under `preserveEntrySignatures: 'strict'`, so Rolldown never moves a shared module into an entry, and no chunk imports `app.js` or `runtime/*.js`, which would load a second instance at a URL without its `?id=`. Only React's entries are generated modules in `vite.config.ts`, because React ships CommonJS, whose export names an ES module must list. `app.js` is the facade of the `app` chunk, the shell that every page loads. The stylesheets are inputs of their own, as a Laravel app's are, so no script loads them. `examples/demo/e2e/asset-delivery.spec.ts` checks the result in the browser.
 - Commit `dist` and the demo's theme with every change: run `npm --prefix examples/demo run build:theme` after `npm run build`. The `assets` workflow rebuilds both and fails on any diff.
 - `npm run build:lib` builds the library into `packages/react/dist` (`vite.lib.config.ts`), with React and Inertia as peers.
-- Budgets: the first load stays under 150 KB of gzipped JavaScript, which `examples/demo/e2e/posts-table.spec.ts` measures on the login page. `npm run size` checks the gzip budgets in `package.json`'s `size-limit`, and the `assets` workflow fails above them. A budget rises only by a measured amount, with the reason written beside it. Check the build's output before adding a heavy dependency.
 - A change of look shows in the screenshot baselines of `examples/demo/e2e/visual.spec.ts`. Write them again with `npx playwright test --project=visual --update-snapshots` and inspect each one before committing it (`testing-halogen`).
 - Dev loop: the demo depends on the workspace crate. Set `APP_DEBUG=true` in `examples/demo/.env` and run `npm run watch`. In a debug build with `APP_DEBUG`, the panel reads `dist` from disk, as `embed!` does, so reloading the browser shows the change. The demo loads its theme in place of `app.css`, so a class change, in Halogen or in a demo component, shows only after `npm --prefix examples/demo run build:theme` runs too.
+
+## Budgets
+
+Each budget is gzipped JavaScript. A budget rises only by a measured amount, with the reason written beside it, and the build's output is checked before a heavy dependency comes in.
+
+- `examples/demo/e2e/posts-table.spec.ts` measures the login page's first load in the browser and holds it under 163 KB.
+- `npm run size` runs size-limit over `package.json`'s `size-limit`, and the `assets` workflow fails above any of its three entries:
+  - the shell that every page loads (`app.js` with the `app`, Rolldown runtime and icon runtime chunks), under 130 kB;
+  - the posts list's page and table chunks, under 25 kB;
+  - the posts list's whole first load, under 320 kB: the shell, the layout, the page, the table, and every chunk and icon they import, listed by name in globs. Two chunks are named `dialog`, so the entry also counts the one that loads later. When the list's imports change, the entry's names change with them.
+
+## Checks
+
+- `npm run check` runs, in order:
+  - oxfmt and oxlint (D4). `.oxlintrc.json` adds one rule to oxlint's defaults, `no-restricted-imports`, which refuses any import, static or dynamic, of a library that UI SDK replaced, with a message that names UI SDK's replacement.
+  - the string lint (`scripts/lint-strings.mjs`, see [Messages](#messages)).
+  - `bundle:check`, a `git grep` of `crates/halogen/dist` for UI SDK's `data-agent-` marks, which only its agent, observe and history code carries, so the panel's bundle never ships UI SDK's agent bridge, which comes after v1 (D54). `.gitattributes` marks `dist` binary, so the grep reads it as text.
+  - `tree:check`, a `git grep` of tracked and untracked files for the names of the libraries that UI SDK replaced: in `src`, `package.json`, `dist`, the demo's E2E, the user docs, the skills, the bundled agent skill, the READMEs and `SECURITY.md`, leaving out screenshots and fonts. Each pattern is written with a bracket so the script doesn't match itself. History keeps those names, so `CHANGELOG.md` and the roadmap, research and design notes under the root `docs/` aren't searched.
+- `npm test` runs Vitest, in jsdom, which has no top layer, animations, scrolling or media queries. `vitest.setup.ts` assigns the stubs of UI SDK's testing guide at a desktop's width, adds `checkVisibility`, `getClientRects` and `ResizeObserver`, and turns on UI SDK's strict mode, so a warning such as an unnamed trigger fails the run. It leaves out the guide's `elementFromPoint` stubs, which make axe read the corpus's CSS-hidden placeholders as focusable. A test of keys sets the platform with `setPlatform("apple")` or `setPlatform("other")` from `@ui-sdk/core/testing`, and a test of a composition runs `checkPattern` on it.
+- `npm run types:check` runs `tsc`.
