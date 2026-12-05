@@ -263,7 +263,7 @@ const MEETUPS: [Event; 8] = [
         kind: MeetupKind::Talk,
         level: Level::Intermediate,
         venue: Some(0),
-        days: 7,
+        days: 6,
         capacity: Some(80),
         reserved_seats: 8,
         price: None,

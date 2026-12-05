@@ -18,11 +18,11 @@
         },
         "name": "user_id",
         "label": "Author",
-        "required": true,
+        "required": false,
         "hiddenOn": [
-          "edit"
+          "create"
         ],
-        "default": "[default_for]"
+        "readOnly": true
       },
       {
         "component": "TextInput",
@@ -826,6 +826,7 @@
         "name": "publish",
         "label": "Publish",
         "icon": "send",
+        "color": "success",
         "requiresConfirmation": true,
         "schema": [
           {
@@ -836,31 +837,76 @@
             "required": false,
             "helperText": "Leave it empty to publish now."
           }
+        ],
+        "hasRecordModal": true,
+        "extraFooterActions": [
+          {
+            "name": "schedule-post",
+            "label": "Schedule instead",
+            "icon": "calendar-clock",
+            "requiresConfirmation": false,
+            "schema": [
+              {
+                "component": "DateTimePicker",
+                "helperText": "The post waits in the editorial calendar until then.",
+                "name": "publish_on",
+                "label": "Publish on",
+                "required": true
+              }
+            ],
+            "modalHeading": "Schedule the post",
+            "modalSubmitActionLabel": "Schedule",
+            "modalIcon": "calendar-clock",
+            "hasRecordModal": true
+          }
+        ],
+        "keyBindings": [
+          "alt+shift+p"
         ]
       },
       {
         "group": [
           {
-            "name": "change-author",
-            "label": "Change author",
-            "icon": "user-pen",
-            "requiresConfirmation": false,
-            "schema": [
+            "group": [
               {
-                "component": "Select",
-                "relationship": {
-                  "titleAttribute": "name"
-                },
-                "name": "user_id",
-                "label": "New author",
-                "required": true
+                "name": "feature",
+                "label": "Feature",
+                "requiresConfirmation": false
+              },
+              {
+                "name": "change-author",
+                "label": "Change author",
+                "icon": "user-pen",
+                "requiresConfirmation": false,
+                "schema": [
+                  {
+                    "component": "Select",
+                    "relationship": {
+                      "titleAttribute": "name"
+                    },
+                    "name": "user_id",
+                    "label": "New author",
+                    "required": true
+                  }
+                ],
+                "modalHeading": "Hand the post over",
+                "modalDescription": "The new author can edit, publish and delete it.",
+                "modalSubmitActionLabel": "Change author",
+                "modalIcon": "user-pen",
+                "modalWidth": "md",
+                "hasRecordModal": true
+              },
+              {
+                "name": "copy-category-to-selected",
+                "label": "Copy category to selected",
+                "icon": "folder-input",
+                "requiresConfirmation": true,
+                "modalDescription": "The selected posts take this post's category and subcategory.",
+                "modalSubmitActionLabel": "Copy category",
+                "selectedRecordsField": "posts"
               }
             ],
-            "modalHeading": "Hand the post over",
-            "modalDescription": "The new author can edit, publish and delete it.",
-            "modalSubmitActionLabel": "Change author",
-            "modalIcon": "user-pen",
-            "modalWidth": "md"
+            "label": "Editorial"
           },
           {
             "name": "open-original",
@@ -887,11 +933,17 @@
     ],
     "toolbarActions": [
       {
+        "name": "export",
+        "label": "Export",
+        "requiresConfirmation": false,
+        "isResourceAction": true
+      },
+      {
         "name": "publish-selected",
         "label": "Publish selected",
         "icon": "send",
         "requiresConfirmation": true,
-        "modalDescription": "Readers see the selected drafts at once.",
+        "modalDescription": "Readers see the selected posts that are ready at once.",
         "deselectRecordsAfterCompletion": true
       },
       {
@@ -906,7 +958,6 @@
     "headerActions": [],
     "createAnother": true,
     "searchable": true,
-    "exportable": true,
     "importer": {
       "columns": [
         {
@@ -938,7 +989,12 @@
     ],
     "defaultPaginationPageOption": 10,
     "maxSelectableRecords": 1000,
+    "selectable": true,
+    "columnManagerLayout": "modal",
+    "columnManagerColumns": 2,
     "filtersLayout": "aboveContent"
   },
-  "maxContentWidth": "full"
+  "maxContentWidth": "full",
+  "formActionsAreSticky": true,
+  "autosave": 5000
 }

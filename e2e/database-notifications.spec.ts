@@ -46,7 +46,7 @@ async function publishDraft(page: Page, title: string) {
     await page.goto(`/admin/posts?search=${encodeURIComponent(title)}`);
     const row = page.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) });
     await row.getByRole('button', { name: 'Publish', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Confirm' }).click();
+    await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
     const toast = page.locator('[data-slot="toast"]').filter({ hasText: 'Published.' });
     await toast.waitFor();
     return toast;

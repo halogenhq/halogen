@@ -11,14 +11,11 @@ import { expect, logIn, test } from './support';
 const published = (page: Page) => page.locator('form').getByRole('switch');
 const publishedAt = (page: Page) => page.getByLabel('Published at', { exact: true });
 
-/** Opens the create page, whose author starts as the writer, and fills in the title. */
+/** Opens the create page, which leaves the author to the server, and fills in the title. */
 async function startPost(page: Page, title: string) {
     await page.goto('/admin/posts/create');
     await page.getByLabel('Title', { exact: true }).waitFor();
-    await expect(
-        page.getByRole('combobox', { name: 'Author' }),
-        'a new post starts with its writer as the author',
-    ).toHaveValue('Linh Tran');
+    await expect(page.getByRole('combobox', { name: 'Author' }), 'the server fills in the author').toHaveCount(0);
     await page.getByLabel('Title', { exact: true }).fill(title);
 }
 
@@ -34,7 +31,7 @@ async function send(page: Page) {
 /** Creates the post and returns the JSON the form submitted. */
 async function submit(page: Page) {
     const body = await send(page);
-    await page.getByText('Created.').waitFor();
+    await page.getByText('Post created').waitFor();
     return body;
 }
 

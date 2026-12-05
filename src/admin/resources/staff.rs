@@ -1,16 +1,18 @@
 use halogen::action::{
-    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction,
+    ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
+    SaveSectionAction, ViewAction,
 };
 use halogen::entries::TextEntry;
 use halogen::form::{
-    CheckboxList, FileUpload, FileVisibility, Form, Operation, Select, Tab, Tabs, TextInput, Textarea,
+    CheckboxList, FileUpload, FileVisibility, Form, Operation, Rule, Rules, Section, Select, Tab, Tabs, TextInput,
+    Textarea,
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{ImageColumn, Table, TernaryFilter, TextColumn};
 use halogen::{HasOptions, Icon};
 use laravel::db::Builder;
 
-use crate::admin::actions::RegenerateApiToken;
+use crate::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
@@ -43,6 +45,30 @@ const TIMEZONES: [(&str, &str); 6] = [
 impl StaffResource {
     fn query(query: Builder<User>, user: &User) -> Builder<User> {
         query.when(user.role.is_writer(), |query| query.filter(User::id.eq(user.id)))
+    }
+
+    /// A staff member's posts go with them, so their posts are handed over first. A bulk delete skips
+    /// whoever still has some.
+    async fn before_delete(member: &User, _user: &User) -> laravel::Result<()> {
+        let posts = Post::query().filter(Post::user_id.eq(member.id)).count().await?;
+        if posts > 0 {
+            return Err(laravel::abort_with(
+                409,
+                format!(
+                    "{} still writes {posts} posts. Hand them over before deleting them.",
+                    member.name
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Nobody changes their own role, so the magazine always keeps an admin.
+    fn rules(user: &User, member: Option<&User>) -> Rules<User> {
+        match member {
+            Some(member) if member.id == user.id => Rules::new().field(User::role, [Rule::one_of([member.role])]),
+            _ => Rules::new(),
+        }
     }
 
     /// A person's settings read down a list of tabs: who they are, how they log in, and the
@@ -84,15 +110,30 @@ impl StaffResource {
             )
             .tab(
                 Tab::new("Security").icon(Icon::KeyRound).schema((
-                    TextInput::new(User::password)
-                        .password()
-                        .revealable()
-                        .required_on(Operation::Create)
-                        .min_length(8)
-                        .confirmed(),
-                    TextInput::virtual_field("password_confirmation")
-                        .label("Confirm password")
-                        .password(),
+                    // A new password is saved on its own, without the profile changes still being made.
+                    Section::new("Password")
+                        .description("Leave it blank to keep the current one.")
+                        .footer_actions([SaveSectionAction])
+                        .schema((
+                            TextInput::new(User::password)
+                                .password()
+                                .revealable()
+                                .required_on(Operation::Create)
+                                .min_length(8)
+                                .confirmed(),
+                            TextInput::virtual_field("password_confirmation")
+                                .label("Confirm password")
+                                .password(),
+                        )),
+                    // Admins rotate a departing writer's token and hand a new colleague theirs.
+                    TextInput::new(User::api_token)
+                        .label("API token")
+                        .visible_to(UserPolicy::manage_api_tokens)
+                        .min_length(32)
+                        .max_length(255)
+                        .helper_text("The magazine's API reads it. A regenerated token takes effect once saved.")
+                        .suffix_action::<RegenerateApiToken>()
+                        .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),
                 )),
             )
             .tab(
@@ -141,7 +182,7 @@ impl StaffResource {
             ActionGroup::new()
                 .add::<ViewAction>()
                 .add::<EditAction>()
-                .add::<RegenerateApiToken>()
+                .add::<DownloadFeeStatement>()
                 .add::<DeleteAction>(),
         )
     }

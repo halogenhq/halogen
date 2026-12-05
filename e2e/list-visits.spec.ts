@@ -1,6 +1,7 @@
 // How the renderer visits the Posts list: the sidebar's icons load as their own chunks, a search keystroke reloads
-// only the table's props, and a save invalidates the list that a sidebar link prefetched. It creates a draft named
-// for the run.
+// only the table's props, and a save invalidates the list that a sidebar link prefetched. The browser keeps each
+// user's last search of a list, which their logout forgets, and none of the Subscribers list, searched by readers'
+// email addresses. It creates a draft named for the run.
 import type { Page, Request } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -70,7 +71,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
 
     await page.getByLabel('Title', { exact: true }).fill(`Fresh from the cache ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByText('Created.').waitFor();
+    await page.getByText('Post created').waitFor();
     // A create lands on the new post's edit page.
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
 
@@ -82,4 +83,40 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
         page.getByText(`of ${before + 1} results`),
         'after a save, the prefetched sidebar link counts the new post',
     ).toBeVisible();
+});
+
+test("a list returns to the user's last search, which a logout forgets for the next user", async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/posts?search=rust');
+    await page.getByText(/^Showing 1 to \d+ of \d+ results?/).waitFor();
+    await sidebarLink(page, 'Dashboard').click();
+    await page.waitForURL('/admin');
+    await sidebarLink(page, 'Posts').click();
+    await page.waitForURL(/search=rust/);
+    await expect(page.getByLabel('Search'), 'the sidebar returns to the last search').toHaveValue('rust');
+
+    // Subscribers are searched by their email addresses, which the browser never keeps.
+    await page.goto('/admin/subscribers?search=example.net');
+    await page.getByLabel('Search').waitFor();
+    await sidebarLink(page, 'Dashboard').click();
+    await page.waitForURL('/admin');
+    await sidebarLink(page, 'Subscribers').click();
+    await page.waitForURL('/admin/subscribers');
+    await expect(page.getByLabel('Search'), 'the subscribers list forgets its search').toHaveValue('');
+
+    await page.getByRole('button', { name: 'Linh Tran' }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
+    await page.waitForURL('/admin/login');
+    expect(
+        await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('halogen:list:'))),
+        'the logout forgets the lists of the last user',
+    ).toEqual([]);
+    await logIn(page, 'editor@example.com');
+    await sidebarLink(page, 'Posts').click();
+    await page.waitForURL('/admin/posts');
+    // The editor works in Vietnamese.
+    await expect(
+        page.getByLabel('Tìm kiếm', { exact: true }),
+        "the next user of the browser sees none of the last one's searches",
+    ).toHaveValue('');
 });

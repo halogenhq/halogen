@@ -15,7 +15,7 @@ impl Action<CommentResource> for MarkAsSpam {
         definition
             .label("Mark as spam")
             .icon(Icon::ShieldX)
-            .color(Color::Danger)
+            .color(Color::Warning)
             .icon_button()
             .tooltip("Hide from the website as spam")
             .authorization_tooltip()

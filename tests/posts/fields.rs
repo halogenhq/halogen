@@ -317,6 +317,8 @@ async fn the_publication_time_is_an_instant_after_the_founding(app: Application)
         .assert_invalid_messages(&[("published_at", "2019-04-01")]);
     assert_eq!(Post::find_or_fail(post.id).await?.published_at, Some(at));
 
+    // A post published without a date goes out now (`mutate_before_save`).
+    let before = laravel::now().timestamp();
     app.halogen()
         .update::<PostResource>(
             post.id,
@@ -325,11 +327,8 @@ async fn the_publication_time_is_an_instant_after_the_founding(app: Application)
         .acting_as(&editor)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
-    assert_eq!(
-        Post::find_or_fail(post.id).await?.published_at,
-        None,
-        "null clears the column"
-    );
+    let published_at = Post::find_or_fail(post.id).await?.published_at.expect("dated");
+    assert!(published_at >= before, "published now");
     Ok(())
 }
 

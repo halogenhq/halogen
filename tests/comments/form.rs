@@ -107,3 +107,20 @@ async fn the_ip_address_is_read_and_the_email_checked(app: Application) -> larav
     assert_eq!(saved.ip_address.as_deref(), Some("203.0.113.7"));
     Ok(())
 }
+
+#[laravel::test]
+async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Ownership in practice").await?;
+
+    let url = CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id))?;
+    assert!(
+        url.ends_with(&format!("/admin/comments/create?fill%5Bpost_id%5D={}", post.id)),
+        "{url}"
+    );
+    let page = app.get(&url).acting_as(&moderator).await;
+    let page = page.assert_halogen();
+    assert_eq!(page.form_field("post_id")["default"], json!(post.id));
+    page.equals("optionLabels.post_id", "Ownership in practice");
+    Ok(())
+}

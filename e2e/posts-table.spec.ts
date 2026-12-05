@@ -58,10 +58,9 @@ async function choose(page: Page, label: string, option: string) {
 
 async function createDraft(page: Page, title: string) {
     await page.goto('/admin/posts/create');
-    await choose(page, 'Author', 'Linh Tran');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByText('Created.').waitFor();
+    await page.getByText('Post created').waitFor();
 }
 
 test('the posts table', async ({ page, browser, run }) => {
@@ -168,16 +167,13 @@ test('the posts table', async ({ page, browser, run }) => {
     ).toBeGreaterThanOrEqual(15);
     for (const name of authorCells) expect(name.trim(), 'a kept post is by An Pham').toBe('An Pham');
 
-    // A published post may be edited but not deleted, so its row has no checkbox and no Delete item.
+    // A published post may be edited but not deleted, so its menu has no Delete item. Its row still has a checkbox,
+    // since "Copy category to selected" files any post that the editor may edit.
     const published = rows(page).filter({ has: page.locator('svg[aria-label="Yes"]') });
-    const drafts = rows(page).filter({ has: page.locator('svg[aria-label="No"]') });
     await expect(
-        published.getByRole('checkbox', { name: 'Select row' }),
-        'the rows of published posts, which the policy keeps the admin from deleting, have no checkbox',
-    ).toHaveCount(0);
-    await expect(drafts.getByRole('checkbox', { name: 'Select row' }), 'the rows of drafts have one').toHaveCount(
-        await drafts.count(),
-    );
+        rows(page).getByRole('checkbox', { name: 'Select row' }),
+        'every row has a checkbox, for the actions that read the selection',
+    ).toHaveCount(await rows(page).count());
     await published.first().getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Edit' }).waitFor();
     await expect(
@@ -186,16 +182,8 @@ test('the posts table', async ({ page, browser, run }) => {
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // Selecting the page selects only the rows the user may delete.
-    await page.getByRole('checkbox', { name: 'Select page' }).click();
-    await expect(
-        page.getByText(`${await drafts.count()} selected`),
-        'selecting the page leaves out the published posts',
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Clear', exact: true }).click();
-
     // A viewer reads the posts but may neither edit, delete nor publish one: the rows offer only the link to where
-    // a syndicated post first ran.
+    // a syndicated post first ran, and Feature, whose toast says that an editor features posts.
     const viewer = await browser.newPage();
     await logIn(viewer, 'viewer@example.com');
     await viewer.goto('/admin/posts');
@@ -203,9 +191,12 @@ test('the posts table', async ({ page, browser, run }) => {
     await expect(viewer.getByRole('checkbox'), "a viewer's rows have no checkbox").toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
     await viewer.getByRole('button', { name: 'Open actions' }).first().click();
-    await expect(viewer.getByRole('menuitem'), "a syndicated post's menu offers a viewer only its original").toHaveText(
-        ['Open original'],
-    );
+    await viewer.getByRole('menuitem').first().waitFor();
+    for (const item of await viewer.getByRole('menuitem').allTextContents()) {
+        expect(['Open original', 'Feature', 'Unfeature'], "a viewer's menu offers no edit, delete or publish").toContain(
+            item,
+        );
+    }
     await viewer.context().close();
 
     // Bulk delete of selected rows.
@@ -221,4 +212,72 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await page.getByText('Deleted 2.').waitFor();
     await expect(page.getByText('No posts match'), 'bulk delete removes the selected drafts').toBeVisible();
+});
+
+test("the posts table keeps the viewer's column layout", async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/posts');
+    await rows(page).first().waitFor();
+    const headers = () => table(page).locator('thead th[data-column]');
+    const manager = page.getByRole('dialog');
+
+    // Hide the slug, pin the title, move the category ahead of the author, widen the stage and give the rows room, in
+    // the manager's modal, which applies them together.
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await manager.getByRole('checkbox', { name: 'Slug' }).click();
+    await manager.getByRole('button', { name: 'Pin Title' }).click();
+    await manager.getByRole('button', { name: 'Move Category up' }).click();
+    const width = manager.getByRole('spinbutton', { name: 'Width of Stage' });
+    await width.fill('240');
+    await width.press('Enter');
+    await manager.getByRole('button', { name: 'Comfortable' }).click();
+    await manager.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(manager, 'Apply closes the manager').toHaveCount(0);
+
+    const layout = async () => ({
+        order: await headers().evaluateAll((cells) => cells.map((cell) => cell.dataset.column)),
+        labels: (await headers().allInnerTexts()).map((text) => text.trim()),
+        titlePosition: await headers()
+            .first()
+            .evaluate((cell) => getComputedStyle(cell).position),
+        stageWidth: await table(page)
+            .locator('thead th[data-column="stage"]')
+            .evaluate((cell) => Math.round(cell.getBoundingClientRect().width)),
+        density: await page.locator('[data-density]').filter({ has: table(page) }).getAttribute('data-density'),
+    });
+    const chosen = await layout();
+    expect(chosen.order.slice(0, 2), 'the pinned title comes first').toEqual(['title', 'id']);
+    expect(chosen.order, 'the slug is hidden').not.toContain('slug');
+    expect(chosen.labels.indexOf('Category'), 'the category moved ahead of the author').toBe(
+        chosen.labels.indexOf('Author') - 1,
+    );
+    expect(chosen.titlePosition, 'the pinned title sticks as the rest scroll').toBe('sticky');
+    expect(chosen.stageWidth, 'the stage has its width').toBe(240);
+    expect(chosen.density, 'the rows have more room').toBe('comfortable');
+
+    await page.reload();
+    await rows(page).first().waitFor();
+    expect(await layout(), 'the layout survives a reload').toEqual(chosen);
+
+    // A column that the resource no longer has, as after a deploy that removes one, drops out of the layout.
+    await page.evaluate(() => {
+        const key = Object.keys(localStorage).find((name) => name.startsWith('halogen:layout:'))!;
+        const stored = JSON.parse(localStorage.getItem(key)!);
+        stored.columnOrder.unshift('removed');
+        stored.pinned.unshift('removed');
+        stored.columnSizing.removed = 300;
+        stored.columnVisibility.removed = false;
+        localStorage.setItem(key, JSON.stringify(stored));
+    });
+    await page.reload();
+    await rows(page).first().waitFor();
+    expect(await layout(), 'a removed column leaves the rest of the layout as it was').toEqual(chosen);
+
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await manager.getByRole('button', { name: 'Reset layout' }).click();
+    await manager.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(headers().first(), 'Reset returns to the columns as the resource declares them').toHaveAttribute(
+        'data-column',
+        'id',
+    );
 });

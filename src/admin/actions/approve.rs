@@ -1,10 +1,12 @@
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
+use halogen::entries::{Infolist, TextEntry};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-/// Shows a comment on the website.
+/// Shows a comment on the website, once the moderator has read it whole in the modal, which the
+/// list's row cuts short.
 #[derive(Action)]
 pub struct Approve;
 
@@ -17,7 +19,16 @@ impl Action<CommentResource> for Approve {
             .color(Color::Success)
             .icon_button()
             .tooltip("Show on the website")
+            .modal_heading_with(|comment| format!("Approve {}'s comment?", comment.author_name))
+            .content(Infolist::new().components((
+                TextEntry::new(Comment::body).hidden_label(),
+                TextEntry::new(Comment::created_at).label("Posted").since(),
+            )))
+            .modal_submit_action_label("Approve")
+            .modal_icon(Icon::Check)
+            .modal_icon_color(Color::Success)
             .visible(|comment| comment.status != CommentStatus::Approved)
+            .key_bindings([KeyBinding::new(Key::A)])
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {

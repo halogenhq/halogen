@@ -86,6 +86,11 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
     assert_eq!(slug["deriveFrom"], json!({ "field": "name", "using": "slug" }));
     assert_eq!(slug["hint"], "Follows the name until you edit it");
     assert_eq!(slug["prefix"], "/categories/");
+    assert_eq!(
+        slug["hintActions"][0]["transform"],
+        json!({ "type": "set", "field": "slug", "from": "name", "using": "slug" }),
+        "the browser derives the slug of the name again, after an edit, alone"
+    );
 
     for slug in ["news", "feed", "search", "admin", "Not a slug", "/categories/guides"] {
         app.halogen()

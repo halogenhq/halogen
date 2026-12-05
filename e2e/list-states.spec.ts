@@ -2,7 +2,8 @@
 // remembers across an edit, the Spam tab's badge, which falls as a moderator approves what it held, the post filter
 // that searches the server and shows a chip, and a poll that keeps the selection. The seed's queue holds pending,
 // approved and spam comments, each post's comments in one state. It files two comments from readers named for the run
-// as spam, then approves them, and saves a seeded comment unchanged.
+// as spam, then approves them, and saves a seeded comment unchanged. On a phone, the selection bar sits over the
+// queue at the bottom of the screen, where it stays as the queue scrolls, and selecting a row moves no row.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -65,7 +66,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.getByRole('menuitem', { name: 'Edit' }).click();
     await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await page.getByText('Saved.').waitFor();
+    await page.getByText('Comment saved').waitFor();
     await sidebarLink(page, 'Comments').click();
     await page.waitForURL((url) => url.search.includes('page=2'));
     const returned = new URL(page.url()).searchParams;
@@ -91,8 +92,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await expect(rows(page), 'the Spam tab holds the new spam').toHaveCount(2);
     expect(await spam(page), 'the Spam badge counts the new spam').toBe(seededSpam + 2);
     await page.getByRole('checkbox', { name: 'Select page' }).click();
-    await page.getByRole('button', { name: 'Bulk actions' }).click();
-    await page.getByRole('menuitem', { name: 'Approve' }).click();
+    await page.getByRole('region', { name: 'Selected comments' }).getByRole('button', { name: 'Approve' }).click();
     await page.getByText('Approve: done for 2.', { exact: true }).waitFor();
     await expect(page.getByText('No comments match'), 'the approved comments leave the Spam tab').toBeVisible();
     await expect(
@@ -113,7 +113,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);
     await page.getByText('Post: Rust 1.92 in practice').first().waitFor();
     await expect(
-        page.getByText(/^Showing 1 to 5 of 5 results/),
+        page.getByRole('main').getByText(/^Showing 1 to 5 of 5 results/),
         'the post filter keeps the five pending comments on the post',
     ).toBeVisible();
     const chip = page.getByRole('button', { name: 'Remove Post: Rust 1.92 in practice' });
@@ -121,7 +121,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await chip.click();
     await page.waitForURL((url) => !/filter%5Bpost%5D|filter\[post\]/.test(url.search));
     await expect(
-        page.getByText(`of ${pending} results`),
+        page.getByRole('main').getByText(`of ${pending} results`),
         'removing the chip shows every pending comment again',
     ).toBeVisible();
 
@@ -138,4 +138,24 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.waitForLoadState('networkidle');
     await expect(row, 'the poll keeps the selected row selected').toBeChecked();
     await expect(page.getByText('1 selected'), 'the selection still counts one row').toHaveCount(1);
+});
+
+test('on a phone, the selection bar stays in view as the queue scrolls, and selecting moves no row', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await logIn(page);
+    await page.goto('/admin/comments');
+    await rows(page).nth(2).waitFor();
+    const before = await rows(page).nth(2).boundingBox();
+    await rows(page).first().getByRole('checkbox', { name: 'Select row' }).check();
+    const bar = page.getByRole('region', { name: 'Selected comments' });
+    await expect(bar.getByRole('status')).toHaveText('1 selected');
+    expect(await rows(page).nth(2).boundingBox(), 'selecting a row moves no row').toEqual(before);
+    await expect(bar.getByRole('button', { name: 'Approve' }), 'the bar shows the bulk actions').toBeVisible();
+
+    await rows(page).last().scrollIntoViewIfNeeded();
+    await expect(bar, 'the bar stays in view as the queue scrolls').toBeInViewport({ ratio: 1 });
+    const box = (await bar.boundingBox())!;
+    expect(box.y + box.height, 'the bar sits at the bottom of the screen').toBeGreaterThan(844 - 120);
 });

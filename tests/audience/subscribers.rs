@@ -1,16 +1,18 @@
 //! The subscribers: a long list that pages by cursor and opens on the confirmed readers, the double
 //! opt-in that a new reader gets, the View page that support reads, and the list's charts.
 
-use app::admin::actions::UnsubscribeSelected;
+use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber, SubscriberStatus, User};
 use halogen::testing::prelude::*;
+use halogen::{Notification, NotificationAction};
 use laravel::db::Json;
 use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::url;
 use serde_json::{Value, json};
 
 use crate::support::staff;
@@ -166,11 +168,21 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
             .acting_as(&moderator)
     };
 
-    store("Mai.Pham@Example.com", "Mai")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(halogen::Status::Success, "Created.");
+    // The team adds one reader after another, so the create returns to the list.
+    let list = store("Mai.Pham@Example.com", "Mai").follow_redirects().await;
+    let mai = Subscriber::first_where(Subscriber::email.eq("mai.pham@example.com"))
+        .await?
+        .expect("created");
+    list.assert_halogen()
+        .component("Halogen/Resources/Index")
+        .assert_notification(
+            Notification::new("Subscriber created")
+                .status(halogen::Status::Success)
+                .body("mai.pham@example.com")
+                .actions([
+                    NotificationAction::new("View").url(url::to(&app.halogen().show_url::<SubscriberResource>(mai.id)))
+                ]),
+        );
     app.assert_database_has(
         "subscribers",
         json!({ "email": "mai.pham@example.com", "status": "pending", "source": "panel", "locale": "en" }),
@@ -255,7 +267,7 @@ async fn a_confirmed_reader_gets_no_confirmation(app: Application) -> laravel::R
         )
         .acting_as(&moderator)
         .await
-        .assert_redirect_contains("/edit");
+        .assert_redirect_to(app.halogen().index_url::<SubscriberResource>());
     mail.assert_nothing_sent();
     Ok(())
 }
@@ -318,6 +330,48 @@ async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Ap
         .await
         .assert_redirect();
     assert_eq!(status(&chi).await?, SubscriberStatus::Subscribed);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let ann = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
+    let bao = reader("bao@example.com", SubscriberStatus::Bounced).await?;
+    let chi = reader("chi@example.com", SubscriberStatus::Subscribed).await?;
+    let mail = mail::fake();
+    let input = || EmailSubscribersInput {
+        subject: "Your issue was delayed".into(),
+        message: "The printer broke; the issue goes out on Monday.".into(),
+    };
+
+    let emailed = app
+        .halogen()
+        .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([ann.id, bao.id], input())
+        .acting_as(&moderator)
+        .from(&app.halogen().index_url::<SubscriberResource>())
+        .follow_redirects()
+        .await;
+    emailed
+        .assert_halogen()
+        .assert_notification(Notification::new("Emailed 2 readers.").status(halogen::Status::Success));
+    mail.assert_queued_times::<Message>(1);
+    mail.assert_queued_where::<Message>(|queued| {
+        queued.has_to(&moderator.email)
+            && queued.has_bcc("ann@example.com")
+            && queued.has_bcc("bao@example.com")
+            && !queued.has_bcc("chi@example.com")
+            && queued.subject() == "Your issue was delayed"
+    });
+
+    // A writer may write to no reader, so their selection emails nobody.
+    let writer = staff(Role::Author).await?;
+    app.halogen()
+        .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([chi.id], input())
+        .acting_as(&writer)
+        .await
+        .assert_redirect();
+    mail.assert_queued_times::<Message>(1);
     Ok(())
 }
 
