@@ -71,7 +71,7 @@ struct PluginScope {
 impl BootChecks {
     /// Notes the resource that the type `name` builds: its slug, what its `new` found, and its empty
     /// labels and action modals' relationship selects that its form has none like.
-    pub(crate) fn resource<U>(&mut self, name: &str, resource: &dyn Resource<U>) {
+    pub(crate) fn resource<U: 'static>(&mut self, name: &str, resource: &dyn Resource<U>) {
         self.slugs.push((self.owner(name), resource.slug().to_owned()));
         self.problems.extend_from_slice(resource.problems());
         let schema = resource.schema();
@@ -81,6 +81,10 @@ impl BootChecks {
         self.unlabeled(name, &unlabeled(&schema), "Title");
         self.problems
             .extend(crate::action::key_binding::resource_problems(name, &schema.table));
+        self.problems.extend(crate::action::form_action::problems::<U>(
+            &format!("{name}'s form"),
+            &resource.form_actions(),
+        ));
         let unrelated = crate::action::unrelated_selects(&schema);
         if !unrelated.is_empty() {
             self.problems.push(format!(

@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 #[cfg(test)]
 use ts_rs::TS;
 
-use crate::SelectOption;
+use crate::{Notification, SelectOption};
 
 /// What a live field's `after_state_updated` changed in its form, which the form merges into what
 /// the user sees: the values it set, and what it changed in how the page shows each field.
@@ -40,6 +40,22 @@ pub struct FieldPatch {
     pub disabled: Option<bool>,
 }
 
+/// What a form action that ran on the server answers: what it changed in the form, which the form
+/// merges as a live field's patch, and the toast it shows and the page it leads to, if any.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct FormActionResult {
+    /// What the action changed in the form.
+    #[serde(flatten)]
+    pub patch: FormStatePatch,
+    /// The toast to show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notification: Option<Notification>,
+    /// The page to go to, which the form leaves as an unsaved form is left.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub redirect: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -64,5 +80,17 @@ mod tests {
             round_trip(patch),
             json!({ "state": { "capacity": 120 }, "fields": { "reserved_seats": { "hidden": false } } })
         );
+    }
+
+    #[test]
+    fn a_form_actions_result_is_its_patch_with_its_toast() {
+        let result = FormActionResult {
+            patch: FormStatePatch {
+                state: Map::from_iter([("api_token".to_owned(), json!("tok_new"))]),
+                ..FormStatePatch::default()
+            },
+            ..FormActionResult::default()
+        };
+        assert_eq!(round_trip(result), json!({ "state": { "api_token": "tok_new" } }));
     }
 }

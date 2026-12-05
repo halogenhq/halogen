@@ -46,6 +46,7 @@ mod batches;
 mod boot;
 mod database_notifications;
 mod events;
+mod form_action;
 mod form_data;
 mod form_state;
 mod page;
@@ -63,6 +64,7 @@ pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::events::{assert_security_event, assert_write_event};
+pub use self::form_action::TestFormAction;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::page::AssertableHalogenPage;
@@ -78,9 +80,9 @@ pub use self::widgets::WidgetData;
 pub mod prelude {
     pub use super::{
         AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, FormData,
-        FormStateResponse, ImportMapping, ImportOutcome, InteractsWithHalogen, SubmitsHalogenForms, TestFormState,
-        TestPanel, TestRelationManager, assert_panel_boots, assert_plugin_conforms, assert_resource_smoke,
-        assert_schema_snapshot, assert_security_event, assert_write_event,
+        FormStateResponse, ImportMapping, ImportOutcome, InteractsWithHalogen, SubmitsHalogenForms, TestFormAction,
+        TestFormState, TestPanel, TestRelationManager, assert_panel_boots, assert_plugin_conforms,
+        assert_resource_smoke, assert_schema_snapshot, assert_security_event, assert_write_event,
     };
     pub use crate::table::SortDirection;
 }

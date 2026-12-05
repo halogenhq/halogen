@@ -494,6 +494,28 @@ required?: boolean | null,
 disabled?: boolean | null, };
 
 /**
+ * What a form action that ran on the server answers: what it changed in the form, which the form
+ * merges as a live field's patch, and the toast it shows and the page it leads to, if any.
+ */
+export type FormActionResult = {
+/**
+ * The toast to show.
+ */
+notification?: Notification | null,
+/**
+ * The page to go to, which the form leaves as an unsaved form is left.
+ */
+redirect?: string | null,
+/**
+ * The values set, by field, as the fields submit them.
+ */
+state?: { [key in string]: JsonValue },
+/**
+ * What changed in how the page shows each field, by field.
+ */
+fields?: { [key in string]: FieldPatch }, };
+
+/**
  * A model managed by a panel.
  */
 export type Resource = {
@@ -784,7 +806,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions;
 
 /**
  * The props every built-in field has.
@@ -884,7 +906,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * Where a field takes its value from while the user hasn't edited it: another field's value, as
@@ -918,6 +952,170 @@ onBlur?: boolean,
  * How many milliseconds it waits after the last change.
  */
 debounce?: number | null, };
+
+/**
+ * An action that a form shows beside a field or among its components. Without a `transform`, it runs
+ * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
+ * answers with what it changed. With one, the browser runs the transform alone, without a request.
+ */
+export type FormAction = {
+/**
+ * What the action does in the browser alone.
+ */
+transform?: FormTransform | null,
+/**
+ * The action's wire ID.
+ */
+name: string,
+/**
+ * The trigger's text, and the modal's heading unless `modalHeading` sets another.
+ */
+label: string,
+/**
+ * The trigger's icon.
+ */
+icon?: Icon | null,
+/**
+ * The trigger's color.
+ */
+color?: Color | null,
+/**
+ * How the trigger shows, when not as its place shows actions: a link in a table's rows, a
+ * button in a page's header, an item in a group's menu.
+ */
+view?: ActionView | null,
+/**
+ * The trigger's tooltip. An icon button shows its label there unless this sets another.
+ */
+tooltip?: string | null,
+/**
+ * Whether the action asks the user to confirm before it runs.
+ */
+requiresConfirmation: boolean,
+/**
+ * The components of the modal that collects the action's input before it runs.
+ */
+schema?: Array<Component> | null,
+/**
+ * The page the action opens instead of running on the server.
+ */
+url?: string | null,
+/**
+ * Whether the action's URL opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * Whether a notification's action marks the notification as read before it opens its URL.
+ */
+shouldMarkAsRead?: boolean,
+/**
+ * Whether a notification's action marks the notification as unread.
+ */
+shouldMarkAsUnread?: boolean,
+/**
+ * The modal's heading, which defaults to the action's label.
+ */
+modalHeading?: string | null,
+/**
+ * The text under the heading, which a confirmation defaults to asking whether to go on.
+ */
+modalDescription?: string | null,
+/**
+ * The label of the button that runs the action: "Confirm" for a confirmation, "Submit" otherwise.
+ */
+modalSubmitActionLabel?: string | null,
+/**
+ * The icon beside the heading, which a confirmation defaults to a warning sign.
+ */
+modalIcon?: Icon | null,
+/**
+ * How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
+ * fields.
+ */
+modalWidth?: Width | null,
+/**
+ * The color of the icon beside the heading, which defaults to the action's own.
+ */
+modalIconColor?: Color | null,
+/**
+ * How the modal aligns its heading, description and content: at the start, or for a modal of
+ * `sm` width or less, in its center.
+ */
+modalAlignment?: Alignment | null,
+/**
+ * Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
+ */
+stickyModalHeader?: boolean,
+/**
+ * Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
+ */
+stickyModalFooter?: boolean,
+/**
+ * Whether a click outside the modal leaves it open, rather than closing it.
+ */
+withoutClosingByClickingAway?: boolean,
+/**
+ * Whether the modal slides over from the side of the page, rather than opening in its middle.
+ */
+slideOver?: boolean,
+/**
+ * The side of the page that a slide-over enters from, which defaults to its end.
+ */
+slideOverPosition?: SlideOverPosition | null,
+/**
+ * The entries that the modal shows of the record, above its fields, with their states in the
+ * record's [`ActionModal`].
+ */
+modalContent?: Infolist | null,
+/**
+ * Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
+ * input it starts from, its heading and description, or its content's entries.
+ */
+hasRecordModal?: boolean,
+/**
+ * The actions beside the modal's submit button, each of which opens its own modal over this one,
+ * starting from this modal's validated input, and runs instead of it.
+ */
+extraFooterActions?: Array<Action>,
+/**
+ * Whether the action shows its page, such as the record's View page, in a modal over the current
+ * page instead of going to it.
+ */
+inModal?: boolean,
+/**
+ * Whether a bulk action clears the selection once it has run.
+ */
+deselectRecordsAfterCompletion?: boolean,
+/**
+ * Whether the action runs on the queue, reporting its progress, rather than during the request.
+ * Always false in v1, which runs every action during the request.
+ */
+queued?: boolean,
+/**
+ * The keyboard shortcuts that run the action, such as `mod+s`.
+ */
+keyBindings?: Array<KeyBinding>, };
+
+/**
+ * What an action that runs in the browser alone does with the form's state.
+ */
+export type FormTransform = { "type": "set",
+/**
+ * The field whose value the action sets.
+ */
+field: string,
+/**
+ * The field whose value the action reads.
+ */
+from: string,
+/**
+ * How the value of `from` becomes the field's.
+ */
+using: Derive, } | { "type": "copy",
+/**
+ * The field whose value the action copies.
+ */
+field: string, };
 
 /**
  * A value that follows the width of the screen. Each value holds from its breakpoint up, until the
@@ -1122,7 +1320,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A text input's `type`, when it isn't `text`.
@@ -1252,7 +1462,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A choice among options, or among the records of a related model.
@@ -1398,7 +1620,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * One option of a [`Select`]. The value is the text the browser sends for it.
@@ -1569,7 +1803,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
@@ -1705,7 +1951,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A checkbox with its label beside it.
@@ -1809,7 +2067,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A choice of one option among radio buttons, all shown at once.
@@ -1931,7 +2201,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A field that shows nothing and writes its value: the record's own on the edit page, or its
@@ -2033,7 +2315,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * The props every built-in entry has. An entry shows a value of the record and writes nothing: the
@@ -2699,7 +2993,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * An input that collects tags, each typed and added on its own. The wire carries them as a list of
@@ -2809,7 +3115,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
@@ -2925,7 +3243,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A color input. The wire carries the color as hex text, such as `#f59e0b`.
@@ -3029,7 +3359,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A time of day input. The wire carries the time as `HH:MM:SS`, or `HH:MM` without seconds, which no
@@ -3134,7 +3476,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A choice of several options shown as checkboxes, or of several records of a related model. The
@@ -3252,7 +3606,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A labelled group of components in a border, laid out in its own columns.
@@ -3602,7 +3968,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the
@@ -3725,7 +4103,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A button of a rich editor's toolbar, named as Filament's.
@@ -3847,7 +4237,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A button of a Markdown editor's toolbar, named as Filament's.
@@ -4002,7 +4404,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
@@ -4144,7 +4558,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
@@ -4167,6 +4593,36 @@ columns: Breakpoints<number>,
  * The fields and layouts of each block of this type.
  */
 children: Array<Component>, };
+
+/**
+ * A row of actions among a form's components, such as a button under the address fields that fills
+ * the venue's place on the map. It writes nothing.
+ */
+export type Actions = {
+/**
+ * The actions, in order.
+ */
+actions: Array<FormAction>,
+/**
+ * How many of its parent's grid columns the row spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the row starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A form field that a component of the host's asset module renders, by the name it registers,
@@ -4279,7 +4735,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * An entry that a component of the host's asset module renders, as [`CustomField`] is a field.

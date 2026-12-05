@@ -131,6 +131,10 @@ impl<M: 'static> FormComponent<M> for Fieldset<dyn FormComponent<M>> {
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         self.group.children_entries()
     }
+
+    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
+        self.group.children_actions()
+    }
 }
 
 impl<M: 'static> InfolistComponent<M> for Fieldset<dyn InfolistComponent<M>> {

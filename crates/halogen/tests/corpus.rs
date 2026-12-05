@@ -17,15 +17,16 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use halogen::action::{
-    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, DetachAction, DissociateAction,
-    EditAction, SaveSectionAction, UrlAction, ViewAction,
+    ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, DetachAction,
+    DissociateAction, EditAction, FormAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::FormState;
 use halogen::form::{
-    Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, FileUpload, Form, Grid, Group,
-    Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorTool,
-    Section, Select, Step, Tab, Tabs, TagsInput, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field,
+    Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid,
+    Group, Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor,
+    RichEditorTool, Section, Select, Step, Tab, Tabs, TagsInput, TextInput, Textarea, TimePicker, Toggle,
+    ToggleButtons, Wizard, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
@@ -1105,6 +1106,75 @@ fn section_actions() -> Vec<Value> {
     )]
 }
 
+macro_rules! form_action {
+    ($name:ident, |$definition:ident| $build:expr) => {
+        #[derive(halogen::Action)]
+        struct $name;
+
+        impl FormAction<Post> for $name {
+            type User = Editor;
+
+            fn definition($definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+                $build
+            }
+
+            async fn authorize(_: &Editor, _: Option<&Post>) -> laravel::Result<Access> {
+                Ok(Access::allow())
+            }
+
+            async fn handle(_: &mut FormState<Post>, _: &Editor) -> laravel::Result<ActionResult> {
+                Ok(ActionResult::none())
+            }
+        }
+    };
+}
+
+form_action!(SuggestKeywords, |definition| definition
+    .label("Suggest keywords")
+    .icon(Icon::Star)
+    .icon_button());
+form_action!(CheckLinks, |definition| definition
+    .label("Check links")
+    .requires_confirmation());
+form_action!(ShortenTitle, |definition| definition.label("Shorten").link());
+
+fn form_actions() -> Vec<Value> {
+    vec![with_props(
+        form(
+            "actions beside a field's hint, inside its input's box and in a row among the form's components, which \
+             the browser runs alone or the server runs on the form's state",
+            Operation::Create,
+            Form::<Post>::new().components((
+                TextInput::new(Post::title).hint_action::<ShortenTitle>(),
+                TextInput::new(Post::slug)
+                    .hint_client_action(ClientAction::set(
+                        "Generate from title",
+                        Post::slug,
+                        Post::title,
+                        Derive::Slug,
+                    ))
+                    .suffix_client_action(
+                        ClientAction::copy("Copy slug", Post::slug)
+                            .icon(Icon::Copy)
+                            .icon_button(),
+                    ),
+                TextInput::new(Post::keywords).prefix_action::<SuggestKeywords>(),
+                halogen::form::Actions::new().add::<CheckLinks>(),
+            )),
+            json!({ "title": "Hello, World!" }),
+            vec![
+                label("Title"),
+                role("button", "Shorten"),
+                role("button", "Generate from title"),
+                role("button", "Copy slug"),
+                role("button", "Suggest keywords"),
+                role("button", "Check links"),
+            ],
+        ),
+        json!({ "formActions": { "shorten-title": {}, "suggest-keywords": {}, "check-links": {} } }),
+    )]
+}
+
 fn layouts() -> Vec<Value> {
     vec![
         form(
@@ -1976,6 +2046,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "section-actions",
             "A form Section's footer actions, which its edit page shows.",
             section_actions(),
+        ),
+        (
+            "form-actions",
+            "Actions in a form: a field's hint, prefix and suffix actions and a row of Actions.",
+            form_actions(),
         ),
         ("text-entry", "TextEntry.", text_entry()),
         ("icon-entry", "IconEntry.", icon_entry()),

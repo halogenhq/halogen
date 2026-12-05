@@ -1,5 +1,6 @@
 //! The create and edit form of a resource, built from fields bound to typed model columns.
 
+mod actions;
 mod expr;
 pub(crate) mod field;
 pub(crate) mod fields;
@@ -9,6 +10,7 @@ pub(crate) mod live;
 mod rules;
 pub(crate) mod state;
 
+pub use actions::Actions;
 pub use expr::{Condition, FieldRef, IntoOperand, Ordered, TextCondition, field};
 pub use field::Field;
 pub(crate) use field::{OPERATIONS, derived, field};
@@ -61,6 +63,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, entry_states};
 use crate::schema::{self, Visibility};
 pub use crate::schema::{Breakpoints, ColumnSpan, Derive, MarkdownEditorTool, Operation, RichEditorTool};
@@ -94,6 +97,11 @@ pub trait FormComponent<M>: Send + Sync + 'static {
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         Vec::new()
     }
+
+    /// The form actions the component shows: a field's, a row's of [`Actions`], or a layout's.
+    fn form_actions(&self) -> Vec<&FormActionEntry> {
+        Vec::new()
+    }
 }
 
 impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
@@ -115,6 +123,10 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         (**self).entries()
+    }
+
+    fn form_actions(&self) -> Vec<&FormActionEntry> {
+        (**self).form_actions()
     }
 }
 
@@ -162,6 +174,11 @@ impl<M: 'static> Form<M> {
     /// Every field of the form, in order, including those inside layouts.
     pub fn fields(&self) -> impl Iterator<Item = &Field> {
         self.components.iter().flat_map(|component| component.fields())
+    }
+
+    /// Every form action of the form, in order, on its fields and in its rows of [`Actions`].
+    pub fn actions(&self) -> impl Iterator<Item = &FormActionEntry> {
+        self.components.iter().flat_map(|component| component.form_actions())
     }
 
     /// What the entries shown on `operation`'s page show of `record`: their values, which the page

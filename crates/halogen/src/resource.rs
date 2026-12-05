@@ -93,6 +93,10 @@ pub trait Resource<U>: Send + Sync {
     /// read.
     fn form_fields(&self) -> Vec<&Field>;
 
+    /// The form's actions, on its fields and in its rows of [`Actions`](crate::form::Actions),
+    /// which its pages show and run (see [`FormAction`](crate::action::FormAction)).
+    fn form_actions(&self) -> Vec<&crate::macro_support::FormActionEntry>;
+
     /// The table's record and bulk actions as `user` sees them, which the schema of every page
     /// carries: their modals without the fields that `visible_to` hides from the user, and with
     /// those that `editable_by` keeps them from changing read-only (see

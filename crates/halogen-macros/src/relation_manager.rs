@@ -884,6 +884,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 &form,
                 &::std::format!("{}'s form", ::core::stringify!(#resource)),
             ));
+            problems.extend(::halogen::macro_support::form_actions_problem(
+                &form,
+                &::std::format!("{}'s form", ::core::stringify!(#resource)),
+            ));
         },
         doctor: quote!(::core::option::Option::None),
     })

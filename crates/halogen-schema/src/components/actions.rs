@@ -1,0 +1,63 @@
+use serde::{Deserialize, Serialize};
+
+#[cfg(test)]
+use ts_rs::TS;
+
+use super::{Breakpoints, ColumnSpan, FormAction, Visibility};
+
+/// A row of actions among a form's components, such as a button under the address fields that fills
+/// the venue's place on the map. It writes nothing.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Actions {
+    /// The actions, in order.
+    pub actions: Vec<FormAction>,
+    /// How many of its parent's grid columns the row spans. It defaults to all of them.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_span: Breakpoints<ColumnSpan>,
+    /// The column of its parent's grid that the row starts at.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_start: Breakpoints<u8>,
+    /// When the row is hidden.
+    #[serde(flatten)]
+    pub visibility: Visibility,
+}
+
+builtin!(Actions);
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::tests::round_trip;
+    use crate::{Action, BuiltinComponent, Operation};
+
+    #[test]
+    fn round_trips_with_its_actions() {
+        let row = round_trip(BuiltinComponent::Actions(Actions {
+            actions: vec![FormAction {
+                action: Action {
+                    name: "locate-on-map".into(),
+                    label: "Locate on map".into(),
+                    ..Action::default()
+                },
+                transform: None,
+            }],
+            visibility: Visibility {
+                hidden_on: vec![Operation::View],
+                ..Visibility::default()
+            },
+            ..Actions::default()
+        }));
+        assert_eq!(
+            row,
+            json!({
+                "component": "Actions",
+                "actions": [{ "name": "locate-on-map", "label": "Locate on map", "requiresConfirmation": false }],
+                "hiddenOn": ["view"],
+            })
+        );
+    }
+}
