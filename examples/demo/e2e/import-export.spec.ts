@@ -73,7 +73,7 @@ test("the mailing list's workbook reaches the admin who asked for it", async ({ 
     await expect(page.locator('[data-slot="toast"]').filter({ hasText: 'Export started' })).toBeVisible();
 
     const ready = await notification(page, 'Export ready');
-    const download = ready.getByRole('button', { name: 'Download', exact: true });
+    const download = ready.getByRole('link', { name: 'Download', exact: true });
     await expect(download).toHaveAttribute('target', '_blank');
     const file = await page.request.get((await download.getAttribute('href'))!);
     expect(file.status()).toBe(200);

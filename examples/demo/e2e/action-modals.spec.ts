@@ -14,7 +14,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await page.goto('/admin/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByText('Post created').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
 
     // A draft's row: Publish as a link, and its menu with Change author, then Edit and Delete.
     await page.goto(`/admin/posts?search=${run}`);
@@ -38,7 +38,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     const author = modal.getByRole('combobox', { name: 'New author' });
     await expect(author, 'the modal opens on the current author').toHaveValue('Linh Tran');
     await modal.getByRole('button', { name: 'Change author' }).click();
-    await page.getByText('Linh Tran already writes this post.').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Linh Tran already writes this post.').waitFor();
     await expect(modal, 'the modal stays open when the run halts').toBeVisible();
 
     // A half-filled modal asks before it closes, and keeping on editing keeps the user's choice.
@@ -50,7 +50,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await discard.waitFor({ state: 'detached' });
     await expect(author, 'the modal keeps the choice').toHaveValue('An Pham');
     await modal.getByRole('button', { name: 'Change author' }).click();
-    await page.getByText('Author changed.').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Author changed.').waitFor();
     await expect(modal, 'the run closes the modal and toasts its result').toHaveCount(0);
     await expect(row, 'the row shows the new author').toContainText('An Pham');
     await expect(menu, "the focus returns to the row's menu").toBeFocused();
@@ -93,6 +93,6 @@ test("a draft's actions and their modals", async ({ page, run }) => {
         .getByRole('dialog', { name: `Publish “${title}”` })
         .getByRole('button', { name: 'Publish', exact: true })
         .click();
-    await page.getByText('Published.').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Published.').waitFor();
     await expect(publish, 'Publish runs once confirmed, and a published post no longer offers it').toHaveCount(0);
 });

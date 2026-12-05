@@ -202,7 +202,12 @@ function smallTargets(page: Page, min: number) {
             await Promise.all(
                 document
                     .getAnimations()
-                    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                    .filter(
+                        (animation) =>
+                            animation.timeline === document.timeline &&
+                            animation.effect?.getComputedTiming().endTime !== Infinity,
+                    )
                     .map((animation) => animation.finished.catch(() => {})),
             );
             return [...document.querySelectorAll<HTMLElement>(selector)]
@@ -259,7 +264,12 @@ function faintIndicators(page: Page, focus = false) {
             await Promise.all(
                 document
                     .getAnimations()
-                    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                    .filter(
+                        (animation) =>
+                            animation.timeline === document.timeline &&
+                            animation.effect?.getComputedTiming().endTime !== Infinity,
+                    )
                     .map((animation) => animation.finished.catch(() => {})),
             );
             const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -438,7 +448,7 @@ test.describe('on a phone', () => {
             expect.soft(await smallTargets(page, 44), `every control on ${view} is 44 px`).toEqual([]),
         );
         await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
-        await page.locator('[data-slot="sidebar"][data-mobile="true"]').waitFor();
+        await page.locator('[data-sidebar="sidebar"][data-mobile="true"]').waitFor();
         expect.soft(await smallTargets(page, 44), 'every control in the sidebar is 44 px').toEqual([]);
     });
 });

@@ -60,7 +60,7 @@ async function createDraft(page: Page, title: string) {
     await page.goto('/admin/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByText('Post created').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
 }
 
 test('the posts table', async ({ page, browser, run }) => {
@@ -212,7 +212,7 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.getByText('2 selected').waitFor();
     await page.getByRole('button', { name: 'Delete selected' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await page.getByText('Deleted 2.').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Deleted 2.').waitFor();
     await expect(page.getByText('No posts match'), 'bulk delete removes the selected drafts').toBeVisible();
 });
 
