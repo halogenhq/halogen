@@ -1,9 +1,11 @@
-// The host registry: the demo's asset module registers a page, a field, a column and an entry with the panel's own
-// React. The Calendar page renders inside the persistent layout, with no document swap and the sidebar left mounted;
-// the venue form's map picker gets its typed props and round-trips its value through a save, which the venues table's
-// location column and the View page's location entry then show. The seed's meetups fall in every month. The Redirects
-// plugin's render hook ends the sidebar's navigation with its own module's notice. It creates a venue named for the
-// run.
+// The host registry: the demo's asset module registers a page, a field, a column, an entry and an icon with the
+// panel's own React. The Calendar page renders inside the persistent layout, with no document swap and the sidebar
+// left mounted, drawn by the panel's exported card and badge and styled by utilities that only the demo's theme
+// compiles; the venue form's map picker gets its typed props and round-trips its value through a save, which the
+// venues table's location column and the View page's location entry then show. The dashboard's navigation item shows
+// the Forge's anvil, and the layout, page header, navigation, table and form carry their `data-halogen-*` hooks. The
+// seed's meetups fall in every month. The Redirects plugin's render hook ends the sidebar's navigation with its own
+// module's notice. It creates a venue named for the run.
 import { expect, logIn, test } from './support';
 
 declare global {
@@ -12,12 +14,20 @@ declare global {
     }
 }
 
-test("the host's page, field, column and entry", async ({ page, run }) => {
+test("the host's page, field, column, entry, icon and theme", async ({ page, run }) => {
     const venue = `The Anvil Room ${run}`;
     await logIn(page);
 
     // The host page arrives by an Inertia visit: the document, its sidebar and React's tree stay.
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+    await expect(
+        sidebar.getByRole('link', { name: 'Dashboard' }).locator('svg[viewBox="0 0 28 32"]'),
+        "the dashboard's item shows the icon that `Panel::icons` gives it, which the asset module draws",
+    ).toHaveCount(1);
+    await expect(
+        page.locator('[data-halogen-layout] [data-halogen-navigation]'),
+        'the layout and its navigation',
+    ).toHaveCount(1);
     await expect(
         sidebar.locator('[data-redirects-notice]'),
         "the plugin's render hook renders its asset module's component with its props",
@@ -44,7 +54,24 @@ test("the host's page, field, column and entry", async ({ page, run }) => {
         'data-calendar',
         month,
     );
-    await expect(calendar.getByText(/^Meetup: /).first(), `and the meetups of ${month}`).toBeVisible();
+    await expect(calendar.getByText('Meetup', { exact: true }).first(), `and the meetups of ${month}`).toBeVisible();
+    await expect(page.locator('[data-halogen-page-header]'), 'the page header').toContainText('Calendar');
+
+    // The demo's theme compiles the utilities of its components, which Halogen's stylesheet doesn't have.
+    await expect(calendar, "the theme's utility lays the grid out").toHaveCSS('table-layout', 'fixed');
+    await expect(calendar.locator('td').first(), "and its days' cells").toHaveCSS('vertical-align', 'top');
+    const sheets = await page.evaluate(() => {
+        const has = (rules: CSSRuleList): boolean =>
+            [...rules].some((rule) =>
+                rule instanceof CSSStyleRule
+                    ? rule.selectorText === '.table-fixed'
+                    : rule instanceof CSSGroupingRule && has(rule.cssRules),
+            );
+        return [...document.styleSheets]
+            .filter((sheet) => sheet.href && has(sheet.cssRules))
+            .map((sheet) => new URL(sheet.href!).pathname);
+    });
+    expect(sheets, 'only the theme has the utility').toEqual(['/build/halogen/theme.css']);
 
     // The host field gets its props from the server, and its value round-trips through a save.
     await page.goto('/admin/venues/create');
@@ -53,6 +80,7 @@ test("the host's page, field, column and entry", async ({ page, run }) => {
     await page.getByLabel('Address', { exact: true }).fill('12 Hang Bac');
     await page.getByLabel('City', { exact: true }).fill('Hanoi');
     await page.getByLabel('Country', { exact: true }).fill('VN');
+    await expect(page.locator('[data-halogen-form]'), 'the form').toHaveCount(1);
     const picker = page.locator('[data-map-picker]');
     await expect(picker.getByText('Zoom 12'), 'the map picker shows the zoom of its props').toHaveCount(1);
     await picker.getByRole('button', { name: 'Use the center' }).click();
@@ -67,6 +95,7 @@ test("the host's page, field, column and entry", async ({ page, run }) => {
 
     // The host column shows the location as a link to the map, at the zoom of its own props.
     await page.goto(`/admin/venues?search=${run}`);
+    await expect(page.locator('[data-halogen-table]'), 'the table').toHaveCount(1);
     const link = page
         .locator('tbody tr')
         .filter({ hasText: venue })

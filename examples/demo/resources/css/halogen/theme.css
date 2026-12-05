@@ -1,0 +1,16 @@
+/*
+ * The panel's theme, which `Panel::theme` loads after Halogen's own stylesheet. Tailwind compiles the utilities that your
+ * components use against Halogen's tokens, so `bg-primary` or `text-muted-foreground` follow the panel's colors, fonts
+ * and light and dark modes. Halogen's stylesheet has Tailwind's base styles and the tokens' values, so this file adds
+ * Tailwind's theme and your utilities only.
+ *
+ * Build it with `npm run build:theme`.
+ */
+
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import '@halogenhq/react/tailwind-preset.css';
+
+/* The files whose classes the theme compiles. */
+@source '../../../public/build/halogen/*.js';
