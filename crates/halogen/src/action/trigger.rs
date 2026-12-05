@@ -67,9 +67,9 @@ macro_rules! trigger_methods {
             self
         }
 
-        /// The trigger's color, through the panel's tokens: a button is filled with it, unless
-        /// [`outlined`](Self::outlined), a link and an icon take it as their text's, and a badge as
-        /// its tint.
+        /// The trigger's color, through the panel's tokens: a button is filled with it, or outlined
+        /// in it when the trigger is `outlined`, a link and an icon take it as their text's, and a
+        /// badge as its tint.
         pub fn color(mut self, color: $crate::Color) -> Self {
             self.trigger.color = Some(color);
             self
