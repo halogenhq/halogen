@@ -932,6 +932,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 })
             }
 
+            fn page_headers(&self) -> ::halogen::macro_support::PageHeaders {
+                ::halogen::macro_support::PageHeaders {
+                    index: self.index_actions.to_schema(),
+                    create: self.create_actions.to_schema(),
+                    edit: self.edit_actions.to_schema(),
+                    view: self.view_actions.to_schema(),
+                }
+            }
+
             fn run_record_less_action<'a>(
                 &'a self,
                 user: &'a #user,

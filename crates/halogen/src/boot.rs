@@ -79,8 +79,11 @@ impl BootChecks {
         self.custom_widgets(name, resource.header_widgets());
         self.custom_widgets(name, resource.footer_widgets());
         self.unlabeled(name, &unlabeled(&schema), "Title");
-        self.problems
-            .extend(crate::action::key_binding::resource_problems(name, &schema.table));
+        self.problems.extend(crate::action::key_binding::resource_problems(
+            name,
+            &schema.table,
+            &resource.page_headers(),
+        ));
         self.problems.extend(crate::action::form_action::problems::<U>(
             &format!("{name}'s form"),
             &resource.form_actions(),

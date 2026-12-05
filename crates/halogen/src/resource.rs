@@ -111,6 +111,12 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Ok(PageHeader::default()) })
     }
 
+    /// The actions in the header of each of the resource's pages as declared, the same for every
+    /// user, whose key bindings the boot checks. None by default, as a relation manager has none.
+    fn page_headers(&self) -> PageHeaders {
+        PageHeaders::default()
+    }
+
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
 
@@ -613,6 +619,20 @@ pub struct PageHeader {
     /// What each action that the page shows is for the user, by name. The page doesn't show one
     /// without a state.
     pub states: BTreeMap<String, schema::RecordActionState>,
+}
+
+/// The actions in the header of each page of a resource as declared, which
+/// [`Resource::page_headers`] returns.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PageHeaders {
+    /// The list's, `index_header_actions`.
+    pub index: Vec<schema::ActionItem>,
+    /// The create page's, `create_header_actions`.
+    pub create: Vec<schema::ActionItem>,
+    /// The edit page's, `edit_header_actions`.
+    pub edit: Vec<schema::ActionItem>,
+    /// The View page's, `view_header_actions`.
+    pub view: Vec<schema::ActionItem>,
 }
 
 /// The model and the user of a resource, which its actions are typed by.
