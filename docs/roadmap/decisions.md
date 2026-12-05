@@ -319,6 +319,11 @@ Coding agents get Halogen's context through MCP while a developer builds a panel
 
 The maintainer decided on 2026-12-05 that dev-time MCP is in v1, and the same day that it runs early, in wave I after P41's doctor: it needs nothing else that isn't done, and only its move onto the framework's MCP and Boost (P57 T57.5) waits for upstream.
 
+
+### D53: AI comes after v1
+
+On 2026-12-05, after recording D46–D52, the maintainer decided to leave AI out of v1 and build it after the launch: "bo qua AI di, se lam sau v1" (skip AI, do it after v1). P54–P57 move out of the must-v1 set (D16) and out of the v1 waves, and dev-time MCP (P57) no longer runs early in wave I. D46–D52 stand as the design for that work: AI stays in core and free (D34), on the same access, safety and generative-UI rules, and their upstream asks (U33–U41) stay tracked without gating v1. Halogen's v1 competes on being type-safe, complete and fast (D46); the AI-forward part follows it.
+
 ## Release
 
 ### D8: Release gate
@@ -339,7 +344,7 @@ MariaDB joined the production targets later on 2026-12-04 (the v1 audit's open d
 
 The maintainer also accepted the scope as the gate the same day: about 380 lane-days by the v1 audit's estimate (section 8, decision 16), with the answers to its open decisions.
 
-On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48).
+On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48). The same day the maintainer moved them after v1 (D53), so the set is the 2026-12-04 scope again.
 
 ### D34: Open-core boundary
 

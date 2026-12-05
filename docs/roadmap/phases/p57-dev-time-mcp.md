@@ -1,13 +1,13 @@
 # P57: Dev-time MCP
 
 - **Status:** todo
-- **Effort:** about 7 d (estimate): about 5.5 d for T57.1–T57.4 in wave I, and 1.5 d for T57.5 once its asks land
+- **Effort:** about 7 d (estimate): about 5.5 d for T57.1–T57.4, and 1.5 d for T57.5 once its asks land
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (section 8); D46, D52
 
-- **Milestone:** M6
+- **Milestone:** after v1 (D53)
 - **Depends on:** P41 (T41.1's `halogen:doctor` report and T41.4's schema snapshots, done in wave H), P19 (T19.2's bundled docs and agent skill, done), P18 (T18.1's plugin registry, which the inventory reads, done). It runs in wave I, the first after wave H. P55 T55.2–T55.3 later add each resource's AI access and the JSON Schemas of its inputs to the tools (wave T).
 - **Upstream:** U33 (MCP servers: #321 or #595), U39 (Laravel Boost: #571), U40 (package resources for Boost). All three were open on 2026-12-05, and none gates the phase (D38's first case):
-  - **Run in wave I on public APIs:** T57.1 serves the tools on rmcp's stdio transport through Halogen's own `halogen:mcp` command; T57.2's tools, T57.3's skill through `halogen:install --agents`, and T57.4's tests and docs need nothing upstream.
+  - **Run on public APIs:** T57.1 serves the tools on rmcp's stdio transport through Halogen's own `halogen:mcp` command; T57.2's tools, T57.3's skill through `halogen:install --agents`, and T57.4's tests and docs need nothing upstream.
   - **Wait for upstream:** T57.5 alone, which moves the server onto the framework's MCP once U33 lands and the skill and guideline into Boost once U39 and U40 land. It runs in the first wave after each lands and doesn't hold the gate.
 - **Priority:** must-v1 (the maintainer's decision of 2026-12-05, D52)
 - **Goal:** a coding agent that builds or changes a Halogen panel reads Halogen's docs for the installed version, each resource's declaration, the schema a page emits and the doctor's findings, instead of guessing, through MCP and Laravel Boost. Filament's AI support is a Boost skill and Boost's docs search ([Filament 5.x AI](https://filamentphp.com/docs/5.x/introduction/ai.md)); Halogen adds tools that read the running application's panels.
@@ -37,5 +37,5 @@
 **Design notes**
 - **Why separate from the runtime server (D52):** a coding agent needs code, schema and configuration, never records or a user's credentials; keeping it local, read-only and closed outside development keeps the two threat models apart.
 - **Why through Boost:** the framework's Boost is where a laravel-rust developer's agent already looks, and PHP Boost already takes guidelines and skills from packages ([Boost](https://laravel.com/docs/13.x/boost), "Third-Party Package Skills"); U40 asks the Rust port for the same.
-- **Why early (D52):** the dev server reads what the panel declares, so it helps every phase from wave I on, and the coding agents that build Halogen's later phases use it on the demo. What it needs is done by wave H, and what P55 adds to its tools lands with P55.
-- **Shared wiring.** `console/mod.rs` also takes P44 T44.5's `make:halogen-theme`, and the demo's `README.md` every phase's row, in wave I; the README's scheduling notes give each to one lane.
+- **Why early (D52):** the dev server reads what the panel declares, so it helps every phase that follows it, and the coding agents that build Halogen's later phases use it on the demo. What it needs is done by wave H, and what P55 adds to its tools lands with P55.
+- **Shared wiring.** `console/mod.rs` also takes P44 T44.5's `make:halogen-theme`, and the demo's `README.md` every phase's row; the README's scheduling notes give each to one lane.

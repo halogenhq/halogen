@@ -4,7 +4,7 @@
 - **Effort:** about 18 d (estimate)
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 3 and 5); D46, D47, D49
 
-- **Milestone:** M6
+- **Milestone:** after v1 (D53)
 - **Depends on:** P54 (credentials, scopes and the access check), P8 (typed actions, T8.7's resource actions, T8.11's deep links), P22 (transactions, write events, stale-write protection), P27 (field authorization), P33 (the View page's projection), P12 (global search), P39 (queued actions), P53 (the activity log), P46 (throttles and security events), P41 (T41.2's spans)
 - **Upstream:** U33 (MCP servers), U34 (a route served by a Tower service), U38 (input requests and tasks in the framework's MCP). None gates the phase: T55.1 builds on the framework's MCP if it has landed, and otherwise on rmcp with the public API (D38's first case), recording which in U33's row.
 - **Priority:** must-v1 (the maintainer's decision of 2026-12-05, D46, D47)
