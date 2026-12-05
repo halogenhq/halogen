@@ -47,7 +47,7 @@ Test authorization end to end, with a user of each role, through the panel's rou
 
 A resource's [`query`](resources.md#scoping-the-records) scopes every read: the list, its exports, bulk actions, the View and edit pages, the actions and the writes. A record outside the scope is a `404`, and so is a key that doesn't parse as the model's route key type.
 
-The scope also bounds the relationships whose related model has a resource. A relationship select offers only the records in the related resource's scope for the user, and a create or update that writes any other key is a field error, whether or not the user may list the related records. A relation manager's records keep to the related resource's scope and policy, and so do an import's updates.
+The scope also bounds the relationships whose related model has a resource. A relationship select offers only the records in the related resource's scope for the user, and a create or update that writes any other key is a field error, whether or not the user may list the related records. A relationship entry of the View page shows only the related records in that scope, and none to a user whom the related resource's policy doesn't allow to `view_any`. A relation manager's records keep to the related resource's scope and policy, and so do an import's updates.
 
 The columns that a list may be sorted, searched and filtered by are the ones its table declares so; the query string never names a column directly.
 
@@ -73,6 +73,7 @@ The Markdown editor stores Markdown as written, which may hold raw HTML, as Fila
 - **Password reset.** [`Panel::password_reset`](panel.md#authentication-pages) gives every request the same answer, so it doesn't reveal who has an account either. A link works once, for 60 minutes, and a reset logs the user out of their other sessions.
 - **Email verification.** `Panel::email_verification` holds a user whose email address isn't verified on the prompt, and a request that expects JSON gets a `403`.
 - **Search engines.** Every page of the panel carries `noindex, nofollow`.
+- **Error details.** A write that fails with a server error shows a toast. Only while `APP_DEBUG` is on does the toast tell the error's message and the place in the code it came from, so keep `APP_DEBUG` off in production (see [Deployment](deployment.md#the-environment)).
 
 The session and its guard are your application's, so logging in to the panel logs the user in to your application too.
 
@@ -98,7 +99,7 @@ Every write of the panel passes Laravel for Rust's `PreventRequestForgery`, whic
 |---|---|
 | Login | 5 failed attempts a minute for one login and IP address, and 5 a minute for one IP address, `Panel::login_rate_limit` |
 | Password reset | 2 requests and 2 resets a minute |
-| Email verification | 2 new links a minute |
+| Email verification | 2 links sent a minute |
 | The current password, when the profile asks for it | 5 attempts a minute |
 | Live validation (Precognition) | 60 requests a minute |
 | An action with `rate_limit(n)` | `n` runs a minute for each user, and on each record for a record action. Above it the action doesn't run, and the answer is a `429` with a toast |
@@ -117,7 +118,7 @@ The panel caps what one request may ask it to process, so a crafted query string
 | A search | 1,000 characters, split into at most 50 words |
 | Values of one filter | 1,000 |
 | Items a repeater or builder processes, `max_items_for_processing` | 500 |
-| Values of a multiple select, a `belongs_to_many` select, a checkbox list or a tags input, `max_items_for_processing` | 500; more is a `422` on the field before any value is read. A `belongs_to_many` field's keys are de-duplicated, and the new ones are checked with one `in (..)` query |
+| Values of a multiple select, a `belongs_to_many` select, a checkbox list or a tags input, `max_items_for_processing` | 500; more is a `422` on the field before any value is read. A `belongs_to_many` field's keys are de-duplicated, and those the record doesn't link already are checked with one `in (..)` query |
 | Items a repeatable entry processes | 1,000 |
 | Rows a streamed export writes, `ExportAction::max_rows` | 50,000, within the 5 minutes of `timeout`; a larger list is queued, or refused without database notifications |
 | Rows an import file holds, `ImportAction::max_rows` | 10,000; a larger file is refused before any row is written |
@@ -225,7 +226,9 @@ pub fn panel() -> Panel<User> {
 
 ## The boot check
 
-The panel checks its resources, pages and plugins when the application boots, and fails the boot with a list of every problem rather than serving a panel that would misbehave: two resources or pages with one slug, a slug that one of the panel's own routes takes, an empty label, a relationship whose related model has no resource to scope and authorize its records, a form field that a resource can't save, a create that could leave a required column out, or an invalid `regex`. The `panel_boots` test that `halogen:install` writes runs the same checks in `cargo test` (see [Testing](testing.md#the-boot-check)).
+The panel checks its resources, pages and plugins when the application boots, and fails the boot with a list of every problem rather than serving a panel that would misbehave: two resources or pages with one slug, a slug that one of the panel's own routes takes, an empty label, a relationship whose related model has no resource to scope and authorize its records, a relationship select of a column that no relation of the model holds, a form field that a resource can't save, a create that could leave a required column out, or an invalid `regex`. The `panel_boots` test that `halogen:install` writes runs the same checks in `cargo test` (see [Testing](testing.md#the-boot-check)).
+
+The boot check reads the code. [`halogen:doctor`](deployment.md#checking-a-release) reads the database and the configuration: among its findings are a `.unique()` field whose column has no unique index of its own, which two saves at once could both pass, `any_user` outside `local` and `testing`, `without_history_encryption` and `allow_public_files_disk`.
 
 ## Reporting a vulnerability
 
