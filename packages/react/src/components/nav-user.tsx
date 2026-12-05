@@ -20,6 +20,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useInitials } from '@/hooks/use-initials';
+import { clearRecentRecords } from '@/hooks/use-recent-records';
 import { useTranslator } from '@/lib/i18n';
 import type { MenuItem, PanelUser } from '@/types';
 
@@ -151,7 +152,16 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                     <DropdownMenuItem
                         onClick={() =>
                             // The prefetch cache holds the previous user's pages, which the next user must not see.
-                            router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })
+                            router.post(
+                                `${panel.path}/logout`,
+                                {},
+                                {
+                                    onSuccess: () => {
+                                        router.flushAll();
+                                        clearRecentRecords();
+                                    },
+                                },
+                            )
                         }
                     >
                         <AliasedIcon alias="userMenuLogoutButton" fallback={LogOutIcon} />
