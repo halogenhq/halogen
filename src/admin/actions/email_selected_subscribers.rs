@@ -1,0 +1,59 @@
+use halogen::form::{TextInput, Textarea};
+use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Icon, Input};
+use laravel::auth::Access;
+use laravel::mail::{self, Message};
+use serde::{Deserialize, Serialize};
+
+use crate::admin::resources::SubscriberResource;
+use crate::models::{Subscriber, SubscriberPolicy, User};
+
+/// Writes to the selected readers in one email, such as those a support thread is about: the editor
+/// receives it, and the readers are blind copies, so that no reader sees another's address. The
+/// email waits in the queue.
+#[derive(Action)]
+pub struct EmailSelectedSubscribers;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct EmailSubscribersInput {
+    pub subject: String,
+    pub message: String,
+}
+
+impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
+    type Input = EmailSubscribersInput;
+
+    fn definition(
+        definition: ActionDefinition<Subscriber, EmailSubscribersInput>,
+    ) -> ActionDefinition<Subscriber, EmailSubscribersInput> {
+        definition
+            .label("Email the selected subscribers")
+            .icon(Icon::Mail)
+            .schema((
+                TextInput::new(EmailSubscribersInput::subject)
+                    .required()
+                    .max_length(150),
+                Textarea::new(EmailSubscribersInput::message).required().rows(6),
+            ))
+            .modal_submit_action_label("Send")
+    }
+
+    async fn authorize(user: &User, subscriber: &Subscriber) -> laravel::Result<Access> {
+        Ok(SubscriberPolicy::update(user, subscriber))
+    }
+
+    async fn handle(
+        subscribers: &mut [Subscriber],
+        user: &User,
+        input: &EmailSubscribersInput,
+    ) -> laravel::Result<ActionResult> {
+        let readers: Vec<&str> = subscribers.iter().map(|subscriber| subscriber.email.as_str()).collect();
+        let message = Message::new()
+            .subject(input.subject.clone())
+            .text(input.message.clone());
+        mail::to(user).bcc(readers).queue(message).await?;
+        Ok(ActionResult::success(match subscribers.len() {
+            1 => "Emailed 1 reader.".to_owned(),
+            count => format!("Emailed {count} readers."),
+        }))
+    }
+}

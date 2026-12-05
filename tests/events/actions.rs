@@ -1,16 +1,20 @@
-//! `AddSpeakers` and `AddSpeakersToSelected`: a repeater in an action's slide-over, whose items are
-//! validated with the item form's rules and keep only the values of its fields, whatever a direct
-//! request sends.
+//! The meetups' actions. `AddSpeakers` and `AddSpeakersToSelected`: a repeater in an action's
+//! slide-over, whose items are validated with the item form's rules and keep only the values of its
+//! fields, whatever a direct request sends, and a tour that goes on every selected meetup or on none.
+//! "Duplicate as next month's meetup", which copies a meetup through its form.
 
 use app::admin::actions::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role, Speaker};
-use halogen::Status;
+use halogen::action::ReplicateAction;
+use halogen::events::RecordCreated;
 use halogen::testing::prelude::*;
+use halogen::{Notification, Status};
 use laravel::db::Json;
+use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::time::{Dates, ToSpan};
+use laravel::time::{Dates, Timestamp, ToSpan};
 use serde_json::json;
 
 use crate::support::staff;
@@ -207,7 +211,92 @@ async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Res
         .with_cookies_from(&skipped)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Add speakers: done for 0, skipped 1.");
+        .assert_notified(Status::Danger, "Not every meetup got the speakers");
     assert!(Meetup::find_or_fail(saved.id).await?.speakers.0.is_empty());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let hanoi = meetup("Rust Hanoi").await?;
+    let lineup: Vec<Speaker> = (1..=8).map(|n| speaker(&format!("Speaker {n}"), 20, None)).collect();
+    let full = create!(Meetup::factory() { title: "Rust Saigon", speakers: Json(lineup.clone()) }).await?;
+    let index = app.halogen().index_url::<MeetupResource>();
+
+    // Saigon's lineup is full, so Hanoi, which ran first, rolls back too.
+    let refused = app
+        .halogen()
+        .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, full.id], with_extra_fields())
+        .acting_as(&moderator)
+        .from(&index)
+        .await;
+    refused.assert_redirect_to(&index);
+    app.halogen()
+        .index::<MeetupResource>()
+        .acting_as(&moderator)
+        .with_cookies_from(&refused)
+        .await
+        .assert_halogen()
+        .assert_notification(
+            Notification::new("Not every meetup got the speakers")
+                .body("2 failed: Rust Saigon's lineup is full.")
+                .status(Status::Danger),
+        );
+    assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
+    assert_eq!(Meetup::find_or_fail(full.id).await?.speakers.0, lineup);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let starts_at: Timestamp = "2027-03-04T11:00:00Z".parse()?;
+    let march = create!(Meetup::factory() {
+        title: "Rust Hanoi monthly",
+        starts_at: starts_at,
+        ends_at: Some(starts_at.plus(2.hours())),
+        slides: Json(vec!["slides/march.pdf".to_owned()]),
+    })
+    .await?;
+    app.halogen()
+        .index::<MeetupResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_record_action_visible::<ReplicateAction>(march.id)
+        .assert_action_has_label::<ReplicateAction>("Duplicate as next month's meetup");
+    let events = event::fake();
+
+    let copied = app
+        .halogen()
+        .call_action::<MeetupResource, ReplicateAction>(march.id, ())
+        .acting_as(&moderator)
+        .await;
+    let april = Meetup::first_where(Meetup::id.ne(march.id)).await?.expect("the copy");
+    copied.assert_redirect_to(app.halogen().edit_url::<MeetupResource>(april.id));
+    assert_eq!(april.title, "Rust Hanoi monthly");
+    assert_eq!(april.starts_at, "2027-04-04T11:00:00Z".parse::<Timestamp>()?);
+    assert_eq!(april.ends_at, Some("2027-04-04T13:00:00Z".parse()?));
+    assert!(april.slides.0.is_empty(), "this month's slides stay this month's");
+    assert_eq!(Meetup::find_or_fail(march.id).await?.slides.0, ["slides/march.pdf"]);
+    assert_write_event::<RecordCreated>(&events, |event| {
+        event.resource == "meetups" && event.key == json!(april.id) && event.actor == json!(moderator.id)
+    });
+
+    // The policy's `create` decides: a viewer, who creates no meetup, isn't offered a copy.
+    let viewer = staff(Role::Viewer).await?;
+    app.halogen()
+        .index::<MeetupResource>()
+        .acting_as(&viewer)
+        .await
+        .assert_halogen()
+        .assert_record_action_hidden::<ReplicateAction>(march.id);
+    app.halogen()
+        .call_action::<MeetupResource, ReplicateAction>(march.id, ())
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    assert_eq!(Meetup::query().count().await?, 2);
     Ok(())
 }

@@ -1,4 +1,4 @@
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction};
 use halogen::form::{
     Callout, CheckboxList, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form, FormState, Group, Repeater,
     RichEditor, RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
@@ -6,7 +6,7 @@ use halogen::form::{
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
-use laravel::time::Timestamp;
+use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
@@ -248,10 +248,29 @@ impl MeetupResource {
         query.filter(Meetup::starts_at.ge(Timestamp::now()))
     }
 
+    /// Most meetups come back monthly, so an organiser plans the next one from this one: the same
+    /// meetup a month later, without this month's slides.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .add::<AddSpeakers>()
-            .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+        actions.add::<AddSpeakers>().group(
+            ActionGroup::new()
+                .add::<EditAction>()
+                .add_with::<ReplicateAction>(|definition| {
+                    definition
+                        .label("Duplicate as next month's meetup")
+                        .modal_description("The copy starts a month later, without this meetup's slides and agenda.")
+                        .excluded_attributes((Meetup::slides,))
+                        .mutate_record_data_using(|data, meetup: &Meetup| {
+                            let next_month = |at: Timestamp| at.plus(1.month());
+                            data.set(Meetup::starts_at, next_month(meetup.starts_at));
+                            data.set(Meetup::ends_at, meetup.ends_at.map(next_month));
+                            data.set(
+                                Meetup::registration_closes_at,
+                                meetup.registration_closes_at.map(next_month),
+                            );
+                        })
+                })
+                .add::<DeleteAction>(),
+        )
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {

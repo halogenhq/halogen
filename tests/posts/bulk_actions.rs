@@ -7,7 +7,7 @@ use app::models::{Post, Stage, User};
 use halogen::action::{DeleteAction, DeleteBulkAction, EditAction};
 use halogen::events::{ActionRan, BulkActionRan, FieldChange, RecordDeleted};
 use halogen::testing::prelude::*;
-use halogen::{Color, Status};
+use halogen::{Color, Notification, Status};
 use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -51,29 +51,36 @@ async fn publish_selected_skips_the_posts_it_does_not_allow(app: Application) ->
     let author = User::factory().author().create().await?;
     let editor = User::factory().create().await?;
     let contributor = User::factory().contributor().create().await?;
+    let ready = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Ready" }).await?;
     let draft = create!(Post::factory() { user: &author, title: "Draft" }).await?;
     let published = create!(Post::factory().published() { user: &author }).await?;
-    let theirs = create!(Post::factory() { user: &editor, title: "The editor's draft" }).await?;
+    let theirs = create!(Post::factory().stage(Stage::Ready) { user: &editor, title: "The editor's" }).await?;
     let events = event::fake();
 
-    // The author's published post is hidden from the action, and the editor's out of their reach.
+    // The author's published post is hidden from the action, the editor's out of their reach, and
+    // the draft, which its review hasn't made ready, skipped for that reason.
     app.halogen()
-        .call_bulk_action::<PostResource, PublishSelected>([draft.id, published.id, theirs.id], ())
+        .call_bulk_action::<PostResource, PublishSelected>([ready.id, draft.id, published.id, theirs.id], ())
         .acting_as(&author)
         .from("/admin/posts")
         .follow_redirects()
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .assert_notified(Status::Warning, "Publish selected: done for 1, skipped 2.");
-    let draft = Post::find_or_fail(draft.id).await?;
-    assert!(draft.published && draft.stage == Stage::Ready);
+        .assert_notification(
+            Notification::new("Publish selected: done for 1, skipped 3.")
+                .body("1 skipped: not ready.")
+                .status(Status::Warning),
+        );
+    let ready = Post::find_or_fail(ready.id).await?;
+    assert!(ready.published && ready.stage == Stage::Ready);
+    assert!(!Post::find_or_fail(draft.id).await?.published);
     assert!(!Post::find_or_fail(theirs.id).await?.published);
 
     assert_write_event::<BulkActionRan>(&events, |event| {
         event.panel == "/admin"
             && event.resource == "posts"
-            && event.key == json!(draft.id)
+            && event.key == json!(ready.id)
             && event.actor == json!(author.id)
             && event.action == "publish-selected"
             && event.change("published")
@@ -90,7 +97,7 @@ async fn publish_selected_skips_the_posts_it_does_not_allow(app: Application) ->
     );
     assert!(events.dispatched::<ActionRan>().is_empty());
 
-    let pitched = create!(Post::factory() { user: &contributor }).await?;
+    let pitched = create!(Post::factory().stage(Stage::Ready) { user: &contributor }).await?;
     app.halogen()
         .call_bulk_action::<PostResource, PublishSelected>([pitched.id], ())
         .acting_as(&contributor)
@@ -106,8 +113,8 @@ async fn publish_selected_skips_the_posts_it_does_not_allow(app: Application) ->
 #[laravel::test]
 async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
-    let rust = create!(Post::factory() { user: &editor, title: "Rust tips" }).await?;
-    let laravel = create!(Post::factory() { user: &editor, title: "Laravel tips" }).await?;
+    let rust = create!(Post::factory().stage(Stage::Ready) { user: &editor, title: "Rust tips" }).await?;
+    let laravel = create!(Post::factory().stage(Stage::Ready) { user: &editor, title: "Laravel tips" }).await?;
 
     app.halogen()
         .search("rust")

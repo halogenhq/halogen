@@ -1,9 +1,10 @@
 //! The API token on the Security tab, which an admin regenerates beside its field before a departing
-//! writer's token stops working, and copies for a new colleague.
+//! writer's token stops working, and copies for a new colleague. The fee statement that an admin
+//! downloads for a freelance writer.
 
-use app::admin::actions::RegenerateApiToken;
+use app::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
 use app::admin::resources::StaffResource;
-use app::models::{Role, User};
+use app::models::{Post, Role, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -135,5 +136,59 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
         User::find_or_fail(writer.id).await?.api_token.as_deref(),
         Some("tok_kept")
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = create!(User::factory().contributor() { name: "Freelancer" }).await?;
+    create!(Post::factory() { user: &writer, title: "Ownership, explained", fee: 1_500_000 }).await?;
+    create!(Post::factory() { user: &writer, title: "Lifetimes, \"simply\"", fee: 500_000 }).await?;
+    create!(Post::factory() { user: &writer, title: "Unpaid" }).await?;
+
+    // The run checks the action, then sends the browser to the link, which the page stays under.
+    let started = app
+        .halogen()
+        .call_action::<StaffResource, DownloadFeeStatement>(writer.id, ())
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .await;
+    started.assert_status(409);
+    let link = started.header("x-inertia-location").expect("the link").to_owned();
+    assert!(
+        link.contains("/admin/staff/action-downloads/") && link.contains("signature="),
+        "{link}"
+    );
+
+    app.get(link.as_str()).acting_as(&editor).await.assert_not_found();
+    let file = app.get(link.as_str()).acting_as(&admin).await;
+    file.assert_ok().assert_download("Freelancer fee statement.csv");
+    let lines: Vec<String> = file.text().lines().map(str::to_owned).collect();
+    assert_eq!(lines[0], "Title,Published at,Fee (VND)");
+    let mut rows = lines[1..].to_vec();
+    rows.sort();
+    assert_eq!(
+        rows,
+        [
+            "\"Lifetimes, \"\"simply\"\"\",,500000",
+            "\"Ownership, explained\",,1500000",
+        ]
+    );
+    app.get(link.as_str()).acting_as(&admin).await.assert_not_found();
+
+    // Only admins see the fees, so the row offers the statement to no one else.
+    app.halogen()
+        .index::<StaffResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_record_action_hidden::<DownloadFeeStatement>(writer.id);
+    app.halogen()
+        .call_action::<StaffResource, DownloadFeeStatement>(writer.id, ())
+        .acting_as(&editor)
+        .await
+        .assert_forbidden();
     Ok(())
 }
