@@ -476,6 +476,8 @@ async fn an_upload_needs_a_create_or_an_update_of_the_record_it_names(app: Appli
 #[laravel::test]
 async fn a_writer_uploads_at_most_sixty_files_a_minute(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
+    // The 61 uploads fall in one minute however long a busy run takes to send them.
+    app.freeze_time();
     let author = staff(Role::Author).await?;
     for _ in 0..60 {
         upload(&app, &author, "cover", Attachment::fake_image("cover.png", 8, 8))
