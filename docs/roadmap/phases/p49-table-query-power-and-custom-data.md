@@ -51,3 +51,12 @@
 - An editor's shared "This week's tutorials" applies for another editor, who can copy it but not rename or delete it; another user's private view is a `404` (feature test).
 - A view saved with a filter that the table later drops applies without it (feature test).
 - A moderator's default view applies when they open Comments with no query, and the URL shows its query (E2E).
+
+**D55 notes (Filament's specification, `docs/research/filament-spec-2026-12-05.md`)**
+- **Groups are a read (S-RD-14).** T49.1's group key, labels and order belong to the table's read, not to the renderer: P55 T55.8 and P59 T59.3 take `group` from the same whitelist and return each page's group boundaries and, with P26 T26.3, each group's summaries.
+- **One selection (S-AC-18).** T49.4's `{ all, except }` with the list's filters and search resolves to the same capped key set for the table, an agent's tool call (P55 T55.8) and an API request (P59 T59.4). An `except` key outside the scope is ignored, never an error that would tell whether it exists.
+- **A stable order everywhere (S-RD-13).** A `TableSource` (T49.5) declares its key, and Halogen appends it to every sort it asks for, as `Sort` appends the model's key today, so a page boundary never repeats or skips a row; a source that can't sort by its key fails at boot. P62's record stores keep the same rule.
+
+**Acceptance of the D55 notes**
+- `list-records` grouped by stage returns the posts list's groups for the same query (feature test).
+- Two rows of a `TableSource` with equal sort values keep one order across pages (unit test).
