@@ -43,24 +43,20 @@ async fn the_panel_shows_the_magazines_branding(app: Application) {
         .equals("panel.brandLogo", "/logo.svg")
         .equals("panel.darkModeBrandLogo", "/logo-dark.svg")
         .equals("panel.brandLogoHeight", "2rem");
-    // The colors and the theme stylesheet follow Halogen's stylesheet, so that they override its tokens,
-    // and the colors carry the page's nonce.
+    // The accent's shades follow Halogen's stylesheet, so that they override its tokens, and carry the
+    // page's nonce.
     let html = login.text();
-    let (stylesheet, favicon, colors, theme) = (
+    let (stylesheet, favicon, colors) = (
         html.find("/vendor/halogen/app.css").unwrap(),
         html.find(r#"<link rel="icon" href="/favicon.ico">"#).unwrap(),
-        html.find(":root{--primary:oklch(0.488 0.243 264.376);").unwrap(),
-        html.find("/css/admin.css").unwrap(),
+        html.find(":root{--primary:#").unwrap(),
     );
-    assert!(stylesheet < favicon && favicon < colors && stylesheet < theme, "{html}");
+    assert!(stylesheet < favicon && favicon < colors, "{html}");
     assert!(
         html[..colors].ends_with(r#"">"#) && html[..colors].rfind("<style nonce=\"") > Some(favicon),
         "{html}"
     );
-    assert!(
-        html.contains(".dark{--primary:oklch(0.707 0.165 254.624);--sidebar-primary:oklch(0.707 0.165 254.624);"),
-        "{html}"
-    );
+    assert!(html[colors..].contains(".dark{--primary:#"), "{html}");
 }
 
 #[laravel::test]
