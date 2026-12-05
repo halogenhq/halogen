@@ -311,17 +311,13 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith('2026-11-01T17:00:00.000Z');
     });
 
-    it('bounds an instant by the start and the end of its dates in UTC, in local time', () => {
-        const component = { ...base, minDate: '2026-01-01', maxDate: '2026-12-31' };
+    it('bounds an instant by the start and the end of its dates in the zone it shows', () => {
+        const component = { ...base, timezone: 'Asia/Ho_Chi_Minh', minDate: '2026-01-01', maxDate: '2026-12-31' };
         controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
-        const local = (instant: string) => {
-            const date = new Date(instant);
-            return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
-        };
         expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([
-            local('2026-01-01T00:00:00Z'),
-            local('2026-12-31T23:59:59Z'),
+            '2026-01-01T00:00:00',
+            '2026-12-31T23:59:59',
         ]);
     });
 

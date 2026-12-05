@@ -14,6 +14,7 @@ use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
 use super::state::StateHook;
+use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Visibility};
@@ -26,7 +27,7 @@ pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edi
 #[derive(Debug, Clone)]
 pub struct Field {
     name: &'static str,
-    label: Option<String>,
+    label: Option<Label>,
     hidden_on: Vec<Operation>,
     visible_on: Vec<Operation>,
     disabled_on: Vec<Operation>,
@@ -124,7 +125,7 @@ impl Field {
 
     /// The label, which defaults to the column's name in sentence case.
     pub fn label(&self) -> String {
-        self.label.clone().unwrap_or_else(|| label_for(self.name))
+        self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
     }
 
     /// Whether both the create and the edit page require a value.
@@ -348,7 +349,7 @@ impl Field {
         &mut self.rules
     }
 
-    pub(crate) fn set_label(&mut self, label: String) {
+    pub(crate) fn set_label(&mut self, label: Label) {
         self.label = Some(label);
     }
 
@@ -688,8 +689,9 @@ async fn allows(ability: Option<&FieldAbility>, user: &(dyn Any + Send + Sync)) 
 macro_rules! field {
     ($ty:ident $(<$($v:ident),+>)?) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
-            /// Sets the label. It defaults to the column's name, as in "Created at".
-            pub fn label(mut self, label: impl Into<String>) -> Self {
+            /// Sets the label, as words or a key of the application's
+            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
+            pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
                 self.field.set_label(label.into());
                 self
             }

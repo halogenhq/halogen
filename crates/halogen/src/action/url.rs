@@ -33,7 +33,7 @@ impl<M> UrlAction<M> {
         Self {
             name: kebab_case(&label),
             trigger: Trigger {
-                label: Some(label),
+                label: Some(label.into()),
                 ..Trigger::default()
             },
             url: None,
@@ -66,7 +66,12 @@ impl<M> UrlAction<M> {
     pub(super) fn to_schema(&self) -> schema::Action {
         schema::Action {
             name: self.name.clone(),
-            label: self.trigger.label.clone().unwrap_or_default(),
+            label: self
+                .trigger
+                .label
+                .as_ref()
+                .map(crate::i18n::Label::text)
+                .unwrap_or_default(),
             icon: self.trigger.icon,
             color: self.trigger.color,
             view: self.trigger.view,

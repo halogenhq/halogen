@@ -4,15 +4,16 @@ import { Icon } from '@/components/icon';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
+import { useTimeZone } from '@/lib/format';
 import { descriptionId, errorId } from '@/lib/form-store';
 import type { DateTimePicker, FieldProps } from '@/types';
 
 /**
- * An instant shows in the field's `timezone`, or else the browser's, next to the zone's offset at that time, and is an
+ * An instant shows in the field's `timezone`, or else the panel's, next to the zone's offset at that time, and is an
  * ISO string in UTC in the store. With `withoutSeconds`, the input picks hours and minutes only. A date without a time,
  * which is what a date picker writes, is the same `YYYY-MM-DD` on both sides, and so is a wall time, which
- * `withoutTimezone` picks, as `YYYY-MM-DDTHH:mm:ss` without an offset. An empty input is `null`. An instant's bounds
- * are the start and the end of their dates in UTC, and a wall time's those of its own dates.
+ * `withoutTimezone` picks, as `YYYY-MM-DDTHH:mm:ss` without an offset. An empty input is `null`. The bounds are the
+ * start and the end of their dates in the zone that the input shows, as the server reads them.
  *
  * The store keeps the record's own value until the user changes the input, so that saving another field keeps the
  * stored precision.
@@ -21,13 +22,13 @@ export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, helperText, withoutTime, minDate, maxDate, readOnly, prefixIcon, suffixIcon } = component;
     const zoneless = !!(withoutTime || component.withoutTimezone);
-    const zone = component.timezone ?? undefined;
+    const panelZone = useTimeZone();
+    const zone = component.timezone ?? panelZone;
     const length = component.withoutSeconds ? 16 : 19;
     const wire = typeof value === 'string' ? value : '';
     const show = (text: string) =>
         withoutTime ? date(text) : zoneless ? wallTimeText(text, length) : local(text, zone, length);
-    const bound = (day: string, time: string) =>
-        withoutTime ? day : zoneless ? `${day}T${time}`.slice(0, length) : local(`${day}T${time}Z`, zone, length);
+    const bound = (day: string, time: string) => (withoutTime ? day : `${day}T${time}`.slice(0, length));
     const [input, setInput] = useState(() => show(wire));
     const [shown, setShown] = useState(wire);
     const offset = zoneless ? null : timeZone(input, zone);
@@ -103,7 +104,7 @@ export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
  * The wire value of what the input shows: a date or a wall time itself when `zoneless`, or else the wall time in `zone`
  * as an instant in UTC.
  */
-function toWire(input: string, zoneless: boolean, zone: string | undefined) {
+function toWire(input: string, zoneless: boolean, zone: string) {
     if (input === '' || zoneless) return input;
     const at = instant(input, zone);
     return Number.isNaN(at) ? input : new Date(at).toISOString();
@@ -120,13 +121,13 @@ function wallTimeText(value: string, length: number) {
 }
 
 /** `2026-12-02T17:00:00` for an instant that is 17:00 in `zone`, cut to `length` characters, or `''` for no instant. */
-function local(value: string, zone: string | undefined, length: number) {
+function local(value: string, zone: string, length: number) {
     const at = Date.parse(value);
     return value === '' || Number.isNaN(at) ? '' : wallTime(at, zone).slice(0, length);
 }
 
-/** The wall time in `zone`, or else the browser's time zone, of the instant `at`, as `YYYY-MM-DDTHH:mm:ss`. */
-function wallTime(at: number, zone: string | undefined) {
+/** The wall time in `zone` of the instant `at`, as `YYYY-MM-DDTHH:mm:ss`. */
+function wallTime(at: number, zone: string) {
     const format = new Intl.DateTimeFormat('en-US', {
         timeZone: zone,
         hourCycle: 'h23',
@@ -142,7 +143,7 @@ function wallTime(at: number, zone: string | undefined) {
 }
 
 /** How far `zone`'s wall clock is ahead of UTC at the instant `at`, in milliseconds. */
-function zoneOffset(at: number, zone: string | undefined) {
+function zoneOffset(at: number, zone: string) {
     const second = Math.floor(at / 1000) * 1000;
     return Date.parse(`${wallTime(second, zone)}Z`) - second;
 }
@@ -151,21 +152,20 @@ function zoneOffset(at: number, zone: string | undefined) {
  * The instant whose wall time in `zone` is `wall`, such as `2026-12-02T17:00`. The offset is taken again at the
  * instant first found, so that a wall time across a daylight saving change lands on the zone's offset there.
  */
-function instant(wall: string, zone: string | undefined) {
+function instant(wall: string, zone: string) {
     const asUtc = Date.parse(`${wall}Z`);
     if (Number.isNaN(asUtc)) return Number.NaN;
     return asUtc - zoneOffset(asUtc - zoneOffset(asUtc, zone), zone);
 }
 
 /**
- * The time zone, `zone` or else the browser's, such as `Asia/Ho_Chi_Minh`, and its offset at the wall time `input` in
- * it, or now, such as `GMT+7`.
+ * The time zone `zone`, such as `Asia/Ho_Chi_Minh`, and its offset at the wall time `input` in it, or now, such as
+ * `GMT+7`.
  */
-function timeZone(input: string, zone: string | undefined) {
+function timeZone(input: string, zone: string) {
     const parsed = input === '' ? Number.NaN : instant(input, zone);
     const format = new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: 'shortOffset' });
     const parts = format.formatToParts(Number.isNaN(parsed) ? Date.now() : parsed);
     const offset = parts.find((part) => part.type === 'timeZoneName')?.value;
-    const name = zone ?? format.resolvedOptions().timeZone;
-    return { name, offset: offset ?? name };
+    return { name: zone, offset: offset ?? zone };
 }

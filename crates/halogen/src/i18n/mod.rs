@@ -1,22 +1,39 @@
-//! The panel's messages, looked up by key in the catalog of the request's locale.
+//! The panel's messages, looked up by key in the catalog of the request's locale, and the time zone
+//! that it shows and reads dates in.
 //!
 //! Every text that Halogen shows, on the server or in the renderer, is a message in a catalog: a
 //! flat JSON object from keys, such as `resources.created`, to messages, such as `"Created."`. A
 //! message names its values as `:name`, and one that depends on a count has a form for each of the
 //! locale's CLDR plural categories, under `key.one`, `key.other` and so on, which the renderer picks
 //! with `Intl.PluralRules`. The server's own counted messages, such as an import's, have `one` and
-//! `other` forms alone (see `Translator::plural_message`).
+//! `other` forms alone.
 //!
-//! Halogen ships the `en` catalog, `resources/lang/en.json`, which every other locale falls back to
-//! key by key. A host adds a locale, or rewords some of Halogen's messages, with
-//! [`Panel::translations`](crate::Panel::translations). laravel-rust has no translation module yet
-//! (upstream ask U7), so Halogen keeps its own.
+//! Halogen ships the `en` catalog, which every other locale falls back to key by key. A host adds a
+//! locale, or rewords some of Halogen's messages, with
+//! [`Panel::translations`](crate::Panel::translations), and the request's locale comes from
+//! [`Panel::locale`](crate::Panel::locale) or [`Panel::locale_using`](crate::Panel::locale_using).
+//! laravel-rust has no translation module yet (upstream ask U7), so Halogen keeps its own.
+//!
+//! The application's own messages, such as its labels, are a [`Catalog`] of its own, whose keys are
+//! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers.
+//!
+//! The request's [`timezone`] comes from [`Panel::timezone`](crate::Panel::timezone) or
+//! [`Panel::timezone_using`](crate::Panel::timezone_using).
 
 use std::collections::BTreeMap;
 use std::fmt::{Display, Write};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde_json::{Map, Value};
+
+mod catalog;
+mod timezone;
+
+pub use catalog::{Catalog, Label, Messages};
+pub(crate) use catalog::{CatalogCheck, problems as catalog_problems};
+pub use halogen_macros::Catalog;
+pub use timezone::timezone;
+pub(crate) use timezone::{UTC, set_timezone, start_of_day, timezone_name, zone_problem};
 
 /// The locale of the catalog that Halogen ships.
 pub(crate) const FALLBACK: &str = "en";
@@ -105,6 +122,11 @@ impl Translator {
         })
     }
 
+    /// The tags of the locales that the panel has messages for, `en` among them.
+    pub(crate) fn locales(&self) -> Vec<&str> {
+        self.catalogs.keys().map(String::as_str).collect()
+    }
+
     fn find(&self, tag: &str) -> Option<&str> {
         self.catalogs
             .keys()
@@ -187,7 +209,13 @@ pub(crate) fn replace(message: &str, replacements: &[(&str, &dyn Display)]) -> S
 /// The locale of the current request, as the panel's `SetLocale` middleware resolved it, or `en`
 /// outside a panel's request.
 pub(crate) fn locale() -> String {
-    laravel::context::get_hidden(LOCALE).unwrap_or_else(|| FALLBACK.to_owned())
+    hidden(LOCALE).unwrap_or_else(|| FALLBACK.to_owned())
+}
+
+/// The hidden context value `key`, or none outside the application, such as in a unit test.
+fn hidden(key: &str) -> Option<String> {
+    laravel::context::Context::current()?;
+    laravel::context::get_hidden(key)
 }
 
 pub(crate) fn set_locale(locale: &str) {

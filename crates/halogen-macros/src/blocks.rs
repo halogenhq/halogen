@@ -164,7 +164,7 @@ impl Serde {
 
 /// serde's `rename_all` rules for variants, which name a variant's tag.
 #[derive(Clone, Copy, Default)]
-enum RenameAll {
+pub(crate) enum RenameAll {
     #[default]
     None,
     LowerCase,
@@ -191,7 +191,7 @@ impl RenameAll {
         })
     }
 
-    fn apply(self, variant: &str) -> String {
+    pub(crate) fn apply(self, variant: &str) -> String {
         match self {
             Self::None => variant.to_owned(),
             Self::LowerCase => variant.to_ascii_lowercase(),

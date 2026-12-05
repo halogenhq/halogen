@@ -2,10 +2,12 @@
 //! filters, its empty state and polling, and the pending count in the sidebar.
 
 use app::admin::resources::CommentResource;
-use app::models::{Comment, CommentStatus, Role};
+use app::models::{Comment, CommentStatus, Role, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use laravel::time::tz::TimeZone;
 
 use crate::support::{Queries, draft, names, pending_comment, staff};
 
@@ -142,7 +144,8 @@ async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application)
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let today = pending_comment(&post).await?;
-    let day = today.created_at.to_string()[..10].to_owned();
+    let hanoi = TimeZone::get("Asia/Ho_Chi_Minh")?;
+    let day = today.created_at.to_zoned_datetime(hanoi).date().to_string();
 
     for (range, count) in [
         (format!("{day}..{day}"), 1),
@@ -153,6 +156,32 @@ async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application)
             .filter(Comment::created_at, &range)
             .index::<CommentResource>()
             .acting_as(&moderator)
+            .await
+            .assert_halogen()
+            .assert_count_table_records(count);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application) -> laravel::Result<()> {
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    // 20:00 UTC on 4 March: 03:00 on 5 March in Hanoi, 21:00 on 4 March in Berlin.
+    let received: Timestamp = "2026-03-04T20:00:00Z".parse()?;
+    create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: received }).await?;
+    let hanoi = staff(Role::Moderator).await?;
+    let berlin = create!(User::factory().moderator() { timezone: Some("Europe/Berlin") }).await?;
+
+    for (moderator, day, count) in [
+        (&hanoi, "2026-03-05", 1),
+        (&hanoi, "2026-03-04", 0),
+        (&berlin, "2026-03-04", 1),
+        (&berlin, "2026-03-05", 0),
+    ] {
+        app.halogen()
+            .filter(Comment::created_at, format!("{day}..{day}"))
+            .index::<CommentResource>()
+            .acting_as(moderator)
             .await
             .assert_halogen()
             .assert_count_table_records(count);

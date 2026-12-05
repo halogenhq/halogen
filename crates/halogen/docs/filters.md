@@ -99,7 +99,7 @@ impl PostResource {
 
 ## Date filters
 
-A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. The days of a timestamp column are UTC's, and those of a `civil::DateTime` column its own wall days. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
+A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. The days of a timestamp column are those of the [panel's time zone](panel.md#time-zones), and those of a `civil::DateTime` column its own wall days. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
 
 ```rust
 # use app::*;

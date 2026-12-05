@@ -311,7 +311,17 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     edit.equals("record.name", "Tess").missing("record.api_token");
     assert_eq!(
         attributes(edit.prop("record")),
-        ["avatar", "bio", "categories", "email", "id", "name", "role", "version"],
+        [
+            "avatar",
+            "bio",
+            "categories",
+            "email",
+            "id",
+            "name",
+            "role",
+            "timezone",
+            "version"
+        ],
         "the form's fields, without the passwords, and the record's version"
     );
     Ok(())

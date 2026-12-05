@@ -20,3 +20,4 @@ mod routes;
 mod security_events;
 mod shell;
 mod theme;
+mod timezone;

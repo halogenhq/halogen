@@ -90,6 +90,13 @@ pub struct Panel<U> {
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
+    /// The checks of the application's catalogs that [`catalog`](Self::catalog) registers, each given
+    /// the panel's locales.
+    pub(crate) catalogs: Vec<(TypeId, i18n::CatalogCheck)>,
+    /// The IANA name of the zone that the panel shows and reads dates in, which
+    /// [`timezone`](Self::timezone) sets.
+    pub(crate) timezone: Cow<'static, str>,
+    pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
     /// What the builder found wrong with what it added, which the panel's boot reports.
     pub(crate) checks: BootChecks,
     /// Failed logins from one IP address, whatever the login, which [`login_rate_limit`](Self::login_rate_limit) sets.
@@ -116,6 +123,8 @@ pub(crate) struct Profile {
 
 /// Picks a request's locale from the request and its logged-in user.
 pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
+/// Picks the time zone of a logged-in user's requests.
+pub(crate) type BoxTimezoneResolver<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
 /// The name that the panel shows for a user.
 pub(crate) type BoxUserName<U> = Arc<dyn Fn(&U) -> String + Send + Sync>;
 /// The URL of a user's avatar, if they have one.
@@ -166,6 +175,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             locale: Cow::Borrowed(i18n::FALLBACK),
             locale_resolver: None,
             translator: Arc::default(),
+            catalogs: Vec::new(),
+            timezone: Cow::Borrowed(i18n::UTC),
+            timezone_resolver: None,
             checks: BootChecks::default(),
             login_rate_limit: LOGIN_RATE_LIMIT,
             max_pending_upload_bytes: None,
@@ -352,6 +364,52 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         if let Err(problem) = Arc::make_mut(&mut self.translator).add(locale, json) {
             self.checks.problem(problem);
         }
+        self
+    }
+
+    /// Registers the application's catalog `C`, whose keys the builders take as labels, as
+    /// `.label(Forge::StartsAt)`, and which `#[derive(halogen::i18n::Catalog)]` implements.
+    ///
+    /// The panel fails to boot when a locale of the panel, `en` or one that
+    /// [`translations`](Self::translations) adds, has no messages in the catalog or lacks the message
+    /// of one of its keys, and when the catalog's messages name a key that it doesn't declare.
+    pub fn catalog<C: i18n::Catalog>(mut self) -> Self {
+        if !self.catalogs.iter().any(|(catalog, _)| *catalog == TypeId::of::<C>()) {
+            self.catalogs.push((TypeId::of::<C>(), i18n::catalog_problems::<C>));
+        }
+        self
+    }
+
+    /// Shows and reads dates in the IANA time zone `zone`, such as `Asia/Ho_Chi_Minh`, whatever the
+    /// browser's: the date and time columns and entries, the date and time pickers that set no zone
+    /// of their own, the days of the date filters and the timestamps of the exports. It defaults to
+    /// UTC, the zone of laravel-rust's clock. A host's code reads the request's zone with
+    /// [`halogen::i18n::timezone()`](crate::i18n::timezone).
+    ///
+    /// The panel fails to boot when `zone` isn't a zone of the IANA database.
+    pub fn timezone(mut self, zone: impl Into<Cow<'static, str>>) -> Self {
+        let zone = zone.into();
+        if let Some(problem) = i18n::zone_problem(&zone) {
+            self.checks.problem(format!("the panel's time zone: {problem}"));
+        }
+        self.timezone = zone;
+        self
+    }
+
+    /// Picks the time zone of each logged-in user, such as from their settings. A user whose zone is
+    /// `None`, or isn't a zone of the IANA database, and a guest get the panel's
+    /// [`timezone`](Self::timezone).
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .timezone("Asia/Ho_Chi_Minh")
+    ///     .timezone_using(|user: &User| user.timezone.clone())
+    /// ```
+    pub fn timezone_using<F>(mut self, resolve: F) -> Self
+    where
+        F: Fn(&U) -> Option<String> + Send + Sync + 'static,
+    {
+        self.timezone_resolver = Some(Arc::new(resolve));
         self
     }
 
@@ -692,6 +750,18 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         Ok(self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK))
     }
 
+    /// The time zone of `request`: the one that [`timezone_using`](Self::timezone_using) picks for
+    /// its user, when it is a zone, or else the panel's.
+    pub(crate) async fn resolve_timezone(&self, request: &Request) -> laravel::Result<String> {
+        if let Some(resolve) = &self.timezone_resolver
+            && let Some(user) = request.user::<U>().await?
+            && let Some(zone) = resolve(&user).filter(|zone| i18n::zone_problem(zone).is_none())
+        {
+            return Ok(zone);
+        }
+        Ok(self.timezone.to_string())
+    }
+
     /// The panel's name, which its registration gives it.
     pub(crate) fn brand(&self) -> &str {
         self.brand_name.as_deref().unwrap_or_default()
@@ -883,6 +953,9 @@ impl<U> Clone for Panel<U> {
             locale: self.locale.clone(),
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
+            catalogs: self.catalogs.clone(),
+            timezone: self.timezone.clone(),
+            timezone_resolver: self.timezone_resolver.clone(),
             checks: self.checks.clone(),
             login_rate_limit: self.login_rate_limit,
             max_pending_upload_bytes: self.max_pending_upload_bytes,

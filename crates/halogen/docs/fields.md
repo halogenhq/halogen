@@ -253,7 +253,7 @@ A relationship select loads its first options when it opens, or with `preload()`
 
 ## Dates and times
 
-`DateTimePicker` shows an instant in the browser's time zone, or the one `timezone("Asia/Ho_Chi_Minh")` names, and stores it in UTC. On a `civil::DateTime` column it picks a wall time, a date and a time of day that no time zone shifts. On a `civil::Date` column, or as `DatePicker`, which is `DateTimePicker` with `without_time()`, it picks a day: a `Timestamp` column stores the day as its midnight UTC, and a `civil::DateTime` column as its midnight. A date or a wall time names no zone beside the input, so `timezone` on a `civil::Date` or `civil::DateTime` column panics as the panel builds the form.
+`DateTimePicker` shows an instant in the [panel's time zone](panel.md#time-zones), or the one `timezone("Asia/Ho_Chi_Minh")` names, and stores it in UTC; its `min_date` and `max_date` are days of that zone. On a `civil::DateTime` column it picks a wall time, a date and a time of day that no time zone shifts. On a `civil::Date` column, or as `DatePicker`, which is `DateTimePicker` with `without_time()`, it picks a day: a `Timestamp` column stores the day as its midnight UTC, and a `civil::DateTime` column as its midnight. A date or a wall time names no zone beside the input, so `timezone` on a `civil::Date` or `civil::DateTime` column panics as the panel builds the form.
 
 `min_date` and `max_date` bound the dates that the picker offers and the server accepts, and `after`, `after_or_equal`, `before` and `before_or_equal` compare the date with another date field's on the server. `TimePicker` picks a time of day for a `civil::Time` column, and `without_seconds()` leaves out the seconds of either picker.
 
@@ -265,7 +265,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Meetup, MeetupPolicy};
 
-/// Meetups run on Hanoi time, whatever the organiser's browser says.
+/// Meetups run on Hanoi time, whatever the organiser's own zone.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
 
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]

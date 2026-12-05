@@ -310,8 +310,8 @@ async fn the_publication_time_is_an_instant_after_the_founding(app: Application)
             .assert_unprocessable()
             .assert_invalid(&["published_at"]);
     }
-    // Back-dated imports can't predate the magazine.
-    reschedule("2019-03-31T23:00:00Z")
+    // Back-dated imports can't predate the magazine, on the newsroom's calendar: 23:00 on 31 March in Hanoi.
+    reschedule("2019-03-31T16:00:00Z")
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("published_at", "2019-04-01")]);

@@ -47,7 +47,7 @@ A column that the user may not see leaves the page whole: its values leave the r
 
 ## Text columns
 
-`TextColumn` shows a value as text. A timestamp shows as stored until `date_time`, `date`, `time` or `since` formats it in the viewer's locale and time zone, and a number until `numeric(2)` formats it with that many decimal places, or `money("VND")` as an amount of an ISO 4217 currency; a formatted number aligns at the end.
+`TextColumn` shows a value as text. A timestamp shows as stored until `date_time`, `date`, `time` or `since` formats it in the viewer's locale and the [panel's time zone](panel.md#time-zones), and a number until `numeric(2)` formats it with that many decimal places, or `money("VND")` as an amount of an ISO 4217 currency; a formatted number aligns at the end.
 
 `badge()` shows the value as a badge, gray unless `color` or `colors` colors it, and `labels` shows a label for each value. `colors` and `labels`, as `IconColumn`'s `icons` and `colors`, take pairs of a value of the column's own type and what it shows, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins. An enum gives them all at once: one that implements `halogen::HasOptions` gives its labels as `Stage::options()`, and one that derives `halogen::HasColor` or `HasIcon` gives its colors as `Stage::colors()` and its icons as `Stage::icons()` (see [Choices](fields.md#choices)). `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
 

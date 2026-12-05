@@ -246,6 +246,30 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
 }
 
 #[laravel::test]
+async fn an_export_writes_times_in_the_exporters_zone(app: Application) -> laravel::Result<()> {
+    let hanoi = staff(Role::Editor).await?;
+    let berlin = create!(User::factory().editor() { timezone: Some("Europe/Berlin") }).await?;
+    let published: Timestamp = "2026-03-04T20:00:00Z".parse()?;
+    create!(Post::factory().published() { user: &hanoi, title: "Rust, late", published_at: published }).await?;
+
+    for (editor, shown) in [
+        (&hanoi, "2026-03-05T03:00:00+07:00"),
+        (&berlin, "2026-03-04T21:00:00+01:00"),
+    ] {
+        let export = app
+            .halogen()
+            .export::<PostResource>()
+            .acting_as(editor)
+            .follow_redirects()
+            .await
+            .assert_ok()
+            .text();
+        assert_eq!(column(&rows(&export), "Published at"), [shown]);
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     create!(Post::factory() { user: &editor, title: "=HYPERLINK(\"https://evil.example\",\"Open\")" }).await?;

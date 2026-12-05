@@ -1,1 +1,1 @@
-import"./assets/app-CIRSM2cb.js";
+import"./assets/app-CGKs-HuE.js";

@@ -94,6 +94,9 @@ pub fn panel() -> Panel<User> {
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
+        // The newsroom works on Hanoi time, and staff who work away from it on their own.
+        .timezone("Asia/Ho_Chi_Minh")
+        .timezone_using(|user: &User| user.timezone.clone())
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
