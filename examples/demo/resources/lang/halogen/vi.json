@@ -152,6 +152,7 @@
 
     "forms.unsettled": "Điều kiện của trường này không bao giờ ổn định.",
     "forms.layouts.errors.other": ":count lỗi",
+    "forms.layouts.tab_errors.other": ":label, :count lỗi",
     "forms.wizard.steps": "Các bước",
     "forms.wizard.back": "Quay lại",
     "forms.wizard.next": "Tiếp",

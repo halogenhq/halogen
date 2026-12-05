@@ -1,7 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useTranslator } from '@/lib/i18n';
+import { useTranslator, type Translator } from '@/lib/i18n';
 import type { CursorPaginator, Paginator, PaginatorLink, Records, ResourceRecord } from '@/types';
 
 /** The query-string changes of a page visit. `undefined` drops a parameter. */
@@ -23,37 +23,46 @@ export function recordsTotal(records: Records): number | null {
     return 'total' in records ? records.total : null;
 }
 
+/**
+ * The range of records that the page shows out of how many match, as the paginator knows them, which the table also
+ * announces after a visit that changes its records.
+ */
+export function paginationSummary(records: Records, t: Translator): string {
+    if (isCursorPaginator(records)) {
+        const count = records.data.length;
+        return count ? t('table.pagination.results', { count }) : t('table.pagination.empty');
+    }
+    if ('total' in records)
+        return records.total
+            ? t('table.pagination.range', { from: records.from ?? 0, to: records.to ?? 0, count: records.total })
+            : t('table.pagination.empty');
+    return records.from
+        ? t('table.pagination.simple_range', { from: records.from, to: records.to ?? records.from })
+        : t('table.pagination.empty');
+}
+
 export function DataTablePagination({ records, options, onChange }: Props) {
     const t = useTranslator();
     const items = options.map((size) => ({ value: String(size), label: String(size) }));
 
-    let summary: string;
     let previous: PaginationChanges | null;
     let next: PaginationChanges | null;
     let numbered: Paginator<ResourceRecord> | null = null;
     if (isCursorPaginator(records)) {
-        const count = records.data.length;
-        summary = count ? t('table.pagination.results', { count }) : t('table.pagination.empty');
         previous = records.prev_cursor ? { cursor: records.prev_cursor } : null;
         next = records.next_cursor ? { cursor: records.next_cursor } : null;
     } else if ('total' in records) {
         numbered = records;
-        summary = records.total
-            ? t('table.pagination.range', { from: records.from ?? 0, to: records.to ?? 0, count: records.total })
-            : t('table.pagination.empty');
         previous = records.current_page > 1 ? { page: records.current_page - 1 } : null;
         next = records.current_page < records.last_page ? { page: records.current_page + 1 } : null;
     } else {
-        summary = records.from
-            ? t('table.pagination.simple_range', { from: records.from, to: records.to ?? records.from })
-            : t('table.pagination.empty');
         previous = records.current_page > 1 ? { page: records.current_page - 1 } : null;
         next = records.next_page_url ? { page: records.current_page + 1 } : null;
     }
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>{summary}</span>
+            <span>{paginationSummary(records, t)}</span>
             <div className="flex flex-wrap items-center gap-2">
                 {items.length > 1 && (
                     <>

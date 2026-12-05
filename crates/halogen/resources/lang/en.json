@@ -180,6 +180,8 @@
     "forms.unknown_component": "Unknown component",
     "forms.layouts.errors.one": ":count error",
     "forms.layouts.errors.other": ":count errors",
+    "forms.layouts.tab_errors.one": ":label, :count error",
+    "forms.layouts.tab_errors.other": ":label, :count errors",
     "forms.wizard.steps": "Steps",
     "forms.wizard.back": "Back",
     "forms.wizard.next": "Next",

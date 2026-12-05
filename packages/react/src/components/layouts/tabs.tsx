@@ -54,13 +54,19 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
         >
             <TabsList className={component.vertical ? 'shrink-0' : 'max-w-full justify-start overflow-x-auto'}>
                 {tabs.map(({ tab, errors }) => (
-                    <TabsTrigger key={tab.key} value={tab.key}>
+                    <TabsTrigger
+                        key={tab.key}
+                        value={tab.key}
+                        // Named "Profile, 1 error", so that the count reads apart from the label.
+                        aria-label={
+                            errors > 0 ? t('forms.layouts.tab_errors', { label: tab.label, count: errors }) : undefined
+                        }
+                    >
                         {tab.icon && <Icon name={tab.icon} />}
                         {tab.label}
                         {errors > 0 && (
-                            <Badge variant="destructive">
-                                <span aria-hidden>{errors}</span>
-                                <span className="sr-only">{t('forms.layouts.errors', { count: errors })}</span>
+                            <Badge variant="destructive" aria-hidden>
+                                {errors}
                             </Badge>
                         )}
                     </TabsTrigger>
