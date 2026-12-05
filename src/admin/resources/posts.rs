@@ -115,6 +115,19 @@ impl PostResource {
         Ok(())
     }
 
+    /// A save of a live post tells whoever saved it that readers see it at once.
+    fn saved_notification(post: &Post) -> Option<Notification> {
+        let body = match post.published {
+            true => format!("{} is live: readers see this version now.", post.title),
+            false => post.title.clone(),
+        };
+        let toast = Notification::new("Post saved").status(Status::Success).body(body);
+        Some(match Self::url(ResourcePage::View(&post.id)) {
+            Ok(view) => toast.actions([NotificationAction::new("View").url(view)]),
+            Err(_) => toast,
+        })
+    }
+
     /// The licensed cover of a deleted post leaves the private disk.
     async fn after_delete(post: &Post, _user: &User) -> laravel::Result<()> {
         if let Some(cover) = &post.cover {
