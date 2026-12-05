@@ -5,7 +5,7 @@ description: Builds Halogen admin panels for Laravel for Rust, and translates Fi
 
 # Halogen
 
-Halogen is an admin panel for Laravel for Rust in the spirit of Filament. A resource is Rust: fluent builders bound to the model's typed columns, under `#[halogen::resource]`. The compiler catches most mistakes, and the panel's boot check catches the rest before it serves a page.
+Halogen is an admin panel for Laravel for Rust in the spirit of Filament. A resource is Rust: fluent builders bound to the model's typed columns, under `#[halogen::resource]`. The compiler catches most mistakes, the panel's boot check catches the rest of the code's before it serves a page, and `halogen:doctor` checks the database and the configuration against the panel.
 
 ## 1. Read the installed docs first
 
@@ -22,13 +22,13 @@ The `halogen` crate ships its Markdown docs for the exact version this project's
 | Form fields, their validation, layouts and conditions | `fields.md` |
 | Table columns, search, sorting, pagination and tabs | `columns.md` |
 | Table filters | `filters.md` |
-| Record, bulk, page and URL actions, and their modals | `actions.md` |
+| Record, bulk, page, user menu and URL actions, their modals and their results | `actions.md` |
 | The entries of View pages and forms | `entries.md` |
-| The panel: branding, navigation, languages, auth pages, the dashboard and widgets, schema pages, notifications | `panel.md` |
+| The panel: branding, navigation, layout, languages, auth pages, the dashboard and widgets, schema pages, notifications | `panel.md` |
 | Plugins, asset modules, custom components and pages, render hooks | `plugins.md` |
 | What the panel guards, and what stays the application's job | `security.md` |
 | Feature tests and the boot check | `testing.md` |
-| Deploying | `deployment.md` |
+| Deploying, and checking a release with `halogen:doctor` | `deployment.md` |
 | Upgrading Halogen | `upgrade.md` |
 | Supported Rust and Laravel for Rust versions, and the schema's version | `version-support.md` |
 | How Halogen compares with Filament | `positioning.md` |
@@ -40,9 +40,10 @@ For the framework itself (models, queries, validation, policies, tests), load th
 
 Halogen reuses Filament's names in Rust's form. Translate the concept, not the PHP:
 
-- **Columns are typed.** A field, column, filter or entry takes the model's column, such as `Post::title`, never a string. Each model with a resource needs one `halogen::columns!(Post);` line after its `#[model]` struct. A builder that doesn't fit the column's type, such as a `Toggle` on a `String`, fails to compile.
+- **Columns are typed.** A field, column, filter or entry takes the model's column, such as `Post::title`, never a string, and so does the resource's `record_title_attribute`. Each model with a resource needs one `halogen::columns!(Post);` line after its `#[model]` struct. A builder that doesn't fit the column's type, such as a `Toggle` on a `String`, fails to compile.
 - **Lists are tuples,** so that components of different types mix: `form.components((TextInput::new(Post::title), Toggle::new(Post::published)))`. A single component is `(component,)`.
-- **Actions are types,** not strings: an action implements `halogen::Action<PostResource>`, and lists and tests name it as `Publish`.
+- **Resources, actions and plugins are types,** not strings or instances: the panel adds `.resource::<PostResource>()` and `.plugin::<Redirects>()`, an action implements `halogen::Action<PostResource>`, and lists and tests name it as `Publish`.
+- **Enums carry their metadata.** An enum's labels, colors, icons and descriptions come from derives on the enum, and a builder takes them as `Stage::options()`, `Stage::colors()` and their kin.
 - **The policy guards everything.** `policy` is required, and every page, write, option and action checks it: Filament's `canCreate()` and its kin are the policy's `create` and its kin.
 - **The server is the source of truth.** Conditions such as `visible_when` run in the browser and again on the server, which validates and writes only what the page shows.
 - **Constructors are `new`, getters have no `get` prefix,** and conditions are typed expressions rather than closures over `$get`.
@@ -70,9 +71,9 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `->recordActions([...])` | `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, with `actions.add::<Publish>()` |
 | `->toolbarActions([...])` | `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` |
 | `Action::make('publish')->schema([...])->action(fn (Post $record) => ...)` | `#[derive(Action)] struct Publish;` and `impl Action<PostResource> for Publish`, with `definition`, `authorize` and `handle` |
-| `Notification::make()->title('Published.')->success()->send()` | `ActionResult::success("Published.")`, or `danger(..)`, `notify(notification)` and `none()`, each with `.redirect(url)` |
+| `Notification::make()->title('Published.')->success()->send()` | `ActionResult::success("Published.")`, or `ActionResult::danger(..)`, `ActionResult::notify(notification)` and `ActionResult::none()`, each with `.redirect(url)` |
 | `$panel->path('admin')->resources([...])`, `->plugin(...)` | `Panel::new(AdminPolicy::view_panel).path("/admin").resource::<PostResource>()`, `.plugin::<Redirects>()` |
-| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`; the other generators are `make:halogen-relation-manager`, `make:halogen-exporter`, `make:halogen-importer`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-action` and `make:halogen-plugin`, which all take `--model`, `--path`, `-G` and `-F` |
+| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`. The other generators are `make:halogen-relation-manager`, `make:halogen-exporter`, `make:halogen-importer`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-action` and `make:halogen-plugin`, which share the flags `--model`, `--path`, `--generate` (`-G`) and `--force` (`-F`) and refuse the ones they have no use for |
 | A `ClassGenerator` of yours that changes what a `make:filament-*` command writes | `laravel halogen:stubs`, which copies the generators' templates to `stubs/halogen/` for you to edit |
 | `livewire(ListPosts::class)->assertCanSeeTableRecords($posts)` | `app.halogen().index::<PostResource>().acting_as(&user).await.assert_halogen().assert_can_see_table_records([post.id])` |
 | `->searchTable('rust')`, `->sortTable('title', 'desc')`, `->filterTable('published')` | `.search("rust")`, `.sort("-title")`, `.filter("published", 1)`, before `.index::<PostResource>()` |
@@ -84,7 +85,7 @@ A Filament feature that is in neither the table nor the docs may not exist in Ha
 
 ## 3. A resource
 
-A resource is an `impl` block with `form` and `table` in `src/admin/resources/`, registered on the panel in `src/admin/mod.rs`.
+A resource is an `impl` block with `form` and `table` in `src/admin/resources/`, registered on the panel in `src/admin/mod.rs`. `laravel make:halogen-resource Post --generate` writes one from the model's columns, with its policy when the model has none.
 
 ```rust
 # // The samples compile against the demo app, The Forge, as if they were its own code.
@@ -175,11 +176,11 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
-The author select and filter offer the users that the panel's resource for `User`, here `StaffResource`, shows the acting user, within its query scope and policy, so the panel fails to boot without that resource. Run the `panel_boots` test that `halogen:install` wrote after each change: it reports every problem of the panel's resources at once.
+`Stage::colors()` comes from the `HasColor` derive on `Stage`, which is why the trait is imported. The author select and filter offer the users that the panel's resource for `User`, here `StaffResource`, shows the acting user, within its query scope and policy, so the panel fails to boot without that resource. Run the `panel_boots` test that `halogen:install` wrote after each change: it reports every problem of the panel's resources at once.
 
 ## 4. An action
 
-An action is a type with its input, the modal that collects it, who may run it and what it does. When the panel has `database_transactions()`, it runs inside the write's transaction.
+An action is a type with its input, the modal that collects it, who may run it and what it does. When the panel has `database_transactions()`, it runs inside the write's transaction. `handle` returns the `ActionResult` that the user sees: a success or danger toast, a notification of your own, or none, with a redirect when the action leads elsewhere.
 
 ```rust
 # // The samples compile against the demo app, The Forge, as if they were its own code.
@@ -196,7 +197,7 @@ use serde::{Deserialize, Serialize};
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
-/// Publishes a post, now or at the time its modal sets.
+/// Publishes a post, at once or at the time its modal sets.
 #[derive(Action)]
 pub struct Publish;
 
@@ -228,7 +229,7 @@ impl Action<PostResource> for Publish {
 }
 ```
 
-List it in the resource's `record_actions` with `actions.add::<Publish>()`. An action that isn't one of the resource's fails to compile wherever it's named. `laravel make:halogen-action Publish --resource PostResource --input` writes such an action, authorized by the resource's policy, with its test; `--bulk` and `--page Settings` write a bulk action or a page's action instead.
+List it in the resource's `record_actions` with `actions.add::<Publish>()`. An action that isn't one of the resource's fails to compile wherever it's named. `laravel make:halogen-action Publish --resource PostResource --input` writes such an action, authorized by the resource's policy, with its test; `--bulk` writes a bulk action of the selected records, and `--page Settings` an action of a page's header.
 
 ## 5. Tests
 
@@ -282,5 +283,5 @@ async fn an_author_writes_and_publishes_a_post(app: Application) -> laravel::Res
 ## 6. Before you finish
 
 - Run `cargo clippy --all-targets -- -D warnings` and `cargo test`, which runs the `panel_boots` test.
-- After a migration, run `laravel halogen:doctor`: it reports a column, an index or a nullability that the database and the resources disagree on.
+- After a migration, run `laravel halogen:doctor`. It reports a table or a column that the database lacks, a field whose nullability isn't its column's, a missing index under a unique field, a relation's key or a sortable column, and the panel's defaults that are unsafe outside local development.
 - Read each compile error to the end: Halogen's errors name the column type, the policy method or the builder that fits.
