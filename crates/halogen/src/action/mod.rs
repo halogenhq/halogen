@@ -72,6 +72,7 @@ pub(crate) mod bulk;
 mod definition;
 mod group;
 pub(crate) mod input;
+pub(crate) mod key_binding;
 mod modal;
 mod page;
 mod relationships;

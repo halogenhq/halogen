@@ -28,6 +28,7 @@ async fn a_moderator_approves_or_marks_a_comment_in_one_click(app: Application) 
             json!({
                 "name": "approve", "label": "Approve", "icon": "check", "color": "success",
                 "view": "iconButton", "tooltip": "Show on the website", "requiresConfirmation": false,
+                "keyBindings": ["a"],
             }),
         )
         .assert_action_has_label::<MarkAsSpam>("Mark as spam")

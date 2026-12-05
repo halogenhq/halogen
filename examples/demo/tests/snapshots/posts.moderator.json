@@ -834,6 +834,9 @@
             "required": false,
             "helperText": "Leave it empty to publish now."
           }
+        ],
+        "keyBindings": [
+          "alt+shift+p"
         ]
       },
       {

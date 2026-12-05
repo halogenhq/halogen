@@ -1,6 +1,7 @@
 use halogen::form::DateTimePicker;
 use halogen::{
-    Action, ActionDefinition, ActionResult, Icon, Input, Notification, NotificationAction, ResourcePage, Status,
+    Action, ActionDefinition, ActionResult, Icon, Input, Key, KeyBinding, Notification, NotificationAction,
+    ResourcePage, Status,
 };
 use laravel::auth::Access;
 use laravel::time::Timestamp;
@@ -32,6 +33,7 @@ impl Action<PostResource> for Publish {
                 .min_date(PostResource::FOUNDED_ON)
                 .helper_text("Leave it empty to publish now."),))
             .visible(|post| !post.published)
+            .key_bindings([KeyBinding::new(Key::P).alt().shift()])
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {

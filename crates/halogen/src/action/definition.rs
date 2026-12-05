@@ -4,7 +4,7 @@ use super::modal::Modal;
 use super::trigger::{Trigger, trigger_methods};
 use super::url::UrlFn;
 use crate::form::{Form, FormComponent, IntoComponents};
-use crate::schema;
+use crate::schema::{self, KeyBinding};
 
 /// A closure that decides something about a record, such as whether it shows the action.
 pub(super) type RecordFn<M> = dyn Fn(&M) -> bool + Send + Sync;
@@ -33,6 +33,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) rate_limit: Option<Limit>,
     /// The page that a built-in action, such as `EditAction`, opens for a record instead of running.
     pub(super) url: Option<Box<UrlFn<M>>>,
+    pub(super) key_bindings: Vec<KeyBinding>,
 }
 
 impl<M, I: 'static> ActionDefinition<M, I> {
@@ -50,6 +51,7 @@ impl<M, I: 'static> ActionDefinition<M, I> {
             in_modal: false,
             rate_limit: None,
             url: None,
+            key_bindings: Vec::new(),
         }
     }
 
@@ -146,6 +148,7 @@ impl<M, I: 'static> ActionDefinition<M, I> {
             schema: self.form.as_ref().map(|form| form.to_schema().components),
             deselect_records_after_completion: self.deselect_records_after_completion,
             in_modal: self.in_modal,
+            key_bindings: self.key_bindings.clone(),
             ..schema::Action::default()
         };
         self.modal.apply(&mut action);

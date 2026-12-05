@@ -1,8 +1,8 @@
 //! The boot check: The Forge's panel boots, and misuse that the domain must not model fails at boot
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
 //! that the panel or another resource has, nullable cursor sorts, a modal relationship select that
-//! the form doesn't have, a rule on a column that the form doesn't have, and a relationship select of
-//! a column that no relation holds its key in.
+//! the form doesn't have, a rule on a column that the form doesn't have, a relationship select of a
+//! column that no relation holds its key in, and two actions of one page on one key binding.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -14,7 +14,7 @@ use halogen::action::Actions;
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_panel_boots;
-use halogen::{Action, ActionDefinition, ActionResult, Input, MenuItem, Panel, any_user};
+use halogen::{Action, ActionDefinition, ActionResult, Input, Key, KeyBinding, MenuItem, Panel, any_user};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
@@ -238,5 +238,74 @@ fn a_user_menu_action_added_twice_fails_the_boot() {
         "the panel at `/admin` can't boot:
 - the user menu has the action `clear-my-drafts` twice
 - a user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`"
+    );
+}
+
+/// Features a category on the home page, on the shortcut that also pins one, and on the command
+/// palette's.
+#[derive(Action)]
+pub struct Feature;
+
+/// Pins a category to the top of the menu, on the shortcut that also features one.
+#[derive(Action)]
+pub struct Pin;
+
+#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "featured-categories")]
+impl FeaturedCategoryResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name).required(),
+            TextInput::new(Category::slug).required(),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((TextColumn::new(Category::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Feature>().add::<Pin>()
+    }
+}
+
+impl Action<FeaturedCategoryResource> for Feature {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Category>) -> ActionDefinition<Category> {
+        definition.key_bindings([KeyBinding::new(Key::F), KeyBinding::primary(Key::K)])
+    }
+
+    async fn authorize(_user: &User, _category: &Category) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_category: &mut Category, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+impl Action<FeaturedCategoryResource> for Pin {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Category>) -> ActionDefinition<Category> {
+        definition.key_bindings([KeyBinding::new(Key::F)])
+    }
+
+    async fn authorize(_user: &User, _category: &Category) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_category: &mut Category, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[test]
+fn actions_of_one_page_on_one_key_binding_fail_the_boot_naming_both() {
+    assert_eq!(
+        boot_report(&panel().resource::<FeaturedCategoryResource>()),
+        "the panel at `/admin` can't boot:
+- FeaturedCategoryResource's action `feature` binds `mod+k`, which opens the command palette: give it another key
+- FeaturedCategoryResource's actions `feature` and `pin` both bind `f` on one page: give each its own"
     );
 }

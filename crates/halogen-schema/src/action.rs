@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Color, Component, Icon, Width};
+use crate::{Color, Component, Icon, KeyBinding, Width};
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
 /// ID, which the server derives from the action's type, such as `publish-selected` for
@@ -79,7 +79,7 @@ pub struct Action {
     pub queued: bool,
     /// The keyboard shortcuts that run the action, such as `mod+s`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub key_bindings: Vec<String>,
+    pub key_bindings: Vec<KeyBinding>,
 }
 
 /// The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
@@ -214,6 +214,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::Key;
     use crate::tests::round_trip;
 
     fn publish() -> Action {
@@ -251,7 +252,7 @@ mod tests {
             in_modal: true,
             deselect_records_after_completion: true,
             queued: true,
-            key_bindings: vec!["mod+p".into()],
+            key_bindings: vec![KeyBinding::primary(Key::P)],
             ..publish()
         }));
         assert_eq!(action["icon"], json!("send"));

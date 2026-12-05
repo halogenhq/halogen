@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
@@ -18,6 +18,7 @@ impl Action<CommentResource> for Approve {
             .icon_button()
             .tooltip("Show on the website")
             .visible(|comment| comment.status != CommentStatus::Approved)
+            .key_bindings([KeyBinding::new(Key::A)])
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
