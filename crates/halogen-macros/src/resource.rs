@@ -3942,11 +3942,12 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             }
             // Each record of an atomic run writes in a savepoint of the run's transaction, so that a
             // `Skip` rolls back its record alone, and any other error the whole run, which then
-            // fails every record that it didn't skip.
+            // fails every record that it didn't skip. The run promises that, so it takes its
+            // transaction even where the resource's writes run without one.
             let mut skipped = 0;
-            let ran = transaction(enabled, async || {
+            let ran = transaction(true, async || {
                 for key in &allowed {
-                    match transaction(enabled, async || run_bulk_key(self, user, &run, trace, key, scope).await).await {
+                    match transaction(true, async || run_bulk_key(self, user, &run, trace, key, scope).await).await {
                         ::core::result::Result::Err(error) if !error.is::<::halogen::action::Skip>() => {
                             return ::core::result::Result::Err(error);
                         }
