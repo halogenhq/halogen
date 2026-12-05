@@ -71,6 +71,7 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
 
     const content = (
         <>
+            {/* A button named by what it shows, the filter's label and value, so its name holds its label (WCAG 2.5.3). */}
             <ComboboxTrigger
                 ref={setButton}
                 render={
@@ -79,7 +80,6 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
                         className="w-48 justify-between border-input-border bg-input font-normal"
                     />
                 }
-                aria-label={filter.label}
             >
                 <span className="truncate">{t('table.filters.indicator', { label: filter.label, value: shown })}</span>
             </ComboboxTrigger>
