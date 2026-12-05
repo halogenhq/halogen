@@ -8,6 +8,7 @@ mod agenda;
 mod description;
 mod form;
 mod list;
+mod reactivity;
 mod speakers;
 mod venues;
 

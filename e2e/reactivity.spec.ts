@@ -1,6 +1,8 @@
-// Field conditions on the Post form: `published_at` shows only while `published` is on, toggling it sends no
-// request, a hidden field submits nothing, the form store submits JSON values, and a server error keeps the user's
-// input and is linked to its field. It creates a draft and a published post, named for the run.
+// The forms' reactivity. In the browser, the Post form's field conditions: `published_at` shows only while
+// `published` is on, toggling it sends no request, a hidden field submits nothing, the form store submits JSON values,
+// and a server error keeps the user's input and is linked to its field. On the server, the Meetup form's venue, whose
+// `after_state_updated` fills the capacity with the room's in one form-state request that saves nothing. It creates a
+// draft and a published post, named for the run, and no meetup.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -101,4 +103,44 @@ test('the post form shows, hides and submits its fields by their conditions', as
     const live = await submit(page);
     expect(live.published, 'a shown published_at submits its value').toBe(true);
     expect(live.published_at, 'a shown published_at submits its instant').toMatch(/Z$/);
+});
+
+test("choosing a meetup's venue fills its capacity from the server, and saves nothing", async ({ page }) => {
+    // The live field's requests, and every write to the meetups.
+    const states: unknown[] = [];
+    const writes: string[] = [];
+    page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path === '/admin/meetups/form-state') states.push(request.postDataJSON());
+        else if (path.startsWith('/admin/meetups') && request.method() !== 'GET') writes.push(path);
+    });
+    await logIn(page, 'moderator@example.com');
+
+    await page.goto('/admin/meetups/create');
+    const capacity = page.getByLabel('Capacity', { exact: true });
+    await capacity.waitFor();
+    await expect(capacity, 'a new meetup has no capacity').toHaveValue('');
+    await expect(page.getByLabel('Reserved seats', { exact: true }), 'nor reserved seats').toBeHidden();
+
+    await page.getByRole('combobox', { name: 'Venue', exact: true }).click();
+    await page.getByRole('option', { name: 'Saigon Assembly Hall (Ho Chi Minh City)', exact: true }).click();
+    await expect(capacity, "choosing a venue fills the capacity with its room's").toHaveValue('150');
+    await expect(
+        page.getByLabel('Reserved seats', { exact: true }),
+        "the filled capacity meets the reserved seats' condition",
+    ).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(states, 'one request sends the form state').toEqual([
+        expect.objectContaining({
+            action: 'create',
+            field: 'venue_id',
+            state: expect.objectContaining({ capacity: null }),
+        }),
+    ]);
+    expect(writes, 'the live field saves nothing').toEqual([]);
+
+    // The organiser can still lower the capacity for a smaller event.
+    await capacity.fill('60');
+    await page.waitForTimeout(400);
+    expect(states, 'the capacity, which has no hook, sends nothing').toHaveLength(1);
 });
