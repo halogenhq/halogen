@@ -1,0 +1,74 @@
+{
+    "description": "Live fields, which send the form's state to their `after_state_updated`.",
+    "cases": [
+        {
+            "name": "fields that send their state as it changes, once the user leaves them, and once typing stops",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "options": [
+                            {
+                                "value": "news",
+                                "label": "News"
+                            },
+                            {
+                                "value": "guides",
+                                "label": "Guides"
+                            }
+                        ],
+                        "name": "category",
+                        "label": "Category",
+                        "required": false,
+                        "live": {},
+                        "nullable": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "live": {
+                            "onBlur": true
+                        },
+                        "name": "title",
+                        "label": "Title",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false,
+                        "live": {
+                            "debounce": 500
+                        }
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "slug",
+                        "label": "Slug"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "label": "Category"
+                },
+                {
+                    "label": "Title"
+                },
+                {
+                    "label": "Keywords"
+                },
+                {
+                    "label": "Slug"
+                }
+            ]
+        }
+    ]
+}

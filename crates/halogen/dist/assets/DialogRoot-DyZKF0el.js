@@ -1,1 +1,0 @@
-import{tt as e}from"./inertValue-CtV_2rk8.js";import{n as t}from"./DialogTitle-B_CLBMZc.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

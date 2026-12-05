@@ -1,5 +1,5 @@
-import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core';
-import { useForm } from '@inertiajs/react';
+import { HttpResponseError, type FormDataConvertible, type UseFormSubmitOptions } from '@inertiajs/core';
+import { http, useForm } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { derive } from '@/lib/derive';
 import { resolveFields, type FieldState } from '@/lib/expr';
@@ -16,7 +16,9 @@ import {
     type ColorPicker,
     type Conflict,
     type FieldBase,
+    type FieldPatch,
     type FormField,
+    type FormStatePatch,
     type Operation,
     type ResourceRecord,
     type TextInput,
@@ -37,8 +39,19 @@ export type FormStore = {
     /** The fields the page shows, inside layouts or not: built-ins and the host's. */
     fields: FormField[];
     values: FormStoreValues;
-    /** What each field's conditions make of it. A disabled or read-only field submits nothing either (see `isLocked`). */
+    /**
+     * What each field's conditions, and the `patches` of the live fields' `after_state_updated`, make of it. A disabled
+     * or read-only field submits nothing either (see `isLocked`).
+     */
     states: Map<string, FieldState>;
+    /** What the live fields' `after_state_updated` changed in how the page shows each field, by field. */
+    patches: Record<string, FieldPatch>;
+    /**
+     * Sends the form's state to the server as the live field `name` changed, whose `after_state_updated` answers with
+     * what it changed: the store merges the values it set and its `patches`, unless a later change overtook it. A store
+     * without a `live` endpoint has none.
+     */
+    updateState?: (name: string) => void;
     /** The values the form would submit now, which the conditions of a layout or a callout read. */
     submitted: FormStoreValues;
     /** The server's errors, and the error of each field whose conditions never settle. */
@@ -84,6 +97,12 @@ export type FormStore = {
 /** The route that a form store's save goes to, which `validate` asks too. */
 export type FormEndpoint = { method: 'post' | 'patch'; url: string };
 
+/**
+ * The route that a form's live fields send its state to, with the save that it is authorized as: the create, or the
+ * update of the record whose route key is `key`.
+ */
+export type LiveEndpoint = { url: string; action: 'create' | 'update'; key?: string };
+
 /** A field that both this form and a save that overtook it changed: its value here, and theirs. */
 export type FieldConflict = { field: FormField; mine: FormDataConvertible; theirs: FormDataConvertible };
 
@@ -96,7 +115,7 @@ type Submission = {
 
 /**
  * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults, whose save
- * goes to `endpoint`.
+ * goes to `endpoint`, and whose live fields send its state to `live`.
  *
  * An edit sends back the `version` of the record it started from. When another save changed the record since, the
  * server writes nothing and flashes a `conflict` with the record's current values (D24): the store merges them into
@@ -107,6 +126,7 @@ export function useFormStore(
     operation: Operation,
     record?: ResourceRecord,
     endpoint?: FormEndpoint,
+    live?: LiveEndpoint,
 ): FormStore {
     const fields = useMemo(() => shownFields(components, operation), [components, operation]);
     // Inertia's `FormDataType` recurses into each value's type, which never ends on a recursive JSON type such as
@@ -114,12 +134,16 @@ export function useFormStore(
     const form = useForm<Record<string, any>>(initialValues(fields, record));
     const precognitive = endpoint && form.withPrecognition(endpoint.method, endpoint.url);
     const { data, errors, isDirty, processing, setData, transform } = form;
+    const [patches, setPatches] = useState<Record<string, FieldPatch>>({});
     const {
         states,
         unsettled,
         values: submitted,
-    } = useMemo(() => resolveForm(fields, data, operation), [fields, data, operation]);
+    } = useMemo(() => resolveForm(fields, data, operation, patches), [fields, data, operation, patches]);
     const t = useTranslator();
+    // The live field whose change waits to be sent, once the store shows the value it changed to.
+    const [changed, setChanged] = useState<{ name: string } | null>(null);
+    const latest = useRef(0);
     // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
     const base = useRef<FormStoreValues>(data);
     const version = useRef(record?.version as Conflict['version'] | undefined);
@@ -137,12 +161,42 @@ export function useFormStore(
         form.setData(from);
     };
 
+    useEffect(() => {
+        if (!changed || !live) return;
+        const request = ++latest.current;
+        // Inertia's client, which sends the XSRF token and runs the app's request handlers.
+        http.getClient()
+            .request({
+                method: 'post',
+                url: live.url,
+                data: { action: live.action, key: live.key, field: changed.name, state: data },
+                headers: { Accept: 'application/json' },
+            })
+            .then((response) => {
+                // An answer that a later change overtook is stale.
+                if (request !== latest.current) return;
+                const patch = JSON.parse(response.data) as FormStatePatch;
+                const set = Object.entries(patch.state ?? {}).flatMap(([name, value]) => {
+                    const field = fields.find((candidate) => candidate.name === name);
+                    const shown = field && initialValue(field, value);
+                    return shown === undefined ? [] : [[name, shown]];
+                });
+                if (set.length > 0) setData((current: FormStoreValues) => ({ ...current, ...Object.fromEntries(set) }));
+                setPatches((current) => mergePatches(current, patch.fields ?? {}));
+            })
+            .catch((failure: unknown) => {
+                if (request !== latest.current || !(failure instanceof HttpResponseError)) return;
+                void toast({ status: 'danger', title: responseMessage(failure) ?? t('errors.error') });
+            });
+        // The change, not the values it was sent with, sends the state.
+    }, [changed]);
+
     const submit: FormStore['submit'] = (method, url, options, wrap) => {
         if (uploads > 0) return;
         last.current = { method, url, options, wrap };
         const mine = data;
         transform((values: FormStoreValues) => {
-            const resolved = resolveForm(fields, values, operation).values;
+            const resolved = resolveForm(fields, values, operation, patches).values;
             const submitted = version.current === undefined ? resolved : { ...resolved, version: version.current };
             return wrap ? wrap(submitted) : submitted;
         });
@@ -195,6 +249,8 @@ export function useFormStore(
         fields,
         values: data,
         states,
+        patches,
+        updateState: live && ((name) => setChanged({ name })),
         submitted,
         // A field whose conditions never settle is left out, as the server rejects it.
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
@@ -231,7 +287,7 @@ export function useFormStore(
         validate:
             precognitive &&
             ((only, onValid) => {
-                transform((values: FormStoreValues) => resolveForm(fields, values, operation).values);
+                transform((values: FormStoreValues) => resolveForm(fields, values, operation, patches).values);
                 precognitive.validate({
                     only,
                     onPrecognitionSuccess: () => onValid(),
@@ -280,15 +336,52 @@ function same(a: unknown, b: unknown) {
 
 /**
  * The fields' states over `values` on `operation`'s page, and the values the form submits with them: a field that is
- * locked there, or that conditions hide or disable, submits nothing, as the server ignores it.
+ * locked there, or that conditions or the live fields' `patches` hide or disable, submits nothing, as the server
+ * ignores it. A patch adds to what the conditions make of a field: it hides, requires or disables it on top of them.
  */
-export function resolveForm(fields: FormField[], values: FormStoreValues, operation: Operation) {
-    const locked = fields.filter((field) => isLocked(field, operation)).map(({ name }) => name);
-    return resolveFields(fields, (excluded) => {
+export function resolveForm(
+    fields: FormField[],
+    values: FormStoreValues,
+    operation: Operation,
+    patches: Record<string, FieldPatch> = {},
+) {
+    const locked = fields
+        .filter((field) => isLocked(field, operation) || patches[field.name]?.hidden || patches[field.name]?.disabled)
+        .map(({ name }) => name);
+    const resolved = resolveFields(fields, (excluded) => {
         const submitted = { ...values };
         for (const name of [...locked, ...excluded]) delete submitted[name];
         return submitted;
     });
+    for (const [name, patch] of Object.entries(patches)) {
+        const state = resolved.states.get(name);
+        if (!state) continue;
+        resolved.states.set(name, {
+            hidden: state.hidden || patch.hidden === true,
+            required: state.required || patch.required === true,
+            disabled: state.disabled || patch.disabled === true,
+        });
+    }
+    return resolved;
+}
+
+/** The fields' patches after `next`, the patches of a later answer: each field's keys that it sets replace them. */
+export function mergePatches(
+    current: Record<string, FieldPatch>,
+    next: Record<string, FieldPatch>,
+): Record<string, FieldPatch> {
+    const merged = { ...current };
+    for (const [name, patch] of Object.entries(next)) merged[name] = { ...merged[name], ...patch };
+    return merged;
+}
+
+/** The message of a JSON error answer, such as a policy's denial. */
+function responseMessage(failure: HttpResponseError): string | undefined {
+    try {
+        return (JSON.parse(failure.response.data) as { message?: string }).message || undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 /** Whether `operation`'s page shows the field disabled, through `disabled` or `disabledOn`. */

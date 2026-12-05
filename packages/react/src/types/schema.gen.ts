@@ -443,6 +443,42 @@ theirs: { [key in string]: JsonValue },
 version: number | string, };
 
 /**
+ * What a live field's `after_state_updated` changed in its form, which the form merges into what
+ * the user sees: the values it set, and what it changed in how the page shows each field.
+ */
+export type FormStatePatch = {
+/**
+ * The values set, by field, as the fields submit them.
+ */
+state?: { [key in string]: JsonValue },
+/**
+ * What changed in how the page shows each field, by field.
+ */
+fields?: { [key in string]: FieldPatch }, };
+
+/**
+ * What a live field's `after_state_updated` changed in how the page shows one field. A key that it
+ * left out keeps what the schema and the field's conditions show.
+ */
+export type FieldPatch = {
+/**
+ * The options that the select offers.
+ */
+options?: Array<SelectOption> | null,
+/**
+ * Whether the page hides the field.
+ */
+hidden?: boolean | null,
+/**
+ * Whether the page shows the field required.
+ */
+required?: boolean | null,
+/**
+ * Whether the page shows the field disabled.
+ */
+disabled?: boolean | null, };
+
+/**
  * A model managed by a panel.
  */
 export type Resource = {
@@ -828,7 +864,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * Where a field takes its value from while the user hasn't edited it: another field's value, as
@@ -848,6 +889,20 @@ using: Derive, };
  * How a field's value follows another's, in the browser.
  */
 export type Derive = "slug" | "copy" | "lowercase";
+
+/**
+ * When a live field sends the form's state: as its value changes, unless it waits for the user to
+ * leave it or to stop typing.
+ */
+export type LiveField = {
+/**
+ * Whether it waits for the user to leave the field.
+ */
+onBlur?: boolean,
+/**
+ * How many milliseconds it waits after the last change.
+ */
+debounce?: number | null, };
 
 /**
  * A value that follows the width of the screen. Each value holds from its breakpoint up, until the
@@ -1047,7 +1102,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A text input's `type`, when it isn't `text`.
@@ -1172,7 +1232,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A choice among options, or among the records of a related model.
@@ -1313,7 +1378,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * One option of a [`Select`]. The value is the text the browser sends for it.
@@ -1472,7 +1542,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
@@ -1603,7 +1678,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A checkbox with its label beside it.
@@ -1702,7 +1782,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A choice of one option among radio buttons, all shown at once.
@@ -1819,7 +1904,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A field that shows nothing and writes its value: the record's own on the edit page, or its
@@ -1916,7 +2006,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * The props every built-in entry has. An entry shows a value of the record and writes nothing: the
@@ -2568,7 +2663,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * An input that collects tags, each typed and added on its own. The wire carries them as a list of
@@ -2673,7 +2773,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
@@ -2784,7 +2889,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A color input. The wire carries the color as hex text, such as `#f59e0b`.
@@ -2883,7 +2993,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A time of day input. The wire carries the time as `HH:MM:SS`, or `HH:MM` without seconds, which no
@@ -2983,7 +3098,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A choice of several options shown as checkboxes, or of several records of a related model. The
@@ -3096,7 +3216,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A labelled group of components in a border, laid out in its own columns.
@@ -3441,7 +3566,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the
@@ -3559,7 +3689,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A button of a rich editor's toolbar, named as Filament's.
@@ -3676,7 +3811,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A button of a Markdown editor's toolbar, named as Filament's.
@@ -3826,7 +3966,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
@@ -3963,7 +4108,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
@@ -4093,7 +4243,12 @@ disabledWhen?: Expr | null,
 /**
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
-deriveFrom?: DeriveFrom | null, };
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null, };
 
 /**
  * An entry that a component of the host's asset module renders, as [`CustomField`] is a field.

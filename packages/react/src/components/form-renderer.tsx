@@ -28,6 +28,7 @@ import * as tabs from '@/components/layouts/tabs';
 import * as wizard from '@/components/layouts/wizard';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
+import { useLiveField } from '@/hooks/use-live-field';
 import { fieldState, type FieldState } from '@/lib/expr';
 import {
     descriptionId,
@@ -111,7 +112,8 @@ const MarkdownEditorField = lazy(() =>
  * validate it. Layouts nest components in their `children`, whose fields the form submits as its own. Entries show
  * the record's value under their name, and submit nothing. The host's fields and entries render the components that its
  * asset modules register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails
- * validation focuses the first invalid field.
+ * validation focuses the first invalid field. A live field sends the form's state to the server as it changes, and
+ * shows what its `after_state_updated` answers: the values it set, and the options of a select it replaced.
  */
 export function FormRenderer({
     store,
@@ -342,17 +344,19 @@ function BuiltinField({
 }) {
     const { store, resourceUrl, optionLabels, recordKey, files } = context;
     const { name } = component;
+    const live = useLiveField(store, component);
     // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
-    const props = controlProps(component, state, context, !showsReadOnly(component));
+    const props = controlProps(component, state, context, !showsReadOnly(component), live);
     switch (component.component) {
         case 'TextInput':
             return <textInput.TextInputField component={component} {...props} />;
         case 'Textarea':
             return <textarea.TextareaField component={component} {...props} />;
-        case 'Select':
+        case 'Select': {
+            const options = store.patches[name]?.options;
             return (
                 <select.SelectField
-                    component={component}
+                    component={options ? { ...component, options, optionGroups: [] } : component}
                     {...props}
                     optionsUrl={resourceUrl}
                     optionLabel={optionLabels[name]}
@@ -360,6 +364,7 @@ function BuiltinField({
                     recordKey={recordKey}
                 />
             );
+        }
         case 'Toggle':
             return <toggle.ToggleField component={component} {...props} />;
         case 'DateTimePicker':
@@ -461,7 +466,8 @@ function BuiltinField({
  * label, helper text and error. A control has no read-only state of its own, so a read-only field shows it disabled.
  */
 function HostField({ component, state, context }: { component: CustomField; state: FieldState; context: Context }) {
-    const props: CustomFieldProps = { component, ...controlProps(component, state, context, true) };
+    const live = useLiveField(context.store, component);
+    const props: CustomFieldProps = { component, ...controlProps(component, state, context, true, live) };
     return (
         <Field data-invalid={!!props.error}>
             <FieldHeading component={component} id={props.id} />
@@ -475,18 +481,25 @@ function HostField({ component, state, context }: { component: CustomField; stat
 }
 
 /**
- * What a field's control renders with, but its schema: its value in the store and the `onChange` that writes it, its
- * id, the ids that describe it, its error, and whether it is disabled, which a read-only field is too when its control
- * `disablesReadOnly`.
+ * What a field's control renders with, but its schema: its value in the store and the `live` `onChange` and `onBlur`
+ * that write it, its id, the ids that describe it, its error, and whether it is disabled, which a read-only field is
+ * too when its control `disablesReadOnly`.
  */
-function controlProps(component: FormField, state: FieldState, context: Context, disablesReadOnly: boolean) {
+function controlProps(
+    component: FormField,
+    state: FieldState,
+    context: Context,
+    disablesReadOnly: boolean,
+    live: ReturnType<typeof useLiveField>,
+) {
     const { store } = context;
     const { name, helperText, hint, hintIcon } = component;
     const error = store.errors[name];
     const id = (context.idPrefix ?? '') + name;
     return {
         value: store.values[name],
-        onChange: (value: Parameters<FormStore['setValue']>[1]) => store.setValue(name, value),
+        onChange: live.onChange,
+        onBlur: live.onBlur,
         id,
         ariaDescribedBy:
             [helperText && descriptionId(id), (hint || hintIcon) && hintId(id), error && errorId(id)]

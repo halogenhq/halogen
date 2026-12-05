@@ -98,7 +98,7 @@ pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
 pub use date_time_picker::DateTimePicker;
 pub use entry::{EntryBase, EntryStates};
-pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase};
+pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, LiveField};
 pub use fieldset::Fieldset;
 pub use file_upload::FileUpload;
 pub use grid::Grid;

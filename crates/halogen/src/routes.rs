@@ -9,13 +9,14 @@ use laravel::session::StartSession;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, assets, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options,
-    filter_options, imports, manifest, passwords, relation_managers, resources, uploads, user_menu_actions,
+    filter_options, form_states, imports, manifest, passwords, relation_managers, resources, uploads,
+    user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
     RequireVerifiedEmail, SCHEME_COOKIE, SetLocale, compression,
 };
-use crate::http::precognition::HandlePrecognitiveRequests;
+use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::{Panel, csp};
 
@@ -128,6 +129,9 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .post("/{resource}", resources::store::<U>)
                     .middleware(HandlePrecognitiveRequests);
                 route.post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>);
+                route
+                    .post("/{resource}/form-state", form_states::store::<U>)
+                    .middleware(precognition::throttle());
                 route.get("/{resource}/{key}", resources::show::<U>);
                 route.get("/{resource}/{key}/edit", resources::edit::<U>);
                 route

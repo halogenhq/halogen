@@ -7,6 +7,7 @@ use laravel::inertia::Props;
 use crate::Panel;
 use crate::action::Input;
 use crate::form::Form;
+use crate::form::state::live_fields_problem;
 use crate::http::PanelUser;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Breakpoints, Version};
@@ -108,8 +109,9 @@ impl<D: Dashboard> RegisteredDashboard<D> {
 
     /// What keeps the dashboard from booting, each naming the dashboard `name`: its filters' fields
     /// read one another in a cycle, or a field needs what only a resource has: a `unique` rule, which
-    /// needs a table, or options that a resource's routes serve, as a relationship select or a select
-    /// whose options follow another field.
+    /// needs a table, options that a resource's routes serve, as a relationship select or a select
+    /// whose options follow another field, or an `after_state_updated`, which only a resource's form
+    /// runs.
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
         if let Err(error) = self.filters.check(&[]) {
@@ -125,6 +127,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             };
             problems.push(format!("{name}'s filters can't have `{}`: {need}", field.name()));
         }
+        problems.extend(live_fields_problem(&self.filters, &format!("{name}'s filters")));
         problems
     }
 }

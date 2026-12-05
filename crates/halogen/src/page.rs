@@ -9,6 +9,7 @@ use laravel::routing::Router;
 use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, Input, PageActions};
+use crate::form::state::live_fields_problem;
 use crate::form::{Form, FormInput, Operation};
 use crate::http::PanelUser;
 use crate::http::handlers::{page_action_runs, pages};
@@ -196,6 +197,7 @@ impl<P: Page> Registered<P> {
         if let Err(error) = self.form.check(&[]) {
             problems.push(format!("{name}'s form: {error}"));
         }
+        problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
         for field in self.form.fields() {
             let need = if field.is_unique() {
                 "a `unique` rule needs a table"

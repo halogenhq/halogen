@@ -13,9 +13,10 @@ use super::fields::repeater::Items;
 use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
+use super::state::StateHook;
 use crate::model_column::label_for;
 use crate::resource::{BoxFuture, RecordOptions};
-use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, Visibility};
+use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Visibility};
 
 /// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
@@ -59,6 +60,8 @@ pub struct Field {
     max_items_for_processing: Option<usize>,
     is_virtual: bool,
     unique_where: Option<UniqueWhere>,
+    live: Option<LiveField>,
+    after_state_updated: Option<StateHook>,
 }
 
 impl Field {
@@ -100,6 +103,8 @@ impl Field {
             max_items_for_processing: None,
             is_virtual: false,
             unique_where: None,
+            live: None,
+            after_state_updated: None,
         }
     }
 
@@ -296,6 +301,11 @@ impl Field {
             required_when: self.required_when.clone(),
             disabled_when: self.disabled_when.clone(),
             derive_from: self.derive_from.clone(),
+            // Only a hook makes a request worth sending.
+            live: self
+                .after_state_updated
+                .as_ref()
+                .map(|_| self.live.unwrap_or(super::live::ON_CHANGE)),
         }
     }
 
@@ -520,6 +530,19 @@ impl Field {
 
     pub(crate) fn set_max_items_for_processing(&mut self, items: Option<usize>) {
         self.max_items_for_processing = items;
+    }
+
+    /// The field's `after_state_updated`, which its changes run on the server.
+    pub(crate) fn state_hook(&self) -> Option<&StateHook> {
+        self.after_state_updated.as_ref()
+    }
+
+    pub(crate) fn set_live(&mut self, live: LiveField) {
+        self.live = Some(live);
+    }
+
+    pub(crate) fn set_after_state_updated(&mut self, hook: StateHook) {
+        self.after_state_updated = Some(hook);
     }
 
     /// Whether a policy method decides who may see or change the field.
@@ -996,6 +1019,8 @@ macro_rules! field {
                 self
             }
         }
+
+        $crate::form::live::modifiers!($ty $(<$($v),+>)?);
 
         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
             fn to_schema(&self) -> $crate::schema::Component {

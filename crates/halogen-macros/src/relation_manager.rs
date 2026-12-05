@@ -878,7 +878,13 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             )
         },
         access: quote!(scope.related.access(user, record, ability).await),
-        boot_checks: quote!(#dissociate_check),
+        boot_checks: quote! {
+            #dissociate_check
+            problems.extend(::halogen::macro_support::live_fields_problem(
+                &form,
+                &::std::format!("{}'s form", ::core::stringify!(#resource)),
+            ));
+        },
         doctor: quote!(::core::option::Option::None),
     })
 }
