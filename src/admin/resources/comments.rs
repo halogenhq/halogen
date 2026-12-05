@@ -107,8 +107,7 @@ impl CommentResource {
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
-            .add::<Approve>()
-            .add::<MarkAsSpam>()
+            .group(ActionGroup::new().button_group().add::<Approve>().add::<MarkAsSpam>())
             .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
     }
 

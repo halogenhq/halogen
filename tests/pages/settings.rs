@@ -274,6 +274,33 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
     Ok(())
 }
 
+#[laravel::test]
+async fn an_editor_sends_five_test_emails_an_hour(app: Application) -> laravel::Result<()> {
+    publication().await?;
+    let editor = staff(Role::Editor).await?;
+    let mail = mail::fake();
+    let send = || {
+        app.halogen()
+            .call_page_form_action::<SettingsPage, SendTestEmail>(
+                FormData::new()
+                    .set(Settings::site_name, "The Forge")
+                    .set(Settings::contact_email, "desk@example.com"),
+            )
+            .acting_as(&editor)
+    };
+
+    for _ in 0..5 {
+        send().await.assert_ok();
+    }
+    send().await.assert_status(429).assert_header_present("retry-after");
+    mail.assert_sent_times::<Message>(5);
+
+    // The hour gives the attempts back one by one, every twelve minutes.
+    app.travel(12.minutes());
+    send().await.assert_ok();
+    Ok(())
+}
+
 fn invitee(name: &str, email: &str, role: Role) -> Invitee {
     Invitee {
         name: name.into(),

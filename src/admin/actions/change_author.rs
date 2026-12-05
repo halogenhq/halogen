@@ -51,7 +51,7 @@ impl Action<PostResource> for ChangeAuthor {
         post.update().user_id(author.id).await?;
         // Stored in the action's transaction, so a change that rolls back notifies nobody.
         if author.id != user.id {
-            PostResource::open_the_post(Notification::new("A post is yours"), post)?
+            PostResource::open_the_post(Notification::new("A post is yours"), post, [])?
                 .icon(Icon::UserPen)
                 .send_to_database(&author)
                 .await?;
