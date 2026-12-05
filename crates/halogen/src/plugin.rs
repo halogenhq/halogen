@@ -442,7 +442,9 @@ impl<U> Panel<U> {
 
 /// The bare specifiers that a host's asset module imports, and the panel's own module of each in
 /// `dist`, which an import map resolves them to, so that the host's components share the panel's
-/// module instances: one React, one Inertia router and one registry.
+/// module instances: one React, one Inertia router and one registry. UI SDK isn't among them: a
+/// host composes the primitives that `@halogenhq/react` exports, which run on the panel's one copy
+/// of UI SDK's core, as UI SDK requires, and keep the host on Halogen's API rather than on a beta's.
 const SHARED_MODULES: [(&str, &str); 6] = [
     ("react", "runtime/react.js"),
     ("react/jsx-runtime", "runtime/react-jsx-runtime.js"),
