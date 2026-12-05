@@ -1534,6 +1534,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             /// Decodes a field's input into the column's type, which the column tells, so that the
             /// macro never writes a type.
+            /// The JSON of `value`, as the create page's URL sends it for the form's field `name`, when
+            /// it is a value of the field's column.
+            fn fill_value(name: &str, value: Value) -> ::core::option::Option<Value> {
+                #(
+                    if name == ::laravel::model::Column::name(&ResourceModel::#columns) {
+                        return ::halogen::macro_support::query_value(ResourceModel::#columns, value);
+                    }
+                )*
+                let _ = (name, value);
+                ::core::option::Option::None
+            }
+
             fn take<T: ::halogen::form::FormValue>(
                 form: &mut ::halogen::macro_support::FormInput,
                 column: ::laravel::model::Column<ResourceModel, T>,
@@ -2834,6 +2846,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::std::boxed::Box::pin(self.form.schema_for(user))
                 }
 
+                fn create_form_for<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    fill: Map<String, Value>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
+                    ::std::boxed::Box::pin(::halogen::macro_support::fill_form(&self.form, user, fill, fill_value))
+                }
+
                 fn form_fields(&self) -> ::std::vec::Vec<&::halogen::form::Field> {
                     self.form.fields().collect()
                 }
@@ -3527,6 +3547,20 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             /// `PostResource::url(ResourcePage::Edit(&post.id))`.
             pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
                 page.url::<#user>(&#labels.slug)
+            }
+
+            /// The URL of the create page, starting the fields that `fill` sets with its values, as in
+            /// `CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id))`. The page
+            /// leaves out a value for a field that the user may not see or change.
+            pub fn create_url_with(
+                fill: impl ::core::ops::FnOnce(&mut ::halogen::form::FormData<#model>),
+            ) -> ::laravel::Result<::std::string::String> {
+                let mut data = ::halogen::form::FormData::new();
+                fill(&mut data);
+                ::core::result::Result::Ok(::halogen::macro_support::fill_url(
+                    ::halogen::ResourcePage::<RouteKey>::Create.url::<#user>(&#labels.slug)?,
+                    data,
+                ))
             }
         },
         action_fields: quote! {

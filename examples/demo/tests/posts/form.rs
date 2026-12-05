@@ -938,3 +938,49 @@ async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) ->
     assert_eq!(tag_names(&post).await?, ["Rust"], "the detach rolled back too");
     Ok(())
 }
+
+#[laravel::test]
+async fn a_create_link_fills_only_the_fields_that_the_writer_may_change(app: Application) -> laravel::Result<()> {
+    let contributor = User::factory().contributor().create().await?;
+    let admin = User::factory().admin().create().await?;
+    let url = format!(
+        "{}?fill[title]=Pitch&fill[reading_time]=5&fill[fee]=500&fill[published]=1&fill[featured]=1\
+         &fill[user_id]={}&fill[unknown]=x",
+        app.halogen().create_url::<PostResource>(),
+        admin.id,
+    );
+
+    // A contributor can't see the fee or the featured flag, nor publish, and no one chooses the
+    // author.
+    let page = app.get(&url).acting_as(&contributor).await;
+    let page = page.assert_halogen();
+    assert_eq!(page.form_field("title")["default"], "Pitch");
+    assert_eq!(
+        page.form_field("reading_time")["default"],
+        5,
+        "the text is read as the column's number"
+    );
+    assert_ne!(
+        page.form_field("published")["default"],
+        true,
+        "a field they can't change keeps its own"
+    );
+    for hidden in ["fee", "featured"] {
+        page.assert_form_field_does_not_exist(hidden);
+    }
+    assert!(
+        page.form_field("user_id").get("default").is_none(),
+        "the server sets the author"
+    );
+    page.equals("optionLabels", json!({}));
+
+    // An admin sees and changes them, and a value that isn't one of its column's is left out.
+    let url = format!("{url}&fill[expires_on]=soon");
+    let page = app.get(&url).acting_as(&admin).await;
+    let page = page.assert_halogen();
+    assert_eq!(page.form_field("fee")["default"], 500);
+    assert_eq!(page.form_field("published")["default"], true);
+    assert_eq!(page.form_field("featured")["default"], true);
+    assert!(page.form_field("expires_on").get("default").is_none());
+    Ok(())
+}

@@ -76,6 +76,19 @@ pub trait Resource<U>: Send + Sync {
     /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
     fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
 
+    /// The create page's form as [`form_for`](Self::form_for) gives it, starting with the values of
+    /// `fill`, by field, which the page's URL sets as `?fill[post_id]=12`. A value is kept when it is
+    /// one of its column's, for a field that a create writes and that `user` may see and change, and
+    /// the create validates it as any other input.
+    fn create_form_for<'a>(
+        &'a self,
+        user: &'a U,
+        fill: Map<String, Value>,
+    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
+        let _ = fill;
+        self.form_for(user)
+    }
+
     /// The fields of the form, which the uploads of its file fields and the previews of their files
     /// read.
     fn form_fields(&self) -> Vec<&Field>;

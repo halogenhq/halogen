@@ -15,6 +15,7 @@ use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQuery, Update, key_segment};
+use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
@@ -119,16 +120,21 @@ async fn tab_counts<U: PanelUser>(
     Ok(counts)
 }
 
+/// The create page, under the policy's `create`. Its URL's `fill[..]` starts fields with values, as
+/// `?fill[post_id]=12`, which `Resource::create_form_for` keeps or leaves out.
 pub async fn create<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
+    request: Request,
 ) -> laravel::Result<Page> {
     let resource = Arc::clone(panel.find(&slug)?);
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    let (schema, access, schema_prop) = page_schema(&user, &resource).await?;
+    let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
+    let form = resource.create_form_for(&user, fill).await?;
+    let (schema, access, schema_prop) = once_schema(with_form(&*resource, &user, form).await?)?;
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     Ok(inertia::render(
@@ -309,7 +315,15 @@ pub(crate) async fn visible_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
 ) -> laravel::Result<(schema::Resource, FieldAccess)> {
-    let (form, access) = resource.form_for(user).await?;
+    with_form(resource, user, resource.form_for(user).await?).await
+}
+
+/// The resource's schema as [`visible_schema`] gives it, with `form` as the user may see it.
+async fn with_form<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    (form, access): (schema::Form, FieldAccess),
+) -> laravel::Result<(schema::Resource, FieldAccess)> {
     let schema = schema::Resource {
         form,
         ..resource.index_schema(user, &[]).await?
@@ -318,14 +332,21 @@ pub(crate) async fn visible_schema<U: PanelUser>(
 }
 
 /// The resource's [`visible_schema`] for `user`, with what they may do with its fields, and the
-/// schema as a `once` prop that the browser keeps from page to page, under a key that tells apart
-/// what each user may see in each locale with no query: a hash of the visible schema. The list, the
-/// create and the record pages send the same schema, so that a visit between them sends it once.
+/// schema as a `once` prop (see [`once_schema`]).
 async fn page_schema<U: PanelUser>(
     user: &U,
     resource: &Arc<dyn Resource<U>>,
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
-    let (schema, access) = visible_schema(&**resource, user).await?;
+    once_schema(visible_schema(&**resource, user).await?)
+}
+
+/// The schema, with what the user may do with its fields, and the schema as a `once` prop that the
+/// browser keeps from page to page, under a key that tells apart what each user may see in each
+/// locale with no query: a hash of the visible schema. The list, the create and the record pages
+/// send the same schema, so that a visit between them sends it once.
+fn once_schema(
+    (schema, access): (schema::Resource, FieldAccess),
+) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
     let mut hasher = DefaultHasher::new();
     serde_json::to_string(&schema)?.hash(&mut hasher);
     let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());

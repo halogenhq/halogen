@@ -300,12 +300,20 @@ impl FieldAccess {
         self.is_hidden(field) || self.is_read_only(field)
     }
 
-    /// The value that the field's `default_for` starts the user's create page with.
+    /// The value that the field's `default_for`, or the create page's URL, starts the user's create
+    /// page with.
     pub fn default_of(&self, field: &str) -> Option<&Value> {
         self.defaults.get(field)
     }
 
-    /// The values that the fields' `default_for` start the user's create page with, by field.
+    /// Starts the user's create page with `value` for the field `field`, which the create page's URL
+    /// asks for.
+    pub(crate) fn fill(&mut self, field: &'static str, value: Value) {
+        self.defaults.insert(field, value);
+    }
+
+    /// The values that the fields' `default_for`, or the create page's URL, start the user's create
+    /// page with, by field.
     pub fn defaults(&self) -> Map<String, Value> {
         self.defaults
             .iter()
