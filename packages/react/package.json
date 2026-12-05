@@ -26,8 +26,9 @@
         "types:check": "tsc --noEmit",
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
-        "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs && npm run bundle:check",
+        "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs && npm run bundle:check && npm run tree:check",
         "bundle:check": "git grep --untracked -a -l -F data-agent- -- ':/crates/halogen/dist'; test $? -eq 1",
+        "tree:check": "git grep --untracked -a -n -o -E -e '@base[-]ui' -e 'Base[ ]UI' -e 'cmd[k]' -e 'tinyke[y]s' -- src package.json ':/crates/halogen/dist' ':/examples/demo/e2e' ':/crates/halogen/docs' ':/.agents/skills' ':/crates/halogen/resources/agents' ':/README.md' ':/SECURITY.md' ':/crates/*/README.md' ':/examples/demo/README.md' ':(top,exclude)*.png' ':(top,exclude)*.woff2'; test $? -eq 1",
         "test": "vitest run",
         "size": "size-limit"
     },
