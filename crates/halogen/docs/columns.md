@@ -17,33 +17,43 @@
 
 A resource's `table` builds its list page: the columns, the [filters](filters.md), the tabs, the search, the sorting and the pagination. Every column takes a typed column, such as `Post::title`, and the options that format a value compile only for the column types they fit: `date_time()` on a timestamp or a date, `money("VND")` on a number, `IconColumn::boolean()` on a `bool`.
 
-The list's state lives in the URL, as `/admin/posts?search=rust&sort=-published_at&filter[stage][]=draft&page=2`, so a filtered list can be bookmarked and shared. The browser remembers each list's last query, and a visit to the list without one, such as from the sidebar or after a save, returns to it. The server reads only what the table declares: its searchable and sortable columns, its filters and its tabs, whatever else the URL says.
+The list's state lives in the URL, as `/admin/posts?search=rust&sort=-published_at&filter[stage][]=draft&page=2`, so that a filtered list can be bookmarked and shared. The browser remembers each list's last query, and a visit to the list without one, such as from the sidebar or after a save, returns to it. The server reads only what the table declares, its searchable and sortable columns, its filters and its tabs, whatever else the URL says.
 
 ## Available columns
 
 | Column | Column types | Options of its own |
 |---|---|---|
 | `TextColumn` | Any | `sortable`, `searchable` (text only), `without_search_folding`, `sort_collation`, `description`, `limit`, `wrap`, `line_clamp`, `copyable`, `badge`, `color`, `colors`, `labels`, `prefix`, `suffix`, `placeholder`, `default`, `icon`, `tooltip`; on a number, `numeric(0)`, `money("VND")`; on a `Timestamp` or `civil::Date`, `date`, `date_time`, `time`, `since`; on a list such as `Json<Vec<String>>`, `list`, `limit_list(2)` |
-| `TextColumn::relationship(Post::user, User::name)` | A column of a related record | as `TextColumn`; `sortable` through a `#[belongs_to]` relation |
-| `TextColumn::count(Post::comments)` | How many records a relation relates | as `TextColumn` |
-| `TextColumn::exists`, `sum(User::posts, Post::fee)`, `avg` | Whether a relation relates any record, or the sum or average of their column | as `TextColumn`, without `sortable` and `searchable` |
-| `TextColumn::computed("name", \|subscriber: &Subscriber\| ..)` | What the closure computes from the record | as `TextColumn`, with `sortable_by([..])` in place of `sortable` and `searchable` |
+| `TextColumn::relationship(Post::user, User::name)` | A column of a related record | As `TextColumn`; `sortable` through a `#[belongs_to]` relation |
+| `TextColumn::count(Post::comments)` | How many records a relation relates | As `TextColumn` |
+| `TextColumn::exists`, `sum(User::posts, Post::fee)`, `avg` | Whether a relation relates any record, or the sum or average of their column | As `TextColumn`, without `sortable` and `searchable` |
+| `TextColumn::computed("name", \|subscriber: &Subscriber\| ..)` | What the closure computes from the record | As `TextColumn`, with `sortable_by([..])` in place of `sortable` and `searchable` |
 | `IconColumn` | Any | `sortable`, `icons`, `colors`; on a `bool`, `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
-| `ImageColumn` | An image's URL or path, a list of them, or an `Option` of one | `alt` or `decorative`, which it needs; `sortable`, `circular`, `size`, `default_url`, `disk`, `visibility`; on a list, `stacked`, `limit` |
+| `ImageColumn` | An image's URL or path, a list of them, or an `Option` of one | `alt` or `decorative`, one of which it needs; `sortable`, `circular`, `size`, `default_url`, `disk`, `visibility`; on a list, `stacked`, `limit` |
 
 A column of your own, whose cell is your React, is a [custom column](plugins.md#custom-fields-columns-and-entries).
 
 ## Options of every column
 
-Every column has `label`, which defaults to the column's name in sentence case, `toggleable`, which lets users hide it, `toggleable_hidden_by_default`, `alignment(Alignment::Center)`, `width("8rem")`, `visible_from(Breakpoint::Md)`, `header_tooltip`, `sort_nulls(Nulls::First)`, `hidden()` and `visible_when(PostPolicy::view_fee)`. The browser remembers which columns each user hid, per panel and resource.
+Every column has these options:
 
-`visible_when` shows a column only to the users whom a `#[policy]` method without a record allows, and `hidden()` to nobody. A column that the user may not see leaves the page whole: its values leave the records, and the table can't be searched, sorted or filtered by it, so The Forge's writers never receive what the magazine pays them.
+- `label`, which defaults to the column's name in sentence case, and `header_tooltip`, which explains the column in its header.
+- `toggleable()`, which lets users hide the column, and `toggleable_hidden_by_default()`, which hides it until they show it. The browser remembers which columns each user hid, per panel and resource.
+- `alignment(Alignment::Center)`, `width("8rem")` and `visible_from(Breakpoint::Md)`, which shows the column only on screens at least that wide.
+- `sort_nulls(Nulls::First)`, which orders the records without a value (see [Sorting](#sorting)).
+- `visible_when(PostPolicy::view_fee)`, which shows the column only to the users whom a `#[policy]` method without a record allows, and `hidden()`, which shows it to nobody.
+
+A column that the user may not see leaves the page whole: its values leave the records, and the table can't be searched, sorted or filtered by it, so that The Forge's writers never receive what the magazine pays them.
 
 ## Text columns
 
-`TextColumn` shows a value as text. A timestamp shows as stored until `date_time`, `date`, `time` or `since` formats it in the viewer's locale and time zone, and a number until `numeric` or `money` formats it, aligned at the end. `badge()` shows the value as a badge, gray unless `color` or `colors` colors it, and `labels` shows a label for each value. `colors`, `icons` and `labels` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins; an enum that implements `halogen::HasOptions` gives its labels as `Stage::options()`, and one that derives `halogen::HasColor` or `HasIcon` its colors as `Stage::colors()` and its icons as `Stage::icons()` (see [Choices](fields.md#choices)). `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+`TextColumn` shows a value as text. A timestamp shows as stored until `date_time`, `date`, `time` or `since` formats it in the viewer's locale and time zone, and a number until `numeric(2)` formats it with that many decimal places, or `money("VND")` as an amount of an ISO 4217 currency; a formatted number aligns at the end.
 
-`description(Post::excerpt)` shows another column of the record under the value. `limit(60)` cuts a long text, which shows whole on hover, `wrap()` wraps it, and `line_clamp(2)` wraps it and keeps its first lines. `tooltip` explains each cell, and `copyable()` copies the value with a click, as The Forge's editors paste a tag's hashtag into a social post. `placeholder` shows for an empty value, and `default(0)` stands in for one, formatted as any other value.
+`badge()` shows the value as a badge, gray unless `color` or `colors` colors it, and `labels` shows a label for each value. `colors` and `labels`, as `IconColumn`'s `icons` and `colors`, take pairs of a value of the column's own type and what it shows, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins. An enum gives them all at once: one that implements `halogen::HasOptions` gives its labels as `Stage::options()`, and one that derives `halogen::HasColor` or `HasIcon` gives its colors as `Stage::colors()` and its icons as `Stage::icons()` (see [Choices](fields.md#choices)). `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+
+`description(Post::excerpt)` shows another column of the record under the value. `limit(60)` cuts a long text, which shows whole on hover, `wrap()` wraps it, and `line_clamp(2)` wraps it and keeps its first lines. `prefix` and `suffix` frame the value, `icon` shows an icon before it, `tooltip` explains each cell, and `copyable()` copies the value with a click, as The Forge's editors paste a tag's hashtag into a social post. `placeholder` shows for an empty value, and `default(0)` stands in for one, formatted as any other value. A list shows its items separated by commas, or one per line with `list()`, and `limit_list(2)` shows its first items and how many more there are.
+
+The Forge's posts list shows each post's stage in its color, its author and category, and its fee to the admins alone:
 
 ```rust
 # use app::*;
@@ -92,7 +102,7 @@ impl PostResource {
 
 ## Relationship columns
 
-`TextColumn::relationship(Post::user, User::name)` shows a column of the record that a relation relates, and on a text column, searches through any relation. It sorts only through a `#[belongs_to]` relation, whose foreign key the record holds, which the panel checks when it boots. `count` shows how many records a relation relates, and sorts by it; `exists`, `sum` and `avg` show whether there are any, or an aggregate of their column, and neither sort nor search. The list loads each page's related records, or their aggregate, with one more query. The Forge's staff list sums up each writer's work:
+`TextColumn::relationship(Post::user, User::name)` shows a column of the record that a relation relates, or nothing when there is none. On a text column, it searches through any relation, and it sorts only through a `#[belongs_to]` relation, whose foreign key the record holds, which the panel checks when it boots. `count` shows how many records a relation relates, and sorts by it when `sortable()`. `exists` shows whether there are any, `sum` the sum of their column, 0 when there are none, and `avg` its average, or nothing when none has a value; these three neither sort nor search. The list loads each page's related records, or their aggregate, with one more query. The Forge's staff list sums up each writer's work:
 
 ```rust
 # use app::*;
@@ -129,7 +139,9 @@ impl StaffResource {
 
 ## Icon and image columns
 
-`IconColumn` shows an icon for each value, which `icons` and `colors` choose, and `boolean()` a check or a cross on a `bool` column, which `true_icon`, `false_icon`, `true_color` and `false_color` change. `ImageColumn` shows an image from its URL, or with `disk`, from a path on that disk, such as a `FileUpload`'s. The disk named `public` serves public URLs, and any other disk signed URLs that last 30 minutes, unless `visibility` says otherwise. An image column compiles only once `alt` describes its images, or `decorative()` says that they add nothing the row doesn't say, so every image has a text alternative.
+`IconColumn` shows an icon for each value, which `icons` and `colors` choose. On a `bool` column, `boolean()` shows a check or a cross, which `true_icon`, `false_icon`, `true_color` and `false_color` change.
+
+`ImageColumn` shows an image from its URL, or with `disk`, from a path on that disk, such as a `FileUpload`'s. The disk named `public` serves public URLs, and any other disk signed URLs that last 30 minutes, unless `visibility` says otherwise. An image column compiles only once `alt` describes its images, or `decorative()` says that they add nothing the row doesn't say, so that every image has a text alternative. `circular()` crops the images round, `size` sets their height in pixels, 40 unless set, and `default_url` shows an image for a record without one; on a list of images, `stacked()` overlaps them, and `limit(3)` shows the first ones and how many more there are.
 
 A meetup's row shows where it happens and whether its agenda is set, and a venue's row its photos:
 
@@ -186,9 +198,9 @@ impl VenueResource {
 
 ## Search
 
-A list with searchable columns has a search box, and a list without any has none. The search splits into words, and a record matches when each word, or each `"quoted phrase"`, is in one of the searchable columns, so "rust release" finds "Release notes for Rust". `.split_search_terms(false)` searches for the whole text instead, as The Forge's moderators paste an exact spam phrase. `.searchable((Post::id, Post::slug))` on the table searches more columns, shown or not: a text column for the words it contains, and any other column for a word that decodes as its type and equals its value, such as a post's ID. Only text columns are searchable in a column's own `searchable()`. The search is cut to 1,000 characters, and one of more than 50 words is searched for as a whole.
+A list with searchable columns has a search box, and a list without any has none. Only text columns are searchable through a column's own `searchable()`. The search splits into words, and a record matches when each word, or each `"quoted phrase"`, is in one of the searchable columns, so that "rust release" finds "Release notes for Rust". `.split_search_terms(false)` searches for the whole text instead, as The Forge's moderators paste an exact spam phrase. `.searchable((Post::id, Post::slug))` on the table searches more columns, shown or not: a text column for the words it contains, and any other column for a word that decodes as its type and equals its value, such as a post's ID. The search is cut to 1,000 characters, and a search of more than 50 words is searched for as a whole.
 
-The search ignores case and accents, so "pho" and "PHỞ" both find "Phở", and "huong" finds the posts of Trần Thị Hương through the author column. Postgres does it with the `unaccent` extension, which a migration creates:
+The search ignores case and accents, so that "pho" and "PHỞ" both find "Phở", and "huong" finds the posts of Trần Thị Hương through the author column. Postgres does it with the `unaccent` extension, which a migration creates:
 
 ```rust
 use laravel::db::{AnyTransaction, Driver};
@@ -202,7 +214,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-MySQL and MariaDB compare with an accent- and case-insensitive collation, `utf8mb4_0900_ai_ci` and `utf8mb4_uca1400_ai_ci`. SQLite's `LIKE` ignores the case of ASCII letters only, so on SQLite "pho" finds "Pho" but neither "Phở" nor "PHỞ": laravel-rust offers no way to fold Unicode text on SQLite's connections. `without_search_folding()` searches a text column for the exact text, telling case and accents apart, as The Forge's old links are paths:
+MySQL and MariaDB compare with an accent- and case-insensitive collation, `utf8mb4_0900_ai_ci` and `utf8mb4_uca1400_ai_ci`. SQLite's `LIKE` ignores the case of ASCII letters only, so that on SQLite "pho" finds "Pho" but neither "Phở" nor "PHỞ": laravel-rust offers no way to fold Unicode text on SQLite's connections. `without_search_folding()` searches a text column for the exact text, telling case and accents apart, as The Forge's old links are paths:
 
 ```rust
 # use app::models::Redirect;
@@ -222,16 +234,21 @@ TextColumn::new(Redirect::from_path)
 
 `sortable()` lets users sort by a column, which the URL spells `sort=title`, or `sort=-title` for descending. `.default_sort(Comment::created_at, SortDirection::Desc)` sorts a list whose URL asks for no sort, with the header showing its arrow, and lets the list be sorted by that column whether or not it is `sortable()`. A computed column sorts by the model columns that `sortable_by([Subscriber::first_name, Subscriber::email])` names, in turn; calling it again adds a tie-breaker of another type.
 
-A sort orders the same way on every database. The records without a value come last in both directions, so The Forge's drafts, which have no publication date, follow the published posts whichever way Published at sorts; `sort_nulls(Nulls::First)` puts them first, as the newsletter's unscheduled issues come before the scheduled ones. Text sorts alphabetically, upper and lower case together: in the database's collation on Postgres, MySQL and MariaDB, which a UTF-8 database orders by language, and with `NOCASE` on SQLite, which folds ASCII letters only. Both apply to every column a sort orders by, those that only `sortable_by` and `default_sort` name included. `sort_collation(Collation::Binary)` sorts a text column by code point, upper case first, as for paths and codes. A cursor-paginated table compares its sort's columns as they are, so it keeps the database's own order of text there.
+A sort orders the same way on every database, by two rules that apply to every column it orders by, those that only `sortable_by` and `default_sort` name included:
+
+- The records without a value come last in both directions, so that The Forge's drafts, which have no publication date, follow the published posts whichever way Published at sorts. `sort_nulls(Nulls::First)` puts them first, as the newsletter's unscheduled issues come before the scheduled ones.
+- Text sorts alphabetically, upper and lower case together: in the database's collation on Postgres, MySQL and MariaDB, which a UTF-8 database orders by language, and with `NOCASE` on SQLite, which folds ASCII letters only. `sort_collation(Collation::Binary)` sorts a text column by code point, upper case first, as for paths and codes.
+
+A cursor-paginated table compares its sort's columns as they are, so that it keeps the database's own order of text.
 
 ## Pagination
 
-A table pages by number, with a total, and offers 10, 25, 50 or 100 rows a page. `.paginated([25, 50, 100])` sets the sizes it offers, which are the only ones a request may ask for, and `.default_pagination_page_option(50)` the size it starts with; no page holds more than 100 rows. Two modes skip the count, which a large table needs:
+A table pages by number, with a total, and offers 10, 25, 50 or 100 rows a page. `.paginated([25, 50, 100])` sets the sizes it offers, which are the only ones a request may ask for, and `.default_pagination_page_option(50)` the size it starts with, which is otherwise the first it offers; no page holds more than 100 rows. Two modes skip the count, which a large table needs:
 
 - `.simple_paginate()` offers previous and next only.
-- `.cursor_paginate()` pages after a cursor rather than an offset, which keeps deep pages fast. A cursor holds the sorted columns' values, which can't be `NULL`, so a cursor-paginated table sorts only by columns that never hold `NULL`, those of `sortable_by` and `default_sort` included, and never by a `count`; the panel fails to boot otherwise, naming the sort and the column.
+- `.cursor_paginate()` pages after a cursor rather than an offset, which keeps deep pages fast. A cursor holds the sorted columns' values, which can't be `NULL`, so a cursor-paginated table sorts only by columns that never hold `NULL`, those of `sortable_by` and `default_sort` included, and never by a `count`. The panel fails to boot otherwise, naming the sort and the column.
 
-The Forge's subscribers are a long list. Some readers give no last name, so the name sorts by the first name and the address, which every reader has:
+The Forge's subscribers are a long list. Some readers give no last name, so the name sorts by the first name and then the address, which every reader has:
 
 ```rust
 # use app::*;
@@ -269,7 +286,9 @@ impl SubscriberResource {
 
 ## Tabs
 
-`.tabs([..])` puts tabs above the list, which the URL names as `?tab=pending`; the first is open without one. `Tab::new("pending")` is labelled "Pending" unless `label` says otherwise, `filter(Comment::status, CommentStatus::Pending)` keeps the records whose column holds the value, or is `NULL` for `None`, and each further `filter` narrows them again, `icon` adds an icon, and `badge_count()` shows how many records the tab holds, in a table that pages by number. The Forge's moderation queue has a tab per status:
+`.tabs([..])` puts tabs above the list, which the URL names as `?tab=pending`; the first is open without one. `Tab::new("pending")` is labelled "Pending" unless `label` says otherwise, and `icon` adds an icon. `filter(Comment::status, CommentStatus::Pending)` keeps the records whose column holds the value, or is `NULL` for `None`, and each further `filter` narrows them again. `badge_count()` shows how many records the tab holds, in a table that pages by number.
+
+The Forge's moderation queue has a tab per status, newest comments first. The same table sets the empty state, the polling, the selection and the rows that the next sections describe:
 
 ```rust
 # use app::*;
@@ -323,10 +342,10 @@ impl CommentResource {
 
 ## Empty states and polling
 
-A list without any record says so: "No comments" for the comments resource, unless `.empty_state_heading(..)`, `.empty_state_description(..)` and `.empty_state_icon(..)` say otherwise, as the moderation queue above does. A search or a filter that matches nothing offers a Reset instead. `.poll(Duration::from_secs(30))` reloads the records while the list is open, keeping the selection, so that new comments arrive as the moderators work.
+A list without any record says so: "No comments" for the comments resource, unless `.empty_state_heading(..)`, `.empty_state_description(..)` and `.empty_state_icon(..)` say otherwise, as the moderation queue does. A search or a filter that matches nothing offers a Reset instead. `.poll(Duration::from_secs(30))` reloads the records while the list is open, keeping the selection, so that incoming comments reach the moderators as they work.
 
 ## Rows and selection
 
 Each row links to the record's edit page, or to its View page for a user who may only view it, and prefetches that page as the pointer passes over it, or on a page of more than 50 rows, as the button goes down. `.record_url(|post: &Post| ..)` links the rows elsewhere, to a relative URL or an `http`, `https`, `mailto` or `tel` one; a record without such a URL isn't a link. `.without_record_url()` links the rows nowhere, as the moderation queue works from its row actions. The create page offers "Create & create another", which saves and returns to a blank form, unless the table says `.without_create_another()`.
 
-A user selects rows for the [bulk actions](actions.md#bulk-actions), on the page or across every record that the list matches. A selection runs on at most 1,000 records, or as many as `.max_selectable_records(500)` says, and a larger one runs on none. `.select_current_page_only()` keeps the selection to the pages the user selected, as a cursor-paginated table has no total to select across.
+A user selects rows for the [bulk actions](actions.md#bulk-actions), on the page or across every record that the list matches. A bulk action runs on at most 1,000 records, or as many as `.max_selectable_records(500)` says, and on none when more are selected; the list offers to select every matching record only when they are no more. `.select_current_page_only()` leaves that offer out, so that a selection holds the rows of the pages the user selected, as a cursor-paginated table has no total to select across.
