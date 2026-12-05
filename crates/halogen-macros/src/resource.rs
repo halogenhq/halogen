@@ -811,6 +811,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(width) => quote_spanned!(width.span()=> ::core::option::Option::Some::<::halogen::Width>(#width)),
         None => quote!(::core::option::Option::None),
     };
+    let form_actions_are_sticky = !args.without_sticky_form_actions;
+    let autosave = match &args.autosave {
+        Some(delay) => {
+            quote_spanned!(delay.span()=> ::core::option::Option::Some(::halogen::macro_support::milliseconds(#delay)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
     // struct that isn't a `#[model]` fails the first check. The model is then named `ResourceModel`
@@ -1711,6 +1718,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         ..resource.table.to_schema()
                     },
                     max_content_width: #max_content_width,
+                    form_actions_are_sticky: #form_actions_are_sticky,
+                    autosave: #autosave,
                 }
             }
 

@@ -9,6 +9,7 @@
 - [Rules that need the user](#rules-that-need-the-user)
 - [Hooks](#hooks)
 - [Changing the form's data](#changing-the-forms-data)
+- [Saving the form](#saving-the-form)
 - [After a save](#after-a-save)
 - [The View page](#the-view-page)
 - [Stale saves](#stale-saves)
@@ -140,6 +141,8 @@ The macro's arguments:
 | `view` | `false`. `view = true` authorizes the View page with the policy's `view` method rather than `update`. |
 | `version` | `updated_at`. An integer column that versions the records, as `version = Post::lock_version` (see [Stale saves](#stale-saves)). |
 | `database_transactions` | The panel's [`database_transactions()`](#transactions-and-write-events). `true` or `false` overrides it for this resource. |
+| `autosave` | None. A `std::time::Duration` after which the edit page saves the form on its own once the user stops changing it, as `autosave = Duration::from_secs(5)` (see [Saving the form](#saving-the-form)). |
+| `without_sticky_form_actions` | Off. Keeps the create and edit forms' buttons below the form rather than in a bar at the bottom of the window. |
 | `without_projection`, `without_version_check` | Off. Security opt-outs, which [Security](security.md) describes. |
 
 The `impl` block holds `form` and `table`, which are required, and any of these optional functions:
@@ -466,9 +469,50 @@ fn publish_now(data: &mut FormData<Post>) {
 
 A value that depends only on who creates the record belongs on its field instead, with [`Hidden::fill_on_create`](fields.md#who-sees-and-changes-a-field).
 
+## Saving the form
+
+The create and edit forms keep their buttons, Create or Save changes, and Cancel, in a bar at the bottom of the window while the form runs past it, so a long form saves from anywhere in it. The bar says "Unsaved changes" once the user changes a value, and ⌘S or Ctrl+S saves the form as its first button does, from any field, the shortcut sheet listing it. `without_sticky_form_actions` keeps the buttons below the form instead. A form with a [wizard](fields.md#layouts) shows its buttons in the wizard's last step, without the bar or the shortcut.
+
+`autosave` makes the edit page save on its own once the user has stopped changing the form for the delay it gives. The Forge's writers draft long posts, which a closed tab must never lose, so a post's edit page saves five seconds after they stop typing:
+
+```rust
+# use app::*;
+use std::time::Duration;
+
+use halogen::form::{Form, RichEditor, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Post, PostPolicy};
+
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    version = Post::lock_version,
+    record_title_attribute = Post::title,
+    autosave = Duration::from_secs(5)
+)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255),
+            RichEditor::new(Post::content),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+An autosave is a save of the whole form, under the policy's `update`, the form's validation, the hooks and the [version check](#stale-saves), so it writes nothing that the Save button wouldn't. Each pause makes one save of every change since the last, and one `RecordUpdated` when it changes a column, rather than one for each keystroke; an autosave that changes nothing dispatches no event. It shows no toast and keeps the page where it was scrolled: the bar says "Saving…", then "Saved", or "Not saved" when the input is invalid, a hook refuses it or the network fails, and the form's errors show under their fields as a save's do. A failed autosave waits for the user's next change before it tries again. What the user types while one runs stays in the form, unsaved, for the next. An autosave that another save overtook opens the conflict dialog, as a save does.
+
+`halogen::testing` saves as the edit page does on its own with `app.halogen().autosave::<PostResource>(post.id, data)`, which goes back to the edit page without a toast.
+
 ## After a save
 
-The create page opens the record it created, and the edit page stays on the record it saved: each goes to the record's edit page. `Panel::resource_create_page_redirect` and `resource_edit_page_redirect` choose another page for every resource of the panel, `RedirectPage::Index`, `Edit` or `View`. A record page that the user may not open falls back to the edit page, then the View page, then the list. "Create & create another" returns to the create page, and a [section that saves alone](fields.md#layouts) returns to the edit page.
+The create page opens the record it created, and the edit page stays on the record it saved: each goes to the record's edit page. `Panel::resource_create_page_redirect` and `resource_edit_page_redirect` choose another page for every resource of the panel, `RedirectPage::Index`, `Edit` or `View`. A record page that the user may not open falls back to the edit page, then the View page, then the list. "Create & create another" returns to the create page, and a [section that saves alone](fields.md#layouts) and an [autosave](#saving-the-form) return to the edit page.
 
 A resource's `create_page_redirect(record)` and `edit_page_redirect(record)` choose for its own pages, with a `ResourcePage` typed by its route key. The Forge's community team adds readers one after another from support requests, so a subscriber's create returns to the list:
 
@@ -539,7 +583,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-The redirects and the toasts are plain functions of the saved record, so they aren't `async`. A [relation manager](#relation-managers) saves in a modal that stays on its page, so it takes the toasts' hooks and not the redirects'. [Testing](testing.md#notifications-and-denied-writes) asserts on the toast and on where the save went.
+The redirects and the toasts are plain functions of the saved record, so they aren't `async`. An autosave shows neither the toast nor the redirect, since its bar says it saved. A [relation manager](#relation-managers) saves in a modal that stays on its page, so it takes the toasts' hooks and not the redirects'. [Testing](testing.md#notifications-and-denied-writes) asserts on the toast and on where the save went.
 
 ## The View page
 
@@ -547,7 +591,7 @@ A record's View page, at `/admin/posts/{key}`, shows the form read-only, or the 
 
 ## Stale saves
 
-Two people editing one record never overwrite each other's work silently. The edit page's record carries a version, which the save sends back; the update locks the row and compares, and when another save changed the record in between, it writes nothing. The edit page then merges the record's current values into the form and asks about each field that both sides changed. A section that saves alone sends the version too.
+Two people editing one record never overwrite each other's work silently. The edit page's record carries a version, which the save sends back; the update locks the row and compares, and when another save changed the record in between, it writes nothing. The edit page then merges the record's current values into the form and asks about each field that both sides changed. A section that saves alone and an autosave send the version too.
 
 The version is the integer column that `version = Post::lock_version` names, which each save increments, or else `updated_at`, or else a hash of the edit page's record. A counter catches two saves within the same second, which `updated_at` may miss, so The Forge's posts, which a writer and an editor co-edit, count their saves. `without_version_check` turns the check off for a resource.
 

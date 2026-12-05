@@ -94,6 +94,13 @@ export type FormStore = {
      * store without an `endpoint`, or of a create page, has none.
      */
     saveAlone?: (only: string[]) => void;
+    /**
+     * Saves the form as its edit page does on its own when its resource autosaves: through the store's `endpoint`, under
+     * the save's policy and version check, without a toast, on the edit page and where the page was scrolled. The values
+     * that the user changes while it runs stay, unsaved, and `onFinish` learns whether it saved. A store without an
+     * `endpoint`, or of a create page, has none.
+     */
+    autosave?: (onFinish: (saved: boolean) => void) => void;
     /** The fields that both this form and a save that overtook it changed, which wait for the user's choice. */
     conflicts: FieldConflict[];
     /** Takes their values of the conflicting fields that `theirs` names, keeps this form's of the others, and saves. */
@@ -159,6 +166,8 @@ type Submission = {
     wrap?: (values: FormStoreValues) => object;
     /** The fields that the save sends alone, if it doesn't send them all. */
     only?: string[];
+    /** Whether the values that the user changes while the save runs stay, unsaved, over the record as saved. */
+    keep?: boolean;
 };
 
 /**
@@ -213,6 +222,11 @@ export function useFormStore(
     const [resubmit, setResubmit] = useState<Submission | null>(null);
     const [uploads, setUploads] = useState(0);
     const last = useRef<Submission | null>(null);
+    // The values as the user last changed them, which a save that keeps them reads once it lands.
+    const current = useRef(data);
+    useEffect(() => {
+        current.current = data;
+    });
     // The fields that still follow the field they derive their value from.
     const following = useRef(followers(fields, data));
     const [runningAction, setRunningAction] = useState<string | null>(null);
@@ -370,7 +384,7 @@ export function useFormStore(
     };
 
     const send = (submission: Submission) => {
-        const { method, url, options, wrap, only } = submission;
+        const { method, url, options, wrap, only, keep } = submission;
         if (uploads > 0) return;
         // A live change that waits, or one that waits for its answer, goes first, as the two requests would race for
         // the session: the save follows once the form shows the answers.
@@ -393,7 +407,7 @@ export function useFormStore(
             onSuccess: (page) => {
                 const conflict = page.flash.conflict;
                 if (conflict) {
-                    const merge = mergeConflict(fields, base.current, mine, conflict.theirs);
+                    const merge = mergeConflict(fields, base.current, keep ? current.current : mine, conflict.theirs);
                     version.current = conflict.version;
                     startFrom(merge.base, merge.values);
                     if (merge.conflicts.length > 0) {
@@ -415,7 +429,14 @@ export function useFormStore(
                 if (saved) {
                     const values = initialValues(fields, saved);
                     version.current = saved.version as Conflict['version'] | undefined;
-                    startFrom(values, only ? keepEdits(fields, base.current, mine, saved, values, only) : values);
+                    startFrom(
+                        values,
+                        only
+                            ? keepEdits(fields, base.current, mine, saved, values, only)
+                            : keep
+                              ? keepLater(fields, mine, current.current, values)
+                              : values,
+                    );
                 }
                 return options?.onSuccess?.(page);
             },
@@ -463,6 +484,25 @@ export function useFormStore(
             endpoint && operation === 'edit'
                 ? (only) =>
                       send({ method: 'patch', url: `${endpoint.url}?_section=1`, options: endpoint.options, only })
+                : undefined,
+        autosave:
+            endpoint && operation === 'edit'
+                ? (onFinish) =>
+                      send({
+                          method: 'patch',
+                          url: `${endpoint.url}?_autosave=1`,
+                          keep: true,
+                          options: {
+                              ...endpoint.options,
+                              preserveScroll: true,
+                              onSuccess: (page) => onFinish(!failed(page)),
+                              onError: () => onFinish(false),
+                              onNetworkError: () => {
+                                  onFinish(false);
+                                  return false;
+                              },
+                          },
+                      })
                 : undefined,
         conflicts,
         resolveConflicts: (theirs) => {
@@ -544,6 +584,23 @@ export function keepEdits(
         if (name in values) merged[name] = values[name];
     }
     return merged;
+}
+
+/**
+ * The values that a form shows once its save of `mine` lands as `saved`: the record as saved, but for the fields whose
+ * value the user changed from `mine` while the save ran, which keep their `latest` values, unsaved.
+ */
+export function keepLater(
+    fields: FormField[],
+    mine: FormStoreValues,
+    latest: FormStoreValues,
+    saved: FormStoreValues,
+): FormStoreValues {
+    const kept = { ...saved };
+    for (const { name } of fields) {
+        if (name in latest && !same(latest[name], mine[name])) kept[name] = latest[name];
+    }
+    return kept;
 }
 
 /** Whether two values are the same JSON. */

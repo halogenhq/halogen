@@ -41,6 +41,11 @@ pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> 
     Ok((panel, serde_json::to_value(user.auth_id())?))
 }
 
+/// The milliseconds of a resource's `autosave` delay, as its schema carries them.
+pub fn milliseconds(delay: std::time::Duration) -> u32 {
+    u32::try_from(delay.as_millis()).unwrap_or(u32::MAX)
+}
+
 /// The record that the edit or View page starts from, typed by its model `M`, for its resource's
 /// `mutate_before_fill`.
 pub fn form_data<M>(record: Map<String, Value>) -> FormData<M> {

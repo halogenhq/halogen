@@ -2,10 +2,12 @@ import { Link, usePage } from '@inertiajs/react';
 import { HistoryIcon, WifiOffIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
+import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore, type ActionsEndpoint, type FormEndpoint, type LiveEndpoint } from '@/lib/form-store';
@@ -42,7 +44,13 @@ const ANOTHER = 'another';
  * The create form, or with a `record`, the edit form, which submits the form store's values as JSON, once its file
  * fields have uploaded their files. An edit that another save overtook asks which values to keep where both changed a
  * field, in a dialog that renders in a portal outside the form element. A form with a wizard shows its buttons in the
- * wizard, and its submit buttons on the last step only.
+ * wizard, and its submit buttons on the last step only. Any other keeps them in a bar at the bottom of the window,
+ * unless its resource opts out, and ⌘S or Ctrl+S saves it.
+ *
+ * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's
+ * delay, as one save of every change since the last, version-guarded as a save is and quiet unless it fails: the bar
+ * says whether it is saving, saved or not saved, and a save that another overtook opens the conflict dialog. A failed
+ * autosave waits for the user's next change before it tries again.
  *
  * The form remembers its unsaved values, its secrets aside, in the page's entry in the browser's history
  * (`lib/remember`), so that coming back to the page through the history restores them, under a bar that offers to
@@ -92,6 +100,9 @@ function DraftedForm({
     const form = useRef<HTMLFormElement>(null);
     // The button that sent the last save, which a retry presses again.
     const submitter = useRef<HTMLElement | null>(null);
+    const save = useRef<HTMLButtonElement>(null);
+    const wizard = hasWizard(resource.form.components);
+    const [autosave, setAutosave] = useState<AutosaveStatus | null>(null);
 
     // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again.
     const unsaved = store.isDirty && !store.processing;
@@ -102,6 +113,37 @@ function DraftedForm({
         rememberDraft(key, store.fields, unsaved ? store.values : null, record?.version);
     }, [unsaved, store.values]);
 
+    // The store as it is when the autosave's delay ends, rather than when the change that started it was made.
+    const latest = useRef(store);
+    useEffect(() => {
+        latest.current = store;
+    });
+    const delay = record ? (resource.autosave ?? undefined) : undefined;
+    useEffect(() => {
+        if (delay === undefined) return;
+        const timer = setTimeout(() => {
+            const now = latest.current;
+            if (!now.autosave || !now.isDirty || now.processing || now.uploading || now.conflicts.length > 0) return;
+            setAutosave('saving');
+            now.autosave((saved) => setAutosave(saved ? 'saved' : 'failed'));
+        }, delay);
+        return () => clearTimeout(timer);
+    }, [delay, store.values]);
+
+    useKeyBindings(
+        wizard
+            ? []
+            : [
+                  {
+                      id: 'halogen:save',
+                      label: t(record ? 'resources.form.save' : 'resources.form.create'),
+                      keys: ['mod+s'],
+                      isEnabled: () => !store.processing && !store.uploading,
+                      run: () => form.current?.requestSubmit(save.current),
+                  },
+              ],
+    );
+
     const retry = () => form.current?.requestSubmit(submitter.current);
     useEffect(() => {
         if (!offline) return;
@@ -111,7 +153,7 @@ function DraftedForm({
 
     const submit = (
         <>
-            <Button type="submit" disabled={store.processing || store.uploading}>
+            <Button ref={save} type="submit" disabled={store.processing || store.uploading}>
                 {t(record ? 'resources.form.save' : 'resources.form.create')}
             </Button>
             {!record && resource.table.createAnother && (
@@ -134,6 +176,7 @@ function DraftedForm({
                 event.preventDefault();
                 submitter.current = (event.nativeEvent as SubmitEvent).submitter;
                 setOffline(false);
+                setAutosave(null);
                 // The form keeps its values, unsaved, rather than Inertia's rejecting the visit.
                 const onNetworkError = () => {
                     setOffline(true);
@@ -198,11 +241,15 @@ function DraftedForm({
                         files={{ resource: resource.slug, urls: fileUrls }}
                     />
                 </WizardActions>
-                {!hasWizard(resource.form.components) && (
-                    <div className="flex flex-wrap gap-2">
+                {!wizard && (
+                    <FormActionsBar
+                        sticky={!!resource.formActionsAreSticky}
+                        isDirty={store.isDirty}
+                        autosave={autosave}
+                    >
                         {submit}
                         {cancel}
-                    </div>
+                    </FormActionsBar>
                 )}
             </FieldGroup>
             {store.conflicts.length > 0 && (

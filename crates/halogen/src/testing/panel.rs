@@ -303,6 +303,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.patch(self.record_url::<R>(key, "")).json(input)
     }
 
+    /// Saves the record whose route key is `key` from the form's `input`, as the edit page of a
+    /// resource that autosaves does on its own: without a toast, back to the edit page.
+    #[track_caller]
+    pub fn autosave<R>(&self, key: impl Display, input: FormData<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let url = self.record_url::<R>(key, "");
+        let separator = if url.contains('?') { '&' } else { '?' };
+        self.app
+            .patch(format!("{url}{separator}_autosave=1"))
+            .json(input.into_values())
+    }
+
     /// Fetches the options of the relationship select on `field`, filtered by the
     /// [`search`](Self::search).
     #[track_caller]

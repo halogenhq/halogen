@@ -1095,6 +1095,8 @@ mod tests {
             infolist: None,
             table: table.to_schema(),
             max_content_width: None,
+            form_actions_are_sticky: true,
+            autosave: None,
         }
     }
 

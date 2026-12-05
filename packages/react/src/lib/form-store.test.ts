@@ -5,6 +5,7 @@ import {
     initialValues,
     isLocked,
     keepEdits,
+    keepLater,
     mergeConflict,
     numberValue,
     resolveForm,
@@ -261,6 +262,20 @@ describe('keepEdits', () => {
             name: 'Tessa',
             bio: 'Writes about Rust',
             password: '',
+        });
+    });
+});
+
+describe('keepLater', () => {
+    const fields = [field('TextInput', { name: 'title' }), field('Textarea', { name: 'content' })];
+
+    it('starts from the record as saved, and keeps what the user typed while the save ran', () => {
+        const mine = { title: 'Lifetimes', content: 'Borrowing' };
+        const latest = { title: 'Lifetimes', content: 'Borrowing rules' };
+        const saved = { title: 'Lifetimes, explained', content: 'Borrowing' };
+        expect(keepLater(fields, mine, latest, saved)).toEqual({
+            title: 'Lifetimes, explained',
+            content: 'Borrowing rules',
         });
     });
 });

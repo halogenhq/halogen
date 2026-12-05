@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
 use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
@@ -34,7 +36,8 @@ use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, 
 
 /// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
 /// writer co-edit a post, so each save counts in `lock_version`. Its list is the widest, so its pages
-/// take the window's whole width.
+/// take the window's whole width. A post's edit page saves on its own five seconds after the writer
+/// stops typing, so that a long piece is never lost to a closed tab.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
@@ -44,7 +47,8 @@ use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, 
     navigation_group = Desk::Newsroom,
     navigation_sort = 1,
     record_title_attribute = Post::title,
-    max_content_width = Width::Full
+    max_content_width = Width::Full,
+    autosave = Duration::from_secs(5)
 )]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The
