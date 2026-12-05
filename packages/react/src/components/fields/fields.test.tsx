@@ -57,15 +57,6 @@ function controlled(
     return { onChange, set: (value: FormDataConvertible) => act(() => set(value)) };
 }
 
-/** Presses an option of a select's popup, which Base UI chooses on the whole press, not on a click alone. */
-function press(option: HTMLElement) {
-    fireEvent.pointerDown(option, { pointerType: 'mouse' });
-    fireEvent.mouseDown(option);
-    fireEvent.pointerUp(option, { pointerType: 'mouse' });
-    fireEvent.mouseUp(option);
-    fireEvent.click(option);
-}
-
 describe('TextInputField', () => {
     it('shows the value and writes the text', () => {
         const { onChange, set } = controlled('Hello', (props) => <TextInputField component={base} {...props} />);
@@ -379,9 +370,19 @@ describe('SelectField', () => {
         const trigger = screen.getByRole('combobox');
         expect(trigger.textContent).toContain('Draft');
         fireEvent.click(trigger);
-        press(await screen.findByRole('option', { name: 'Published' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith('published');
         expect(trigger.textContent).toContain('Published');
+    });
+
+    it('clears the choice of a nullable column with the button beside it', () => {
+        const component = { ...base, options, nullable: true };
+        const { onChange } = controlled('draft', (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        expect(onChange).toHaveBeenLastCalledWith(null);
+        expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
     });
 
     it('writes a list from a multiple select', async () => {
@@ -390,7 +391,7 @@ describe('SelectField', () => {
             <SelectField component={component} optionsUrl={url} {...props} />
         ));
         fireEvent.click(screen.getByRole('combobox'));
-        press(await screen.findByRole('option', { name: 'Published' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
     });
 
@@ -450,7 +451,7 @@ describe('SelectField', () => {
         fireEvent.click(screen.getByRole('combobox'));
         expect(await screen.findByText('France')).toBeTruthy();
         expect(screen.getByRole('option', { name: 'Anywhere' }).getAttribute('aria-disabled')).toBe('true');
-        press(screen.getByRole('option', { name: 'Paris' }));
+        fireEvent.click(screen.getByRole('option', { name: 'Paris' }));
         expect(onChange).toHaveBeenLastCalledWith('paris');
     });
 
@@ -471,7 +472,7 @@ describe('SelectField', () => {
         const trigger = screen.getByRole('combobox');
         expect(trigger.textContent).toContain('Yes');
         fireEvent.click(trigger);
-        press(await screen.findByRole('option', { name: 'No' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'No' }));
         expect(onChange).toHaveBeenLastCalledWith(false);
     });
 
@@ -533,7 +534,7 @@ describe('SelectField with options from another field', () => {
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
         expect(parents()).toEqual(['1', '2']);
         fireEvent.click(trigger);
-        press(await screen.findByRole('option', { name: 'Berlin' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Berlin' }));
         expect(onChange).toHaveBeenLastCalledWith('20');
 
         setParent(null);
