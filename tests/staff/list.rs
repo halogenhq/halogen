@@ -47,16 +47,16 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
 
     app.halogen()
         .search("ann")
-        .sort("-name")
+        .sort(User::name, SortDirection::Desc)
         .query([("page", "1")])
         .index::<StaffResource>()
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .resource("staff")
+        .resource::<StaffResource>()
         .equals("resource.modelLabel", "staff member")
         .equals("resource.pluralModelLabel", "staff")
-        .assert_table_column_exists("email")
+        .assert_table_column_exists(User::email)
         .assert_table_filter_exists("verified")
         .assert_can_see_table_records([anna.id])
         .assert_can_not_see_table_records([ann.id, admin.id])
@@ -69,7 +69,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
 
     app.halogen()
         .search("ann")
-        .filter("verified", 0)
+        .filter_named("verified", false)
         .index::<StaffResource>()
         .acting_as(&admin)
         .await
@@ -79,7 +79,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
 
     // A column that the table doesn't sort by is ignored.
     app.halogen()
-        .sort("password")
+        .sort(User::password, SortDirection::Asc)
         .index::<StaffResource>()
         .acting_as(&admin)
         .await
@@ -311,7 +311,17 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     edit.equals("record.name", "Tess").missing("record.api_token");
     assert_eq!(
         attributes(edit.prop("record")),
-        ["avatar", "bio", "categories", "email", "id", "name", "role", "version"],
+        [
+            "avatar",
+            "bio",
+            "categories",
+            "email",
+            "id",
+            "name",
+            "role",
+            "timezone",
+            "version"
+        ],
         "the form's fields, without the passwords, and the record's version"
     );
     Ok(())

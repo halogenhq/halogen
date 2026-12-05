@@ -378,7 +378,7 @@ async fn the_panel_carries_its_icons_theme_color_and_manifest(app: Application) 
         "{html}"
     );
     assert!(
-        html.contains(r##"<meta name="theme-color" content="#0a0a0a" data-light="#ffffff" data-dark="#0a0a0a">"##),
+        html.contains(r##"<meta name="theme-color" content="#0d0e11" data-light="#f8f9fb" data-dark="#0d0e11">"##),
         "the dark page's chrome is dark: {html}"
     );
     assert!(
@@ -400,7 +400,7 @@ async fn the_panel_carries_its_icons_theme_color_and_manifest(app: Application) 
             "scope": "/admin/",
             "display": "standalone",
             "icons": [{ "src": "/apple-touch-icon.png", "sizes": "180x180" }],
-            "theme_color": "#ffffff",
+            "theme_color": "#f8f9fb",
         })
     );
     Ok(())

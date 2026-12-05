@@ -9,7 +9,9 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
-use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor};
+use halogen::{
+    Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor,
+};
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
@@ -32,14 +34,11 @@ pub fn panel() -> Panel<User> {
         // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
         .touch_icon("/apple-touch-icon.png")
         .manifest()
-        .theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))
-        // Tailwind's blue-700 and blue-400, which keep 4.5:1 against their foregrounds and the page.
-        .colors(
-            Colors::new()
-                .primary(ThemeColor::new("oklch(0.488 0.243 264.376)").dark("oklch(0.707 0.165 254.624)"))
-                .primary_foreground(ThemeColor::new("oklch(0.985 0 0)").dark("oklch(0.205 0 0)")),
-        )
-        .theme_stylesheet("/css/admin.css")
+        .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
+        // The blue of the anvil in the magazine's logo, from which the panel derives its accent's shades.
+        .colors(Colors::new().primary("#1447e6"))
+        // The anvil leads the sidebar to the dashboard, drawn by the asset module.
+        .icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])
         // Staff reset their password, which is how an invitee sets theirs, and verify their email
         // before they use the panel.
         .password_reset()
@@ -95,6 +94,9 @@ pub fn panel() -> Panel<User> {
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
+        // The newsroom works on Hanoi time, and staff who work away from it on their own.
+        .timezone("Asia/Ho_Chi_Minh")
+        .timezone_using(|user: &User| user.timezone.clone())
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
@@ -119,8 +121,10 @@ pub fn panel() -> Panel<User> {
         .page::<pages::SettingsPage>()
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
-        // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node.
+        // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node,
+        // and the theme that Tailwind compiles from its components' utilities, which the repository keeps built.
         .asset_module("/build/halogen-extensions.js")
+        .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.

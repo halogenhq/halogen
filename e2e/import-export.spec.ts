@@ -47,7 +47,7 @@ test('a partner feed is imported as syndicated posts, filed under their original
     await page.getByRole('option', { name: 'Section', exact: true }).click();
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Import started' })).toBeVisible();
+    await expect(page.locator('[data-slot="toast"]').filter({ hasText: 'Import started' })).toBeVisible();
 
     const imported = await notification(page, 'Import finished');
     await expect(imported).toContainText('1 row imported.');
@@ -70,7 +70,7 @@ test("the mailing list's workbook reaches the admin who asked for it", async ({ 
     await page.goto('/admin/subscribers');
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     await page.waitForURL(/\/admin\/subscribers(\?|$)/);
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Export started' })).toBeVisible();
+    await expect(page.locator('[data-slot="toast"]').filter({ hasText: 'Export started' })).toBeVisible();
 
     const ready = await notification(page, 'Export ready');
     const download = ready.getByRole('button', { name: 'Download', exact: true });

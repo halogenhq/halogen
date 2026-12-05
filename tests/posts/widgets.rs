@@ -2,22 +2,16 @@
 //! the user may list, follows the list's "My posts" toggle, and shows on a post's edit page.
 
 use app::admin::resources::PostResource;
+use app::admin::widgets::PostsPerWeek;
 use app::models::{Post, User};
+use halogen::schema::{Chart, ChartType};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use serde_json::Value;
-
-/// The chart's count of each week.
-const DATA: &str = "widget:posts-per-week.datasets.0.data";
 
 /// The posts that the chart counts, across its weeks.
-fn published(data: Option<&Value>) -> f64 {
-    data.and_then(Value::as_array)
-        .expect("the chart has its data")
-        .iter()
-        .filter_map(|value| value.as_f64())
-        .sum()
+fn published(chart: &Chart) -> f64 {
+    chart.datasets[0].data.iter().sum()
 }
 
 #[laravel::test]
@@ -37,26 +31,24 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
         .await
         .assert_halogen();
     index
-        .equals("headerWidgets.0.name", "posts-per-week")
+        .assert_widget_visible::<PostsPerWeek>()
         .equals("headerWidgets.0.heading", "Published per week")
         .equals("footerWidgets", json!([]))
         .missing("widget:posts-per-week");
-    let chart = index.reload_only(&["widget:posts-per-week"]).await;
-    chart
-        .equals("widget:posts-per-week.type", "bar")
-        .has_count("widget:posts-per-week.labels", 8);
-    assert_eq!(published(chart.prop(DATA)), 2.0);
+    let chart = index.widget_data::<PostsPerWeek>().await;
+    assert_eq!(chart.chart_type, ChartType::Bar);
+    assert_eq!(chart.labels.len(), 8);
+    assert_eq!(published(&chart), 2.0);
 
     // The "My posts" toggle narrows the chart as it narrows the list.
     let mine = app
         .halogen()
-        .filter("mine", 1)
+        .filter_named("mine", true)
         .index::<PostResource>()
         .acting_as(&editor)
         .await
         .assert_halogen();
-    let mine = mine.reload_only(&["widget:posts-per-week"]).await;
-    assert_eq!(published(mine.prop(DATA)), 1.0);
+    assert_eq!(published(&mine.widget_data::<PostsPerWeek>().await), 1.0);
 
     // A writer's chart counts their own posts alone.
     let theirs = app
@@ -65,8 +57,7 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
         .acting_as(&author)
         .await
         .assert_halogen();
-    let theirs = theirs.reload_only(&["widget:posts-per-week"]).await;
-    assert_eq!(published(theirs.prop(DATA)), 1.0);
+    assert_eq!(published(&theirs.widget_data::<PostsPerWeek>().await), 1.0);
     Ok(())
 }
 
@@ -81,8 +72,6 @@ async fn the_chart_shows_on_a_posts_edit_page(app: Application) -> laravel::Resu
         .acting_as(&editor)
         .await
         .assert_halogen();
-    edit.equals("headerWidgets.0.name", "posts-per-week");
-    let chart = edit.reload_only(&["widget:posts-per-week"]).await;
-    assert_eq!(published(chart.prop(DATA)), 1.0);
+    assert_eq!(published(&edit.widget_data::<PostsPerWeek>().await), 1.0);
     Ok(())
 }

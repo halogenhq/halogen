@@ -1,0 +1,119 @@
+// Precision's screenshot baselines (P44): the login and password reset pages, the dashboard, the posts' and
+// subscribers' lists, the post form, a post's View page, the Publish action's modal and the delete confirmation, in
+// light and dark mode, on a phone (390 px) and a tablet (834 px), both touch, and a desktop (1440 px). The browser is
+// Playwright's Linux image (playwright.config.ts), in UTC and US English, with reduced motion so that the charts draw
+// at once. The seed dates its records from the day of the run, so whatever shows a date or follows the calendar is
+// masked: every `<time>`, which `visual.css` holds at one width, a chart's dates, the audience's monthly growth and
+// this month's writer fees; the daily and weekly charts count back from the day of the run and stay. The screenshots
+// come first in the run, on the seed as it is. `npx playwright test --project=visual --update-snapshots` writes new
+// baselines.
+import { fileURLToPath } from 'node:url';
+
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, logIn, test } from './support';
+
+// The panel's CSP would refuse the style element that applies `visual.css`; `csp.spec.ts` covers the policy.
+test.use({ timezoneId: 'UTC', locale: 'en-US', reducedMotion: 'reduce', bypassCSP: true });
+
+const VIEWPORTS = [
+    { width: 390, height: 844, touch: true },
+    { width: 834, height: 1194, touch: true },
+    { width: 1440, height: 900, touch: false },
+];
+
+/** The widget headed `heading` in `root`. */
+const widget = (root: Page | Locator, heading: string) =>
+    root.getByRole('heading', { name: heading, exact: true }).locator('xpath=ancestor::section[1]');
+
+/** What shows the day of the run, or follows the calendar, in `root`. */
+const dated = (root: Page | Locator): Locator[] => [
+    root.locator('time'),
+    root.locator('.recharts-xAxis-tick-labels'),
+    widget(root, 'Audience growth').locator('[data-slot=chart]'),
+    widget(root, 'Writer fees this month').locator('dd'),
+];
+
+/**
+ * Waits for the page's deferred props, its widgets and the parts that load once they scroll into view, such as a View
+ * page's activity and relation managers, so that no skeleton shows, and then scrolls back to the top.
+ */
+async function settle(page: Page) {
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(async () => {
+        for (const skeleton of document.querySelectorAll('[data-slot=skeleton]')) {
+            skeleton.scrollIntoView({ block: 'center' });
+            for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+        }
+    });
+    await expect(page.locator('[data-slot=skeleton]')).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+/** The row of the first seeded post that is still a draft, which offers Publish. */
+const draft = (page: Page) =>
+    page
+        .locator('tbody tr[data-record-row]')
+        .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
+        .first();
+
+for (const colorScheme of ['light', 'dark'] as const) {
+    for (const { width, height, touch } of VIEWPORTS) {
+        test.describe(`${colorScheme} at ${width} px`, () => {
+            test.use({ colorScheme, viewport: { width, height }, isMobile: touch, hasTouch: touch });
+
+            /**
+             * Compares the whole page, or a modal alone, with its baseline. A modal leaves out the page behind it,
+             * whose table the click on a row's action scrolls by an amount of its own.
+             */
+            const matches = async (page: Page, name: string, modal?: Locator) => {
+                await settle(page);
+                await expect(modal ?? page).toHaveScreenshot(`${name}-${colorScheme}-${width}.png`, {
+                    fullPage: !modal,
+                    mask: dated(modal ?? page),
+                    stylePath: fileURLToPath(new URL('visual.css', import.meta.url)),
+                });
+            };
+
+            test('the auth pages', async ({ page }) => {
+                await page.goto('/admin/login');
+                await matches(page, 'login');
+                await page.goto('/admin/forgot-password');
+                await matches(page, 'forgot-password');
+            });
+
+            test('the dashboard', async ({ page }) => {
+                await logIn(page);
+                await matches(page, 'dashboard');
+            });
+
+            test('the lists', async ({ page }) => {
+                await logIn(page);
+                await page.goto('/admin/posts');
+                await matches(page, 'posts');
+                await page.goto('/admin/subscribers');
+                await matches(page, 'subscribers');
+            });
+
+            test('the post form and View page', async ({ page }) => {
+                await logIn(page);
+                await page.goto('/admin/posts/create');
+                await matches(page, 'post-create');
+                await page.goto('/admin/posts/1');
+                await matches(page, 'post-view');
+            });
+
+            test('the modals', async ({ page }) => {
+                await logIn(page);
+                await page.goto('/admin/posts');
+                await draft(page).getByRole('button', { name: 'Publish', exact: true }).click();
+                await matches(page, 'publish-modal', page.getByRole('dialog', { name: 'Publish' }));
+                await page.keyboard.press('Escape');
+                await page.getByRole('dialog').waitFor({ state: 'detached' });
+                await draft(page).getByRole('button', { name: 'Open actions' }).click();
+                await page.getByRole('menuitem', { name: 'Delete' }).click();
+                await matches(page, 'delete-confirmation', page.getByRole('alertdialog'));
+            });
+        });
+    }
+}

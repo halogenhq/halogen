@@ -5,6 +5,7 @@
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage, User};
 use halogen::events::ExportDownloaded;
+use halogen::testing::Of;
 use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
 use laravel::model::create;
@@ -106,14 +107,10 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     let published = app
         .halogen()
         .search("zyzzyva")
-        .filter("published", 1)
-        .export::<PostResource>()
-        .acting_as(&ann)
-        .follow_redirects()
-        .await
-        .assert_ok()
-        .text();
-    assert_eq!(column(&rows(&published), "Title"), ["Zyzzyva release notes"]);
+        .filter(Post::published, true)
+        .export_rows::<PostResource>(&ann)
+        .await?;
+    assert_eq!(column(&published, "Title"), ["Zyzzyva release notes"]);
 
     // The rows were read and sent during the request: nothing waits on a queue worker.
     queue.assert_nothing_pushed();
@@ -146,17 +143,8 @@ async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Applica
     let posts = Post::query().get().await?;
     // Each page starts after the last post of the one before it, rather than at an offset.
     let offsets = Queries::matching(|sql| names(sql, "posts") && names(sql, "offset"));
-    let export = async |sort: &str| -> Vec<String> {
-        let export = app
-            .halogen()
-            .sort(sort)
-            .export::<PostResource>()
-            .acting_as(&editor)
-            .follow_redirects()
-            .await
-            .assert_ok()
-            .text();
-        column(&rows(&export), "ID")
+    let export = async |list: TestPanel<'_, User, Of<Post>>| -> laravel::Result<Vec<String>> {
+        Ok(column(&list.export_rows::<PostResource>(&editor).await?, "ID"))
     };
     let ids = |posts: Vec<&Post>| -> Vec<String> { posts.iter().map(|post| post.id.to_string()).collect() };
 
@@ -168,10 +156,14 @@ async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Applica
             std::cmp::Reverse((post.published_at, post.id)),
         )
     });
-    assert_eq!(export("-published_at").await, ids(newest));
+    let latest = app.halogen().sort(Post::published_at, SortDirection::Desc);
+    assert_eq!(export(latest).await?, ids(newest));
     let mut by_author: Vec<&Post> = posts.iter().collect();
     by_author.sort_by_key(|post| (post.user_id != ann.id, post.id));
-    assert_eq!(export("user__name").await, ids(by_author));
+    let authors = app
+        .halogen()
+        .sort_relationship(Post::user, User::name, SortDirection::Asc);
+    assert_eq!(export(authors).await?, ids(by_author));
     assert_eq!(offsets.count(), 0);
     Ok(())
 }
@@ -254,6 +246,30 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
 }
 
 #[laravel::test]
+async fn an_export_writes_times_in_the_exporters_zone(app: Application) -> laravel::Result<()> {
+    let hanoi = staff(Role::Editor).await?;
+    let berlin = create!(User::factory().editor() { timezone: Some("Europe/Berlin") }).await?;
+    let published: Timestamp = "2026-03-04T20:00:00Z".parse()?;
+    create!(Post::factory().published() { user: &hanoi, title: "Rust, late", published_at: published }).await?;
+
+    for (editor, shown) in [
+        (&hanoi, "2026-03-05T03:00:00+07:00"),
+        (&berlin, "2026-03-04T21:00:00+01:00"),
+    ] {
+        let export = app
+            .halogen()
+            .export::<PostResource>()
+            .acting_as(editor)
+            .follow_redirects()
+            .await
+            .assert_ok()
+            .text();
+        assert_eq!(column(&rows(&export), "Published at"), [shown]);
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     create!(Post::factory() { user: &editor, title: "=HYPERLINK(\"https://evil.example\",\"Open\")" }).await?;
@@ -283,7 +299,7 @@ async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Applicatio
     let queue = queue::fake();
 
     app.halogen()
-        .sort("-id")
+        .sort(Post::id, SortDirection::Desc)
         .export::<PostResource>()
         .acting_as(&editor)
         .await

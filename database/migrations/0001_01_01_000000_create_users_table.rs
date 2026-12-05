@@ -13,6 +13,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.text("bio").nullable();
             table.string("avatar").nullable();
             table.string("locale").length(5).default("en");
+            table.string("timezone").nullable();
             table.string("api_token").nullable();
             table.timestamps();
 

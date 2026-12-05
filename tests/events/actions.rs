@@ -160,7 +160,7 @@ async fn a_touring_speaker_joins_every_upcoming_meetup(app: Application) -> lara
     .await?;
     // The list opens on its upcoming meetups, whose filter its "select all" sends.
     app.halogen()
-        .filter("upcoming", 1)
+        .filter_named("upcoming", true)
         .call_bulk_action_on_matching::<MeetupResource, AddSpeakersToSelected>(adding(vec![speaker("Linh", 30, None)]))
         .acting_as(&moderator)
         .await
