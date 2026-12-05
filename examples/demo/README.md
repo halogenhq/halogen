@@ -57,7 +57,7 @@ The seed is deterministic: it writes fixed rows, and dates them at fixed offsets
 - `src/admin/mod.rs`: the panel, with its parts beside it:
   - `resources/`: one resource for each model;
   - `relation_managers/`: Staff → Posts and Reviews, Post → Tags and Venue → Meetups;
-  - `actions/`: the record, bulk and page actions, such as `Publish`, `ChangeAuthor` and `AddSpeakers`, and the user menu's `ClearMyDrafts`;
+  - `actions/`: the record, bulk, resource and page actions, such as `Publish`, `ChangeAuthor`, `AddSpeakers` and `SyncPartnerFeed`, and the user menu's `ClearMyDrafts`;
   - `pages/`: the Settings page and the Calendar, a custom page;
   - `components/`: the venue's map picker, column and entry;
   - `dashboard.rs` and `widgets/`: the dashboard, its filters and every widget, those above and below a resource's pages included;
@@ -302,7 +302,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `saved_notification` | Posts | A save of a live post says that readers see it at once. | [Resources](../../crates/halogen/docs/resources.md#after-a-save) |
 | `#[filter]` with `QueryFilter` | Posts `mine`; Meetups `upcoming` | A writer's own posts, and organisers who plan ahead. | [Filters](../../crates/halogen/docs/filters.md#query-filters) |
 | `rules`, `Rules::field` on a typed column, `Rule::one_of` with the column's values | Staff: `User::role` on one's own record | Nobody changes their own role, so the magazine always keeps an admin. | [Resources](../../crates/halogen/docs/resources.md#rules-that-need-the-user) |
-| `infolist`, `record_actions`, `toolbar_actions`, `relation_managers` | See the sections below | | [Resources](../../crates/halogen/docs/resources.md#defining-a-resource) |
+| `infolist`, `record_actions`, `toolbar_actions`, `index_header_actions`, `edit_header_actions`, `view_header_actions`, `relation_managers` | See the sections below | | [Resources](../../crates/halogen/docs/resources.md#defining-a-resource) |
 
 ### Form fields
 
@@ -520,6 +520,11 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `slide_over`, `without_closing_by_clicking_away`, a `Repeater` input | `AddSpeakers` on meetups | A long list of speakers, costly to type again after a stray click. | [Actions](../../crates/halogen/docs/actions.md#shaping-the-modal) |
 | A modal that holds the focus and leaves the page behind it inert, and a dialog that becomes a bottom drawer below `sm`, sized in `dvh` | `Publish`, `ChangeAuthor` and the delete confirmation on posts; `InviteStaff`'s slide-over on Settings | Editors publish and hand posts over from their phones, and a keyboard never leaves an open modal for the list behind it. | [Actions](../../crates/halogen/docs/actions.md#modals-and-input) |
 | `UrlAction`, `open_url_in_new_tab` | `open_original` on posts | Where a syndicated post first ran. | [Actions](../../crates/halogen/docs/actions.md#url-actions) |
+| `edit_header_actions`, `view_header_actions`, with the default `ViewAction`, `DeleteAction` and `EditAction` beside a resource's own | The post's edit page: `Publish`, `ChangeAuthor`, `open_original`, View and Delete; its View page: the same three, "Add comment" and Edit | An editor reads a post through before publishing it or handing it over, and opens the original of a syndicated one, without going back to the list. | [Actions](../../crates/halogen/docs/actions.md#listing-a-resources-actions) |
+| A `UrlAction` to `create_url_with` | "Add comment" (`add_comment`) on the post's View page, which opens the comment form with the post chosen (`?fill[post_id]=..`) | A moderator answers a reader under the post they are reading. | [Resources](../../crates/halogen/docs/resources.md#linking-to-a-resources-pages) |
+| `view_header_actions` with a confirmed `Action` that queues mail, `modal_description_with`, `visible`, `disabled` | `SendIssue` ("Send") on the issue's View page, beside `SendTestIssue`: an editor's send to every subscribed reader, once | The editor reads the issue through on its View page before it goes out, and a sent issue can't go out twice. P39 queues it over the subscribers. | [Actions](../../crates/halogen/docs/actions.md#listing-a-resources-actions) |
+| `ResourceAction` (`authorize`, `handle`) on no record, `index_header_actions`, `requires_confirmation`; a `#[derive(Section)]` config section and the HTTP client, faked in its test | `SyncPartnerFeed` ("Sync partner feed") on the Posts list's header, for editors: `PARTNER_FEED_URL`'s JSON feed, whose articles update the post with the same original URL or file a draft | Syndication partners publish a feed between their CSV exports, and an editor pulls it in with one click rather than a file. | [Actions](../../crates/halogen/docs/actions.md#resource-actions) |
+| The built-in import and export placed as actions, `add_import`, `add_export`; a toolbar that mixes a resource action with bulk actions, which wait, disabled with a hint, until rows are selected | Posts: the import in the list's header beside "Sync partner feed", and the export in the table's toolbar beside `PublishSelected` and the bulk delete | The export takes the list as its search, filters and sort leave it, so it sits with the table; the import files new posts, so it sits with "New post". | [Actions](../../crates/halogen/docs/actions.md#resource-actions) |
 | `ActionGroup`, `EditAction`, `DeleteAction` | The rows of Posts and Meetups | | [Actions](../../crates/halogen/docs/actions.md#built-in-actions) |
 | `ViewAction` with `in_modal` | Categories | A category shows little. | [Actions](../../crates/halogen/docs/actions.md#built-in-actions) |
 | `icon_button`, `color`, `tooltip` | `Approve` (`Color::Success`) and `MarkAsSpam` (`Color::Danger`) on comments | The queue's actions take little room in each row; marking a comment as spam takes one click. | [Actions](../../crates/halogen/docs/actions.md#how-an-action-shows) |
@@ -614,7 +619,6 @@ A list sorts, filters and counts in the database, so each place below has the in
 Each phase below lands its feature in the place that its row names, as the phase's spec says. Some features of phases already built wait on a task or an upstream ask in the same way, each in the place it will take:
 
 - a save's toast from a write hook: the subscribers' `after_create`, "Confirmation email sent" (P13 T13.6);
-- "Add comment" on the Post View, which opens the comment form with the post chosen through `CommentResource::create_url_with` and its `?fill[post_id]=..` (P8 T8.7's `view_header_actions`);
 - a relationship select among the dashboard's filters: Category (P11 T11.5);
 - a reset link that a page action sends: `InviteStaff` (P51 T51.6, U20);
 - the charts' axes in Halogen's date format: the subscribers' days and the posts' weeks (P11 T11.6's locale bucket labels);
@@ -622,7 +626,7 @@ Each phase below lands its feature in the place that its row names, as the phase
 - the Calendar's previous and next months (P34 T34.4's route parameters and partial props on custom pages);
 - the contributors' portal's own words in Vietnamese, the keys of a `Portal` catalog that it registers with `catalog` (P16 T16.6), its drafts' resource labels, navigation and page titles among them (P52 T52.5's catalog keys for constant labels);
 - the profile's `avatar` (P30 T30.4's file uploads on schema pages);
-- "Schedule a meetup", a wizard of `steps` over Precognition, in the Venue View's header (P8 T8.7's View header actions);
+- "Schedule a meetup", a wizard of `steps` over Precognition, in the Venue View's `view_header_actions` (P8 T8.9's demo);
 - the Settings page's refused save, asserted by its fields' typed errors in `tests/pages/settings.rs` (P10 T10.7);
 - the post's Author select named by its relation, `Post::user`, rather than its key (P52 T52.2, U42);
 - the Posts and Subscribers searches folded for case and accents on SQLite (P45 T45.3, U23);
@@ -664,7 +668,8 @@ The feature tests use each `halogen::testing` helper in the area that owns its f
 | `form_state`, `assert_set`, `assert_not_set` | `tests/events` (the meetup's venue, which fills its capacity) | [Testing](../../crates/halogen/docs/testing.md#live-fields) |
 | `call_action`, `call_bulk_action`, `call_bulk_action_on_matching`, `assert_record_action_visible`, `assert_record_action_hidden`, `assert_notified` | `tests/posts`, `tests/comments`, `tests/events` | [Testing](../../crates/halogen/docs/testing.md#actions) |
 | `assert_record_action_disabled`, `assert_record_action_enabled`, `assert_action_has_label`, `assert_action_has_color`, `assert_bulk_action_visible`, `assert_bulk_action_hidden` | `tests/comments` (Mark as spam, disabled with its reason for writers), `tests/posts` (Publish selected, Change author) | [Testing](../../crates/halogen/docs/testing.md#actions-on-the-page) |
-| `assert_record_action_has_url`, `assert_header_action_visible`, `assert_header_action_hidden`, `assert_action_halted` | `tests/posts` (Open original, the View page's Edit, and Change author to the post's own writer and past its rate limit) | [Testing](../../crates/halogen/docs/testing.md#actions) |
+| `assert_record_action_has_url`, `assert_header_action_visible`, `assert_header_action_hidden`, `assert_action_halted` | `tests/posts` (Open original, the edit and View pages' headers, and Change author to the post's own writer and past its rate limit), `tests/audience` (the issue's Send) | [Testing](../../crates/halogen/docs/testing.md#actions) |
+| `call_resource_action` | `tests/posts` (Sync partner feed, run by an editor and refused to a writer) | [Testing](../../crates/halogen/docs/testing.md#actions) |
 | `assert_page_action_visible`, `assert_page_action_hidden`, `assert_not_notified` | `tests/pages` (the Settings page's actions by role, and its invalid submit) | [Testing](../../crates/halogen/docs/testing.md#schema-pages) |
 | `assert_widget_visible`, `assert_widget_hidden`, `widget_data` | `tests/posts` (Published per week), `tests/pages` (the dashboard's overview and the writers' fees by role) | [Testing](../../crates/halogen/docs/testing.md#widgets) |
 | `assert_infolist_entry_exists`, `assert_infolist_entry_hidden`, `assert_infolist_entry_state` | `tests/posts` (the View page's infolist and the post form's entries) | [Testing](../../crates/halogen/docs/testing.md#entries) |

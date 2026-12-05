@@ -1,10 +1,10 @@
 //! The newsletter's issues: a wizard whose steps the server validates over Precognition on the
 //! resource's own `store` and `update` routes (D29), a builder of heading, story and sponsor blocks,
-//! the editor's note in Markdown, and the test send.
+//! the editor's note in Markdown, the test send, and the send from the View page.
 
-use app::admin::actions::SendTestIssue;
+use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
-use app::models::{HeadingBlock, Issue, IssueSection, IssueStatus, Role, StoryBlock};
+use app::models::{HeadingBlock, Issue, IssueSection, IssueStatus, Role, StoryBlock, Subscriber, SubscriberStatus};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
@@ -516,6 +516,89 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
         .acting_as(&author)
         .await
         .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let mail = mail::fake();
+    for (email, status) in [
+        ("ada@example.com", SubscriberStatus::Subscribed),
+        ("grace@example.com", SubscriberStatus::Subscribed),
+        ("linus@example.com", SubscriberStatus::Unsubscribed),
+    ] {
+        create!(Subscriber::factory() { email: email, status: status }).await?;
+    }
+    let empty = create!(Issue::factory() { number: 1 }).await?;
+    let ready = create!(Issue::factory() {
+        number: 2,
+        subject: "Rust 1.92 lands",
+        sections: Json(vec![heading("This week"), story("Rust 1.92")]),
+    })
+    .await?;
+
+    app.halogen()
+        .show::<IssueResource>(ready.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("headerActions.0.name", "send-test-issue")
+        .equals("headerActions.1.name", "send-issue")
+        .equals("headerActions.1.requiresConfirmation", true)
+        .assert_header_action_visible::<SendIssue>()
+        .missing("actionStates.send-issue.disabled");
+    // An issue without a section has nothing to send.
+    app.halogen()
+        .show::<IssueResource>(empty.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("actionStates.send-issue.disabled", true);
+
+    app.halogen()
+        .call_action::<IssueResource, SendIssue>(ready.id, ())
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Sent to 2 readers.");
+    mail.assert_queued_times::<Message>(2);
+    mail.assert_queued_where::<Message>(|queued| {
+        queued.has_to("grace@example.com") && queued.subject() == "Rust 1.92 lands"
+    });
+    let sent = Issue::find_or_fail(ready.id).await?;
+    assert_eq!(sent.status, IssueStatus::Sent);
+    assert!(sent.sent_at.is_some());
+
+    // A sent issue goes out once.
+    app.halogen()
+        .show::<IssueResource>(ready.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_header_action_hidden::<SendIssue>();
+    app.halogen()
+        .call_action::<IssueResource, SendIssue>(ready.id, ())
+        .acting_as(&editor)
+        .await
+        .assert_forbidden();
+    mail.assert_queued_times::<Message>(2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_editors_send_an_issue(app: Application) -> laravel::Result<()> {
+    // A writer opens no issue's page, and a run of their own is refused.
+    let author = staff(Role::Author).await?;
+    let ready = create!(Issue::factory() { sections: Json(vec![heading("This week")]) }).await?;
+
+    app.halogen()
+        .call_action::<IssueResource, SendIssue>(ready.id, ())
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
+    assert_eq!(Issue::find_or_fail(ready.id).await?.status, IssueStatus::Draft);
     Ok(())
 }
 

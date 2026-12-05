@@ -6,7 +6,7 @@ use halogen::form::{
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
 
-use crate::admin::actions::SendTestIssue;
+use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
 use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock, User};
 
@@ -140,5 +140,10 @@ impl IssueResource {
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<SendTestIssue>().add::<EditAction>().add::<DeleteAction>()
+    }
+
+    /// The editor reads the issue through on its View page, and sends it from there.
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<SendTestIssue>().add::<SendIssue>().add::<EditAction>()
     }
 }

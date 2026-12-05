@@ -1,4 +1,4 @@
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
 use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
@@ -23,7 +23,7 @@ use laravel::storage;
 use laravel::time::civil;
 use serde_json::Value;
 
-use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
+use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, SyncPartnerFeed, add_comment, open_original};
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::admin::widgets::PostsPerWeek;
@@ -434,8 +434,25 @@ impl PostResource {
         )
     }
 
+    /// The partners' articles come in from above the list, by their feed or by their spreadsheet.
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_resource_action::<SyncPartnerFeed>().add_import()
+    }
+
+    /// The editor publishes, hands over and opens the original of the post they're reading or
+    /// editing, as from its row.
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        Self::post_header(actions).add::<ViewAction>().add::<DeleteAction>()
+    }
+
+    /// A moderator reading the post files a comment on it from here.
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        Self::post_header(actions).add_url(add_comment()).add::<EditAction>()
+    }
+
+    /// The export sits with the selection's actions, as it exports what the list above it selects.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<PublishSelected>().add::<DeleteBulkAction>()
+        actions.add_export().add::<PublishSelected>().add::<DeleteBulkAction>()
     }
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
@@ -554,6 +571,11 @@ impl PostResource {
 
     /// The day The Forge first went out: no post, imported or not, was published before it.
     pub const FOUNDED_ON: civil::Date = civil::date(2019, 4, 1);
+
+    /// The actions that the post's edit and View pages both show first.
+    fn post_header(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Publish>().add::<ChangeAuthor>().add_url(open_original())
+    }
 
     /// `notification` about `post`, with its title and a link to its edit page, where its writer and
     /// its reviewer work on it.

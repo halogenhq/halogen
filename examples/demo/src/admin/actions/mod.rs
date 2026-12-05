@@ -1,3 +1,4 @@
+mod add_comment;
 mod add_speakers;
 mod approve;
 mod change_author;
@@ -8,9 +9,12 @@ mod publish;
 mod publish_selected;
 mod regenerate_api_token;
 mod schedule_post;
+mod send_issue;
 mod send_test_issue;
+mod sync_partner_feed;
 mod unsubscribe_selected;
 
+pub use add_comment::add_comment;
 pub use add_speakers::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 pub use approve::{Approve, ApproveSelected};
 pub use change_author::{ChangeAuthor, ChangeAuthorInput};
@@ -21,5 +25,7 @@ pub use publish::{Publish, PublishInput};
 pub use publish_selected::PublishSelected;
 pub use regenerate_api_token::RegenerateApiToken;
 pub use schedule_post::{SchedulePost, SchedulePostInput};
+pub use send_issue::SendIssue;
 pub use send_test_issue::SendTestIssue;
+pub use sync_partner_feed::{PartnerFeedConfig, SyncPartnerFeed};
 pub use unsubscribe_selected::UnsubscribeSelected;
