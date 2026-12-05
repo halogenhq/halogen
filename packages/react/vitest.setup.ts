@@ -41,4 +41,7 @@ if (typeof window !== 'undefined') {
     document.head.append(
         Object.assign(document.createElement('style'), { textContent: '[popover] { display: block !important }' }),
     );
+    // jsdom's ranges have no geometry either, which ProseMirror measures to scroll the rich editor's selection into view.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
 }
