@@ -117,7 +117,7 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     assert_eq!(stream["children"][0]["component"], "Callout");
     assert_eq!(stream["children"][0]["status"], "info");
     assert_eq!(stream["children"][1]["visibleWhen"], stream["visibleWhen"]);
-    let discovery = &components[12];
+    let discovery = &components[13];
     assert_eq!(
         (&discovery["label"], &discovery["contained"]),
         (&json!("Discovery"), &json!(false))

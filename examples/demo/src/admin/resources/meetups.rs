@@ -116,6 +116,12 @@ impl MeetupResource {
                     .min_value(0)
                     .lte(Meetup::capacity)
                     .visible_when(field(Meetup::capacity).filled()),
+                // The organiser sees at once when the sponsors' seats leave none for public registration.
+                Callout::new("Sponsors hold every seat")
+                    .description("Public registration has no seats left until the capacity grows.")
+                    .status(Status::Warning)
+                    .visible_when(field(Meetup::reserved_seats).gte(field(Meetup::capacity)))
+                    .column_span_full(),
                 Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
                 TextInput::new(Meetup::price)
                     .min_value(10_000)
