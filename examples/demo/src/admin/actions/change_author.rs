@@ -7,8 +7,9 @@ use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
 /// Hands a post over to another writer, chosen among the staff that the post form's author select
-/// offers, at most five times a minute for each post. The new author finds it in their
-/// notifications, and handing a post to the writer who already has it is refused.
+/// offers, at most five times a minute for each post. Its modal opens on the post's current author.
+/// The new author finds it in their notifications, and handing a post to the writer who already has
+/// it is refused.
 #[derive(Action)]
 pub struct ChangeAuthor;
 
@@ -26,6 +27,7 @@ impl Action<PostResource> for ChangeAuthor {
             .schema((Select::relationship(ChangeAuthorInput::user_id, User::name)
                 .label("New author")
                 .required(),))
+            .fill(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
             .modal_heading("Hand the post over")
             .modal_description("The new author can edit, publish and delete it.")
             .modal_submit_action_label("Change author")
@@ -49,7 +51,7 @@ impl Action<PostResource> for ChangeAuthor {
         post.update().user_id(author.id).await?;
         // Stored in the action's transaction, so a change that rolls back notifies nobody.
         if author.id != user.id {
-            PostResource::open_the_post(Notification::new("A post is yours"), post)?
+            PostResource::open_the_post(Notification::new("A post is yours"), post, [])?
                 .icon(Icon::UserPen)
                 .send_to_database(&author)
                 .await?;

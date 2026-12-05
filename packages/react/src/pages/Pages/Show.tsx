@@ -9,10 +9,11 @@ import { hasWizard } from '@/components/resource-form';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { UpdatePasswordForm } from '@/components/update-password-form';
+import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { useFormStore, type FormEndpoint } from '@/lib/form-store';
+import { useFormStore, type ActionsEndpoint, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { Action, LayoutProps, Operation, Page, ResourceRecord, SharedData } from '@/types';
+import type { Action, LayoutProps, Operation, Page, RecordActionState, ResourceRecord, SharedData } from '@/types';
 
 type Props = {
     page: Page;
@@ -20,6 +21,8 @@ type Props = {
     record: ResourceRecord | null;
     /** The URLs that the entries link to, by name. */
     entryUrls: Record<string, string>;
+    /** What each of the form's actions that run on the server is for the user, by name. */
+    formActions: Record<string, RecordActionState>;
     /** Whether the page is the panel's profile, which the form that changes the user's password follows. */
     isProfile: boolean;
 };
@@ -29,13 +32,15 @@ type Props = {
  * and submits to the page's own URL, and the actions in its header. A page without a submit handler shows its form
  * read-only. The profile also has the form that changes the user's password.
  */
-export default function Show({ page, record, entryUrls, isProfile }: Props) {
+export default function Show({ page, record, entryUrls, formActions, isProfile }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const url = `${panel.path}/${page.slug}`;
     const operation: Operation = !page.hasSubmit ? 'view' : record ? 'edit' : 'create';
     const endpoint: FormEndpoint | undefined = page.hasSubmit ? { method: 'patch', url } : undefined;
-    const store = useFormStore(page.form.components, operation, record ?? undefined, endpoint);
+    // A page authorizes its form's actions under its own policy, which reads the form's state alone.
+    const actions: ActionsEndpoint = { url: `${url}/form-actions`, action: 'update', states: formActions };
+    const store = useFormStore(page.form.components, operation, record ?? undefined, endpoint, undefined, actions);
     useUnsavedChanges(!!endpoint && store.isDirty);
     if (page.form.components.length === 0) return null;
 
@@ -86,18 +91,12 @@ function HeaderActions({ page }: { page: Page }) {
     const endpoint = (action: Action) => `${url}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => runner.run(action, endpoint(action), trigger);
     const running = actions.find((action) => runner.running === endpoint(action))?.name;
+    useActionKeyBindings(actions, states, run, running);
     return (
         <div className="flex flex-wrap items-center gap-3">
             {items.map((item, index) =>
                 'group' in item ? (
-                    <ActionGroupMenu
-                        key={index}
-                        group={item}
-                        actions={item.group}
-                        states={states}
-                        running={running}
-                        onRun={run}
-                    />
+                    <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />
                 ) : (
                     <ActionTrigger
                         key={item.name}

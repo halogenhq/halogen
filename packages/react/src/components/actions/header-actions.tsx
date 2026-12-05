@@ -1,9 +1,24 @@
-import { usePage } from '@inertiajs/react';
-import { useActionRunner } from '@/components/actions/action-runner';
+import { router, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
+import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
+import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
+import { ActionTrigger } from '@/components/actions/action-trigger';
+import { builtinName } from '@/components/actions/builtin-actions';
 import { RecordActions } from '@/components/actions/record-actions';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { recordUrl } from '@/lib/record';
-import type { Action, ActionItem, RecordActionState, Resource, ResourceRecord } from '@/types';
+import { toast } from '@/lib/toast';
+import type { Action, ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@/types';
+
+// Loaded when the import first opens, since it brings the CSV reader and the mapping form.
+const ImportDialog = lazy(() =>
+    import('@/components/import-dialog').then((module) => ({ default: module.ImportDialog })),
+);
+
+/** The query string parameters of the list that an export leaves out, as it holds every matching record. */
+const PAGING = ['page', 'per_page', 'cursor'];
 
 type Props = {
     resource: Resource;
@@ -14,11 +29,14 @@ type Props = {
     states: Record<string, RecordActionState>;
 };
 
-/** The actions in a record page's header, as buttons that wrap, with the modal they open. */
+/**
+ * The actions in a record page's header, as buttons that wrap, with the modal they open, which the page's address may
+ * name as a deep link.
+ */
 export function HeaderActions({ resource, record, actions, states }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
-    const runner = useActionRunner(resource.slug, base);
+    const runner = useActionRunner(resource.slug, base, actions);
     const items = useFoldedActions(actions, (action) => !!states[action.name]);
     return (
         <>
@@ -28,6 +46,7 @@ export function HeaderActions({ resource, record, actions, states }: Props) {
                 resource={resource}
                 record={record}
                 recordUrl={recordUrl(base, resource, record)}
+                resourceUrl={base}
                 runner={runner}
                 view="button"
                 className="flex-wrap"
@@ -37,13 +56,147 @@ export function HeaderActions({ resource, record, actions, states }: Props) {
     );
 }
 
+type ResourceHeaderProps = {
+    resource: Resource;
+    /** The header actions of the list or the create page, which run on no record. */
+    actions: ActionItem[];
+    /** What each is for the user, by name. The page doesn't show an action without one. */
+    states: Record<string, RecordActionState>;
+};
+
+/** The actions in the header of a resource's list or create page, as buttons that wrap, with what they open. */
+export function ResourceHeaderActions({ resource, actions, states }: ResourceHeaderProps) {
+    const { panel } = usePage().props;
+    const runner = useActionRunner(resource.slug, `${panel.path}/${resource.slug}`);
+    const resourceActions = useResourceActions(resource, runner);
+    const items = useFoldedActions(actions, (action) => !!states[action.name]);
+    return (
+        <>
+            <ResourceActions items={items} states={states} actions={resourceActions} className="flex-wrap" />
+            {runner.modal}
+            {resourceActions.dialog}
+        </>
+    );
+}
+
+type ResourceActionsProps = {
+    items: ActionItem[];
+    states: Record<string, RecordActionState>;
+    actions: ResourceActionRunner;
+    /** How a trigger shows when its action doesn't say. */
+    view?: ActionView;
+    className?: string;
+};
+
+/**
+ * Actions that run on no record, as their triggers or in their group's menu, each that `states` shows. An action that
+ * the policy denies with `authorizationNotification` shows the denial as a toast, and doesn't run.
+ */
+export function ResourceActions({ items, states, actions, view = 'button', className }: ResourceActionsProps) {
+    const element = useRef<HTMLDivElement>(null);
+    const flat = actionsOf(items);
+    const running = flat.find(actions.isRunning)?.name;
+    const run = (action: Action, trigger: HTMLElement | null) => {
+        const denial = states[action.name]?.authorizationNotification;
+        if (denial) return void toast({ status: 'danger', title: denial });
+        actions.run(action, trigger);
+    };
+    useActionKeyBindings(flat, states, run, running, element);
+    if (items.length === 0) return null;
+    return (
+        <div ref={element} className={cn('flex items-center justify-end gap-3', className)}>
+            {items.map((item, index) =>
+                'group' in item ? (
+                    <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />
+                ) : (
+                    states[item.name] && (
+                        <ActionTrigger
+                            key={item.name}
+                            action={item}
+                            state={states[item.name]}
+                            view={view}
+                            running={running === item.name}
+                            onRun={(trigger) => run(item, trigger)}
+                        />
+                    )
+                ),
+            )}
+        </div>
+    );
+}
+
+/** Runs a resource's actions that run on no record, through a page's action runner. */
+export type ResourceActionRunner = {
+    run: (action: Action, trigger: HTMLElement | null) => void;
+    isRunning: (action: Action) => boolean;
+    /** The import's dialog, which the page renders once. */
+    dialog: ReactNode;
+};
+
+/**
+ * The runner of a resource's actions that run on no record: its own run at `{resource}/actions/{name}` through
+ * `runner`, the export downloads every record that the list's search, filters, tab and sort select, and the import
+ * opens its dialog. The export is a write, so that no cross-site page can start one: the server sends the browser to
+ * a one-time link that downloads the file and leaves the page as it is, or back with a toast when the export is queued
+ * or refused.
+ */
+export function useResourceActions(resource: Resource, runner: ActionRunner): ResourceActionRunner {
+    const { panel } = usePage().props;
+    const { url: pageUrl } = usePage();
+    const base = `${panel.path}/${resource.slug}`;
+    // Whether the import's dialog is open, or `undefined` until it first opens.
+    const [importing, setImporting] = useState<boolean>();
+    const [exporting, setExporting] = useState(false);
+    const actionUrl = (action: Action) => `${base}/actions/${encodeURIComponent(action.name)}`;
+    const run = (action: Action, trigger: HTMLElement | null) => {
+        switch (builtinName(action)) {
+            case 'export': {
+                const query = new URL(pageUrl, window.location.origin).searchParams;
+                for (const name of PAGING) query.delete(name);
+                router.post(
+                    `${base}/exports`,
+                    { query: query.toString() },
+                    {
+                        preserveScroll: true,
+                        preserveState: true,
+                        onStart: () => setExporting(true),
+                        onFinish: () => setExporting(false),
+                    },
+                );
+                return;
+            }
+            case 'import':
+                setImporting(true);
+                return;
+            default:
+                runner.run(action, actionUrl(action), trigger);
+        }
+    };
+    const isRunning = (action: Action) =>
+        builtinName(action) === 'export' ? exporting : runner.running === actionUrl(action);
+    const importer = resource.table.importer;
+    const dialog = importer && importing !== undefined && (
+        <Suspense>
+            <ImportDialog
+                importer={importer}
+                url={`${base}/import`}
+                slug={resource.slug}
+                label={resource.pluralModelLabel}
+                open={importing}
+                onOpenChange={setImporting}
+            />
+        </Suspense>
+    );
+    return { run, isRunning, dialog };
+}
+
 /**
  * A page header's `items` as a phone shows them: below `sm`, when three or more show, the first stays a button and the
  * others fold into one "Open actions" menu, rather than each taking a line of its own. From `sm` up, they are as given.
  */
 export function useFoldedActions(items: ActionItem[], isShown: (action: Action) => boolean): ActionItem[] {
     const isNarrow = useIsMobile('sm');
-    const shown = items.filter((item) => ('group' in item ? item.group.some(isShown) : isShown(item)));
+    const shown = items.filter((item) => ('group' in item ? actionsOf(item.group).some(isShown) : isShown(item)));
     if (!isNarrow || shown.length < 3) return items;
-    return [shown[0], { group: shown.slice(1).flatMap((item) => ('group' in item ? item.group : [item])) }];
+    return [shown[0], { group: actionsOf(shown.slice(1)) }];
 }

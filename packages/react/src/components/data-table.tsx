@@ -1,66 +1,62 @@
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
+    columnOrderingFeature,
+    columnSizingFeature,
     columnVisibilityFeature,
     createColumnHelper,
     functionalUpdate,
-    rowPaginationFeature,
     rowSelectionFeature,
     rowSortingFeature,
     tableFeatures,
     useTable,
-    type ColumnVisibilityState,
-    type PaginationState,
+    type Column as TanStackColumn,
     type SortingState,
 } from '@tanstack/react-table';
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CircleHelpIcon, Columns3Icon, SearchIcon } from 'lucide-react';
 import {
-    ArrowDownIcon,
-    ArrowUpDownIcon,
-    ArrowUpIcon,
-    CircleHelpIcon,
-    Columns3Icon,
-    DownloadIcon,
-    SearchIcon,
-    UploadIcon,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+    createContext,
+    lazy,
+    Suspense,
+    use,
+    useDeferredValue,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactNode,
+} from 'react';
+import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
-import { RecordActions } from '@/components/actions/record-actions';
+import { isShown, RowActions, rowSlots } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { DataTableEmpty } from '@/components/data-table-empty';
-import {
-    DataTablePagination,
-    isCursorPaginator,
-    paginationSummary,
-    recordsTotal,
-} from '@/components/data-table-pagination';
+import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
 import { DataTableTabs } from '@/components/data-table-tabs';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { AliasedIcon } from '@/components/icon';
-import { ImportDialog } from '@/components/import-dialog';
 import { announce } from '@/components/live-region';
 import { TableFilters } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
-import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuCheckboxItem,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
+import { useRowNavigation } from '@/hooks/use-row-navigation';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
+import { defaultLayout, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH, readLayout, writeLayout } from '@/lib/table-layout';
+import { readStorage, removeStorage, userStorageKey, writeStorage } from '@/lib/user-storage';
 import { useIsWriting } from '@/lib/writes';
 import { recordKey, recordUrl } from '@/lib/record';
 import { isSafeUrl } from '@/lib/url';
 import type {
+    ActionItem,
     Alignment,
     Breakpoint,
     BulkActionNames,
@@ -69,6 +65,7 @@ import type {
     FilterValue,
     RecordAbilities,
     RecordAbility,
+    RecordActionState,
     RecordActionStates,
     RecordUrls,
     Records,
@@ -77,11 +74,20 @@ import type {
     TableQuery,
 } from '@/types';
 
+// The column manager's controls and the toolbar load apart from the list's own code, as the list shows.
+const ColumnManager = lazy(() =>
+    import('@/components/column-manager').then((module) => ({ default: module.ColumnManager })),
+);
+const DataTableBulkBar = lazy(() =>
+    import('@/components/data-table-bulk-bar').then((module) => ({ default: module.DataTableBulkBar })),
+);
+
 const features = tableFeatures({
     rowSortingFeature,
-    rowPaginationFeature,
     rowSelectionFeature,
     columnVisibilityFeature,
+    columnOrderingFeature,
+    columnSizingFeature,
 });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
@@ -105,6 +111,8 @@ type Props = {
     recordUrls?: RecordUrls;
     recordActions?: RecordActionStates;
     bulkActions?: BulkActionNames;
+    /** What each of the toolbar's actions that run on no record is for the user, by name. */
+    toolbarStates?: Record<string, RecordActionState>;
     query: TableQuery;
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
     tabCounts?: Record<string, number> | null;
@@ -115,16 +123,6 @@ type Props = {
 };
 type Params = Record<string, FilterValue | number | undefined>;
 
-/** `params` as a query string, with a list's values under `key[]`, as the server reads a repeated filter. */
-function queryString(params: Params): string {
-    const search = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) {
-        if (Array.isArray(value)) for (const item of value) search.append(`${key}[]`, item);
-        else if (value !== undefined) search.append(key, String(value));
-    }
-    return search.toString();
-}
-
 /** The props that change with the list's query: its records, and what they allow. */
 const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions'];
 
@@ -134,8 +132,14 @@ const TAB = 'tab';
 /** The rows a list that is loading its first records shows. */
 const SKELETON_ROWS = 5;
 
-/** Prefetching on hover costs a request per row the pointer crosses, so a long page prefetches on mousedown only. */
-const HOVER_PREFETCH_MAX_ROWS = 50;
+/** The selection and actions columns, which stay first and last whatever the viewer's layout. */
+const SELECT = 'select';
+const ACTIONS = 'actions';
+/** The selection column's width in pixels, where a pinned column after it starts. */
+const SELECT_WIDTH = 40;
+
+/** The rows that a list's first render shows, which the rest follow in a render of their own (React's deferred value). */
+const EAGER_ROWS = 20;
 /**
  * How long, in milliseconds, the records of the table's last visit stay before their summary is announced, so that
  * quick changes, such as paging through, are read once.
@@ -171,13 +175,14 @@ export function DataTable({
     recordUrls = NO_RECORD_URLS,
     recordActions = NO_RECORD_ACTIONS,
     bulkActions = NO_BULK_ACTIONS,
+    toolbarStates = NO_STATES,
     query,
     tabCounts,
     canCreate = false,
     queryProps = NO_QUERY_PROPS,
     embedded,
 }: Props) {
-    const { panel } = usePage().props;
+    const { panel, auth } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
@@ -196,10 +201,13 @@ export function DataTable({
         if (allows(record, 'view')) return { url: recordUrl(base, resource, record), cacheTags };
         return null;
     };
-    const linkedColumns = resource.table.columns.filter(isLinkable).map((column) => column.name);
-    const prefetch = records.per_page > HOVER_PREFETCH_MAX_ROWS ? 'click' : true;
-    // A record can be selected when it allows one of the table's bulk actions.
-    const isSelectable = (record: ResourceRecord) => Object.hasOwn(bulkActions, key(record));
+    // A record can be selected when it allows one of the table's bulk actions, or any record of a selectable table
+    // whose page offers an action that reads the selection.
+    const readers = actionsOf(resource.table.recordActions).filter((action) => action.selectedRecordsField);
+    const readsSelection =
+        resource.table.selectable === true &&
+        records.data.some((record) => readers.some((action) => recordActions[key(record)]?.[action.name]));
+    const isSelectable = (record: ResourceRecord) => readsSelection || Object.hasOwn(bulkActions, key(record));
     const selectable = records.data.some(isSelectable);
     const [search, setSearch] = useState(query.search ?? '');
     // The search the list was last visited with, which the input follows when a visit changes it.
@@ -210,15 +218,37 @@ export function DataTable({
     const tab = typeof tabValue === 'string' ? tabValue : tabs[0]?.name;
     const optionsUrl = base;
     const labels = useFilterLabels(resource.table.filters, filters, optionsUrl);
-    const visibilityKey = `halogen:columns:${panel.path}/${resource.slug}${embedded ? `:${embedded.namespace}` : ''}`;
-    const [columnVisibility, setColumnVisibility] = useState(() =>
-        storedVisibility(visibilityKey, resource.table.columns),
+    const schemaColumns = useMemo(
+        () => new Map(resource.table.columns.map((column) => [column.name, column])),
+        [resource.table.columns],
     );
-    const schemaColumns = new Map(resource.table.columns.map((column) => [column.name, column]));
     const selection = useBulkSelection(query);
     const tableElement = useRef<HTMLTableElement>(null);
-    const listRunner = useActionRunner(resource.slug, base);
+    const listRunner = useActionRunner(resource.slug, base, embedded ? undefined : resource.table.recordActions);
     const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? listRunner;
+
+    // The viewer's layout of the table, which the browser keeps per user, panel and resource (D22), over the table's
+    // own, with its density.
+    const layoutKey = userStorageKey('layout', auth.user?.id, `${base}${embedded ? `:${embedded.namespace}` : ''}`);
+    const density = resource.table.density ?? undefined;
+    const tableLayout = useMemo(
+        () => defaultLayout(resource.table.columns, density),
+        [resource.table.columns, density],
+    );
+    const [layout, setLayout] = useState(() => readLayout(layoutKey, resource.table.columns, density));
+    useEffect(() => writeLayout(layoutKey, layout), [layoutKey, layout]);
+    // The selection column stays first, then the pinned columns, which stick at the start of the table, then the
+    // rest in the viewer's order. The selection column sticks with the pinned ones.
+    const columnOrder = useMemo(() => {
+        const rest = layout.columnOrder.filter((name) => !layout.pinned.includes(name));
+        return rest.length || layout.pinned.length ? [SELECT, ...layout.pinned, ...rest] : [];
+    }, [layout.columnOrder, layout.pinned]);
+    const isPinned = (column: TableColumn) =>
+        column.id === SELECT ? layout.pinned.length > 0 : layout.pinned.includes(column.id);
+
+    /** The width that the column with `id` renders at, which a pinned column keeps. */
+    const widthOf = (id: string) =>
+        tableElement.current?.querySelector<HTMLElement>(`th[data-column="${CSS.escape(id)}"]`)?.offsetWidth;
 
     // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
     // An embedded table is one prop of its page, which holds all of them.
@@ -317,13 +347,15 @@ export function DataTable({
         else poll.start();
     }, [polling, writing]);
 
-    // The browser remembers the list's last query, which a visit from another page to the list without one, such as
-    // from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its address
-    // shows what the address says. An embedded table's state is its page's, which the page's address holds.
-    const listKey = `halogen:list:${panel.path}/${resource.slug}`;
+    // The browser remembers the user's last query of the list, which a visit from another page to the list without
+    // one, such as from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its
+    // address shows what the address says. An embedded table's state is its page's, which the page's address holds,
+    // and a table without query persistence forgets its query, as one that searches readers' emails must.
+    const listKey = userStorageKey('list', auth.user?.id, base);
     const restored = useRef(false);
     useEffect(() => {
         if (embedded) return;
+        if (resource.table.withoutQueryPersistence) return removeStorage(listKey);
         const current = window.location.search.slice(1);
         if (!restored.current) {
             restored.current = true;
@@ -337,13 +369,16 @@ export function DataTable({
         writeStorage(listKey, current);
     }, [query]);
 
+    // The column definitions change with the schema alone: what a cell needs from the records of a visit, their
+    // links and actions, it reads from `RowsContext`, so a visit renders the new rows without rebuilding the columns.
     const columns = useMemo(
         () =>
             helper.columns([
                 ...(selectable
                     ? [
                           helper.display({
-                              id: 'select',
+                              id: SELECT,
+                              size: SELECT_WIDTH,
                               enableHiding: false,
                               header: ({ table }) => <SelectPageCheckbox table={table} />,
                               cell: ({ row }) => row.getCanSelect() && <SelectRowCheckbox row={row} />,
@@ -356,54 +391,22 @@ export function DataTable({
                         header: column.label,
                         enableSorting: column.sortable,
                         enableHiding: column.toggleable,
-                        cell: (info) => {
-                            const content = (
-                                <ColumnCell column={column} value={info.getValue()} record={info.row.original} />
-                            );
-                            const target = rowTarget(info.row.original);
-                            if (!target || !isLinkable(column)) return content;
-                            // Each cell links, so that the whole row is a target, but only the first takes the focus.
-                            const first = info.table
-                                .getVisibleLeafColumns()
-                                .find((visible) => linkedColumns.includes(visible.id));
-                            return (
-                                <RowLink
-                                    target={target}
-                                    panelPath={panel.path}
-                                    prefetch={prefetch}
-                                    focusable={first?.id === column.name}
-                                >
-                                    {content}
-                                </RowLink>
-                            );
-                        },
+                        minSize: MIN_COLUMN_WIDTH,
+                        maxSize: MAX_COLUMN_WIDTH,
+                        cell: (info) => <DataCell column={column} value={info.getValue()} record={info.row.original} />,
                     }),
                 ),
                 helper.display({
-                    id: 'actions',
+                    id: ACTIONS,
                     header: () => <span className="sr-only">{t('table.actions.label')}</span>,
                     enableHiding: false,
-                    cell: ({ row }) => (
-                        <RecordActions
-                            items={resource.table.recordActions}
-                            states={recordActions[key(row.original)] ?? NO_STATES}
-                            resource={resource}
-                            record={row.original}
-                            recordUrl={embedded?.recordUrl(row.original) ?? recordUrl(base, resource, row.original)}
-                            runner={runnerFor(row.original)}
-                            view="link"
-                        />
-                    ),
+                    cell: ({ row }) => <ActionsCell record={row.original} />,
                 }),
             ]),
-        [resource, base, can, recordUrls, recordActions, listRunner.running, embedded, selectable, prefetch, t],
+        [resource.table.columns, selectable, t],
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
-    const pagination: PaginationState = {
-        pageIndex: isCursorPaginator(records) ? 0 : records.current_page - 1,
-        pageSize: records.per_page,
-    };
 
     const table = useTable({
         features,
@@ -412,43 +415,98 @@ export function DataTable({
         getRowId: key,
         enableRowSelection: (row) => isSelectable(row.original),
         manualSorting: true,
-        manualPagination: true,
         enableMultiSort: false,
         // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only
         // flips the direction.
         enableSortingRemoval: !resource.table.defaultSort,
-        rowCount: recordsTotal(records) ?? undefined,
-        state: { sorting, pagination, columnVisibility, rowSelection: selection.rowSelection },
+        state: {
+            sorting,
+            columnVisibility: layout.columnVisibility,
+            columnOrder,
+            columnSizing: layout.columnSizing,
+            rowSelection: selection.rowSelection,
+        },
         onSortingChange: (updater) => {
             const [next] = functionalUpdate(updater, sorting);
             visit({ sort: next ? `${next.desc ? '-' : ''}${next.id}` : undefined, page: undefined });
         },
-        onPaginationChange: (updater) => {
-            const next = functionalUpdate(updater, pagination);
-            visit({ page: next.pageIndex + 1, per_page: next.pageSize });
-        },
-        onColumnVisibilityChange: (updater) => {
-            const next = functionalUpdate(updater, columnVisibility);
-            setColumnVisibility(next);
-            storeVisibility(visibilityKey, next);
-        },
+        onColumnVisibilityChange: (updater) =>
+            setLayout((current) => ({
+                ...current,
+                columnVisibility: functionalUpdate(updater, current.columnVisibility),
+            })),
+        onColumnSizingChange: (updater) =>
+            setLayout((current) => ({ ...current, columnSizing: functionalUpdate(updater, current.columnSizing) })),
         onRowSelectionChange: selection.onRowSelectionChange,
     });
 
+    // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.
+    const settled = useDeferredValue(true, false);
+    const rows = table.getRowModel().rows;
+    const shownRows = settled ? rows : rows.slice(0, EAGER_ROWS);
+    const navigation = useRowNavigation({
+        count: shownRows.length,
+        onToggle: (index) => {
+            const row = shownRows[index];
+            if (row?.getCanSelect()) row.toggleSelected();
+        },
+    });
+
+    /** The width that a column keeps whatever its content: the viewer's, or its own once pinned. */
+    const fixedWidth = (column: TableColumn) =>
+        isPinned(column) || layout.columnSizing[column.id] !== undefined ? column.getSize() : undefined;
+    const cellStyle = (column: TableColumn): CSSProperties | undefined => {
+        const width = fixedWidth(column);
+        if (width === undefined) {
+            const own = schemaColumns.get(column.id)?.width;
+            return own ? { width: own } : undefined;
+        }
+        // The pinned columns come first, so the columns before one are the pinned ones before it.
+        return { width, minWidth: width, insetInlineStart: isPinned(column) ? column.getStart() : undefined };
+    };
+    const lastPinned = table.getVisibleLeafColumns().filter(isPinned).at(-1)?.id;
+    /** A pinned column's cells stay at the start as the rest scroll under them, on a surface of their own. */
+    const pinnedClassName = (column: TableColumn, surface: string) =>
+        isPinned(column) && cn('sticky z-1', surface, column.id === lastPinned && 'border-e');
+    const cellClassName = (column: TableColumn) =>
+        column.id === ACTIONS
+            ? 'w-px text-right whitespace-nowrap'
+            : column.id === SELECT
+              ? SELECT_CELL
+              : columnClassName(schemaColumns.get(column.id));
+
+    // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
+    // View only show inline where no row opens its record, as in a table `without_record_url`.
+    const rowsOpenRecords = records.data.some((record) => rowTarget(record) !== null);
+    const slots = useMemo(
+        () => rowSlots(resource.table.recordActions, rowsOpenRecords),
+        [resource.table.recordActions, rowsOpenRecords],
+    );
+    const fills = (item: ActionItem | undefined) =>
+        !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
+    const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };
+    const selected = Object.keys(selection.rowSelection).filter((id) => selection.rowSelection[id]);
+    const rowsContext: RowsContextValue = {
+        target: rowTarget,
+        panelPath: panel.path,
+        actions: (record) => (
+            <RowActions
+                items={resource.table.recordActions}
+                states={recordActions[key(record)] ?? NO_STATES}
+                resource={resource}
+                record={record}
+                recordUrl={embedded?.recordUrl(record) ?? recordUrl(base, resource, record)}
+                runner={runnerFor(record)}
+                view="link"
+                slots={slots}
+                reserved={reserved}
+                selected={selected}
+            />
+        ),
+    };
+
     const narrowed = !!query.search || Object.keys(filters).length > 0;
     const visibleColumns = table.getVisibleLeafColumns().length;
-    const exportable = resource.table.exportable && !embedded;
-    // A write, so that no cross-site page can start one. The export holds every record that the list's search, filters,
-    // tab and sort select, rather than its page. The server sends the browser to a one-time link that downloads the file
-    // and leaves the list as it is, or back to the list with a toast when the export is queued or refused.
-    const startExport = () =>
-        router.post(
-            `${base}/exports`,
-            { query: queryString(listParams({ page: undefined, per_page: undefined })) },
-            { preserveScroll: true, preserveState: true },
-        );
-    const importer = embedded ? undefined : (resource.table.importer ?? undefined);
-    const [importing, setImporting] = useState(false);
 
     return (
         <div data-halogen-table="" className="flex flex-col gap-4">
@@ -488,55 +546,28 @@ export function DataTable({
                     onChange={changeFilter}
                     onReset={reset}
                 />
-                {importer && (
-                    <Button variant="outline" className="ml-auto" onClick={() => setImporting(true)}>
-                        <UploadIcon />
-                        {t('table.import')}
-                    </Button>
-                )}
-                {exportable && (
-                    <Button
-                        variant="outline"
-                        className={cn(!importer && 'ml-auto')}
-                        disabled={writing}
-                        onClick={startExport}
+                {/* The column manager shows once there is a column to show or hide. */}
+                {resource.table.columns.some((column) => column.toggleable) && (
+                    <Suspense
+                        fallback={
+                            <Button variant="outline" className="ml-auto">
+                                <Columns3Icon />
+                                {t('table.columns')}
+                            </Button>
+                        }
                     >
-                        <DownloadIcon />
-                        {t('table.export')}
-                    </Button>
+                        <ColumnManager
+                            className="ml-auto"
+                            columns={resource.table.columns}
+                            layout={layout}
+                            defaultLayout={tableLayout}
+                            managerLayout={resource.table.columnManagerLayout ?? undefined}
+                            managerColumns={resource.table.columnManagerColumns ?? undefined}
+                            measure={widthOf}
+                            onApply={setLayout}
+                        />
+                    </Suspense>
                 )}
-                {importer && (
-                    <ImportDialog
-                        importer={importer}
-                        url={`${base}/import`}
-                        slug={resource.slug}
-                        label={resource.pluralModelLabel}
-                        open={importing}
-                        onOpenChange={setImporting}
-                    />
-                )}
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={<Button variant="outline" className={cn(!exportable && !importer && 'ml-auto')} />}
-                    >
-                        <Columns3Icon />
-                        {t('table.columns')}
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        {table
-                            .getAllLeafColumns()
-                            .filter((column) => column.getCanHide())
-                            .map((column) => (
-                                <DropdownMenuCheckboxItem
-                                    key={column.id}
-                                    checked={column.getIsVisible()}
-                                    onCheckedChange={(value) => column.toggleVisibility(!!value)}
-                                >
-                                    {String(column.columnDef.header)}
-                                </DropdownMenuCheckboxItem>
-                            ))}
-                    </DropdownMenuContent>
-                </DropdownMenu>
             </div>
 
             <FilterIndicators
@@ -548,18 +579,23 @@ export function DataTable({
             />
 
             {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
-            <DataTableBulkBar
-                table={table}
-                selection={selection}
-                resource={resource}
-                records={records}
-                query={query}
-                base={base}
-                runner={listRunner}
-                onDeselected={() => tableElement.current?.caption?.focus()}
-            />
+            {(resource.table.toolbarActions.length > 0 || resource.table.selectable) && (
+                <Suspense>
+                    <DataTableBulkBar
+                        table={table}
+                        selection={selection}
+                        resource={resource}
+                        records={records}
+                        query={query}
+                        base={base}
+                        runner={listRunner}
+                        states={toolbarStates}
+                        onDeselected={() => tableElement.current?.caption?.focus()}
+                    />
+                </Suspense>
+            )}
 
-            <div className="overflow-hidden rounded-lg border">
+            <div data-density={layout.density} className="overflow-hidden rounded-lg border">
                 <Table ref={tableElement} aria-busy={loading}>
                     {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
                     <caption tabIndex={-1} className="sr-only">
@@ -570,77 +606,101 @@ export function DataTable({
                             <TableRow key={group.id}>
                                 {group.headers.map((header) => {
                                     const column = schemaColumns.get(header.column.id);
+                                    const content = header.isPlaceholder ? null : header.column.getCanSort() ? (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className={column?.alignment === 'end' ? '-mr-2' : '-ml-2'}
+                                            onClick={header.column.getToggleSortingHandler()}
+                                        >
+                                            <table.FlexRender header={header} />
+                                            <SortIcon direction={header.column.getIsSorted()} />
+                                        </Button>
+                                    ) : (
+                                        <table.FlexRender header={header} />
+                                    );
                                     return (
                                         <TableHead
                                             key={header.id}
-                                            className={
-                                                header.column.id === 'select' ? SELECT_CELL : columnClassName(column)
-                                            }
-                                            style={column?.width ? { width: column.width } : undefined}
+                                            data-column={column ? header.column.id : undefined}
+                                            className={cn(
+                                                header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
+                                                pinnedClassName(header.column, 'bg-muted'),
+                                            )}
+                                            style={cellStyle(header.column)}
                                             aria-sort={
                                                 header.column.getCanSort()
                                                     ? ariaSort(header.column.getIsSorted())
                                                     : undefined
                                             }
                                         >
-                                            {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className={column?.alignment === 'end' ? '-mr-2' : '-ml-2'}
-                                                    onClick={header.column.getToggleSortingHandler()}
-                                                >
-                                                    <table.FlexRender header={header} />
-                                                    <SortIcon direction={header.column.getIsSorted()} />
-                                                </Button>
-                                            ) : (
-                                                <table.FlexRender header={header} />
-                                            )}
-                                            {column?.headerTooltip && <HeaderTooltip text={column.headerTooltip} />}
+                                            <Fixed width={column && fixedWidth(header.column)}>
+                                                {content}
+                                                {column?.headerTooltip && <HeaderTooltip text={column.headerTooltip} />}
+                                            </Fixed>
                                         </TableHead>
                                     );
                                 })}
                             </TableRow>
                         ))}
                     </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                            <SkeletonRows
-                                rows={records.data.length || SKELETON_ROWS}
-                                columns={visibleColumns}
-                                label={t('table.loading', { label: resource.pluralModelLabel })}
-                            />
-                        ) : table.getRowModel().rows.length ? (
-                            table.getRowModel().rows.map((row) => (
-                                <TableRow key={row.id} data-record-row="">
-                                    {row.getVisibleCells().map((cell) => (
-                                        <TableCell
-                                            key={cell.id}
-                                            className={
-                                                cell.column.id === 'actions'
-                                                    ? 'w-px text-right whitespace-nowrap'
-                                                    : cell.column.id === 'select'
-                                                      ? SELECT_CELL
-                                                      : columnClassName(schemaColumns.get(cell.column.id))
-                                            }
-                                        >
-                                            <table.FlexRender cell={cell} />
-                                        </TableCell>
-                                    ))}
+                    {/* While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders. */}
+                    <TableBody
+                        className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                        onKeyDown={navigation.onKeyDown}
+                    >
+                        <RowsContext value={rowsContext}>
+                            {rows.length ? (
+                                shownRows.map((row, index) => (
+                                    // The row whose link was followed shows as chosen while its page loads. The row
+                                    // takes the focus, which the arrow keys move along the rows.
+                                    <TableRow
+                                        key={row.id}
+                                        data-record-row=""
+                                        {...navigation.rowProps(index)}
+                                        className="group/row outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle"
+                                    >
+                                        {row.getVisibleCells().map((cell) => (
+                                            <TableCell
+                                                key={cell.id}
+                                                className={cn(
+                                                    cellClassName(cell.column),
+                                                    pinnedClassName(cell.column, PINNED_CELL),
+                                                )}
+                                                style={cellStyle(cell.column)}
+                                            >
+                                                <Fixed
+                                                    width={
+                                                        schemaColumns.has(cell.column.id)
+                                                            ? fixedWidth(cell.column)
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <table.FlexRender cell={cell} />
+                                                </Fixed>
+                                            </TableCell>
+                                        ))}
+                                    </TableRow>
+                                ))
+                            ) : loading ? (
+                                <SkeletonRows
+                                    rows={SKELETON_ROWS}
+                                    columns={visibleColumns}
+                                    label={t('table.loading', { label: resource.pluralModelLabel })}
+                                />
+                            ) : (
+                                <TableRow className="hover:bg-transparent">
+                                    <TableCell colSpan={visibleColumns} className="whitespace-normal">
+                                        <DataTableEmpty
+                                            resource={resource}
+                                            narrowed={narrowed}
+                                            createUrl={canCreate && !embedded ? `${base}/create` : null}
+                                            onReset={reset}
+                                        />
+                                    </TableCell>
                                 </TableRow>
-                            ))
-                        ) : (
-                            <TableRow className="hover:bg-transparent">
-                                <TableCell colSpan={visibleColumns} className="whitespace-normal">
-                                    <DataTableEmpty
-                                        resource={resource}
-                                        narrowed={narrowed}
-                                        createUrl={canCreate && !embedded ? `${base}/create` : null}
-                                        onReset={reset}
-                                    />
-                                </TableCell>
-                            </TableRow>
-                        )}
+                            )}
+                        </RowsContext>
                     </TableBody>
                 </Table>
             </div>
@@ -648,6 +708,82 @@ export function DataTable({
             <DataTablePagination records={records} options={resource.table.paginationPageOptions} onChange={visit} />
 
             {!embedded && listRunner.modal}
+        </div>
+    );
+}
+
+/** A column of the table, with its features. */
+type TableColumn = TanStackColumn<typeof features, ResourceRecord, unknown>;
+
+/** The surface of a pinned body cell, which covers the cells that scroll under it, and follows its row's states. */
+const PINNED_CELL = 'bg-background group-hover/row:bg-inset group-has-[[data-loading]]/row:bg-primary-subtle';
+
+/** What a row's cells need beyond their column and record, which changes with each visit while the columns don't. */
+type RowsContextValue = {
+    target: (record: ResourceRecord) => RowTarget | null;
+    actions: (record: ResourceRecord) => ReactNode;
+    panelPath: string;
+};
+const RowsContext = createContext<RowsContextValue | null>(null);
+
+/** A cell of a schema column, which links to its row's page unless it has a button of its own. */
+function DataCell({ column, value, record }: { column: Column; value: unknown; record: ResourceRecord }) {
+    const rows = use(RowsContext)!;
+    const content = <ColumnCell column={column} value={value} record={record} />;
+    const target = rows.target(record);
+    if (!target || !isLinkable(column)) return content;
+    // Each cell links, so that the whole row is a target. The row takes the focus, and Enter on it follows the link.
+    return (
+        <RowLink target={target} panelPath={rows.panelPath}>
+            {content}
+        </RowLink>
+    );
+}
+
+function ActionsCell({ record }: { record: ResourceRecord }) {
+    return use(RowsContext)!.actions(record);
+}
+
+type SelectableTable = {
+    getIsAllPageRowsSelected: () => boolean;
+    getIsSomePageRowsSelected: () => boolean;
+    toggleAllPageRowsSelected: (value?: boolean) => void;
+};
+type SelectableRow = { getIsSelected: () => boolean; toggleSelected: (value?: boolean) => void };
+
+function SelectPageCheckbox({ table }: { table: SelectableTable }) {
+    const t = useTranslator();
+    const all = table.getIsAllPageRowsSelected();
+    return (
+        <Checkbox
+            aria-label={t('table.selection.select_page')}
+            checked={all}
+            indeterminate={!all && table.getIsSomePageRowsSelected()}
+            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked)}
+        />
+    );
+}
+
+function SelectRowCheckbox({ row }: { row: SelectableRow }) {
+    const t = useTranslator();
+    return (
+        <Checkbox
+            aria-label={t('table.selection.select_row')}
+            checked={row.getIsSelected()}
+            onCheckedChange={(checked) => row.toggleSelected(checked)}
+        />
+    );
+}
+
+/** The horizontal padding of a cell, which a column's fixed width includes. */
+const CELL_PADDING = 24;
+
+/** A cell grows to fit its content, so the content of a column of a fixed width is cut at that width. */
+function Fixed({ width, children }: { width: number | undefined; children: ReactNode }) {
+    if (width === undefined) return children;
+    return (
+        <div className="truncate" style={{ maxWidth: width - CELL_PADDING }}>
+            {children}
         </div>
     );
 }
@@ -704,23 +840,6 @@ function isDocumentLoad() {
     return loaded;
 }
 
-/** The query string that the browser remembers for a list, which storage may not offer, as in a private window. */
-function readStorage(key: string) {
-    try {
-        return localStorage.getItem(key);
-    } catch {
-        return null;
-    }
-}
-
-function writeStorage(key: string, value: string) {
-    try {
-        localStorage.setItem(key, value);
-    } catch {
-        // The list then opens without its last query.
-    }
-}
-
 /** The classes of a column's header and cells: its alignment, and from which breakpoint it shows. */
 function columnClassName(column: Column | undefined) {
     if (!column) return undefined;
@@ -741,37 +860,6 @@ function HeaderTooltip({ text }: { text: string }) {
     );
 }
 
-/**
- * Which columns the user hid or showed, as the browser remembers them for the panel's resource, over the columns that
- * start hidden. Storage may be unavailable, as in a private window, or hold anything, so only booleans of the
- * table's toggleable columns are read.
- */
-function storedVisibility(key: string, columns: Column[]): ColumnVisibilityState {
-    const visibility: ColumnVisibilityState = Object.fromEntries(
-        columns.filter((column) => column.toggledHiddenByDefault).map((column) => [column.name, false]),
-    );
-    let stored: unknown;
-    try {
-        stored = JSON.parse(localStorage.getItem(key) ?? 'null');
-    } catch {
-        return visibility;
-    }
-    if (typeof stored !== 'object' || stored === null) return visibility;
-    for (const column of columns) {
-        const visible = (stored as Record<string, unknown>)[column.name];
-        if (column.toggleable && typeof visible === 'boolean') visibility[column.name] = visible;
-    }
-    return visibility;
-}
-
-function storeVisibility(key: string, visibility: ColumnVisibilityState) {
-    try {
-        localStorage.setItem(key, JSON.stringify(visibility));
-    } catch {
-        // The choice then lasts until the page is left.
-    }
-}
-
 function ariaSort(direction: false | 'asc' | 'desc') {
     if (direction === 'asc') return 'ascending';
     if (direction === 'desc') return 'descending';
@@ -789,32 +877,24 @@ type RowTarget = { url: string; cacheTags: string[] };
 type RowLinkProps = {
     target: RowTarget;
     panelPath: string;
-    prefetch: true | 'click';
-    focusable: boolean;
     children: ReactNode;
 };
 
 /**
- * A cell's content as a link to its row's URL, filling the cell. A URL into the panel is an Inertia link that
- * prefetches; any other is a plain link, since it may lead to a page that isn't Inertia's.
+ * A cell's content as a link to its row's URL, filling the cell, out of the tab order, since the row takes the focus. A
+ * URL into the panel is an Inertia link that prefetches on mousedown, which a pointer sweeping across the rows never
+ * starts; any other is a plain link, since it may lead to a page that isn't Inertia's.
  */
-function RowLink({ target, panelPath, prefetch, focusable, children }: RowLinkProps) {
+function RowLink({ target, panelPath, children }: RowLinkProps) {
     const className = '-m-2 block p-2';
-    const tabIndex = focusable ? undefined : -1;
     if (!isPanelUrl(target.url, panelPath))
         return (
-            <a href={target.url} className={className} tabIndex={tabIndex}>
+            <a href={target.url} className={className} tabIndex={-1}>
                 {children}
             </a>
         );
     return (
-        <Link
-            href={target.url}
-            prefetch={prefetch}
-            cacheTags={target.cacheTags}
-            className={className}
-            tabIndex={tabIndex}
-        >
+        <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} className={className} tabIndex={-1}>
             {children}
         </Link>
     );

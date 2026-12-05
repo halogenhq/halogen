@@ -43,6 +43,7 @@
 
 **v1 audit notes**
 - **T39.1 (PF-18):** until a selection is queued, an in-request bulk run checks a time budget between records and stops with a summary of what ran, rather than hitting the request timeout halfway.
+- **T39.1 and T8.10:** `BulkCollectionAction::queued()` too. A collection action's `handle` takes every allowed record at once, so its queued run is one job over the re-authorized set rather than chunks, under the same selection cap; until then it runs in the request. Demo: Subscribers "Email the selected subscribers" (`EmailSelectedSubscribers`).
 
 **Acceptance of the v1 audit additions**
 - A 1M-row queued export finishes within the bench's memory bound, and rows inserted during it are neither duplicated nor skipped.

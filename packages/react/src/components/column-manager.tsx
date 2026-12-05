@@ -1,0 +1,288 @@
+import { ArrowDownIcon, ArrowUpIcon, Columns3Icon, PinIcon } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Separator } from '@/components/ui/separator';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useTranslator } from '@/lib/i18n';
+import {
+    MAX_COLUMN_WIDTH,
+    MIN_COLUMN_WIDTH,
+    orderedColumns,
+    withMoved,
+    withPinned,
+    withVisibility,
+    withWidth,
+    type TableLayout,
+} from '@/lib/table-layout';
+import type { Column, ColumnManagerLayout, TableDensity } from '@/types';
+
+/** How much an arrow key in a column's width field changes it, in pixels. */
+const WIDTH_STEP = 16;
+
+/** The classes that list the columns in the number of columns the table asks for, from the `sm` breakpoint up. */
+const GRID_COLUMNS: Record<number, string> = {
+    1: '',
+    2: 'sm:grid-cols-2',
+    3: 'sm:grid-cols-3',
+    4: 'sm:grid-cols-4',
+};
+
+/** The dropdown's width for each number of columns, within the room beside its button. */
+const DROPDOWN_WIDTHS: Record<number, string> = {
+    1: 'w-96',
+    2: 'w-[48rem]',
+    3: 'w-[72rem]',
+    4: 'w-[96rem]',
+};
+
+/** The modal's width for each number of columns. */
+const MODAL_WIDTHS: Record<number, string> = {
+    1: 'sm:max-w-md',
+    2: 'sm:max-w-3xl',
+    3: 'sm:max-w-5xl',
+    4: 'sm:max-w-7xl',
+};
+
+type Props = {
+    /** The schema's columns. */
+    columns: Column[];
+    layout: TableLayout;
+    /** The layout that the viewer hasn't changed, which Reset returns to. */
+    defaultLayout: TableLayout;
+    /** Where the manager opens, and in how many columns it lists the table's. */
+    managerLayout?: ColumnManagerLayout;
+    managerColumns?: number;
+    /** The width that a column renders at, in pixels, which pinning it keeps. */
+    measure: (id: string) => number | undefined;
+    onApply: (layout: TableLayout) => void;
+    className?: string;
+};
+
+/**
+ * The viewer's own layout of a table: each toggleable column shown or hidden, each column pinned at the start or not,
+ * moved up or down and given a width, and the rows' density. The changes wait in a draft until Apply, so the table
+ * doesn't jump at each click, and Reset returns the draft to the table's own layout. It opens as a dropdown, or as a
+ * modal for a table with many columns. Every control is a button, a checkbox or a field, so a pointer, a keyboard and a
+ * screen reader can each change all of it.
+ */
+export function ColumnManager({
+    columns,
+    layout,
+    defaultLayout,
+    managerLayout,
+    managerColumns = 1,
+    measure,
+    onApply,
+    className,
+}: Props) {
+    const t = useTranslator();
+    const [open, setOpen] = useState(false);
+    const [draft, setDraft] = useState(layout);
+    const change = (next: boolean) => {
+        if (next) setDraft(layout);
+        setOpen(next);
+    };
+    const apply = () => {
+        onApply(draft);
+        setOpen(false);
+    };
+    const trigger = (
+        <Button variant="outline" className={className}>
+            <Columns3Icon />
+            {t('table.columns')}
+        </Button>
+    );
+    const body = (
+        <Draft columns={columns} draft={draft} gridColumns={managerColumns} measure={measure} onChange={setDraft} />
+    );
+    const buttons = (
+        <Buttons
+            isDefault={same(draft, defaultLayout)}
+            isChanged={!same(draft, layout)}
+            onReset={() => setDraft(defaultLayout)}
+            onApply={apply}
+        />
+    );
+
+    if (managerLayout === 'modal') {
+        return (
+            <Dialog open={open} onOpenChange={change}>
+                <Button variant="outline" className={className} aria-haspopup="dialog" onClick={() => change(true)}>
+                    <Columns3Icon />
+                    {t('table.columns')}
+                </Button>
+                <DialogContent className={MODAL_WIDTHS[managerColumns]}>
+                    <DialogHeader>
+                        <DialogTitle>{t('table.columns')}</DialogTitle>
+                    </DialogHeader>
+                    {body}
+                    <DialogFooter>{buttons}</DialogFooter>
+                </DialogContent>
+            </Dialog>
+        );
+    }
+    return (
+        <Popover open={open} onOpenChange={change}>
+            <PopoverTrigger render={trigger} />
+            <PopoverContent
+                align="end"
+                className={`${DROPDOWN_WIDTHS[managerColumns]} max-w-(--available-width) gap-3`}
+            >
+                {body}
+                <Separator />
+                {buttons}
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+type DraftProps = {
+    columns: Column[];
+    draft: TableLayout;
+    gridColumns: number;
+    measure: (id: string) => number | undefined;
+    onChange: (layout: TableLayout) => void;
+};
+
+/** The draft's columns, in the order they show, then its density. */
+function Draft({ columns, draft, gridColumns, measure, onChange }: DraftProps) {
+    const t = useTranslator();
+    const id = useId();
+    const byName = new Map(columns.map((column) => [column.name, column]));
+    const names = columns.map((column) => column.name);
+    const ordered = orderedColumns(draft, names);
+    return (
+        <>
+            <ul className={`grid gap-x-6 gap-y-1 ${GRID_COLUMNS[gridColumns]}`} aria-label={t('table.columns')}>
+                {ordered.map((name, index) => {
+                    const column = byName.get(name)!;
+                    const pinned = draft.pinned.includes(name);
+                    // A pinned column moves among the pinned ones, and any other among the rest.
+                    const group = ordered.filter((other) => draft.pinned.includes(other) === pinned);
+                    const place = group.indexOf(name);
+                    return (
+                        <li key={name} data-column={name} className="flex items-center gap-2">
+                            <Checkbox
+                                id={`${id}-${index}`}
+                                checked={draft.columnVisibility[name] !== false}
+                                disabled={!column.toggleable}
+                                onCheckedChange={(checked) => onChange(withVisibility(draft, name, checked))}
+                            />
+                            <Label htmlFor={`${id}-${index}`} className="min-w-0 flex-1 truncate font-normal">
+                                {column.label}
+                            </Label>
+                            <WidthField
+                                width={draft.columnSizing[name]}
+                                label={t('table.layout.width', { label: column.label })}
+                                placeholder={t('table.layout.auto')}
+                                onChange={(width) => onChange(withWidth(draft, name, width))}
+                            />
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('table.layout.pin', { label: column.label })}
+                                aria-pressed={pinned}
+                                onClick={() => onChange(withPinned(draft, name, !pinned, measure(name)))}
+                            >
+                                <PinIcon className={pinned ? 'text-primary-text' : 'text-muted-foreground'} />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('table.layout.move_up', { label: column.label })}
+                                disabled={place === 0}
+                                onClick={() => onChange(withMoved(draft, names, name, -1))}
+                            >
+                                <ArrowUpIcon />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('table.layout.move_down', { label: column.label })}
+                                disabled={place === group.length - 1}
+                                onClick={() => onChange(withMoved(draft, names, name, 1))}
+                            >
+                                <ArrowDownIcon />
+                            </Button>
+                        </li>
+                    );
+                })}
+            </ul>
+            <ToggleGroup
+                aria-label={t('table.layout.density')}
+                variant="outline"
+                size="sm"
+                spacing={0}
+                value={[draft.density]}
+                onValueChange={([next]) => next && onChange({ ...draft, density: next as TableDensity })}
+            >
+                <ToggleGroupItem value="compact">{t('table.layout.compact')}</ToggleGroupItem>
+                <ToggleGroupItem value="comfortable">{t('table.layout.comfortable')}</ToggleGroupItem>
+            </ToggleGroup>
+        </>
+    );
+}
+
+type ButtonsProps = { isDefault: boolean; isChanged: boolean; onReset: () => void; onApply: () => void };
+
+/** Reset, which the table's own layout disables, and Apply, which an unchanged draft disables. */
+function Buttons({ isDefault, isChanged, onReset, onApply }: ButtonsProps): ReactNode {
+    const t = useTranslator();
+    return (
+        <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" disabled={isDefault} onClick={onReset}>
+                {t('table.layout.reset')}
+            </Button>
+            <Button size="sm" disabled={!isChanged} onClick={onApply}>
+                {t('table.layout.apply')}
+            </Button>
+        </div>
+    );
+}
+
+/** Whether two layouts lay the table out alike. */
+function same(one: TableLayout, other: TableLayout) {
+    return JSON.stringify(one) === JSON.stringify(other);
+}
+
+type WidthFieldProps = {
+    width: number | undefined;
+    label: string;
+    placeholder: string;
+    onChange: (width: number | undefined) => void;
+};
+
+/**
+ * A column's width in pixels, which goes into the draft on Enter or when the field loses the focus. An empty field
+ * gives the column its own width again.
+ */
+function WidthField({ width, label, placeholder, onChange }: WidthFieldProps) {
+    const [typed, setTyped] = useState<string | null>(null);
+    const commit = () => {
+        if (typed === null) return;
+        const value = Number(typed);
+        onChange(typed.trim() === '' || !Number.isFinite(value) ? undefined : value);
+        setTyped(null);
+    };
+    return (
+        <Input
+            type="number"
+            inputMode="numeric"
+            min={MIN_COLUMN_WIDTH}
+            max={MAX_COLUMN_WIDTH}
+            step={WIDTH_STEP}
+            aria-label={label}
+            placeholder={placeholder}
+            value={typed ?? width ?? ''}
+            onChange={(event) => setTyped(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => event.key === 'Enter' && commit()}
+            className="h-(--control-h-sm) w-20 px-2 text-xs"
+        />
+    );
+}

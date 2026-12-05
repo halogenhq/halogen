@@ -8,6 +8,7 @@ import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import { FieldHeading } from '@/components/fields/field-label';
+import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import * as fileUpload from '@/components/fields/file-upload';
 import * as grid from '@/components/fields/grid';
 import * as keyValue from '@/components/fields/key-value';
@@ -40,6 +41,7 @@ import {
     shownFields,
     type FormStore,
 } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
 import type { CustomFieldProps } from '@/lib/registry';
 import {
     isBuiltin,
@@ -54,6 +56,7 @@ import {
     type ColumnSpan,
     type ContentComponent,
     type CustomField,
+    type FieldBase,
     type FieldComponent,
     type FileUrls,
     type FormField,
@@ -113,7 +116,8 @@ const MarkdownEditorField = lazy(() =>
  * the record's value under their name, and submit nothing. The host's fields and entries render the components that its
  * asset modules register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails
  * validation focuses the first invalid field. A live field sends the form's state to the server as it changes, and
- * shows what its `after_state_updated` answers: the values it set, and the options of a select it replaced.
+ * shows what its `after_state_updated` answers: the values it set, and the options of a select it replaced. A field's
+ * actions and a row of actions run on the store's state (see `FormStore.runAction`).
  */
 export function FormRenderer({
     store,
@@ -137,9 +141,11 @@ export function FormRenderer({
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
     return (
-        <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
-            <Items components={store.components} columns={context.columns} fallback="full" context={context} />
-        </grid.GridLayout>
+        <FormActionsProvider value={store}>
+            <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
+                <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+            </grid.GridLayout>
+        </FormActionsProvider>
     );
 }
 
@@ -219,7 +225,11 @@ function Items({
                     className={cn('min-w-0', span.className)}
                     style={span.style}
                 >
-                    <callout.CalloutView component={component} />
+                    {component.component === 'Callout' ? (
+                        <callout.CalloutView component={component} />
+                    ) : (
+                        <ActionsRow component={component} />
+                    )}
                 </div>
             );
         }
@@ -268,12 +278,20 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     const invalidFields = (children: AnyComponent[]) =>
         shownFields(children, operation).filter(({ name }) => hasError(errors, name)).length;
     switch (component.component) {
-        case 'Section':
+        case 'Section': {
+            const { saveAlone, processing, uploading } = context.store;
+            const fields = shownFields(component.children, operation).map(({ name }) => name);
             return (
-                <section.SectionLayout component={component} invalid={invalidFields(component.children) > 0}>
+                <section.SectionLayout
+                    component={component}
+                    invalid={invalidFields(component.children) > 0}
+                    onSave={saveAlone && (() => saveAlone(fields))}
+                    saving={processing || uploading}
+                >
                     {formColumns(component.children)}
                 </section.SectionLayout>
             );
+        }
         case 'Grid':
         case 'Group': {
             const columns = grid.gridColumns(component.columns ?? {});
@@ -407,7 +425,7 @@ function BuiltinField({
             );
         case 'RichEditor':
             return (
-                <Suspense fallback={<EditorPlaceholder />}>
+                <Suspense fallback={<EditorPlaceholder component={component} id={props.id} />}>
                     <RichEditorField
                         component={component}
                         {...props}
@@ -420,7 +438,7 @@ function BuiltinField({
             );
         case 'MarkdownEditor':
             return (
-                <Suspense fallback={<EditorPlaceholder />}>
+                <Suspense fallback={<EditorPlaceholder component={component} id={props.id} />}>
                     <MarkdownEditorField component={component} {...props} />
                 </Suspense>
             );
@@ -573,9 +591,25 @@ function ControlPlaceholder() {
     return <div aria-hidden="true" className="h-9 animate-pulse rounded-md border border-input-border bg-muted/40" />;
 }
 
-/** Holds an editor's place while its chunk loads, as tall as the editor starts. */
-function EditorPlaceholder() {
-    return <div aria-hidden="true" className="h-56 animate-pulse rounded-lg border border-input-border bg-muted/40" />;
+/**
+ * Holds an editor's place while its chunk loads: the field's label, and a box as tall as the editor starts, with its
+ * toolbar's row, which tells assistive technology that the editor is loading.
+ */
+function EditorPlaceholder({ component, id }: { component: FieldBase; id: string }) {
+    const t = useTranslator();
+    return (
+        <Field>
+            <FieldHeading component={component} id={id} />
+            <div
+                role="status"
+                className="flex animate-pulse flex-col overflow-hidden rounded-lg border border-input-border bg-muted/40"
+            >
+                <div className="h-9 border-b border-input-border" />
+                <div className="min-h-40" />
+                <span className="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
+            </div>
+        </Field>
+    );
 }
 
 function unreachable(component: never): never {

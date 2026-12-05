@@ -15,16 +15,16 @@ use laravel::validation::{Rule, Rules};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond};
+use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
-use crate::resource::{IndexRecords, RecordPage, TableQuery, Update};
-use crate::schema::{self, Operation, RecordActionState};
+use crate::resource::{IndexRecords, RecordPage, SavedRecord, TableQuery, Update};
+use crate::schema::{self, Operation, RecordActionState, Status};
 use crate::table::option_text;
-use crate::{Panel, Resource};
+use crate::{Notification, Panel, Resource};
 
 /// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
 /// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
@@ -197,9 +197,17 @@ pub async fn store<U: PanelUser>(
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
-    respond(&panel, stored, panel.trans("resources.created", &[]), |_| {
-        Redirect::back()
-    })
+    let toast = |saved: &SavedRecord| modal_toast(&panel, saved, "resources.created");
+    respond_with(&panel, stored, toast, |_| Redirect::back())
+}
+
+/// The toast of a record that a manager's modal saved: the one that the manager's hook gives, or
+/// else `message`.
+fn modal_toast<U: PanelUser>(panel: &Panel<U>, saved: &SavedRecord, message: &str) -> Option<Notification> {
+    saved
+        .notification
+        .clone()
+        .unwrap_or_else(|| Some(Notification::new(panel.trans(message, &[])).status(Status::Success)))
 }
 
 /// Whether `actions` offer the manager's `action`: a manager's endpoints only run the actions it
@@ -272,7 +280,8 @@ pub async fn update<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    respond(&panel, saved, panel.trans("resources.saved", &[]), |_| Redirect::back())
+    let toast = |saved: &SavedRecord| modal_toast(&panel, saved, "resources.saved");
+    respond_with(&panel, saved, toast, |_| Redirect::back())
 }
 
 /// The actions of a manager's rows, which run on one related record.

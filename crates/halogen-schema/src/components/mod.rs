@@ -44,6 +44,7 @@ macro_rules! builtin_column {
     };
 }
 
+mod actions;
 mod alignment;
 mod breakpoints;
 mod builder;
@@ -65,6 +66,7 @@ mod icon_column;
 mod icon_entry;
 mod image_column;
 mod image_entry;
+mod key_binding;
 mod key_value;
 mod key_value_entry;
 mod markdown_editor;
@@ -87,6 +89,7 @@ mod toggle_buttons;
 mod widget;
 mod wizard;
 
+pub use actions::Actions;
 pub use alignment::Alignment;
 pub use breakpoints::{Breakpoint, Breakpoints};
 pub use builder::{Builder, BuilderBlock};
@@ -98,7 +101,7 @@ pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
 pub use date_time_picker::DateTimePicker;
 pub use entry::{EntryBase, EntryStates};
-pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, LiveField};
+pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
 pub use file_upload::FileUpload;
 pub use grid::Grid;
@@ -108,6 +111,7 @@ pub use icon_column::{IconColumn, ValueIcon};
 pub use icon_entry::IconEntry;
 pub use image_column::ImageColumn;
 pub use image_entry::ImageEntry;
+pub use key_binding::{Key, KeyBinding, KeyBindingError};
 pub use key_value::KeyValue;
 pub use key_value_entry::KeyValueEntry;
 pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
@@ -116,7 +120,7 @@ pub use radio::Radio;
 pub use repeatable_entry::RepeatableEntry;
 pub use repeater::Repeater;
 pub use rich_editor::{RichEditor, RichEditorTool};
-pub use section::Section;
+pub use section::{Section, SectionAction};
 pub use select::{OptionGroup, OptionsFrom, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::TagsInput;
@@ -207,6 +211,8 @@ pub enum BuiltinComponent {
     Repeater(Repeater),
     /// A [`Builder`].
     Builder(Builder),
+    /// An [`Actions`] row.
+    Actions(Actions),
 }
 
 impl From<BuiltinComponent> for Component {

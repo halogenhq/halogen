@@ -4,6 +4,8 @@ import {
     initialValue,
     initialValues,
     isLocked,
+    keepEdits,
+    keepLater,
     mergeConflict,
     numberValue,
     resolveForm,
@@ -241,5 +243,51 @@ describe('mergeConflict', () => {
         const merge = mergeConflict(tags, opened, { ...opened, title: 'Mine' }, { title: 'Hello', tags: ['2', '3'] });
         expect(merge.values).toEqual({ title: 'Mine', tags: ['2', '3'] });
         expect(merge.conflicts).toEqual([]);
+    });
+});
+
+describe('keepEdits', () => {
+    const fields = [
+        field('TextInput', { name: 'name' }),
+        field('TextInput', { name: 'bio' }),
+        field('TextInput', { name: 'password', type: 'password' }),
+    ];
+    const base = { name: 'Tess', bio: 'Writes', password: '' };
+
+    it("starts the saved fields from the record, and keeps the user's changes to the others", () => {
+        const mine = { name: 'Tessa', bio: 'Writes', password: 'correct horse' };
+        const saved = { id: 1, name: 'Tess', bio: 'Writes about Rust', version: 2 };
+        const values = initialValues(fields, saved);
+        expect(keepEdits(fields, base, mine, mine, saved, values, ['password'])).toEqual({
+            name: 'Tessa',
+            bio: 'Writes about Rust',
+            password: '',
+        });
+    });
+
+    it('keeps what the user typed in any field while the save ran', () => {
+        const mine = { name: 'Tess', bio: 'Writes', password: 'correct horse' };
+        const latest = { name: 'Tessa', bio: 'Writes', password: 'correct horse battery' };
+        const saved = { id: 1, name: 'Tess', bio: 'Writes', version: 2 };
+        const values = initialValues(fields, saved);
+        expect(keepEdits(fields, base, mine, latest, saved, values, ['password'])).toEqual({
+            name: 'Tessa',
+            bio: 'Writes',
+            password: 'correct horse battery',
+        });
+    });
+});
+
+describe('keepLater', () => {
+    const fields = [field('TextInput', { name: 'title' }), field('Textarea', { name: 'content' })];
+
+    it('starts from the record as saved, and keeps what the user typed while the save ran', () => {
+        const mine = { title: 'Lifetimes', content: 'Borrowing' };
+        const latest = { title: 'Lifetimes', content: 'Borrowing rules' };
+        const saved = { title: 'Lifetimes, explained', content: 'Borrowing' };
+        expect(keepLater(fields, mine, latest, saved)).toEqual({
+            title: 'Lifetimes, explained',
+            content: 'Borrowing rules',
+        });
     });
 });

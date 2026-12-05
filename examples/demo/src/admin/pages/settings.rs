@@ -1,15 +1,17 @@
-use halogen::action::{PageAction, PageActions};
-use halogen::form::{Form, Repeater, Section, Select, TextInput, Textarea, Toggle};
-use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input};
+use halogen::action::{FormAction, PageAction, PageActions};
+use halogen::form::{Form, FormState, Repeater, Section, Select, TextInput, Textarea, Toggle};
+use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input, Notification, Status};
 use laravel::auth::Access;
 use laravel::cache;
 use laravel::db::Json;
 use laravel::mail::{self, Message};
 use laravel::model::create;
+use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
 use laravel::url;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::admin::navigation::Desk;
 use crate::models::{Role, Setting, User};
@@ -26,7 +28,8 @@ pub struct Settings {
 }
 
 /// The publication's settings: a singular resource, which the page reads in `mount` and writes in
-/// `submit`, with the tools that keep the website and its mail working in its header.
+/// `submit`, with the tools that keep the website and its staff working in its header, and a test of
+/// the mail beside the address it goes out from.
 #[halogen::page(
     policy = AdminPolicy::view_settings,
     navigation_icon = Icon::Settings,
@@ -41,7 +44,8 @@ impl SettingsPage {
                 TextInput::new(Settings::contact_email)
                     .email()
                     .required()
-                    .helper_text("Where readers write to, and the sender of the magazine's mail."),
+                    .helper_text("Where readers write to, and the sender of the magazine's mail.")
+                    .hint_action::<SendTestEmail>(),
                 Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
             )),
             Section::new("Search engines")
@@ -65,7 +69,7 @@ impl SettingsPage {
     }
 
     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
-        actions.add::<PurgeCache>().add::<SendTestEmail>().add::<InviteStaff>()
+        actions.add::<PurgeCache>().add::<InviteStaff>()
     }
 
     async fn submit(user: &User, settings: Settings) -> laravel::Result<ActionResult> {
@@ -115,39 +119,51 @@ impl PageAction<SettingsPage> for PurgeCache {
     }
 }
 
-/// Where [`SendTestEmail`] sends its email.
-#[derive(Input, Serialize, Deserialize)]
-pub struct SendTestEmailInput {
-    pub to: String,
-}
-
-/// Sends an email from the publication's contact address, to check its mail settings.
+/// Sends the editor an email from the contact address as the form holds it, before they save it, to
+/// check that the publication's mail goes out from there, five times an hour at most, so that a mail
+/// provider never takes the publication for a spammer.
 #[derive(Action)]
 pub struct SendTestEmail;
 
-impl PageAction<SettingsPage> for SendTestEmail {
-    type Input = SendTestEmailInput;
+impl FormAction<Settings> for SendTestEmail {
+    type User = User;
 
-    fn definition(definition: ActionDefinition<(), SendTestEmailInput>) -> ActionDefinition<(), SendTestEmailInput> {
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Send a test email")
             .icon(Icon::MailCheck)
-            .modal_submit_action_label("Send")
-            .schema((TextInput::new(SendTestEmailInput::to).label("To").email().required(),))
+            .rate_limit_with(Limit::per_hour(5))
+            .rate_limited_notification(|wait| {
+                Notification::new("Five test emails an hour")
+                    .body(format!(
+                        "Send the next one in {} minutes.",
+                        wait.as_millis().div_ceil(60_000)
+                    ))
+                    .status(Status::Warning)
+            })
     }
 
-    async fn authorize(user: &User) -> laravel::Result<Access> {
+    async fn authorize(user: &User, _settings: Option<&Settings>) -> laravel::Result<Access> {
         Ok(editors(user))
     }
 
-    async fn handle(_user: &User, input: SendTestEmailInput) -> laravel::Result<ActionResult> {
-        let setting = Setting::current().await?;
+    async fn handle(state: &mut FormState<Settings>, user: &User) -> laravel::Result<ActionResult> {
+        let from = state.get(Settings::contact_email).unwrap_or_default();
+        Rules::new()
+            .field("contact_email", [Rule::required(), Rule::email()])
+            .label("contact_email", "contact address")
+            .validate(&Map::from_iter([(
+                "contact_email".to_owned(),
+                Value::from(from.as_str()),
+            )]))
+            .await?;
+        let site_name = state.get(Settings::site_name).unwrap_or_default();
         let message = Message::new()
-            .from(setting.contact_email.as_str())
-            .subject(format!("A test email from {}", setting.site_name))
+            .from(from.as_str())
+            .subject(format!("A test email from {site_name}"))
             .text("The publication's mail settings work.");
-        mail::to(&input.to).send(message).await?;
-        Ok(ActionResult::success(format!("Test email sent to {}.", input.to)))
+        mail::to(user).send(message).await?;
+        Ok(ActionResult::success(format!("Test email sent to {}.", user.email)))
     }
 }
 

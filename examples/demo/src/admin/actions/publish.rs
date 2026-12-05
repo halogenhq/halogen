@@ -1,16 +1,19 @@
 use halogen::form::DateTimePicker;
 use halogen::{
-    Action, ActionDefinition, ActionResult, Icon, Input, Notification, NotificationAction, ResourcePage, Status,
+    Action, ActionDefinition, ActionResult, Color, Icon, Input, Key, KeyBinding, Notification, NotificationAction,
+    ResourcePage, Status,
 };
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use super::SchedulePost;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Publishes a post, at once or at the time its modal sets. When an editor publishes a contributor's
-/// post, its author finds it in their notifications.
+/// post, its author finds it in their notifications. Its modal offers to schedule the post instead
+/// ([`SchedulePost`]), which plans it into the editorial calendar without publishing it.
 #[derive(Action)]
 pub struct Publish;
 
@@ -26,12 +29,16 @@ impl Action<PostResource> for Publish {
     fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
         definition
             .icon(Icon::Send)
+            .color(Color::Success)
             .requires_confirmation()
+            .modal_description_with(|post| format!("Readers see “{}” on the website.", post.title))
             .schema((DateTimePicker::new(PublishInput::published_at)
                 .label("Publish at")
                 .min_date(PostResource::FOUNDED_ON)
                 .helper_text("Leave it empty to publish now."),))
+            .extra_footer_action::<SchedulePost>()
             .visible(|post| !post.published)
+            .key_bindings([KeyBinding::new(Key::P).alt().shift()])
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
@@ -48,7 +55,7 @@ impl Action<PostResource> for Publish {
         // Stored in the action's transaction, so a publish that rolls back notifies nobody.
         if post.user_id != user.id {
             let author = User::find_or_fail(post.user_id).await?;
-            PostResource::open_the_post(Notification::new("Published"), post)?
+            PostResource::open_the_post(Notification::new("Published"), post, [])?
                 .status(Status::Success)
                 .icon(Icon::Send)
                 .send_to_database(&author)

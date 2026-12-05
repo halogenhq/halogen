@@ -1,16 +1,20 @@
-//! The posts' record actions: `Publish` with its modal, the row menu of "Change author" and "Open
-//! original", their rate limits, and runs that race another write. The fixtures below are a hostile
-//! modal select and a race harness.
+//! The posts' record actions: `Publish` with its modal and its "Schedule instead", the row menu of
+//! "Feature" and "Change author" in its Editorial section and "Open original", the modals that open
+//! on the record, Precognition on their endpoint, their rate limits, and runs that race another
+//! write. The fixtures below are a hostile modal select and a race harness.
 
-use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput, PublishSelected, open_original};
+use app::admin::actions::{
+    ChangeAuthor, ChangeAuthorInput, CopyCategoryInput, CopyCategoryToSelected, Feature, Publish, PublishInput,
+    PublishSelected, open_original,
+};
 use app::admin::resources::{PostResource, StaffResource};
-use app::models::{Post, PostPolicy, Stage, User};
+use app::models::{Category, Post, PostPolicy, Stage, User};
 use halogen::action::{Actions, BulkActions};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Resource, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Input, Resource, Status};
 use laravel::auth::Access;
 use laravel::db;
 use laravel::event;
@@ -18,7 +22,7 @@ use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -33,10 +37,12 @@ async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result
         .equals("resource.table.recordActions.0.name", "publish")
         .equals("resource.table.recordActions.0.label", "Publish")
         .equals("resource.table.recordActions.0.icon", "send")
+        .assert_action_has_color::<Publish>(Color::Success)
         .equals("resource.table.recordActions.0.requiresConfirmation", true)
         .equals("resource.table.recordActions.0.schema.0.name", "published_at")
         .equals("resource.table.recordActions.0.schema.0.label", "Publish at")
-        .equals("resource.table.recordActions.0.schema.0.minDate", "2019-04-01");
+        .equals("resource.table.recordActions.0.schema.0.minDate", "2019-04-01")
+        .equals("resource.table.recordActions.0.keyBindings", json!(["alt+shift+p"]));
     Ok(())
 }
 
@@ -147,9 +153,10 @@ async fn an_unknown_action_or_a_record_outside_the_scope_is_missing(app: Applica
 }
 
 #[laravel::test]
-async fn the_row_menu_groups_change_author_and_open_original(app: Application) -> laravel::Result<()> {
+async fn the_row_menu_groups_the_editorial_actions_and_open_original(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
-    let change_author = "resource.table.recordActions.1.group.0";
+    let editorial = "resource.table.recordActions.1.group.0";
+    let change_author = "resource.table.recordActions.1.group.0.group.1";
     let open_original = "resource.table.recordActions.1.group.1";
     app.halogen()
         .index::<PostResource>()
@@ -157,6 +164,8 @@ async fn the_row_menu_groups_change_author_and_open_original(app: Application) -
         .await
         .assert_halogen()
         .equals("resource.table.recordActions.0.name", "publish")
+        .equals(&format!("{editorial}.label"), "Editorial")
+        .equals(&format!("{editorial}.group.0.name"), "feature")
         .equals(&format!("{change_author}.name"), "change-author")
         .assert_action_has_label::<ChangeAuthor>("Change author")
         .equals(&format!("{change_author}.modalHeading"), "Hand the post over")
@@ -213,6 +222,71 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
         .assert_halogen()
         .assert_record_action_hidden::<Publish>(pitched.id)
         .assert_record_action_hidden::<ChangeAuthor>(pitched.id);
+    Ok(())
+}
+
+#[laravel::test]
+async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory().published() { user: &editor, title: "Rust 2027" }).await?;
+    let pinned = create!(Post::factory().published() { user: &editor, featured: true }).await?;
+    let draft = create!(Post::factory() { user: &editor }).await?;
+
+    // The trigger reads, draws and colors itself by the post, and a draft has nothing to feature.
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_action_has_label::<Feature>("Feature")
+        .equals(
+            &format!("recordActions.{}.feature", post.id),
+            json!({ "label": "Feature", "icon": "pin", "color": "primary" }),
+        )
+        .equals(
+            &format!("recordActions.{}.feature", pinned.id),
+            json!({ "label": "Unfeature", "icon": "pin-off", "color": "gray" }),
+        )
+        .assert_record_action_hidden::<Feature>(draft.id);
+
+    for (post, featured, toast) in [
+        (&post, true, "Featured on the home page."),
+        (&pinned, false, "Taken off the home page."),
+    ] {
+        app.halogen()
+            .call_action::<PostResource, Feature>(post.id, ())
+            .acting_as(&editor)
+            .from("/admin/posts")
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Success, toast);
+        assert_eq!(Post::find_or_fail(post.id).await?.featured, featured);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let post = create!(Post::factory().published() { user: &author }).await?;
+
+    // The policy's `false` has no words of its own, so the action's fallback tells the writer.
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals(
+            &format!("recordActions.{}.feature.authorizationNotification", post.id),
+            "An editor features posts on the home page.",
+        );
+    app.halogen()
+        .call_action::<PostResource, Feature>(post.id, ())
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
+    assert!(!Post::find_or_fail(post.id).await?.featured);
     Ok(())
 }
 
@@ -316,6 +390,163 @@ async fn only_an_editor_hands_a_post_over(app: Application) -> laravel::Result<(
         .await
         .assert_forbidden();
     assert_eq!(Post::find_or_fail(mine.id).await?.user_id, author.id);
+    Ok(())
+}
+
+/// The modal of `action` on the post `key`, as the list asks for it when the modal opens: a partial
+/// reload of its `actionModal` prop, with a footer action's parent `input`.
+fn modal(app: &Application, user: &User, version: &str, action: &str, key: i64, input: Option<Value>) -> TestRequest {
+    let mut url = format!("/admin/posts?action={action}&record={key}");
+    if let Some(input) = input {
+        let encoded: String = input
+            .to_string()
+            .bytes()
+            .map(|byte| match byte.is_ascii_alphanumeric() {
+                true => char::from(byte).to_string(),
+                false => format!("%{byte:02X}"),
+            })
+            .collect();
+        url.push_str(&format!("&input={encoded}"));
+    }
+    app.get(url)
+        .acting_as(user)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version)
+        .header("x-inertia-partial-component", "Halogen/Resources/Index")
+        .header("x-inertia-partial-data", "actionModal")
+}
+
+#[laravel::test]
+async fn change_author_opens_on_the_posts_current_author(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let author = create!(User::factory().author() { name: "An Pham" }).await?;
+    let post = create!(Post::factory() { user: &author }).await?;
+    let version = version(&app, &editor).await;
+
+    let page = modal(&app, &editor, &version, "change-author", post.id, None).await;
+    page.assert_ok();
+    let inertia = page.assert_inertia();
+    let props = &inertia.page().props;
+    assert_eq!(props["actionModal"]["fill"], json!({ "user_id": author.id }));
+    assert_eq!(props["actionModal"]["optionLabels"], json!({ "user_id": "An Pham" }));
+    assert!(
+        props.get("records").is_none(),
+        "the partial reload sends the modal alone"
+    );
+
+    // The modal is the run's: a writer who may not hand the post over gets the run's refusal.
+    let mine = create!(Post::factory() { user: &author }).await?;
+    let version = self::version(&app, &author).await;
+    modal(&app, &author, &version, "change-author", mine.id, None)
+        .await
+        .assert_forbidden();
+    modal(
+        &app,
+        &editor,
+        &self::version(&app, &editor).await,
+        "open-original",
+        post.id,
+        None,
+    )
+    .await
+    .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_precognition_request_validates_the_input_and_runs_nothing(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let author = User::factory().author().create().await?;
+    let post = create!(Post::factory() { user: &editor }).await?;
+    let events = event::fake();
+    let precognition = |input: Value| {
+        app.post(format!("/admin/posts/{}/actions/change-author", post.id))
+            .json(input)
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .header("precognition", "true")
+            .header("precognition-validate-only", "user_id")
+    };
+
+    precognition(json!({ "user_id": author.id }))
+        .await
+        .assert_no_content()
+        .assert_header("precognition-success", "true");
+    precognition(json!({}))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["user_id"]);
+    assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
+    events.assert_not_dispatched::<ActionRan>();
+    Ok(())
+}
+
+#[laravel::test]
+async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Draft" }).await?;
+    let version = version(&app, &editor).await;
+    let next_year = Timestamp::now() + (24 * 365).hours();
+
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals(
+            "resource.table.recordActions.0.extraFooterActions.0.name",
+            "schedule-post",
+        )
+        .equals(
+            "resource.table.recordActions.0.extraFooterActions.0.label",
+            "Schedule instead",
+        );
+
+    // "Schedule instead" starts from Publish's input once it is valid.
+    let opened = modal(
+        &app,
+        &editor,
+        &version,
+        "publish.schedule-post",
+        post.id,
+        Some(json!({ "published_at": next_year })),
+    )
+    .await;
+    opened.assert_ok();
+    let inertia = opened.assert_inertia();
+    assert!(inertia.page().props["actionModal"]["fill"]["publish_on"].is_string());
+    // An invalid one goes back with its errors, as an Inertia request's invalid input does.
+    modal(
+        &app,
+        &editor,
+        &version,
+        "publish.schedule-post",
+        post.id,
+        Some(json!({ "published_at": "someday" })),
+    )
+    .await
+    .assert_redirect()
+    .assert_invalid(&["published_at"]);
+
+    let url = format!("/admin/posts/{}/actions/publish.schedule-post", post.id);
+    app.post(&url)
+        .json(json!({ "publish_on": Timestamp::now() }))
+        .acting_as(&editor)
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("publish_on", "The post can only be scheduled for a time to come.")]);
+    app.post(&url)
+        .json(json!({ "publish_on": next_year }))
+        .acting_as(&editor)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Scheduled.");
+    let post = Post::find_or_fail(post.id).await?;
+    assert_eq!(post.stage, Stage::Ready);
+    assert!(!post.published, "a scheduled post waits in the calendar");
+    assert_eq!(post.published_at.map(|at| at.as_second()), Some(next_year.as_second()));
     Ok(())
 }
 
@@ -650,5 +881,65 @@ async fn a_bulk_action_skips_a_record_that_no_longer_allows_it_once_locked(_app:
     assert_eq!((outcome.total, outcome.succeeded, outcome.failed), (1, 0, 0));
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!((post.user_id, post.published), (editor.id, false));
+    Ok(())
+}
+
+#[laravel::test]
+async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_users_scope(
+    app: Application,
+) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let other = User::factory().author().create().await?;
+    let rust = Category::create().name("Rust").slug("rust").await?;
+    let source = create!(Post::factory() { user: &author, title: "Series", category_id: rust.id }).await?;
+    let mine = create!(Post::factory() { user: &author, title: "Part two" }).await?;
+    let unselected = create!(Post::factory() { user: &author, title: "Elsewhere" }).await?;
+    let theirs = create!(Post::factory() { user: &other, title: "Not mine" }).await?;
+
+    // The list offers it with the field that the selection fills, and selection without a bulk action.
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("resource.table.selectable", true)
+        .equals(
+            "resource.table.recordActions.1.group.0.group.2.name",
+            "copy-category-to-selected",
+        )
+        .equals(
+            "resource.table.recordActions.1.group.0.group.2.selectedRecordsField",
+            "posts",
+        );
+
+    // Another writer's post is outside the author's scope, so its forged key reaches nothing.
+    app.halogen()
+        .call_action::<PostResource, CopyCategoryToSelected>(
+            source.id,
+            CopyCategoryInput {
+                posts: vec![mine.id, theirs.id],
+            },
+        )
+        .acting_as(&author)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Copied the category to 1 posts.");
+    assert_eq!(Post::find_or_fail(mine.id).await?.category_id, Some(rust.id));
+    assert_eq!(Post::find_or_fail(unselected.id).await?.category_id, None);
+    assert_eq!(Post::find_or_fail(theirs.id).await?.category_id, None);
+
+    // A selection beyond the table's cap is refused whole.
+    app.halogen()
+        .call_action::<PostResource, CopyCategoryToSelected>(
+            source.id,
+            CopyCategoryInput {
+                posts: vec![mine.id; 1001],
+            },
+        )
+        .acting_as(&author)
+        .await
+        .assert_status(422);
     Ok(())
 }

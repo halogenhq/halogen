@@ -7,20 +7,21 @@ import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../crates/halogen/resources/lang/en.json';
+import { actionsOf } from '@/components/actions/action-group-menu';
 import { DataTable } from '@/components/data-table';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore, type ActionsEndpoint } from '@/lib/form-store';
 import { translator, type MessageKey } from '@/lib/i18n';
 import type {
-    ActionItem,
     BulkActionNames,
     Form,
     Infolist,
     OptionLabels,
     Operation,
     RecordAbilities,
+    RecordActionState,
     RecordActionStates,
     Resource,
     ResourceRecord,
@@ -45,13 +46,26 @@ type Message = { message: MessageKey; replace?: Record<string, string> };
 /** What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not. */
 type Query = { role: ByRoleMatcher; name?: string | Message } | { label: string } | { text: string };
 
+type RoleQuery = Extract<Query, { role: ByRoleMatcher }>;
+
 type Case = {
     name: string;
     expect: Query[];
-    /** What to click before the expectations, the first element the query finds, such as an action's trigger. */
-    click?: Extract<Query, { role: ByRoleMatcher }>;
-    /** The page's props beside the schema, such as the entries' URLs, and the errors of a failed save. */
-    props?: { entryUrls?: Record<string, string>; optionLabels?: OptionLabels; errors?: Record<string, string> };
+    /**
+     * What to click before the expectations, the first element each query finds, in turn: an action's trigger, or a
+     * row's menu and then its item.
+     */
+    click?: RoleQuery | RoleQuery[];
+    /**
+     * The page's props beside the schema, such as the entries' URLs, the errors of a failed save and what the form's
+     * actions that run on the server are for the user.
+     */
+    props?: {
+        entryUrls?: Record<string, string>;
+        optionLabels?: OptionLabels;
+        errors?: Record<string, string>;
+        formActions?: Record<string, RecordActionState>;
+    };
 } & (
     | { form: Form; operation: Operation; record: ResourceRecord }
     | { infolist: Infolist; record: ResourceRecord }
@@ -81,7 +95,11 @@ vi.mock('@inertiajs/react', async (original) => ({
 const errors: unknown[][] = [];
 
 beforeEach(() => {
-    page.props = { panel: { path: '/admin', locale: 'en', brandName: 'The Forge' }, translations };
+    page.props = {
+        panel: { path: '/admin', locale: 'en', brandName: 'The Forge' },
+        auth: { user: null },
+        translations,
+    };
     errors.length = 0;
     vi.spyOn(console, 'error').mockImplementation((...args) => void errors.push(args));
     for (const visit of ['get', 'visit', 'reload', 'replace', 'prefetch'] as const) {
@@ -109,8 +127,8 @@ for (const version of versions) {
                     await act(async () => {
                         render(<Page testCase={testCase} />);
                     });
-                    if (testCase.click) {
-                        const [trigger] = await find(testCase.click);
+                    for (const click of [testCase.click ?? []].flat()) {
+                        const [trigger] = await find(click);
                         await act(async () => {
                             fireEvent.click(trigger);
                         });
@@ -167,7 +185,19 @@ function Page({ testCase }: { testCase: Case }) {
 
 function FormPage({ testCase }: { testCase: Extract<Case, { form: Form }> }) {
     const { form, operation, record } = testCase;
-    const store = useFormStore(form.components, operation, operation === 'create' ? undefined : record);
+    const actions: ActionsEndpoint = {
+        url: '/admin/posts/form-actions',
+        action: 'create',
+        states: testCase.props?.formActions ?? {},
+    };
+    const store = useFormStore(
+        form.components,
+        operation,
+        operation === 'create' ? undefined : record,
+        undefined,
+        undefined,
+        actions,
+    );
     const errors = testCase.props?.errors;
     return (
         <FormRenderer
@@ -184,18 +214,26 @@ function FormPage({ testCase }: { testCase: Extract<Case, { form: Form }> }) {
 
 /**
  * The list page of `resource` over `records`, each of which allows everything: every ability, every record action and
- * every bulk action. A table with header actions is a relation manager's, which its owner's page shows.
+ * every bulk action, and the user may run each of the toolbar's actions that run on no record. A table with header actions is a relation manager's, which its owner's page shows.
  */
 function ListPage({ resource, records }: { resource: Resource; records: ResourceRecord[] }) {
     const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
-    const names = (items: ActionItem[]) => items.flatMap((item) => ('group' in item ? item.group : [item]));
     const each = <T,>(value: (record: ResourceRecord) => T) =>
         Object.fromEntries(records.map((record) => [key(record), value(record)]));
     const can: RecordAbilities = each(() => ['view', 'update', 'delete']);
     const recordActions: RecordActionStates = each(() =>
-        Object.fromEntries(names(resource.table.recordActions).map((action) => [action.name, {}])),
+        Object.fromEntries(actionsOf(resource.table.recordActions).map((action) => [action.name, {}])),
     );
-    const bulkActions: BulkActionNames = each(() => names(resource.table.toolbarActions).map((action) => action.name));
+    const bulkActions: BulkActionNames = each(() =>
+        actionsOf(resource.table.toolbarActions)
+            .filter((action) => !action.isResourceAction)
+            .map((action) => action.name),
+    );
+    const toolbarStates = Object.fromEntries(
+        actionsOf(resource.table.toolbarActions)
+            .filter((action) => action.isResourceAction)
+            .map((action) => [action.name, {}]),
+    );
     const query: TableQuery = {
         search: null,
         sort: null,
@@ -240,6 +278,7 @@ function ListPage({ resource, records }: { resource: Resource; records: Resource
             can={can}
             recordActions={recordActions}
             bulkActions={bulkActions}
+            toolbarStates={toolbarStates}
             query={query}
         />
     );

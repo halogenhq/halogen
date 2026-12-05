@@ -27,6 +27,10 @@
 - **Messages:** `RuleKind` names each rule that a modifier adds, which `FieldRules` keeps beside the rule; `validation_message(kind, ..)` replaces it with `Rule::message` (and on `unique`), and `validation_attribute` replaces the `:attribute` label. A `rule(..)` has no kind.
 - **`unique_where(|rule| ..)`** takes laravel-rust's `Unique` builder, which `halogen` can't name without a database driver: `halogen::columns!` implements `HasUniqueRule` for the model with `type Unique = laravel::validation::Unique`, so the closure is typed. The field keeps it type-erased, and the resource applies it after ignoring the edited record.
 
+**T27.6 notes**
+
+- **A time to come:** `.after_date(Date::Now)` on a `DateTimePicker` compares with the current time, as Laravel's `after:now`, which laravel-rust 0.2.0 has no rule for (U46: `after_today` compares dates in UTC). Demo: Publish's "Schedule instead" (`SchedulePost::publish_on`, `src/admin/actions/schedule_post.rs`), which checks for a time to come in `handle` until then.
+
 **Acceptance**
 - Posting a value for a disabled or non-editable field leaves the column unchanged (feature test).
 - A field hidden by `visible_to` is absent from the schema and not validated.

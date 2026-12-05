@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::action::Input;
 use crate::form::{Form, FormInput, Operation};
+use crate::resource_url::bracketed;
 
 /// The query string key that holds the dashboard's filters.
 pub(crate) const FILTERS: &str = "filters";
@@ -32,7 +33,7 @@ pub(crate) async fn validate<F: Input, U: Send + Sync + 'static>(
     user: &U,
     query_string: &str,
 ) -> laravel::Result<Filters<F>> {
-    let input = F::from_query(input(query_string));
+    let input = F::from_query(bracketed(query_string, FILTERS));
     match decode(form, user, input.clone()).await {
         Ok((filters, values)) => Ok(Filters {
             filters,
@@ -78,43 +79,4 @@ async fn decode<F: Input, U: Send + Sync + 'static>(
     .await?;
     let values = validated.into_values();
     Ok((F::decode(values.clone())?, values))
-}
-
-/// The filters that `query_string` sets, by name: `filters[name]=value` a value, and a repeated
-/// `filters[name][]=value` a list.
-fn input(query_string: &str) -> Map<String, Value> {
-    let prefix = format!("{FILTERS}[");
-    let mut input = Map::new();
-    for (key, value) in form_urlencoded::parse(query_string.as_bytes()) {
-        let Some(name) = key.strip_prefix(&prefix) else {
-            continue;
-        };
-        let value = Value::String(value.into_owned());
-        if let Some(name) = name.strip_suffix("][]") {
-            match input.entry(name).or_insert_with(|| Value::Array(Vec::new())) {
-                Value::Array(values) => values.push(value),
-                other => *other = Value::Array(vec![value]),
-            }
-        } else if let Some(name) = name.strip_suffix(']') {
-            input.insert(name.to_owned(), value);
-        }
-    }
-    input
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    #[test]
-    fn filters_are_read_from_their_namespace() {
-        let query = "filters%5Bfrom%5D=2026-11-01&filters[status][]=paid&filters[status][]=refunded&from=x&page=2";
-        assert_eq!(
-            Value::Object(input(query)),
-            json!({ "from": "2026-11-01", "status": ["paid", "refunded"] })
-        );
-        assert!(input("posts[page]=2").is_empty());
-    }
 }

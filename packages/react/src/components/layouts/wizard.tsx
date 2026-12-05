@@ -10,9 +10,10 @@ import type { Step } from '@/types';
 
 /**
  * The buttons of the form that holds a wizard: its `submit` buttons, which the wizard shows on its last step in place
- * of "Next", and its `cancel` button, which it shows on every step.
+ * of "Next", and its `cancel` button, which it shows on every step. A form that isn't the page's, such as an action's
+ * modal, sets `local`: its wizard keeps the open step to itself rather than in the URL.
  */
-export const WizardActions = createContext<{ submit: ReactNode; cancel: ReactNode } | null>(null);
+export const WizardActions = createContext<{ submit: ReactNode; cancel: ReactNode; local?: boolean } | null>(null);
 
 type Props = {
     /** The steps, each with the names of its fields and how many of them have an error. */
@@ -28,16 +29,18 @@ type Props = {
 };
 
 /**
- * A form filled in one step at a time, which opens the step that the URL's `step` names. "Next" opens the next step
- * once the server finds the step's fields valid, and otherwise shows their errors; the last step shows the form's
- * submit buttons instead. A step the user reached before opens from the list of steps. A save whose errors are all on
- * other steps opens the first of those, so that its errors show and take the focus.
+ * A form filled in one step at a time, which opens the step that the URL's `step` names, or the first in a `local`
+ * form. "Next" opens the next step once the server finds the step's fields valid, and otherwise shows their errors;
+ * the last step shows the form's submit buttons instead. A step the user reached before opens from the list of steps.
+ * A save whose errors are all on other steps opens the first of those, so that its errors show and take the focus.
  */
 export function WizardLayout({ steps, renderStep, validate, validating, processing }: Props) {
     const t = useTranslator();
     const actions = use(WizardActions);
     const keys = steps.map(({ step }) => step.key);
-    const [open, setOpen] = useQueryKey('step', keys);
+    const queried = useQueryKey('step', keys);
+    const [step, setStep] = useState(keys[0]);
+    const [open, setOpen] = actions?.local ? [keys.includes(step) ? step : keys[0], setStep] : queried;
     const index = Math.max(0, keys.indexOf(open));
     const [reached, setReached] = useState(index);
     const [saving, setSaving] = useState(processing);

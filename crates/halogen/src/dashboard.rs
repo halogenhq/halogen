@@ -6,6 +6,7 @@ use laravel::inertia::Props;
 
 use crate::Panel;
 use crate::action::Input;
+use crate::action::form_action::form_actions_problem;
 use crate::form::Form;
 use crate::form::state::live_fields_problem;
 use crate::http::PanelUser;
@@ -128,6 +129,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             problems.push(format!("{name}'s filters can't have `{}`: {need}", field.name()));
         }
         problems.extend(live_fields_problem(&self.filters, &format!("{name}'s filters")));
+        problems.extend(form_actions_problem(&self.filters, &format!("{name}'s filters")));
         problems
     }
 }

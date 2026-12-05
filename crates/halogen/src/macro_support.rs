@@ -8,15 +8,18 @@
 //! stability promise of the rest of the crate.
 
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
+pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{Normalize, decode_input};
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::state::live_fields_problem;
+pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasKey, HasQuery, HasUniqueRule, KeyOf};
 pub use crate::resource::{
-    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, RecordOptions, RecordPage, ResourcePolicy, SavedRecord,
-    TableActions, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key, version_token,
+    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, PageHeader, PageHeaders, RecordLessPage, RecordOptions,
+    RecordPage, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes,
+    index_attributes, parse_key, version_token,
 };
 pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::filters::select_filter::option_text;
@@ -24,13 +27,124 @@ pub use crate::table::search::{contains_pattern, quote_identifier};
 pub use crate::trace::Trace;
 
 use laravel::auth::Authenticatable;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::events::PANEL;
+use crate::form::{FieldAccess, Form, FormData, FormValue, Operation};
+use crate::model_column::ModelColumn;
+use crate::schema;
 
 /// The panel and the actor of a write by `user`, which the write events that the generated code
 /// dispatches carry.
 pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> {
     let panel = laravel::context::get_hidden(PANEL).unwrap_or_default();
     Ok((panel, serde_json::to_value(user.auth_id())?))
+}
+
+/// The milliseconds of a resource's `autosave` delay, as its schema carries them.
+pub fn milliseconds(delay: std::time::Duration) -> u32 {
+    u32::try_from(delay.as_millis()).unwrap_or(u32::MAX)
+}
+
+/// The record that the edit or View page starts from, typed by its model `M`, for its resource's
+/// `mutate_before_fill`.
+pub fn form_data<M>(record: Map<String, Value>) -> FormData<M> {
+    FormData::from_values(record)
+}
+
+/// The record that `mutate_before_fill` changed, as the page receives it.
+pub fn form_values<M>(data: FormData<M>) -> Map<String, Value> {
+    data.into_values()
+}
+
+/// The create page's form as `user` may see it, starting with the values of `fill`, by field, which
+/// its URL's `fill[..]` sets: each value that `decode` reads as its column's, for a field that a
+/// create writes and that the user may see and change. Any other value is left out.
+pub async fn fill_form<M: 'static, U: Send + Sync + 'static>(
+    form: &Form<M>,
+    user: &U,
+    fill: Map<String, Value>,
+    decode: fn(&str, Value) -> Option<Value>,
+) -> laravel::Result<(schema::Form, FieldAccess)> {
+    let mut access = form.access(user).await?;
+    for (name, value) in fill {
+        let mut fields = form.fields().filter(|field| field.name() == name).peekable();
+        let Some(column) = fields.peek().map(|field| field.name()) else {
+            continue;
+        };
+        let fillable = fields.all(|field| {
+            field.is_writable_on(Operation::Create)
+                && !field.is_virtual()
+                && !field.is_filled_on_create()
+                && !access.is_locked(field.name())
+        });
+        if let Some(value) = decode(&name, value).filter(|_| fillable) {
+            access.fill(column, value);
+        }
+    }
+    Ok((form.to_schema_for(&access), access))
+}
+
+/// `value`, as a query string sends it, as the JSON of a value of the column, when it is one.
+pub fn query_value<M, C: ModelColumn<M>>(_: C, value: Value) -> Option<Value>
+where
+    C::Value: FormValue,
+{
+    let value = <C::Value as FormValue>::from_query(value);
+    <C::Value as FormValue>::decode(value).map(<C::Value as FormValue>::encode)
+}
+
+/// `url` with the values of `data` as its `fill[..]`, which the create page starts its fields with:
+/// a list as one `fill[name][]` for each item, and `null` as an empty value.
+pub fn fill_url<M>(url: String, data: FormData<M>) -> String {
+    let mut query = form_urlencoded::Serializer::new(String::new());
+    for (name, value) in data.into_values() {
+        match value {
+            Value::Array(items) => {
+                for item in items {
+                    query.append_pair(&format!("fill[{name}][]"), &query_text(item));
+                }
+            }
+            value => {
+                query.append_pair(&format!("fill[{name}]"), &query_text(value));
+            }
+        }
+    }
+    let query = query.finish();
+    match query.is_empty() {
+        true => url,
+        false => format!("{url}?{query}"),
+    }
+}
+
+/// `url` with the query that opens the modal of the action named `action` on the record whose route
+/// key is `key`, as `?action=publish&record=12`.
+pub fn action_url(url: String, action: &str, key: &(impl laravel::url::RouteParam + ?Sized)) -> String {
+    let query = form_urlencoded::Serializer::new(String::new())
+        .append_pair("action", action)
+        .append_pair("record", &key.to_route_param())
+        .finish();
+    format!("{url}?{query}")
+}
+
+/// The route keys that a run of a record action sends in `value`, the input's field that
+/// [`access_selected_records`](crate::ActionDefinition::access_selected_records) names: those that
+/// decode as the model's route key, as [`decode_key`] reads them. Another value than a list, or a
+/// list of more than `limit`, the table's `max_selectable_records`, is a `422`.
+pub fn selected_keys<K: serde::de::DeserializeOwned>(value: Option<Value>, limit: u64) -> laravel::Result<Vec<K>> {
+    let keys = match value {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(keys)) if keys.len() as u64 <= limit => keys,
+        Some(_) => return Err(laravel::abort(422)),
+    };
+    Ok(keys.iter().filter_map(decode_key).collect())
+}
+
+/// A JSON value as a query string's text.
+fn query_text(value: Value) -> String {
+    match value {
+        Value::String(text) => text,
+        Value::Null => String::new(),
+        value => value.to_string(),
+    }
 }

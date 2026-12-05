@@ -5,7 +5,9 @@
 use app::admin::resources::PostResource;
 use app::models::{Post, Tag, User};
 use halogen::Status;
+use halogen::events::RecordUpdated;
 use halogen::testing::prelude::*;
+use laravel::event;
 use laravel::model::create;
 use laravel::task;
 use laravel::testing::prelude::*;
@@ -96,7 +98,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     let reloaded = Post::find_or_fail(post.id).await?;
     assert_eq!(
         (
@@ -127,7 +129,7 @@ async fn saves_in_the_same_second_still_conflict(app: Application) -> laravel::R
     save("Theirs")
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     save("Mine")
         .await
         .assert_halogen()
@@ -218,7 +220,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     let tags: Vec<String> = post
         .tags()
         .query()
@@ -258,12 +260,89 @@ async fn two_saves_side_by_side_end_in_one_save_and_one_conflict(app: Applicatio
             match page.page().flash.get("conflict") {
                 Some(_) => (saved, conflicted + 1),
                 None => {
-                    page.assert_notified(Status::Success, "Saved.");
+                    page.assert_notified(Status::Success, "Post saved");
                     (saved + 1, conflicted)
                 }
             }
         });
     assert_eq!((saved, conflicted), (1, 1));
     assert_eq!(Post::find_or_fail(post.id).await?.lock_version, 1, "one save wrote");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" }).await?;
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("resource.autosave", 5000)
+        .equals("resource.formActionsAreSticky", true);
+    let opened = version_on_edit(&app, &author, &post).await;
+
+    // The autosave stays on the edit page without a toast, since the form's bar says it saved.
+    let events = event::fake();
+    app.halogen()
+        .autosave::<PostResource>(
+            post.id,
+            edit_of(&post).set(Post::excerpt, "Half").version(opened.clone()),
+        )
+        .acting_as(&author)
+        .from(&app.halogen().index_url::<PostResource>())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .assert_not_notified();
+    let saved = version_on_edit(&app, &author, &post).await;
+    assert_eq!(saved, json!(1));
+    assert_write_event::<RecordUpdated>(&events, |event| {
+        event.change("excerpt").is_some_and(|change| change.new == "Half")
+    });
+
+    // An autosave that changes nothing writes no event.
+    let events = event::fake();
+    app.halogen()
+        .autosave::<PostResource>(
+            post.id,
+            edit_of(&post).set(Post::excerpt, "Half").version(saved.clone()),
+        )
+        .acting_as(&author)
+        .from(&edit)
+        .await
+        .assert_redirect_to(&edit);
+    events.assert_not_dispatched::<RecordUpdated>();
+
+    // Once the editor saves, the writer's next autosave conflicts, as a save would.
+    let mine = version_on_edit(&app, &author, &post).await;
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            edit_of(&post)
+                .set(Post::title, "Theirs")
+                .set(Post::excerpt, "Half")
+                .version(mine.clone()),
+        )
+        .acting_as(&editor)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Post saved");
+    app.halogen()
+        .autosave::<PostResource>(post.id, edit_of(&post).set(Post::excerpt, "Whole").version(mine))
+        .acting_as(&author)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.title", "Theirs")
+        .missing_flash("toast");
+    assert_eq!(Post::find_or_fail(post.id).await?.excerpt.as_deref(), Some("Half"));
     Ok(())
 }

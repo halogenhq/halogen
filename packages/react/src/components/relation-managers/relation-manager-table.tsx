@@ -1,5 +1,6 @@
 import { http, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -70,7 +71,7 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
                 : rowRunner.run(action, actionUrl, trigger, { ...options, only: [prop] }),
     });
 
-    const header = resource.table.headerActions.flatMap((item) => ('group' in item ? item.group : [item]));
+    const header = actionsOf(resource.table.headerActions);
 
     return (
         <div className="flex flex-col gap-3">

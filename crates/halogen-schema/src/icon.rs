@@ -204,6 +204,10 @@ pub enum IconAlias {
     AssociateAction,
     /// A relation manager's dissociate action.
     DissociateAction,
+    /// A resource's export action.
+    ExportAction,
+    /// A resource's import action.
+    ImportAction,
 }
 
 macro_rules! icons {

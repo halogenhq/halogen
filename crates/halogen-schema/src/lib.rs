@@ -47,12 +47,15 @@ mod render_hook;
 mod typescript;
 mod width;
 
-pub use action::{Action, ActionGroup, ActionItem, ActionView, BuiltinActionName, RecordActionState};
+pub use action::{
+    Action, ActionGroup, ActionItem, ActionModal, ActionSize, ActionView, BuiltinActionName, DropdownPlacement,
+    IconPosition, RecordActionState, SlideOverPosition,
+};
 pub use color::Color;
 pub use components::*;
 pub use expr::{Expr, Operand};
 pub use flash::{Conflict, Flash};
-pub use form_state::{FieldPatch, FormStatePatch};
+pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use icon::{Icon, IconAlias};
 pub use navigation::{
     MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
@@ -228,6 +231,14 @@ pub struct Resource {
     /// How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_content_width: Option<Width>,
+    /// Whether the create and edit pages keep the form's buttons in a bar at the bottom of the
+    /// window, which says whether the form has unsaved changes.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub form_actions_are_sticky: bool,
+    /// How many milliseconds the edit page waits after the user's last change before it saves the
+    /// form on its own, when the resource autosaves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autosave: Option<u32>,
 }
 
 /// A page of the panel besides the resources', such as its settings: a form of fields, entries and
@@ -370,11 +381,8 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
-    /// Whether the list offers its records as a file, as its search, filters, tab and sort select
-    /// them.
-    #[serde(default, skip_serializing_if = "components::is_false")]
-    pub exportable: bool,
-    /// The import that writes the list's records from a CSV file.
+    /// The import that writes the list's records from a CSV file, which the built-in `import` action
+    /// opens wherever the resource places it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub importer: Option<Importer>,
     /// The page sizes that the per-page selector offers, the only ones a request may ask for.
@@ -390,6 +398,23 @@ pub struct Table {
     /// Whether the list leaves out the offer to select every matching record.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub select_current_page_only: bool,
+    /// Whether the rows can be selected without a bulk action that allows them, for the record
+    /// actions that read the selection.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub selectable: bool,
+    /// Whether the browser forgets the list's search, filters, sort and page once the user leaves
+    /// it, rather than returning to them.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_query_persistence: bool,
+    /// How dense the rows are until the viewer chooses, compact without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub density: Option<TableDensity>,
+    /// Where the column manager opens, a dropdown without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_manager_layout: Option<ColumnManagerLayout>,
+    /// How many columns the column manager lists the table's columns in, one without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_manager_columns: Option<u8>,
     /// The tabs above the list, each of which keeps the records it matches. The `tab` query string
     /// names the open one, and the first is open without it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -464,6 +489,28 @@ pub enum FiltersLayout {
     Dropdown,
     /// Above the table, side by side.
     AboveContent,
+}
+
+/// How much room a table's rows take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum TableDensity {
+    /// Rows of the panel's row height, which fit the most records in view.
+    Compact,
+    /// Taller rows and controls, which read and tap more easily.
+    Comfortable,
+}
+
+/// Where a table's column manager opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum ColumnManagerLayout {
+    /// A dropdown under its button.
+    Dropdown,
+    /// A modal, for a table with many columns.
+    Modal,
 }
 
 /// The column a table is sorted by when its query asks for no sort, and the direction.
@@ -630,7 +677,6 @@ mod tests {
                 }),
                 create_another: true,
                 searchable: true,
-                exportable: true,
                 importer: Some(Importer {
                     columns: vec![ImportColumn {
                         name: "email".into(),
@@ -643,6 +689,11 @@ mod tests {
                 default_pagination_page_option: 25,
                 max_selectable_records: 1000,
                 select_current_page_only: true,
+                selectable: true,
+                without_query_persistence: true,
+                density: Some(TableDensity::Comfortable),
+                column_manager_layout: Some(ColumnManagerLayout::Modal),
+                column_manager_columns: Some(2),
                 tabs: vec![TableTab {
                     name: "verified".into(),
                     label: "Verified".into(),
@@ -656,6 +707,8 @@ mod tests {
                 polling_interval: Some(5000),
             },
             max_content_width: Some(Width::Full),
+            form_actions_are_sticky: true,
+            autosave: Some(3000),
         }
     }
 
@@ -665,6 +718,8 @@ mod tests {
         assert_eq!(json["v"], json!(1));
         assert_eq!(json["pluralModelLabel"], json!("users"));
         assert_eq!(json["recordTitleAttribute"], json!("name"));
+        assert_eq!(json["formActionsAreSticky"], json!(true));
+        assert_eq!(json["autosave"], json!(3000));
         assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
@@ -690,6 +745,11 @@ mod tests {
         assert_eq!(json["table"]["defaultPaginationPageOption"], json!(25));
         assert_eq!(json["table"]["maxSelectableRecords"], json!(1000));
         assert_eq!(json["table"]["selectCurrentPageOnly"], json!(true));
+        assert_eq!(json["table"]["selectable"], json!(true));
+        assert_eq!(json["table"]["withoutQueryPersistence"], json!(true));
+        assert_eq!(json["table"]["density"], json!("comfortable"));
+        assert_eq!(json["table"]["columnManagerLayout"], json!("modal"));
+        assert_eq!(json["table"]["columnManagerColumns"], json!(2));
         assert_eq!(
             json["table"]["tabs"],
             json!([{ "name": "verified", "label": "Verified", "badgeCount": true }])

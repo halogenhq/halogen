@@ -1,16 +1,18 @@
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use std::time::Duration;
+
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
 use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
-    Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid, Operation, Radio, RichEditor,
-    RichEditorTool, Rule, Rules, Section, Select, TextInput, Textarea, Toggle, ToggleButtons, field,
+    Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, FormData, Grid, Hidden, Operation,
+    Radio, RichEditor, RichEditorTool, Section, Select, TextInput, Textarea, Toggle, ToggleButtons, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Alignment, Breakpoint, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter, SelectFilter, Table,
-    TernaryFilter, TextColumn,
+    Alignment, Breakpoint, ColumnManagerLayout, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter,
+    SelectFilter, Table, TernaryFilter, TextColumn,
 };
 use halogen::widgets::Widgets;
 use halogen::{
@@ -19,10 +21,14 @@ use halogen::{
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
+use laravel::storage;
 use laravel::time::civil;
 use serde_json::Value;
 
-use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
+use crate::admin::actions::{
+    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishSelected, SyncPartnerFeed, add_comment,
+    open_original,
+};
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::admin::widgets::PostsPerWeek;
@@ -31,7 +37,8 @@ use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, 
 
 /// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
 /// writer co-edit a post, so each save counts in `lock_version`. Its list is the widest, so its pages
-/// take the window's whole width.
+/// take the window's whole width. A post's edit page saves on its own five seconds after the writer
+/// stops typing, so that a long piece is never lost to a closed tab.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
@@ -41,7 +48,8 @@ use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, 
     navigation_group = Desk::Newsroom,
     navigation_sort = 1,
     record_title_attribute = Post::title,
-    max_content_width = Width::Full
+    max_content_width = Width::Full,
+    autosave = Duration::from_secs(5)
 )]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The
@@ -95,13 +103,56 @@ impl PostResource {
         Ok(())
     }
 
+    /// A post that an editor publishes without a date goes out now.
+    fn mutate_before_create(data: &mut FormData<Post>, _user: &User) -> laravel::Result<()> {
+        publish_now(data);
+        Ok(())
+    }
+
+    fn mutate_before_save(data: &mut FormData<Post>, _post: &Post, _user: &User) -> laravel::Result<()> {
+        publish_now(data);
+        Ok(())
+    }
+
+    /// A post without a reading time opens with an estimate from its words, which a save keeps.
+    fn mutate_before_fill(data: &mut FormData<Post>, post: &Post, _user: &User) -> laravel::Result<()> {
+        if data.get(Post::reading_time) == Some(None) {
+            data.set(Post::reading_time, Some(reading_time(post)));
+        }
+        Ok(())
+    }
+
+    /// A save of a live post tells whoever saved it that readers see it at once.
+    fn saved_notification(post: &Post) -> Option<Notification> {
+        let body = match post.published {
+            true => format!("{} is live: readers see this version now.", post.title),
+            false => post.title.clone(),
+        };
+        let toast = Notification::new("Post saved").status(Status::Success).body(body);
+        Some(match Self::url(ResourcePage::View(&post.id)) {
+            Ok(view) => toast.actions([NotificationAction::new("View").url(view)]),
+            Err(_) => toast,
+        })
+    }
+
+    /// The licensed cover of a deleted post leaves the private disk.
+    async fn after_delete(post: &Post, _user: &User) -> laravel::Result<()> {
+        if let Some(cover) = &post.cover {
+            storage::disk("local")?.delete(cover).await?;
+        }
+        Ok(())
+    }
+
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
+            // The policy sees a post as it was before the write, so it can't stop a writer from
+            // naming someone else: a new post's author is the staff member who creates it. The edit
+            // page shows whose post it is, and Change author hands it over.
+            Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
             Select::relationship(Post::user_id, User::name)
                 .label("Author")
-                .required()
-                .default_for(|user: &User| user.id)
-                .hidden_on(Operation::Edit),
+                .hidden_on(Operation::Create)
+                .read_only(),
             TextInput::new(Post::title).required().max_length(255).autofocus(),
             Grid::new().columns(two_from_md()).schema((
                 ToggleButtons::new(Post::stage)
@@ -291,12 +342,6 @@ impl PostResource {
         ))
     }
 
-    /// The policy sees a post as it was before the write, so it can't stop a user from writing
-    /// someone else's id: a new post's author is the staff member who creates it.
-    fn rules(user: &User, _record: Option<&Post>) -> Rules<Post> {
-        Rules::new().field(Post::user_id, [Rule::one_of([user.id])])
-    }
-
     fn table(table: Table<Post>) -> Table<Post> {
         table
             .columns((
@@ -362,6 +407,9 @@ impl PostResource {
             ))
             .filters_layout(FiltersLayout::AboveContent)
             .searchable((Post::id, Post::slug))
+            .selectable()
+            .column_manager_layout(ColumnManagerLayout::Modal)
+            .column_manager_columns(2)
     }
 
     /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners: what
@@ -389,15 +437,38 @@ impl PostResource {
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<Publish>().group(
             ActionGroup::new()
-                .add::<ChangeAuthor>()
+                .group(
+                    ActionGroup::new()
+                        .label("Editorial")
+                        .add::<Feature>()
+                        .add::<ChangeAuthor>()
+                        .add::<CopyCategoryToSelected>(),
+                )
                 .add_url(open_original())
                 .add::<EditAction>()
                 .add::<DeleteAction>(),
         )
     }
 
+    /// The partners' articles come in from above the list, by their feed or by their spreadsheet.
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_resource_action::<SyncPartnerFeed>().add_import()
+    }
+
+    /// The editor publishes, hands over and opens the original of the post they're reading or
+    /// editing, as from its row.
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        Self::post_header(actions).add::<ViewAction>().add::<DeleteAction>()
+    }
+
+    /// A moderator reading the post files a comment on it from here.
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        Self::post_header(actions).add_url(add_comment()).add::<EditAction>()
+    }
+
+    /// The export sits with the selection's actions, as it exports what the list above it selects.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<PublishSelected>().add::<DeleteBulkAction>()
+        actions.add_export().add::<PublishSelected>().add::<DeleteBulkAction>()
     }
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
@@ -434,6 +505,18 @@ fn word_count(post: &Post) -> usize {
         }
     }
     text.split_whitespace().count()
+}
+
+/// Dates a post that the form publishes without a date: it goes out now.
+fn publish_now(data: &mut FormData<Post>) {
+    if data.get(Post::published) == Some(true) && data.get(Post::published_at) == Some(None) {
+        data.set(Post::published_at, Some(laravel::now().timestamp()));
+    }
+}
+
+/// The minutes that the post's words take to read, at 200 a minute.
+fn reading_time(post: &Post) -> i32 {
+    i32::try_from(word_count(post).div_ceil(200)).unwrap_or(i32::MAX).max(1)
 }
 
 /// The children of the post's category, which its subcategory is one of.
@@ -493,7 +576,11 @@ async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> larave
     let (Some(reviewer), Some(post)) = (User::find(reviewer).await?, Post::find(key).await?) else {
         return Ok(());
     };
-    PostResource::open_the_post(Notification::new("You review a post"), &post)?
+    // "Review now" opens Publish's modal on the post, on the list, once the list authorizes it.
+    let review = NotificationAction::new("Review now")
+        .url(PostResource::action_url::<Publish>(&post.id)?)
+        .mark_as_read();
+    PostResource::open_the_post(Notification::new("You review a post"), &post, [review])?
         .send_to_database(&reviewer)
         .await
 }
@@ -505,14 +592,24 @@ impl PostResource {
     /// The day The Forge first went out: no post, imported or not, was published before it.
     pub const FOUNDED_ON: civil::Date = civil::date(2019, 4, 1);
 
+    /// The actions that the post's edit and View pages both show first.
+    fn post_header(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Publish>().add::<ChangeAuthor>().add_url(open_original())
+    }
+
     /// `notification` about `post`, with its title and a link to its edit page, where its writer and
-    /// its reviewer work on it.
-    pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result<Notification> {
+    /// its reviewer work on it, followed by the links of `more`.
+    pub fn open_the_post(
+        notification: Notification,
+        post: &Post,
+        more: impl IntoIterator<Item = NotificationAction>,
+    ) -> laravel::Result<Notification> {
         let url = Self::url(ResourcePage::Edit(&post.id))?;
+        let open = NotificationAction::new("Open the post").url(url).mark_as_read();
         Ok(notification
             .body(post.title.clone())
             .status(Status::Info)
             .icon(Icon::Newspaper)
-            .actions([NotificationAction::new("Open the post").url(url).mark_as_read()]))
+            .actions(std::iter::once(open).chain(more)))
     }
 }

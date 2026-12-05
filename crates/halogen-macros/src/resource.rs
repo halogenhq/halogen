@@ -195,10 +195,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             query
         }),
     };
-    // Without its own lists, a resource shows Edit and Delete in each row's menu, and offers Delete
-    // on the selected records. A relation manager shows Edit and Delete in each row, and Create in its
-    // header.
+    // Without its own lists, a resource shows Edit and Delete in each row's menu, offers Delete on
+    // the selected records, View and Delete in the edit page's header, Edit in the View page's, and
+    // its import and export in the list's. A relation manager shows Edit and Delete in each row, and
+    // Create in its header.
     let lists = |name: &str, kind: &str, module: &str, generic: &str, default: TokenStream| match function(name) {
+        Some(actions) if manager.is_some() && name.ends_with("_header_actions") => Err(syn::Error::new_spanned(
+            &actions.sig.ident,
+            format!(
+                "a relation manager has no pages of its own, so it has no `{name}`: declare it in the related model's \
+                 resource, or list the manager's header actions in `header_actions`"
+            ),
+        )),
         Some(actions) if actions.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
             actions.sig.asyncness,
             format!(
@@ -235,6 +243,59 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 "<Self>",
                 quote!(::halogen::action::BulkActions::new().add::<::halogen::action::DeleteBulkAction>()),
             )?;
+            // The list's header shows the import and the export that the resource configures, unless
+            // the toolbar shows them.
+            let place = |configured: bool, method: TokenStream, name: TokenStream| {
+                configured.then(|| {
+                    quote! {
+                        let actions = match toolbar_actions.has_builtin(::halogen::schema::BuiltinActionName::#name) {
+                            true => actions,
+                            false => actions.#method(),
+                        };
+                    }
+                })
+            };
+            let (place_import, place_export) = (
+                place(import.is_some(), quote!(add_import), quote!(Import)),
+                place(export.is_some(), quote!(add_export), quote!(Export)),
+            );
+            let index_header_actions = lists(
+                "index_header_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!({
+                    let actions = ::halogen::action::Actions::new();
+                    #place_import
+                    #place_export
+                    actions
+                }),
+            )?;
+            let create_header_actions = lists(
+                "create_header_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!(::halogen::action::Actions::new()),
+            )?;
+            let edit_header_actions = lists(
+                "edit_header_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!(
+                    ::halogen::action::Actions::new()
+                        .add::<::halogen::action::ViewAction>()
+                        .add::<::halogen::action::DeleteAction>()
+                ),
+            )?;
+            let view_header_actions = lists(
+                "view_header_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!(::halogen::action::Actions::new().add::<::halogen::action::EditAction>()),
+            )?;
             let relation_managers = match function("relation_managers") {
                 Some(managers) => {
                     let name = &managers.sig.ident;
@@ -260,8 +321,63 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             quote! {
                 let record_actions = #record_actions;
                 let toolbar_actions = #toolbar_actions;
-                let edit_actions = ::halogen::action::Actions::new().add::<::halogen::action::DeleteAction>();
-                let view_actions = ::halogen::action::Actions::new().add::<::halogen::action::EditAction>();
+                let index_actions = #index_header_actions;
+                let create_actions = #create_header_actions;
+                let edit_actions = #edit_header_actions;
+                let view_actions = #view_header_actions;
+                // Each action shows where it can run: a record action where there is a record, an
+                // action that runs on no record in a header or the toolbar, and the export and the
+                // import in the list's header or its toolbar, once the resource configures them.
+                for (place, actions) in [("index_header_actions", &index_actions), ("create_header_actions", &create_actions)] {
+                    for name in actions.record_action_names() {
+                        problems.push(::std::format!(
+                            "{}'s `{place}` shows `{name}`, which runs on a record, and the page has none: show it in \
+                             `record_actions`, `edit_header_actions` or `view_header_actions`",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                }
+                for name in record_actions.record_less_names() {
+                    problems.push(::std::format!(
+                        "{}'s `record_actions` shows `{name}`, which runs on no record: show it in a page's header \
+                         actions or in `toolbar_actions`",
+                        ::core::stringify!(#resource),
+                    ));
+                }
+                for (builtin, method, configured) in [
+                    (::halogen::schema::BuiltinActionName::Export, "export", export.is_some()),
+                    (::halogen::schema::BuiltinActionName::Import, "import", import.is_some()),
+                ] {
+                    let elsewhere = [
+                        ("record_actions", &record_actions),
+                        ("create_header_actions", &create_actions),
+                        ("edit_header_actions", &edit_actions),
+                        ("view_header_actions", &view_actions),
+                    ]
+                    .into_iter()
+                    .filter(|(_, actions)| actions.has_builtin(builtin));
+                    for (place, _) in elsewhere {
+                        problems.push(::std::format!(
+                            "{}'s `{place}` shows the {method}, which only the list's header and the table's toolbar \
+                             can show: move `add_{method}()` to `index_header_actions` or `toolbar_actions`",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                    let placed = index_actions.has_builtin(builtin) || toolbar_actions.has_builtin(builtin);
+                    if placed && !configured {
+                        problems.push(::std::format!(
+                            "{} shows the {method}, which it doesn't configure: add `fn {method}`",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                    if configured && !placed {
+                        problems.push(::std::format!(
+                            "{}'s `fn {method}` configures the {method}, which no place shows: add `add_{method}()` to \
+                             `index_header_actions` or `toolbar_actions`",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                }
                 let relation_managers = #relation_managers;
                 let header_widgets = #header_widgets;
                 let footer_widgets = #footer_widgets;
@@ -309,6 +425,34 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let after_create = hook("after_create", quote!(&record, user));
     let before_save = hook("before_save", quote!(&record, user));
     let after_save = hook("after_save", quote!(&record, user));
+    let before_delete = hook("before_delete", quote!(&record, user));
+    // The model's `delete` takes the record, so the hook sees a copy of it as it was.
+    let after_delete = hook("after_delete", quote!(&deleted, user));
+    let keep_deleted = (!after_delete.is_empty()).then(|| quote!(let deleted = ::core::clone::Clone::clone(&record);));
+    // A `mutate_before_*` hook changes the form's values, typed by the model, once they are valid
+    // and before the model's setters take them.
+    let mutate = |name: &str, arguments: TokenStream| {
+        let call = hook(name, arguments);
+        (!call.is_empty()).then(|| {
+            quote! {
+                let mut data = form.take_data::<ResourceModel>();
+                #call
+                form.put_data(data);
+            }
+        })
+    };
+    let mutate_before_create = mutate("mutate_before_create", quote!(&mut data, user));
+    let mutate_before_save = mutate("mutate_before_save", quote!(&mut data, &record, user));
+    let mutate_before_fill = hook("mutate_before_fill", quote!(&mut data, model, user));
+    let mutate_before_fill = (!mutate_before_fill.is_empty()).then(|| {
+        quote! {
+            if let Value::Object(values) = &mut record {
+                let mut data = ::halogen::macro_support::form_data::<ResourceModel>(::core::mem::take(values));
+                #mutate_before_fill
+                *values = ::halogen::macro_support::form_values(data);
+            }
+        }
+    });
     let database_transactions = match args.database_transactions {
         Some(enabled) => quote!({
             let _ = database_transactions;
@@ -597,6 +741,30 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => labels(&args, &model_name.to_string()),
         Some(_) => crate::relation_manager::labels(&args, &model_name.to_string()),
     };
+    // What the page does once it saves: where it goes, which a relation manager's modal doesn't
+    // choose, and the toast.
+    let redirect = |name: &str| match function(name) {
+        Some(hook) if manager.is_some() => Err(syn::Error::new_spanned(
+            &hook.sig.ident,
+            format!("a relation manager saves in a modal that stays on its page, so it has no `{name}`"),
+        )),
+        Some(hook) => {
+            let name = &hook.sig.ident;
+            Ok(quote!(::core::option::Option::Some(#resource::#name(record).url::<#user>(&#labels.slug)?)))
+        }
+        None => Ok(quote!(::core::option::Option::None)),
+    };
+    let create_page_redirect = redirect("create_page_redirect")?;
+    let edit_page_redirect = redirect("edit_page_redirect")?;
+    let notification = |name: &str| match function(name) {
+        Some(hook) => {
+            let name = &hook.sig.ident;
+            quote!(::core::option::Option::Some(#resource::#name(record)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
+    let created_notification = notification("created_notification");
+    let saved_notification = notification("saved_notification");
     let navigation_icon = match &args.navigation_icon {
         Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
         None => quote!(::core::option::Option::None),
@@ -641,6 +809,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     };
     let max_content_width = match &args.max_content_width {
         Some(width) => quote_spanned!(width.span()=> ::core::option::Option::Some::<::halogen::Width>(#width)),
+        None => quote!(::core::option::Option::None),
+    };
+    let form_actions_are_sticky = !args.without_sticky_form_actions;
+    let autosave = match &args.autosave {
+        Some(delay) => {
+            quote_spanned!(delay.span()=> ::core::option::Option::Some(::halogen::macro_support::milliseconds(#delay)))
+        }
         None => quote!(::core::option::Option::None),
     };
 
@@ -710,6 +885,81 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             fn footer_widgets(&self) -> &[::halogen::widgets::WidgetConfiguration<#user>] {
                 &self.footer_widgets
+            }
+
+            fn action_modal<'a>(
+                &'a self,
+                user: &'a #user,
+                key: &'a str,
+                action: &'a str,
+                input: ::core::option::Option<Map<String, Value>>,
+                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::ActionModal> {
+                ::std::boxed::Box::pin(async move {
+                    let scope = self.current_scope();
+                    // The rows' actions, or else the edit or View page's header actions.
+                    let first = action.split('.').next().unwrap_or_default();
+                    let actions = [&self.record_actions, &self.edit_actions, &self.view_actions]
+                        .into_iter()
+                        .find(|actions| actions.find(first).is_ok())
+                        .ok_or_else(|| ::laravel::abort(404))?;
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), first);
+                    let record = trace.query(find(user, key, scope)).await?;
+                    let relationships = ::halogen::action::Relationships::new(self, related);
+                    actions.modal(user, &record, &to_json(&record)?, action, input, &relationships).await
+                })
+            }
+
+            fn page_header_for<'a>(
+                &'a self,
+                user: &'a #user,
+                page: ::halogen::macro_support::RecordLessPage,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::PageHeader> {
+                ::std::boxed::Box::pin(async move {
+                    let actions = match page {
+                        ::halogen::macro_support::RecordLessPage::Index => &self.index_actions,
+                        ::halogen::macro_support::RecordLessPage::Create => &self.create_actions,
+                    };
+                    let mut states = actions.record_less_states(user).await?;
+                    // The list's states hold its toolbar's too, which run on no record.
+                    if page == ::halogen::macro_support::RecordLessPage::Index {
+                        states.extend(self.toolbar_actions.record_less_states(user).await?);
+                    }
+                    ::core::result::Result::Ok(::halogen::macro_support::PageHeader {
+                        actions: actions.to_schema_for(user).await?,
+                        states,
+                    })
+                })
+            }
+
+            fn page_headers(&self) -> ::halogen::macro_support::PageHeaders {
+                ::halogen::macro_support::PageHeaders {
+                    index: self.index_actions.to_schema(),
+                    create: self.create_actions.to_schema(),
+                    edit: self.edit_actions.to_schema(),
+                    view: self.view_actions.to_schema(),
+                }
+            }
+
+            fn run_record_less_action<'a>(
+                &'a self,
+                user: &'a #user,
+                action: &'a str,
+                input: Map<String, Value>,
+                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ActionResult> {
+                ::std::boxed::Box::pin(async move {
+                    let headers = [&self.index_actions, &self.create_actions, &self.edit_actions, &self.view_actions];
+                    let action = match headers.into_iter().find_map(|actions| actions.find_record_less(action).ok()) {
+                        ::core::option::Option::Some(action) => action,
+                        ::core::option::Option::None => self.toolbar_actions.find_record_less(action)?,
+                    };
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
+                    trace.authorize(action.authorize(user)).await?;
+                    action.throttle(user, &self.labels.slug).await?;
+                    let relationships = ::halogen::action::Relationships::new(self, related);
+                    trace.write(action.run(user, input, &relationships)).await
+                })
             }
         },
         Some(_) => quote!(),
@@ -1355,6 +1605,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             .await?;
                         #take_links
                         #take_children
+                        #mutate_before_create
                         #before_create
                         let record = trace.write(create_record(form, scope)).await?;
                         #sync_create
@@ -1372,7 +1623,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         })
                         .await?;
                         #after_create
-                        saved(user, &record, scope).await
+                        saved(user, &record, scope, true).await
                     })
                     .await;
                     settle(files, saved.is_ok()).await?;
@@ -1418,6 +1669,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             .await?;
                         #take_links
                         #take_children
+                        #mutate_before_save
                         #before_save
                         // Called as a function, so that a struct that isn't a model stays one error.
                         let before = ::core::clone::Clone::clone(&record);
@@ -1439,7 +1691,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             .await?;
                         }
                         #after_save
-                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope).await?))
+                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope, false).await?))
                     })
                     .await;
                     settle(files, updated.is_ok()).await?;
@@ -1475,11 +1727,25 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         ..resource.table.to_schema()
                     },
                     max_content_width: #max_content_width,
+                    form_actions_are_sticky: #form_actions_are_sticky,
+                    autosave: #autosave,
                 }
             }
 
             /// Decodes a field's input into the column's type, which the column tells, so that the
             /// macro never writes a type.
+            /// The JSON of `value`, as the create page's URL sends it for the form's field `name`, when
+            /// it is a value of the field's column.
+            fn fill_value(name: &str, value: Value) -> ::core::option::Option<Value> {
+                #(
+                    if name == ::laravel::model::Column::name(&ResourceModel::#columns) {
+                        return ::halogen::macro_support::query_value(ResourceModel::#columns, value);
+                    }
+                )*
+                let _ = (name, value);
+                ::core::option::Option::None
+            }
+
             fn take<T: ::halogen::form::FormValue>(
                 form: &mut ::halogen::macro_support::FormInput,
                 column: ::laravel::model::Column<ResourceModel, T>,
@@ -1971,16 +2237,27 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::core::result::Result::Ok(can)
             }
 
-            /// The record that a create or an update saved: its route key, which the page redirects
-            /// to, and what the user may now do to it.
+            /// The record that a create, when `created`, or an update saved: its route key, which the
+            /// page redirects to, what the user may now do to it, its title, and the page and the
+            /// toast that the resource's hooks choose.
             async fn saved(
                 user: &#user,
                 record: &ResourceModel,
                 scope: Scope<'_>,
+                created: bool,
             ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
+                let attributes = to_json(record)?;
+                let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
+                let (redirect, notification) = match created {
+                    true => (#create_page_redirect, #created_notification),
+                    false => (#edit_page_redirect, #saved_notification),
+                };
                 ::core::result::Result::Ok(::halogen::macro_support::SavedRecord {
-                    key: route_key(&to_json(record)?)?,
+                    key: route_key(&attributes)?,
                     can: abilities(user, record, scope).await?,
+                    title: title.and_then(|title| ::halogen::macro_support::option_text(&attributes[title.as_str()])),
+                    redirect,
+                    notification,
                 })
             }
 
@@ -2006,10 +2283,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::core::result::Result::Ok(())
             }
 
-            /// Deletes the record of the resource at `slug`, and dispatches `RecordDeleted`.
+            /// Deletes the record of the resource at `slug` between the `before_delete` and
+            /// `after_delete` hooks, and dispatches `RecordDeleted`.
             async fn delete_record(slug: &str, user: &#user, record: ResourceModel) -> ::laravel::Result<()> {
+                #before_delete
                 let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
                 let key = key_value(&record)?;
+                #keep_deleted
                 ::halogen::macro_support::Trace::new(slug, "delete").write(record.delete()).await?;
                 let (panel, actor) = ::halogen::macro_support::origin(user)?;
                 ::laravel::event::dispatch(::halogen::events::RecordDeleted {
@@ -2019,7 +2299,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     actor,
                     changes,
                 })
-                .await
+                .await?;
+                #after_delete
+                ::core::result::Result::Ok(())
             }
 
             /// The record's key, as the write events carry it.
@@ -2221,6 +2503,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #child_record
                         #add_version
                         #link_record
+                        #mutate_before_fill
                         (record, entries)
                     }
                 };
@@ -2763,8 +3046,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::std::boxed::Box::pin(self.form.schema_for(user))
                 }
 
+                fn create_form_for<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    fill: Map<String, Value>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
+                    ::std::boxed::Box::pin(::halogen::macro_support::fill_form(&self.form, user, fill, fill_value))
+                }
+
                 fn form_fields(&self) -> ::std::vec::Vec<&::halogen::form::Field> {
                     self.form.fields().collect()
+                }
+
+                fn form_actions(&self) -> ::std::vec::Vec<&::halogen::macro_support::FormActionEntry> {
+                    self.form.actions().collect()
                 }
 
                 fn table_actions_for<'a>(
@@ -2930,7 +3225,6 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         schema.table = ::halogen::schema::Table {
                             record_actions: actions.record_actions,
                             toolbar_actions: actions.toolbar_actions,
-                            exportable: self.export.is_some(),
                             importer: self.import.as_ref().map(|import| import.to_schema(&self.form)),
                             ..table.to_schema()
                         };
@@ -3280,6 +3574,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 allows(Scope(::core::marker::PhantomData), user, record, ability).await
             }
 
+            async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
+                #create_ability.await
+            }
+
             fn index_url() -> ::laravel::Result<::std::string::String> {
                 #resource::url(::halogen::ResourcePage::Index)
             }
@@ -3414,6 +3712,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         ) -> ::laravel::Result<::halogen::ActionResult> {
             let before = ::core::clone::Clone::clone(&*record);
             let result = action.run(user, record, input, relationships).await?;
+            // A download action's first request checked the run, which its link makes.
+            if result.is_pending_download() {
+                return ::core::result::Result::Ok(result);
+            }
             let (panel, actor) = ::halogen::macro_support::origin(user)?;
             ::laravel::event::dispatch(::halogen::events::ActionRan {
                 panel,
@@ -3427,16 +3729,38 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             ::core::result::Result::Ok(result)
         }
 
-        /// Runs a bulk action on `record`, one of the selected records that it allows, and
-        /// dispatches `BulkActionRan` with what the action changed in the form's columns.
-        async fn run_bulk_record(
+        /// Runs a bulk action on the selected record whose route key is `key`, read again, locked,
+        /// and authorized again inside its run's transaction, as a record action's is: `false` when
+        /// it is gone, or the action no longer allows it.
+        async fn run_bulk_key(
             resource: &#resource,
             user: &#user,
             run: &::halogen::macro_support::BulkRun<'_, #resource>,
-            record: &mut ResourceModel,
+            trace: ::halogen::macro_support::Trace<'_>,
+            key: &str,
+            scope: Scope<'_>,
+        ) -> ::laravel::Result<bool> {
+            let ::core::option::Option::Some(mut record) = find_locked(user, key, scope).await? else {
+                return ::core::result::Result::Ok(false);
+            };
+            if !trace.authorize(run.allows(user, &record)).await? {
+                return ::core::result::Result::Ok(false);
+            }
+            let before = ::core::clone::Clone::clone(&record);
+            trace.write(run.run(user, &mut record)).await?;
+            bulk_action_ran(resource, user, run, &before, &record).await?;
+            ::core::result::Result::Ok(true)
+        }
+
+        /// Dispatches `BulkActionRan` with what a bulk action changed in the form's columns of
+        /// `record`, which was `before`.
+        async fn bulk_action_ran(
+            resource: &#resource,
+            user: &#user,
+            run: &::halogen::macro_support::BulkRun<'_, #resource>,
+            before: &ResourceModel,
+            record: &ResourceModel,
         ) -> ::laravel::Result<()> {
-            let before = ::core::clone::Clone::clone(&*record);
-            run.run(user, record).await?;
             let (panel, actor) = ::halogen::macro_support::origin(user)?;
             ::laravel::event::dispatch(::halogen::events::BulkActionRan {
                 panel,
@@ -3444,7 +3768,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 key: key_value(record)?,
                 actor,
                 action: run.name().into(),
-                changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
+                changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
             })
             .await
         }
@@ -3457,10 +3781,40 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
                 page.url::<#user>(&#labels.slug)
             }
+
+            /// The URL of the create page, starting the fields that `fill` sets with its values, as in
+            /// `CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id))`. The page
+            /// leaves out a value for a field that the user may not see or change.
+            pub fn create_url_with(
+                fill: impl ::core::ops::FnOnce(&mut ::halogen::form::FormData<#model>),
+            ) -> ::laravel::Result<::std::string::String> {
+                let mut data = ::halogen::form::FormData::new();
+                fill(&mut data);
+                ::core::result::Result::Ok(::halogen::macro_support::fill_url(
+                    ::halogen::ResourcePage::<RouteKey>::Create.url::<#user>(&#labels.slug)?,
+                    data,
+                ))
+            }
+
+            /// The URL of the list that opens the modal of the record action `A` on the record whose
+            /// route key is `key`, as in `PostResource::action_url::<Publish>(&post.id)`: the list
+            /// opens it once the server authorizes it as it would the run, and opens nothing for an
+            /// action without a modal, so that a link never runs one.
+            pub fn action_url<A: ::halogen::Action<Self>>(key: &RouteKey) -> ::laravel::Result<::std::string::String> {
+                ::core::result::Result::Ok(::halogen::macro_support::action_url(
+                    ::halogen::ResourcePage::<RouteKey>::Index.url::<#user>(&#labels.slug)?,
+                    A::NAME,
+                    key,
+                ))
+            }
         },
         action_fields: quote! {
             record_actions: ::halogen::action::Actions<#resource>,
             toolbar_actions: ::halogen::action::BulkActions<#resource>,
+            /// The list's header actions.
+            index_actions: ::halogen::action::Actions<#resource>,
+            /// The create page's header actions.
+            create_actions: ::halogen::action::Actions<#resource>,
             /// The edit page's header actions.
             edit_actions: ::halogen::action::Actions<#resource>,
             /// The View page's header actions.
@@ -3472,6 +3826,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         construct_fields: quote!(
             record_actions,
             toolbar_actions,
+            index_actions,
+            create_actions,
             edit_actions,
             view_actions,
             relation_managers,
@@ -3532,7 +3888,11 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             let run = bulk_action.prepare(user, input, &relationships).await?;
             let enabled = #database_transactions;
             let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-            let mut outcome = ::halogen::macro_support::BulkOutcome::new(keys.len());
+            let mut outcome = run.outcome(keys.len());
+            // An atomic run and a collection's run take the records that the action allows together,
+            // in one transaction, once the selection is read.
+            let together = run.is_atomic() || run.handles_all();
+            let mut allowed = ::std::vec::Vec::new();
             for chunk in keys.chunks(::halogen::macro_support::BULK_CHUNK) {
                 let keys: ::std::vec::Vec<RouteKey> =
                     chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
@@ -3542,27 +3902,67 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                         continue;
                     }
                     let key = route_key(&to_json(&record)?)?;
-                    // The record is read again, locked, and checked again inside its
-                    // transaction, as a record action's is. A run that fails, such as a
-                    // delete that a foreign key restricts, rolls its record back, so
-                    // that the summary still tells what the others did.
-                    let ran = transaction(enabled, async || {
-                        let ::core::option::Option::Some(mut record) = find_locked(user, &key, scope).await? else {
-                            return ::core::result::Result::Ok(false);
+                    if together {
+                        allowed.push(key);
+                        continue;
+                    }
+                    // A run that fails, such as a delete that a foreign key restricts, rolls its
+                    // record back, so that the summary still tells what the others did.
+                    let ran = transaction(enabled, async || run_bulk_key(self, user, &run, trace, &key, scope).await).await;
+                    outcome.record(ran);
+                }
+            }
+            if allowed.is_empty() {
+                return ::core::result::Result::Ok(outcome);
+            }
+            if run.handles_all() {
+                let ran = transaction(enabled, async || {
+                    let mut records = ::std::vec::Vec::with_capacity(allowed.len());
+                    for key in &allowed {
+                        let ::core::option::Option::Some(record) = find_locked(user, key, scope).await? else {
+                            continue;
                         };
-                        if !trace.authorize(run.allows(user, &record)).await? {
-                            return ::core::result::Result::Ok(false);
+                        if trace.authorize(run.allows(user, &record)).await? {
+                            records.push(record);
                         }
-                        trace.write(run_bulk_record(self, user, &run, &mut record)).await?;
-                        ::core::result::Result::Ok(true)
-                    })
-                    .await;
-                    match ran {
-                        ::core::result::Result::Ok(true) => outcome.succeeded += 1,
-                        ::core::result::Result::Ok(false) => {}
-                        ::core::result::Result::Err(_) => outcome.failed += 1,
+                    }
+                    let before = ::core::clone::Clone::clone(&records);
+                    let result = trace.write(run.run_all(user, &mut records)).await?;
+                    for (before, record) in before.iter().zip(&records) {
+                        bulk_action_ran(self, user, &run, before, record).await?;
+                    }
+                    ::core::result::Result::Ok((records.len(), result))
+                })
+                .await;
+                match ran {
+                    ::core::result::Result::Ok((count, result)) => outcome.collect(count, result),
+                    ::core::result::Result::Err(error) => outcome.roll_back(allowed.len() as u64, &error),
+                }
+                return ::core::result::Result::Ok(outcome);
+            }
+            // Each record of an atomic run writes in a savepoint of the run's transaction, so that a
+            // `Skip` rolls back its record alone, and any other error the whole run, which then
+            // fails every record that it didn't skip. The run promises that, so it takes its
+            // transaction even where the resource's writes run without one.
+            let mut skipped = 0;
+            let ran = transaction(true, async || {
+                for key in &allowed {
+                    match transaction(true, async || run_bulk_key(self, user, &run, trace, key, scope).await).await {
+                        ::core::result::Result::Err(error) if !error.is::<::halogen::action::Skip>() => {
+                            return ::core::result::Result::Err(error);
+                        }
+                        ::core::result::Result::Ok(true) => outcome.record(::core::result::Result::Ok(true)),
+                        ran => {
+                            skipped += 1;
+                            outcome.record(ran);
+                        }
                     }
                 }
+                ::core::result::Result::Ok(())
+            })
+            .await;
+            if let ::core::result::Result::Err(error) = ran {
+                outcome.roll_back(allowed.len() as u64 - skipped, &error);
             }
             ::core::result::Result::Ok(outcome)
         },
@@ -3577,7 +3977,31 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             let record = trace.query(find(user, key, scope)).await?;
             trace.authorize(action.authorize(user, &record)).await?;
             action.throttle(user, &self.labels.slug, key).await?;
+            if let ::core::option::Option::Some(replica) = action.replica() {
+                // The copy is created as the create page creates a record, from the values of the
+                // record's edit page, with the create's own transaction and `RecordCreated`.
+                let Value::Object(values) = edit_record(self, &record)? else {
+                    return ::core::result::Result::Err(::laravel::abort(500));
+                };
+                let input = replica.input(values, &record);
+                let saved = self.store_input(user, input, related, database_transactions, ::core::option::Option::None).await?;
+                return ::halogen::macro_support::replicated(self, saved).await;
+            }
             let relationships = ::halogen::action::Relationships::new(self, related);
+            let mut input = input;
+            // The selected records' keys reach the action only for the records in the scope.
+            if let ::core::option::Option::Some(field) = action.selected_records_field() {
+                let wanted: ::std::vec::Vec<RouteKey> =
+                    ::halogen::macro_support::selected_keys(input.remove(field), self.table.selection_limit())?;
+                let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                let records: ::std::vec::Vec<ResourceModel> =
+                    trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
+                let mut keys = ::std::vec::Vec::with_capacity(records.len());
+                for selected in &records {
+                    keys.push(to_json(selected)?[route_key_name].clone());
+                }
+                input.insert(field.to_owned(), Value::Array(keys));
+            }
             transaction(#database_transactions, async || {
                 // Inside the run's transaction, the row stays locked until it ends, and
                 // the locked row is authorized again, since a run that came first, such
@@ -4573,7 +4997,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 18] = [
+const HOOKS: [&str; 31] = [
     "form",
     "table",
     "infolist",
@@ -4583,6 +5007,10 @@ const HOOKS: [&str; 18] = [
     "import",
     "record_actions",
     "toolbar_actions",
+    "index_header_actions",
+    "create_header_actions",
+    "edit_header_actions",
+    "view_header_actions",
     "header_actions",
     "relation_managers",
     "header_widgets",
@@ -4592,6 +5020,15 @@ const HOOKS: [&str; 18] = [
     "after_create",
     "before_save",
     "after_save",
+    "before_delete",
+    "after_delete",
+    "mutate_before_fill",
+    "mutate_before_create",
+    "mutate_before_save",
+    "create_page_redirect",
+    "edit_page_redirect",
+    "created_notification",
+    "saved_notification",
 ];
 
 /// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would

@@ -201,8 +201,9 @@ shouldOpenUrlInNewTab?: boolean,
 live?: Live | null, };
 
 /**
- * A short text, such as a count, beside a navigation item's label. The badges load after the page,
- * as the optional prop `navigationBadges`, keyed by the items' URLs.
+ * A short text, such as a count, beside a navigation item's label or on the corner of an action's
+ * trigger. The navigation's badges load after the page, as the optional prop `navigationBadges`,
+ * keyed by the items' URLs.
  */
 export type NavigationBadge = {
 /**
@@ -336,7 +337,7 @@ export type Icon = "a-arrow-down" | "a-arrow-up" | "a-large-small" | "activity" 
  * A place where the panel shows an icon of its own, which a panel's `icons` replaces, named as
  * Filament's icon aliases are.
  */
-export type IconAlias = "dashboardNavigationItem" | "sidebarGroupCollapseButton" | "topbarOpenDatabaseNotificationsButton" | "themeSwitcherLightButton" | "themeSwitcherDarkButton" | "themeSwitcherSystemButton" | "userMenuLogoutButton" | "tablesSearchField" | "tablesFiltersTriggerButton" | "createAction" | "viewAction" | "editAction" | "deleteAction" | "attachAction" | "detachAction" | "associateAction" | "dissociateAction";
+export type IconAlias = "dashboardNavigationItem" | "sidebarGroupCollapseButton" | "topbarOpenDatabaseNotificationsButton" | "themeSwitcherLightButton" | "themeSwitcherDarkButton" | "themeSwitcherSystemButton" | "userMenuLogoutButton" | "tablesSearchField" | "tablesFiltersTriggerButton" | "createAction" | "viewAction" | "editAction" | "deleteAction" | "attachAction" | "detachAction" | "associateAction" | "dissociateAction" | "exportAction" | "importAction";
 
 /**
  * A color from the panel's palette, as Filament names them. The renderer maps each one to a theme
@@ -441,7 +442,11 @@ toast?: Notification | null,
 /**
  * The save that another save overtook, which the form merges.
  */
-conflict?: Conflict | null, };
+conflict?: Conflict | null,
+/**
+ * The URL that an action's run opens in a new tab, while the page stays.
+ */
+openUrl?: string | null, };
 
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's
@@ -494,6 +499,28 @@ required?: boolean | null,
 disabled?: boolean | null, };
 
 /**
+ * What a form action that ran on the server answers: what it changed in the form, which the form
+ * merges as a live field's patch, and the toast it shows and the page it leads to, if any.
+ */
+export type FormActionResult = {
+/**
+ * The toast to show.
+ */
+notification?: Notification | null,
+/**
+ * The page to go to, which the form leaves as an unsaved form is left.
+ */
+redirect?: string | null,
+/**
+ * The values set, by field, as the fields submit them.
+ */
+state?: { [key in string]: JsonValue },
+/**
+ * What changed in how the page shows each field, by field.
+ */
+fields?: { [key in string]: FieldPatch }, };
+
+/**
  * A model managed by a panel.
  */
 export type Resource = {
@@ -541,7 +568,17 @@ table: Table,
 /**
  * How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
  */
-maxContentWidth?: Width | null, };
+maxContentWidth?: Width | null,
+/**
+ * Whether the create and edit pages keep the form's buttons in a bar at the bottom of the
+ * window, which says whether the form has unsaved changes.
+ */
+formActionsAreSticky?: boolean,
+/**
+ * How many milliseconds the edit page waits after the user's last change before it saves the
+ * form on its own, when the resource autosaves.
+ */
+autosave?: number | null, };
 
 /**
  * A page of the panel besides the resources', such as its settings: a form of fields, entries and
@@ -784,7 +821,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions;
 
 /**
  * The props every built-in field has.
@@ -884,7 +921,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * Where a field takes its value from while the user hasn't edited it: another field's value, as
@@ -918,6 +967,201 @@ onBlur?: boolean,
  * How many milliseconds it waits after the last change.
  */
 debounce?: number | null, };
+
+/**
+ * An action that a form shows beside a field or among its components. Without a `transform`, it runs
+ * on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
+ * answers with what it changed. With one, the browser runs the transform alone, without a request.
+ */
+export type FormAction = {
+/**
+ * What the action does in the browser alone.
+ */
+transform?: FormTransform | null,
+/**
+ * The action's wire ID.
+ */
+name: string,
+/**
+ * The trigger's text, and the modal's heading unless `modalHeading` sets another.
+ */
+label: string,
+/**
+ * The trigger's icon.
+ */
+icon?: Icon | null,
+/**
+ * The trigger's color.
+ */
+color?: Color | null,
+/**
+ * How the trigger shows, when not as its place shows actions: a link in a table's rows, a
+ * button in a page's header, an item in a group's menu.
+ */
+view?: ActionView | null,
+/**
+ * The trigger's tooltip. An icon button shows its label there unless this sets another.
+ */
+tooltip?: string | null,
+/**
+ * Whether a button shows its color as an outline on the card, rather than filled.
+ */
+outlined?: boolean,
+/**
+ * The trigger's size, which defaults to `sm`.
+ */
+size?: ActionSize | null,
+/**
+ * Where the trigger's icon sits beside its label, which defaults to before it.
+ */
+iconPosition?: IconPosition | null,
+/**
+ * The breakpoint from which the trigger shows its label: below it, it is an icon button.
+ */
+labeledFrom?: Breakpoint | null,
+/**
+ * The badge on the trigger's corner, such as a count.
+ */
+badge?: NavigationBadge | null,
+/**
+ * Whether the action asks the user to confirm before it runs.
+ */
+requiresConfirmation: boolean,
+/**
+ * The components of the modal that collects the action's input before it runs.
+ */
+schema?: Array<Component> | null,
+/**
+ * The page the action opens instead of running on the server.
+ */
+url?: string | null,
+/**
+ * Whether the action's URL opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * Whether a notification's action marks the notification as read before it opens its URL.
+ */
+shouldMarkAsRead?: boolean,
+/**
+ * Whether a notification's action marks the notification as unread.
+ */
+shouldMarkAsUnread?: boolean,
+/**
+ * The modal's heading, which defaults to the action's label, followed by the record's title for a
+ * record action, as `Publish “Hello”`.
+ */
+modalHeading?: string | null,
+/**
+ * The text under the heading, which has none unless set.
+ */
+modalDescription?: string | null,
+/**
+ * The label of the button that runs the action, which defaults to the action's label.
+ */
+modalSubmitActionLabel?: string | null,
+/**
+ * The icon beside the heading, which a confirmation defaults to a warning sign.
+ */
+modalIcon?: Icon | null,
+/**
+ * How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
+ * fields.
+ */
+modalWidth?: Width | null,
+/**
+ * The color of the icon beside the heading, which defaults to the action's own.
+ */
+modalIconColor?: Color | null,
+/**
+ * How the modal aligns its heading, description and content: at the start, or for a modal of
+ * `sm` width or less, in its center.
+ */
+modalAlignment?: Alignment | null,
+/**
+ * Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
+ */
+stickyModalHeader?: boolean,
+/**
+ * Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
+ */
+stickyModalFooter?: boolean,
+/**
+ * Whether a click outside the modal leaves it open, rather than closing it.
+ */
+withoutClosingByClickingAway?: boolean,
+/**
+ * Whether the modal slides over from the side of the page, rather than opening in its middle.
+ */
+slideOver?: boolean,
+/**
+ * The side of the page that a slide-over enters from, which defaults to its end.
+ */
+slideOverPosition?: SlideOverPosition | null,
+/**
+ * The entries that the modal shows of the record, above its fields, with their states in the
+ * record's [`ActionModal`].
+ */
+modalContent?: Infolist | null,
+/**
+ * Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
+ * input it starts from, its heading and description, or its content's entries.
+ */
+hasRecordModal?: boolean,
+/**
+ * The actions beside the modal's submit button, each of which opens its own modal over this one,
+ * starting from this modal's validated input, and runs instead of it.
+ */
+extraFooterActions?: Array<Action>,
+/**
+ * Whether the action shows its page, such as the record's View page, in a modal over the current
+ * page instead of going to it.
+ */
+inModal?: boolean,
+/**
+ * Whether the action runs on no record, as a resource's list or create page runs it: at
+ * `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
+ */
+isResourceAction?: boolean,
+/**
+ * Whether a bulk action clears the selection once it has run.
+ */
+deselectRecordsAfterCompletion?: boolean,
+/**
+ * The field of a record action's input that receives the route keys of the table's selected
+ * records when the action runs on a row, as "Copy category to selected" reads them.
+ */
+selectedRecordsField?: string | null,
+/**
+ * Whether the action runs on the queue, reporting its progress, rather than during the request.
+ * Always false in v1, which runs every action during the request.
+ */
+queued?: boolean,
+/**
+ * The keyboard shortcuts that run the action, such as `mod+s`.
+ */
+keyBindings?: Array<KeyBinding>, };
+
+/**
+ * What an action that runs in the browser alone does with the form's state.
+ */
+export type FormTransform = { "type": "set",
+/**
+ * The field whose value the action sets.
+ */
+field: string,
+/**
+ * The field whose value the action reads.
+ */
+from: string,
+/**
+ * How the value of `from` becomes the field's.
+ */
+using: Derive, } | { "type": "copy",
+/**
+ * The field whose value the action copies.
+ */
+field: string, };
 
 /**
  * A value that follows the width of the screen. Each value holds from its breakpoint up, until the
@@ -1122,7 +1366,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A text input's `type`, when it isn't `text`.
@@ -1252,7 +1508,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A choice among options, or among the records of a related model.
@@ -1398,7 +1666,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * One option of a [`Select`]. The value is the text the browser sends for it.
@@ -1569,7 +1849,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
@@ -1705,7 +1997,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A checkbox with its label beside it.
@@ -1809,7 +2113,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A choice of one option among radio buttons, all shown at once.
@@ -1931,7 +2247,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A field that shows nothing and writes its value: the record's own on the edit page, or its
@@ -2033,7 +2361,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * The props every built-in entry has. An entry shows a value of the record and writes nothing: the
@@ -2534,9 +2874,18 @@ columnStart?: Breakpoints<number>,
  */
 lazy?: string | null,
 /**
+ * The actions under a form section's components, which its edit page shows.
+ */
+footerActions?: Array<SectionAction>,
+/**
  * The fields, entries and layouts inside the section.
  */
 children: Array<Component>, };
+
+/**
+ * An action in a form section's footer.
+ */
+export type SectionAction = "saveSection";
 
 /**
  * Lays out components in as many columns as `columns` sets for the width of the screen, and in one
@@ -2690,7 +3039,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * An input that collects tags, each typed and added on its own. The wire carries them as a list of
@@ -2800,7 +3161,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
@@ -2916,7 +3289,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A color input. The wire carries the color as hex text, such as `#f59e0b`.
@@ -3020,7 +3405,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A time of day input. The wire carries the time as `HH:MM:SS`, or `HH:MM` without seconds, which no
@@ -3125,7 +3522,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A choice of several options shown as checkboxes, or of several records of a related model. The
@@ -3243,7 +3652,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A labelled group of components in a border, laid out in its own columns.
@@ -3593,7 +4014,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the
@@ -3716,7 +4149,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A button of a rich editor's toolbar, named as Filament's.
@@ -3838,7 +4283,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A button of a Markdown editor's toolbar, named as Filament's.
@@ -3993,7 +4450,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
@@ -4135,7 +4604,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
@@ -4158,6 +4639,36 @@ columns: Breakpoints<number>,
  * The fields and layouts of each block of this type.
  */
 children: Array<Component>, };
+
+/**
+ * A row of actions among a form's components, such as a button under the address fields that fills
+ * the venue's place on the map. It writes nothing.
+ */
+export type Actions = {
+/**
+ * The actions, in order.
+ */
+actions: Array<FormAction>,
+/**
+ * How many of its parent's grid columns the row spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the row starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A form field that a component of the host's asset module renders, by the name it registers,
@@ -4270,7 +4781,19 @@ deriveFrom?: DeriveFrom | null,
  * Sends the form's state to the server when the field changes, whose `after_state_updated`
  * answers with what it changed in the form.
  */
-live?: LiveField | null, };
+live?: LiveField | null,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * An entry that a component of the host's asset module renders, as [`CustomField`] is a field.
@@ -4437,12 +4960,8 @@ createAnother?: boolean,
  */
 searchable?: boolean,
 /**
- * Whether the list offers its records as a file, as its search, filters, tab and sort select
- * them.
- */
-exportable?: boolean,
-/**
- * The import that writes the list's records from a CSV file.
+ * The import that writes the list's records from a CSV file, which the built-in `import` action
+ * opens wherever the resource places it.
  */
 importer?: Importer | null,
 /**
@@ -4462,6 +4981,28 @@ maxSelectableRecords: number,
  * Whether the list leaves out the offer to select every matching record.
  */
 selectCurrentPageOnly?: boolean,
+/**
+ * Whether the rows can be selected without a bulk action that allows them, for the record
+ * actions that read the selection.
+ */
+selectable?: boolean,
+/**
+ * Whether the browser forgets the list's search, filters, sort and page once the user leaves
+ * it, rather than returning to them.
+ */
+withoutQueryPersistence?: boolean,
+/**
+ * How dense the rows are until the viewer chooses, compact without one.
+ */
+density?: TableDensity | null,
+/**
+ * Where the column manager opens, a dropdown without one.
+ */
+columnManagerLayout?: ColumnManagerLayout | null,
+/**
+ * How many columns the column manager lists the table's columns in, one without it.
+ */
+columnManagerColumns?: number | null,
 /**
  * The tabs above the list, each of which keeps the records it matches. The `tab` query string
  * names the open one, and the first is open without it.
@@ -4545,6 +5086,16 @@ badgeCount?: boolean, };
  * Where a table shows its filters.
  */
 export type FiltersLayout = "dropdown" | "aboveContent";
+
+/**
+ * How much room a table's rows take.
+ */
+export type TableDensity = "compact" | "comfortable";
+
+/**
+ * Where a table's column manager opens.
+ */
+export type ColumnManagerLayout = "dropdown" | "modal";
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
@@ -5054,6 +5605,26 @@ view?: ActionView | null,
  */
 tooltip?: string | null,
 /**
+ * Whether a button shows its color as an outline on the card, rather than filled.
+ */
+outlined?: boolean,
+/**
+ * The trigger's size, which defaults to `sm`.
+ */
+size?: ActionSize | null,
+/**
+ * Where the trigger's icon sits beside its label, which defaults to before it.
+ */
+iconPosition?: IconPosition | null,
+/**
+ * The breakpoint from which the trigger shows its label: below it, it is an icon button.
+ */
+labeledFrom?: Breakpoint | null,
+/**
+ * The badge on the trigger's corner, such as a count.
+ */
+badge?: NavigationBadge | null,
+/**
  * Whether the action asks the user to confirm before it runs.
  */
 requiresConfirmation: boolean,
@@ -5078,15 +5649,16 @@ shouldMarkAsRead?: boolean,
  */
 shouldMarkAsUnread?: boolean,
 /**
- * The modal's heading, which defaults to the action's label.
+ * The modal's heading, which defaults to the action's label, followed by the record's title for a
+ * record action, as `Publish “Hello”`.
  */
 modalHeading?: string | null,
 /**
- * The text under the heading, which a confirmation defaults to asking whether to go on.
+ * The text under the heading, which has none unless set.
  */
 modalDescription?: string | null,
 /**
- * The label of the button that runs the action: "Confirm" for a confirmation, "Submit" otherwise.
+ * The label of the button that runs the action, which defaults to the action's label.
  */
 modalSubmitActionLabel?: string | null,
 /**
@@ -5099,18 +5671,68 @@ modalIcon?: Icon | null,
  */
 modalWidth?: Width | null,
 /**
+ * The color of the icon beside the heading, which defaults to the action's own.
+ */
+modalIconColor?: Color | null,
+/**
+ * How the modal aligns its heading, description and content: at the start, or for a modal of
+ * `sm` width or less, in its center.
+ */
+modalAlignment?: Alignment | null,
+/**
+ * Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
+ */
+stickyModalHeader?: boolean,
+/**
+ * Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
+ */
+stickyModalFooter?: boolean,
+/**
+ * Whether a click outside the modal leaves it open, rather than closing it.
+ */
+withoutClosingByClickingAway?: boolean,
+/**
  * Whether the modal slides over from the side of the page, rather than opening in its middle.
  */
 slideOver?: boolean,
+/**
+ * The side of the page that a slide-over enters from, which defaults to its end.
+ */
+slideOverPosition?: SlideOverPosition | null,
+/**
+ * The entries that the modal shows of the record, above its fields, with their states in the
+ * record's [`ActionModal`].
+ */
+modalContent?: Infolist | null,
+/**
+ * Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
+ * input it starts from, its heading and description, or its content's entries.
+ */
+hasRecordModal?: boolean,
+/**
+ * The actions beside the modal's submit button, each of which opens its own modal over this one,
+ * starting from this modal's validated input, and runs instead of it.
+ */
+extraFooterActions?: Array<Action>,
 /**
  * Whether the action shows its page, such as the record's View page, in a modal over the current
  * page instead of going to it.
  */
 inModal?: boolean,
 /**
+ * Whether the action runs on no record, as a resource's list or create page runs it: at
+ * `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
+ */
+isResourceAction?: boolean,
+/**
  * Whether a bulk action clears the selection once it has run.
  */
 deselectRecordsAfterCompletion?: boolean,
+/**
+ * The field of a record action's input that receives the route keys of the table's selected
+ * records when the action runs on a row, as "Copy category to selected" reads them.
+ */
+selectedRecordsField?: string | null,
 /**
  * Whether the action runs on the queue, reporting its progress, rather than during the request.
  * Always false in v1, which runs every action during the request.
@@ -5119,22 +5741,48 @@ queued?: boolean,
 /**
  * The keyboard shortcuts that run the action, such as `mod+s`.
  */
-keyBindings?: Array<string>, };
+keyBindings?: Array<KeyBinding>, };
 
 /**
- * How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.
+ * A keyboard shortcut: a [`Key`] with the modifiers held while it is pressed. In the schema it is
+ * the string Filament's key bindings use, with Mousetrap's names: the modifiers in the order `mod`,
+ * `alt`, `shift`, then the key, joined by `+`, as `mod+shift+p`. `mod` is ⌘ on Apple devices and
+ * Ctrl elsewhere.
  */
-export type ActionView = "button" | "link" | "iconButton";
+export type KeyBinding = string;
+
+/**
+ * How an action's trigger shows, as Filament's `button()`, `link()`, `iconButton()` and `badge()`
+ * set it.
+ */
+export type ActionView = "button" | "link" | "iconButton" | "badge";
+
+/**
+ * The size of an action's trigger, as Filament's `Size` sets it.
+ */
+export type ActionSize = "xs" | "sm" | "md" | "lg";
+
+/**
+ * Where an icon sits beside its label.
+ */
+export type IconPosition = "before" | "after";
+
+/**
+ * Where a dropdown menu opens beside its trigger: on a side, and aligned with the trigger's start,
+ * center or end, as in `bottom-end`.
+ */
+export type DropdownPlacement = "top" | "top-start" | "top-end" | "bottom" | "bottom-start" | "bottom-end" | "left" | "left-start" | "left-end" | "right" | "right-start" | "right-end";
 
 /**
  * The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
  * `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
  * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
  * relation manager's table also creates a related record (`CreateAction`), links one
- * (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). Any
+ * (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). A
+ * resource's list downloads its records (`export`) and writes them from a file (`import`). Any
  * other action's name is the host's, which the renderer can't know, and which can't be one of these.
  */
-export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate";
+export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate" | "export" | "import";
 
 /**
  * How wide something is at most, a modal or a page's content, by Tailwind's names for the sizes, as
@@ -5144,13 +5792,15 @@ export type Width = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | 
 
 /**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
- * actions a button, unless `view` sets another.
+ * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
+ * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
+ * buttons instead of a menu.
  */
 export type ActionGroup = {
 /**
- * The actions in the menu, in order.
+ * The actions in the menu, and its sections, in order.
  */
-group: Array<Action>,
+group: Array<ActionItem>,
 /**
  * The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
  */
@@ -5170,7 +5820,44 @@ view?: ActionView | null,
 /**
  * The trigger's tooltip.
  */
-tooltip?: string | null, };
+tooltip?: string | null,
+/**
+ * Whether a button trigger shows its color as an outline on the card, rather than filled.
+ */
+outlined?: boolean,
+/**
+ * The trigger's size, which defaults to `sm`.
+ */
+size?: ActionSize | null,
+/**
+ * Where the trigger's icon sits beside its label, which defaults to before it.
+ */
+iconPosition?: IconPosition | null,
+/**
+ * The breakpoint from which the trigger shows its label: below it, it is an icon button.
+ */
+labeledFrom?: Breakpoint | null,
+/**
+ * The badge on the trigger's corner, such as a count.
+ */
+badge?: NavigationBadge | null,
+/**
+ * Where the menu opens beside its trigger, which defaults to below it, up to its end.
+ */
+dropdownPlacement?: DropdownPlacement | null,
+/**
+ * How wide the menu is, which defaults to its longest label.
+ */
+dropdownWidth?: Width | null,
+/**
+ * How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
+ * page leaves it.
+ */
+maxHeight?: number | null,
+/**
+ * Whether the actions show as one row of joined buttons, rather than in a menu.
+ */
+buttonGroup?: boolean, };
 
 /**
  * An entry of a list of actions: an action, or a group of them.
@@ -5193,7 +5880,60 @@ tooltip?: string | null,
 /**
  * The page that a URL action opens for the record.
  */
-url?: string | null, };
+url?: string | null,
+/**
+ * The trigger's label on the record, in place of the action's.
+ */
+label?: string | null,
+/**
+ * The trigger's icon on the record, in place of the action's.
+ */
+icon?: Icon | null,
+/**
+ * The trigger's color on the record, in place of the action's.
+ */
+color?: Color | null,
+/**
+ * The badge on the trigger's corner on the record, in place of the action's.
+ */
+badge?: NavigationBadge | null,
+/**
+ * The policy's denial, which the trigger shows as a danger toast instead of running the
+ * action, for an action that the user may not run on the record.
+ */
+authorizationNotification?: string | null, };
+
+/**
+ * The side of the page that a slide-over enters from: its start, the left in a left-to-right
+ * language, or its end.
+ */
+export type SlideOverPosition = "start" | "end";
+
+/**
+ * What an action's modal shows of one record, which the page loads as its `actionModal` prop when
+ * the modal opens, under the run's authorization.
+ */
+export type ActionModal = {
+/**
+ * The input that the modal's fields start from, by field, in place of their defaults.
+ */
+fill?: { [key in string]: JsonValue } | null,
+/**
+ * The labels of the related records that the fill's relationship selects choose, by field.
+ */
+optionLabels?: { [key in string]: JsonValue },
+/**
+ * The heading, in place of the action's `modalHeading`.
+ */
+heading?: string | null,
+/**
+ * The description, in place of the action's `modalDescription`.
+ */
+description?: string | null,
+/**
+ * The states of the entries of the action's `modalContent`.
+ */
+content?: EntryStates | null, };
 
 /**
  * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and

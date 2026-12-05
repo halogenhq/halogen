@@ -28,10 +28,13 @@ const DATES: &str = "1970-01-01..2999-12-31";
 ///   ternary filter's both values, a select filter's first option, a relationship filter's first
 ///   related record, a date filter's widest range and a query filter on, and on each tab;
 /// - visits the create page and the record's edit page;
-/// - updates the record with what its edit page's form submits, which must save it;
+/// - updates the record with what its edit page's form submits, which must save it and go to its
+///   edit page, or to its View page or the list when the resource's `edit_page_redirect` or the
+///   panel goes there;
 /// - deletes the record with `DeleteAction`, after which its edit page is a `404`;
 /// - creates a record from the deleted record's values, as the create page's form submits them, with
-///   each password field filled in and no upload, which must save it and open its page.
+///   each password field filled in and no upload, which must save it and open its page, or the list
+///   when the resource's `create_page_redirect` or the panel goes there.
 ///
 /// Each of the `denied` users must be denied one ability at least, by the resource's policy or the
 /// panel's, and is refused each that it is denied on a record that `factory` creates: the list for
@@ -96,10 +99,11 @@ where
         .await;
     let input = edit_input(&edit);
 
-    let (index_url, create_url, edit_url) = (
+    let (index_url, create_url, edit_url, show_url) = (
         smoke.panel().index_url::<R>(),
         smoke.panel().create_url::<R>(),
         smoke.panel().edit_url::<R>(&key),
+        smoke.panel().show_url::<R>(&key),
     );
     let updated = smoke
         .panel()
@@ -107,7 +111,9 @@ where
         .acting_as(user)
         .from(&index_url)
         .await;
-    smoke.saved(&updated, "an update with the edit page's input", |to| to == edit_url);
+    smoke.saved(&updated, "an update with the edit page's input", |to| {
+        [edit_url.as_str(), show_url.as_str(), index_url.as_str()].contains(&to)
+    });
 
     let deleted = smoke
         .panel()
@@ -128,7 +134,7 @@ where
         .from(&create_url)
         .await;
     smoke.saved(&created, "a create of the deleted record's values", |to| {
-        to.starts_with(&format!("{index_url}/")) && to != create_url
+        (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url
     });
 
     for denied in denied {

@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use serde::Serialize;
 
-use crate::form::{Field, FormValue, field};
+use crate::form::{Field, FormValue, OPERATIONS, field};
 use crate::model_column::ModelColumn;
 use crate::schema;
 
@@ -14,8 +14,8 @@ use crate::schema;
 /// Hidden::new(Post::source).default("admin")
 /// ```
 ///
-/// The browser sends the value like any other input, so a user can change it: don't rely on it for
-/// what they may not choose, such as the author of a post.
+/// The browser sends the value like any other input, so a user can change it. A value that the user
+/// may not choose, such as the author of a post, is [`fill_on_create`](Self::fill_on_create)'s.
 pub struct Hidden<M, V> {
     field: Field,
     model: PhantomData<fn() -> (M, V)>,
@@ -32,6 +32,30 @@ impl<M, V: FormValue> Hidden<M, V> {
             field: Field::new(column.name(), V::NULLABLE),
             model: PhantomData,
         }
+    }
+
+    /// A column that the server sets on create to what `fill` gives for the user who creates the
+    /// record, as in `Hidden::fill_on_create(Post::user_id, |user: &User| user.id)` for the author of a
+    /// new post. No page shows it or sends it: a create writes the value whatever its input holds,
+    /// and an update leaves the column as it is. It gives a column that the model requires its
+    /// value, as a `default` does.
+    ///
+    /// A user of another type than the panel's is a server error when a create runs.
+    pub fn fill_on_create<C, U, O>(column: C, fill: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    where
+        C: ModelColumn<M, Value = V>,
+        V: Serialize,
+        U: Send + Sync + 'static,
+        O: Into<V::Input>,
+    {
+        let mut hidden = Self::new(column);
+        let name = hidden.field.name();
+        let fill = field::UserDefault::new(name, fill, |value: O| Some(V::encode(value.into())));
+        hidden.field.set_fill_on_create(fill);
+        for operation in OPERATIONS {
+            hidden.field.hide_on(operation);
+        }
+        hidden
     }
 
     /// Sets the value that a create writes, such as `"admin"`.
@@ -98,5 +122,18 @@ mod tests {
     #[should_panic(expected = "the default of the `published` hidden field isn't a value of its column")]
     fn a_default_is_a_value_of_the_column() {
         let _ = Hidden::<Post, _>::new(Post::PUBLISHED).default("yes");
+    }
+
+    #[test]
+    fn a_filled_column_is_set_by_the_server_alone() {
+        let hidden = Hidden::fill_on_create(Post::VIEWS, |views: &i32| *views);
+        let form = Form::<Post>::new().components((hidden,));
+        assert!(form.writable(Operation::Create).is_empty());
+        assert!(form.writable(Operation::Edit).is_empty());
+        let field = form.fields().next().unwrap();
+        assert_eq!(field.fill_on_create(&7).unwrap(), Some(json!(7)));
+        assert!(field.fill_on_create(&"a user of another type").is_err());
+        assert!(form.check(&["views"]).is_ok());
+        assert!(form.to_schema().components.is_empty(), "no page shows it");
     }
 }

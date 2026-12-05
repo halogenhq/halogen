@@ -1,9 +1,19 @@
-import { EyeIcon, LinkIcon, PencilIcon, PlusIcon, Trash2Icon, UnlinkIcon, type LucideIcon } from 'lucide-react';
+import {
+    DownloadIcon,
+    EyeIcon,
+    LinkIcon,
+    PencilIcon,
+    PlusIcon,
+    Trash2Icon,
+    UnlinkIcon,
+    UploadIcon,
+    type LucideIcon,
+} from 'lucide-react';
 import { AliasedIcon, Icon } from '@/components/icon';
 import type { MessageKey, Translator } from '@/lib/i18n';
 import type { Action, BuiltinActionName, IconAlias } from '@/types';
 
-/** The built-in actions' labels, in the panel's words, on a record and on the selected records. */
+/** The built-in actions' labels, in the panel's words, on a record, on the selected records and on none. */
 const LABELS: Record<BuiltinActionName, MessageKey> = {
     edit: 'actions.edit',
     view: 'actions.view',
@@ -13,6 +23,8 @@ const LABELS: Record<BuiltinActionName, MessageKey> = {
     detach: 'actions.detach',
     associate: 'actions.associate',
     dissociate: 'actions.dissociate',
+    export: 'table.export',
+    import: 'table.import',
 };
 const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = { delete: 'table.selection.delete' };
 
@@ -29,6 +41,8 @@ const ICONS: Record<BuiltinActionName, [IconAlias, LucideIcon]> = {
     detach: ['detachAction', UnlinkIcon],
     associate: ['associateAction', LinkIcon],
     dissociate: ['dissociateAction', UnlinkIcon],
+    export: ['exportAction', DownloadIcon],
+    import: ['importAction', UploadIcon],
 };
 
 /** The name of a built-in action, such as `delete`, or `undefined` for one of the host's. */

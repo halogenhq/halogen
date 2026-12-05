@@ -6,13 +6,14 @@ use serde_json::{Map, Value};
 use crate::Panel;
 use crate::form::update_state;
 use crate::http::PanelUser;
-use crate::resource::RecordPage;
+use crate::relation_manager::Owner;
+use crate::resource::{RecordPage, Resource};
 use crate::schema::{FormStatePatch, Operation};
 
-/// The save that a form's page makes, which a live update is authorized as.
+/// The save that a form's page makes, which a live update and a form action are authorized as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, laravel::Enum)]
 #[serde(rename_all = "snake_case")]
-enum Save {
+pub(super) enum Save {
     Create,
     Update,
 }
@@ -48,19 +49,7 @@ pub async fn store<U: PanelUser>(
 ) -> laravel::Result<Json<FormStatePatch>> {
     let resource = panel.find(&slug)?;
     let (update, _) = input.into_parts();
-    let operation = match (update.action, update.key.as_deref()) {
-        (Save::Create, _) => {
-            if !resource.can_create(&user).await? {
-                return Err(laravel::abort(403));
-            }
-            Operation::Create
-        }
-        (Save::Update, Some(key)) => {
-            resource.owner(&user, key, RecordPage::Edit).await?;
-            Operation::Edit
-        }
-        (Save::Update, None) => return Err(laravel::abort(404)),
-    };
+    let (operation, _) = authorize_save(&**resource, &user, update.action, update.key.as_deref()).await?;
     let (_, access) = resource.form_for(&user).await?;
     let patch = update_state(
         &resource.form_fields(),
@@ -72,4 +61,29 @@ pub async fn store<U: PanelUser>(
     )
     .await?;
     Ok(Json(patch))
+}
+
+/// Authorizes `user`'s request from the page of `resource`'s form that makes `save`, as its save is:
+/// the policy's `create`, or its `update` of the record whose route key is `key`, within the
+/// resource's query scope. It answers with the page's operation and, on the edit page, the record.
+/// A key outside the scope, or none on the edit page, is a `404`, and a denial a `403`.
+pub(super) async fn authorize_save<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    save: Save,
+    key: Option<&str>,
+) -> laravel::Result<(Operation, Option<Owner>)> {
+    match (save, key) {
+        (Save::Create, _) => {
+            if !resource.can_create(user).await? {
+                return Err(laravel::abort(403));
+            }
+            Ok((Operation::Create, None))
+        }
+        (Save::Update, Some(key)) => {
+            let owner = resource.owner(user, key, RecordPage::Edit).await?;
+            Ok((Operation::Edit, Some(owner)))
+        }
+        (Save::Update, None) => Err(laravel::abort(404)),
+    }
 }

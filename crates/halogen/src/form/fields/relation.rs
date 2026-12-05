@@ -188,11 +188,12 @@ impl<M: 'static> Form<M> {
         }
     }
 
-    /// The records that the relationship field `field` offers.
+    /// The records that the relationship field `field` offers, which may share its column with a
+    /// field of another kind, such as a `Hidden::fill_on_create`.
     pub(crate) fn relationship(&self, field: &str) -> Option<&RecordOptions> {
         self.fields()
-            .find(|candidate| candidate.name() == field)
-            .and_then(Field::relationship)
+            .filter(|candidate| candidate.name() == field)
+            .find_map(Field::relationship)
     }
 }
 

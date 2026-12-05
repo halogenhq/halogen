@@ -41,6 +41,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     MarkdownEditor: true,
     Repeater: true,
     Builder: true,
+    Actions: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
@@ -59,8 +60,8 @@ export type EntryComponent = Extract<
     { component: 'TextEntry' | 'IconEntry' | 'KeyValueEntry' | 'ImageEntry' | 'RepeatableEntry' }
 >;
 
-/** A built-in that shows content of its own, such as a callout, and writes nothing. */
-export type ContentComponent = Extract<BuiltinComponent, { component: 'Callout' }>;
+/** A built-in that shows content of its own, such as a callout or a row of actions, and writes nothing. */
+export type ContentComponent = Extract<BuiltinComponent, { component: 'Callout' | 'Actions' }>;
 
 /** A built-in field, which writes the column `name`. */
 export type FieldComponent = Exclude<BuiltinComponent, LayoutComponent | EntryComponent | ContentComponent>;
@@ -93,7 +94,7 @@ export function isEntry(component: BuiltinComponent): component is EntryComponen
 }
 
 export function isContent(component: BuiltinComponent): component is ContentComponent {
-    return component.component === 'Callout';
+    return component.component === 'Callout' || component.component === 'Actions';
 }
 
 /** A field that a component of the host's asset module renders (`halogen::custom::CustomField`). */

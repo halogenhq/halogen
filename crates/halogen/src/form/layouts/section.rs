@@ -3,6 +3,7 @@ use laravel::str::Str;
 use super::{
     bind_children, children_entries, children_fields, children_schema, hide_children, infolist_entries, infolist_schema,
 };
+use crate::action::SaveSectionAction;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
 use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
@@ -30,6 +31,7 @@ pub struct Section<C: ?Sized> {
     column_start: Breakpoints<u8>,
     /// The key of a lazy section's prop: its heading's slug.
     lazy: Option<String>,
+    footer_actions: Vec<schema::SectionAction>,
     components: Vec<Box<C>>,
 }
 
@@ -44,6 +46,7 @@ impl<C: ?Sized> Section<C> {
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
             lazy: None,
+            footer_actions: Vec::new(),
             components: Vec::new(),
         }
     }
@@ -95,6 +98,18 @@ impl<C: ?Sized> Section<C> {
     }
 }
 
+impl<M: 'static> Section<dyn FormComponent<M>> {
+    /// The actions under the section's components: [`SaveSectionAction`], which saves the section
+    /// alone from the edit page.
+    pub fn footer_actions(mut self, actions: impl IntoIterator<Item = SaveSectionAction>) -> Self {
+        self.footer_actions = actions
+            .into_iter()
+            .map(|_| schema::SectionAction::SaveSection)
+            .collect();
+        self
+    }
+}
+
 impl<M: 'static> Section<dyn InfolistComponent<M>> {
     /// Loads the section's entries once it shows, rather than with the record: the View page
     /// receives their states as the optional prop `lazyEntries.<key>`, whose key is the heading's
@@ -116,6 +131,7 @@ impl<C: ?Sized> Section<C> {
             column_span: self.column_span,
             column_start: self.column_start,
             lazy,
+            footer_actions: self.footer_actions.clone(),
             children,
         }
         .into()
@@ -144,6 +160,10 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         children_entries(&self.components)
+    }
+
+    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
+        super::children_actions(&self.components)
     }
 }
 

@@ -54,6 +54,12 @@ const lucideRuntime = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/](createLucideIcon|
 // that imports it.
 const shell = /[\\/]src[\\/]app\.tsx$/;
 
+// Base UI's field and input, which every form control reads, with the panel's wrappers of them, in one chunk. Split by
+// the controls that each lazy chunk uses, such as the shortcut sheet's lone switch, they load as several chunks that
+// compress apart on every page with a form, the login page among them.
+const formControls =
+    /[\\/](@base-ui[\\/]react[\\/](field|input)[\\/]|src[\\/]components[\\/]ui[\\/](field|input)\.tsx$)/;
+
 /** Whether a chunk is one icon, or the facade of an icon that another chunk also imports statically. */
 function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): boolean {
     const ids = chunk.facadeModuleId ? [chunk.facadeModuleId, ...chunk.moduleIds] : chunk.moduleIds;
@@ -99,6 +105,7 @@ export default defineConfig({
                     groups: [
                         { name: 'icon-runtime', test: lucideRuntime, priority: 1 },
                         { name: 'app', test: shell },
+                        { name: 'field', test: formControls },
                     ],
                 },
             },

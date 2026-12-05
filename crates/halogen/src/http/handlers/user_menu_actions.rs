@@ -1,8 +1,9 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
+use crate::Panel;
 use crate::http::PanelUser;
-use crate::{ActionResult, Panel};
+use crate::http::precognition::{self, Precognition};
 
 /// Runs an action of the user menu, `POST {panel}/user-menu/actions/{action}`, for the logged-in user
 /// with the modal's input as the JSON body, under the action's `authorize`, then shows the action's
@@ -12,7 +13,8 @@ use crate::{ActionResult, Panel};
 /// `laravel::abort_with(409, "..")`, shows it as a toast, unless the panel is
 /// [`without_error_notifications`](Panel::without_error_notifications). An unknown action is a
 /// `404`, a denied one a `403`, invalid input a `422` with the fields' errors, and a run over the
-/// action's rate limit a `429`.
+/// action's rate limit a `429`. A Precognition request (D29) validates the input and runs nothing,
+/// answering `204` when it is valid.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -23,13 +25,12 @@ pub async fn store<U: PanelUser>(
         .user_menu_action(&action)
         .filter(|_| !panel.shell.without_user_menu)
         .ok_or_else(|| laravel::abort(404))?;
-    match menu_action.run(&user, input).await {
-        Ok(ActionResult { notification, redirect }) => {
-            if let Some(notification) = notification {
-                notification.send()?;
-            }
-            Ok(redirect.map_or_else(Redirect::back, Redirect::to).into_response())
-        }
+    let ran = menu_action.run(&user, input).await;
+    if Precognition::current().is_some() {
+        return precognition::respond(ran);
+    }
+    match ran {
+        Ok(result) => result.respond(None),
         Err(error)
             if error.status().is_client_error()
                 && ![

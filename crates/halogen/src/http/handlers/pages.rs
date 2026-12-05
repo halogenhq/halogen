@@ -6,7 +6,7 @@ use laravel::session::Session;
 use serde_json::{Map, Value};
 
 use super::resources::respond;
-use super::verification;
+use super::{form_action_runs, verification};
 use crate::http::precognition::{self, Precognition};
 use crate::page::{Page, Registered};
 use crate::schema::{self, Status};
@@ -23,10 +23,12 @@ pub async fn show<P: Page>(
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
     let (form, access) = page.form().schema_for(&user).await?;
-    let (record, entry_urls) = match P::mount(&user).await? {
+    let mounted = P::mount(&user).await?;
+    let operation = Registered::<P>::operation(mounted.is_some());
+    let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;
+    let (record, entry_urls) = match mounted {
         Some(data) => {
             let attributes = object(serde_json::to_value(&data)?)?;
-            let operation = Registered::<P>::operation(true);
             let entries = page.form().entry_states(operation, &data, &attributes)?;
             let fields: Vec<&str> = page
                 .form()
@@ -56,6 +58,7 @@ pub async fn show<P: Page>(
             page => schema,
             record => record,
             entryUrls => entry_urls,
+            formActions => form_actions,
             isProfile => panel.is_profile(TypeId::of::<P>()),
         },
     )
@@ -82,7 +85,8 @@ pub async fn update<P: Page>(
     }
     let url = panel.url(&format!("/{}", P::SLUG));
     match submitted {
-        Ok(ActionResult { notification, redirect }) => {
+        Ok(result) => {
+            let (notification, redirect) = result.into_visit()?;
             if panel.verification.is_some() && panel.is_profile(TypeId::of::<P>()) {
                 session.put(verification::SEND_LINK, true);
             }

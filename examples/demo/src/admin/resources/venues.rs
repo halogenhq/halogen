@@ -1,12 +1,14 @@
+use halogen::action::{self, EditAction};
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
-use halogen::form::{Fieldset, FileUpload, FileVisibility, Form, KeyValue, TextInput, ToggleButtons};
+use halogen::form::{Actions, Fieldset, FileUpload, FileVisibility, Form, KeyValue, TextInput, ToggleButtons};
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
 use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::widgets::Widgets;
 use halogen::{HasIcon, HasOptions, Icon};
 
+use crate::admin::actions::{LocateOnMap, ScheduleMeetup};
 use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::MeetupsRelationManager;
@@ -45,6 +47,8 @@ impl VenueResource {
                     .length(2)
                     .one_of(["VN", "SG", "TH"])
                     .helper_text("VN, SG or TH."),
+                // Fills the map's pin below from the address, which organisers then adjust by hand.
+                Actions::new().add::<LocateOnMap>(),
             )),
             TextInput::new(Venue::phone).tel().max_length(30),
             TextInput::new(Venue::website)
@@ -140,6 +144,11 @@ impl VenueResource {
             TextColumn::new(Venue::capacity).numeric(0).sortable(),
             LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),
         ))
+    }
+
+    /// An organiser reading about a venue plans the next night there.
+    fn view_header_actions(actions: action::Actions<Self>) -> action::Actions<Self> {
+        actions.add::<ScheduleMeetup>().add::<EditAction>()
     }
 
     fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {

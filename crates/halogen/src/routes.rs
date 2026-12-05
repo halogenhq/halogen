@@ -9,8 +9,8 @@ use laravel::session::StartSession;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, assets, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options,
-    filter_options, form_states, imports, manifest, passwords, relation_managers, resources, uploads,
-    user_menu_actions,
+    filter_options, form_action_runs, form_states, imports, manifest, passwords, relation_managers,
+    resource_action_runs, resources, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
@@ -102,7 +102,9 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             route.middleware(authenticate.with(verified)).group(|route| {
                 route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
-                route.post("/user-menu/actions/{action}", user_menu_actions::store::<U>);
+                route
+                    .post("/user-menu/actions/{action}", user_menu_actions::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);
                 }
@@ -123,21 +125,35 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .get("/{resource}/exports/streams/{token}", exports::streams::show::<U>)
                     .middleware(ValidateSignature);
                 route.get("/{resource}/exports/{file}", exports::files::show::<U>);
+                route
+                    .get(
+                        "/{resource}/action-downloads/{token}",
+                        action_runs::downloads::show::<U>,
+                    )
+                    .middleware(ValidateSignature);
                 route.post("/{resource}/import", imports::store::<U>);
                 route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);
                 route
                     .post("/{resource}", resources::store::<U>)
                     .middleware(HandlePrecognitiveRequests);
-                route.post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>);
+                route
+                    .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
+                route
+                    .post("/{resource}/actions/{action}", resource_action_runs::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
                 route
                     .post("/{resource}/form-state", form_states::store::<U>)
                     .middleware(precognition::throttle());
+                route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U>);
                 route.get("/{resource}/{key}", resources::show::<U>);
                 route.get("/{resource}/{key}/edit", resources::edit::<U>);
                 route
                     .patch("/{resource}/{key}", resources::update::<U>)
                     .middleware(HandlePrecognitiveRequests);
-                route.post("/{resource}/{key}/actions/{action}", action_runs::store::<U>);
+                route
+                    .post("/{resource}/{key}/actions/{action}", action_runs::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
                 route
                     .post("/{resource}/{key}/relations/{relation}", relation_managers::store::<U>)
                     .middleware(HandlePrecognitiveRequests);

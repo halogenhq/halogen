@@ -4,23 +4,29 @@ use std::sync::Arc;
 
 use laravel::inertia::{self, Page, Prop, Props, props};
 use laravel::prelude::*;
+use laravel::str::Str;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
+use super::{action_runs, form_action_runs};
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls};
+use crate::form::{FieldAccess, file_urls, save_alone};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
-use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQuery, Update, key_segment};
+use crate::resource::{
+    FormRecord, IndexRecords, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update, key_segment,
+};
+use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
-use crate::{Notification, Panel, Resource};
+use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
-/// with what the user may do to each, its widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
+/// with what the user may do to each, its header's actions with what each is for the user, its
+/// widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
 /// only when the visit asks for its prop, so that a partial reload, such as the bell's or a widget's,
 /// lists no records.
 pub async fn index<U: PanelUser>(
@@ -53,6 +59,8 @@ pub async fn index<U: PanelUser>(
     };
     let widgets = resource_props(&panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(&panel, &user, &resource, &schema);
+    let action_modal = action_runs::modal_prop(&panel, &user, &resource, query_string);
+    let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let page = (&resource, &user, &query);
     let props = props! {
             resource => schema_prop,
@@ -68,6 +76,9 @@ pub async fn index<U: PanelUser>(
             }),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
+            headerActions => header_actions,
+            actionStates => action_states,
+            actionModal => action_modal,
     };
     let props = props.into_iter().chain(widgets).collect::<Props>();
     Ok(inertia::render("Halogen/Resources/Index", props).without_ssr())
@@ -97,6 +108,24 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
 }
 
+/// The props of the header of the list or the create page, `page`: its actions, and what each is for
+/// the user, which a request reads once for both.
+fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: RecordLessPage) -> (Prop, Prop) {
+    let header = || {
+        let inputs = (Arc::clone(resource), user.clone());
+        memo::once(
+            (resource.slug().to_owned(), page),
+            inputs,
+            move |(resource, user)| async move { resource.page_header_for(&user, page).await.map(Arc::new) },
+        )
+    };
+    let (actions, states): (_, _) = (header(), header());
+    (
+        inertia::lazy(async move || actions.await.map(|header: Arc<PageHeader>| header.actions.clone())),
+        inertia::lazy(async move || states.await.map(|header: Arc<PageHeader>| header.states.clone())),
+    )
+}
+
 /// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
 /// which lists no records. A table that doesn't count its records, because it pages without a total,
 /// has none.
@@ -118,21 +147,35 @@ async fn tab_counts<U: PanelUser>(
     Ok(counts)
 }
 
+/// The create page, under the policy's `create`, with its header's actions. Its URL's `fill[..]`
+/// starts fields with values, as `?fill[post_id]=12`, which `Resource::create_form_for` keeps or
+/// leaves out.
 pub async fn create<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
+    request: Request,
 ) -> laravel::Result<Page> {
     let resource = Arc::clone(panel.find(&slug)?);
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    let (schema, access, schema_prop) = page_schema(&user, &resource).await?;
+    let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
+    let form = resource.create_form_for(&user, fill).await?;
+    let (schema, access, schema_prop) = once_schema(with_form(&*resource, &user, form).await?)?;
+    let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
+    let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     Ok(inertia::render(
         "Halogen/Resources/Create",
-        props! { resource => schema_prop, optionLabels => option_labels },
+        props! {
+            resource => schema_prop,
+            optionLabels => option_labels,
+            formActions => form_actions,
+            headerActions => header_actions,
+            actionStates => action_states,
+        },
     )
     .without_ssr())
 }
@@ -163,17 +206,19 @@ pub async fn store<U: PanelUser>(
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
-    respond(&panel, stored, panel.trans("resources.created", &[]), |saved| {
-        Redirect::to(match query.another {
-            true => panel.url(&format!("/{slug}/create")),
-            false => saved_url(&panel, &slug, &saved),
+    let toast = |saved: &SavedRecord| saved_toast(&panel, &**resource, saved, "resources.notifications.created");
+    respond_with(&panel, stored, toast, |saved| {
+        Redirect::to(match (query.another, saved.redirect.clone()) {
+            (true, _) => panel.url(&format!("/{slug}/create")),
+            (false, Some(redirect)) => redirect,
+            (false, None) => saved_url(&panel, &slug, &saved, panel.create_page_redirect),
         })
     })
 }
 
 /// The View page: the record's infolist, or else its form read-only, under the policy's `view`, or
-/// its `update` when the resource declares no `view`, with `EditAction` in its header, and its
-/// relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
+/// its `update` when the resource declares no `view`, with its header's actions, `EditAction` by
+/// default, and its relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
 /// prop `lazyEntries.<key>`.
 pub async fn show<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -188,8 +233,8 @@ pub async fn show<U: PanelUser>(
     record_page(&panel, &user, resource, &key, &request, record, Operation::View).await
 }
 
-/// The edit page, under the policy's `update`, with `DeleteAction` in its header, and its relation
-/// managers.
+/// The edit page, under the policy's `update`, with its header's actions, `ViewAction` and
+/// `DeleteAction` by default, and its relation managers.
 pub async fn edit<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -257,6 +302,12 @@ async fn record_page<U: PanelUser>(
         Operation::View => ("Halogen/Resources/View", RecordPage::View),
         _ => ("Halogen/Resources/Edit", RecordPage::Edit),
     };
+    if operation == Operation::Edit {
+        props = props.with(
+            "formActions",
+            form_action_runs::states(&**resource, user, operation, Some(key)).await?,
+        );
+    }
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
     let widgets = resource_props(panel, user, &**resource, Location::Record(key.to_owned()), query_string).await?;
@@ -267,7 +318,11 @@ async fn record_page<U: PanelUser>(
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
         .with("canView", can_view)
-        .with("relationManagers", tabs);
+        .with("relationManagers", tabs)
+        .with(
+            "actionModal",
+            action_runs::modal_prop(panel, user, resource, query_string),
+        );
     Ok(inertia::render(
         component,
         props.into_iter().chain(managers).chain(widgets).collect::<Props>(),
@@ -306,7 +361,15 @@ pub(crate) async fn visible_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
 ) -> laravel::Result<(schema::Resource, FieldAccess)> {
-    let (form, access) = resource.form_for(user).await?;
+    with_form(resource, user, resource.form_for(user).await?).await
+}
+
+/// The resource's schema as [`visible_schema`] gives it, with `form` as the user may see it.
+async fn with_form<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    (form, access): (schema::Form, FieldAccess),
+) -> laravel::Result<(schema::Resource, FieldAccess)> {
     let schema = schema::Resource {
         form,
         ..resource.index_schema(user, &[]).await?
@@ -315,14 +378,21 @@ pub(crate) async fn visible_schema<U: PanelUser>(
 }
 
 /// The resource's [`visible_schema`] for `user`, with what they may do with its fields, and the
-/// schema as a `once` prop that the browser keeps from page to page, under a key that tells apart
-/// what each user may see in each locale with no query: a hash of the visible schema. The list, the
-/// create and the record pages send the same schema, so that a visit between them sends it once.
+/// schema as a `once` prop (see [`once_schema`]).
 async fn page_schema<U: PanelUser>(
     user: &U,
     resource: &Arc<dyn Resource<U>>,
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
-    let (schema, access) = visible_schema(&**resource, user).await?;
+    once_schema(visible_schema(&**resource, user).await?)
+}
+
+/// The schema, with what the user may do with its fields, and the schema as a `once` prop that the
+/// browser keeps from page to page, under a key that tells apart what each user may see in each
+/// locale with no query: a hash of the visible schema. The list, the create and the record pages
+/// send the same schema, so that a visit between them sends it once.
+fn once_schema(
+    (schema, access): (schema::Resource, FieldAccess),
+) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
     let mut hasher = DefaultHasher::new();
     serde_json::to_string(&schema)?.hash(&mut hasher);
     let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());
@@ -428,16 +498,35 @@ pub(super) async fn default_labels<U: PanelUser>(
     option_labels(panel, user, resource, schema, &defaults, Operation::Create).await
 }
 
+/// The query string of an update: `_section=1` saves a section alone, as its
+/// [`SaveSectionAction`](crate::action::SaveSectionAction) asks, and `_autosave=1` is the save
+/// that the edit page makes on its own when its resource autosaves. Both stay on the edit page.
+#[laravel::query]
+pub struct UpdateQuery {
+    #[serde(rename = "_section")]
+    #[default]
+    section: bool,
+    #[serde(rename = "_autosave")]
+    #[default]
+    autosave: bool,
+}
+
 /// Updates a record, or answers a Precognition request, which validates the update's input and
-/// writes nothing (D29).
+/// writes nothing (D29). A section's save validates and writes the fields of its input alone, and
+/// leaves the others as they are. An autosave shows no toast, since the form's bar says it saved,
+/// and neither hook nor panel sends it elsewhere.
 pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
+    Query(query): Query<UpdateQuery>,
     Json(mut input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
+    if query.section {
+        save_alone(input.keys().cloned().collect());
+    }
     if Precognition::current().is_some() {
         // Validating isn't saving, so a save since the page opened is no conflict yet.
         input.remove("version");
@@ -460,23 +549,72 @@ pub async fn update<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    respond(&panel, saved, panel.trans("resources.saved", &[]), |saved| {
-        Redirect::to(saved_url(&panel, &slug, &saved))
+    let toast = |saved: &SavedRecord| match query.autosave {
+        true => None,
+        false => saved_toast(&panel, &**resource, saved, "resources.notifications.saved"),
+    };
+    respond_with(&panel, saved, toast, |saved| {
+        Redirect::to(match (query.section || query.autosave, saved.redirect.clone()) {
+            (true, _) => saved_url(&panel, &slug, &saved, RedirectPage::Edit),
+            (false, Some(redirect)) => redirect,
+            (false, None) => saved_url(&panel, &slug, &saved, panel.edit_page_redirect),
+        })
     })
 }
 
-/// Where a saved record's page goes, as Filament's create and edit pages do: to the record's edit
-/// page, at its key as saved, or to its View page when the user may no longer edit it but may view
-/// it, or else to the list.
-fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) -> String {
+/// Where a saved record's page goes when its resource has no hook that chooses (see [`saved_path`]).
+fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
+    panel.url(&saved_path(slug, saved, page))
+}
+
+/// The path in the panel of the panel's `page` for a saved record, at its key as saved. A record page
+/// that the user may not open falls back to the edit page, then the View page, then the list.
+fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
     let key = key_segment(&saved.key);
-    if saved.can.contains(&"update") {
-        panel.url(&format!("/{slug}/{key}/edit"))
-    } else if saved.can.contains(&"view") {
-        panel.url(&format!("/{slug}/{key}"))
-    } else {
-        panel.url(&format!("/{slug}"))
+    let (update, view) = (saved.can.contains(&"update"), saved.can.contains(&"view"));
+    match page {
+        RedirectPage::Index => format!("/{slug}"),
+        RedirectPage::View if view => format!("/{slug}/{key}"),
+        _ if update => format!("/{slug}/{key}/edit"),
+        _ if view => format!("/{slug}/{key}"),
+        _ => format!("/{slug}"),
     }
+}
+
+/// The result of a [`ReplicateAction`](crate::action::ReplicateAction)'s run that created `saved`, a copy
+/// of a record of `resource`: the create's toast, then the copy's edit page, or else the page of it
+/// that the user may open.
+pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRecord) -> laravel::Result<ActionResult> {
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    let result = match saved_toast(&panel, resource, &saved, "resources.notifications.created") {
+        Some(toast) => ActionResult::notify(toast),
+        None => ActionResult::none(),
+    };
+    Ok(result.redirect(saved_url(&panel, resource.slug(), &saved, RedirectPage::Edit)))
+}
+
+/// The toast of a saved record: the one that the resource's hook gives, or else `message`, which
+/// names the model, with the record's title and a link to its View page when the user may view it.
+fn saved_toast<U: PanelUser>(
+    panel: &Panel<U>,
+    resource: &dyn Resource<U>,
+    saved: &SavedRecord,
+    message: &str,
+) -> Option<Notification> {
+    if let Some(notification) = &saved.notification {
+        return notification.clone();
+    }
+    let schema = resource.schema();
+    let label = panel.trans(message, &[("label", &schema.model_label)]).upper_first();
+    let mut toast = Notification::new(label).status(Status::Success);
+    if let Some(title) = &saved.title {
+        toast = toast.body(title);
+    }
+    if saved.can.contains(&"view") {
+        let url = panel.url(&format!("/{}/{}", schema.slug, key_segment(&saved.key)));
+        toast = toast.actions([NotificationAction::new(panel.trans("actions.view", &[])).url(url)]);
+    }
+    Some(toast)
 }
 
 /// A write redirects to the URL that `to` gives its result, with `message` as a toast. A write that
@@ -494,9 +632,26 @@ pub(super) fn respond<U: PanelUser, T>(
     message: String,
     to: impl FnOnce(T) -> Redirect,
 ) -> laravel::Result<Response> {
+    respond_with(
+        panel,
+        result,
+        |_| Some(Notification::new(message).status(Status::Success)),
+        to,
+    )
+}
+
+/// A write responds as [`respond`] does, with the toast that `toast` gives its result, if any.
+pub(super) fn respond_with<U: PanelUser, T>(
+    panel: &Panel<U>,
+    result: laravel::Result<T>,
+    toast: impl FnOnce(&T) -> Option<Notification>,
+    to: impl FnOnce(T) -> Redirect,
+) -> laravel::Result<Response> {
     let error = match result {
         Ok(value) => {
-            Notification::new(message).status(Status::Success).send()?;
+            if let Some(toast) = toast(&value) {
+                toast.send()?;
+            }
             return Ok(to(value).into_response());
         }
         Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => return Err(error),
@@ -525,4 +680,31 @@ pub(super) fn respond<U: PanelUser, T>(
     }
     toast.send()?;
     Ok(Redirect::back().into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_record_goes_to_the_panels_page_or_the_next_one_the_user_may_open() {
+        let saved = |can: &[&'static str]| SavedRecord {
+            key: "a b".into(),
+            can: can.to_vec(),
+            title: None,
+            redirect: None,
+            notification: None,
+        };
+        let all = saved(&["view", "update"]);
+        assert_eq!(saved_path("posts", &all, RedirectPage::Edit), "/posts/a%20b/edit");
+        assert_eq!(saved_path("posts", &all, RedirectPage::View), "/posts/a%20b");
+        assert_eq!(saved_path("posts", &all, RedirectPage::Index), "/posts");
+        let viewer = saved(&["view"]);
+        assert_eq!(saved_path("posts", &viewer, RedirectPage::Edit), "/posts/a%20b");
+        let editor = saved(&["update"]);
+        assert_eq!(saved_path("posts", &editor, RedirectPage::View), "/posts/a%20b/edit");
+        for page in [RedirectPage::Edit, RedirectPage::View] {
+            assert_eq!(saved_path("posts", &saved(&[]), page), "/posts");
+        }
+    }
 }

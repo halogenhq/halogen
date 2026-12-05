@@ -22,9 +22,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
-use crate::{
-    ActionItem, BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Operand, Resource, VERSION,
-};
+use crate::{BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Operand, Resource, VERSION};
 
 /// The newest frozen schema version: every version up to it is frozen. The renderer accepts schema N-1, so the
 /// version before the current one is frozen by the time the current one ships.
@@ -158,13 +156,18 @@ fn every_corpus_renders_one_page_and_expects_what_it_shows() {
             }
             let expect = case["expect"].as_array().unwrap();
             assert!(!expect.is_empty(), "{name} expects nothing");
-            for query in expect.iter().chain(case.get("click")) {
+            // A case clicks one element, or several in turn, such as a row's menu and then its item.
+            let clicks = match case.get("click") {
+                Some(Value::Array(clicks)) => clicks.iter().collect(),
+                click => click.into_iter().collect::<Vec<_>>(),
+            };
+            for query in expect.iter().chain(clicks.iter().copied()) {
                 assert!(
                     is_query(query),
                     "{name} queries {query}, which is no role, label or text"
                 );
             }
-            if let Some(click) = case.get("click") {
+            for click in clicks {
                 assert!(click.get("role").is_some(), "{name} clicks {click}, which is no role");
             }
         }
@@ -240,11 +243,7 @@ fn the_current_corpus_holds_the_schema_and_covers_every_built_in() {
                 .chain(&table.toolbar_actions)
                 .chain(&table.header_actions)
             {
-                let group = match item {
-                    ActionItem::Action(action) => std::slice::from_ref(&**action),
-                    ActionItem::Group(group) => group.group.as_slice(),
-                };
-                actions.extend(group.iter().map(|action| action.name.clone()));
+                actions.extend(item.actions().into_iter().map(|action| action.name.clone()));
             }
         }
         let mut found = Vec::new();

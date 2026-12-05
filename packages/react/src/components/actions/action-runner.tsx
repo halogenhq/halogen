@@ -1,8 +1,10 @@
+import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { actionsOf } from '@/components/actions/action-group-menu';
 import { resourceCacheTag } from '@/lib/cache-tags';
 import { failed } from '@/lib/writes';
-import type { Action } from '@/types';
+import type { Action, ActionItem } from '@/types';
 
 // Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
 const ActionModal = lazy(() =>
@@ -19,20 +21,30 @@ export type Selection = { keys: string[] } | { all: true };
 export type RunOptions = {
     /** The records of a bulk action, which the run posts beside the modal's input. */
     selection?: Selection;
-    /** The modal's heading and description where the page words them, such as for a built-in delete. */
+    /** The modal's heading, description and submit label where the page words them, such as for a built-in delete. */
     heading?: string;
     description?: string;
+    submit?: string;
+    /** The title of the record the action runs on, which a modal without a heading of its own names. */
+    record?: string;
+    /** What the run posts beside the modal's input, such as the selected records an action reads. */
+    input?: Record<string, FormDataConvertible>;
     /** Runs once the action has run without failing. */
     onSuccess?: () => void;
     /** The page props that the page the run comes back to reloads, such as a relation manager's table alone. */
     only?: string[];
+    /**
+     * Whether the modal shows only once the page has authorized the action on its record, as it does for a deep link:
+     * a refusal shows as a toast, and no modal.
+     */
+    authorize?: boolean;
 };
 
 /** Runs the actions of a page's records, and holds the one modal that they open. */
 export type ActionRunner = {
     /**
-     * Runs `action` at its endpoint `url`, or opens its modal first when it asks for confirmation or has fields, from
-     * the `trigger` that the focus returns to. An action that shows its page in a modal, such as `ViewAction`, opens
+     * Runs `action` at its endpoint `url`, or opens its modal first when it has one (see `opensModal`), from the
+     * `trigger` that the focus returns to. An action that shows its page in a modal, such as `ViewAction`, opens
      * the page at `url` there.
      */
     run: (action: Action, url: string, trigger: HTMLElement | null, options?: RunOptions) => void;
@@ -56,14 +68,33 @@ type Opened = {
  * The runner of the actions of the resource `slug`, whose relationship selects search under `resourceUrl`. A run
  * invalidates the resource's cached pages, and the server's toast tells how it went.
  *
+ * A page whose address names one of its record actions `deepLinks` and a record, as `?action=publish&record=12` does,
+ * opens that action's modal on the record once the page has authorized it, as a link in a notification asks. An action
+ * without a modal never runs from an address. The page's address drops the two, so that the modal opens once.
+ *
  * The modal lives with the page rather than with its trigger: the run re-renders the record, which may remount the
  * trigger's cell or take the trigger away. The focus then goes to the first control of the trigger's row, or of the
  * row that took the place of a deleted one, or else to the table's caption.
  */
-export function useActionRunner(slug: string, resourceUrl: string): ActionRunner {
+export function useActionRunner(slug: string, resourceUrl: string, deepLinks?: ActionItem[]): ActionRunner {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [open, setOpen] = useState(false);
     const [running, setRunning] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!deepLinks) return;
+        const url = new URL(window.location.href);
+        const [name, key] = [url.searchParams.get('action'), url.searchParams.get('record')];
+        if (name === null || key === null) return;
+        url.searchParams.delete('action');
+        url.searchParams.delete('record');
+        router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
+        const action = actionsOf(deepLinks).find((action) => action.name === name);
+        if (!action || action.inModal || !opensModal(action)) return;
+        const endpoint = `${resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(action.name)}`;
+        setOpened({ action, url: endpoint, trigger: null, scope: null, index: -1, options: { authorize: true } });
+        setOpen(true);
+    }, []);
 
     // The props of either modal: the URL it opens or runs, and where the focus goes once it closes.
     const shared = (opened: Opened) => ({
@@ -79,7 +110,7 @@ export function useActionRunner(slug: string, resourceUrl: string): ActionRunner
     });
 
     const run: ActionRunner['run'] = (action, url, trigger, options = {}) => {
-        if (action.inModal || action.requiresConfirmation || action.schema?.length) {
+        if (opensModal(action)) {
             const scope = trigger?.closest<HTMLElement>('tr[data-record-row]') ?? null;
             const rows = scope?.closest('table')?.querySelectorAll('tr[data-record-row]');
             const index = rows ? Array.prototype.indexOf.call(rows, scope) : -1;
@@ -87,7 +118,7 @@ export function useActionRunner(slug: string, resourceUrl: string): ActionRunner
             setOpen(true);
             return;
         }
-        router.post(url, body(options.selection, {}), {
+        router.post(url, body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
@@ -115,6 +146,21 @@ export function useActionRunner(slug: string, resourceUrl: string): ActionRunner
     return { run, running, modal };
 }
 
+/**
+ * Whether `action` opens a modal before it runs: it asks for confirmation, or its modal has fields, content, footer
+ * actions or anything else that it shows of the record. An action that shows its page in a modal opens that instead.
+ */
+function opensModal(action: Action) {
+    return Boolean(
+        action.inModal ||
+        action.requiresConfirmation ||
+        action.schema?.length ||
+        action.modalContent ||
+        action.extraFooterActions?.length ||
+        action.hasRecordModal,
+    );
+}
+
 /** The JSON that a run posts: a record action's input, or a bulk action's selection with its input. */
 export function body<T>(selection: Selection | undefined, input: T) {
     return selection ? { ...selection, input } : input;
@@ -133,8 +179,9 @@ function nearest({ scope, index }: Opened): HTMLElement | false {
     return (row && firstControl(row)) ?? table.caption ?? false;
 }
 
-/** A row's link to its record, or else its first control. */
+/** The row itself when the keyboard moves along the rows, or else its link to its record, or else its first control. */
 function firstControl(row: HTMLElement) {
+    if (row.hasAttribute('tabindex')) return row;
     return (
         row.querySelector<HTMLElement>('a[href]:not([tabindex="-1"])') ??
         row.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]')

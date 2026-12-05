@@ -205,11 +205,23 @@
                     ],
                     "filters": [],
                     "recordActions": [],
-                    "toolbarActions": [],
+                    "toolbarActions": [
+                        {
+                            "name": "import",
+                            "label": "Import",
+                            "requiresConfirmation": false,
+                            "isResourceAction": true
+                        },
+                        {
+                            "name": "export",
+                            "label": "Export",
+                            "requiresConfirmation": false,
+                            "isResourceAction": true
+                        }
+                    ],
                     "headerActions": [],
                     "live": {},
                     "createAnother": true,
-                    "exportable": true,
                     "importer": {
                         "columns": [
                             {

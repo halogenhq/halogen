@@ -1,6 +1,6 @@
 import { HttpResponseError, type FormDataConvertible, type UseFormSubmitOptions } from '@inertiajs/core';
-import { http, useForm } from '@inertiajs/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { http, router, useForm } from '@inertiajs/react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { derive } from '@/lib/derive';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import { useTranslator } from '@/lib/i18n';
@@ -17,9 +17,13 @@ import {
     type Conflict,
     type FieldBase,
     type FieldPatch,
+    type FormAction,
+    type FormActionResult,
     type FormField,
     type FormStatePatch,
+    type FormTransform,
     type Operation,
+    type RecordActionState,
     type ResourceRecord,
     type TextInput,
     type Textarea,
@@ -83,6 +87,20 @@ export type FormStore = {
         options?: UseFormSubmitOptions,
         wrap?: (values: FormStoreValues) => object,
     ) => void;
+    /**
+     * Saves the fields named `only` alone, through the store's `endpoint`, as a section's `saveSection` footer action
+     * does: the server validates and writes them, under the save's policy and version check, and the edit page stays.
+     * The form then starts from the record as saved, and keeps the user's changes to the other fields, unsaved. A
+     * store without an `endpoint`, or of a create page, has none.
+     */
+    saveAlone?: (only: string[]) => void;
+    /**
+     * Saves the form as its edit page does on its own when its resource autosaves: through the store's `endpoint`, under
+     * the save's policy and version check, without a toast, on the edit page and where the page was scrolled. The values
+     * that the user changes while it runs stay, unsaved, and `onFinish` learns whether it saved. A store without an
+     * `endpoint`, or of a create page, has none.
+     */
+    autosave?: (onFinish: (saved: boolean) => void) => void;
     /** The fields that both this form and a save that overtook it changed, which wait for the user's choice. */
     conflicts: FieldConflict[];
     /** Takes their values of the conflicting fields that `theirs` names, keeps this form's of the others, and saves. */
@@ -97,16 +115,46 @@ export type FormStore = {
     validate?: (only: string[], onValid: () => void) => void;
     /** Whether `validate` waits for the server. */
     validating: boolean;
+    /**
+     * What the form's `action` is for the user on the page, or `undefined` when the page doesn't show it. An action
+     * that runs on the server shows as the store's `actions` endpoint says, which has the policy's word on it, and one
+     * that the browser runs alone always does, but one that sets a field the page leaves read-only.
+     */
+    actionState: (action: FormAction) => RecordActionState | undefined;
+    /**
+     * Runs the form's `action`. The browser runs a `transform` alone: it sets a field as if the user typed its value,
+     * or copies one to the clipboard. Any other action posts the form's state to the store's `actions` endpoint, and
+     * the form shows what it answers as a live field's answer: the values that it set in the fields that the user
+     * hasn't edited since, and what it changed of how the page shows the fields. Its toast shows, and its redirect
+     * leaves the page.
+     */
+    runAction: (action: FormAction) => void;
+    /** The name of the action that runs on the server, whose trigger spins, and which keeps the others from running. */
+    runningAction: string | null;
 };
 
-/** The route that a form store's save goes to, which `validate` asks too. */
-export type FormEndpoint = { method: 'post' | 'patch'; url: string };
+/**
+ * The route that a form store's save goes to, which `validate` asks too, with the values in the body that `wrap` places
+ * them in, such as a bulk action's beside its selection, and the options of the visit that `saveAlone` makes.
+ */
+export type FormEndpoint = {
+    method: 'post' | 'patch';
+    url: string;
+    options?: UseFormSubmitOptions;
+    wrap?: (values: FormStoreValues) => object;
+};
 
 /**
  * The route that a form's live fields send its state to, with the save that it is authorized as: the create, or the
  * update of the record whose route key is `key`.
  */
 export type LiveEndpoint = { url: string; action: 'create' | 'update'; key?: string };
+
+/**
+ * The route under which a form's actions run, `{form}/form-actions`, with the save that a run is authorized as, as a
+ * live field's, and what each action that runs on the server is for the user on the page, by name.
+ */
+export type ActionsEndpoint = LiveEndpoint & { states: Record<string, RecordActionState> };
 
 /** A field that both this form and a save that overtook it changed: its value here, and theirs. */
 export type FieldConflict = { field: FormField; mine: FormDataConvertible; theirs: FormDataConvertible };
@@ -116,11 +164,17 @@ type Submission = {
     url: string;
     options?: UseFormSubmitOptions;
     wrap?: (values: FormStoreValues) => object;
+    /** The fields that the save sends alone, if it doesn't send them all. */
+    only?: string[];
+    /** Whether the values that the user changes while the save runs stay, unsaved, over the record as saved. */
+    keep?: boolean;
 };
 
 /**
  * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults, whose save
- * goes to `endpoint`, and whose live fields send its state to `live`.
+ * goes to `endpoint`, whose live fields send its state to `live`, and whose actions run under `actions`. A `draft`, the
+ * unsaved values that the page's history entry kept (`lib/remember`), fills the fields it holds, which then differ from
+ * the record's, unsaved.
  *
  * An edit sends back the `version` of the record it started from. When another save changed the record since, the
  * server writes nothing and flashes a `conflict` with the record's current values (D24): the store merges them into
@@ -132,11 +186,14 @@ export function useFormStore(
     record?: ResourceRecord,
     endpoint?: FormEndpoint,
     live?: LiveEndpoint,
+    actions?: ActionsEndpoint,
+    draft?: FormStoreValues,
 ): FormStore {
     const fields = useMemo(() => shownFields(components, operation), [components, operation]);
+    const [initial] = useState(() => initialValues(fields, record));
     // Inertia's `FormDataType` recurses into each value's type, which never ends on a recursive JSON type such as
     // `FormDataConvertible`, so the form's own type stays loose and the store types its values.
-    const form = useForm<Record<string, any>>(initialValues(fields, record));
+    const form = useForm<Record<string, any>>(draft ? { ...initial, ...draft } : initial);
     const precognitive = endpoint && form.withPrecognition(endpoint.method, endpoint.url);
     const { data, errors, isDirty, processing, setData, transform } = form;
     const [patches, setPatches] = useState<Record<string, FieldPatch>>({});
@@ -157,7 +214,7 @@ export function useFormStore(
     const latest = useRef(0);
     const edits = useRef({ count: 0, last: new Map<string, number>() });
     // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
-    const base = useRef<FormStoreValues>(data);
+    const base = useRef<FormStoreValues>(initial);
     const version = useRef(record?.version as Conflict['version'] | undefined);
     const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
     // A save that waits: for the save it merged to finish and the form to show the merged values, or for the live
@@ -165,8 +222,19 @@ export function useFormStore(
     const [resubmit, setResubmit] = useState<Submission | null>(null);
     const [uploads, setUploads] = useState(0);
     const last = useRef<Submission | null>(null);
+    // The values as the user last changed them, which a save that keeps them reads once it lands.
+    const current = useRef(data);
+    useEffect(() => {
+        current.current = data;
+    });
     // The fields that still follow the field they derive their value from.
     const following = useRef(followers(fields, data));
+    const [runningAction, setRunningAction] = useState<string | null>(null);
+
+    // The record's values stay the defaults under a draft, so that its changes show as unsaved before the first paint.
+    useLayoutEffect(() => {
+        if (draft) form.setDefaults(initial);
+    }, []);
 
     const startFrom = (values: FormStoreValues, from: FormStoreValues) => {
         base.current = values;
@@ -217,16 +285,7 @@ export function useFormStore(
             .then((response) => {
                 // An answer that a later change or a save overtook is stale.
                 if (request !== latest.current) return;
-                const patch = JSON.parse(response.data) as FormStatePatch;
-                const set = Object.entries(patch.state ?? {}).flatMap(([name, value]) => {
-                    // A field that the user edited after the request was sent keeps the user's value.
-                    if ((edits.current.last.get(name) ?? 0) > sent) return [];
-                    const field = fields.find((candidate) => candidate.name === name);
-                    const shown = field && initialValue(field, value);
-                    return shown === undefined ? [] : [[name, shown]];
-                });
-                if (set.length > 0) setData((current: FormStoreValues) => ({ ...current, ...Object.fromEntries(set) }));
-                setPatches((current) => mergePatches(current, patch.fields ?? {}));
+                applyPatch(JSON.parse(response.data) as FormStatePatch, sent);
             })
             .catch((failure: unknown) => {
                 if (request !== latest.current || !(failure instanceof HttpResponseError)) return;
@@ -236,18 +295,110 @@ export function useFormStore(
         // The change, not the values it was sent with, sends the state, once no save runs.
     }, [changed, writing]);
 
-    const submit: FormStore['submit'] = (method, url, options, wrap) => {
+    /**
+     * Shows what the server changed in the form, answering a request sent after the user's `sent`th edit: the values
+     * it set, but in the fields that the user edited since, and what it changed of how the page shows the fields.
+     */
+    const applyPatch = (patch: FormStatePatch, sent: number) => {
+        const set = Object.entries(patch.state ?? {}).flatMap(([name, value]) => {
+            // A field that the user edited after the request was sent keeps the user's value.
+            if ((edits.current.last.get(name) ?? 0) > sent) return [];
+            const field = fields.find((candidate) => candidate.name === name);
+            const shown = field && initialValue(field, value);
+            return shown === undefined ? [] : [[name, shown]];
+        });
+        if (set.length > 0) setData((current: FormStoreValues) => ({ ...current, ...Object.fromEntries(set) }));
+        setPatches((current) => mergePatches(current, patch.fields ?? {}));
+    };
+
+    const setValue: FormStore['setValue'] = (name, value) => {
+        following.current.delete(name);
+        const derived = derivedValues(fields, following.current, name, value);
+        const edit = ++edits.current.count;
+        for (const edited of [name, ...Object.keys(derived)]) edits.current.last.set(edited, edit);
+        // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
+        setData((current: FormStoreValues) => ({ ...current, ...derived, [name]: value }));
+    };
+
+    /** Whether the user can't change the field `name` on the page, which an action can't set either. */
+    const isFieldLocked = (name: string) => {
+        const field = fields.find((candidate) => candidate.name === name);
+        const state = states.get(name);
+        return !field || isLocked(field, operation) || !!state?.hidden || !!state?.disabled;
+    };
+
+    const actionState = (action: FormAction): RecordActionState | undefined => {
+        const transform = action.transform;
+        if (!transform) return actions?.states[action.name];
+        if (transform.type === 'copy') return {};
+        return operation === 'view' ? undefined : { disabled: isFieldLocked(transform.field) };
+    };
+
+    const runTransform = (transform: FormTransform) => {
+        switch (transform.type) {
+            case 'set': {
+                const field = fields.find((candidate) => candidate.name === transform.field);
+                const value = field && initialValue(field, derive(transform.using, data[transform.from]));
+                if (value !== undefined && !isFieldLocked(transform.field)) setValue(transform.field, value);
+                return;
+            }
+            case 'copy': {
+                const value = data[transform.field];
+                void navigator.clipboard
+                    .writeText(value == null ? '' : String(value))
+                    .then(() => toast({ status: 'success', title: t('forms.actions.copied') }))
+                    .catch(() => toast({ status: 'danger', title: t('forms.actions.copy_failed') }));
+                return;
+            }
+            default:
+                throw new Error(`Unknown transform ${JSON.stringify(transform satisfies never)}`);
+        }
+    };
+
+    const runAction = (action: FormAction) => {
+        if (action.transform) return runTransform(action.transform);
+        // A save that runs would race the action for the session, as a live change would.
+        if (!actions || runningAction || writing || processing) return;
+        const state = actions.states[action.name];
+        if (!state || state.disabled) return;
+        const sent = edits.current.count;
+        setRunningAction(action.name);
+        http.getClient()
+            .request({
+                method: 'post',
+                url: `${actions.url}/${action.name}`,
+                data: { action: actions.action, key: actions.key, state: data },
+                headers: { Accept: 'application/json' },
+            })
+            .then((response) => {
+                const result = JSON.parse(response.data) as FormActionResult;
+                applyPatch(result, sent);
+                if (result.notification) void toast(result.notification);
+                if (result.redirect) router.visit(result.redirect);
+            })
+            .catch((failure: unknown) => {
+                if (!(failure instanceof HttpResponseError)) return;
+                void toast({ status: 'danger', title: responseMessage(failure) ?? t('errors.error') });
+            })
+            .finally(() => setRunningAction(null));
+    };
+
+    const send = (submission: Submission) => {
+        const { method, url, options, wrap, only, keep } = submission;
         if (uploads > 0) return;
         // A live change that waits, or one that waits for its answer, goes first, as the two requests would race for
         // the session: the save follows once the form shows the answers.
         if (flushState() || changed || asking > 0) {
-            setResubmit({ method, url, options, wrap });
+            setResubmit(submission);
             return;
         }
-        last.current = { method, url, options, wrap };
+        last.current = submission;
         const mine = data;
         transform((values: FormStoreValues) => {
-            const resolved = resolveForm(fields, values, operation, patches).values;
+            const all = resolveForm(fields, values, operation, patches).values;
+            const resolved = only
+                ? Object.fromEntries(Object.entries(all).filter(([name]) => only.includes(name)))
+                : all;
             const submitted = version.current === undefined ? resolved : { ...resolved, version: version.current };
             return wrap ? wrap(submitted) : submitted;
         });
@@ -256,7 +407,7 @@ export function useFormStore(
             onSuccess: (page) => {
                 const conflict = page.flash.conflict;
                 if (conflict) {
-                    const merge = mergeConflict(fields, base.current, mine, conflict.theirs);
+                    const merge = mergeConflict(fields, base.current, keep ? current.current : mine, conflict.theirs);
                     version.current = conflict.version;
                     startFrom(merge.base, merge.values);
                     if (merge.conflicts.length > 0) {
@@ -278,19 +429,27 @@ export function useFormStore(
                 if (saved) {
                     const values = initialValues(fields, saved);
                     version.current = saved.version as Conflict['version'] | undefined;
-                    startFrom(values, values);
+                    startFrom(
+                        values,
+                        only
+                            ? keepEdits(fields, base.current, mine, current.current, saved, values, only)
+                            : keep
+                              ? keepLater(fields, mine, current.current, values)
+                              : values,
+                    );
                 }
                 return options?.onSuccess?.(page);
             },
         });
     };
+    const submit: FormStore['submit'] = (method, url, options, wrap) => send({ method, url, options, wrap });
 
     // A save that waits goes once the save it merged has finished, or the live changes before it were answered, and the
     // form shows the values they left.
     useEffect(() => {
         if (resubmit && !processing && !changed && asking === 0) {
             setResubmit(null);
-            submit(resubmit.method, resubmit.url, resubmit.options, resubmit.wrap);
+            send(resubmit);
         }
     });
 
@@ -319,15 +478,32 @@ export function useFormStore(
                 setUploads((count) => count - 1);
             };
         },
-        // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
-        setValue: (name, value) => {
-            following.current.delete(name);
-            const derived = derivedValues(fields, following.current, name, value);
-            const edit = ++edits.current.count;
-            for (const edited of [name, ...Object.keys(derived)]) edits.current.last.set(edited, edit);
-            setData((current: FormStoreValues) => ({ ...current, ...derived, [name]: value }));
-        },
+        setValue,
         submit,
+        saveAlone:
+            endpoint && operation === 'edit'
+                ? (only) =>
+                      send({ method: 'patch', url: `${endpoint.url}?_section=1`, options: endpoint.options, only })
+                : undefined,
+        autosave:
+            endpoint && operation === 'edit'
+                ? (onFinish) =>
+                      send({
+                          method: 'patch',
+                          url: `${endpoint.url}?_autosave=1`,
+                          keep: true,
+                          options: {
+                              ...endpoint.options,
+                              preserveScroll: true,
+                              onSuccess: (page) => onFinish(!failed(page)),
+                              onError: () => onFinish(false),
+                              onNetworkError: () => {
+                                  onFinish(false);
+                                  return false;
+                              },
+                          },
+                      })
+                : undefined,
         conflicts,
         resolveConflicts: (theirs) => {
             const taken = conflicts.filter(({ field }) => theirs.includes(field.name));
@@ -342,7 +518,10 @@ export function useFormStore(
         validate:
             precognitive &&
             ((only, onValid) => {
-                transform((values: FormStoreValues) => resolveForm(fields, values, operation, patches).values);
+                transform((values: FormStoreValues) => {
+                    const resolved = resolveForm(fields, values, operation, patches).values;
+                    return endpoint?.wrap?.(resolved) ?? resolved;
+                });
                 precognitive.validate({
                     only,
                     onPrecognitionSuccess: () => onValid(),
@@ -351,6 +530,9 @@ export function useFormStore(
                 });
             }),
         validating: precognitive?.validating ?? false,
+        actionState,
+        runAction,
+        runningAction,
     };
 }
 
@@ -382,6 +564,45 @@ export function mergeConflict(
         }
     }
     return merged;
+}
+
+/**
+ * The values that a form starts from once its save of the fields `only` alone, sent as `mine`, lands as `saved`: theirs
+ * as `saved` holds them, a password's blank again, and the other fields merged as a save that overtook the form would
+ * be, so that the user's changes to them stay. A change the user made to any field while the save ran, the `latest`
+ * values, stays too, unsaved.
+ */
+export function keepEdits(
+    fields: FormField[],
+    base: FormStoreValues,
+    mine: FormStoreValues,
+    latest: FormStoreValues,
+    saved: Record<string, unknown>,
+    values: FormStoreValues,
+    only: string[],
+): FormStoreValues {
+    const merged = mergeConflict(fields, base, latest, saved).values;
+    for (const name of only) {
+        if (name in values && same(latest[name], mine[name])) merged[name] = values[name];
+    }
+    return merged;
+}
+
+/**
+ * The values that a form shows once its save of `mine` lands as `saved`: the record as saved, but for the fields whose
+ * value the user changed from `mine` while the save ran, which keep their `latest` values, unsaved.
+ */
+export function keepLater(
+    fields: FormField[],
+    mine: FormStoreValues,
+    latest: FormStoreValues,
+    saved: FormStoreValues,
+): FormStoreValues {
+    const kept = { ...saved };
+    for (const { name } of fields) {
+        if (name in latest && !same(latest[name], mine[name])) kept[name] = latest[name];
+    }
+    return kept;
 }
 
 /** Whether two values are the same JSON. */

@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 #[cfg(test)]
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Color, Component, Icon, Width};
+use crate::{Alignment, Breakpoint, Color, Component, EntryStates, Icon, Infolist, KeyBinding, NavigationBadge, Width};
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
 /// ID, which the server derives from the action's type, such as `publish-selected` for
@@ -30,6 +31,21 @@ pub struct Action {
     /// The trigger's tooltip. An icon button shows its label there unless this sets another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
+    /// Whether a button shows its color as an outline on the card, rather than filled.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub outlined: bool,
+    /// The trigger's size, which defaults to `sm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<ActionSize>,
+    /// Where the trigger's icon sits beside its label, which defaults to before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_position: Option<IconPosition>,
+    /// The breakpoint from which the trigger shows its label: below it, it is an icon button.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labeled_from: Option<Breakpoint>,
+    /// The badge on the trigger's corner, such as a count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<NavigationBadge>,
     /// Whether the action asks the user to confirm before it runs.
     pub requires_confirmation: bool,
     /// The components of the modal that collects the action's input before it runs.
@@ -47,13 +63,14 @@ pub struct Action {
     /// Whether a notification's action marks the notification as unread.
     #[serde(default, skip_serializing_if = "is_false")]
     pub should_mark_as_unread: bool,
-    /// The modal's heading, which defaults to the action's label.
+    /// The modal's heading, which defaults to the action's label, followed by the record's title for a
+    /// record action, as `Publish “Hello”`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_heading: Option<String>,
-    /// The text under the heading, which a confirmation defaults to asking whether to go on.
+    /// The text under the heading, which has none unless set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_description: Option<String>,
-    /// The label of the button that runs the action: "Confirm" for a confirmation, "Submit" otherwise.
+    /// The label of the button that runs the action, which defaults to the action's label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_submit_action_label: Option<String>,
     /// The icon beside the heading, which a confirmation defaults to a warning sign.
@@ -63,30 +80,105 @@ pub struct Action {
     /// fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_width: Option<Width>,
+    /// The color of the icon beside the heading, which defaults to the action's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modal_icon_color: Option<Color>,
+    /// How the modal aligns its heading, description and content: at the start, or for a modal of
+    /// `sm` width or less, in its center.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modal_alignment: Option<Alignment>,
+    /// Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sticky_modal_header: bool,
+    /// Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sticky_modal_footer: bool,
+    /// Whether a click outside the modal leaves it open, rather than closing it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_closing_by_clicking_away: bool,
     /// Whether the modal slides over from the side of the page, rather than opening in its middle.
     #[serde(default, skip_serializing_if = "is_false")]
     pub slide_over: bool,
+    /// The side of the page that a slide-over enters from, which defaults to its end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slide_over_position: Option<SlideOverPosition>,
+    /// The entries that the modal shows of the record, above its fields, with their states in the
+    /// record's [`ActionModal`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modal_content: Option<Infolist>,
+    /// Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
+    /// input it starts from, its heading and description, or its content's entries.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub has_record_modal: bool,
+    /// The actions beside the modal's submit button, each of which opens its own modal over this one,
+    /// starting from this modal's validated input, and runs instead of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_footer_actions: Vec<Action>,
     /// Whether the action shows its page, such as the record's View page, in a modal over the current
     /// page instead of going to it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub in_modal: bool,
+    /// Whether the action runs on no record, as a resource's list or create page runs it: at
+    /// `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_resource_action: bool,
     /// Whether a bulk action clears the selection once it has run.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deselect_records_after_completion: bool,
+    /// The field of a record action's input that receives the route keys of the table's selected
+    /// records when the action runs on a row, as "Copy category to selected" reads them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_records_field: Option<String>,
     /// Whether the action runs on the queue, reporting its progress, rather than during the request.
     /// Always false in v1, which runs every action during the request.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queued: bool,
     /// The keyboard shortcuts that run the action, such as `mod+s`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub key_bindings: Vec<String>,
+    pub key_bindings: Vec<KeyBinding>,
+}
+
+/// The side of the page that a slide-over enters from: its start, the left in a left-to-right
+/// language, or its end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum SlideOverPosition {
+    /// The start of the page.
+    Start,
+    /// The end of the page.
+    End,
+}
+
+/// What an action's modal shows of one record, which the page loads as its `actionModal` prop when
+/// the modal opens, under the run's authorization.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ActionModal {
+    /// The input that the modal's fields start from, by field, in place of their defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<Map<String, Value>>,
+    /// The labels of the related records that the fill's relationship selects choose, by field.
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub option_labels: Map<String, Value>,
+    /// The heading, in place of the action's `modalHeading`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
+    /// The description, in place of the action's `modalDescription`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The states of the entries of the action's `modalContent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<EntryStates>,
 }
 
 /// The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
 /// `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
 /// `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
 /// relation manager's table also creates a related record (`CreateAction`), links one
-/// (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). Any
+/// (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). A
+/// resource's list downloads its records (`export`) and writes them from a file (`import`). Any
 /// other action's name is the host's, which the renderer can't know, and which can't be one of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
@@ -108,11 +200,15 @@ pub enum BuiltinActionName {
     Associate,
     /// Unlinks a record from the owner, in a relation manager's one-to-many table.
     Dissociate,
+    /// Downloads the records that the list's search, filters, tab and sort select.
+    Export,
+    /// Writes records from a CSV file, through the import's dialog.
+    Import,
 }
 
 impl BuiltinActionName {
     /// Every built-in action.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Edit,
         Self::View,
         Self::Delete,
@@ -121,6 +217,8 @@ impl BuiltinActionName {
         Self::Detach,
         Self::Associate,
         Self::Dissociate,
+        Self::Export,
+        Self::Import,
     ];
 
     /// The action's name, as the schema writes it.
@@ -134,11 +232,14 @@ impl BuiltinActionName {
             Self::Detach => "detach",
             Self::Associate => "associate",
             Self::Dissociate => "dissociate",
+            Self::Export => "export",
+            Self::Import => "import",
         }
     }
 }
 
-/// How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.
+/// How an action's trigger shows, as Filament's `button()`, `link()`, `iconButton()` and `badge()`
+/// set it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -149,15 +250,81 @@ pub enum ActionView {
     Link,
     /// The icon alone, named by the label, which is also its tooltip unless another is set.
     IconButton,
+    /// A badge with the label, in the subtle tint of its color.
+    Badge,
+}
+
+/// The size of an action's trigger, as Filament's `Size` sets it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub enum ActionSize {
+    /// Smaller than a table row's controls.
+    #[serde(rename = "xs")]
+    ExtraSmall,
+    /// A table row's or a toolbar's control.
+    #[serde(rename = "sm")]
+    Small,
+    /// A form's control.
+    #[serde(rename = "md")]
+    Medium,
+    /// Larger than a form's control.
+    #[serde(rename = "lg")]
+    Large,
+}
+
+/// Where an icon sits beside its label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum IconPosition {
+    /// Before the label.
+    Before,
+    /// After the label.
+    After,
+}
+
+/// Where a dropdown menu opens beside its trigger: on a side, and aligned with the trigger's start,
+/// center or end, as in `bottom-end`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum DropdownPlacement {
+    /// Above the trigger, centered.
+    Top,
+    /// Above the trigger, from its start.
+    TopStart,
+    /// Above the trigger, up to its end.
+    TopEnd,
+    /// Below the trigger, centered.
+    Bottom,
+    /// Below the trigger, from its start.
+    BottomStart,
+    /// Below the trigger, up to its end.
+    BottomEnd,
+    /// Left of the trigger, centered.
+    Left,
+    /// Left of the trigger, from its top.
+    LeftStart,
+    /// Left of the trigger, up to its bottom.
+    LeftEnd,
+    /// Right of the trigger, centered.
+    Right,
+    /// Right of the trigger, from its top.
+    RightStart,
+    /// Right of the trigger, up to its bottom.
+    RightEnd,
 }
 
 /// Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
-/// actions a button, unless `view` sets another.
+/// actions a button, unless `view` sets another. A group in the group is a section of the menu, set
+/// apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
+/// buttons instead of a menu.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
 pub struct ActionGroup {
-    /// The actions in the menu, in order.
-    pub group: Vec<Action>,
+    /// The actions in the menu, and its sections, in order.
+    pub group: Vec<ActionItem>,
     /// The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -173,6 +340,34 @@ pub struct ActionGroup {
     /// The trigger's tooltip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
+    /// Whether a button trigger shows its color as an outline on the card, rather than filled.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub outlined: bool,
+    /// The trigger's size, which defaults to `sm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<ActionSize>,
+    /// Where the trigger's icon sits beside its label, which defaults to before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_position: Option<IconPosition>,
+    /// The breakpoint from which the trigger shows its label: below it, it is an icon button.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labeled_from: Option<Breakpoint>,
+    /// The badge on the trigger's corner, such as a count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<NavigationBadge>,
+    /// Where the menu opens beside its trigger, which defaults to below it, up to its end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropdown_placement: Option<DropdownPlacement>,
+    /// How wide the menu is, which defaults to its longest label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropdown_width: Option<Width>,
+    /// How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
+    /// page leaves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_height: Option<u32>,
+    /// Whether the actions show as one row of joined buttons, rather than in a menu.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub button_group: bool,
 }
 
 /// An entry of a list of actions: an action, or a group of them.
@@ -192,6 +387,24 @@ impl From<Action> for ActionItem {
     }
 }
 
+impl ActionItem {
+    /// The entry's actions, in order: itself, or each action of the group and of its sections.
+    pub fn actions(&self) -> Vec<&Action> {
+        match self {
+            Self::Action(action) => vec![action],
+            Self::Group(group) => group.group.iter().flat_map(Self::actions).collect(),
+        }
+    }
+
+    /// The entry's actions, in order, to change, as [`actions`](Self::actions) lists them.
+    pub fn actions_mut(&mut self) -> Vec<&mut Action> {
+        match self {
+            Self::Action(action) => vec![action],
+            Self::Group(group) => group.group.iter_mut().flat_map(Self::actions_mut).collect(),
+        }
+    }
+}
+
 /// What an action is on one record, which the page receives per record beside the schema. A record
 /// that hides an action has no state for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -207,6 +420,22 @@ pub struct RecordActionState {
     /// The page that a URL action opens for the record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// The trigger's label on the record, in place of the action's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The trigger's icon on the record, in place of the action's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// The trigger's color on the record, in place of the action's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// The badge on the trigger's corner on the record, in place of the action's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<NavigationBadge>,
+    /// The policy's denial, which the trigger shows as a danger toast instead of running the
+    /// action, for an action that the user may not run on the record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authorization_notification: Option<String>,
 }
 
 #[cfg(test)]
@@ -214,6 +443,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::Key;
     use crate::tests::round_trip;
 
     fn publish() -> Action {
@@ -249,9 +479,11 @@ mod tests {
             modal_width: Some(Width::TwoExtraLarge),
             slide_over: true,
             in_modal: true,
+            is_resource_action: true,
             deselect_records_after_completion: true,
+            selected_records_field: Some("posts".into()),
             queued: true,
-            key_bindings: vec!["mod+p".into()],
+            key_bindings: vec![KeyBinding::primary(Key::P)],
             ..publish()
         }));
         assert_eq!(action["icon"], json!("send"));
@@ -260,13 +492,62 @@ mod tests {
         assert_eq!(action["shouldMarkAsRead"], json!(true));
         assert_eq!(action["shouldMarkAsUnread"], json!(true));
         assert_eq!(action["modalSubmitActionLabel"], json!("Publish"));
+        assert_eq!(action["isResourceAction"], json!(true));
         assert_eq!(action["modalIcon"], json!("send"));
         assert_eq!(action["modalWidth"], json!("2xl"));
         assert_eq!(action["slideOver"], json!(true));
         assert_eq!(action["inModal"], json!(true));
         assert_eq!(action["deselectRecordsAfterCompletion"], json!(true));
+        assert_eq!(action["selectedRecordsField"], json!("posts"));
         assert_eq!(action["queued"], json!(true));
         assert_eq!(action["keyBindings"], json!(["mod+p"]));
+    }
+
+    #[test]
+    fn an_action_carries_how_its_modal_shows_and_what_it_loads() {
+        let action = round_trip(ActionItem::from(Action {
+            modal_icon_color: Some(Color::Warning),
+            modal_alignment: Some(Alignment::Center),
+            sticky_modal_header: true,
+            sticky_modal_footer: true,
+            without_closing_by_clicking_away: true,
+            slide_over_position: Some(SlideOverPosition::Start),
+            modal_content: Some(Infolist::default()),
+            has_record_modal: true,
+            extra_footer_actions: vec![publish()],
+            ..publish()
+        }));
+        assert_eq!(action["modalIconColor"], json!("warning"));
+        assert_eq!(action["modalAlignment"], json!("center"));
+        assert_eq!(action["stickyModalHeader"], json!(true));
+        assert_eq!(action["stickyModalFooter"], json!(true));
+        assert_eq!(action["withoutClosingByClickingAway"], json!(true));
+        assert_eq!(action["slideOverPosition"], json!("start"));
+        assert_eq!(action["modalContent"], json!({ "columns": {}, "components": [] }));
+        assert_eq!(action["hasRecordModal"], json!(true));
+        assert_eq!(action["extraFooterActions"][0]["name"], json!("publish"));
+    }
+
+    #[test]
+    fn a_record_modal_leaves_out_what_it_does_not_set() {
+        assert_eq!(round_trip(ActionModal::default()), json!({}));
+        let modal = round_trip(ActionModal {
+            fill: Some(Map::from_iter([("user_id".to_owned(), json!(3))])),
+            option_labels: Map::from_iter([("user_id".to_owned(), json!("Ada"))]),
+            heading: Some("Approve Ada's comment?".into()),
+            description: Some("Readers see it at once.".into()),
+            content: Some(EntryStates::default()),
+        });
+        assert_eq!(
+            modal,
+            json!({
+                "fill": { "user_id": 3 },
+                "optionLabels": { "user_id": "Ada" },
+                "heading": "Approve Ada's comment?",
+                "description": "Readers see it at once.",
+                "content": { "values": {}, "urls": {} },
+            })
+        );
     }
 
     #[test]
@@ -288,22 +569,77 @@ mod tests {
     }
 
     #[test]
-    fn a_group_holds_its_actions() {
+    fn a_group_holds_its_actions_and_sections() {
         let group = round_trip(ActionItem::Group(ActionGroup {
-            group: vec![publish()],
+            group: vec![publish().into()],
             ..ActionGroup::default()
         }));
         assert_eq!(group, json!({ "group": [round_trip(ActionItem::from(publish()))] }));
 
-        let labelled = round_trip(ActionItem::Group(ActionGroup {
-            group: vec![publish()],
+        let section = ActionGroup {
+            group: vec![
+                Action {
+                    name: "delete".into(),
+                    ..publish()
+                }
+                .into(),
+            ],
+            ..ActionGroup::default()
+        };
+        let mut nested = ActionItem::Group(ActionGroup {
+            group: vec![publish().into(), ActionItem::Group(section)],
             label: Some("More".into()),
             icon: Some(Icon::Send),
             view: Some(ActionView::Button),
+            outlined: true,
+            dropdown_placement: Some(DropdownPlacement::TopStart),
+            dropdown_width: Some(Width::Small),
+            max_height: Some(320),
+            button_group: true,
             ..ActionGroup::default()
+        });
+        let names = |item: &ActionItem| {
+            item.actions()
+                .iter()
+                .map(|action| action.name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&nested), ["publish", "delete"]);
+        nested.actions_mut()[1].label = "Delete".into();
+
+        let json = round_trip(nested);
+        assert_eq!(json["label"], json!("More"));
+        assert_eq!(json["view"], json!("button"));
+        assert_eq!(json["outlined"], json!(true));
+        assert_eq!(json["dropdownPlacement"], json!("top-start"));
+        assert_eq!(json["dropdownWidth"], json!("sm"));
+        assert_eq!(json["maxHeight"], json!(320));
+        assert_eq!(json["buttonGroup"], json!(true));
+        assert_eq!(json["group"][1]["group"][0]["label"], json!("Delete"));
+    }
+
+    #[test]
+    fn a_trigger_carries_its_style_size_icon_position_and_badge() {
+        let action = round_trip(ActionItem::from(Action {
+            view: Some(ActionView::Badge),
+            color: Some(Color::Warning),
+            outlined: true,
+            size: Some(ActionSize::Large),
+            icon_position: Some(IconPosition::After),
+            labeled_from: Some(Breakpoint::Md),
+            badge: Some(NavigationBadge {
+                label: "3".into(),
+                color: Some(Color::Warning),
+                tooltip: None,
+            }),
+            ..publish()
         }));
-        assert_eq!(labelled["label"], json!("More"));
-        assert_eq!(labelled["view"], json!("button"));
+        assert_eq!(action["view"], json!("badge"));
+        assert_eq!(action["outlined"], json!(true));
+        assert_eq!(action["size"], json!("lg"));
+        assert_eq!(action["iconPosition"], json!("after"));
+        assert_eq!(action["labeledFrom"], json!("md"));
+        assert_eq!(action["badge"], json!({ "label": "3", "color": "warning" }));
     }
 
     #[test]
@@ -313,10 +649,32 @@ mod tests {
             disabled: true,
             tooltip: Some("Not yours.".into()),
             url: Some("/blog/hello".into()),
+            ..RecordActionState::default()
         };
         assert_eq!(
             round_trip(state),
             json!({ "disabled": true, "tooltip": "Not yours.", "url": "/blog/hello" })
+        );
+        let state = RecordActionState {
+            label: Some("Unfeature".into()),
+            icon: Some(Icon::PinOff),
+            color: Some(Color::Gray),
+            badge: Some(NavigationBadge {
+                label: "2".into(),
+                ..NavigationBadge::default()
+            }),
+            authorization_notification: Some("An editor features posts.".into()),
+            ..RecordActionState::default()
+        };
+        assert_eq!(
+            round_trip(state),
+            json!({
+                "label": "Unfeature",
+                "icon": "pin-off",
+                "color": "gray",
+                "badge": { "label": "2" },
+                "authorizationNotification": "An editor features posts.",
+            })
         );
     }
 }

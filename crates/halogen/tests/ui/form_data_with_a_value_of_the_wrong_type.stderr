@@ -19,7 +19,7 @@ help: `&str` implements trait `IntoInput<T>`
 ...
   | impl IntoInput<Password> for &str {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `IntoInput<laravel::hash::Password>`
-note: required by a bound in `FormData::<M>::set`
+note: required by a bound in `halogen::testing::FormData::<M>::set`
  --> src/testing/form_data.rs
   |
   | impl<M> FormData<M> {

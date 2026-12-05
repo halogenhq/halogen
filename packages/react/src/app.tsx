@@ -10,6 +10,7 @@ import { translator } from '@/lib/i18n';
 import { isMember } from '@/lib/member';
 import { loadAssetModules, registeredPage, type CustomPage, type CustomPageProps } from '@/lib/registry';
 import { hasToasts, subscribeToToasts, toast } from '@/lib/toast';
+import { isSafeUrl } from '@/lib/url';
 import type { LayoutProps, SharedData } from '@/types';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
@@ -72,7 +73,11 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedData> }
 initializeAppearance();
 router.on('navigate', followLocale);
 router.on('success', followLocale);
-router.on('flash', ({ detail: { flash } }) => void (flash.toast && toast(flash.toast)));
+router.on('flash', ({ detail: { flash } }) => {
+    if (flash.toast) void toast(flash.toast);
+    // An action's run that opens its URL in a new tab, which the server checked as it checks every URL it leads to.
+    if (flash.openUrl && isSafeUrl(flash.openUrl)) window.open(flash.openUrl, '_blank', 'noopener,noreferrer');
+});
 // An action over its rate limit answers 429 with the toast that tells when to try again: the page stays and shows it,
 // rather than the error page that the response renders.
 router.on('httpException', ({ detail: { response } }) => {

@@ -33,6 +33,7 @@ use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::resource::{BoxAbility, Resource};
+use crate::resource_url::RedirectPage;
 use crate::schema::{self, Icon, IconAlias, Width};
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
@@ -55,6 +56,11 @@ pub struct Panel<U> {
     pub(crate) profile: Option<Profile>,
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
+    /// Where the create and edit pages go once they save, which
+    /// [`resource_create_page_redirect`](Self::resource_create_page_redirect) and
+    /// [`resource_edit_page_redirect`](Self::resource_edit_page_redirect) set.
+    pub(crate) create_page_redirect: RedirectPage,
+    pub(crate) edit_page_redirect: RedirectPage,
     pub(crate) access: BoxAbility<U>,
     /// Whether `access` is [`any_user`], which `halogen:doctor` flags outside local development.
     pub(crate) admits_any_user: bool,
@@ -148,6 +154,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             profile: None,
             encrypt_history: true,
             database_transactions: false,
+            create_page_redirect: RedirectPage::Edit,
+            edit_page_redirect: RedirectPage::Edit,
             access: BoxAbility::new(access),
             admits_any_user: is_any_user::<U, F>(),
             resources: Vec::new(),
@@ -328,6 +336,24 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// version check locks the row until the write ends.
     pub fn database_transactions(mut self) -> Self {
         self.database_transactions = true;
+        self
+    }
+
+    /// Where every resource's create page goes once it creates a record: its edit page unless set,
+    /// as in `resource_create_page_redirect(RedirectPage::Index)`. A page that the user may not open
+    /// falls back to the edit page, then the View page, then the list. A resource's own
+    /// `create_page_redirect` hook overrides it, and "Create & create another" returns to the create
+    /// page.
+    pub fn resource_create_page_redirect(mut self, page: RedirectPage) -> Self {
+        self.create_page_redirect = page;
+        self
+    }
+
+    /// Where every resource's edit page goes once it saves, as
+    /// [`resource_create_page_redirect`](Self::resource_create_page_redirect) sets the create page's.
+    /// A resource's own `edit_page_redirect` hook overrides it.
+    pub fn resource_edit_page_redirect(mut self, page: RedirectPage) -> Self {
+        self.edit_page_redirect = page;
         self
     }
 
@@ -930,6 +956,8 @@ impl<U> Clone for Panel<U> {
             profile: self.profile,
             encrypt_history: self.encrypt_history,
             database_transactions: self.database_transactions,
+            create_page_redirect: self.create_page_redirect,
+            edit_page_redirect: self.edit_page_redirect,
             access: self.access.clone(),
             admits_any_user: self.admits_any_user,
             resources: self.resources.clone(),

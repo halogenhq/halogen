@@ -209,9 +209,11 @@
             "expect": [
                 {
                     "role": "button",
-                    "name": {
-                        "message": "table.actions.open_bulk"
-                    }
+                    "name": "Archive selected"
+                },
+                {
+                    "role": "button",
+                    "name": "Feature selected"
                 }
             ],
             "click": {

@@ -5,11 +5,11 @@ use halogen::form::{CheckboxList, Form, Hidden, Radio, Select, TextInput};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::widgets::Widgets;
-use halogen::{Color, HasOptions, Icon};
+use halogen::{Color, HasOptions, Icon, ResourcePage};
 use laravel::mail::{self, Message};
 use serde_json::Value;
 
-use crate::admin::actions::UnsubscribeSelected;
+use crate::admin::actions::{EmailSelectedSubscribers, UnsubscribeSelected};
 use crate::admin::navigation::Desk;
 use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
 use crate::http::handlers::subscriptions;
@@ -81,6 +81,11 @@ impl SubscriberResource {
         mail::to(&subscriber.email).queue(message).await
     }
 
+    /// The team adds readers one after another from support requests, so a create returns to the list.
+    fn create_page_redirect(_subscriber: &Subscriber) -> ResourcePage<'_, i64> {
+        ResourcePage::Index
+    }
+
     fn infolist(infolist: Infolist<Subscriber>) -> Infolist<Subscriber> {
         infolist.components((
             TextEntry::new(Subscriber::email)
@@ -113,7 +118,8 @@ impl SubscriberResource {
     /// A long list, which pages by cursor so that no page counts it, with the confirmed readers who
     /// get the newsletter first. A cursor holds the sorted columns' values, so Name sorts by the
     /// first name and the address, which every reader has, rather than the last name, which some
-    /// lack.
+    /// lack. Staff search it by readers' email addresses, which the browser doesn't keep once they
+    /// leave the list.
     fn table(table: Table<Subscriber>) -> Table<Subscriber> {
         table
             .columns((
@@ -147,6 +153,7 @@ impl SubscriberResource {
             .select_current_page_only()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
+            .without_query_persistence()
     }
 
     /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports.
@@ -176,7 +183,10 @@ impl SubscriberResource {
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<UnsubscribeSelected>().add::<DeleteBulkAction>()
+        actions
+            .add::<UnsubscribeSelected>()
+            .add_collection::<EmailSelectedSubscribers>()
+            .add::<DeleteBulkAction>()
     }
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {

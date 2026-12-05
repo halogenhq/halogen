@@ -14,6 +14,7 @@ use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
 use super::state::StateHook;
+use crate::action::form_action::FormActionEntry;
 use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::resource::{BoxFuture, RecordOptions};
@@ -43,6 +44,7 @@ pub struct Field {
     nullable: bool,
     default: Option<Value>,
     default_for: Option<UserDefault>,
+    fill_on_create: Option<UserDefault>,
     rules: FieldRules,
     password: bool,
     format: Vec<StateFn>,
@@ -63,6 +65,23 @@ pub struct Field {
     unique_where: Option<UniqueWhere>,
     live: Option<LiveField>,
     after_state_updated: Option<StateHook>,
+    actions: FieldActions,
+}
+
+/// Where a field shows an action: beside its hint, or before or after its input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ActionPlace {
+    Hint,
+    Prefix,
+    Suffix,
+}
+
+/// The actions a field shows, by place.
+#[derive(Debug, Clone, Default)]
+struct FieldActions {
+    hint: Vec<FormActionEntry>,
+    prefix: Vec<FormActionEntry>,
+    suffix: Vec<FormActionEntry>,
 }
 
 impl Field {
@@ -86,6 +105,7 @@ impl Field {
             nullable,
             default: None,
             default_for: None,
+            fill_on_create: None,
             rules: FieldRules::default(),
             password: false,
             format: Vec::new(),
@@ -106,6 +126,7 @@ impl Field {
             unique_where: None,
             live: None,
             after_state_updated: None,
+            actions: FieldActions::default(),
         }
     }
 
@@ -213,14 +234,27 @@ impl Field {
         self.default.as_ref()
     }
 
-    /// Whether the create page starts with a value: a `default`, or one per user.
+    /// Whether a create gives the column a value without the user: a `default`, one per user, or one
+    /// that the server fills in.
     pub(crate) fn has_default(&self) -> bool {
-        self.default.is_some() || self.default_for.is_some()
+        self.default.is_some() || self.default_for.is_some() || self.fill_on_create.is_some()
     }
 
     /// The value the create page starts with for `user`, when a `default_for` gives one.
     pub(crate) fn default_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
         self.default_for.as_ref().map(|default| (default.0)(user)).transpose()
+    }
+
+    /// Whether the server alone sets the field, as a
+    /// [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), which no page shows.
+    pub(crate) fn is_filled_on_create(&self) -> bool {
+        self.fill_on_create.is_some()
+    }
+
+    /// The value that a create by `user` writes whatever the input holds, when the field is a
+    /// [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create).
+    pub(crate) fn fill_on_create(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        self.fill_on_create.as_ref().map(|fill| (fill.0)(user)).transpose()
     }
 
     /// Whether the field writes `value`. A password is only written when filled, so it keeps the
@@ -307,6 +341,9 @@ impl Field {
                 .after_state_updated
                 .as_ref()
                 .map(|_| self.live.unwrap_or(super::live::ON_CHANGE)),
+            hint_actions: self.actions.hint.iter().map(FormActionEntry::to_schema).collect(),
+            prefix_actions: self.actions.prefix.iter().map(FormActionEntry::to_schema).collect(),
+            suffix_actions: self.actions.suffix.iter().map(FormActionEntry::to_schema).collect(),
         }
     }
 
@@ -413,6 +450,10 @@ impl Field {
 
     pub(crate) fn set_default_for(&mut self, default: UserDefault) {
         self.default_for = Some(default);
+    }
+
+    pub(crate) fn set_fill_on_create(&mut self, fill: UserDefault) {
+        self.fill_on_create = Some(fill);
     }
 
     pub(crate) fn set_password(&mut self) {
@@ -540,6 +581,21 @@ impl Field {
 
     pub(crate) fn set_live(&mut self, live: LiveField) {
         self.live = Some(live);
+    }
+
+    /// The actions the field shows, wherever it shows them.
+    pub(crate) fn actions(&self) -> impl Iterator<Item = &FormActionEntry> {
+        let actions = &self.actions;
+        actions.hint.iter().chain(&actions.prefix).chain(&actions.suffix)
+    }
+
+    /// Shows `action` at `place`.
+    pub(crate) fn add_action(&mut self, place: ActionPlace, action: FormActionEntry) {
+        match place {
+            ActionPlace::Hint => self.actions.hint.push(action),
+            ActionPlace::Prefix => self.actions.prefix.push(action),
+            ActionPlace::Suffix => self.actions.suffix.push(action),
+        }
     }
 
     pub(crate) fn set_after_state_updated(&mut self, hook: StateHook) {
@@ -1014,6 +1070,26 @@ macro_rules! field {
                 self
             }
 
+            /// Shows the form action `A` beside the field's hint, at the end of its label's row, as a
+            /// link (see [`FormAction`](crate::action::FormAction)). It shows while the field does.
+            pub fn hint_action<A>(mut self) -> Self
+            where
+                A: $crate::action::FormAction<M>,
+                M: Send + Sync + 'static,
+            {
+                let action = $crate::macro_support::FormActionEntry::server::<A, M>(Some(self.field.name()));
+                self.field.add_action($crate::form::field::ActionPlace::Hint, action);
+                self
+            }
+
+            /// Shows `action`, which the browser runs alone, beside the field's hint (see
+            /// [`ClientAction`](crate::action::ClientAction)).
+            pub fn hint_client_action(mut self, action: $crate::action::ClientAction<M>) -> Self {
+                let action = $crate::macro_support::FormActionEntry::client(&action);
+                self.field.add_action($crate::form::field::ActionPlace::Hint, action);
+                self
+            }
+
             /// Adds a validation rule for the field's input, such as `Rule::alpha_dash()`. The browser
             /// doesn't see it, so prefer a modifier such as `max_length` where there is one.
             pub fn rule(mut self, rule: impl Into<::laravel::validation::Rule>) -> Self {
@@ -1033,7 +1109,7 @@ macro_rules! field {
                 &self,
                 access: &$crate::form::FieldAccess,
             ) -> ::core::option::Option<$crate::schema::Component> {
-                if access.is_hidden(self.field.name()) {
+                if access.is_hidden(self.field.name()) || self.field.is_filled_on_create() {
                     return ::core::option::Option::None;
                 }
                 let mut builtin = self.to_builtin();
@@ -1050,6 +1126,10 @@ macro_rules! field {
 
             fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
                 self.field.hide_with(layout);
+            }
+
+            fn form_actions(&self) -> Vec<&$crate::macro_support::FormActionEntry> {
+                self.field.actions().collect()
             }
         }
     };

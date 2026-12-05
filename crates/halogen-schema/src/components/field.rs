@@ -7,7 +7,7 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use super::{Breakpoints, is_false};
-use crate::{Expr, Icon, Operation};
+use crate::{Action, Expr, Icon, Operation};
 
 /// The props every built-in field has.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -83,6 +83,51 @@ pub struct FieldBase {
     /// answers with what it changed in the form.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<LiveField>,
+    /// The actions beside the hint, at the end of the label's row.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hint_actions: Vec<FormAction>,
+    /// The actions before the input, inside its box.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prefix_actions: Vec<FormAction>,
+    /// The actions after the input, inside its box.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suffix_actions: Vec<FormAction>,
+}
+
+/// An action that a form shows beside a field or among its components. Without a `transform`, it runs
+/// on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
+/// answers with what it changed. With one, the browser runs the transform alone, without a request.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct FormAction {
+    /// The action's trigger and its confirmation.
+    #[serde(flatten)]
+    pub action: Action,
+    /// What the action does in the browser alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transform: Option<FormTransform>,
+}
+
+/// What an action that runs in the browser alone does with the form's state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum FormTransform {
+    /// Sets `field` to the value of `from`, as `using` turns it into the field's, as if the user had
+    /// typed it.
+    Set {
+        /// The field whose value the action sets.
+        field: String,
+        /// The field whose value the action reads.
+        from: String,
+        /// How the value of `from` becomes the field's.
+        using: Derive,
+    },
+    /// Copies the value of `field` to the clipboard.
+    Copy {
+        /// The field whose value the action copies.
+        field: String,
+    },
 }
 
 /// When a live field sends the form's state: as its value changes, unless it waits for the user to
@@ -189,6 +234,9 @@ mod tests {
             "autofocus",
             "deriveFrom",
             "live",
+            "hintActions",
+            "prefixActions",
+            "suffixActions",
         ] {
             assert!(plain.get(absent).is_none(), "{absent}");
         }
@@ -216,6 +264,61 @@ mod tests {
         assert_eq!(json["deriveFrom"], json!({ "field": "title", "using": "slug" }));
         assert_eq!(json["live"], json!({ "onBlur": true }));
         assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), slug);
+    }
+
+    #[test]
+    fn a_form_action_runs_on_the_server_unless_it_has_a_transform() {
+        let regenerate = FormAction {
+            action: Action {
+                name: "regenerate-api-token".into(),
+                label: "Regenerate".into(),
+                requires_confirmation: true,
+                ..Action::default()
+            },
+            transform: None,
+        };
+        let copy = FormAction {
+            action: Action {
+                name: "copy".into(),
+                label: "Copy".into(),
+                ..Action::default()
+            },
+            transform: Some(FormTransform::Copy {
+                field: "api_token".into(),
+            }),
+        };
+        let generate = FormTransform::Set {
+            field: "slug".into(),
+            from: "title".into(),
+            using: Derive::Slug,
+        };
+        let token = FieldBase {
+            suffix_actions: vec![regenerate, copy],
+            hint_actions: vec![FormAction {
+                transform: Some(generate),
+                ..FormAction::default()
+            }],
+            ..field("api_token")
+        };
+        let json = serde_json::to_value(&token).unwrap();
+        assert_eq!(
+            json["suffixActions"],
+            json!([
+                { "name": "regenerate-api-token", "label": "Regenerate", "requiresConfirmation": true },
+                {
+                    "name": "copy",
+                    "label": "Copy",
+                    "requiresConfirmation": false,
+                    "transform": { "type": "copy", "field": "api_token" },
+                },
+            ])
+        );
+        assert_eq!(
+            json["hintActions"][0]["transform"],
+            json!({ "type": "set", "field": "slug", "from": "title", "using": "slug" })
+        );
+        assert!(json.get("prefixActions").is_none());
+        assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), token);
     }
 
     #[test]

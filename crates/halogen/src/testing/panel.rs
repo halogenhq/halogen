@@ -7,8 +7,8 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{FormData, ImportMapping, TestFormState};
-use crate::action::{Action, ActionName, BulkAction, PageAction};
+use super::{FormData, ImportMapping, TestFormAction, TestFormState};
+use crate::action::{Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction};
 use crate::form::relation_name;
 use crate::relation_manager::{
     LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
@@ -262,6 +262,19 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         TestFormState::new(self.app.post(self.url::<R>("/form-state")), input)
     }
 
+    /// Runs the form action `A` of the create form, whose state is `input`:
+    /// `call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())`, then
+    /// [`record`](TestFormAction::record) for the edit form of a record.
+    #[track_caller]
+    pub fn call_form_action<R, A>(&self, input: FormData<R::Model>) -> TestFormAction<R::Model>
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: FormAction<R::Model>,
+    {
+        let path = format!("/form-actions/{}", A::NAME);
+        TestFormAction::new(self.app.post(self.url::<R>(&path)), input)
+    }
+
     /// Visits the View page of the record whose route key is `key`.
     #[track_caller]
     pub fn show<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
@@ -288,6 +301,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     #[track_caller]
     pub fn update_raw<R: Resource<U> + Default>(&self, key: impl Display, input: impl Serialize) -> TestRequest {
         self.app.patch(self.record_url::<R>(key, "")).json(input)
+    }
+
+    /// Saves the record whose route key is `key` from the form's `input`, as the edit page of a
+    /// resource that autosaves does on its own: without a toast, back to the edit page.
+    #[track_caller]
+    pub fn autosave<R>(&self, key: impl Display, input: FormData<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let url = self.record_url::<R>(key, "");
+        let separator = if url.contains('?') { '&' } else { '?' };
+        self.app
+            .patch(format!("{url}{separator}_autosave=1"))
+            .json(input.into_values())
     }
 
     /// Fetches the options of the relationship select on `field`, filtered by the
@@ -321,6 +348,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .json(input_map(A::NAME, input))
     }
 
+    /// Runs the resource action `A`, which runs on no record, with the `input` its modal collects, as
+    /// a page's header or the table's toolbar does:
+    /// `call_resource_action::<PostResource, SyncPartnerFeed>(())`. An action that isn't one of the
+    /// resource's fails to compile (D26).
+    #[track_caller]
+    pub fn call_resource_action<R, A>(&self, input: A::Input) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: ResourceAction<R>,
+    {
+        let path = format!("/actions/{}", A::NAME);
+        self.app.post(self.url::<R>(&path)).json(input_map(A::NAME, input))
+    }
+
     /// Runs the bulk action `A` on the records whose route keys are `keys`, with the `input` its
     /// modal collects, as the table's selection does:
     /// `call_bulk_action::<PostResource, DeleteBulkAction>([first.id, second.id], ())`.
@@ -329,6 +370,23 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     where
         R: Resource<U> + ModelResource + Default,
         A: BulkAction<R>,
+    {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        self.bulk_action::<R, A>(json!({ "keys": keys, "input": input_map(A::NAME, input) }))
+    }
+
+    /// Runs the bulk collection action `A` on the records whose route keys are `keys`, with the
+    /// `input` its modal collects, as the table's selection does:
+    /// `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([first.id], input)`.
+    #[track_caller]
+    pub fn call_bulk_collection_action<R, A>(
+        &self,
+        keys: impl IntoIterator<Item = impl Display>,
+        input: A::Input,
+    ) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: BulkCollectionAction<R>,
     {
         let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
         self.bulk_action::<R, A>(json!({ "keys": keys, "input": input_map(A::NAME, input) }))
@@ -388,7 +446,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     /// Runs the action `A` in the header of the schema page `P`, with the `input` its modal collects:
-    /// `call_page_action::<ProfilePage, RegenerateApiToken>(())`.
+    /// `call_page_action::<SettingsPage, PurgeCache>(())`.
     #[track_caller]
     pub fn call_page_action<P, A>(&self, input: A::Input) -> TestRequest
     where
@@ -397,6 +455,18 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let url = format!("{}/actions/{}", self.page_url::<P>(), A::NAME);
         self.app.post(url).json(input_map(A::NAME, input))
+    }
+
+    /// Runs the form action `A` of the form of the schema page `P`, whose state is `input`:
+    /// `call_page_form_action::<SettingsPage, SendTestEmail>(FormData::new())`.
+    #[track_caller]
+    pub fn call_page_form_action<P, A>(&self, input: FormData<P::Data>) -> TestFormAction<P::Data>
+    where
+        P: Page<User = U>,
+        A: FormAction<P::Data>,
+    {
+        let url = format!("{}/form-actions/{}", self.page_url::<P>(), A::NAME);
+        TestFormAction::new(self.app.post(url), input)
     }
 
     #[track_caller]

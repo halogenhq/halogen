@@ -1,48 +1,25 @@
 import { usePage } from '@inertiajs/react';
+import { cn } from 'cn';
+import { XIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { ActionGroupMenu } from '@/components/actions/action-group-menu';
+import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { builtinName } from '@/components/actions/builtin-actions';
+import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
+import { useResourceActions } from '@/components/actions/header-actions';
 import { recordsTotal } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
-import type { Action, Records, RecordActionState, Resource, TableQuery } from '@/types';
+import { toast } from '@/lib/toast';
+import type { Action, ActionItem, Records, RecordActionState, Resource, TableQuery } from '@/types';
 
-/** The parts of a TanStack table and row with `rowSelectionFeature` that selection needs. */
+/** The parts of a TanStack table with `rowSelectionFeature` that the bar needs. */
 type SelectableTable = {
     getSelectedRowIds: () => string[];
     getIsAllPageRowsSelected: () => boolean;
-    getIsSomePageRowsSelected: () => boolean;
     toggleAllPageRowsSelected: (value?: boolean) => void;
 };
-type SelectableRow = { getIsSelected: () => boolean; toggleSelected: (value?: boolean) => void };
-
-export function SelectPageCheckbox({ table }: { table: SelectableTable }) {
-    const t = useTranslator();
-    const all = table.getIsAllPageRowsSelected();
-    return (
-        <Checkbox
-            aria-label={t('table.selection.select_page')}
-            checked={all}
-            indeterminate={!all && table.getIsSomePageRowsSelected()}
-            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked)}
-        />
-    );
-}
-
-export function SelectRowCheckbox({ row }: { row: SelectableRow }) {
-    const t = useTranslator();
-    return (
-        <Checkbox
-            aria-label={t('table.selection.select_row')}
-            checked={row.getIsSelected()}
-            onCheckedChange={(checked) => row.toggleSelected(checked)}
-        />
-    );
-}
 
 type Props = {
     table: SelectableTable;
@@ -52,20 +29,44 @@ type Props = {
     query: TableQuery;
     base: string;
     runner: ActionRunner;
-    /** Moves the focus once a bulk action clears the selection, since the bar and its buttons are gone. */
+    /** What each of the toolbar's actions that run on no record is for the user, by name. */
+    states: Record<string, RecordActionState>;
+    /** Moves the focus once a bulk action clears the selection, since the selection's count and Clear are gone. */
     onDeselected: () => void;
 };
 
 const NO_STATE: RecordActionState = {};
 
+/** The most bulk actions that the selection bar shows as buttons; with more, the first two and a menu of the rest. */
+const SHOWN_BULK_ACTIONS = 3;
+
 /**
- * The selection's count and the table's bulk actions, with the banner that extends a selected page to every matching
- * record, unless the table selects the current page only or more records match than it may select. The server runs an action record by record, skipping those it doesn't allow, and flashes how many it ran
- * on and skipped.
+ * The table's toolbar and its selection bar.
+ *
+ * The toolbar, above the table, holds the toolbar's actions: an action that runs on no record, such as the export,
+ * runs as it does in a page's header, and a bulk action waits, disabled with a hint, until records are selected.
+ *
+ * Once records are selected, the selection bar takes the bulk actions over, out of the page's flow, so that selecting
+ * a row never moves the rows: it floats over the table's top and stays in view as the page scrolls, and on a touch
+ * screen or a phone it sits at the bottom of the screen. It counts the selection, offers to extend a selected page to
+ * every matching record, unless the table selects the current page only or more records match than it may select, and
+ * shows two or three bulk actions as buttons, with the rest in a menu. The server runs a bulk action record by record,
+ * skipping those it doesn't allow, and flashes how many it ran on and skipped.
  */
-export function DataTableBulkBar({ table, selection, resource, records, query, base, runner, onDeselected }: Props) {
+export function DataTableBulkBar({
+    table,
+    selection,
+    resource,
+    records,
+    query,
+    base,
+    runner,
+    states,
+    onDeselected,
+}: Props) {
     const t = useTranslator();
     const plural = new Intl.PluralRules(usePage().props.panel.locale);
+    const resourceActions = useResourceActions(resource, runner);
     const { allMatching, setAllMatching, clear } = selection;
     const selected = table.getSelectedRowIds();
     const total = recordsTotal(records);
@@ -81,8 +82,6 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
         if (allMatching && !table.getIsAllPageRowsSelected()) table.toggleAllPageRowsSelected(true);
     }, [allMatching, records.data]);
 
-    if (count === 0) return null;
-
     // With every matching record selected, the search and filters of the query string pick the records.
     const params = new URLSearchParams();
     if (query.search) params.set('search', query.search);
@@ -95,8 +94,17 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
         return allMatching && params.size ? `${url}?${params}` : url;
     };
     const run = (action: Action, trigger: HTMLElement | null) => {
+        if (action.isResourceAction) {
+            const denial = states[action.name]?.authorizationNotification;
+            if (denial) return void toast({ status: 'danger', title: denial });
+            return resourceActions.run(action, trigger);
+        }
         const options: RunOptions = {
             selection: allMatching ? { all: true } : { keys: selected },
+            // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
+            heading: action.modalHeading
+                ? undefined
+                : t('actions.modal.heading_records', { label: actionLabel(action, t, true), records: label(count) }),
             onSuccess: () => {
                 if (!action.deselectRecordsAfterCompletion) return;
                 clear();
@@ -106,12 +114,28 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
         if (builtinName(action) === 'delete') {
             options.heading = t('table.bulk_delete.heading', { records: label(count) });
             options.description = t('table.bulk_delete.description', { label: resource.pluralModelLabel });
+            options.submit = t('table.bulk_delete.submit', { records: label(count) });
         }
         runner.run(action, url(action), trigger, options);
     };
+    const isRunning = (action: Action) =>
+        action.isResourceAction ? resourceActions.isRunning(action) : runner.running === url(action);
+    // A bulk action waits for a selection; an action that runs on no record shows when the user may run it.
+    const waiting: RecordActionState = { disabled: true, tooltip: t('table.selection.none') };
+    const stateOf = (action: Action) =>
+        action.isResourceAction ? states[action.name] : count === 0 ? waiting : NO_STATE;
+    const shown = (item: ActionItem) => ('group' in item ? actionsOf(item.group).some(stateOf) : !!stateOf(item));
+    const items = resource.table.toolbarActions.filter(shown);
+    const isBulk = (item: ActionItem) =>
+        'group' in item ? actionsOf(item.group).every((action) => !action.isResourceAction) : !item.isResourceAction;
+    const bulkActions = actionsOf(resource.table.toolbarActions).filter((action) => !action.isResourceAction);
+    const [buttons, overflow] =
+        bulkActions.length <= SHOWN_BULK_ACTIONS
+            ? [bulkActions, []]
+            : [bulkActions.slice(0, SHOWN_BULK_ACTIONS - 1), bulkActions.slice(SHOWN_BULK_ACTIONS - 1)];
 
     const pageCount = records.data.length;
-    // The banner offers every matching record only when a bulk action may run on that many.
+    // The bar offers every matching record only when a bulk action may run on that many.
     const { selectCurrentPageOnly, maxSelectableRecords } = resource.table;
     const canSelectAll =
         !allMatching &&
@@ -121,59 +145,104 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
         total <= maxSelectableRecords &&
         table.getIsAllPageRowsSelected();
 
+    const trigger = (item: ActionItem, index: number) =>
+        'group' in item ? (
+            <ActionGroupMenu
+                key={index}
+                group={item}
+                states={Object.fromEntries(actionsOf(item.group).map((action) => [action.name, stateOf(action)]))}
+                running={actionsOf(item.group).find(isRunning)?.name}
+                onRun={run}
+                bulk
+            />
+        ) : (
+            <ActionTrigger
+                key={item.name}
+                action={item}
+                state={stateOf(item) ?? NO_STATE}
+                view="button"
+                bulk={!item.isResourceAction}
+                running={isRunning(item)}
+                onRun={(element) => run(item, element)}
+            />
+        );
+
     return (
-        <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
-                <span className="font-medium">{t('table.selection.count', { count })}</span>
-                <Button variant="ghost" size="sm" onClick={clear}>
-                    {t('actions.clear')}
-                </Button>
-                <div className="ml-auto flex flex-wrap items-center gap-2">
-                    {resource.table.toolbarActions.map((item, index) =>
-                        'group' in item ? (
-                            <ActionGroupMenu
-                                key={index}
-                                group={item}
-                                actions={item.group}
-                                states={Object.fromEntries(item.group.map((action) => [action.name, NO_STATE]))}
-                                running={item.group.find((action) => runner.running === url(action))?.name}
-                                onRun={run}
-                                bulk
-                            />
+        <>
+            {items.length > 0 && (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    {items.map((item, index) =>
+                        // The selection bar runs the bulk actions while records are selected; their places here stay.
+                        isBulk(item) && count > 0 ? (
+                            <span key={index} className="invisible" aria-hidden>
+                                {trigger(item, index)}
+                            </span>
                         ) : (
-                            <ActionTrigger
-                                key={item.name}
-                                action={item}
-                                state={NO_STATE}
-                                view="button"
-                                bulk
-                                running={runner.running === url(item)}
-                                onRun={(trigger) => run(item, trigger)}
-                            />
+                            trigger(item, index)
                         ),
                     )}
                 </div>
-            </div>
+            )}
+            {resourceActions.dialog}
 
-            {(canSelectAll || allMatching) && (
-                <div className="flex flex-wrap items-center justify-center gap-1 rounded-lg bg-muted px-3 py-2 text-sm">
-                    {allMatching ? (
-                        <>
-                            <span>{t('table.selection.all_matching', { records: label(count) })}</span>
-                            <Button variant="link" size="sm" onClick={clear}>
-                                {t('table.selection.clear')}
-                            </Button>
-                        </>
-                    ) : (
-                        <>
-                            <span>{t('table.selection.all_on_page', { records: label(pageCount) })}</span>
-                            <Button variant="link" size="sm" onClick={() => setAllMatching(true)}>
+            {/* Out of the page's flow: the gap before it is taken back, so the table starts where it would. */}
+            <div className="sticky top-16 z-20 -mt-4 h-0">
+                {count > 0 && (
+                    <div
+                        role="region"
+                        aria-label={t('table.selection.bar', { label: resource.pluralModelLabel })}
+                        className={cn(
+                            'absolute end-2 top-6 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border-strong bg-popover py-1 ps-3 pe-1 text-sm text-popover-foreground shadow-lg',
+                            'max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:bottom-[calc(--spacing(3)+env(safe-area-inset-bottom))] max-sm:max-w-none',
+                            'pointer-coarse:fixed pointer-coarse:inset-x-3 pointer-coarse:top-auto pointer-coarse:bottom-[calc(--spacing(3)+env(safe-area-inset-bottom))] pointer-coarse:max-w-none',
+                        )}
+                    >
+                        <span role="status" className="font-medium tabular-nums">
+                            {allMatching
+                                ? t('table.selection.all_matching', { records: label(count) })
+                                : t('table.selection.count', { count })}
+                        </span>
+                        {canSelectAll && (
+                            <Button variant="link" size="sm" className="px-0" onClick={() => setAllMatching(true)}>
                                 {t('table.selection.select_all', { records: label(total ?? 0) })}
                             </Button>
-                        </>
-                    )}
-                </div>
-            )}
-        </div>
+                        )}
+                        <div className="ms-auto flex items-center gap-1">
+                            {buttons.map((action) => (
+                                <ActionTrigger
+                                    key={action.name}
+                                    action={action}
+                                    state={NO_STATE}
+                                    view="button"
+                                    bulk
+                                    running={isRunning(action)}
+                                    onRun={(element) => run(action, element)}
+                                />
+                            ))}
+                            {overflow.length > 0 && (
+                                <ActionGroupMenu
+                                    group={{ group: overflow, label: t('table.selection.more') }}
+                                    states={Object.fromEntries(overflow.map((action) => [action.name, NO_STATE]))}
+                                    running={overflow.find(isRunning)?.name}
+                                    onRun={run}
+                                    bulk
+                                />
+                            )}
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('table.selection.clear')}
+                                onClick={() => {
+                                    clear();
+                                    onDeselected();
+                                }}
+                            >
+                                <XIcon />
+                            </Button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </>
     );
 }

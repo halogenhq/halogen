@@ -240,6 +240,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         version,
         without_version_check,
         max_content_width: None,
+        without_sticky_form_actions: false,
+        autosave: None,
     };
     Ok((
         args,
@@ -881,6 +883,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         boot_checks: quote! {
             #dissociate_check
             problems.extend(::halogen::macro_support::live_fields_problem(
+                &form,
+                &::std::format!("{}'s form", ::core::stringify!(#resource)),
+            ));
+            problems.extend(::halogen::macro_support::form_actions_problem(
                 &form,
                 &::std::format!("{}'s form", ::core::stringify!(#resource)),
             ));

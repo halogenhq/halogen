@@ -102,12 +102,60 @@ impl<'a, U: 'static> Relationships<'a, U> {
     }
 }
 
-/// The actions of `items`, in groups or not.
+impl<U: 'static> Relationships<'_, U> {
+    /// The labels of the records that the relationship selects of `modal` choose in `values`, by
+    /// field, as its relationship's options word them for `user`: a modal that opens filled shows
+    /// them before any search. A select whose records the user may not choose has none.
+    pub(crate) async fn labels(
+        &self,
+        user: &U,
+        modal: &[Component],
+        values: &Map<String, Value>,
+    ) -> laravel::Result<Map<String, Value>> {
+        let mut labels = Map::new();
+        for select in relationship_selects(modal) {
+            let (Some(resource), Some((_, related)), Some(value)) = (
+                self.resource,
+                self.related.iter().find(|(column, _)| *column == select.name),
+                values.get(select.name).filter(|value| !value.is_null()),
+            ) else {
+                continue;
+            };
+            let keys = match value {
+                Value::Array(keys) => keys.as_slice(),
+                value => std::slice::from_ref(value),
+            };
+            let options = resource
+                .relationship_options_for(user, select.name, *related, keys)
+                .await?
+                .into_iter()
+                .flatten();
+            let label = match value.is_array() {
+                true => Value::Array(options.map(serde_json::to_value).collect::<Result<_, _>>()?),
+                false => match options.map(|option| option.label).next() {
+                    Some(label) => Value::String(label),
+                    None => continue,
+                },
+            };
+            labels.insert(select.name.to_owned(), label);
+        }
+        Ok(labels)
+    }
+}
+
+/// The actions of `items`, in groups or not, with the footer actions that their modals offer.
 fn actions(items: &[ActionItem]) -> impl Iterator<Item = &schema::Action> {
-    items.iter().flat_map(|item| match item {
-        ActionItem::Action(action) => std::slice::from_ref(&**action),
-        ActionItem::Group(group) => &group.group[..],
-    })
+    fn with_footers<'a>(action: &'a schema::Action, all: &mut Vec<&'a schema::Action>) {
+        all.push(action);
+        for footer in &action.extra_footer_actions {
+            with_footers(footer, all);
+        }
+    }
+    let mut all = Vec::new();
+    for action in items.iter().flat_map(ActionItem::actions) {
+        with_footers(action, &mut all);
+    }
+    all.into_iter()
 }
 
 /// The relationship selects of `components`, inside layouts or not.
@@ -168,11 +216,14 @@ mod tests {
                 ..schema::Action::default()
             }),
             schema::ActionItem::Group(schema::ActionGroup {
-                group: vec![schema::Action {
-                    name: "change-author".into(),
-                    schema: Some(modal),
-                    ..schema::Action::default()
-                }],
+                group: vec![
+                    schema::Action {
+                        name: "change-author".into(),
+                        schema: Some(modal),
+                        ..schema::Action::default()
+                    }
+                    .into(),
+                ],
                 ..schema::ActionGroup::default()
             }),
         ];

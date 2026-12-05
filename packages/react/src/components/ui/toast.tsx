@@ -82,6 +82,21 @@ function ToastDescription({ className, ...props }: ToastPrimitive.Description.Pr
     );
 }
 
+function ToastAction({
+    className,
+    render = <Button variant="outline" size="sm" />,
+    ...props
+}: ToastPrimitive.Action.Props) {
+    return (
+        <ToastPrimitive.Action
+            data-slot="toast-action"
+            render={render}
+            className={cn('shrink-0', className)}
+            {...props}
+        />
+    );
+}
+
 function ToastClose({
     className,
     children,
@@ -104,6 +119,7 @@ const useToastManager = ToastPrimitive.useToastManager;
 
 export {
     Toast,
+    ToastAction,
     ToastClose,
     ToastContent,
     ToastDescription,

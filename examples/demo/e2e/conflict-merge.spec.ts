@@ -14,6 +14,8 @@ async function session(browser: Browser) {
 
 const name = (page: Page) => page.getByLabel('Name', { exact: true });
 const email = (page: Page) => page.getByLabel('Email', { exact: true });
+/** The toast of a save that went through. */
+const saved = (page: Page) => page.locator('[data-slot="toast"]').filter({ hasText: 'Staff member saved' }).first();
 
 /** Saves the page's edit form and waits for the edit page it lands back on. */
 async function save(page: Page) {
@@ -31,7 +33,7 @@ async function saveMerging(page: Page) {
     page.on('request', (request) => request.method() === 'PATCH' && saves.push(JSON.parse(request.postData() ?? '{}')));
     await save(page);
     await page.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
-    await page.getByText('Saved.').first().waitFor();
+    await saved(page).waitFor();
     return saves;
 }
 
@@ -43,7 +45,7 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     await name(mine).fill(`Conflict Tester ${run}`);
     await email(mine).fill(`conflict-${run}@example.com`);
     await mine.getByRole('tab', { name: 'Security' }).click();
-    await mine.getByLabel('Password', { exact: true }).fill('a-password');
+    await mine.getByRole('textbox', { name: 'Password', exact: true }).fill('a-password');
     await mine.getByLabel('Confirm password', { exact: true }).fill('a-password');
     await mine.getByRole('button', { name: 'Create', exact: true }).click();
     await mine.waitForURL(/\/admin\/staff\/\d+\/edit/);
@@ -81,7 +83,7 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     const resolved = mine.waitForResponse((response) => response.request().method() === 'PATCH');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await resolved;
-    await mine.getByText('Saved.').first().waitFor();
+    await saved(mine).waitFor();
     await mine.reload();
     await expect(name(mine), 'taking theirs saves their name').toHaveValue('Their Second Name');
 });

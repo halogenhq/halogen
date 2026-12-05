@@ -2,8 +2,8 @@
 //! page, dashboard and item, it notes what is wrong with it rather than panicking, and the panel's
 //! boot then fails once, with a report of every problem: slugs that two resources or pages share or
 //! that the panel's own routes take, empty labels, relationships whose related model has no
-//! resource, and what each resource's `new` found, such as a field it can't save or a cursor sort by
-//! a nullable column. A [`Plugin`](crate::Plugin)'s problems name the plugin, and so do those of its
+//! resource, actions of one page that share a key binding, and what each resource's `new` found,
+//! such as a field it can't save or a cursor sort by a nullable column. A [`Plugin`](crate::Plugin)'s problems name the plugin, and so do those of its
 //! ID, its schema version and the components it renders, in its custom fields, columns, entries,
 //! widgets, pages and render hooks, that its asset modules don't list. With the application's final
 //! configuration, the boot also checks the disks of the panel's files, which must be configured and
@@ -71,7 +71,7 @@ struct PluginScope {
 impl BootChecks {
     /// Notes the resource that the type `name` builds: its slug, what its `new` found, and its empty
     /// labels and action modals' relationship selects that its form has none like.
-    pub(crate) fn resource<U>(&mut self, name: &str, resource: &dyn Resource<U>) {
+    pub(crate) fn resource<U: 'static>(&mut self, name: &str, resource: &dyn Resource<U>) {
         self.slugs.push((self.owner(name), resource.slug().to_owned()));
         self.problems.extend_from_slice(resource.problems());
         let schema = resource.schema();
@@ -79,6 +79,15 @@ impl BootChecks {
         self.custom_widgets(name, resource.header_widgets());
         self.custom_widgets(name, resource.footer_widgets());
         self.unlabeled(name, &unlabeled(&schema), "Title");
+        self.problems.extend(crate::action::key_binding::resource_problems(
+            name,
+            &schema.table,
+            &resource.page_headers(),
+        ));
+        self.problems.extend(crate::action::form_action::problems::<U>(
+            &format!("{name}'s form"),
+            &resource.form_actions(),
+        ));
         let unrelated = crate::action::unrelated_selects(&schema);
         if !unrelated.is_empty() {
             self.problems.push(format!(
@@ -104,6 +113,10 @@ impl BootChecks {
         }
         unlabeled_actions(&schema.header_actions, &mut unlabeled);
         self.unlabeled(name, &unlabeled, "Title");
+        self.problems.extend(crate::action::key_binding::page_problems(
+            name,
+            [&schema.header_actions[..]],
+        ));
         self.problems.extend(page.problems(name));
     }
 
@@ -496,10 +509,7 @@ fn unlabeled(schema: &schema::Resource) -> Vec<String> {
 
 /// Adds the actions of `items` with an empty label to `unlabeled`, and the fields of their modals.
 fn unlabeled_actions(items: &[ActionItem], unlabeled: &mut Vec<String>) {
-    let actions = items.iter().flat_map(|item| match item {
-        ActionItem::Action(action) => std::slice::from_ref(&**action),
-        ActionItem::Group(group) => &group.group[..],
-    });
+    let actions = items.iter().flat_map(ActionItem::actions);
     for action in actions {
         let owner = format!("the action `{}`", action.name);
         for component in action.schema.iter().flatten() {
@@ -599,7 +609,7 @@ mod tests {
             }
             .into(),
             ActionItem::Group(ActionGroup {
-                group: vec![action("archive", "")],
+                group: vec![action("archive", "").into()],
                 ..ActionGroup::default()
             }),
         ];

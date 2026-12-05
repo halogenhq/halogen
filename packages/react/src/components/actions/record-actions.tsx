@@ -1,11 +1,14 @@
 import { cn } from 'cn';
-import { ActionGroupMenu } from '@/components/actions/action-group-menu';
+import { useRef, type ReactNode } from 'react';
+import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
+import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator, type Translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
-import type { Action, ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@/types';
+import { toast } from '@/lib/toast';
+import type { Action, ActionGroup, ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@/types';
 
 type Props = {
     /** The schema's actions, such as the table's `recordActions`. */
@@ -16,63 +19,184 @@ type Props = {
     record: ResourceRecord;
     /** The record's URL, under which its actions run. */
     recordUrl: string;
+    /** The resource's URL, under which the actions that run on no record run, such as a page header's. */
+    resourceUrl?: string;
     runner: ActionRunner;
     /** How an action's trigger shows when the action doesn't say. */
     view: ActionView;
     /** Classes beside the row's own, such as `flex-wrap` in a page's header. */
     className?: string;
+    /** The keys of the table's selected records, which an action that reads the selection runs on. */
+    selected?: string[];
 };
 
 /**
- * A record's actions: each that the record shows, as its trigger or in its group's menu. An action without a modal
- * runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal first. The built-in
- * Edit and View are links to the record's pages, and the built-in Delete asks to confirm the record's deletion.
+ * A record's actions in a page's header: each that the record shows, as its trigger or in its group's menu. An action
+ * without a modal runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal
+ * first. The built-in Edit and View are links to the record's pages, and the built-in Delete asks to confirm the
+ * record's deletion. An action that the policy denies with `authorizationNotification` shows the denial as a toast, and
+ * doesn't run.
  */
-export function RecordActions({ items, states, resource, record, recordUrl, runner, view, className }: Props) {
-    const t = useTranslator();
-    // An action that shows its page in a modal opens the page's URL; any other runs at its endpoint.
-    const url = (action: Action) =>
-        (action.inModal && states[action.name]?.url) || `${recordUrl}/actions/${encodeURIComponent(action.name)}`;
-    const run = (action: Action, trigger: HTMLElement | null) =>
-        runner.run(action, url(action), trigger, wording(action, resource, record, t));
-    const running = items
-        .flatMap((item) => ('group' in item ? item.group : [item]))
-        .find((action) => runner.running === url(action))?.name;
-
+export function RecordActions(props: Props) {
+    const { items, view, className } = props;
+    const { element, states, run, running } = useRecordRun(props);
     return (
-        <div className={cn('flex items-center justify-end gap-3', className)}>
-            {items.map((item, index) =>
-                'group' in item ? (
-                    <ActionGroupMenu
-                        key={index}
-                        group={item}
-                        actions={item.group.filter((action) => states[action.name])}
-                        states={states}
-                        running={running}
-                        onRun={run}
-                    />
-                ) : (
-                    states[item.name] && (
-                        <ActionTrigger
-                            key={item.name}
-                            action={item}
-                            state={states[item.name]}
-                            view={view}
-                            running={running === item.name}
-                            onRun={(trigger) => run(item, trigger)}
-                        />
-                    )
-                ),
-            )}
+        <div ref={element} className={cn('flex items-center justify-end gap-3', className)}>
+            {items.map((item, index) => trigger(item, index, states, view, running, run))}
         </div>
     );
 }
 
-/** The built-in Delete's modal, which names the record it deletes. */
-function wording(action: Action, resource: Resource, record: ResourceRecord, t: Translator): RunOptions {
-    if (builtinName(action) !== 'delete') return {};
+/** A table's row actions in their two slots: the one shown inline, and the trailing menu of the others. */
+export type RowSlots = { primary?: ActionItem; menu?: ActionGroup };
+
+/**
+ * How a table lays its rows' actions out, the same on every list. The row opens its record, so the built-in Edit and
+ * View go in the trailing menu, unless the table's rows open nothing, as an embedded table's don't. One action may show
+ * inline: the first that isn't a danger action, or a group that joins its buttons. Every other action goes in the
+ * trailing menu, which keeps a single group's label and sections, so that a row never shows a destructive link.
+ */
+export function rowSlots(items: ActionItem[], rowsOpenRecords: boolean): RowSlots {
+    const primary = items.find((item) =>
+        'group' in item
+            ? item.buttonGroup === true
+            : item.color !== 'danger' &&
+              builtinName(item) !== 'delete' &&
+              !(rowsOpenRecords && (builtinName(item) === 'edit' || builtinName(item) === 'view')),
+    );
+    const rest = items.filter((item) => item !== primary);
+    if (rest.length === 0) return { primary };
+    const [only] = rest;
+    const menu = rest.length === 1 && 'group' in only && !only.buttonGroup ? only : { group: rest };
+    return { primary, menu };
+}
+
+/** Whether the record shows any action of `item`. */
+export function isShown(item: ActionItem, states: Record<string, RecordActionState>) {
+    return actionsOf([item]).some((action) => states[action.name]);
+}
+
+type RowProps = Props & {
+    slots: RowSlots;
+    /** Which slots any row of the page fills, which every row keeps room for, so that the slots line up. */
+    reserved: { primary: boolean; menu: boolean };
+};
+
+/**
+ * A table's row actions in stable slots (see `rowSlots`): a slot that this row leaves empty, but another row fills,
+ * keeps its room, so that the actions line up down the table.
+ */
+export function RowActions(props: RowProps) {
+    const { view, slots, reserved } = props;
+    const { element, states, run, running } = useRecordRun(props);
+    const slot = (item: ActionItem | undefined, isReserved: boolean, render: (item: ActionItem) => ReactNode) => {
+        if (!item) return null;
+        if (isShown(item, states)) return render(item);
+        if (!isReserved) return null;
+        // An invisible copy of the slot's trigger, which holds its width.
+        const placeholder = Object.fromEntries(actionsOf([item]).map((action) => [action.name, {}]));
+        return (
+            <span className="invisible" aria-hidden>
+                {trigger(item, 0, placeholder, view, undefined, () => {})}
+            </span>
+        );
+    };
+    return (
+        <div ref={element} className="flex items-center justify-end gap-3">
+            {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, states, view, running, run))}
+            {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, states, view, running, run))}
+        </div>
+    );
+}
+
+/** An item's trigger: an action's own, or its group's menu or joined buttons. */
+function trigger(
+    item: ActionItem,
+    index: number,
+    states: Record<string, RecordActionState>,
+    view: ActionView,
+    running: string | undefined,
+    run: (action: Action, trigger: HTMLElement | null) => void,
+) {
+    if ('group' in item)
+        return <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />;
+    return (
+        states[item.name] && (
+            <ActionTrigger
+                key={item.name}
+                action={item}
+                state={states[item.name]}
+                view={view}
+                running={running === item.name}
+                onRun={(element) => run(item, element)}
+            />
+        )
+    );
+}
+
+/**
+ * How a record's actions run, with their shortcuts, which run on the row that holds the focus. An action that reads the
+ * table's selection posts the selected records' keys in its input, and waits, disabled with a hint, until records are
+ * selected.
+ */
+function useRecordRun({
+    items,
+    states: given,
+    resource,
+    record,
+    recordUrl,
+    resourceUrl,
+    runner,
+    selected = [],
+}: Props) {
+    const t = useTranslator();
+    const states = withSelection(given, actionsOf(items), selected, t);
+    // An action that shows its page in a modal opens the page's URL; any other runs at its endpoint, the record's or,
+    // for one that runs on no record, the resource's.
+    const url = (action: Action) =>
+        (action.inModal && states[action.name]?.url) ||
+        `${action.isResourceAction && resourceUrl ? resourceUrl : recordUrl}/actions/${encodeURIComponent(action.name)}`;
+    const run = (action: Action, trigger: HTMLElement | null) => {
+        const denial = states[action.name]?.authorizationNotification;
+        if (denial) return void toast({ status: 'danger', title: denial });
+        const field = action.selectedRecordsField;
+        const options = wording(action, resource, record, t);
+        runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected } } : options);
+    };
+    const actions = actionsOf(items);
+    const running = actions.find((action) => runner.running === url(action))?.name;
+    const element = useRef<HTMLDivElement>(null);
+    useActionKeyBindings(actions, states, run, running, element);
+    return { element, states, run, running };
+}
+
+/** `states`, with each shown action that reads the selection disabled while nothing is selected. */
+function withSelection(
+    states: Record<string, RecordActionState>,
+    actions: Action[],
+    selected: string[],
+    t: Translator,
+): Record<string, RecordActionState> {
+    if (selected.length > 0) return states;
+    const waiting = actions.filter((action) => action.selectedRecordsField && states[action.name]);
+    if (waiting.length === 0) return states;
+    const hint = { disabled: true, tooltip: t('table.selection.none') };
     return {
-        heading: t('table.delete.heading', { title: recordTitle(resource, record) }),
+        ...states,
+        ...Object.fromEntries(waiting.map((action) => [action.name, { ...states[action.name], ...hint }])),
+    };
+}
+
+/**
+ * The modal's wording on the record: its heading names the record, and the built-in Delete's says what goes, with a
+ * button that names it.
+ */
+function wording(action: Action, resource: Resource, record: ResourceRecord, t: Translator): RunOptions {
+    const title = recordTitle(resource, record);
+    if (builtinName(action) !== 'delete') return { record: title };
+    return {
+        heading: t('table.delete.heading', { title }),
         description: t('table.delete.description', { label: resource.modelLabel }),
+        submit: t('table.delete.submit', { label: resource.modelLabel }),
     };
 }

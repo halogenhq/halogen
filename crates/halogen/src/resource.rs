@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
 use crate::console::doctor::Inspection;
 use crate::export::{Export, QueuedExport};
@@ -32,8 +33,8 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// Every method that reads or writes records checks the policy: `view_any` for `index`,
 /// `matching_keys` and `export`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
 /// `view_record`, `update` for `edit_record` and `update`, and the action's own `authorize` for
-/// `run_action` and for each record of `run_bulk_action`, such as `delete` for the built-in
-/// `DeleteAction` and `DeleteBulkAction`. The relationship methods read the related models' records
+/// `run_action`, `run_record_less_action` and each record of `run_bulk_action`, such as `delete` for
+/// the built-in `DeleteAction` and `DeleteBulkAction`. The relationship methods read the related models' records
 /// through those models' resources, which the panel authorizes.
 ///
 /// Every method that reads records reads only those of the resource's query scope, its optional
@@ -75,15 +76,46 @@ pub trait Resource<U>: Send + Sync {
     /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
     fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
 
+    /// The create page's form as [`form_for`](Self::form_for) gives it, starting with the values of
+    /// `fill`, by field, which the page's URL sets as `?fill[post_id]=12`. A value is kept when it is
+    /// one of its column's, for a field that a create writes and that `user` may see and change, and
+    /// the create validates it as any other input.
+    fn create_form_for<'a>(
+        &'a self,
+        user: &'a U,
+        fill: Map<String, Value>,
+    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
+        let _ = fill;
+        self.form_for(user)
+    }
+
     /// The fields of the form, which the uploads of its file fields and the previews of their files
     /// read.
     fn form_fields(&self) -> Vec<&Field>;
+
+    /// The form's actions, on its fields and in its rows of [`Actions`](crate::form::Actions),
+    /// which its pages show and run (see [`FormAction`](crate::action::FormAction)).
+    fn form_actions(&self) -> Vec<&crate::macro_support::FormActionEntry>;
 
     /// The table's record and bulk actions as `user` sees them, which the schema of every page
     /// carries: their modals without the fields that `visible_to` hides from the user, and with
     /// those that `editable_by` keeps them from changing read-only (see
     /// [`Actions::to_schema_for`](crate::action::Actions::to_schema_for)).
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions>;
+
+    /// The actions in the header of the list or the create page, `page`, as `user` sees them, with
+    /// what each is for them. The list's states also hold those of its table's toolbar actions that
+    /// run on no record. None by default, as a relation manager has none.
+    fn page_header_for<'a>(&'a self, user: &'a U, page: RecordLessPage) -> BoxFuture<'a, PageHeader> {
+        let _ = (user, page);
+        Box::pin(async { Ok(PageHeader::default()) })
+    }
+
+    /// The actions in the header of each of the resource's pages as declared, the same for every
+    /// user, whose key bindings the boot checks. None by default, as a relation manager has none.
+    fn page_headers(&self) -> PageHeaders {
+        PageHeaders::default()
+    }
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
@@ -323,6 +355,41 @@ pub trait Resource<U>: Send + Sync {
         database_transactions: bool,
     ) -> BoxFuture<'a, ActionResult>;
 
+    /// Runs the action named `action` that runs on no record, one of a page's header or of the
+    /// table's toolbar, with the modal's `input`. An unknown action is a `404`, one that the page
+    /// doesn't offer the user a `403` (see [`RecordLessAction::authorize`](crate::action::RecordLessAction::authorize)),
+    /// a run over the action's rate limit a `429`, and invalid input a `422`, as for
+    /// [`run_action`](Self::run_action). No record is locked, so the action opens a transaction of
+    /// its own when its writes need one, as a schema page's action does. A `404` by default, as for a
+    /// relation manager.
+    fn run_record_less_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, ActionResult> {
+        let _ = (user, action, input, related);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// What the modal of the record action named `action` shows of the record whose route key is
+    /// `key`, which the pages load as their `actionModal` prop when it opens (see
+    /// [`Actions::modal`](crate::action::Actions::modal)): a footer action's reads `input`, its
+    /// parent's input. The record and the action are found and authorized as for
+    /// [`run_action`](Self::run_action). None by default, which is a `404`.
+    fn action_modal<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        action: &'a str,
+        input: Option<Map<String, Value>>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::ActionModal> {
+        let _ = (user, key, action, input, related);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
     /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
     /// gets its own transaction, in which it is read again, locked, and checked again against the
@@ -534,6 +601,40 @@ pub struct TableActions {
     pub toolbar_actions: Vec<schema::ActionItem>,
 }
 
+/// A page of a resource without a record, whose header shows only actions that run on none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RecordLessPage {
+    /// The list, `/{resource}`.
+    Index,
+    /// The create page, `/{resource}/create`.
+    Create,
+}
+
+/// The header of the list or the create page as one user sees it, which
+/// [`Resource::page_header_for`] returns.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PageHeader {
+    /// The actions in the header, with their modals as the user may see them.
+    pub actions: Vec<schema::ActionItem>,
+    /// What each action that the page shows is for the user, by name. The page doesn't show one
+    /// without a state.
+    pub states: BTreeMap<String, schema::RecordActionState>,
+}
+
+/// The actions in the header of each page of a resource as declared, which
+/// [`Resource::page_headers`] returns.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PageHeaders {
+    /// The list's, `index_header_actions`.
+    pub index: Vec<schema::ActionItem>,
+    /// The create page's, `create_header_actions`.
+    pub create: Vec<schema::ActionItem>,
+    /// The edit page's, `edit_header_actions`.
+    pub edit: Vec<schema::ActionItem>,
+    /// The View page's, `view_header_actions`.
+    pub view: Vec<schema::ActionItem>,
+}
+
 /// The model and the user of a resource, which its actions are typed by.
 /// `#[halogen::resource]` implements it.
 pub trait ModelResource: Send + Sync + 'static {
@@ -549,6 +650,10 @@ pub trait ModelResource: Send + Sync + 'static {
         record: &Self::Model,
         ability: RecordAbility,
     ) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// Whether `user` may create a record under the resource's policy, which a copy of a record
+    /// asks.
+    fn check_create(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
 
     /// The URL of the list.
     fn index_url() -> laravel::Result<String>;
@@ -628,8 +733,8 @@ pub struct FormRecord {
     pub record: Value,
     /// The URLs of the entries that link, by name.
     pub entry_urls: BTreeMap<String, String>,
-    /// The actions in the page's header: `DeleteAction` on the edit page, `EditAction` on the View
-    /// page.
+    /// The actions in the page's header, which `edit_header_actions` and `view_header_actions` list:
+    /// by default `ViewAction` and `DeleteAction` on the edit page, and `EditAction` on the View page.
     pub header_actions: Vec<schema::ActionItem>,
     /// What each of them is on the record, by name. The record doesn't show one without a state.
     pub action_states: BTreeMap<String, schema::RecordActionState>,
@@ -645,6 +750,14 @@ pub struct SavedRecord {
     pub key: String,
     /// What the user may now do to the record.
     pub can: Abilities,
+    /// The value of the record's title attribute, which the toast names.
+    pub title: Option<String>,
+    /// The URL of the page that the resource's `create_page_redirect` or `edit_page_redirect` hook
+    /// chooses, if it has one.
+    pub redirect: Option<String>,
+    /// The toast that the resource's `created_notification` or `saved_notification` hook gives, if it
+    /// has one: `Some(None)` sends none.
+    pub notification: Option<Option<Notification>>,
 }
 
 /// What [`Resource::update`] did.
@@ -1002,6 +1115,8 @@ mod tests {
             infolist: None,
             table: table.to_schema(),
             max_content_width: None,
+            form_actions_are_sticky: true,
+            autosave: None,
         }
     }
 

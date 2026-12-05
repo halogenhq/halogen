@@ -17,26 +17,30 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use halogen::action::{
-    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, DetachAction, DissociateAction,
-    EditAction, UrlAction, ViewAction,
+    ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, DetachAction,
+    DissociateAction, EditAction, FormAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::FormState;
 use halogen::form::{
-    Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, FileUpload, Form, Grid, Group,
-    Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorTool,
-    Section, Select, Step, Tab, Tabs, TagsInput, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field,
+    Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid,
+    Group, Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor,
+    RichEditorTool, Section, Select, Step, Tab, Tabs, TagsInput, TextInput, Textarea, TimePicker, Toggle,
+    ToggleButtons, Wizard, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions, RecordActions};
-use halogen::schema::{self, Alignment, Breakpoint, Breakpoints, FiltersLayout};
+use halogen::schema::{
+    self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
+};
 use halogen::table::{
-    DateFilter, IconColumn, ImageColumn, QueryFilter, RelationKey, RelationValue, SelectFilter, Table, TernaryFilter,
-    TextColumn,
+    ColumnManagerLayout, DateFilter, IconColumn, ImageColumn, QueryFilter, RelationKey, RelationValue, SelectFilter,
+    Table, TableDensity, TernaryFilter, TextColumn,
 };
 use halogen::{
-    ActionDefinition, ActionResult, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status, Width,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status,
+    Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
@@ -179,6 +183,10 @@ impl ModelResource for Posts {
     type User = Editor;
 
     async fn check(_: &Editor, _: &Post, _: RecordAbility) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn check_create(_: &Editor) -> laravel::Result<Access> {
         Ok(Access::allow())
     }
 
@@ -359,6 +367,12 @@ fn with_props(mut case: Value, props: Value) -> Value {
 /// opens its modal.
 fn clicking(mut case: Value, query: Value) -> Value {
     case["click"] = query;
+    case
+}
+
+/// `case`, whose page is clicked at each of `queries` in turn first, such as a row's menu and then its item.
+fn clicking_through(mut case: Value, queries: Vec<Value>) -> Value {
+    case["click"] = Value::Array(queries);
     case
 }
 
@@ -1093,6 +1107,87 @@ fn builder() -> Vec<Value> {
         ),
     ]
 }
+fn section_actions() -> Vec<Value> {
+    vec![form(
+        "a section that saves alone on the edit page",
+        Operation::Edit,
+        Form::<Post>::new().components((Section::new("Search")
+            .footer_actions([SaveSectionAction])
+            .schema((TextInput::new(Post::keywords),)),)),
+        json!({ "keywords": "rust, wasm" }),
+        vec![role("heading", "Search"), role("textbox", "Keywords")],
+    )]
+}
+
+macro_rules! form_action {
+    ($name:ident, |$definition:ident| $build:expr) => {
+        #[derive(halogen::Action)]
+        struct $name;
+
+        impl FormAction<Post> for $name {
+            type User = Editor;
+
+            fn definition($definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+                $build
+            }
+
+            async fn authorize(_: &Editor, _: Option<&Post>) -> laravel::Result<Access> {
+                Ok(Access::allow())
+            }
+
+            async fn handle(_: &mut FormState<Post>, _: &Editor) -> laravel::Result<ActionResult> {
+                Ok(ActionResult::none())
+            }
+        }
+    };
+}
+
+form_action!(SuggestKeywords, |definition| definition
+    .label("Suggest keywords")
+    .icon(Icon::Star)
+    .icon_button());
+form_action!(CheckLinks, |definition| definition
+    .label("Check links")
+    .requires_confirmation());
+form_action!(ShortenTitle, |definition| definition.label("Shorten").link());
+
+fn form_actions() -> Vec<Value> {
+    vec![with_props(
+        form(
+            "actions beside a field's hint, inside its input's box and in a row among the form's components, which \
+             the browser runs alone or the server runs on the form's state",
+            Operation::Create,
+            Form::<Post>::new().components((
+                TextInput::new(Post::title).hint_action::<ShortenTitle>(),
+                TextInput::new(Post::slug)
+                    .hint_client_action(ClientAction::set(
+                        "Generate from title",
+                        Post::slug,
+                        Post::title,
+                        Derive::Slug,
+                    ))
+                    .suffix_client_action(
+                        ClientAction::copy("Copy slug", Post::slug)
+                            .icon(Icon::Copy)
+                            .icon_button(),
+                    ),
+                TextInput::new(Post::keywords).prefix_action::<SuggestKeywords>(),
+                halogen::form::Actions::new().add::<CheckLinks>(),
+            )),
+            json!({ "title": "Hello, World!" }),
+            vec![
+                label("Title"),
+                role("button", "Shorten"),
+                role("button", "Generate from title"),
+                role("button", "Copy slug"),
+                role("button", "Suggest keywords"),
+                role("button", "Check links"),
+            ],
+        ),
+        json!({ "formActions": { "shorten-title": {}, "suggest-keywords": {}, "check-links": {} } }),
+    )]
+}
+
 fn layouts() -> Vec<Value> {
     vec![
         form(
@@ -1715,7 +1810,7 @@ fn tables() -> Vec<Value> {
                     .to_schema();
                 // The resource sets these beside its table, as `#[halogen::resource]` does; no builder sets the
                 // reserved `live` yet.
-                table.exportable = true;
+                table.toolbar_actions = BulkActions::<Posts>::new().add_import().add_export().to_schema();
                 table.importer = Some(import.to_schema(&form));
                 table.live = Some(schema::Live { auto: false });
                 table
@@ -1739,54 +1834,66 @@ fn record_actions() -> Vec<Value> {
     };
     let first = || json!([posts()[0].clone()]);
     vec![
-        list(
-            "the built-in edit, view and delete",
-            table(
-                Actions::new()
-                    .add::<ViewAction>()
-                    .add::<EditAction>()
-                    .add::<DeleteAction>(),
-            ),
-            first(),
-            vec![
-                role_named("button", "actions.view"),
-                role_named("button", "actions.edit"),
-                role_named("button", "actions.delete"),
-            ],
-        ),
         clicking(
+            list(
+                "the built-in edit, view and delete",
+                table(
+                    Actions::new()
+                        .add::<ViewAction>()
+                        .add::<EditAction>()
+                        .add::<DeleteAction>(),
+                ),
+                first(),
+                vec![
+                    role_named("menuitem", "actions.view"),
+                    role_named("menuitem", "actions.edit"),
+                    role_named("menuitem", "actions.delete"),
+                ],
+            ),
+            role_named("button", "table.actions.open"),
+        ),
+        clicking_through(
             list(
                 "the built-in delete's confirmation",
                 table(Actions::new().add::<DeleteAction>()),
                 first(),
                 vec![any("alertdialog")],
             ),
-            role_named("button", "actions.delete"),
+            vec![
+                role_named("button", "table.actions.open"),
+                role_named("menuitem", "actions.delete"),
+            ],
         ),
-        clicking(
+        clicking_through(
             list(
                 "the built-in view in a modal",
                 table(Actions::new().add_with::<ViewAction>(|definition| definition.in_modal())),
                 first(),
                 vec![any("dialog")],
             ),
-            role_named("button", "actions.view"),
-        ),
-        list(
-            "a link, a button and an icon button, with colors, icons and a tooltip",
-            table(
-                Actions::new().add::<Feature>().add::<Pin>().add::<Archive>().add_url(
-                    UrlAction::new("View on the blog")
-                        .url(|_: &Post| Some("https://forge.example/rust".to_owned()))
-                        .open_url_in_new_tab(),
-                ),
-            ),
-            first(),
             vec![
-                role("button", "Feature"),
-                role("button", "Pin"),
-                role("button", "Archive"),
+                role_named("button", "table.actions.open"),
+                role_named("menuitem", "actions.view"),
             ],
+        ),
+        clicking(
+            list(
+                "a link, a button and an icon button, with colors, icons and a tooltip",
+                table(
+                    Actions::new().add::<Feature>().add::<Pin>().add::<Archive>().add_url(
+                        UrlAction::new("View on the blog")
+                            .url(|_: &Post| Some("https://forge.example/rust".to_owned()))
+                            .open_url_in_new_tab(),
+                    ),
+                ),
+                first(),
+                vec![
+                    role("menuitem", "Pin"),
+                    role("menuitem", "Archive"),
+                    role("menuitem", "View on the blog"),
+                ],
+            ),
+            role_named("button", "table.actions.open"),
         ),
         clicking(
             list(
@@ -1807,7 +1914,7 @@ fn record_actions() -> Vec<Value> {
                 "a slide-over with a required field",
                 table(Actions::new().add::<HandOver>()),
                 first(),
-                vec![role("dialog", "Hand over"), role("textbox", "Reason")],
+                vec![any("dialog"), role("textbox", "Reason")],
             ),
             role("button", "Hand over"),
         ),
@@ -1830,6 +1937,69 @@ fn record_actions() -> Vec<Value> {
                 ],
             ),
             role_named("button", "table.actions.open"),
+        ),
+    ]
+}
+
+fn action_presentation() -> Vec<Value> {
+    let table = |actions: Actions<Posts>| {
+        let mut table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .to_schema();
+        table.record_actions = actions.to_schema();
+        table
+    };
+    let first = || json!([posts()[0].clone()]);
+    vec![
+        clicking(
+            list(
+                "a badge, an outlined large button with its icon after its label, a label from md up and a count badge",
+                table(
+                    Actions::new()
+                        .add_with::<Feature>(|definition| definition.badge().color(Color::Info))
+                        .add_with::<Pin>(|definition| {
+                            definition
+                                .outlined()
+                                .size(ActionSize::Large)
+                                .icon_position(IconPosition::After)
+                        })
+                        .add_with::<Archive>(|definition| definition.button().labeled_from(Breakpoint::Md))
+                        .add_with::<Duplicate>(|definition| {
+                            definition.count_badge(Badge::new(3).color(Color::Warning))
+                        }),
+                ),
+                first(),
+                vec![role("menuitem", "Pin"), role("menuitem", "Archive"), text("3")],
+            ),
+            role_named("button", "table.actions.open"),
+        ),
+        clicking(
+            list(
+                "a menu with a labelled section, placed above its trigger, narrow and short",
+                table(
+                    Actions::new().group(
+                        ActionGroup::new()
+                            .add::<Duplicate>()
+                            .group(ActionGroup::new().label("Danger zone").add::<Unpublish>())
+                            .dropdown_placement(DropdownPlacement::TopStart)
+                            .dropdown_width(Width::Small)
+                            .max_height(240),
+                    ),
+                ),
+                first(),
+                vec![
+                    role("menuitem", "Duplicate"),
+                    text("Danger zone"),
+                    role("menuitem", "Unpublish"),
+                ],
+            ),
+            role_named("button", "table.actions.open"),
+        ),
+        list(
+            "a button group",
+            table(Actions::new().group(ActionGroup::new().button_group().add::<Pin>().add::<Archive>())),
+            first(),
+            vec![any("group"), role("button", "Pin"), role("button", "Archive")],
         ),
     ]
 }
@@ -1862,9 +2032,49 @@ fn toolbar_actions() -> Vec<Value> {
                     BulkActions::new().group(BulkActionGroup::new().add::<ArchiveSelected>().add::<FeatureSelected>()),
                 ),
                 posts(),
-                vec![role_named("button", "table.actions.open_bulk")],
+                vec![role("button", "Archive selected"), role("button", "Feature selected")],
             ),
             role_named("checkbox", "table.selection.select_row"),
+        ),
+    ]
+}
+
+fn table_layout() -> Vec<Value> {
+    let table =
+        || Table::<Post>::new().columns((TextColumn::new(Post::title), TextColumn::new(Post::status).toggleable()));
+    vec![
+        list(
+            "a selectable list without bulk actions, comfortable, which forgets its query",
+            table()
+                .selectable()
+                .density(TableDensity::Comfortable)
+                .without_query_persistence()
+                .to_schema(),
+            posts(),
+            vec![
+                role_named("checkbox", "table.selection.select_page"),
+                role_named("button", "table.columns"),
+            ],
+        ),
+        clicking(
+            list(
+                "a column manager in a modal of two columns",
+                table()
+                    .column_manager_layout(ColumnManagerLayout::Modal)
+                    .column_manager_columns(2)
+                    .to_schema(),
+                posts(),
+                vec![any("dialog"), role_named("button", "table.layout.apply")],
+            ),
+            role_named("button", "table.columns"),
+        ),
+        list(
+            "a list without a column to toggle, which shows no column manager",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .to_schema(),
+            posts(),
+            vec![role("columnheader", "Title")],
         ),
     ]
 }
@@ -1890,7 +2100,7 @@ fn relation_manager_actions() -> Vec<Value> {
                 role_named("button", "actions.create"),
                 role_named("button", "actions.attach"),
                 role_named("button", "actions.edit"),
-                role_named("button", "actions.detach"),
+                role_named("button", "table.actions.open"),
             ],
         ),
         list(
@@ -1902,8 +2112,7 @@ fn relation_manager_actions() -> Vec<Value> {
             json!([posts()[0].clone()]),
             vec![
                 role_named("button", "actions.associate"),
-                role_named("button", "actions.delete"),
-                role_named("button", "actions.dissociate"),
+                role_named("button", "table.actions.open"),
             ],
         ),
     ]
@@ -1960,6 +2169,16 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "A form's Section, Grid, Group, Fieldset, Callout, Tabs and Tab, Wizard and Step, and an entry in a form.",
             layouts(),
         ),
+        (
+            "section-actions",
+            "A form Section's footer actions, which its edit page shows.",
+            section_actions(),
+        ),
+        (
+            "form-actions",
+            "Actions in a form: a field's hint, prefix and suffix actions and a row of Actions.",
+            form_actions(),
+        ),
         ("text-entry", "TextEntry.", text_entry()),
         ("icon-entry", "IconEntry.", icon_entry()),
         ("image-entry", "ImageEntry.", image_entry()),
@@ -1985,9 +2204,19 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             record_actions(),
         ),
         (
+            "action-presentation",
+            "Record actions' triggers, badges, menu sections and placement, and button groups.",
+            action_presentation(),
+        ),
+        (
             "toolbar-actions",
             "Bulk actions: the built-in delete, the host's and groups.",
             toolbar_actions(),
+        ),
+        (
+            "table-layout",
+            "A table's selection without bulk actions, density, query persistence and column manager.",
+            table_layout(),
         ),
         (
             "relation-manager-actions",

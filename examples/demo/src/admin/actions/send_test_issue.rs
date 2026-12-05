@@ -35,7 +35,7 @@ impl Action<IssueResource> for SendTestIssue {
 }
 
 /// The issue as plain text: the editor's note, then each section.
-fn text(issue: &Issue) -> String {
+pub(super) fn text(issue: &Issue) -> String {
     let sections = issue.sections.0.iter().map(|section| match section {
         IssueSection::Heading(heading) => format!("## {}", heading.content),
         IssueSection::Story(story) => format!("{}\n{}\n{}", story.title, story.summary, story.url),

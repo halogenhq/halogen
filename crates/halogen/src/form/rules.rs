@@ -834,7 +834,8 @@ impl<M: 'static> Form<M> {
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
     ///   or have a `default` or `default_for`, so that the create page asks for a value that the INSERT would otherwise
-    ///   fail without. A field hidden, disabled or read-only on create isn't written there, and
+    ///   fail without, unless another field of the column, such as a
+    ///   [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), gives it one. A field hidden, disabled or read-only on create isn't written there, and
     ///   neither is one that a condition or a policy method can hide or lock, so its `default` only
     ///   states that a `creating` hook gives the column a value.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
@@ -851,9 +852,16 @@ impl<M: 'static> Form<M> {
                 });
             }
         }
+        // A column that one of its fields gives a value without the user, such as a
+        // `Hidden::fill_on_create` beside a select that the create page hides, needs no other.
+        let given: Vec<&str> = fields
+            .iter()
+            .filter(|field| field.has_default())
+            .map(|field| field.name())
+            .collect();
         let fields: Vec<_> = fields
             .into_iter()
-            .filter(|field| required.contains(&field.name()) && !field.has_default())
+            .filter(|field| required.contains(&field.name()) && !given.contains(&field.name()))
             .filter(|field| field.can_be_left_out() || !field.is_required_on(Operation::Create))
             .map(Field::name)
             .collect();
@@ -909,7 +917,8 @@ impl fmt::Display for SchemaError {
                 f,
                 "a create could leave out {}, whose column the model requires: show the field on create, with no \
                  condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, \
-                 give it a `default(..)`, or make the column an `Option` or `#[default]`",
+                 give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or \
+                 `#[default]`",
                 names(fields, ", ")
             ),
             Self::ConditionCycle(fields) => write!(

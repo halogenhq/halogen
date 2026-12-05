@@ -254,8 +254,9 @@ impl<M, I: 'static> Repeater<M, I> {
 field!(Repeater<I>);
 
 /// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
-/// as "`members` repeater's items", is one that only a form's own fields can be, or when its
-/// conditions read one another in a cycle, so that the panel fails to boot.
+/// as "`members` repeater's items", is one that only a form's own fields can be, when it shows a form
+/// action, which runs on the form's own state, or when its conditions read one another in a cycle,
+/// so that the panel fails to boot.
 #[track_caller]
 pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
     for item in form.fields() {
@@ -282,6 +283,12 @@ pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
                 item.name()
             );
         }
+    }
+    if let Some(action) = form.actions().next() {
+        panic!(
+            "the {items} can't show the form action `{}`: only a form's own fields and components can",
+            action.name()
+        );
     }
     if let Err(error) = form.check(&[]) {
         panic!("the {items}: {error}");
@@ -755,5 +762,14 @@ mod tests {
     fn an_item_field_can_not_be_unique() {
         let _ = Repeater::<Post, Member>::new(Members)
             .schema(|item| item.components((TextInput::new(Member::NAME).unique(),)));
+    }
+
+    #[test]
+    #[should_panic(expected = "the `members` repeater's items can't show the form action `copy`")]
+    fn an_item_shows_no_form_action() {
+        let _ = Repeater::<Post, Member>::new(Members).schema(|item| {
+            item.components((TextInput::new(Member::NAME)
+                .suffix_client_action(crate::action::ClientAction::copy("Copy", Member::NAME)),))
+        });
     }
 }

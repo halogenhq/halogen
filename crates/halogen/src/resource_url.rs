@@ -3,6 +3,7 @@
 use laravel::auth::Authenticatable;
 use laravel::url::{self, RouteParam};
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 use crate::http::handlers::resources;
 
@@ -35,5 +36,61 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
             Self::Edit(key) => url::route(resources::edit::<U>, (slug, key)),
             Self::View(key) => url::route(resources::show::<U>, (slug, key)),
         }
+    }
+}
+
+/// Where a resource's create or edit page goes once it saves, for every resource of a panel (see
+/// [`Panel::resource_create_page_redirect`](crate::Panel::resource_create_page_redirect)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RedirectPage {
+    /// The list.
+    Index,
+    /// The saved record's edit page.
+    Edit,
+    /// The saved record's View page.
+    View,
+}
+
+/// The values that `query_string` sets under `name`, by key, as the filters' `filters[from]=..` and
+/// the create page's `fill[post_id]=..`: `name[key]=value` a value, and a repeated
+/// `name[key][]=value` a list.
+pub(crate) fn bracketed(query_string: &str, name: &str) -> Map<String, Value> {
+    let prefix = format!("{name}[");
+    let mut values = Map::new();
+    for (key, value) in form_urlencoded::parse(query_string.as_bytes()) {
+        let Some(key) = key.strip_prefix(&prefix) else {
+            continue;
+        };
+        let value = Value::String(value.into_owned());
+        if let Some(key) = key.strip_suffix("][]") {
+            match values.entry(key).or_insert_with(|| Value::Array(Vec::new())) {
+                Value::Array(list) => list.push(value),
+                other => *other = Value::Array(vec![value]),
+            }
+        } else if let Some(key) = key.strip_suffix(']') {
+            values.insert(key.to_owned(), value);
+        }
+    }
+    values
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn values_are_read_from_their_namespace() {
+        let query = "filters%5Bfrom%5D=2026-11-01&filters[status][]=paid&filters[status][]=refunded&from=x&page=2";
+        assert_eq!(
+            Value::Object(bracketed(query, "filters")),
+            json!({ "from": "2026-11-01", "status": ["paid", "refunded"] })
+        );
+        assert!(bracketed("posts[page]=2", "filters").is_empty());
+        assert_eq!(
+            Value::Object(bracketed("fill[post_id]=12", "fill")),
+            json!({ "post_id": "12" })
+        );
     }
 }
