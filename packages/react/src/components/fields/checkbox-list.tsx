@@ -71,7 +71,7 @@ export function CheckboxListField(props: Props) {
                             <Checkbox
                                 id={optionId}
                                 checked={checked.includes(option.value)}
-                                onCheckedChange={(on) => check(option.value, on)}
+                                onCheckedChange={(on) => check(option.value, on === true)}
                                 onBlur={onBlur}
                                 disabled={disabled}
                                 aria-invalid={!!error}

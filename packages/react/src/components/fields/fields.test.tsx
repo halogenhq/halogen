@@ -181,7 +181,7 @@ describe('ToggleField', () => {
         expect(onChange).toHaveBeenLastCalledWith(true);
         expect(toggle.getAttribute('aria-checked')).toBe('true');
         expect(toggle.className).toContain('data-checked:bg-success');
-        expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('right-1');
+        expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('end-1');
     });
 
     it('puts its label above the switch when it is not inline', () => {

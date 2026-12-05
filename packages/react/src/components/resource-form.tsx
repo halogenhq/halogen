@@ -43,8 +43,8 @@ const ANOTHER = 'another';
 /**
  * The create form, or with a `record`, the edit form, which submits the form store's values as JSON, once its file
  * fields have uploaded their files. An edit that another save overtook asks which values to keep where both changed a
- * field, in a dialog that renders in a portal outside the form element. A form with a wizard shows its buttons in the
- * wizard, and its submit buttons on the last step only. Any other keeps them in a bar at the bottom of the window,
+ * field, in a dialog that opens in the top layer from inside the form and holds no form of its own. A form with a wizard
+ * shows its buttons in the wizard, and its submit buttons on the last step only. Any other keeps them in a bar at the bottom of the window,
  * unless its resource opts out, and ⌘S or Ctrl+S saves it.
  *
  * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's

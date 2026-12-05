@@ -49,7 +49,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
         <Tabs
             ref={root}
             value={open}
-            onValueChange={(value: string) => setOpen(value)}
+            onValueChange={(value) => value !== null && setOpen(value)}
             orientation={component.vertical ? 'vertical' : 'horizontal'}
         >
             <TabsList className={component.vertical ? 'shrink-0' : 'max-w-full justify-start overflow-x-auto'}>

@@ -18,7 +18,7 @@ export function CheckboxField(props: FieldProps<Checkbox>) {
                 id={id}
                 name={name}
                 checked={value === true}
-                onCheckedChange={(checked) => onChange(checked)}
+                onCheckedChange={(checked) => onChange(checked === true)}
                 onBlur={onBlur}
                 required={accepted}
                 disabled={disabled}

@@ -68,7 +68,7 @@ export function ToggleField(props: FieldProps<Toggle>) {
                     data-slot="toggle-icon"
                     className={cn(
                         'pointer-events-none absolute top-1/2 flex size-2.5 -translate-y-1/2 overflow-hidden [&>svg]:size-full',
-                        on ? 'right-1' : 'left-1',
+                        on ? 'end-1' : 'start-1',
                         iconColors[on ? onColor : offColor],
                     )}
                 >
