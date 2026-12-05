@@ -28,6 +28,8 @@
 - **Network failures:** `onNetworkError` keeps the form, and the save retries once on the `online` event. This is safe because writes are version-guarded.
 - **Restored drafts** show a "Restored unsaved changes · Discard" bar.
 - **Safety:** drafts live in encrypted history (D12).
+- **Reload (open):** Inertia 3 drops every page's remembered state on a reload by design (inertiajs/inertia#2591, `InitialVisit.clearRememberedStateOnReload`, covered by its `remember.spec.ts`), so a draft comes back through the history (Back, Forward, a return from another site) and not after a reload. Restoring the post form's draft after a reload waits on an upstream Inertia option that keeps remembered state across one; until then the acceptance's "reload" is met by history navigation only.
+- **Implementation:** the draft is `router.remember({ version, values }, key)` rather than `useForm(key, ..)`, because the form's remembered data can't carry the record's version or be forgotten when a save starts.
 
 **T42.3 notes**
 - **API:** `Action::key_bindings([KeyBinding::primary(Key::S)])`, serialized as the `keyBindings` key reserved in R2.1.
