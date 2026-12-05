@@ -142,7 +142,7 @@ E2E_PORT=8002 npx playwright test      # on another port
 | `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
 | `import-export.spec.ts` | A partner's feed imported into Posts through the list's dialog, and the subscribers' queued workbook linked from its notification. |
 | `csp.spec.ts` | The panel's strict CSP, scripts and style elements with the nonce, through every kind of page: the auth pages, the dashboard, the lists, the View page, the rich and Markdown editors, the Calendar, the map, the Redirects plugin, the Issue wizard, Settings, a 404 and a viewer's 403, the bell, a modal, the import dialog and the collapsed sidebar. |
-| `asset-delivery.spec.ts` | The bundle on the posts list and the post form: every script and the stylesheet compressed and `immutable`, each icon a chunk named by its hash, and a reload that revalidates nothing. |
+| `asset-delivery.spec.ts` | The bundle on the posts list and the post form: every script and the stylesheet compressed and `immutable`, each icon a chunk named by its hash, and a reload that revalidates nothing; on the Calendar, `app.js` and the import map's modules loaded once at their hashes, imported by no chunk, and the asset module's React, Inertia router and registry the panel's own. |
 
 ## Running the benchmark
 
