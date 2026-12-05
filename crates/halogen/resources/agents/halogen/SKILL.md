@@ -19,12 +19,12 @@ The `halogen` crate ships its Markdown docs for the exact version this project's
 |---|---|
 | Installing, `halogen:install`, the first resource, and the generators with their templates | `installation.md` |
 | Resources: the model, the policy, pages, query scopes, hooks, View pages, relation managers, imports and exports | `resources.md` |
-| Form fields, their validation, layouts and conditions | `fields.md` |
+| Form fields, their validation, layouts, conditions and live fields | `fields.md` |
 | Table columns, search, sorting, pagination and tabs | `columns.md` |
 | Table filters | `filters.md` |
 | Record, bulk, page, user menu and URL actions, their modals and their results | `actions.md` |
 | The entries of View pages and forms | `entries.md` |
-| The panel: branding, the custom theme and icons, navigation, layout, languages, auth pages, the dashboard and widgets, schema pages, notifications | `panel.md` |
+| The panel: branding and colors, the custom theme and icons, navigation, layout, languages and the application's catalogs, time zones, auth pages, the dashboard and widgets, schema pages, notifications | `panel.md` |
 | Plugins, asset modules, custom components and pages, render hooks | `plugins.md` |
 | What the panel guards, and what stays the application's job | `security.md` |
 | Feature tests and the boot check | `testing.md` |
@@ -56,7 +56,8 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `protected static ?string $model = Post::class;`, `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel` | `#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title, navigation_icon = Icon::Newspaper, navigation_group = Desk::Newsroom, navigation_sort = 1, slug = "articles", model_label = "article")]` on `impl PostResource` |
 | `Heroicon::OutlinedNewspaper` | `Icon::Newspaper`, a [lucide](https://lucide.dev/icons) icon |
 | `FilamentIcon::register([TablesIconAlias::SEARCH_FIELD => ..])` | `Panel::icons([(IconAlias::TablesSearchField, Icon::TextSearch)])`, with `Icon::custom("forge-anvil")` for an icon that the asset module registers with `registerHalogenIcon` |
-| `php artisan make:filament-theme`, `->viteTheme('resources/css/filament/admin/theme.css')` | `laravel make:halogen-theme`, which writes `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")`; the Tailwind CLI compiles it into `public`, with the utilities of the application's components against Halogen's tokens (`@halogenhq/react/tailwind-preset.css`) |
+| `->colors(['primary' => Color::Indigo])` | `.colors(Colors::new().primary("#1447e6"))`, with any opaque CSS color, such as `royalblue` or `oklch(0.505 0.2 268)`, from which the panel derives the shades that keep their contrast in light and dark mode |
+| `php artisan make:filament-theme`, `->viteTheme('resources/css/filament/admin/theme.css')` | `laravel make:halogen-theme`, which writes `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")`. The entry imports Halogen's stylesheet (`@halogenhq/react/app.css`) and adds the application's components with `@source`; the Tailwind CLI compiles both in one pass into `public`, and the panel loads the result in place of its own stylesheet. Rebuild it whenever Halogen is updated |
 | The `fi-` classes that a theme targets | The `data-halogen-layout`, `data-halogen-navigation`, `data-halogen-page-header`, `data-halogen-table` and `data-halogen-form` attributes |
 | `public static function form(Schema $schema): Schema` | `fn form(form: Form<Post>) -> Form<Post>` |
 | `public static function table(Table $table): Table` | `fn table(table: Table<Post>) -> Table<Post>` |
@@ -64,6 +65,9 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `getEloquentQuery()` | `fn query(query: Builder<Post>, user: &User) -> Builder<Post>`, which scopes every read and write |
 | `getRelations()` | `fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>`, with `managers.add::<CommentsRelationManager>()` |
 | The create and edit pages' `beforeCreate()`, `afterCreate()`, `beforeSave()`, `afterSave()` | The resource's `before_create(user)`, `after_create(record, user)`, `before_save(record, user)`, `after_save(record, user)` |
+| `->live()->afterStateUpdated(fn (Set $set, $state) => $set('capacity', ...))`, `->live(onBlur: true)`, `->live(debounce: 500)` | `.after_state_updated(fill_capacity)`, an `async fn fill_capacity(state: &mut FormState<Meetup>, user: &User) -> laravel::Result<()>` that reads with `state.get(Meetup::venue_id)` and writes with `state.set(Meetup::capacity, ..)` on the server; `.live_on_blur()`, `.live_debounced(Duration::from_millis(500))` |
+| `FilamentTimezone::set('Asia/Ho_Chi_Minh')` | `Panel::timezone("Asia/Ho_Chi_Minh")`, with `timezone_using(\|user: &User\| user.timezone.clone())` for a user's own zone, which the columns, entries, pickers, date filters and exports follow |
+| `__('forge.starts_at')` as a label | `.label(Forge::StartsAt)`, a key of the application's catalog, an enum that derives `halogen::i18n::Catalog`, registered with `Panel::catalog::<Forge>()`, whose every locale the boot checks |
 | `Select::make('user_id')->relationship('user', 'name')` | `Select::relationship(Post::user_id, User::name)` |
 | `Select::make('stage')->options(Stage::class)` | `Select::new(Post::stage).enum_options()`, on an enum that derives `halogen::HasLabel` and `halogen::HasOptions` |
 | An enum that implements `HasColor`, `HasIcon` and `HasDescription` | `#[derive(halogen::HasColor, halogen::HasIcon, halogen::HasDescription)]` with `#[color(Success)]`, `#[icon(CircleCheck)]` and `#[description("..")]` on each variant, passed on as `.colors(Stage::colors())`, `.icons(Stage::icons())` and `.descriptions(Visibility::descriptions())` |
@@ -85,6 +89,7 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `->callAction('publish')` | `.call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })` |
 | `->assertActionDisabled(TestAction::make('publish')->table($post))`, `->assertActionHasLabel('publish', 'Publish')` | `.assert_record_action_disabled::<Publish>(post.id, Some("tooltip"))`, `.assert_action_has_label::<Publish>("Publish")` |
 | `->assertNotified()`, `->assertNotNotified()`, `->assertActionHalted('publish')` | `.assert_notified(Status::Success, "Published.")`, `.assert_not_notified()`, `.assert_action_halted()` |
+| `->fillForm(['venue_id' => $venue->id])->assertSchemaStateSet(['capacity' => 120])` | `.form_state::<MeetupResource>(FormData::new()).set(Meetup::venue_id, venue.id)`, then `.assert_set(Meetup::capacity, 120)` |
 | `livewire(AudienceOverview::class)`, a widget tested as a Livewire component | `.assert_widget_visible::<AudienceOverview>()` on the page that shows it, and `.widget_data::<AudienceOverview>().await`, the widget's data typed by its content |
 
 A Filament feature that is in neither the table nor the docs may not exist in Halogen. Say so rather than invent an API or work around it.
