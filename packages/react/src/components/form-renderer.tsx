@@ -548,12 +548,12 @@ function onPage<C extends FormField>(component: C, operation: Operation, require
 
 /** Holds a host's control's place while its chunk loads. */
 function ControlPlaceholder() {
-    return <div aria-hidden="true" className="h-9 animate-pulse rounded-md border border-input bg-muted/40" />;
+    return <div aria-hidden="true" className="h-9 animate-pulse rounded-md border border-input-border bg-muted/40" />;
 }
 
 /** Holds an editor's place while its chunk loads, as tall as the editor starts. */
 function EditorPlaceholder() {
-    return <div aria-hidden="true" className="h-56 animate-pulse rounded-lg border border-input bg-muted/40" />;
+    return <div aria-hidden="true" className="h-56 animate-pulse rounded-lg border border-input-border bg-muted/40" />;
 }
 
 function unreachable(component: never): never {

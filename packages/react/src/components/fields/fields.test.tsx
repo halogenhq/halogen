@@ -180,7 +180,7 @@ describe('ToggleField', () => {
         fireEvent.click(toggle);
         expect(onChange).toHaveBeenLastCalledWith(true);
         expect(toggle.getAttribute('aria-checked')).toBe('true');
-        expect(toggle.className).toContain('data-checked:bg-emerald-600');
+        expect(toggle.className).toContain('data-checked:bg-success');
         expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('right-1');
     });
 
@@ -565,7 +565,7 @@ describe('ToggleButtonsField', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith('published');
         const published = screen.getByRole('button', { name: 'Published' });
-        expect(published.className).toContain('data-pressed:bg-emerald-700');
+        expect(published.className).toContain('data-pressed:bg-success');
         fireEvent.click(published);
         expect(onChange).toHaveBeenCalledTimes(1);
     });

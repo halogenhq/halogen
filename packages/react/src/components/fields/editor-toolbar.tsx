@@ -47,7 +47,7 @@ export function EditorToolbar<T extends string>({
             role="toolbar"
             aria-label={label}
             onKeyDown={onKeyDown}
-            className="flex flex-wrap items-center gap-1 border-b border-input p-1"
+            className="flex flex-wrap items-center gap-1 border-b border-input-border p-1"
         >
             {groups.map((group, groupIndex) => (
                 <div key={groupIndex} className="flex items-center gap-0.5 not-first:border-s not-first:ps-1">

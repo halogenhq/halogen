@@ -1,14 +1,17 @@
+mod palette;
+
 use std::borrow::Cow;
 use std::fmt::Write;
 
 use laravel::view::Html;
 use serde_json::{Value, json};
 
+use self::palette::{Oklch, Palette, Shades};
 use crate::Panel;
 use crate::http::PanelUser;
 use crate::schema::ThemeMode;
 
-/// How a panel looks besides its name: its logos, icons, theme, colors and stylesheet.
+/// How a panel looks besides its name: its logos, icons, theme, colors, fonts and stylesheet.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {
     pub(crate) logo: Option<Cow<'static, str>>,
@@ -20,6 +23,7 @@ pub(crate) struct Branding {
     pub(crate) has_manifest: bool,
     pub(crate) theme: Theme,
     pub(crate) colors: Colors,
+    pub(crate) fonts: Fonts,
     pub(crate) theme_stylesheet: Option<Cow<'static, str>>,
 }
 
@@ -40,6 +44,14 @@ impl Default for Theme {
             color: None,
         }
     }
+}
+
+/// The fonts that replace Halogen's Inter, JetBrains Mono and the system's serif.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Fonts {
+    sans: Option<Font>,
+    mono: Option<Font>,
+    serif: Option<Font>,
 }
 
 impl<U: PanelUser> Panel<U> {
@@ -66,7 +78,7 @@ impl<U: PanelUser> Panel<U> {
     }
 
     /// The color of the browser's chrome around the panel, such as a phone's status bar, in light and
-    /// dark mode: `ThemeColor::new("#ffffff").dark("#0a0a0a")`.
+    /// dark mode: `ThemeColor::new("#f8f9fb").dark("#0d0e11")`, the page's own.
     pub fn theme_color(mut self, color: impl Into<ThemeColor>) -> Self {
         self.branding.theme.color = Some(color.into());
         self
@@ -100,13 +112,34 @@ impl<U: PanelUser> Panel<U> {
         self.branding.theme.has_switcher = false;
         self
     }
+
+    /// Sets the panel's text in `font` instead of Inter, as Filament's `font`:
+    /// `Font::new("Lexend").url("/fonts/lexend.css")`.
+    pub fn font(mut self, font: Font) -> Self {
+        self.branding.fonts.sans = Some(font);
+        self
+    }
+
+    /// Sets code, slugs and other monospaced text in `font` instead of JetBrains Mono, as Filament's
+    /// `monoFont`.
+    pub fn mono_font(mut self, font: Font) -> Self {
+        self.branding.fonts.mono = Some(font);
+        self
+    }
+
+    /// The serif `font` of the theme's `font-serif`, the system's serif unless set, as Filament's
+    /// `serifFont`.
+    pub fn serif_font(mut self, font: Font) -> Self {
+        self.branding.fonts.serif = Some(font);
+        self
+    }
 }
 
 impl Branding {
-    /// The tags that the first page's `<head>` adds after Halogen's stylesheet, so that the theme
-    /// stylesheet and the colors override its tokens, and the page's icons and theme color in the mode
-    /// it paints in, `dark` or not. They stay outside Inertia's head, whose client-side updates would
-    /// remove them.
+    /// The tags that the first page's `<head>` adds after Halogen's stylesheet, so that the fonts, the
+    /// theme stylesheet and the colors override its tokens, and the page's icons and theme color in the
+    /// mode it paints in, `dark` or not. They stay outside Inertia's head, whose client-side updates
+    /// would remove them.
     pub(crate) fn head(&self, path: &str, dark: bool) -> Html {
         let mut head = String::new();
         if let Some(favicon) = &self.favicon {
@@ -132,10 +165,13 @@ impl Branding {
                 attribute(color.dark),
             );
         }
+        for url in self.fonts.urls() {
+            let _ = write!(head, r#"<link rel="stylesheet" href="{}">"#, attribute(url));
+        }
         if let Some(stylesheet) = &self.theme_stylesheet {
             let _ = write!(head, r#"<link rel="stylesheet" href="{}">"#, attribute(stylesheet));
         }
-        if let Some(css) = self.colors.css() {
+        if let Some(css) = self.css() {
             let nonce = laravel::view::csp_nonce()
                 .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
                 .unwrap_or_default();
@@ -143,76 +179,202 @@ impl Branding {
         }
         Html::raw(head)
     }
+
+    /// The rules that set the fonts' and the colors' tokens under `:root` and `.dark`, or `None`
+    /// without either.
+    fn css(&self) -> Option<String> {
+        let mut root = self.fonts.declarations();
+        root.extend(self.colors.declarations(|palette| &palette.light));
+        let dark = self.colors.declarations(|palette| &palette.dark);
+        let rule = |selector: &str, declarations: Vec<String>| {
+            if declarations.is_empty() {
+                String::new()
+            } else {
+                format!("{selector}{{{}}}", declarations.join(";"))
+            }
+        };
+        (!root.is_empty()).then(|| format!("{}{}", rule(":root", root), rule(".dark", dark)))
+    }
 }
 
-/// The colors that replace the theme's, as CSS variables of shadcn's tokens in light and dark mode:
+/// The colors that replace Precision's (D45), each derived from one brand color:
 ///
 /// ```ignore
-/// Panel::new(AdminPolicy::view_panel).colors(
-///     Colors::new()
-///         .primary(ThemeColor::new("oklch(0.488 0.243 264.376)").dark("oklch(0.707 0.165 254.624)"))
-///         .primary_foreground(ThemeColor::new("oklch(0.985 0 0)").dark("oklch(0.205 0 0)")),
-/// )
+/// Panel::new(AdminPolicy::view_panel).colors(Colors::new().primary("#1447e6").success("oklch(0.6 0.15 150)"))
 /// ```
 ///
-/// A token that isn't set keeps the theme's color. For any other token, add a
-/// [`theme_stylesheet`](crate::Panel::theme_stylesheet).
+/// A color takes the brand's hue and chroma into the five tokens that the renderer uses, in light and
+/// dark mode: the solid of buttons, switches and selections; the text on it, white or near-black;
+/// its hover; the subtle background of badges and callouts; and its text on a page, a card or the
+/// subtle. Each starts at Precision's lightness and moves until its text reads at 4.5:1 and the
+/// primary color's focus ring and chart mark at 3:1 on Precision's surfaces. The primary color sets
+/// the focus ring and the first chart color too. A color that isn't set keeps Precision's.
 #[derive(Debug, Clone, Default)]
 pub struct Colors {
-    primary: Option<ThemeColor>,
-    primary_foreground: Option<ThemeColor>,
+    palettes: Vec<(&'static str, Palette)>,
 }
 
 impl Colors {
-    /// The theme's colors, none of them overridden.
+    /// Precision's colors, none of them replaced.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The color of buttons, selected states and the sidebar's active items: the `primary` and
-    /// `sidebar-primary` tokens.
-    pub fn primary(mut self, color: impl Into<ThemeColor>) -> Self {
-        self.primary = Some(color.into());
-        self
+    /// The panel's brand color, of buttons, links, selections, focus rings and the sidebar's active
+    /// items, from `color`: `#rgb`, `#rrggbb` or `oklch(L C H)`.
+    ///
+    /// # Panics
+    ///
+    /// When `color` is none of these, so that a typo fails at boot.
+    #[track_caller]
+    pub fn primary(self, color: &str) -> Self {
+        self.color("primary", color)
     }
 
-    /// The color of text and icons on the primary color: the `primary-foreground` and
-    /// `sidebar-primary-foreground` tokens. Pick one that contrasts with the primary color.
-    pub fn primary_foreground(mut self, color: impl Into<ThemeColor>) -> Self {
-        self.primary_foreground = Some(color.into());
-        self
+    /// The color of what went well, from `color`, as [`primary`](Self::primary) takes it.
+    ///
+    /// # Panics
+    ///
+    /// As [`primary`](Self::primary) does.
+    #[track_caller]
+    pub fn success(self, color: &str) -> Self {
+        self.color("success", color)
     }
 
-    /// The rules that set the tokens under `:root` and `.dark`, or `None` without a color.
-    fn css(&self) -> Option<String> {
-        let tokens = [
-            (self.primary, ["primary", "sidebar-primary"]),
-            (
-                self.primary_foreground,
-                ["primary-foreground", "sidebar-primary-foreground"],
-            ),
-        ];
-        let rule = |selector: &str, mode: fn(&ThemeColor) -> &'static str| {
-            let declarations: Vec<String> = tokens
-                .iter()
-                .filter_map(|(color, names)| Some((mode(color.as_ref()?), names)))
-                .flat_map(|(color, names)| names.map(|name| format!("--{name}:{color}")))
-                .collect();
-            format!("{selector}{{{}}}", declarations.join(";"))
+    /// The color of what needs care, from `color`, as [`primary`](Self::primary) takes it.
+    ///
+    /// # Panics
+    ///
+    /// As [`primary`](Self::primary) does.
+    #[track_caller]
+    pub fn warning(self, color: &str) -> Self {
+        self.color("warning", color)
+    }
+
+    /// The color of what informs, from `color`, as [`primary`](Self::primary) takes it.
+    ///
+    /// # Panics
+    ///
+    /// As [`primary`](Self::primary) does.
+    #[track_caller]
+    pub fn info(self, color: &str) -> Self {
+        self.color("info", color)
+    }
+
+    /// The color of what failed or destroys, from `color`, as [`primary`](Self::primary) takes it.
+    ///
+    /// # Panics
+    ///
+    /// As [`primary`](Self::primary) does.
+    #[track_caller]
+    pub fn danger(self, color: &str) -> Self {
+        self.color("danger", color)
+    }
+
+    /// The neutral color of badges, switches and buttons that [`Color::Gray`](crate::Color::Gray)
+    /// names, from `color`, as [`primary`](Self::primary) takes it. The page's surfaces and text keep
+    /// Precision's graphite.
+    ///
+    /// # Panics
+    ///
+    /// As [`primary`](Self::primary) does.
+    #[track_caller]
+    pub fn gray(self, color: &str) -> Self {
+        self.color("gray", color)
+    }
+
+    #[track_caller]
+    fn color(mut self, name: &'static str, color: &str) -> Self {
+        let Some(brand) = Oklch::parse(color) else {
+            panic!("`{color}` isn't a brand color: give one such as `#1447e6` or `oklch(0.505 0.2 268)`");
         };
-        tokens.iter().any(|(color, _)| color.is_some()).then(|| {
-            format!(
-                "{}{}",
-                rule(":root", |color| color.light),
-                rule(".dark", |color| color.dark)
-            )
-        })
+        self.palettes.retain(|(other, _)| *other != name);
+        self.palettes.push((name, Palette::derive(brand)));
+        self
+    }
+
+    /// The declarations of each color's tokens in one theme.
+    fn declarations(&self, theme: fn(&Palette) -> &Shades) -> Vec<String> {
+        let mut declarations = Vec::new();
+        for (name, palette) in &self.palettes {
+            let shades = theme(palette);
+            declarations.extend([
+                format!("--{name}:{}", shades.solid),
+                format!("--{name}-foreground:{}", shades.foreground),
+                format!("--{name}-hover:{}", shades.hover),
+                format!("--{name}-subtle:{}", shades.subtle),
+                format!("--{name}-text:{}", shades.text),
+            ]);
+            if *name == "primary" {
+                declarations.extend([format!("--ring:{}", shades.ring), format!("--chart-1:{}", shades.chart)]);
+            }
+        }
+        declarations
+    }
+}
+
+/// A font family that replaces one of Halogen's, with the URL of the stylesheet of its
+/// `@font-face` rules: `Font::new("Lexend").url("/fonts/lexend.css")`. The panel's Content Security
+/// Policy loads styles and fonts from its own origin, so the host serves both, such as from a
+/// Fontsource package's CSS and `woff2` files; a font that the system has, or that a
+/// [`theme_stylesheet`](crate::Panel::theme_stylesheet) loads, needs no URL.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Font {
+    family: Cow<'static, str>,
+    url: Option<Cow<'static, str>>,
+}
+
+impl Font {
+    /// The font named `family` in its `@font-face` rules, such as `Lexend`.
+    ///
+    /// # Panics
+    ///
+    /// When `family` is empty or holds a quote, a backslash, `;`, `{`, `}`, `<` or `>`, which would
+    /// break out of its CSS declaration.
+    #[track_caller]
+    pub fn new(family: impl Into<Cow<'static, str>>) -> Self {
+        let family = family.into();
+        assert!(
+            !family.trim().is_empty() && !family.contains(['"', '\'', '\\', ';', '{', '}', '<', '>']),
+            "`{family}` isn't a font family: give its name, such as `Lexend`"
+        );
+        Self { family, url: None }
+    }
+
+    /// The stylesheet of the font's `@font-face` rules, which the panel adds before its theme
+    /// stylesheet, such as `/fonts/lexend.css`.
+    pub fn url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.url = Some(url.into());
+        self
+    }
+}
+
+impl Fonts {
+    fn urls(&self) -> impl Iterator<Item = &str> {
+        [&self.sans, &self.mono, &self.serif]
+            .into_iter()
+            .filter_map(|font| font.as_ref()?.url.as_deref())
+    }
+
+    /// The declarations of the fonts' tokens, each with the fallbacks of Halogen's own.
+    fn declarations(&self) -> Vec<String> {
+        [
+            ("sans", &self.sans, "ui-sans-serif, system-ui, sans-serif"),
+            ("mono", &self.mono, "ui-monospace, SFMono-Regular, Menlo, monospace"),
+            (
+                "serif",
+                &self.serif,
+                "ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(kind, font, fallback)| Some(format!("--font-{kind}:\"{}\", {fallback}", font.as_ref()?.family)))
+        .collect()
     }
 }
 
 /// A CSS color for light mode and another, or the same, for dark mode, such as
-/// `ThemeColor::new("oklch(0.488 0.243 264.376)").dark("oklch(0.707 0.165 254.624)")`. A string
-/// is the same color in both modes.
+/// `ThemeColor::new("#f8f9fb").dark("#0d0e11")`. A string is the same color in both modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ThemeColor {
     light: &'static str,
@@ -225,7 +387,7 @@ impl ThemeColor {
     /// # Panics
     ///
     /// When `color` is empty or holds `;`, `{`, `}`, `<` or `>`, which no CSS color has, so that a
-    /// typo fails at boot rather than breaking the page's styles.
+    /// typo fails at boot rather than breaking the page's head.
     #[track_caller]
     pub fn new(color: &'static str) -> Self {
         let color = css_color(color);
@@ -268,7 +430,7 @@ pub(crate) fn css_length(length: Cow<'static, str>) -> Cow<'static, str> {
 fn css_color(color: &'static str) -> &'static str {
     assert!(
         !color.trim().is_empty() && !color.contains([';', '{', '}', '<', '>']),
-        "`{color}` isn't a CSS color: give one such as `oklch(0.488 0.243 264.376)` or `#2563eb`"
+        "`{color}` isn't a CSS color: give one such as `#f8f9fb` or `oklch(0.982 0.003 265)`"
     );
     color
 }
@@ -306,33 +468,89 @@ pub(crate) fn attribute(value: &str) -> String {
 mod tests {
     use super::*;
 
+    fn css(branding: Branding) -> Option<String> {
+        branding.css()
+    }
+
     #[test]
-    fn colors_override_the_tokens_in_both_modes() {
-        let colors = Colors::new()
-            .primary(ThemeColor::new("oklch(0.5 0.2 260)").dark("oklch(0.7 0.1 250 / 90%)"))
-            .primary_foreground("#fff");
-        assert_eq!(
-            colors.css().unwrap(),
-            ":root{--primary:oklch(0.5 0.2 260);--sidebar-primary:oklch(0.5 0.2 260);\
-             --primary-foreground:#fff;--sidebar-primary-foreground:#fff}\
-             .dark{--primary:oklch(0.7 0.1 250 / 90%);--sidebar-primary:oklch(0.7 0.1 250 / 90%);\
-             --primary-foreground:#fff;--sidebar-primary-foreground:#fff}"
+    fn colors_set_every_token_of_their_color_in_both_modes() {
+        let css = css(Branding {
+            colors: Colors::new().primary("#3654d5").warning("#ca8a04"),
+            ..Branding::default()
+        })
+        .unwrap();
+        let (root, dark) = css.split_once(".dark{").unwrap();
+        assert!(
+            root.starts_with(":root{--primary:#3654d5;--primary-foreground:#ffffff;"),
+            "{css}"
+        );
+        for token in ["primary-hover", "primary-subtle", "primary-text", "ring", "chart-1"] {
+            assert!(
+                root.contains(&format!(";--{token}:#")) && dark.contains(&format!("--{token}:#")),
+                "{css}"
+            );
+        }
+        for token in [
+            "warning",
+            "warning-foreground",
+            "warning-hover",
+            "warning-subtle",
+            "warning-text",
+        ] {
+            assert!(
+                root.contains(&format!(";--{token}:#")) && dark.contains(&format!(";--{token}:#")),
+                "{css}"
+            );
+        }
+        assert!(
+            !root.contains("--sidebar"),
+            "the sidebar's tokens follow the primary color's: {css}"
         );
     }
 
     #[test]
-    fn a_token_without_a_color_keeps_the_theme() {
-        assert_eq!(Colors::new().css(), None);
+    fn a_color_set_twice_keeps_the_last() {
+        let colors = Colors::new().danger("#dc2626").danger("#b91c1c");
+        assert_eq!(colors.declarations(|palette| &palette.light).len(), 5);
+    }
+
+    #[test]
+    fn nothing_replaced_adds_no_style() {
+        assert_eq!(css(Branding::default()), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "`red` isn't a brand color")]
+    fn a_brand_color_is_hex_or_oklch() {
+        let _ = Colors::new().primary("red");
+    }
+
+    #[test]
+    fn fonts_replace_the_families_and_load_their_stylesheets() {
+        let branding = Branding {
+            fonts: Fonts {
+                sans: Some(Font::new("Lexend").url("/fonts/lexend.css")),
+                mono: None,
+                serif: Some(Font::new("Georgia")),
+            },
+            ..Branding::default()
+        };
         assert_eq!(
-            Colors::new().primary_foreground("white").css().unwrap(),
-            ":root{--primary-foreground:white;--sidebar-primary-foreground:white}\
-             .dark{--primary-foreground:white;--sidebar-primary-foreground:white}"
+            css(branding.clone()).unwrap(),
+            r#":root{--font-sans:"Lexend", ui-sans-serif, system-ui, sans-serif;--font-serif:"Georgia", ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif}"#
         );
+        assert_eq!(branding.fonts.urls().collect::<Vec<_>>(), ["/fonts/lexend.css"]);
+    }
+
+    #[test]
+    #[should_panic(expected = "isn't a font family")]
+    fn a_font_family_cannot_end_the_declaration() {
+        let _ = Font::new(r#"Inter", serif; } body { display: none"#);
     }
 
     #[test]
     #[should_panic(expected = "`red;} body{display:none` isn't a CSS color")]
-    fn a_color_cannot_end_the_rule() {
+    fn a_theme_color_cannot_end_the_tag() {
         let _ = ThemeColor::new("red").dark("red;} body{display:none");
     }
 

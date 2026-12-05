@@ -209,7 +209,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Replaces some of the theme's colors, such as the primary color, in light and dark mode.
+    /// Replaces some of the theme's colors, such as the primary color, each derived from one brand
+    /// color into its light and dark shades.
     pub fn colors(mut self, colors: Colors) -> Self {
         self.branding.colors = colors;
         self
@@ -217,7 +218,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
     /// Adds the stylesheet at `url`, such as `/css/admin.css`, after Halogen's own, so that it can
     /// override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or
-    /// `--sidebar`. The [`colors`](Self::colors) apply after it.
+    /// `--card`. The [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
     pub fn theme_stylesheet(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.branding.theme_stylesheet = Some(url.into());
         self

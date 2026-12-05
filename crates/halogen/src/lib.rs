@@ -42,7 +42,7 @@ mod url;
 pub mod widgets;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
-pub use branding::{Colors, ThemeColor};
+pub use branding::{Colors, Font, ThemeColor};
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{

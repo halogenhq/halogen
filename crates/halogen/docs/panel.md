@@ -49,13 +49,8 @@ pub fn panel() -> Panel<User> {
         .favicon("/favicon.ico")
         .touch_icon("/apple-touch-icon.png")
         .manifest()
-        .theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))
-        .colors(
-            Colors::new()
-                .primary(ThemeColor::new("oklch(0.488 0.243 264.376)").dark("oklch(0.707 0.165 254.624)"))
-                .primary_foreground(ThemeColor::new("oklch(0.985 0 0)").dark("oklch(0.205 0 0)")),
-        )
-        .theme_stylesheet("/css/admin.css")
+        .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
+        .colors(Colors::new().primary("#1447e6"))
         .password_reset()
         .email_verification()
         .database_transactions()
@@ -125,9 +120,15 @@ Each resource, page, dashboard and plugin joins the panel by its type, as `.reso
 
 `brand_name` names the panel in the sidebar and the page titles. Without it, the panel takes the application's name, `APP_NAME`, which it reads from the configuration when it registers: The Forge's `.env` names it. `brand_logo` shows a logo in its place, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` sets their height, `1.5rem` by default; the brand name stays the logo's text alternative. `brand_logo_collapsed` shows a smaller mark in the [collapsed sidebar](#navigation). `favicon` sets the icon of the panel's browser tabs.
 
-`touch_icon("/apple-touch-icon.png")` gives phones the panel's icon for their home screens, and `theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))` colors the browser's chrome around the page in the theme that the page shows. `manifest()` serves a web app manifest at `{panel}/manifest.webmanifest`, made of the brand name, the touch icon and the theme color, so that the panel installs as an app of its own.
+`touch_icon("/apple-touch-icon.png")` gives phones the panel's icon for their home screens, and `theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))` colors the browser's chrome around the page in the theme that the page shows. `manifest()` serves a web app manifest at `{panel}/manifest.webmanifest`, made of the brand name, the touch icon and the theme color, so that the panel installs as an app of its own.
 
-`colors` replaces the primary color and the color of text on it, in light and dark mode; `ThemeColor::new` alone gives one color for both. A color that holds `;`, `{`, `}`, `<` or `>`, which would break out of its CSS declaration, fails the boot. `theme_stylesheet("/css/admin.css")` adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--sidebar`, and the `colors` apply after it.
+Halogen's look is the Precision design system: graphite surfaces, one cobalt accent, Inter and JetBrains Mono, compact controls that grow to 44 px on a touch screen, and motion that stops under the system's reduced-motion setting. Every color, surface, line, font, radius, shadow, duration and density is a CSS variable of its stylesheet, in light and dark mode, and every text color reads at 4.5:1 on what it sits on and every control's boundary and focus ring at 3:1.
+
+`colors(Colors::new().primary("#1447e6"))` replaces Precision's accent with a brand color, as `#rgb`, `#rrggbb` or `oklch(L C H)`. The panel derives the color's shades in both modes from it: the solid of buttons, switches and selections, white or near-black text on it, its hover, the subtle background of badges and callouts, and its text on the page; the primary color gives the focus ring and the charts' first color too. Each shade keeps the brand's hue and moves lighter or darker until it passes those ratios. `success`, `warning`, `info`, `danger` and `gray` replace the other colors that `Color` names the same way. A brand color in another form fails the boot.
+
+`font(Font::new("Lexend").url("/fonts/lexend.css"))` sets the panel's text in another family, `mono_font` its code and slugs, and `serif_font` the theme's serif. The panel's Content Security Policy loads fonts and stylesheets from its own origin only, so the application serves the font's `@font-face` stylesheet and files itself, such as a Fontsource package's; a font that the system has needs no URL. A family that holds a quote, a backslash, `;`, `{`, `}`, `<` or `>` fails the boot.
+
+`theme_stylesheet("/css/theme.css")` adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--card`; the fonts and the colors apply after it.
 
 The user menu switches between the light, dark and system themes. The choice lives in an `appearance` cookie, which the panel reads to render each page in its theme from the first paint, with no script in `<head>`. The system theme follows the browser's client hint; in a browser that sends none, it follows the color scheme that the bundle found on an earlier page, so only a first visit may paint light before it turns dark.
 
@@ -448,7 +449,7 @@ A notification sent inside a write's transaction is stored only when the write c
 | `Panel::new(AdminPolicy::view_panel)` | Lets in the users whom the policy method allows. |
 | `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
-| `colors`, `theme_stylesheet`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme). |
+| `colors`, `font`, `mono_font`, `serif_font`, `theme_stylesheet`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme). |
 | `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
