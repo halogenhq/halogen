@@ -1,6 +1,6 @@
 # P22: Resource scoping, View page and write lifecycle
 
-- **Status:** review
+- **Status:** done
 - **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T22.6–T22.7, and the earlier tasks stay done.
 - **Effort:** 11.5 d (+4 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T22.4, T22.5)
