@@ -9,8 +9,8 @@ use halogen::form::{
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Alignment, Breakpoint, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter, SelectFilter, Table,
-    TernaryFilter, TextColumn,
+    Alignment, Breakpoint, ColumnManagerLayout, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter,
+    SelectFilter, Table, TernaryFilter, TextColumn,
 };
 use halogen::widgets::Widgets;
 use halogen::{
@@ -24,7 +24,8 @@ use laravel::time::civil;
 use serde_json::Value;
 
 use crate::admin::actions::{
-    ChangeAuthor, Feature, Publish, PublishSelected, SyncPartnerFeed, add_comment, open_original,
+    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishSelected, SyncPartnerFeed, add_comment,
+    open_original,
 };
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::TagsRelationManager;
@@ -402,6 +403,9 @@ impl PostResource {
             ))
             .filters_layout(FiltersLayout::AboveContent)
             .searchable((Post::id, Post::slug))
+            .selectable()
+            .column_manager_layout(ColumnManagerLayout::Modal)
+            .column_manager_columns(2)
     }
 
     /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners: what
@@ -433,7 +437,8 @@ impl PostResource {
                     ActionGroup::new()
                         .label("Editorial")
                         .add::<Feature>()
-                        .add::<ChangeAuthor>(),
+                        .add::<ChangeAuthor>()
+                        .add::<CopyCategoryToSelected>(),
                 )
                 .add_url(open_original())
                 .add::<EditAction>()

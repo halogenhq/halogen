@@ -26,7 +26,7 @@ test("an admin regenerates a staff member's API token in the form", async ({ con
     await page.getByRole('button', { name: 'Regenerate', exact: true }).click();
     const confirmation = page.getByRole('alertdialog');
     await expect(confirmation.getByText('Regenerate the API token'), 'the action asks first').toBeVisible();
-    await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await confirmation.getByRole('button', { name: 'Regenerate', exact: true }).click();
     await expect(token, 'the field shows the new token').toHaveValue(/^[A-Za-z0-9]{40}$/);
     const regenerated = await token.inputValue();
     expect(await page.evaluate(() => 'halogenUnloaded' in window), 'the page shows it without a reload').toBe(true);

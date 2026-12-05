@@ -156,7 +156,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, run 
     const after = await names();
     const expected = after[index] ?? after[index - 1];
     await expect(
-        page.locator('tr[data-record-row]', { has: page.locator(':focus') }).locator('td:nth-child(2)'),
+        page.locator('tr[data-record-row]:focus').locator('td:nth-child(2)'),
         'a delete focuses the row that took its place',
     ).toHaveText(expected);
 
