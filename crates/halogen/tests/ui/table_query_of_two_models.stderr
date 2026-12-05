@@ -1,0 +1,36 @@
+error[E0277]: `support::Column<User, String>` isn't a column of `Post`
+  --> tests/ui/table_query_of_two_models.rs:10:65
+   |
+10 |     let _ = panel.sort(Post::title, SortDirection::Desc).filter(User::name, "Ann");
+   |                                                          ------ ^^^^^^^^^^ expected a column of `Post`
+   |                                                          |
+   |                                                          required by a bound introduced by this call
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/table_query_of_two_models.rs:6:1
+   |
+ 6 | support::model!(Post { id: i64, title: String });
+   | ------------------------------------------------ in this macro invocation
+note: required by a bound in `TestPanel::<'a, U, T>::filter`
+  --> src/testing/panel.rs
+   |
+   | impl<'a, U, T> TestPanel<'a, U, T> {
+...
+   |     pub fn filter<M, C: ModelColumn<M>>(self, column: C, value: impl Serialize) -> TestPanel<'a, U, Of<M>>
+   |                         ^^^^^^^^^^^^^^ required by this bound in `TestPanel::<'a, U, T>::filter`

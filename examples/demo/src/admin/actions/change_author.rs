@@ -8,7 +8,7 @@ use crate::models::{Post, PostPolicy, User};
 
 /// Hands a post over to another writer, chosen among the staff that the post form's author select
 /// offers, at most five times a minute for each post. The new author finds it in their
-/// notifications.
+/// notifications, and handing a post to the writer who already has it is refused.
 #[derive(Action)]
 pub struct ChangeAuthor;
 
@@ -39,11 +39,16 @@ impl Action<PostResource> for ChangeAuthor {
     }
 
     async fn handle(post: &mut Post, user: &User, input: ChangeAuthorInput) -> laravel::Result<ActionResult> {
-        let handed = post.user_id != input.user_id;
-        post.update().user_id(input.user_id).await?;
+        let author = User::find_or_fail(input.user_id).await?;
+        if post.user_id == author.id {
+            return Err(laravel::abort_with(
+                409,
+                format!("{} already writes this post.", author.name),
+            ));
+        }
+        post.update().user_id(author.id).await?;
         // Stored in the action's transaction, so a change that rolls back notifies nobody.
-        if handed && input.user_id != user.id {
-            let author = User::find_or_fail(input.user_id).await?;
+        if author.id != user.id {
             PostResource::open_the_post(Notification::new("A post is yours"), post)?
                 .icon(Icon::UserPen)
                 .send_to_database(&author)

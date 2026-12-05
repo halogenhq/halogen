@@ -297,6 +297,11 @@ impl Export {
         Download::try_stream(name, self.body).content_type(ExportFormat::Csv.content_type())
     }
 
+    /// The CSV file's text, as its download streams it, which `halogen::testing` reads whole.
+    pub(crate) fn into_body(self) -> BoxStream<'static, laravel::Result<String>> {
+        self.body
+    }
+
     /// The export as the jobs of the resource `resource` write it for `user`, into a file of their own
     /// on the action's file disk, or else on `files_disk`, the panel's.
     pub fn into_queued<U: laravel::auth::Authenticatable>(

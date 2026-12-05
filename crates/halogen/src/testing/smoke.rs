@@ -9,6 +9,7 @@ use crate::action::DeleteAction;
 use crate::http::PanelUser;
 use crate::http::handlers::resources::visible_schema;
 use crate::schema::{Filter, Operation};
+use crate::table::TAB;
 use crate::{ModelResource, RecordAbility, Resource};
 
 /// The password that a create's password fields take, longer than any panel's minimum.
@@ -192,7 +193,7 @@ where
         for column in schema.table.columns.iter().filter(|column| column.sortable) {
             for sort in [column.name.clone(), format!("-{}", column.name)] {
                 let step = format!("the list sorted by `{sort}`");
-                self.visit(self.panel().sort(&sort).index::<R>(), user, index, &step)
+                self.visit(self.panel().query([("sort", &sort)]).index::<R>(), user, index, &step)
                     .await;
             }
         }
@@ -205,7 +206,7 @@ where
         }
         for tab in &schema.table.tabs {
             let step = format!("the list's tab `{}`", tab.name);
-            self.visit(self.panel().filter("tab", &tab.name).index::<R>(), user, index, &step)
+            self.visit(self.panel().query([(TAB, &tab.name)]).index::<R>(), user, index, &step)
                 .await;
         }
         Ok(())
@@ -328,7 +329,7 @@ where
         let response = request.acting_as(user).await;
         self.expect(&response, step, |status| status == StatusCode::OK);
         let page = response.assert_halogen();
-        page.component(component).resource(self.slug());
+        page.component(component).resource::<R>();
         page
     }
 

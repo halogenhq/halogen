@@ -5,7 +5,7 @@
 use std::sync::Mutex;
 
 use app::admin::resources::SubscriberResource;
-use app::models::{Role, Subscriber, SubscriberStatus};
+use app::models::{Role, Subscriber, SubscriberStatus, User};
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::db::Json;
@@ -36,7 +36,7 @@ async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app
                  not an address,Carl,,\r\n";
 
     app.halogen()
-        .import::<SubscriberResource>(sheet, [])
+        .import::<SubscriberResource>(sheet, ImportMapping::new())
         .acting_as(&moderator)
         .await
         .assert_redirect();
@@ -80,7 +80,7 @@ async fn a_sheet_above_the_row_cap_is_refused_before_any_row_is_written(app: App
 
     let response = app
         .halogen()
-        .import::<SubscriberResource>(&sheet, [])
+        .import::<SubscriberResource>(&sheet, ImportMapping::new())
         .acting_as(&moderator)
         .header("accept", "application/json")
         .await;
@@ -104,7 +104,7 @@ async fn an_import_runs_over_a_queue_batch_of_a_job_for_each_hundred_rows(app: A
     }
 
     app.halogen()
-        .import::<SubscriberResource>(&sheet, [])
+        .import::<SubscriberResource>(&sheet, ImportMapping::new())
         .acting_as(&moderator)
         .await
         .assert_redirect();
@@ -114,11 +114,41 @@ async fn an_import_runs_over_a_queue_batch_of_a_job_for_each_hundred_rows(app: A
 }
 
 #[laravel::test]
+async fn a_row_of_a_sheet_adds_a_reader_or_comes_back_with_why(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let author = staff(Role::Author).await?;
+    let import = async |user: &User, email: &str| {
+        let row = [("Email", email), ("First name", "Carl")];
+        app.halogen()
+            .import_row::<SubscriberResource>(user, row, ImportMapping::new())
+            .await
+    };
+
+    assert_eq!(import(&moderator, "Carl@Example.com").await?, ImportOutcome::Imported);
+    let carl = by_email("carl@example.com").await?.expect("Carl is added");
+    assert_eq!(
+        (carl.source.as_str(), carl.status),
+        ("import", SubscriberStatus::Pending)
+    );
+    assert_eq!(
+        import(&moderator, "not an address").await?,
+        ImportOutcome::Failed("The email field must be a valid email address.".into())
+    );
+    // A writer never sees the readers, so imports none.
+    let denied = import(&author, "dan@example.com")
+        .await
+        .expect_err("a writer imports no reader");
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    assert_eq!(Subscriber::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
 async fn writers_who_never_see_the_readers_cannot_import_them(app: Application) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
 
     app.halogen()
-        .import::<SubscriberResource>("Email,First name\r\nann@example.com,Ann\r\n", [])
+        .import::<SubscriberResource>("Email,First name\r\nann@example.com,Ann\r\n", ImportMapping::new())
         .acting_as(&author)
         .await
         .assert_forbidden();
@@ -134,7 +164,7 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_failed_rows_through_an
     let notifications = notification::fake();
 
     app.halogen()
-        .import::<SubscriberResource>("Email,First name\r\nnot an address,Carl\r\n", [])
+        .import::<SubscriberResource>("Email,First name\r\nnot an address,Carl\r\n", ImportMapping::new())
         .acting_as(&moderator)
         .await
         .assert_redirect();

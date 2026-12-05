@@ -31,6 +31,46 @@ pub trait ModelColumn<M> {
     fn name(&self) -> &'static str;
 }
 
+/// Columns of the model `M`, which [`Table::searchable`](crate::table::Table::searchable) and
+/// `halogen::testing`'s `assert_has_form_errors` take: a tuple of up to 32 columns, or an array or
+/// `Vec` of one column type.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of columns of `{M}`",
+    label = "expected a tuple, array or `Vec` of `{M}`'s columns",
+    note = "write the columns as a tuple to mix types: `(Post::title, Post::published)`",
+    note = "a tuple holds up to 32 columns"
+)]
+pub trait IntoModelColumns<M> {
+    /// The columns' names.
+    fn into_names(self) -> Vec<&'static str>;
+}
+
+impl<M, C: ModelColumn<M>, const N: usize> IntoModelColumns<M> for [C; N] {
+    fn into_names(self) -> Vec<&'static str> {
+        self.iter().map(ModelColumn::name).collect()
+    }
+}
+
+impl<M, C: ModelColumn<M>> IntoModelColumns<M> for Vec<C> {
+    fn into_names(self) -> Vec<&'static str> {
+        self.iter().map(ModelColumn::name).collect()
+    }
+}
+
+macro_rules! tuple_columns {
+    ($($c:ident),+) => {
+        impl<M, $($c: ModelColumn<M>),+> IntoModelColumns<M> for ($($c,)+) {
+            fn into_names(self) -> Vec<&'static str> {
+                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
+                let ($($c,)+) = self;
+                vec![$($c.name()),+]
+            }
+        }
+    };
+}
+
+crate::form::tuples!(tuple_columns);
+
 /// Binds the typed columns and the relations of one or more models to Halogen's builders. Write it
 /// next to the model:
 ///

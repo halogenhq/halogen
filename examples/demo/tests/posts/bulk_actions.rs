@@ -4,10 +4,10 @@
 use app::admin::actions::PublishSelected;
 use app::admin::resources::PostResource;
 use app::models::{Post, Stage, User};
-use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction, EditAction};
 use halogen::events::{ActionRan, BulkActionRan, FieldChange, RecordDeleted};
 use halogen::testing::prelude::*;
+use halogen::{Color, Status};
 use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -25,12 +25,12 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("resource.table.toolbarActions.0.name", "publish-selected")
-        .equals("resource.table.toolbarActions.0.label", "Publish selected")
+        .assert_bulk_action_visible::<PublishSelected>()
+        .assert_action_has_label::<PublishSelected>("Publish selected")
         .equals("resource.table.toolbarActions.0.requiresConfirmation", true)
         .equals("resource.table.toolbarActions.0.deselectRecordsAfterCompletion", true)
-        .equals("resource.table.toolbarActions.1.name", "delete")
-        .equals("resource.table.toolbarActions.1.color", "danger")
+        .assert_bulk_action_visible::<DeleteBulkAction>()
+        .assert_action_has_color::<DeleteBulkAction>(Color::Danger)
         .equals(&format!("bulkActions.{}", pitched.id), ["publish-selected", "delete"])
         .missing(&format!("bulkActions.{}", published.id));
 
@@ -40,6 +40,8 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
         .acting_as(&contributor)
         .await
         .assert_halogen()
+        .assert_bulk_action_hidden::<PublishSelected>()
+        .assert_bulk_action_visible::<DeleteBulkAction>()
         .equals(&format!("bulkActions.{}", pitched.id), ["delete"]);
     Ok(())
 }
