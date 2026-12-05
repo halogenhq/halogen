@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
-import { resolveForm, useFormStore, type FormStore } from '@/lib/form-store';
+import { resolveForm, useFormStore, type FormStore, type FormStoreValues } from '@/lib/form-store';
 import type { AnyComponent, Breakpoints, ResourceRecord } from '@/types';
 
 afterEach(cleanup);
@@ -23,10 +23,23 @@ const components = [
 ] as AnyComponent[];
 
 /** Renders the form over its store, and keeps the latest store in `store.current`. */
-function renderForm(record?: ResourceRecord, schema: AnyComponent[] = components, columns?: Breakpoints<number>) {
+function renderForm(
+    record?: ResourceRecord,
+    schema: AnyComponent[] = components,
+    columns?: Breakpoints<number>,
+    draft?: FormStoreValues,
+) {
     const store: { current?: FormStore } = {};
     function Form() {
-        store.current = useFormStore(schema, record ? 'edit' : 'create', record);
+        store.current = useFormStore(
+            schema,
+            record ? 'edit' : 'create',
+            record,
+            undefined,
+            undefined,
+            undefined,
+            draft,
+        );
         return <FormRenderer store={store.current} resourceUrl="/admin/posts" columns={columns} />;
     }
     render(<Form />);
@@ -67,6 +80,16 @@ describe('FormRenderer', () => {
         expect(store.current.isDirty).toBe(true);
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello' } });
         expect(store.current.isDirty).toBe(false);
+    });
+
+    it("starts from a restored draft, unsaved, over the record's values", () => {
+        const record = { title: 'Hello', published: false, published_at: null };
+        const store = renderForm(record, components, undefined, { title: 'Hello, draft' });
+        expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Hello, draft');
+        expect(store.current.values.published).toBe(false);
+        expect(store.current.isDirty).toBe(true);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello' } });
+        expect(store.current.isDirty, "the record's values are the form's defaults").toBe(false);
     });
 
     it('describes a field by its helper text', () => {

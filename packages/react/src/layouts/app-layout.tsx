@@ -4,6 +4,7 @@ import { lazy, Suspense, useRef, useState, type CSSProperties, type ReactNode } 
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { LiveRegion } from '@/components/live-region';
+import { NetworkStatus } from '@/components/network-status';
 import { RenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useKeyBindingListener, useKeyBindings } from '@/hooks/use-key-bindings';
@@ -35,7 +36,8 @@ const CONTENT_ID = 'halogen-content';
  * box rather than widening the page, and the heading wraps, with the header's actions under it when they don't fit.
  *
  * The layout listens for the page's keyboard shortcuts, and remembers the records that the user opens, which the command
- * palette offers.
+ * palette offers. Under the top bar, a banner shows while the browser is offline, and a visit that the network fails
+ * toasts with a Retry button (`NetworkStatus`).
  */
 export default function AppLayout({
     title,
@@ -80,6 +82,7 @@ export default function AppLayout({
             <AppSidebar />
             <SidebarInset>
                 <AppSidebarHeader title={title} breadcrumbs={breadcrumbs.length ? breadcrumbs : [{ title }]} />
+                <NetworkStatus />
                 <div
                     className={cn(
                         'mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 p-6',

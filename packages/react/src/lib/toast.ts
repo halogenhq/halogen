@@ -49,10 +49,31 @@ export function toastTranslator(): Translator {
 }
 
 /**
- * Shows a toast in the panel's `Toaster`: its icon in its color, its body and its actions, for its duration. A
- * persistent toast stays until the user closes it, and picking an action closes it.
+ * Loads the code of the toasts ahead of the first one, as the panel's layout does once it has painted, so that a toast
+ * still shows after the network is gone, such as the one of a visit that it failed.
  */
-export async function toast({ status, title, body, icon, iconColor, duration, actions }: Notification): Promise<void> {
+export function preloadToasts(): void {
+    void import('@/components/toaster');
+}
+
+/** A button that the renderer itself puts on a toast, such as Retry, which runs `onClick` and closes the toast. */
+export type ToastButton = { label: string; onClick: () => void };
+
+/**
+ * Shows a toast in the panel's `Toaster`: its icon in its color, its body and its actions, for its duration, with the
+ * renderer's own `button` beside them. A persistent toast stays until the user closes it, and picking an action or the
+ * button closes it.
+ */
+export async function toast({
+    status,
+    title,
+    body,
+    icon,
+    iconColor,
+    duration,
+    actions,
+    button,
+}: Notification & { button?: ToastButton }): Promise<void> {
     if (!requested) {
         requested = true;
         listeners.forEach((listener) => listener());
@@ -82,6 +103,13 @@ export async function toast({ status, title, body, icon, iconColor, duration, ac
         title,
         description: body ?? undefined,
         timeout: duration === 'persistent' ? 0 : (duration ?? undefined),
+        actionProps: button && {
+            children: button.label,
+            onClick: () => {
+                toast.close(id);
+                button.onClick();
+            },
+        },
         data,
     });
 }

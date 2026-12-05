@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { textColor } from '@/components/columns/color';
 import {
     Toast,
+    ToastAction,
     ToastClose,
     ToastContent,
     ToastDescription,
@@ -27,7 +28,7 @@ const statuses: Record<Status, { icon: typeof InfoIcon; color: string }> = {
 
 /**
  * The panel's toasts (`lib/toast`), bottom right on a popover surface: the status's icon or the notification's own in
- * its color, the title, the body, the actions and the close button.
+ * its color, the title, the body, the actions, the renderer's own button, such as Retry, and the close button.
  */
 export function Toaster() {
     // Runs after the provider's own effect, which subscribes to the manager, so a waiting toast reaches it.
@@ -66,6 +67,7 @@ function Toasts() {
                                 <ToastDescription />
                                 {actions}
                             </div>
+                            <ToastAction />
                             <ToastClose aria-label={t('layout.close')} />
                         </ToastContent>
                     </Toast>

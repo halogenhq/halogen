@@ -1,6 +1,6 @@
 import { HttpResponseError, type FormDataConvertible, type UseFormSubmitOptions } from '@inertiajs/core';
 import { http, router, useForm } from '@inertiajs/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { derive } from '@/lib/derive';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import { useTranslator } from '@/lib/i18n';
@@ -163,7 +163,9 @@ type Submission = {
 
 /**
  * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults, whose save
- * goes to `endpoint`, whose live fields send its state to `live`, and whose actions run under `actions`.
+ * goes to `endpoint`, whose live fields send its state to `live`, and whose actions run under `actions`. A `draft`, the
+ * unsaved values that the page's history entry kept (`lib/remember`), fills the fields it holds, which then differ from
+ * the record's, unsaved.
  *
  * An edit sends back the `version` of the record it started from. When another save changed the record since, the
  * server writes nothing and flashes a `conflict` with the record's current values (D24): the store merges them into
@@ -176,11 +178,13 @@ export function useFormStore(
     endpoint?: FormEndpoint,
     live?: LiveEndpoint,
     actions?: ActionsEndpoint,
+    draft?: FormStoreValues,
 ): FormStore {
     const fields = useMemo(() => shownFields(components, operation), [components, operation]);
+    const [initial] = useState(() => initialValues(fields, record));
     // Inertia's `FormDataType` recurses into each value's type, which never ends on a recursive JSON type such as
     // `FormDataConvertible`, so the form's own type stays loose and the store types its values.
-    const form = useForm<Record<string, any>>(initialValues(fields, record));
+    const form = useForm<Record<string, any>>(draft ? { ...initial, ...draft } : initial);
     const precognitive = endpoint && form.withPrecognition(endpoint.method, endpoint.url);
     const { data, errors, isDirty, processing, setData, transform } = form;
     const [patches, setPatches] = useState<Record<string, FieldPatch>>({});
@@ -201,7 +205,7 @@ export function useFormStore(
     const latest = useRef(0);
     const edits = useRef({ count: 0, last: new Map<string, number>() });
     // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
-    const base = useRef<FormStoreValues>(data);
+    const base = useRef<FormStoreValues>(initial);
     const version = useRef(record?.version as Conflict['version'] | undefined);
     const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
     // A save that waits: for the save it merged to finish and the form to show the merged values, or for the live
@@ -212,6 +216,11 @@ export function useFormStore(
     // The fields that still follow the field they derive their value from.
     const following = useRef(followers(fields, data));
     const [runningAction, setRunningAction] = useState<string | null>(null);
+
+    // The record's values stay the defaults under a draft, so that its changes show as unsaved before the first paint.
+    useLayoutEffect(() => {
+        if (draft) form.setDefaults(initial);
+    }, []);
 
     const startFrom = (values: FormStoreValues, from: FormStoreValues) => {
         base.current = values;
