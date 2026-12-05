@@ -1,20 +1,33 @@
 // @vitest-environment jsdom
 import { usePage } from '@inertiajs/react';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { setPlatform } from '@ui-sdk/core/testing';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { CommandPalette } from '@/components/command-palette';
+import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { forgetUserStorage } from '@/lib/user-storage';
 
 beforeAll(() => {
-    // cmdk measures its list and scrolls to the selected item, which jsdom doesn't.
-    globalThis.ResizeObserver ??= class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-    };
+    // UI SDK's stubs for a popup in jsdom, which has no top layer, and the window's width and the list's scrolling to
+    // its highlighted command, which jsdom doesn't do.
+    HTMLElement.prototype.showPopover ??= function () {};
+    HTMLElement.prototype.hidePopover ??= function () {};
+    Element.prototype.getAnimations ??= () => [];
+    document.head.append(
+        Object.assign(document.createElement('style'), { textContent: '[popover] { display: block !important }' }),
+    );
+    window.matchMedia ??= (query: string) =>
+        ({
+            matches: false,
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+        }) as unknown as MediaQueryList;
     Element.prototype.scrollIntoView ??= () => {};
 });
+
+beforeEach(() => setPlatform('other'));
 
 afterEach(() => {
     cleanup();
@@ -83,5 +96,28 @@ describe('CommandPalette', () => {
         page({}, 2);
         palette();
         expect(screen.queryByRole('option', { name: /Rust 2027/ })).toBeNull();
+    });
+
+    it("offers the page's actions with their keys, which run them from the palette too", () => {
+        page();
+        const publish = vi.fn();
+        const onOpenChange = vi.fn();
+        function Publish() {
+            useKeyBindings([{ id: 'publish', label: 'Publish', keys: 'mod+shift+p', run: publish }]);
+            return null;
+        }
+        const { rerender } = render(<Publish />);
+        rerender(
+            <>
+                <Publish />
+                <CommandPalette open onOpenChange={onOpenChange} onShowShortcuts={() => {}} />
+            </>,
+        );
+        const option = screen.getByRole('option', { name: /^Publish/ });
+        expect(option.getAttribute('aria-keyshortcuts')).toBe('Control+Shift+P');
+        expect(screen.getByRole('option', { name: /^Keyboard shortcuts/ }).getAttribute('aria-keyshortcuts')).toBe('?');
+
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'P', code: 'KeyP', ctrlKey: true, shiftKey: true });
+        expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 });

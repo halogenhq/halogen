@@ -3,7 +3,6 @@ import { FileTextIcon, HistoryIcon, KeyboardIcon, LayoutGridIcon, PlusIcon, ZapI
 import { useMemo, useRef } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { AliasedIcon, Icon } from '@/components/icon';
-import { Shortcut } from '@/components/shortcut-sheet';
 import {
     Command,
     CommandDialog,
@@ -14,7 +13,7 @@ import {
     CommandList,
     CommandShortcut,
 } from '@/components/ui/command';
-import { pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
+import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
 import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
 import { useTranslator } from '@/lib/i18n';
 import type { Resource } from '@/types';
@@ -26,11 +25,17 @@ type Props = {
     onShowShortcuts: () => void;
 };
 
+/** Text at the end of a command, such as a record's model label, which the search doesn't match. */
+function Detail({ children }: { children: string }) {
+    return <span className="ms-auto truncate text-xs text-muted-foreground">{children}</span>;
+}
+
 /**
- * The command palette that ⌘K or Ctrl+K opens: the records that the user opened last, Create on a list whose policy lets
- * the user create, the page's actions that declare key bindings, and the sidebar's pages, which the server has already
- * left the user's forbidden resources out of. Typing filters them all; searching the records themselves is the global
- * search's.
+ * The command palette that ⌘K or Ctrl+K opens, on UI SDK's Command: the records that the user opened last, Create on a
+ * list whose policy lets the user create, the page's actions that declare key bindings, and the sidebar's pages, which
+ * the server has already left the user's forbidden resources out of. Typing filters them all by their labels and
+ * keywords with UI SDK's fuzzy filter; searching the records themselves is the global search's. An action's keys run it
+ * from the palette too, and its item names them for screen readers through `aria-keyshortcuts`.
  */
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const { props } = usePage<{ canCreate?: boolean; resource?: Resource }>();
@@ -55,6 +60,8 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             else if (isPanelUrl(url, panel.path)) router.visit(url);
             else window.location.assign(url);
         });
+    const create =
+        props.canCreate && props.resource && t('command_palette.create', { label: props.resource.modelLabel });
 
     return (
         <CommandDialog
@@ -72,57 +79,60 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
         >
             <Command>
                 <CommandInput placeholder={t('command_palette.placeholder')} />
+                <CommandEmpty>{t('command_palette.empty')}</CommandEmpty>
                 <CommandList>
-                    <CommandEmpty>{t('command_palette.empty')}</CommandEmpty>
                     {recent.length > 0 && (
                         <CommandGroup heading={t('command_palette.recent')}>
                             {recent.map((record) => (
                                 <CommandItem
                                     key={`${record.slug}/${record.key}`}
                                     value={`recent:${record.slug}/${record.key}`}
-                                    keywords={[record.title, record.label]}
+                                    label={record.title}
+                                    keywords={[record.label]}
                                     onSelect={() => visit(recentRecordUrl(panel.path, record))}
                                 >
                                     <HistoryIcon />
                                     <span className="truncate">{record.title}</span>
-                                    <CommandShortcut>{record.label}</CommandShortcut>
+                                    <Detail>{record.label}</Detail>
                                 </CommandItem>
                             ))}
                         </CommandGroup>
                     )}
-                    {((props.canCreate && props.resource) || actions.length > 0) && (
+                    {(create || actions.length > 0) && (
                         <CommandGroup heading={t('command_palette.actions')}>
-                            {props.canCreate && props.resource && (
+                            {create && (
                                 <CommandItem
                                     value="create"
-                                    keywords={[t('command_palette.create', { label: props.resource.modelLabel })]}
+                                    label={create}
                                     onSelect={() => visit(`${panel.path}/${props.resource?.slug}/create`)}
                                 >
                                     <PlusIcon />
-                                    {t('command_palette.create', { label: props.resource.modelLabel })}
+                                    {create}
                                 </CommandItem>
                             )}
-                            {actions.map((action) => (
-                                <CommandItem
-                                    key={action.id}
-                                    value={`action:${action.id}`}
-                                    keywords={[action.label]}
-                                    disabled={!(action.isEnabled?.() ?? true)}
-                                    onSelect={() => select(action.run)}
-                                >
-                                    <ZapIcon />
-                                    {action.label}
-                                    <CommandShortcut>
-                                        <Shortcut binding={action.keys[0]} />
-                                    </CommandShortcut>
-                                </CommandItem>
-                            ))}
+                            {actions.map((action) => {
+                                const keys = availableKeys(action.keys);
+                                return (
+                                    <CommandItem
+                                        key={action.id}
+                                        value={`action:${action.id}`}
+                                        label={action.label}
+                                        shortcut={keys || undefined}
+                                        disabled={!(action.isEnabled?.() ?? true)}
+                                        onSelect={() => select(action.run)}
+                                    >
+                                        <ZapIcon />
+                                        {action.label}
+                                        {keys && <CommandShortcut />}
+                                    </CommandItem>
+                                );
+                            })}
                         </CommandGroup>
                     )}
                     <CommandGroup heading={t('command_palette.navigation')}>
                         <CommandItem
                             value={`page:${panel.path}`}
-                            keywords={[t('pages.dashboard.title')]}
+                            label={t('pages.dashboard.title')}
                             onSelect={() => visit(panel.path)}
                         >
                             <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
@@ -133,12 +143,13 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 <CommandItem
                                     key={item.url}
                                     value={`page:${item.url}`}
-                                    keywords={[item.label, ...(group.label ? [group.label] : [])]}
+                                    label={item.label}
+                                    keywords={group.label ? [group.label] : undefined}
                                     onSelect={() => visit(item.url, item.shouldOpenUrlInNewTab)}
                                 >
                                     {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
                                     <span className="truncate">{item.label}</span>
-                                    {group.label && <CommandShortcut>{group.label}</CommandShortcut>}
+                                    {group.label && <Detail>{group.label}</Detail>}
                                 </CommandItem>
                             )),
                         )}
@@ -146,14 +157,13 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                     <CommandGroup heading={t('command_palette.help')}>
                         <CommandItem
                             value="shortcuts"
-                            keywords={[t('shortcuts.title')]}
+                            label={t('shortcuts.title')}
+                            shortcut="?"
                             onSelect={() => select(onShowShortcuts)}
                         >
                             <KeyboardIcon />
                             {t('shortcuts.title')}
-                            <CommandShortcut>
-                                <Shortcut binding="shift+/" />
-                            </CommandShortcut>
+                            <CommandShortcut />
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>

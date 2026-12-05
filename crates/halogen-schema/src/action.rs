@@ -133,8 +133,14 @@ pub struct Action {
     /// Always false in v1, which runs every action during the request.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queued: bool,
-    /// The keyboard shortcuts that run the action, such as `mod+s`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
+    /// takes them: `mod+s`, or `p mod+shift+p`.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "crate::components::key_binding::spaced"
+    )]
+    #[cfg_attr(test, ts(type = "string"))]
     pub key_bindings: Vec<KeyBinding>,
 }
 
@@ -483,7 +489,7 @@ mod tests {
             deselect_records_after_completion: true,
             selected_records_field: Some("posts".into()),
             queued: true,
-            key_bindings: vec![KeyBinding::primary(Key::P)],
+            key_bindings: vec![KeyBinding::new(Key::P), KeyBinding::primary(Key::P).shift()],
             ..publish()
         }));
         assert_eq!(action["icon"], json!("send"));
@@ -500,7 +506,7 @@ mod tests {
         assert_eq!(action["deselectRecordsAfterCompletion"], json!(true));
         assert_eq!(action["selectedRecordsField"], json!("posts"));
         assert_eq!(action["queued"], json!(true));
-        assert_eq!(action["keyBindings"], json!(["mod+p"]));
+        assert_eq!(action["keyBindings"], json!("p mod+shift+p"));
     }
 
     #[test]

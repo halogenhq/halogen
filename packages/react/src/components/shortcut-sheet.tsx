@@ -1,10 +1,11 @@
-import { useId } from 'react';
+import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
+import { useId, useMemo } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
-import { Kbd, KbdGroup } from '@/components/ui/kbd';
+import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
 import {
-    keyParts,
+    availableKeys,
     pageKeyBindings,
     useRegisteredKeyBindings,
     useSingleKeyShortcuts,
@@ -13,48 +14,25 @@ import {
 import { ROW_KEYS, useHasRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator, type Translator } from '@/lib/i18n';
 
-/** Whether the device is an Apple one, whose ⌘ key `mod` means, as tinykeys decides it. */
-const isApple = typeof navigator === 'object' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
-
-/** The keys of a binding as the keyboard labels them: `⌘ ⇧ P` on a Mac, `Ctrl Shift P` elsewhere. */
-function keyLabels(binding: string, t: Translator) {
-    const { modifiers, key } = keyParts(binding);
-    if (key === '/' && modifiers.has('shift') && !modifiers.has('alt')) {
-        return [...(modifiers.has('mod') ? [isApple ? '⌘' : t('shortcuts.keys.ctrl')] : []), '?'];
-    }
-    const held = [
-        modifiers.has('mod') && (isApple ? '⌘' : t('shortcuts.keys.ctrl')),
-        modifiers.has('alt') && (isApple ? '⌥' : t('shortcuts.keys.alt')),
-        modifiers.has('shift') && (isApple ? '⇧' : t('shortcuts.keys.shift')),
-    ].filter((label): label is string => !!label);
-    const named: Record<string, string> = {
-        enter: isApple ? '↵' : t('shortcuts.keys.enter'),
-        backspace: isApple ? '⌫' : t('shortcuts.keys.backspace'),
-        del: isApple ? '⌦' : t('shortcuts.keys.delete'),
-        space: t('shortcuts.keys.space'),
-        arrowup: '↑',
-        arrowdown: '↓',
-    };
-    return [...held, named[key] ?? key.toUpperCase()];
-}
-
-/** A binding's keys, each in a `Kbd`. */
-export function Shortcut({ binding }: { binding: string }) {
-    const t = useTranslator();
+/**
+ * One binding's keys as UI SDK writes them for the platform, `⇧⌘P` on a Mac and `Ctrl+Shift+P` elsewhere, with the
+ * names that `aria-keyshortcuts` gives them for a screen reader.
+ */
+function Shortcut({ binding }: { binding: string }) {
+    const hint = useShortcutHint(binding);
     return (
-        <KbdGroup>
-            {keyLabels(binding, t).map((label, index) => (
-                <Kbd key={index}>{label}</Kbd>
-            ))}
-        </KbdGroup>
+        <>
+            <Kbd aria-hidden="true">{hint.text}</Kbd>
+            <span className="sr-only">{hint.ariaKeyshortcuts}</span>
+        </>
     );
 }
 
-/** A binding's keys, each binding of an action that has several apart. */
-function Shortcuts({ keys }: { keys: string[] }) {
+/** The keys of a shortcut, each of its bindings apart. */
+function Shortcuts({ keys }: { keys: string }) {
     return (
         <span className="flex flex-wrap justify-end gap-2">
-            {keys.map((binding) => (
+            {keys.split(' ').map((binding) => (
                 <Shortcut key={binding} binding={binding} />
             ))}
         </span>
@@ -98,25 +76,42 @@ function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed
 /** The keys that move along a table's rows, open a row's record and select the row. */
 function rowKeys(t: Translator): Listed[] {
     return [
-        { id: 'previous', label: t('shortcuts.row.previous'), keys: [ROW_KEYS.previous] },
-        { id: 'next', label: t('shortcuts.row.next'), keys: [ROW_KEYS.next] },
-        { id: 'open', label: t('shortcuts.row.open'), keys: [ROW_KEYS.open] },
-        { id: 'select', label: t('shortcuts.row.select'), keys: [...ROW_KEYS.select] },
+        { id: 'previous', label: t('shortcuts.row.previous'), keys: ROW_KEYS.previous },
+        { id: 'next', label: t('shortcuts.row.next'), keys: ROW_KEYS.next },
+        { id: 'open', label: t('shortcuts.row.open'), keys: ROW_KEYS.open },
+        { id: 'select', label: t('shortcuts.row.select'), keys: ROW_KEYS.select },
     ];
 }
 
 /**
- * The sheet that `?` opens: the panel's shortcuts, the page's, those of a table's rows marked as running on the
- * focused row, the keys that move along a table's rows when the page shows one, and the switch that turns single-key
- * shortcuts off (WCAG 2.1.4). The rows' keys run only while a row has the focus, so the switch leaves them on.
+ * The sheet that `?` opens: the shortcuts that can run as it opens, which UI SDK's `shortcuts.list()` names, the
+ * panel's apart from the page's and those of the focused table row marked so, the keys that move along a table's rows
+ * when the page shows one, and the switch that turns single-key shortcuts off (WCAG 2.1.4). The rows' keys run only
+ * while a row has the focus, so the switch leaves them on.
  */
 export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const t = useTranslator();
     const bindings = useRegisteredKeyBindings();
     const [singleKeys, setSingleKeys] = useSingleKeyShortcuts();
     const switchId = useId();
-    const page = pageKeyBindings(bindings);
     const hasRows = useHasRowNavigation();
+    // The shortcuts as the sheet opens, before its own layer pauses the page's, which turning single keys off in it
+    // leaves listed.
+    const listed = useMemo(() => {
+        if (!open) return [];
+        const runnable = shortcuts.list();
+        return bindings.flatMap((binding) => {
+            const keys = availableKeys(binding.keys);
+            const runs = runnable.some(
+                (shortcut) =>
+                    shortcut.description === binding.label &&
+                    shortcut.keys === keys &&
+                    !!shortcut.scope === !!binding.row,
+            );
+            return runs ? [{ ...binding, keys }] : [];
+        });
+    }, [open]);
+    const page = pageKeyBindings(listed);
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg">
@@ -124,7 +119,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                     <DialogTitle>{t('shortcuts.title')}</DialogTitle>
                     <DialogDescription>{t('shortcuts.description')}</DialogDescription>
                 </DialogHeader>
-                <ShortcutList heading={t('shortcuts.panel')} bindings={bindings.filter((binding) => binding.isPanel)} />
+                <ShortcutList heading={t('shortcuts.panel')} bindings={listed.filter((binding) => binding.isPanel)} />
                 {page.length > 0 ? (
                     <ShortcutList heading={t('shortcuts.page')} bindings={page} />
                 ) : (

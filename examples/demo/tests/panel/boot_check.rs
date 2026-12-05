@@ -2,8 +2,8 @@
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
 //! that the panel or another resource has, nullable cursor sorts, a modal relationship select that
 //! the form doesn't have, a rule on a column that the form doesn't have, a relationship select of a
-//! column that no relation holds its key in, two actions of one page on one key binding, and actions
-//! placed where they can't run.
+//! column that no relation holds its key in, two actions of one page on one key binding, a key binding
+//! that the browser can't match, and actions placed where they can't run.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -353,5 +353,58 @@ fn actions_of_one_page_on_one_key_binding_fail_the_boot_naming_both() {
         "the panel at `/admin` can't boot:
 - FeaturedCategoryResource's action `feature` binds `mod+k`, which opens the command palette: give it another key
 - FeaturedCategoryResource's actions `feature` and `pin` both bind `f` on one page: give each its own"
+    );
+}
+
+/// Folds a category's subcategories in the menu, on Alt with `,` and Shift with `.`, which the
+/// browser can't match yet.
+#[derive(Action)]
+pub struct Fold;
+
+#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "folded-categories")]
+impl FoldedCategoryResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name).required(),
+            TextInput::new(Category::slug).required(),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((TextColumn::new(Category::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Fold>()
+    }
+}
+
+impl Action<FoldedCategoryResource> for Fold {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Category>) -> ActionDefinition<Category> {
+        definition.key_bindings([KeyBinding::new(Key::Comma).alt(), KeyBinding::new(Key::Period).shift()])
+    }
+
+    async fn authorize(_user: &User, _category: &Category) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_category: &mut Category, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[test]
+fn a_punctuation_key_with_alt_or_shift_fails_the_boot_naming_the_upstream_issue() {
+    assert_eq!(
+        boot_report(&panel().resource::<FoldedCategoryResource>()),
+        "the panel at `/admin` can't boot:
+- FoldedCategoryResource's action `fold` binds `shift+.`, which the browser can't match yet: UI SDK matches `,`, `.` \
+         and `/` only by the character they type, which Alt and Shift change \
+         (https://github.com/vercel-labs/ui/issues/1974): give it another key
+- FoldedCategoryResource's action `fold` binds `alt+,`, which the browser can't match yet: UI SDK matches `,`, `.` and \
+         `/` only by the character they type, which Alt and Shift change \
+         (https://github.com/vercel-labs/ui/issues/1974): give it another key"
     );
 }
