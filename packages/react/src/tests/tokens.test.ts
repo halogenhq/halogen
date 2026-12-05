@@ -1,3 +1,4 @@
+import { parse, wcagContrast } from 'culori';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -23,20 +24,14 @@ function resolve(theme: Map<string, string>, token: string): string {
     return reference ? resolve(theme, reference[1]) : value;
 }
 
-/** WCAG 2.x relative luminance of a `#rrggbb` color. */
-function luminance(hex: string): number {
-    const match = /^#([0-9a-f]{6})$/i.exec(hex);
-    if (!match) throw new Error(`\`${hex}\` isn't a #rrggbb color`);
-    const [r, g, b] = [0, 2, 4].map((offset) => {
-        const channel = parseInt(match[1].slice(offset, offset + 2), 16) / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
+/** The WCAG 2.x contrast ratio of two tokens in `theme`. */
 function contrast(theme: Map<string, string>, foreground: string, background: string): number {
-    const [a, b] = [luminance(resolve(theme, foreground)), luminance(resolve(theme, background))];
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const [a, b] = [foreground, background].map((token) => {
+        const color = parse(resolve(theme, token));
+        if (!color) throw new Error(`--${token} isn't a CSS color`);
+        return color;
+    });
+    return wcagContrast(a, b);
 }
 
 const surfaces = ['background', 'inset', 'card', 'popover', 'input'];
