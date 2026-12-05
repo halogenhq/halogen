@@ -6,24 +6,24 @@ These pages ship inside the `halogen` crate, so the copy in your Cargo registry 
 
 ## Getting started
 
-- [Installation](installation.md): add Halogen to an application, install the panel and its access policy, and create a first resource.
-- [Resources](resources.md): the `#[halogen::resource]` macro, policies, query scopes, hooks, View pages, relation managers, imports and exports.
-- [Panel configuration](panel.md): branding and theme, navigation, languages, the auth pages, error pages and breadcrumbs, the dashboard and its widgets, schema pages and database notifications.
+- [Installation](installation.md): add Halogen to an application, install the panel and its access policy, create a first resource, and generate resources, pages, widgets, actions and plugins from templates you can customize.
+- [Resources](resources.md): the `#[halogen::resource]` macro, policies, query scopes, hooks, View pages, stale saves, transactions, relation managers, imports and exports.
+- [Panel configuration](panel.md): branding and theme, navigation, layout, languages, the auth pages, requests and writes, error pages and breadcrumbs, the dashboard and its widgets, schema pages and database notifications.
 
 ## Building blocks
 
 - [Fields](fields.md): the form fields, their validation, layouts and conditions.
 - [Columns](columns.md): the table's columns, search, sorting, pagination and tabs.
 - [Filters](filters.md): the table's filters.
-- [Actions](actions.md): record, bulk, page, user menu and URL actions, and the built-in ones.
+- [Actions](actions.md): record, bulk, page, user menu and URL actions, their modals and results, and the built-in ones.
 - [Entries](entries.md): the read-only entries of View pages and forms.
 - [Plugins](plugins.md): plugins, asset modules, custom components and pages, and render hooks.
 
 ## Running a panel
 
 - [Security](security.md): what the panel protects by default and what stays your application's job.
-- [Testing](testing.md): feature tests of a panel with `halogen::testing`.
-- [Deployment](deployment.md): what a deploy needs, which is little beyond your application's own.
+- [Testing](testing.md): feature tests of a panel with `halogen::testing`, and the boot check.
+- [Deployment](deployment.md): what a panel adds to your application's deploy, from checking a release with `halogen:doctor` to caching, compression, queue workers and files.
 - [Upgrade guide](upgrade.md): the changes to make for each minor version.
 - [Version support](version-support.md): which versions get fixes, and what the schema's version promises.
 
