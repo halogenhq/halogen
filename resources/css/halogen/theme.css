@@ -5,6 +5,9 @@
  * dark modes, and every utility sits in Tailwind's own order. Override a token under `:root` or `.dark` below it, such
  * as `--radius`.
  *
+ * The import stays the first rule: Halogen's stylesheet declares UI SDK's `ui-sdk` cascade layer before any other, so
+ * that the components' own CSS sits under every class of Halogen's and yours.
+ *
  * Build it with `npm run build:theme`, and again whenever Halogen or one of your components changes.
  */
 
