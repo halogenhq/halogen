@@ -262,9 +262,10 @@ jobs:
       - run: cargo deny check advisories licenses sources
 
   # Every scenario in examples/demo/e2e, in Chromium against the demo, which the Playwright config serves on port 8001
-  # over a fresh `migrate:fresh --seed`.
+  # over a fresh `migrate:fresh --seed`. The screenshots come from Playwright's Linux image, which the config runs in
+  # Docker; the baselines were rendered by its arm64 build, as on an Apple silicon Mac, so the job runs on arm64 too.
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     services:
       postgres:
         image: postgres:18-alpine
