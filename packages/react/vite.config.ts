@@ -88,6 +88,8 @@ export default defineConfig({
         outDir: '../../crates/halogen/dist',
         emptyOutDir: true,
         cssCodeSplit: false,
+        // Every font is a file of its own: the panel's `font-src 'self'` refuses a `data:` URL.
+        assetsInlineLimit: 0,
         // An icon chunk needs only the icon runtime, which the sidebar has loaded, so the map of every icon lists no
         // chunks to preload with it.
         modulePreload: { resolveDependencies: (file, deps) => (file.startsWith('assets/icons/') ? [] : deps) },
