@@ -29,8 +29,8 @@ use serde_json::{Map, Value};
 mod catalog;
 mod timezone;
 
-pub(crate) use catalog::{CatalogCheck, problems as catalog_problems};
 pub use catalog::{Catalog, Label, Messages};
+pub(crate) use catalog::{CatalogCheck, problems as catalog_problems};
 pub use halogen_macros::Catalog;
 pub use timezone::timezone;
 pub(crate) use timezone::{UTC, set_timezone, start_of_day, timezone_name, zone_problem};
