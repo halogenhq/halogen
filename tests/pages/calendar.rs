@@ -2,11 +2,11 @@
 //! its shared modules, and the Calendar, a page that the host's React renders inside the panel's
 //! layout with props typed by `CalendarProps`.
 
-use app::models::{Meetup, Post, Role};
+use app::models::{Meetup, Post, Role, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::time::{Dates, Timestamp, ToSpan, Weekday, civil, today};
+use laravel::time::{Dates, Timestamp, ToSpan, Weekday, civil};
 use serde_json::{Value, json};
 
 use crate::support::{Masthead, staff};
@@ -37,6 +37,11 @@ async fn the_panel_loads_the_asset_module_with_its_shared_modules(app: Applicati
     Ok(())
 }
 
+/// The day it is in Hanoi, the newsroom's zone, whose days the calendar shows.
+fn today() -> laravel::Result<civil::Date> {
+    Ok(laravel::now().in_tz("Asia/Ho_Chi_Minh")?.date())
+}
+
 /// The events of the month's grid, day by day.
 fn events(page: &AssertableHalogenPage) -> Vec<Value> {
     page.prop("props.weeks")
@@ -63,7 +68,7 @@ async fn the_calendar_shows_the_months_posts_and_meetups_on_their_days(app: Appl
         .await
         .assert_ok()
         .assert_halogen();
-    let month = today().format("%Y-%m");
+    let month = today()?.format("%Y-%m");
     page.component("Calendar")
         .equals("title", "Calendar")
         .equals("props.month", month.as_str());
@@ -88,7 +93,7 @@ async fn the_calendar_shows_the_months_posts_and_meetups_on_their_days(app: Appl
         );
     }
 
-    let today = today().to_string();
+    let today = today()?.to_string();
     let day = days.iter().find(|day| day["date"] == today).expect("today's cell");
     let shown: Vec<_> = day["events"]
         .as_array()
@@ -104,6 +109,32 @@ async fn the_calendar_shows_the_months_posts_and_meetups_on_their_days(app: Appl
         ]
     );
     assert_eq!(events(&page).len(), 2, "no other day has an event");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_calendar_shows_each_event_on_its_day_in_the_readers_zone(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-03-10T12:00:00Z".parse::<Timestamp>()?);
+    let hanoi = staff(Role::Editor).await?;
+    let berlin = create!(User::factory().editor() { timezone: Some("Europe/Berlin") }).await?;
+    // 20:00 UTC on 4 March: 03:00 on 5 March in Hanoi, 21:00 on 4 March in Berlin.
+    let starts_at: Timestamp = "2026-03-04T20:00:00Z".parse()?;
+    create!(Meetup::factory() { title: "Rust Hanoi", starts_at: starts_at }).await?;
+
+    for (user, shown) in [(&hanoi, "2026-03-05"), (&berlin, "2026-03-04")] {
+        let page = app.get("/admin/calendar").acting_as(user).await.assert_halogen();
+        page.equals("props.month", "2026-03");
+        let days: Vec<String> = page
+            .prop("props.weeks")
+            .and_then(Value::as_array)
+            .expect("the month's weeks")
+            .iter()
+            .flat_map(|week| week.as_array().expect("a week's days").clone())
+            .filter(|day| !day["events"].as_array().expect("a day's events").is_empty())
+            .filter_map(|day| day["date"].as_str().map(str::to_owned))
+            .collect();
+        assert_eq!(days, [shown], "{:?}", user.timezone);
+    }
     Ok(())
 }
 

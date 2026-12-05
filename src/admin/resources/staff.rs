@@ -15,6 +15,17 @@ use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
 
+/// The zones that the magazine's staff work in away from the Hanoi newsroom, whose own zone is the
+/// panel's.
+const TIMEZONES: [(&str, &str); 6] = [
+    ("Asia/Singapore", "Singapore"),
+    ("Asia/Tokyo", "Tokyo"),
+    ("Australia/Sydney", "Sydney"),
+    ("Europe/Berlin", "Berlin"),
+    ("Europe/London", "London"),
+    ("America/New_York", "New York"),
+];
+
 /// The magazine's staff, the users of the panel. Writers reach only their own record, and a
 /// colleague's profile is the read-only form on the View page.
 #[halogen::resource(
@@ -50,6 +61,12 @@ impl StaffResource {
                         .default(Role::Author)
                         .editable_by(UserPolicy::assign_role),
                     Textarea::new(User::bio).rows(3).max_length(500),
+                    // Staff away from the newsroom read every time in their own zone.
+                    Select::new(User::timezone)
+                        .label("Time zone")
+                        .options(TIMEZONES)
+                        .placeholder("Hanoi, the newsroom's")
+                        .helper_text("The panel shows them times in this zone."),
                     // The website shows the portrait too, so it has a public URL.
                     FileUpload::new(User::avatar)
                         .image()

@@ -84,7 +84,7 @@ impl IssueResource {
                     .icon(Icon::CalendarClock)
                     .schema((
                         Callout::new("Issues go out on Hanoi time")
-                            .description("The send time is Asia/Ho_Chi_Minh, whatever your browser's time zone.")
+                            .description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.")
                             .status(Status::Warning),
                         ToggleButtons::new(Issue::track_opens)
                             .boolean()
