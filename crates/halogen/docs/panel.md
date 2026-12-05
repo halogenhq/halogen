@@ -3,6 +3,8 @@
 - [Introduction](#introduction)
 - [The Forge's panel](#the-forges-panel)
 - [Branding and theme](#branding-and-theme)
+- [Custom theme](#custom-theme)
+- [Icons](#icons)
 - [Navigation](#navigation)
 - [Layout](#layout)
 - [Languages](#languages)
@@ -27,7 +29,9 @@ The Forge's panel, with three of its ten resources and without its Vietnamese me
 
 ```rust
 # use app::*;
-use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor};
+use halogen::{
+    Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor,
+};
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
@@ -51,6 +55,7 @@ pub fn panel() -> Panel<User> {
         .manifest()
         .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
         .colors(Colors::new().primary("#1447e6"))
+        .icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])
         .password_reset()
         .email_verification()
         .database_transactions()
@@ -108,13 +113,14 @@ pub fn panel() -> Panel<User> {
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
         .asset_module("/build/halogen-extensions.js")
+        .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
         .readiness_route()
 }
 # fn main() {}
 ```
 
-Each resource, page, dashboard and plugin joins the panel by its type, as `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel builds it. The options that a deployment may set, such as the path, the brand name, a logo's or a stylesheet's URL, the locale, a navigation item's or a user menu item's label and URL, the sidebar's widths and an asset module's URL, take a `&'static str` or an owned `String`, so that their values can come from the configuration or the environment. The sections below take the options in turn, and [the reference](#reference) lists them all.
+Each resource, page, dashboard and plugin joins the panel by its type, as `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel builds it. The options that a deployment may set, such as the path, the brand name, a logo's, a font's or the theme's URL, the locale, a navigation item's or a user menu item's label and URL, the sidebar's widths and an asset module's URL, take a `&'static str` or an owned `String`, so that their values can come from the configuration or the environment. The sections below take the options in turn, and [the reference](#reference) lists them all.
 
 ## Branding and theme
 
@@ -122,17 +128,87 @@ Each resource, page, dashboard and plugin joins the panel by its type, as `.reso
 
 `touch_icon("/apple-touch-icon.png")` gives phones the panel's icon for their home screens, and `theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))` colors the browser's chrome around the page in the theme that the page shows. `manifest()` serves a web app manifest at `{panel}/manifest.webmanifest`, made of the brand name, the touch icon and the theme color, so that the panel installs as an app of its own.
 
-Halogen's look is the Precision design system: graphite surfaces, one cobalt accent, Inter and JetBrains Mono, compact controls that grow to 44 px on a touch screen, and motion that stops under the system's reduced-motion setting. Every color, surface, line, font, radius, shadow, duration and density is a CSS variable of its stylesheet, in light and dark mode, and every text color reads at 4.5:1 on what it sits on and every control's boundary and focus ring at 3:1.
+Halogen's look is the Precision design system: graphite surfaces, one cobalt accent, Inter and JetBrains Mono, compact controls that grow to 44 px on a touch screen, and motion that stops under the system's reduced-motion setting. Every color, surface, line, font, radius, shadow, duration and density is a CSS variable of its stylesheet, in light and dark mode, which a [custom theme](#custom-theme) may override, and every text color reads at 4.5:1 on what it sits on and every control's boundary and focus ring at 3:1.
 
 `colors(Colors::new().primary("#1447e6"))` replaces Precision's accent with a brand color, as `#rgb`, `#rrggbb` or `oklch(L C H)`. The panel derives the color's shades in both modes from it: the solid of buttons, switches and selections, white or near-black text on it, its hover, the subtle background of badges and callouts, and its text on the page; the primary color gives the focus ring and the charts' first color too. Each shade keeps the brand's hue and moves lighter or darker until it passes those ratios. `success`, `warning`, `info`, `danger` and `gray` replace the other colors that `Color` names the same way. A brand color in another form fails the boot.
 
 `font(Font::new("Lexend").url("/fonts/lexend.css"))` sets the panel's text in another family, `mono_font` its code and slugs, and `serif_font` the theme's serif. The panel's Content Security Policy loads fonts and stylesheets from its own origin only, so the application serves the font's `@font-face` stylesheet and files itself, such as a Fontsource package's; a font that the system has needs no URL. A family that holds a quote, a backslash, `;`, `{`, `}`, `<` or `>` fails the boot.
 
-`theme_stylesheet("/css/theme.css")` adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--card`; the fonts and the colors apply after it.
-
 The user menu switches between the light, dark and system themes. The choice lives in an `appearance` cookie, which the panel reads to render each page in its theme from the first paint, with no script in `<head>`. The system theme follows the browser's client hint; in a browser that sends none, it follows the color scheme that the bundle found on an earlier page, so only a first visit may paint light before it turns dark.
 
 `default_theme_mode(ThemeMode::Dark)` sets the theme of a user who hasn't chosen one, the system's unless set. `without_theme_switcher()` leaves the choice out of the user menu, so every page has the default theme, and `without_dark_mode()` and `force_dark_mode()` show every page light or dark, without the choice.
+
+## Custom theme
+
+The application's own components, the custom pages, fields, columns, entries and widgets of its [asset module](plugins.md#asset-modules), style themselves with Tailwind's utilities. Halogen's stylesheet holds only the utilities that Halogen's own components use, so the application compiles the others into a theme of its own, which the panel loads after Halogen's stylesheet. `laravel make:halogen-theme` writes the theme's entry, `resources/css/halogen/theme.css`, and adds `.theme("/build/halogen/theme.css")` to the panel:
+
+```css
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import '@halogenhq/react/tailwind-preset.css';
+
+/* The files whose classes the theme compiles. */
+@source '../../js/halogen';
+```
+
+The entry leaves out Tailwind's base styles, which Halogen's stylesheet has, and imports Halogen's preset, which maps the Precision tokens to utilities: `bg-primary`, `text-muted-foreground`, `border-border` and `rounded-lg` read the panel's CSS variables, so they follow light and dark mode, `colors` and `font`, and the `dark:` variant follows the panel's theme. `@source` names the files whose classes Tailwind compiles, the application's components under `resources/js/halogen` unless you change it. The Tailwind CLI builds the theme into the public directory, once for a deploy or with `--watch` while you work:
+
+```sh
+npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
+npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify
+```
+
+The page loads the theme at its content hash, as `?id=`, which joins the panel's Inertia version, so a deploy that changes it reloads the pages that browsers have open. A URL that isn't a path of the public directory, or a theme that isn't there when the server starts, fails the boot. The theme may also override the tokens themselves under `:root` and `.dark`, such as `--radius` or `--card`; the `colors` and the fonts apply after it. The Forge's theme compiles the utilities of its Calendar and next meetup, which lay out the month's grid and the meetup's details, from the plain ES modules in its `public/build/halogen`.
+
+`@halogenhq/react` exports the panel's UI primitives, the shadcn/ui components on Base UI that it draws with: `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox`, `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup` and `Tooltip`, with their parts, and `Icon`. The page's import map gives an asset module the panel's own copy, so a component of the application that uses them looks like the panel's, in both modes and its accent, without a copy of shadcn/ui, and Halogen's stylesheet already has their classes. The Forge's Calendar sits on a `Card` and marks each event's kind with a `Badge`.
+
+A theme restyles the panel's own parts through the attributes that mark them, which keep their names and places from release to release:
+
+| Attribute | Marks |
+|---|---|
+| `data-halogen-layout` | The layout's root, around the sidebar and the page. |
+| `data-halogen-navigation` | The sidebar's navigation. |
+| `data-halogen-page-header` | A page's heading and its header actions. |
+| `data-halogen-table` | A table, with its tabs, search, filters and pagination: a resource's list, a relation manager's or a table widget's. |
+| `data-halogen-form` | A form's grid of fields. |
+
+```css
+[data-halogen-page-header] h1 {
+    font-family: var(--font-serif);
+}
+```
+
+## Icons
+
+`icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])` replaces an icon that the panel shows of its own, by the place it shows in, with a lucide icon, such as `Icon::TextSearch`, or one that the application's asset module draws. The Forge leads its sidebar to the dashboard under the anvil of its logo.
+
+| `IconAlias` | Place |
+|---|---|
+| `DashboardNavigationItem` | The dashboard's item in the sidebar. |
+| `SidebarGroupCollapseButton` | The chevron of a collapsible group of the sidebar. |
+| `TopbarOpenDatabaseNotificationsButton` | The bell of the [database notifications](#database-notifications). |
+| `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` | The user menu's theme choices. |
+| `UserMenuLogoutButton` | The user menu's logout. |
+| `TablesSearchField`, `TablesFiltersTriggerButton` | A table's search field and the button that opens its filters. |
+| `CreateAction`, `ViewAction`, `EditAction`, `DeleteAction` | The built-in [actions](actions.md), on a record and on the selected records. |
+| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | A [relation manager](resources.md#relation-managers)'s actions. |
+
+`Icon::custom("forge-anvil")` names an icon that the asset module registers with `registerHalogenIcon`, a React component that draws an SVG and passes on the props it receives, such as the `className` that sizes it. It goes wherever a lucide icon goes: a place above, a navigation item or group, an action, a column or an entry. Its name is kebab-case, which a `const` checks as it compiles and any other call as it runs; an icon that no module registers leaves an empty space of an icon's size, and a name registered twice throws.
+
+```js
+import { createElement as h } from 'react';
+import { registerHalogenIcon } from '@halogenhq/react/registry';
+
+registerHalogenIcon('forge-anvil', (props) =>
+    h(
+        'svg',
+        { xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 28 32', fill: 'currentColor', ...props },
+        h('path', { d: 'M4 10h20v4h-6v14h-8V14H4z' }),
+        h('path', { d: 'M6 4h16l2 4H4z', opacity: 0.55 }),
+    ),
+);
+```
 
 ## Navigation
 
@@ -449,7 +525,9 @@ A notification sent inside a write's transaction is stored only when the write c
 | `Panel::new(AdminPolicy::view_panel)` | Lets in the users whom the policy method allows. |
 | `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
-| `colors`, `font`, `mono_font`, `serif_font`, `theme_stylesheet`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme). |
+| `colors`, `font`, `mono_font`, `serif_font`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme). |
+| `theme` | Loads the application's [custom theme](#custom-theme). |
+| `icons` | Replaces the panel's own [icons](#icons). |
 | `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |

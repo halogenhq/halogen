@@ -333,6 +333,7 @@ Each generator writes a starting point that you then edit as your own code:
 | `make:halogen-widget PostsOverview` | A stats overview [widget](panel.md#widgets), or with `--chart` a chart, or with `--table --resource PostResource` a table |
 | `make:halogen-component MapPicker` | A [custom field](plugins.md#custom-fields-columns-and-entries) and its React component, or with `--column` or `--entry` a column or an entry |
 | `make:halogen-action Publish --resource PostResource` | An [action](actions.md) of the resource's rows, or with `--bulk` of its selected records, or with `--page Settings` of a page's header, and its test |
+| `make:halogen-theme` | The Tailwind entry of a [custom theme](panel.md#custom-theme), `resources/css/halogen/theme.css`, and its place in the panel, `.theme("/build/halogen/theme.css")` |
 | `make:halogen-plugin Redirects` | A [plugin](plugins.md#writing-a-plugin) of the application, or with `--crate` a plugin crate under `packages/`, and its conformance test |
 
 ### The flags they share

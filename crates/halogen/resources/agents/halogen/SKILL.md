@@ -24,7 +24,7 @@ The `halogen` crate ships its Markdown docs for the exact version this project's
 | Table filters | `filters.md` |
 | Record, bulk, page, user menu and URL actions, their modals and their results | `actions.md` |
 | The entries of View pages and forms | `entries.md` |
-| The panel: branding, navigation, layout, languages, auth pages, the dashboard and widgets, schema pages, notifications | `panel.md` |
+| The panel: branding, the custom theme and icons, navigation, layout, languages, auth pages, the dashboard and widgets, schema pages, notifications | `panel.md` |
 | Plugins, asset modules, custom components and pages, render hooks | `plugins.md` |
 | What the panel guards, and what stays the application's job | `security.md` |
 | Feature tests and the boot check | `testing.md` |
@@ -55,6 +55,9 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `->components([...])`, `->schema([...])` | `.components((...))`, `.schema((...))`, with a tuple |
 | `protected static ?string $model = Post::class;`, `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel` | `#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title, navigation_icon = Icon::Newspaper, navigation_group = Desk::Newsroom, navigation_sort = 1, slug = "articles", model_label = "article")]` on `impl PostResource` |
 | `Heroicon::OutlinedNewspaper` | `Icon::Newspaper`, a [lucide](https://lucide.dev/icons) icon |
+| `FilamentIcon::register([TablesIconAlias::SEARCH_FIELD => ..])` | `Panel::icons([(IconAlias::TablesSearchField, Icon::TextSearch)])`, with `Icon::custom("forge-anvil")` for an icon that the asset module registers with `registerHalogenIcon` |
+| `php artisan make:filament-theme`, `->viteTheme('resources/css/filament/admin/theme.css')` | `laravel make:halogen-theme`, which writes `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")`; the Tailwind CLI compiles it into `public`, with the utilities of the application's components against Halogen's tokens (`@halogenhq/react/tailwind-preset.css`) |
+| The `fi-` classes that a theme targets | The `data-halogen-layout`, `data-halogen-navigation`, `data-halogen-page-header`, `data-halogen-table` and `data-halogen-form` attributes |
 | `public static function form(Schema $schema): Schema` | `fn form(form: Form<Post>) -> Form<Post>` |
 | `public static function table(Table $table): Table` | `fn table(table: Table<Post>) -> Table<Post>` |
 | `public static function infolist(Schema $schema): Schema` | `fn infolist(infolist: Infolist<Post>) -> Infolist<Post>`, with `TextEntry::new(Post::title)` |
@@ -73,7 +76,7 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `Action::make('publish')->schema([...])->action(fn (Post $record) => ...)` | `#[derive(Action)] struct Publish;` and `impl Action<PostResource> for Publish`, with `definition`, `authorize` and `handle` |
 | `Notification::make()->title('Published.')->success()->send()` | `ActionResult::success("Published.")`, or `ActionResult::danger(..)`, `ActionResult::notify(notification)` and `ActionResult::none()`, each with `.redirect(url)` |
 | `$panel->path('admin')->resources([...])`, `->plugin(...)` | `Panel::new(AdminPolicy::view_panel).path("/admin").resource::<PostResource>()`, `.plugin::<Redirects>()` |
-| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`. The other generators are `make:halogen-relation-manager`, `make:halogen-exporter`, `make:halogen-importer`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-action` and `make:halogen-plugin`, which share the flags `--model`, `--path`, `--generate` (`-G`) and `--force` (`-F`) and refuse the ones they have no use for |
+| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`. The other generators are `make:halogen-relation-manager`, `make:halogen-exporter`, `make:halogen-importer`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-action`, `make:halogen-theme` and `make:halogen-plugin`, which share the flags `--model`, `--path`, `--generate` (`-G`) and `--force` (`-F`) and refuse the ones they have no use for |
 | A `ClassGenerator` of yours that changes what a `make:filament-*` command writes | `laravel halogen:stubs`, which copies the generators' templates to `stubs/halogen/` for you to edit |
 | `livewire(ListPosts::class)->assertCanSeeTableRecords($posts)` | `app.halogen().index::<PostResource>().acting_as(&user).await.assert_halogen().assert_can_see_table_records([post.id])` |
 | `->searchTable('rust')`, `->sortTable('title', 'desc')`, `->filterTable('published')` | `.search("rust")`, `.sort("-title")`, `.filter("published", 1)`, before `.index::<PostResource>()` |
