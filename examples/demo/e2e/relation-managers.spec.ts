@@ -89,7 +89,9 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await toast(page, 'Associated.');
     await search();
     await expect(rows(page).first(), 'an associated post shows in the Reviews table').toContainText('An Pham');
-    await rows(page).first().getByRole('button', { name: 'Dissociate' }).click();
+    // A danger action waits in the row's menu, never as a link of its own.
+    await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Dissociate' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Dissociate' }).click();
     await toast(page, 'Dissociated.');
     await expect(rows(page), 'a dissociated post leaves the table').toHaveCount(0);
@@ -111,7 +113,8 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await attach.getByRole('button', { name: 'Attach' }).click();
     await toast(page, 'Attached.');
     await expect(panel(page).getByText('#rust'), 'an attached tag shows in the Tags table').toBeVisible();
-    await rows(page).first().getByRole('button', { name: 'Detach' }).click();
+    await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Detach' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Detach' }).click();
     await toast(page, 'Detached.');
     await expect(rows(page), 'a detached tag leaves the table').toHaveCount(0);
@@ -120,7 +123,8 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await editStaff(page, 'author@example.com');
     await search();
     partials.length = 0;
-    await rows(page).first().getByRole('button', { name: 'Delete' }).click();
+    await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await toast(page, 'Deleted.');
     await expect(rows(page), 'a deleted post leaves the table').toHaveCount(0);

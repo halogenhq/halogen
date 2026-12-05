@@ -893,6 +893,15 @@
                 "modalIcon": "user-pen",
                 "modalWidth": "md",
                 "hasRecordModal": true
+              },
+              {
+                "name": "copy-category-to-selected",
+                "label": "Copy category to selected",
+                "icon": "folder-input",
+                "requiresConfirmation": true,
+                "modalDescription": "The selected posts take this post's category and subcategory.",
+                "modalSubmitActionLabel": "Copy category",
+                "selectedRecordsField": "posts"
               }
             ],
             "label": "Editorial"
@@ -978,6 +987,9 @@
     ],
     "defaultPaginationPageOption": 10,
     "maxSelectableRecords": 1000,
+    "selectable": true,
+    "columnManagerLayout": "modal",
+    "columnManagerColumns": 2,
     "filtersLayout": "aboveContent"
   },
   "maxContentWidth": "full"

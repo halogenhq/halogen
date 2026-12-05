@@ -4,10 +4,11 @@
 //! write. The fixtures below are a hostile modal select and a race harness.
 
 use app::admin::actions::{
-    ChangeAuthor, ChangeAuthorInput, Feature, Publish, PublishInput, PublishSelected, open_original,
+    ChangeAuthor, ChangeAuthorInput, CopyCategoryInput, CopyCategoryToSelected, Feature, Publish, PublishInput,
+    PublishSelected, open_original,
 };
 use app::admin::resources::{PostResource, StaffResource};
-use app::models::{Post, PostPolicy, Stage, User};
+use app::models::{Category, Post, PostPolicy, Stage, User};
 use halogen::action::{Actions, BulkActions};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
@@ -880,5 +881,65 @@ async fn a_bulk_action_skips_a_record_that_no_longer_allows_it_once_locked(_app:
     assert_eq!((outcome.total, outcome.succeeded, outcome.failed), (1, 0, 0));
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!((post.user_id, post.published), (editor.id, false));
+    Ok(())
+}
+
+#[laravel::test]
+async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_users_scope(
+    app: Application,
+) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let other = User::factory().author().create().await?;
+    let rust = Category::create().name("Rust").slug("rust").await?;
+    let source = create!(Post::factory() { user: &author, title: "Series", category_id: rust.id }).await?;
+    let mine = create!(Post::factory() { user: &author, title: "Part two" }).await?;
+    let unselected = create!(Post::factory() { user: &author, title: "Elsewhere" }).await?;
+    let theirs = create!(Post::factory() { user: &other, title: "Not mine" }).await?;
+
+    // The list offers it with the field that the selection fills, and selection without a bulk action.
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("resource.table.selectable", true)
+        .equals(
+            "resource.table.recordActions.1.group.0.group.2.name",
+            "copy-category-to-selected",
+        )
+        .equals(
+            "resource.table.recordActions.1.group.0.group.2.selectedRecordsField",
+            "posts",
+        );
+
+    // Another writer's post is outside the author's scope, so its forged key reaches nothing.
+    app.halogen()
+        .call_action::<PostResource, CopyCategoryToSelected>(
+            source.id,
+            CopyCategoryInput {
+                posts: vec![mine.id, theirs.id],
+            },
+        )
+        .acting_as(&author)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Copied the category to 1 posts.");
+    assert_eq!(Post::find_or_fail(mine.id).await?.category_id, Some(rust.id));
+    assert_eq!(Post::find_or_fail(unselected.id).await?.category_id, None);
+    assert_eq!(Post::find_or_fail(theirs.id).await?.category_id, None);
+
+    // A selection beyond the table's cap is refused whole.
+    app.halogen()
+        .call_action::<PostResource, CopyCategoryToSelected>(
+            source.id,
+            CopyCategoryInput {
+                posts: vec![mine.id; 1001],
+            },
+        )
+        .acting_as(&author)
+        .await
+        .assert_status(422);
     Ok(())
 }
