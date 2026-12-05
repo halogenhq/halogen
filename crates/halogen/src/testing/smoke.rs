@@ -31,7 +31,8 @@ const DATES: &str = "1970-01-01..2999-12-31";
 /// - updates the record with what its edit page's form submits, which must save it;
 /// - deletes the record with `DeleteAction`, after which its edit page is a `404`;
 /// - creates a record from the deleted record's values, as the create page's form submits them, with
-///   each password field filled in and no upload, which must save it and open its page.
+///   each password field filled in and no upload, which must save it and open its page, or the list
+///   when the resource's `create_page_redirect` or the panel goes there.
 ///
 /// Each of the `denied` users must be denied one ability at least, by the resource's policy or the
 /// panel's, and is refused each that it is denied on a record that `factory` creates: the list for
@@ -128,7 +129,7 @@ where
         .from(&create_url)
         .await;
     smoke.saved(&created, "a create of the deleted record's values", |to| {
-        to.starts_with(&format!("{index_url}/")) && to != create_url
+        (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url
     });
 
     for denied in denied {
