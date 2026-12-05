@@ -34,7 +34,7 @@ Follow AGENTS.md. In particular:
 - examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
-- When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state. Never append or patch.
+- When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state, in the same change: plan it afresh and write the whole file with the Write tool. Never append or patch; a handful of edited lines is not a rewrite and will be redone.
 - If packages/react changes, run npm ci when node_modules is missing, npm run build, and commit crates/halogen/dist.
 - Finish with \`git switch --detach\` so the branch is free for the next agent, then delete your worktree's \`target/\` (\`rm -rf target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
 
@@ -47,8 +47,9 @@ const LANE_PLAN = {
     specs: { type: 'array', items: { type: 'string' } },
     owns: { type: 'array', items: { type: 'string' } },
     instructions: { type: 'string', description: 'The full text of every task in the lane, verbatim, in order' },
+    hours: { type: 'number', description: "Estimated agent hours for the lane's tasks" },
   },
-  required: ['id', 'tasks', 'title', 'specs', 'owns', 'instructions'],
+  required: ['id', 'tasks', 'title', 'specs', 'owns', 'instructions', 'hours'],
 }
 const PLAN = {
   type: 'object',
@@ -128,11 +129,16 @@ ${RULES}
 2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
 3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}).
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
-5. Order the tasks into as few waves as possible: start a new wave only when a task depends on another task's result or must own a file that an earlier task owns. Independent tasks of different phases share a wave. Then pack each wave into as few lanes as do the work in parallel, one agent each. Every agent pays a fixed cost to read context, build, run the checks and merge, so:
+5. Order the tasks into as few waves as possible. Waves run one after another, so each extra wave adds its slowest lane to the phase's time:
+   - when a task depends on another task's result, put both in one lane, in order, rather than in two waves;
+   - start a new wave only when that would make the lane far heavier than the others in its wave, or when the dependent task must own a file that a lane of the earlier wave owns;
+   - independent tasks of different phases share a wave.
+   Then pack each wave into as few lanes as do the work in parallel, one agent each. Every agent pays a fixed cost to read context, build, run the checks and merge, so:
    - never give a small task (under about half a day) its own lane: add it to a lane that owns related files, or to the lightest lane of its wave;
    - group closely related tasks (same crate, module or component family) in one lane, up to about two days of work;
    - keep only a large or risky task alone;
    - use at most 4 lanes per wave; 1 or 2 is right for a small wave.
+   A wave lasts as long as its heaviest lane, so balance them: estimate each lane's hours from its tasks (code, tests, docs pages to rewrite) and move or split tasks until no lane is more than about 1.5 times the lightest lane of its wave, unless one large task alone sets the floor.
    Lanes in a wave must not own the same files. Copy each task's text verbatim into the lane's instructions.
 6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in it run CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
 Return the plan, with every phase's acceptance criteria in "acceptance". Implement nothing.`,
@@ -143,6 +149,7 @@ if (plan.blockers.length) return { phase: P, blocked: plan.blockers }
 const laneCount = plan.waves.reduce((n, wave) => n + wave.length, 0)
 const taskCount = plan.waves.reduce((n, wave) => n + wave.reduce((m, lane) => m + lane.tasks.length, 0), 0)
 log(`${P}: ${taskCount} task(s) in ${laneCount} lane(s) over ${plan.waves.length} wave(s); ${plan.skipped.length} already done`)
+plan.waves.forEach((wave, w) => log(`wave ${w + 1}: ${wave.map((lane) => `${lane.id} ~${lane.hours}h`).join(', ')}`))
 if (laneCount === 0) return { phase: P, nothingToDo: true, skipped: plan.skipped }
 
 const lanes = []
@@ -163,13 +170,13 @@ You own: ${lane.owns.join(', ')}. When you strictly need a small change elsewher
 Tasks:
 ${lane.instructions}
 
-Run only the checks that cover your change, and fix failures:
+Run only the checks that cover your change, once your work is done (not after every edit), and fix failures:
 - cargo fmt --all;
 - cargo clippy -p <crates you touched> --all-targets -- -D warnings;
-- the tests you added or that exercise your files;
+- the Rust tests you added or that exercise your files, filtered by crate, test binary and name (\`cargo test -p <crate> --test <binary> <name>\` or \`cargo test -p <crate> --lib <name>\`, never the whole workspace), plus \`cargo test -p <crate> --doc\` only if you changed doc samples;
 - trybuild only if you touched crates/*/tests/ui;
-- npm --prefix packages/react run check, types:check and build if packages/react changed.
-The integrator runs the full suite and E2E.
+- npm --prefix packages/react run check, types:check, the Vitest files that cover your components, and build if packages/react changed.
+Never run Playwright (neither the chromium nor the visual project) and never regenerate screenshot baselines in a lane: the E2E runs once on the merged phase at the last integration and again before the pull request, and a lane's run would test code that is not yet merged. Never run the whole workspace's tests in a lane: the integrator runs them once per wave.
 Delete whatever your change supersedes: dead code, aliases, stale tests, docs and dependencies (D36).
 Commit on ${laneBranch}. List each finished task in tasksDone.`,
       { label: `lane:${lane.id}`, phase: 'Implement', schema: LANE_RESULT, isolation: 'worktree' },
@@ -187,7 +194,7 @@ You are in a fresh git worktree. Run: git switch ${branch}
 Merge these lane branches with --no-ff, in order. Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outsideOwned.join('; ') || 'none'}): ${r.notes}`).join('\n')}
 Rebuild crates/halogen/dist if packages/react changed, then run the full checks once: ${FULL_CHECKS}
-${lastWave ? 'If the phase changed packages/react or crates/halogen/src/http, run the E2E from the testing-halogen skill on a free port >= 8001 and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave).'}
+${lastWave ? 'If the phase changed packages/react or crates/halogen/src/http, run the full E2E (chromium and visual projects) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
 Fix integration breakage only. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
   )
@@ -242,7 +249,7 @@ ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
 ${gaps}
 3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row under Backlog in docs/roadmap/README.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
 ${demoGaps}
-4. Run the full checks: ${FULL_CHECKS}. If your changes touched packages/react or crates/halogen/src/http, run the E2E from the testing-halogen skill on a free port >= 8001.
+4. Run the full checks once, after all fixes: ${FULL_CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files). If your fixes touched packages/react or crates/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.
 5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
    - set each phase's status, in its spec header and in docs/roadmap/README.md, to review when all its tasks are done, otherwise in progress.

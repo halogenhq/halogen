@@ -26,6 +26,23 @@ Two rules follow:
 
 The research behind D46–D52 is `docs/research/ai-and-mcp-2026-12-05.md`.
 
+Later on 2026-12-05, "complete" came to include Filament's cross-language specification (D55), and AI came back into v1 in part (D56): AI access, the MCP server and an in-panel agent chat ship in v1, and generative UI and dev-time MCP after it.
+
+### D55: Filament's cross-language specification is v1's parity contract
+
+On 2026-12-05 Dan Harrin committed a draft cross-language Filament specification to the 5.x branch of `filamentphp/filament` ([`specification/`](https://github.com/filamentphp/filament/tree/5.x/specification), commit `bc124d5`). It describes "the concepts and behavior shared by PHP, Rust, and future implementations", so an official Filament for Rust is coming and will compete with Halogen for the same users. The maintainer decided the same day:
+- **Parity contract:** every requirement of the specification's initial scope is covered or planned before the gate (D8, D16). The review, `docs/research/filament-spec-2026-12-05.md`, checks 188 requirements against `main` and wave J: 83 covered, 56 planned and 49 gaps. Each gap is now a task in the phase that owns it (P8 T8.14, P16 T16.9, P35 T35.6–T35.7, P38 T38.7, P55 T55.8, P56's chat tasks, and scope notes on P12, P26, P49 and P50) or a new phase: P59 (an HTTP API and API-only panels), P60 (page discussions), P61 (collaborative rich text) and P62 (resources beyond one ORM).
+- **A capability contract, not an API:** the specification leaves each language's API to its implementation (its future-scope, "Open decisions"). Halogen meets each capability its own way: typed builders, typed actions and generated types (D23), its naming rules (D6), and Filament 6.x's names where a concept is shared (D10). It copies neither the specification's terms nor PHP's methods.
+- **Its later scope stays later:** the specification's approved later features and open ideas aren't v1 requirements. Where Halogen ships one already, it keeps it: the activity log (P53), which the specification defers as "history", and soft deletes (P37), which it lists as an idea.
+- **A new revision is reviewed again:** the specification is a draft. When it changes, the matrix is redone against the new commit, and each new gap becomes a task the same way.
+
+Why: the specification is the yardstick against which users will measure any Rust admin, and Filament for Rust will be built to it. Halogen already meets most of it and goes further in places (stale-write protection by default, typed actions, a schema typed from one source, the activity log in v1), so closing the rest before the launch leaves no capability of the contract that only the official port has.
+
+Amends:
+- **D16:** the must-v1 set adds the specification's parity, about 56 lane-days by the new tasks' and phases' estimates.
+- **D17:** Halogen still ships English only, but its layouts support right-to-left languages (P35 T35.7) and its numbers, money, dates and times follow a configurable locale (P35 T35.6), as the specification's localization requires.
+- **D46:** "complete" means full Filament 6.x parity and the specification's contract.
+
 ### D33: Inertia 3 primitives before hand-rolled code
 
 D23 applied to the frontend. Before writing a custom equivalent, use what Inertia 3 already ships and tests: native optimistic visits, cache tags and invalidation, `optional` props with `<WhenVisible>`, instant visits, `rememberKey`/`dontRemember`, live props and Precognition. Specs cite the Inertia source they build on (`IN/packages/core/src/router.ts`, `response.ts:136-141`).
@@ -322,7 +339,33 @@ The maintainer decided on 2026-12-05 that dev-time MCP is in v1, and the same da
 
 ### D53: AI comes after v1
 
-On 2026-12-05, after recording D46–D52, the maintainer decided to leave AI out of v1 and build it after the launch: "bo qua AI di, se lam sau v1" (skip AI, do it after v1). P54–P57 move out of the must-v1 set (D16) and out of the v1 waves, and dev-time MCP (P57) no longer runs early in wave I. D46–D52 stand as the design for that work: AI stays in core and free (D34), on the same access, safety and generative-UI rules, and their upstream asks (U33–U41) stay tracked without gating v1. Halogen's v1 competes on being type-safe, complete and fast (D46); the AI-forward part follows it.
+On 2026-12-05, after recording D46–D52, the maintainer decided to leave AI out of v1 and build it after the launch: "bo qua AI di, se lam sau v1" (skip AI, do it after v1). P54–P57 move out of the must-v1 set (D16) and out of the v1 waves, and dev-time MCP (P57) no longer runs early in wave I. D46–D52 stand as the design for that work: AI stays in core and free (D34), on the same access, safety and generative-UI rules. Halogen's v1 competes on being type-safe, complete and fast (D46); the AI-forward part follows it.
+
+Later the same day D56 amended this decision: AI access (P54), the MCP server (P55) and a minimal in-panel agent chat (P56's chat tasks) came back into v1. What stays after v1 is P56's generative UI (T56.1–T56.3, T56.6) and dev-time MCP (P57).
+
+### D56: Core AI is back in v1, in part
+
+On 2026-12-05, after D55, the maintainer brought part of Halogen's AI back into v1, amending D53:
+- **In v1:**
+  - P54, AI access: scopes and the access check, personal access tokens, the account page, the OAuth 2.1 resource server and authorization server with its consent screen, enterprise-managed authorization, and their security events (D48);
+  - P55, the MCP server: the read and write tools, confirmation through elicitation, tasks, the origin and the limits (D47, D49), with T55.8's parity for the specification's agent interface;
+  - a minimal in-panel agent chat, carved out of P56 as its own tasks: the server (T56.4), the UI (T56.5), context sharing and task continuity (T56.7), application-defined tables and widgets in the conversation (T56.8), suggested edits to a form's draft (T56.9), the agent in page discussions (T56.10), and its test kit, docs and demo (T56.11).
+- **After v1:** P56's generative UI (D50): the MCP App views (T56.1), the composition schema (T56.2), generated screens (T56.3) and their test kit and docs (T56.6); and dev-time MCP (P57, D52). The UI SDK's agent bridge stays in P56's notes with them.
+- **The chat follows the specification's "Agent interfaces":**
+  - **context and authority:** the agent receives only the context the user shares, through a visible control (the page, the record, the selection, the form's unsaved input), and calls only the reads and actions that MCP exposes (D49);
+  - **on behalf of the requester:** it acts as the signed-in user, never with another discussion participant's permissions, and every call is authorized when it runs;
+  - **confirmation of a specific proposal:** a write that needs confirmation shows the panel's own modal naming the action, its targets and its input, bound to exactly those arguments, as P55 T55.5's elicitation is; a changed proposal asks again, and a confirmation overrides no policy or stale-version check;
+  - **results that respect the audience:** in a page discussion (P60) the agent's reads are limited to what the discussion's audience may read, and the tables it posts resolve for each viewer;
+  - **application-controlled rendering:** tables and widgets that the application declares render in the conversation through tool calls, the application fetching their data, with paging, sorting and filtering inside the view and no further model turn. Agent-processed data renders in the same components, marked as such and never live.
+- **D46–D52 stand as the design.** D51's assistant is this chat: the host's provider, the same tools and rules as MCP, conversations kept per user, and per-user cost limits. D50's composition schema and generated screens wait until after v1, since the specification asks for no agent-designed layouts.
+- **Upstream:** the asks for P54, P55 and the chat (U33–U38, U41) serve v1 work again. None holds the gate, since Halogen meets each need with laravel-rust's public API meanwhile and moves to the framework's when it lands (D38's first case). U39 and U40 serve P57, after v1.
+
+Why: the specification puts MCP, a context-aware agent chat and UI rendered in the conversation in its initial scope ("Collaboration and agents"). A Filament for Rust built to it will ship them, and leaving AI after v1 would leave Halogen short of the contract it chose (D55). Generative screens go beyond the specification, which requires no agent-designed schemas or layouts, so they can follow the launch.
+
+Amends:
+- **D53:** only P56's generative UI and P57 stay after v1.
+- **D16:** the must-v1 set adds P54, P55 and the chat, about 53 lane-days by their estimates (P54 19, P55 18, the chat's tasks 16).
+- **D46:** Halogen is AI-forward in core in v1 again, except for generative UI and dev-time MCP.
 
 ## Release
 
@@ -344,7 +387,11 @@ MariaDB joined the production targets later on 2026-12-04 (the v1 audit's open d
 
 The maintainer also accepted the scope as the gate the same day: about 380 lane-days by the v1 audit's estimate (section 8, decision 16), with the answers to its open decisions.
 
-On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48). The same day the maintainer moved them after v1 (D53), so the set is the 2026-12-04 scope again.
+On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48). The same day the maintainer moved them after v1 (D53).
+
+Later on 2026-12-05 the maintainer made Filament's cross-language specification v1's parity contract (D55), adding its gaps' tasks and the phases P59–P62, about 56 lane-days, and brought AI access (P54), the MCP server (P55) and the in-panel agent chat (P56's chat tasks) back into the set (D56), about 53 lane-days. P56's generative UI and P57 stay after v1.
+
+Later on 2026-12-05 the maintainer added P58, the move to shadcn's UI SDK base (D54), between waves J and K.
 
 ### D34: Open-core boundary
 
@@ -441,6 +488,30 @@ The layout defaults it fixes (D39):
 - **Forms (LAY-01):** a main column of sections and a 320 px aside, filling the content width. Below 1100 px the aside moves under the main column, and below `sm` every grid is one column.
 - **Sidebar breakpoint (PNL-03):** below `lg` (1024 px) the sidebar is an off-canvas sheet.
 
+### D54: The renderer on shadcn's UI SDK base
+
+On 2026-12-05 the maintainer decided to move the renderer's primitives from shadcn on Base UI (`@base-ui/react`, style `base-nova`) to shadcn's UI SDK base: Vercel's UI SDK (`@ui-sdk/react` and `@ui-sdk/core`, [ui-sdk.dev](https://ui-sdk.dev), [vercel-labs/ui](https://github.com/vercel-labs/ui)), which shadcn CLI 4.24.0 ships as `--base ui-sdk` with the `ui-sdk-nova` style ([shadcn-ui/ui#12942](https://github.com/shadcn-ui/ui/pull/12942)). In the maintainer's words, "diem ko hop co the chap nhan duoc" (the downsides are acceptable).
+
+The trade-offs accepted:
+- **A beta:** `0.1.0-beta.24` on 2026-12-05, under Vercel's beta terms, whose APIs may change. Halogen pins the exact version and upgrades on purpose (P58 T58.1).
+- **Heavier components:** select is about 47.6 kB gzip and combobox 50.7 kB in UI SDK's own budget, each with its core, against the shell's 130 kB budget. The budgets are measured again and rise only by the measured amount, with the reason (P58 T58.4).
+- **CSS added at run time:** UI SDK takes the nonce from the `<meta property="csp-nonce">` that the panel's page already renders, and needs `style-src-attr 'unsafe-inline'` only for server-rendered pages, which Halogen doesn't have. The policy keeps its directives (P46), with no new `'unsafe-inline'` (P58 T58.2).
+- **Toasts redone:** wave I had just moved them to Base UI (P44 T44.7); they move again.
+
+Why: one library of tested behaviors under every primitive, in the top layer without portals or providers, which also covers what later phases would otherwise take from other libraries or build by hand (a command palette, keyboard shortcuts, a date picker, time input, color picker, tree, OTP input, image cropper and resizable panes), and an agent bridge on the same components for the AI phases. The research is `docs/research/ui-sdk-2026-12-05.md`.
+
+The switch is one clean rewrite, and these rules bind P58:
+- **One base only.** Every primitive comes from shadcn's ui-sdk base and UI SDK: no mix of Base UI and UI SDK, no compatibility wrapper, no adapter that keeps an old component API alive, and no fallback to Base UI where UI SDK lacks something.
+- **Rewrite, don't patch.** The shadcn CLI regenerates every `components/ui/**` file on the ui-sdk base, and each Halogen component that uses them (fields, tables, actions, toasts, the command palette, the layouts) is rewritten to UI SDK's documented API, with no shimmed props.
+- **Superseded code goes in the same phase (D36):** `@base-ui/react`, `cmdk`, `tinykeys` and any other library UI SDK replaces, with their code, CSS selectors, tests, docs and dependencies.
+- **A genuine gap is decided, never hidden.** Where UI SDK lacks something Halogen needs, P58's spec names the gap and decides it: the standard way to fill it, or an issue on vercel-labs/ui. The old library never stays silently.
+- **CSP the documented way:** UI SDK's `csp-nonce` meta, or its constructed style sheets, with every changed directive written down and why, and no blanket `'unsafe-inline'`.
+- **No feature flag and no dual path:** P58 lands the switch whole.
+
+It supersedes the choice of Base UI for the primitives (the base under P44's components, and its T44.7 toasts) and cmdk under P42's command palette. The Precision design stays (D45): its tokens, density, surfaces, motion and layout defaults are reapplied on the new components. The phase is P58, after wave J and before wave K, so waves K–S build on the new base.
+
+UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `allow`, and the `data-agent-confirm`, `data-agent-hidden` and `data-agent-secret` marks) comes after v1, with P55 and P56 (D53).
+
 ## Framework gaps
 
 ### D38: Upstream first
@@ -455,7 +526,7 @@ The maintainer decided this on 2026-12-04 (the v1 audit's open decision 14).
 
 ### D17: Localization
 
-Halogen owns a message-key contract: an embedded `en` catalog, host overrides, and a locale resolved per request. Halogen ships English only (the maintainer's decision of 2026-12-04): it bundles no other catalog and no RTL support. Hosts translate Halogen's messages through overrides and their own labels through catalogs of their own (P35 T35.4). laravel-rust has no translation module; one is requested upstream as U7.
+Halogen owns a message-key contract: an embedded `en` catalog, host overrides, and a locale resolved per request. Halogen ships English only (the maintainer's decision of 2026-12-04): it bundles no other catalog. Its layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts translate Halogen's messages through overrides and their own labels through catalogs of their own (P35 T35.4). laravel-rust has no translation module; one is requested upstream as U7.
 
 ### D19: Soft deletes
 
