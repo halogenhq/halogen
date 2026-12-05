@@ -24,6 +24,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
             .with_html("asset_modules", crate::plugin::head(&self.versioned_modules()))
+            .with_html("shell", Html::raw(shell(&page.page().component)))
             .render()
     }
 
@@ -213,6 +214,17 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
     }
 }
 
+/// The shell that the first page paints before the bundle runs, by the layout that its component
+/// renders in: the login pages' own, or the panel's. An error page has none, since its layout
+/// depends on whether the panel admits the user.
+fn shell(component: &str) -> &'static str {
+    match component {
+        "Halogen/Error" => "",
+        auth if auth.starts_with("Halogen/Auth/") => "auth",
+        _ => "app",
+    }
+}
+
 /// The Inertia version of the content `hashes`, in order: a hash of them all, in hex. An asset whose
 /// hash is unknown counts as such.
 fn version(hashes: impl IntoIterator<Item = Option<String>>) -> String {
@@ -247,6 +259,18 @@ fn database_notifications<U: PanelUser>(props: Props, store: Arc<dyn UserNotific
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_layout_has_its_shell() {
+        assert_eq!(shell("Halogen/Resources/Index"), "app");
+        assert_eq!(
+            shell("Reports/Show"),
+            "app",
+            "a host's page renders in the panel's layout"
+        );
+        assert_eq!(shell("Halogen/Auth/Login"), "auth");
+        assert_eq!(shell("Halogen/Error"), "");
+    }
 
     #[test]
     fn a_changed_module_hash_changes_the_version() {

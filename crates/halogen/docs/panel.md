@@ -273,6 +273,8 @@ The layout adapts from a desktop down to a phone:
 - A heading too long for its line wraps, and the header actions move below it when they don't fit beside it. The [breadcrumbs](#errors-and-breadcrumbs) cut off with an ellipsis rather than wrap.
 - Below `sm` (640 px), the breadcrumbs give way to one link back to the first crumb that leads somewhere, such as "Back to Posts". A page header with three or more actions keeps the first as a button and gathers the rest into one menu, and dialogs rise from the bottom of the screen as sheets.
 
+The first paint doesn't wait for the panel's script. The page's HTML holds a frame of the layout, drawn from what the server already sends: the sidebar with the panel's name and the navigation that the user may see, the bar, and placeholders where the page will be, or a card on the login pages. On a slow connection the frame shows while the script loads, and the page takes its place once the script runs.
+
 ## Languages
 
 Halogen's interface speaks English from its `en` catalog, [`resources/lang/en.json`](../resources/lang/en.json). `translations(locale, json)` teaches it another locale, or with `en` rewords some of the English messages. The JSON maps catalog keys to messages, as in `{ "resources.created": "Đã tạo." }`. A key that the JSON leaves out falls back to English, and a key that the catalog doesn't have, such as a misspelt one, fails the boot. Plural messages take one key per CLDR category (`key.one`, `key.other`, …), and the `layout.direction` message, `ltr` or `rtl`, sets `<html dir>`. The Forge loads its Vietnamese with `.translations("vi", include_str!("../../resources/lang/halogen/vi.json"))`.
