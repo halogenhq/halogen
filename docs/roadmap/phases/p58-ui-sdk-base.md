@@ -1,6 +1,6 @@
 # P58: The renderer on shadcn's UI SDK base
 
-- **Status:** review
+- **Status:** done
 - **Effort:** about 12 d (estimate)
 - **Source:** `docs/research/ui-sdk-2026-12-05.md`; D54, D45, D36
 
