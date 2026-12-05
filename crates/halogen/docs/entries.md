@@ -12,11 +12,11 @@
 
 ## Introduction
 
-An entry shows a value of a record and writes nothing. A resource's `infolist` lays out entries on its View page, and a [form](fields.md) can show entries beside its fields. An entry takes a typed column, such as `Post::title`, as a field does, and its options compile only for the column types they fit: `date_time()` on a timestamp, `money("VND")` on a number. Entries format values as [columns](columns.md) do, with the same names.
+An entry shows a value of a record and writes nothing. A resource's `infolist` lays out entries on its View page, and a [form](fields.md) can show some of them beside its fields. An entry takes a typed column, such as `Post::title`, as a field does, and its options compile only for the column types they fit: `date_time()` on a timestamp, `money("VND")` on a number. Entries format values as [columns](columns.md) do, with the same names.
 
 ## The infolist
 
-A resource's [View page](resources.md#the-view-page) shows its form read-only, or the entries of its `infolist` when it has one. The View page receives only the values that the infolist shows. The Forge's colleagues read a published post this way, with its author and tags through their relations, its stage as a badge and its dates in the reader's time zone:
+A resource's [View page](resources.md#the-view-page) shows its form read-only, or the entries of its `infolist` when it has one, and receives only the values that the infolist shows. The Forge's colleagues read a published post this way, with its author and tags through their relations, its stage as a badge and its dates in the reader's time zone:
 
 ```rust
 # use app::*;
@@ -85,7 +85,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-`infolist.columns(2)` lays the entries out in two columns, as a venue's page does below.
+An infolist lays its entries out in two columns, as a form does, unless `infolist.columns(..)` sets another count, and `column_span_full()` gives an entry the whole row. The stage's badge and the visibility's icon come from the enums themselves: `Stage::options()` gives the labels of an enum that derives `halogen::HasOptions`, and `Stage::colors()` and `Visibility::icons()` the colors and icons of one that derives `HasColor` and `HasIcon` (see [Choices](fields.md#choices)), so a value looks the same on the form, in the list and on the View page.
 
 ## Available entries
 
@@ -157,7 +157,7 @@ impl SubscriberResource {
 
 `TextEntry::relationship(Post::user, User::name)` shows a column of the record that a relation relates, and `TextEntry::relationship(Post::tags, Tag::handle)` the column of each record that a relation of many relates, as a list that `limit_list` cuts. `RepeatableEntry::relationship(Venue::meetups)` repeats its `schema` of entries for each record that a relation of many relates: `columns(2)` lays out each item's entries in two columns, and `grid(2)` lays out the items themselves. An entry of more than 1,000 related records fails the View page with a `413` rather than showing some of them, unless `max_items_for_processing` raises the limit or `without_max_items_for_processing` lifts it.
 
-The View page loads each relation that its entries show with one query, through the related model's resource, as a relationship select or filter offers that resource's records: an entry shows only the related records of its `query` scope, and none to a user whom its policy doesn't allow to `view_any`, for whom the entry shows its placeholder. A relation whose related model has no resource in the panel shows all of its records. The Forge's moderators, who have no staff list, see a post's tags and comments on its View page but not its author. A venue's page lists its meetups:
+The View page loads each relation that its entries show with one query, through the resource of the related model, as a relationship select or filter offers that resource's records. An entry shows only the related records within that resource's [`query` scope](resources.md#scoping-the-records), and to a user whom its policy doesn't allow to `view_any`, none: the entry shows its placeholder. A relation whose related model has no resource in the panel shows all of its records. So The Forge's moderators, who have no staff list, see a post's tags and comments on its View page but not its author. A venue's page lists its meetups:
 
 ```rust
 # use app::*;
@@ -176,7 +176,7 @@ impl VenueResource {
     }
 
     fn infolist(infolist: Infolist<Venue>) -> Infolist<Venue> {
-        infolist.columns(2).components((
+        infolist.components((
             TextEntry::new(Venue::address).inline_label().icon(Icon::MapPin),
             TextEntry::new(Venue::capacity)
                 .inline_label()
@@ -266,7 +266,7 @@ impl PostResource {
 
 ## Entries in forms
 
-A form shows entries beside its fields: the record's value of a column, or what a closure computes from it. They are never validated or written, and their names must differ from the fields' names. `hidden_on(Operation::Create)` leaves them off the create page, which has no record yet. A relationship entry needs the relation that the View page loads, so only an infolist holds one. A post's edit page shows when it was created and how many words it has:
+A form shows entries beside its fields: a `TextEntry` or an `IconEntry` of a column, a `TextEntry::state` that a closure computes from the record, a `KeyValueEntry`, or a [custom entry](plugins.md#custom-fields-columns-and-entries). They are never validated or written, and their names must differ from the fields' names. `hidden_on(Operation::Create)` leaves them off the create page, which has no record yet. Relationship, repeatable and image entries need what the View page loads with the record, so only an infolist holds them, and a form of one doesn't compile. A post's edit page shows when it was created and how many words it has:
 
 ```rust
 # use app::*;
