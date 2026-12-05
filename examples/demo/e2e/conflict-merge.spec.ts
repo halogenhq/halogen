@@ -31,7 +31,7 @@ async function saveMerging(page: Page) {
     page.on('request', (request) => request.method() === 'PATCH' && saves.push(JSON.parse(request.postData() ?? '{}')));
     await save(page);
     await page.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
-    await page.getByText('Saved.').first().waitFor();
+    await page.getByText('Post saved').first().waitFor();
     return saves;
 }
 
@@ -81,7 +81,7 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     const resolved = mine.waitForResponse((response) => response.request().method() === 'PATCH');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await resolved;
-    await mine.getByText('Saved.').first().waitFor();
+    await mine.getByText('Post saved').first().waitFor();
     await mine.reload();
     await expect(name(mine), 'taking theirs saves their name').toHaveValue('Their Second Name');
 });

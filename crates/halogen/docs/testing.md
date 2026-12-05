@@ -193,7 +193,7 @@ async fn authors_see_their_posts(app: Application) -> laravel::Result<()> {
 }
 ```
 
-`index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages, for the framework's `from` and for `submitted_from`.
+`index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages, for the framework's `from` and for `submitted_from`. A resource's own `create_url_with` builds a create page's URL with the [values that start its fields](resources.md#linking-to-a-resources-pages), which `app.get(&url)` visits and `form_field(name)["default"]` reads.
 
 ## Asserting on pages
 
@@ -225,7 +225,7 @@ async fn authors_see_their_posts(app: Application) -> laravel::Result<()> {
 | `assert_header_action_visible::<EditAction>()`, `assert_header_action_hidden::<..>()` | The header of an edit or View page shows the action, or hides it. |
 | `assert_page_action_visible::<PurgeCache>()`, `assert_page_action_hidden::<..>()` | The header of a schema page shows the action, or hides it. |
 | `assert_action_has_label::<ChangeAuthor>("Change author")`, `assert_action_has_color::<MarkAsSpam>(Color::Danger)` | The action's label or color, wherever the page lists it. |
-| `assert_notified(Status::Success, "Saved.")`, `assert_not_notified()` | The toast that the page shows, with that status and title and no body, or that it shows none (see [Notifications and denied writes](#notifications-and-denied-writes)). |
+| `assert_notified(Status::Success, "Post saved")`, `assert_notification(notification)`, `assert_not_notified()` | The toast that the page shows: its status and title, whatever its body and actions, or the whole toast, or that it shows none (see [Notifications and denied writes](#notifications-and-denied-writes)). |
 | `assert_action_halted()` | The action that the page followed halted, with a danger toast (see [Actions](#actions)). |
 | `assert_widget_visible::<WriterFees>()`, `assert_widget_hidden::<..>()`, `widget_data::<W>().await` | The page shows the widget or hides it, and what the widget shows, typed by its content (see [Widgets](#widgets)). |
 
@@ -459,7 +459,7 @@ async fn the_reviewer_is_found_by_name(app: Application) -> laravel::Result<()> 
 
 ## Writing records
 
-`store` and `update` send what the panel's forms send: the form's input as JSON, which a `FormData` builds (see [Form input](#form-input)). A successful create or save redirects to the record's edit page. When the policy doesn't let the user update the record they saved, it redirects to the record's View page if they may view it, and to the list if not.
+`store` and `update` send what the panel's forms send: the form's input as JSON, which a `FormData` builds (see [Form input](#form-input)). A successful create or save redirects to the record's edit page, unless the panel or the resource [chooses another page](resources.md#after-a-save). When the policy doesn't let the user update the record they saved, it redirects to the record's View page if they may view it, and to the list if not.
 
 A delete runs the built-in `DeleteAction` with `call_action` (see [Actions](#actions)) and redirects to the list. Sent from the list, as with `.from("/admin/posts?page=2")`, it goes back to the list with its search, filters and page.
 
@@ -476,11 +476,11 @@ async fn an_author_writes_a_post(app: Application) -> laravel::Result<()> {
     let author = User::factory().author().create().await?;
 
     app.halogen()
-        .store::<PostResource>(FormData::new().set(Post::user_id, author.id).set(Post::title, "Hello"))
+        .store::<PostResource>(FormData::new().set(Post::title, "Hello"))
         .acting_as(&author)
         .await
         .assert_redirect_contains("/edit");
-    app.assert_database_has("posts", json!({ "title": "Hello" })).await;
+    app.assert_database_has("posts", json!({ "title": "Hello", "user_id": author.id })).await;
 
     let post = create!(Post::factory() { user: &author }).await?;
     app.halogen()
@@ -497,6 +497,8 @@ async fn an_author_writes_a_post(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 ```
+
+A post's author is filled on create (see [Fields](fields.md#who-sees-and-changes-a-field)), so the create needs no `user_id`, and the database holds the author who created it.
 
 ## Form input
 
@@ -541,14 +543,14 @@ async fn a_post_needs_a_title(app: Application) -> laravel::Result<()> {
     let author = User::factory().author().create().await?;
 
     app.halogen()
-        .store::<PostResource>(FormData::new().set(Post::user_id, author.id).set(Post::title, ""))
+        .store::<PostResource>(FormData::new().set(Post::title, ""))
         .acting_as(&author)
         .await
         .assert_unprocessable()
         .assert_invalid(&["title"]);
 
     app.halogen()
-        .store_raw::<PostResource>(json!({ "user_id": author.id, "title": "Typed", "published": "yes" }))
+        .store_raw::<PostResource>(json!({ "title": "Typed", "published": "yes" }))
         .acting_as(&author)
         .await
         .assert_unprocessable()
@@ -556,7 +558,7 @@ async fn a_post_needs_a_title(app: Application) -> laravel::Result<()> {
 
     let rejected = app
         .halogen()
-        .store::<PostResource>(FormData::new().set(Post::user_id, author.id).set(Post::title, ""))
+        .store::<PostResource>(FormData::new().set(Post::title, ""))
         .acting_as(&author)
         .submitted_from("/admin/posts/create")
         .await;
@@ -579,7 +581,49 @@ A write that succeeds redirects to a page without errors, which `assert_has_no_f
 
 ## Notifications and denied writes
 
-A write flashes a notification that the page it redirects to shows as a toast: "Created.", "Saved." or "Deleted." when it succeeds, and the policy's message when the policy denies it. `assert_notified(status, title)` asserts on the toast, which must have that status and title and no body, and `assert_not_notified()` asserts that the page shows none, as after a form that went back with its errors.
+A write flashes a notification that the page it redirects to shows as a toast. A create or a save of a resource's page names the model, as "Post created" or "Post saved", with the record's title as its body and a View action, unless the resource's [`created_notification` or `saved_notification`](resources.md#after-a-save) gives another; a delete says "Deleted.", and a relation manager's modal "Created." or "Saved.". A write that the policy denies shows the policy's message.
+
+`assert_notified(status, title)` asserts on the toast's status and title, whatever its body and actions. `assert_notification(notification)` asserts on the whole toast, a `halogen::Notification` with its status, title, body, icon and actions, where a link to one of the panel's pages is absolute, as `laravel::url::to` makes it. `assert_not_notified()` asserts that the page shows none, as after a form that went back with its errors.
+
+The Forge's community team adds readers from the list, so a subscriber's create returns there, with a toast that opens the reader:
+
+```rust,no_run,test_harness
+use app::admin::resources::SubscriberResource;
+use app::models::{Subscriber, User};
+use halogen::testing::prelude::*;
+use halogen::{Notification, NotificationAction, Status};
+use laravel::testing::prelude::*;
+use laravel::url;
+
+#[laravel::test]
+async fn a_reader_added_by_the_team_opens_from_the_toast(app: Application) -> laravel::Result<()> {
+    let moderator = User::factory().moderator().create().await?;
+
+    let list = app
+        .halogen()
+        .store::<SubscriberResource>(
+            FormData::new()
+                .set(Subscriber::email, "mai.pham@example.com")
+                .set(Subscriber::first_name, "Mai"),
+        )
+        .acting_as(&moderator)
+        .follow_redirects()
+        .await;
+
+    let mai = Subscriber::first_where(Subscriber::email.eq("mai.pham@example.com"))
+        .await?
+        .expect("created");
+    list.assert_halogen()
+        .component("Halogen/Resources/Index")
+        .assert_notification(
+            Notification::new("Subscriber created")
+                .status(Status::Success)
+                .body("mai.pham@example.com")
+                .actions([NotificationAction::new("View").url(url::to(&app.halogen().show_url::<SubscriberResource>(mai.id)))]),
+        );
+    Ok(())
+}
+```
 
 A denied write goes back to the page it was sent from instead of showing an error page, so send it `from` that page. Then either follow the redirect to assert on the toast, or send the next request with the first one's cookies to assert on both the redirect and the toast:
 
@@ -900,9 +944,9 @@ async fn editors_keep_the_settings(app: Application) -> laravel::Result<()> {
 
 - visits the list, sorted both ways by each sortable column, with each filter applied and on each tab: a ternary filter with both of its values, a select filter with its first option, a relationship filter with its first related record, a date filter over its widest range, and a query filter on;
 - visits the create page and the record's edit page;
-- saves the record with what its edit page's form submits, which must redirect to the edit page;
+- saves the record with what its edit page's form submits, which must redirect to the edit page, or to the record's View page or the list where the panel or the resource [sends a save](resources.md#after-a-save);
 - deletes the record with `DeleteAction`, which must redirect to the list, after which the record's edit page answers `404`;
-- creates a record from the deleted record's values, as the create page's form submits them, with each password field filled in and no upload, which must redirect to the created record's page.
+- creates a record from the deleted record's values, as the create page's form submits them, with each password field filled in and no upload, which must redirect to the created record's page, or to the list where the panel or the resource sends a create.
 
 Each user in `denied` must be denied one ability at least, by the resource's policy, or kept out by the panel's. The test asks the policy what it denies them on a fresh record from `factory`, and checks that the panel refuses each of those, or all of them when the list answers them `403`:
 
@@ -964,7 +1008,7 @@ The snapshot is redacted before the comparison, so that it reads the same from r
 |---|---|
 | A URL that begins with the application's URL, `APP_URL` | `{APP_URL}`, as in `{APP_URL}/admin/posts` |
 | A date and time, such as a field's default of the current time | `[timestamp]`; a date alone stays as it is |
-| The default that a field's `default_for` gives the user, such as their own key as a post's author | `[default_for]` |
+| The default that a select's `default_for` gives the user who opens the page, such as their own key | `[default_for]` |
 | The value of a key that names a CSRF token, a password, a secret or an API key: one that ends in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey`, in any case and with or without `_` and `-`, such as `_token`, `csrfToken`, `client_secret` or `api_key` | `[redacted]` |
 | A URL's `signature` parameter | `signature=[redacted]` |
 

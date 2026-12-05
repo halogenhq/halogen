@@ -3,22 +3,37 @@ import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { useTranslator } from '@/lib/i18n';
 import type { Section } from '@/types';
 
 type Props = {
     component: Section;
     /** Whether one of the section's fields has an error, which expands a collapsed section. */
     invalid: boolean;
+    /** Saves the section's fields alone, which its `saveSection` footer action does on an edit page. */
+    onSave?: () => void;
+    /** Whether a save runs, which disables the section's own. */
+    saving?: boolean;
     children: ReactNode;
 };
 
 /**
- * A card with the section's heading and description above its components. A collapsed section keeps its components
- * mounted, so that they still submit, and expands when one of them has an error or fails the browser's validation.
+ * A card with the section's heading and description above its components, and its footer actions below them. A
+ * collapsed section keeps its components mounted, so that they still submit, and expands when one of them has an error
+ * or fails the browser's validation.
  */
-export function SectionLayout({ component, invalid, children }: Props) {
+export function SectionLayout({ component, invalid, onSave, saving = false, children }: Props) {
+    const t = useTranslator();
     const { heading, description, collapsible, collapsed } = component;
     const [open, setOpen] = useState(!collapsed || invalid);
     const [wasInvalid, setWasInvalid] = useState(invalid);
@@ -64,6 +79,13 @@ export function SectionLayout({ component, invalid, children }: Props) {
             </CardHeader>
             <CollapsibleContent keepMounted>
                 <CardContent>{children}</CardContent>
+                {onSave && component.footerActions?.includes('saveSection') && (
+                    <CardFooter className="mt-(--card-spacing)">
+                        <Button type="button" variant="outline" disabled={saving} onClick={onSave}>
+                            {t('forms.layouts.section.save')}
+                        </Button>
+                    </CardFooter>
+                )}
             </CollapsibleContent>
         </Collapsible>
     );

@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
 use crate::console::doctor::Inspection;
 use crate::export::{Export, QueuedExport};
@@ -74,6 +75,19 @@ pub trait Resource<U>: Send + Sync {
     /// the fields that `visible_to` hides from them, and with those that `editable_by` keeps them
     /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
     fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
+
+    /// The create page's form as [`form_for`](Self::form_for) gives it, starting with the values of
+    /// `fill`, by field, which the page's URL sets as `?fill[post_id]=12`. A value is kept when it is
+    /// one of its column's, for a field that a create writes and that `user` may see and change, and
+    /// the create validates it as any other input.
+    fn create_form_for<'a>(
+        &'a self,
+        user: &'a U,
+        fill: Map<String, Value>,
+    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
+        let _ = fill;
+        self.form_for(user)
+    }
 
     /// The fields of the form, which the uploads of its file fields and the previews of their files
     /// read.
@@ -645,6 +659,14 @@ pub struct SavedRecord {
     pub key: String,
     /// What the user may now do to the record.
     pub can: Abilities,
+    /// The value of the record's title attribute, which the toast names.
+    pub title: Option<String>,
+    /// The URL of the page that the resource's `create_page_redirect` or `edit_page_redirect` hook
+    /// chooses, if it has one.
+    pub redirect: Option<String>,
+    /// The toast that the resource's `created_notification` or `saved_notification` hook gives, if it
+    /// has one: `Some(None)` sends none.
+    pub notification: Option<Option<Notification>>,
 }
 
 /// What [`Resource::update`] did.

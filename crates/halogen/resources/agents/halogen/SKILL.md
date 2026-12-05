@@ -22,8 +22,8 @@ The `halogen` crate ships its Markdown docs for the exact version that this proj
 | Topic | Page |
 |---|---|
 | Installing, `halogen:install`, the first resource, and the generators with their templates | `installation.md` |
-| Resources: the model, the policy, pages, query scopes, hooks, View pages, relation managers, imports and exports | `resources.md` |
-| Form fields, their validation, layouts, conditions and live fields | `fields.md` |
+| Resources: the model, the policy, pages, query scopes, hooks, changes to the form's data, redirects and toasts after a save, links that fill the create page, View pages, relation managers, imports and exports | `resources.md` |
+| Form fields, their validation, values filled on create, layouts and sections that save alone, conditions and live fields | `fields.md` |
 | Table columns, search, sorting, pagination and tabs | `columns.md` |
 | Table filters | `filters.md` |
 | Record, bulk, page, user menu and URL actions, their modals and their results | `actions.md` |
@@ -49,7 +49,7 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 - **Resources, actions and plugins are types,** not strings or instances. The panel adds `.resource::<PostResource>()` and `.plugin::<Redirects>()`; an action implements `halogen::Action<PostResource>`, and lists and tests name it as `Publish`.
 - **Enums carry their metadata.** An enum's labels, colors, icons and descriptions come from derives on the enum, and builders take them as `Stage::options()`, `Stage::colors()` and their kin.
 - **The policy guards everything.** `policy` is required, and every page, write, option and action checks it. Filament's `canCreate()` and its kin are the policy's `create` and its kin.
-- **The server is the source of truth.** Conditions such as `visible_when` run in the browser and again on the server, which validates and writes only what the page shows. A live field's hook runs on the server only.
+- **The server is the source of truth.** Conditions such as `visible_when` run in the browser and again on the server, which validates and writes only what the page shows. A live field's hook runs on the server only, and a value that the user may not choose, such as a post's author, is set on the server with `Hidden::fill_on_create`.
 - **Constructors are `new`, getters have no `get` prefix,** and conditions are typed expressions rather than closures over `$get`.
 
 A Filament feature that is in neither these tables nor the docs may not exist in Halogen. Say so rather than invent an API or work around it.
@@ -63,7 +63,14 @@ A Filament feature that is in neither these tables nor the docs may not exist in
 | `public static function infolist(Schema $schema): Schema` | `fn infolist(infolist: Infolist<Post>) -> Infolist<Post>`, with `TextEntry::new(Post::title)` |
 | `getEloquentQuery()` | `fn query(query: Builder<Post>, user: &User) -> Builder<Post>`, which scopes every read and write |
 | `getRelations()` | `fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>`, with `managers.add::<CommentsRelationManager>()` |
-| The create and edit pages' `beforeCreate()`, `afterCreate()`, `beforeSave()`, `afterSave()` | The resource's `before_create(user)`, `after_create(record, user)`, `before_save(record, user)`, `after_save(record, user)` |
+| The pages' `beforeCreate()`, `afterCreate()`, `beforeSave()`, `afterSave()`, and `DeleteAction`'s `before()` and `after()` | The resource's `before_create(user)`, `after_create(record, user)`, `before_save(record, user)`, `after_save(record, user)`, `before_delete(record, user)` and `after_delete(record, user)`, which a bulk delete runs too |
+| `mutateFormDataBeforeCreate(array $data)`, `mutateFormDataBeforeSave`, `mutateFormDataBeforeFill` | `fn mutate_before_create(data: &mut FormData<Post>, user: &User) -> laravel::Result<()>`, `mutate_before_save(data, record, user)` and `mutate_before_fill(data, record, user)`, which read and write `data.get(Post::title)` and `data.set(Post::title, ..)` |
+| `$panel->resourceCreatePageRedirect('index')`, `resourceEditPageRedirect('view')` | `.resource_create_page_redirect(RedirectPage::Index)`, `.resource_edit_page_redirect(RedirectPage::View)` |
+| A page's `getRedirectUrl()` | The resource's `fn create_page_redirect(post: &Post) -> ResourcePage<'_, i64>` and `fn edit_page_redirect`, as `ResourcePage::Index` |
+| `getCreatedNotification()`, `getSavedNotification()` | The resource's `fn created_notification(post: &Post) -> Option<Notification>` and `fn saved_notification`; without them a toast names the model and the record, as "Post saved", with a View link |
+| A create page's URL that fills its form, `CreateAction::make()->fillForm([...])` | `CommentResource::create_url_with(\|data\| data.set(Comment::post_id, post.id))`, which writes `?fill[post_id]=..`; the page ignores a value for a field that the user may not see or change |
+| `Hidden::make('user_id')->default(auth()->id())` with a check on the server | `Hidden::fill_on_create(Post::user_id, \|user: &User\| user.id)`, which the server writes on create whatever the input holds |
+| `Section::make()->footerActions([Action::make('save')->action(fn ($livewire, $component) => $livewire->saveFormComponentOnly($component))])` | `Section::new("Password").footer_actions([SaveSectionAction])` |
 | `TextInput::make('title')` | `TextInput::new(Post::title)` |
 | `->maxLength(255)`, `->hiddenOn(Operation::Edit)` | `.max_length(255)`, `.hidden_on(Operation::Edit)` |
 | `->components([...])`, `->schema([...])` | `.components((...))`, `.schema((...))`, with a tuple |
@@ -120,7 +127,7 @@ A Filament feature that is in neither these tables nor the docs may not exist in
 | `->fillForm(['venue_id' => $venue->id])->assertSchemaStateSet(['capacity' => 120])` | `.form_state::<MeetupResource>(FormData::new()).set(Meetup::venue_id, venue.id)`, then `.assert_set(Meetup::capacity, 120)` |
 | `->callAction('publish')` | `.call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })` |
 | `->assertActionDisabled(TestAction::make('publish')->table($post))`, `->assertActionHasLabel('publish', 'Publish')` | `.assert_record_action_disabled::<Publish>(post.id, Some("tooltip"))`, `.assert_action_has_label::<Publish>("Publish")` |
-| `->assertNotified()`, `->assertNotNotified()`, `->assertActionHalted('publish')` | `.assert_notified(Status::Success, "Published.")`, `.assert_not_notified()`, `.assert_action_halted()` |
+| `->assertNotified()`, `->assertNotified(Notification::make()->...)`, `->assertNotNotified()`, `->assertActionHalted('publish')` | `.assert_notified(Status::Success, "Post saved")` for the status and title, `.assert_notification(Notification::new("Post saved").status(..).body(..))` for the whole toast, `.assert_not_notified()`, `.assert_action_halted()` |
 | `livewire(AudienceOverview::class)`, a widget tested as a Livewire component | `.assert_widget_visible::<AudienceOverview>()` on the page that shows it, and `.widget_data::<AudienceOverview>().await`, the widget's data typed by its content |
 
 ## 3. A resource
@@ -137,7 +144,7 @@ A resource is an `impl` block with `form` and `table` in `src/admin/resources/`,
 # }
 # fn main() {}
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
-use halogen::form::{DateTimePicker, Form, Operation, Section, Select, TextInput, Toggle, field};
+use halogen::form::{DateTimePicker, Form, Hidden, Operation, Section, Select, TextInput, Toggle, field};
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{HasColor, HasOptions, Icon, Panel};
 use laravel::db::Builder;
@@ -157,10 +164,12 @@ use crate::policies::AdminPolicy;
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
+            // A new post's author is whoever creates it, and the edit page shows whose it is.
+            Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
             Select::relationship(Post::user_id, User::name)
                 .label("Author")
-                .required()
-                .hidden_on(Operation::Edit),
+                .hidden_on(Operation::Create)
+                .read_only(),
             TextInput::new(Post::title).required().max_length(255),
             Select::new(Post::stage).enum_options(),
             Section::new("Publishing").schema((
@@ -218,6 +227,7 @@ pub fn panel() -> Panel<User> {
 
 - `Stage::colors()` comes from the `HasColor` derive on `Stage`, which is why the trait is imported; `Stage::options()` comes from `HasOptions`.
 - The author select and filter offer the users that the panel's resource for `User`, here `StaffResource`, shows the acting user, within its query scope and policy. Without that resource the panel fails to boot.
+- A create goes to the new post's edit page with a "Post created" toast; `create_page_redirect`, `created_notification` and the panel's `resource_create_page_redirect` change that.
 - Run the `panel_boots` test that `halogen:install` wrote after each change: it reports every problem of the panel's resources at once.
 
 ## 4. An action
@@ -306,12 +316,12 @@ async fn an_author_writes_and_publishes_a_post(app: Application) -> laravel::Res
         .assert_can_see_table_records([draft.id]);
 
     app.halogen()
-        .store::<PostResource>(FormData::new().set(Post::user_id, author.id).set(Post::title, "Hello"))
+        .store::<PostResource>(FormData::new().set(Post::title, "Hello"))
         .acting_as(&author)
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Created.");
+        .assert_notified(Status::Success, "Post created");
 
     app.halogen()
         .call_action::<PostResource, Publish>(draft.id, PublishInput { published_at: None })

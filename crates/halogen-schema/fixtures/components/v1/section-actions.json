@@ -1,0 +1,45 @@
+{
+    "description": "A form Section's footer actions, which its edit page shows.",
+    "cases": [
+        {
+            "name": "a section that saves alone on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "nullable": true,
+                                "name": "keywords",
+                                "label": "Keywords",
+                                "required": false
+                            }
+                        ],
+                        "heading": "Search",
+                        "footerActions": [
+                            "saveSection"
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "keywords": "rust, wasm"
+            },
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Search"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                }
+            ]
+        }
+    ]
+}

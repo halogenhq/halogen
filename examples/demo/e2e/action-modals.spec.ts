@@ -12,7 +12,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await page.goto('/admin/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByText('Created.').waitFor();
+    await page.getByText('Post created').waitFor();
 
     // A draft's row: Publish as a link, and its menu with Change author, then Edit and Delete.
     await page.goto(`/admin/posts?search=${run}`);

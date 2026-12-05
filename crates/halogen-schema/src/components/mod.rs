@@ -116,7 +116,7 @@ pub use radio::Radio;
 pub use repeatable_entry::RepeatableEntry;
 pub use repeater::Repeater;
 pub use rich_editor::{RichEditor, RichEditorTool};
-pub use section::Section;
+pub use section::{Section, SectionAction};
 pub use select::{OptionGroup, OptionsFrom, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::TagsInput;

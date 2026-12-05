@@ -89,7 +89,7 @@ use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
 use self::builtin::assert_not_builtin;
-pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, SaveSectionAction, ViewAction};
 pub(crate) use self::bulk::BulkOutcome;
 pub use self::bulk::{BulkAction, BulkActionGroup, BulkActions, BulkRecordAction};
 pub use self::definition::ActionDefinition;

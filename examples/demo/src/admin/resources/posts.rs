@@ -3,8 +3,8 @@ use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEnt
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
-    Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid, Operation, Radio, RichEditor,
-    RichEditorTool, Rule, Rules, Section, Select, TextInput, Textarea, Toggle, ToggleButtons, field,
+    Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, FormData, Grid, Hidden, Operation,
+    Radio, RichEditor, RichEditorTool, Section, Select, TextInput, Textarea, Toggle, ToggleButtons, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
@@ -19,6 +19,7 @@ use halogen::{
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
+use laravel::storage;
 use laravel::time::civil;
 use serde_json::Value;
 
@@ -95,13 +96,56 @@ impl PostResource {
         Ok(())
     }
 
+    /// A post that an editor publishes without a date goes out now.
+    fn mutate_before_create(data: &mut FormData<Post>, _user: &User) -> laravel::Result<()> {
+        publish_now(data);
+        Ok(())
+    }
+
+    fn mutate_before_save(data: &mut FormData<Post>, _post: &Post, _user: &User) -> laravel::Result<()> {
+        publish_now(data);
+        Ok(())
+    }
+
+    /// A post without a reading time opens with an estimate from its words, which a save keeps.
+    fn mutate_before_fill(data: &mut FormData<Post>, post: &Post, _user: &User) -> laravel::Result<()> {
+        if data.get(Post::reading_time) == Some(None) {
+            data.set(Post::reading_time, Some(reading_time(post)));
+        }
+        Ok(())
+    }
+
+    /// A save of a live post tells whoever saved it that readers see it at once.
+    fn saved_notification(post: &Post) -> Option<Notification> {
+        let body = match post.published {
+            true => format!("{} is live: readers see this version now.", post.title),
+            false => post.title.clone(),
+        };
+        let toast = Notification::new("Post saved").status(Status::Success).body(body);
+        Some(match Self::url(ResourcePage::View(&post.id)) {
+            Ok(view) => toast.actions([NotificationAction::new("View").url(view)]),
+            Err(_) => toast,
+        })
+    }
+
+    /// The licensed cover of a deleted post leaves the private disk.
+    async fn after_delete(post: &Post, _user: &User) -> laravel::Result<()> {
+        if let Some(cover) = &post.cover {
+            storage::disk("local")?.delete(cover).await?;
+        }
+        Ok(())
+    }
+
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
+            // The policy sees a post as it was before the write, so it can't stop a writer from
+            // naming someone else: a new post's author is the staff member who creates it. The edit
+            // page shows whose post it is, and Change author hands it over.
+            Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
             Select::relationship(Post::user_id, User::name)
                 .label("Author")
-                .required()
-                .default_for(|user: &User| user.id)
-                .hidden_on(Operation::Edit),
+                .hidden_on(Operation::Create)
+                .read_only(),
             TextInput::new(Post::title).required().max_length(255).autofocus(),
             Grid::new().columns(two_from_md()).schema((
                 ToggleButtons::new(Post::stage)
@@ -291,12 +335,6 @@ impl PostResource {
         ))
     }
 
-    /// The policy sees a post as it was before the write, so it can't stop a user from writing
-    /// someone else's id: a new post's author is the staff member who creates it.
-    fn rules(user: &User, _record: Option<&Post>) -> Rules<Post> {
-        Rules::new().field(Post::user_id, [Rule::one_of([user.id])])
-    }
-
     fn table(table: Table<Post>) -> Table<Post> {
         table
             .columns((
@@ -434,6 +472,18 @@ fn word_count(post: &Post) -> usize {
         }
     }
     text.split_whitespace().count()
+}
+
+/// Dates a post that the form publishes without a date: it goes out now.
+fn publish_now(data: &mut FormData<Post>) {
+    if data.get(Post::published) == Some(true) && data.get(Post::published_at) == Some(None) {
+        data.set(Post::published_at, Some(laravel::now().timestamp()));
+    }
+}
+
+/// The minutes that the post's words take to read, at 200 a minute.
+fn reading_time(post: &Post) -> i32 {
+    i32::try_from(word_count(post).div_ceil(200)).unwrap_or(i32::MAX).max(1)
 }
 
 /// The children of the post's category, which its subcategory is one of.

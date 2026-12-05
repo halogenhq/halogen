@@ -43,6 +43,7 @@ pub struct Field {
     nullable: bool,
     default: Option<Value>,
     default_for: Option<UserDefault>,
+    fill_on_create: Option<UserDefault>,
     rules: FieldRules,
     password: bool,
     format: Vec<StateFn>,
@@ -86,6 +87,7 @@ impl Field {
             nullable,
             default: None,
             default_for: None,
+            fill_on_create: None,
             rules: FieldRules::default(),
             password: false,
             format: Vec::new(),
@@ -213,14 +215,27 @@ impl Field {
         self.default.as_ref()
     }
 
-    /// Whether the create page starts with a value: a `default`, or one per user.
+    /// Whether a create gives the column a value without the user: a `default`, one per user, or one
+    /// that the server fills in.
     pub(crate) fn has_default(&self) -> bool {
-        self.default.is_some() || self.default_for.is_some()
+        self.default.is_some() || self.default_for.is_some() || self.fill_on_create.is_some()
     }
 
     /// The value the create page starts with for `user`, when a `default_for` gives one.
     pub(crate) fn default_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
         self.default_for.as_ref().map(|default| (default.0)(user)).transpose()
+    }
+
+    /// Whether the server alone sets the field, as a
+    /// [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), which no page shows.
+    pub(crate) fn is_filled_on_create(&self) -> bool {
+        self.fill_on_create.is_some()
+    }
+
+    /// The value that a create by `user` writes whatever the input holds, when the field is a
+    /// [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create).
+    pub(crate) fn fill_on_create(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        self.fill_on_create.as_ref().map(|fill| (fill.0)(user)).transpose()
     }
 
     /// Whether the field writes `value`. A password is only written when filled, so it keeps the
@@ -413,6 +428,10 @@ impl Field {
 
     pub(crate) fn set_default_for(&mut self, default: UserDefault) {
         self.default_for = Some(default);
+    }
+
+    pub(crate) fn set_fill_on_create(&mut self, fill: UserDefault) {
+        self.fill_on_create = Some(fill);
     }
 
     pub(crate) fn set_password(&mut self) {
@@ -1033,7 +1052,7 @@ macro_rules! field {
                 &self,
                 access: &$crate::form::FieldAccess,
             ) -> ::core::option::Option<$crate::schema::Component> {
-                if access.is_hidden(self.field.name()) {
+                if access.is_hidden(self.field.name()) || self.field.is_filled_on_create() {
                     return ::core::option::Option::None;
                 }
                 let mut builtin = self.to_builtin();

@@ -23,7 +23,7 @@ async fn retitle(app: &Application, editor: &app::models::User, post: &Post, tit
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     Ok(())
 }
 
@@ -180,7 +180,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Created.");
+        .assert_notified(Status::Success, "Redirect created");
     app.assert_database_has(
         "redirects",
         json!({ "from_path": "/about-us", "to_path": "/about", "status": "permanent_redirect", "post_id": null }),

@@ -126,6 +126,8 @@
     "resources.form.save": "Save changes",
     "resources.form.unsaved_changes": "Leave this page? Your changes aren't saved.",
     "resources.created": "Created.",
+    "resources.notifications.created": ":label created",
+    "resources.notifications.saved": ":label saved",
     "resources.saved": "Saved.",
     "resources.missing": "The record no longer exists, so nothing was saved.",
     "resources.failed": "Something went wrong, so nothing was saved. Try again.",
@@ -178,6 +180,7 @@
 
     "forms.unsettled": "This field's conditions never settle.",
     "forms.unknown_component": "Unknown component",
+    "forms.layouts.section.save": "Save",
     "forms.layouts.errors.one": ":count error",
     "forms.layouts.errors.other": ":count errors",
     "forms.layouts.tab_errors.one": ":label, :count error",

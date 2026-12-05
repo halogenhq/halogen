@@ -51,5 +51,5 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     const body = JSON.parse((await save).postData() ?? '{}');
     expect(body, 'a disabled field submits nothing').not.toHaveProperty('canonical_url');
     expect(body, 'the other fields submit').toHaveProperty('title');
-    await page.getByText('Saved.').waitFor();
+    await page.getByText('Category saved').waitFor();
 });

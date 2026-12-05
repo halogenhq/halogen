@@ -33,11 +33,23 @@ pub struct Section {
     /// `lazyEntries.<key>` once the section becomes visible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lazy: Option<String>,
+    /// The actions under a form section's components, which its edit page shows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub footer_actions: Vec<SectionAction>,
     /// The fields, entries and layouts inside the section.
     pub children: Vec<Component>,
 }
 
 builtin!(Section);
+
+/// An action in a form section's footer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum SectionAction {
+    /// Saves the section's fields alone, as the edit page's save does, and stays on the edit page.
+    SaveSection,
+}
 
 #[cfg(test)]
 mod tests {

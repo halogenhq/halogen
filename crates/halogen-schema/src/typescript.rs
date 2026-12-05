@@ -124,6 +124,7 @@ fn generate() -> String {
         ImageEntry,
         RepeatableEntry,
         Section,
+        SectionAction,
         Grid,
         ToggleButtons,
         TagsInput,

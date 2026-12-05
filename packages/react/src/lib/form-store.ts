@@ -83,6 +83,13 @@ export type FormStore = {
         options?: UseFormSubmitOptions,
         wrap?: (values: FormStoreValues) => object,
     ) => void;
+    /**
+     * Saves the fields named `only` alone, through the store's `endpoint`, as a section's `saveSection` footer action
+     * does: the server validates and writes them, under the save's policy and version check, and the edit page stays.
+     * The form then starts from the record as saved, and keeps the user's changes to the other fields, unsaved. A
+     * store without an `endpoint`, or of a create page, has none.
+     */
+    saveAlone?: (only: string[]) => void;
     /** The fields that both this form and a save that overtook it changed, which wait for the user's choice. */
     conflicts: FieldConflict[];
     /** Takes their values of the conflicting fields that `theirs` names, keeps this form's of the others, and saves. */
@@ -99,8 +106,11 @@ export type FormStore = {
     validating: boolean;
 };
 
-/** The route that a form store's save goes to, which `validate` asks too. */
-export type FormEndpoint = { method: 'post' | 'patch'; url: string };
+/**
+ * The route that a form store's save goes to, which `validate` asks too, and the options of the visit that
+ * `saveAlone` makes.
+ */
+export type FormEndpoint = { method: 'post' | 'patch'; url: string; options?: UseFormSubmitOptions };
 
 /**
  * The route that a form's live fields send its state to, with the save that it is authorized as: the create, or the
@@ -116,6 +126,8 @@ type Submission = {
     url: string;
     options?: UseFormSubmitOptions;
     wrap?: (values: FormStoreValues) => object;
+    /** The fields that the save sends alone, if it doesn't send them all. */
+    only?: string[];
 };
 
 /**
@@ -236,18 +248,22 @@ export function useFormStore(
         // The change, not the values it was sent with, sends the state, once no save runs.
     }, [changed, writing]);
 
-    const submit: FormStore['submit'] = (method, url, options, wrap) => {
+    const send = (submission: Submission) => {
+        const { method, url, options, wrap, only } = submission;
         if (uploads > 0) return;
         // A live change that waits, or one that waits for its answer, goes first, as the two requests would race for
         // the session: the save follows once the form shows the answers.
         if (flushState() || changed || asking > 0) {
-            setResubmit({ method, url, options, wrap });
+            setResubmit(submission);
             return;
         }
-        last.current = { method, url, options, wrap };
+        last.current = submission;
         const mine = data;
         transform((values: FormStoreValues) => {
-            const resolved = resolveForm(fields, values, operation, patches).values;
+            const all = resolveForm(fields, values, operation, patches).values;
+            const resolved = only
+                ? Object.fromEntries(Object.entries(all).filter(([name]) => only.includes(name)))
+                : all;
             const submitted = version.current === undefined ? resolved : { ...resolved, version: version.current };
             return wrap ? wrap(submitted) : submitted;
         });
@@ -278,19 +294,20 @@ export function useFormStore(
                 if (saved) {
                     const values = initialValues(fields, saved);
                     version.current = saved.version as Conflict['version'] | undefined;
-                    startFrom(values, values);
+                    startFrom(values, only ? keepEdits(fields, base.current, mine, saved, values, only) : values);
                 }
                 return options?.onSuccess?.(page);
             },
         });
     };
+    const submit: FormStore['submit'] = (method, url, options, wrap) => send({ method, url, options, wrap });
 
     // A save that waits goes once the save it merged has finished, or the live changes before it were answered, and the
     // form shows the values they left.
     useEffect(() => {
         if (resubmit && !processing && !changed && asking === 0) {
             setResubmit(null);
-            submit(resubmit.method, resubmit.url, resubmit.options, resubmit.wrap);
+            send(resubmit);
         }
     });
 
@@ -328,6 +345,11 @@ export function useFormStore(
             setData((current: FormStoreValues) => ({ ...current, ...derived, [name]: value }));
         },
         submit,
+        saveAlone:
+            endpoint && operation === 'edit'
+                ? (only) =>
+                      send({ method: 'patch', url: `${endpoint.url}?_section=1`, options: endpoint.options, only })
+                : undefined,
         conflicts,
         resolveConflicts: (theirs) => {
             const taken = conflicts.filter(({ field }) => theirs.includes(field.name));
@@ -380,6 +402,26 @@ export function mergeConflict(
         } else {
             merged.conflicts.push({ field, mine: own, theirs: their });
         }
+    }
+    return merged;
+}
+
+/**
+ * The values that a form starts from once it saved the fields `only` alone: theirs as `saved` holds them, a password's
+ * blank again, and the other fields merged as a save that overtook the form would be, so that the user's changes to
+ * them stay.
+ */
+export function keepEdits(
+    fields: FormField[],
+    base: FormStoreValues,
+    mine: FormStoreValues,
+    saved: Record<string, unknown>,
+    values: FormStoreValues,
+    only: string[],
+): FormStoreValues {
+    const merged = mergeConflict(fields, base, mine, saved).values;
+    for (const name of only) {
+        if (name in values) merged[name] = values[name];
     }
     return merged;
 }

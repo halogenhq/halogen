@@ -12,7 +12,7 @@ use super::WidgetData;
 use crate::action::{ActionName, UrlAction};
 use crate::schema::{self, Color, Expr, Operation, Status};
 use crate::widgets::{self, Widget};
-use crate::{IntoModelColumns, ModelColumn, ModelResource, RecordAbility, Resource};
+use crate::{IntoModelColumns, ModelColumn, ModelResource, Notification, RecordAbility, Resource};
 
 /// The props that a failed assertion leaves out of the page it prints: the translation catalog, the
 /// panel's config and the document's head, which every page shares.
@@ -474,20 +474,25 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert the notification that the page shows as a toast, such as
-    /// `assert_notified(Status::Success, "Saved.")`, without a body. A write flashes its
-    /// notification for the page it redirects to.
+    /// Assert the status and the title of the notification that the page shows as a toast, such as
+    /// `assert_notified(Status::Success, "Post saved")`, whatever its body and links, which
+    /// [`assert_notification`](Self::assert_notification) checks. A write flashes its notification for
+    /// the page it redirects to.
     #[track_caller]
     pub fn assert_notified(&self, status: Status, title: &str) -> &Self {
-        let expected = self.json(schema::Notification {
-            title: title.into(),
-            body: None,
-            status,
-            icon: None,
-            icon_color: None,
-            duration: None,
-            actions: Vec::new(),
-        });
+        let actual = self.page.page().flash.get("toast");
+        let shown = actual.is_some_and(|toast| toast["status"] == self.json(status) && toast["title"] == title);
+        self.check(shown, || match actual {
+            Some(actual) => format!("expected the {status:?} toast {title:?}, but the page shows {actual}"),
+            None => format!("expected the {status:?} toast {title:?}, but the page shows none"),
+        })
+    }
+
+    /// Assert the whole notification that the page shows as a toast: its title, body, status and
+    /// links.
+    #[track_caller]
+    pub fn assert_notification(&self, notification: impl Into<Notification>) -> &Self {
+        let expected = self.json(schema::Notification::from(notification.into()));
         let actual = self.page.page().flash.get("toast");
         self.check(actual == Some(&expected), || match actual {
             Some(actual) => format!("expected the toast {expected}, but the page shows {actual}"),

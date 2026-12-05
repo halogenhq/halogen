@@ -5,12 +5,14 @@ use app::admin::actions::UnsubscribeSelected;
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber, SubscriberStatus, User};
 use halogen::testing::prelude::*;
+use halogen::{Notification, NotificationAction};
 use laravel::db::Json;
 use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::url;
 use serde_json::{Value, json};
 
 use crate::support::staff;
@@ -166,11 +168,21 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
             .acting_as(&moderator)
     };
 
-    store("Mai.Pham@Example.com", "Mai")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(halogen::Status::Success, "Created.");
+    // The team adds one reader after another, so the create returns to the list.
+    let list = store("Mai.Pham@Example.com", "Mai").follow_redirects().await;
+    let mai = Subscriber::first_where(Subscriber::email.eq("mai.pham@example.com"))
+        .await?
+        .expect("created");
+    list.assert_halogen()
+        .component("Halogen/Resources/Index")
+        .assert_notification(
+            Notification::new("Subscriber created")
+                .status(halogen::Status::Success)
+                .body("mai.pham@example.com")
+                .actions([
+                    NotificationAction::new("View").url(url::to(&app.halogen().show_url::<SubscriberResource>(mai.id)))
+                ]),
+        );
     app.assert_database_has(
         "subscribers",
         json!({ "email": "mai.pham@example.com", "status": "pending", "source": "panel", "locale": "en" }),
@@ -255,7 +267,7 @@ async fn a_confirmed_reader_gets_no_confirmation(app: Application) -> laravel::R
         )
         .acting_as(&moderator)
         .await
-        .assert_redirect_contains("/edit");
+        .assert_redirect_to(app.halogen().index_url::<SubscriberResource>());
     mail.assert_nothing_sent();
     Ok(())
 }
