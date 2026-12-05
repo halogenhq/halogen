@@ -5,8 +5,10 @@
 use std::any::TypeId;
 
 use laravel::auth::Access;
+use serde_json::{Map, Value};
 
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
+use crate::form::FormData;
 use crate::http::PanelUser;
 use crate::resource::{ModelResource, RecordAbility, RecordPage};
 use crate::schema::BuiltinActionName;
@@ -27,6 +29,65 @@ pub struct DeleteAction;
 /// named `delete` among the bulk actions.
 pub struct DeleteBulkAction;
 
+/// Creates a copy of a record through the resource's create form, for the users whom the policy's
+/// `create` allows, after the user confirms, then goes to the copy's edit page. The copy starts from
+/// the record's values of the form's fields, as its edit page shows them, without passwords, then
+/// leaves out the definition's [`excluded_attributes`](ActionDefinition::excluded_attributes) and
+/// takes what [`mutate_record_data_using`](ActionDefinition::mutate_record_data_using) changes. The
+/// create's validation, hooks and [`RecordCreated`](crate::events::RecordCreated) follow, as for the
+/// create page's save, so an invalid copy, such as one whose unique slug the record holds, is a
+/// `422` that writes nothing. A has-many repeater's records stay the record's own.
+///
+/// ```ignore
+/// actions.add_with::<ReplicateAction>(|definition| {
+///     definition
+///         .label("Duplicate as next month's meetup")
+///         .excluded_attributes((Meetup::slides,))
+///         .mutate_record_data_using(|data, meetup: &Meetup| data.set(Meetup::starts_at, next_month(meetup.starts_at)))
+/// })
+/// ```
+pub struct ReplicateAction;
+
+/// What a copy of a record of the model `M` leaves out and changes, which a
+/// [`ReplicateAction`]'s definition sets.
+pub struct Replica<M> {
+    pub(super) excluded: Vec<&'static str>,
+    pub(super) mutate: Option<BoxMutation<M>>,
+}
+
+/// A copy's change to its values, from `mutate_record_data_using`.
+type BoxMutation<M> = Box<dyn Fn(&mut FormData<M>, &M) + Send + Sync>;
+
+impl<M> Default for Replica<M> {
+    fn default() -> Self {
+        Self {
+            excluded: Vec::new(),
+            mutate: None,
+        }
+    }
+}
+
+impl<M> Replica<M> {
+    /// Whether the replica leaves out or changes anything, which only a `ReplicateAction` may.
+    pub(super) fn is_set(&self) -> bool {
+        !self.excluded.is_empty() || self.mutate.is_some()
+    }
+
+    /// The input of the copy of `record`, from `values`, the record's values of the form's fields:
+    /// without the excluded columns, and as the mutation changes them.
+    pub fn input(&self, mut values: Map<String, Value>, record: &M) -> Map<String, Value> {
+        for column in &self.excluded {
+            values.remove(*column);
+        }
+        let Some(mutate) = &self.mutate else {
+            return values;
+        };
+        let mut data = FormData::from_values(values);
+        mutate(&mut data, record);
+        data.into_values()
+    }
+}
+
 /// The action of a form [`Section`](crate::form::Section)'s footer that saves the section's fields alone, as in
 /// `Section::new("Password").footer_actions([SaveSectionAction])`. The edit page shows it: it sends
 /// the section's fields with the version that the page opened at, through the update that the
@@ -45,6 +106,10 @@ impl ActionName for ViewAction {
 
 impl ActionName for DeleteAction {
     const NAME: &'static str = BuiltinActionName::Delete.as_str();
+}
+
+impl ActionName for ReplicateAction {
+    const NAME: &'static str = "replicate";
 }
 
 impl ActionName for DeleteBulkAction {
@@ -105,6 +170,25 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
         R::delete(user, record).await?;
         let panel = laravel::resolve::<Panel<R::User>>().await?;
         Ok(ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::index_url()?))
+    }
+}
+
+impl<R: ModelResource> Action<R> for ReplicateAction {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
+        definition.icon(Icon::Copy).requires_confirmation()
+    }
+
+    async fn authorize(user: &R::User, _record: &R::Model) -> laravel::Result<Access> {
+        R::check_create(user).await
+    }
+
+    /// The resource makes the copy through its create form, rather than the action's run.
+    async fn handle(_record: &mut R::Model, _user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
+        Err(laravel::Error::msg(
+            "a `ReplicateAction` runs through its resource, which creates the copy",
+        ))
     }
 }
 

@@ -32,12 +32,7 @@ pub(super) fn respond(ran: laravel::Result<ActionResult>) -> laravel::Result<Res
         return precognition::respond(ran);
     }
     match ran {
-        Ok(ActionResult { notification, redirect }) => {
-            if let Some(notification) = notification {
-                notification.send()?;
-            }
-            Ok(redirect.map_or_else(Redirect::back, Redirect::to).into_response())
-        }
+        Ok(result) => result.respond(None),
         Err(error)
             if error.status().is_client_error()
                 && ![

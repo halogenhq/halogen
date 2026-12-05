@@ -442,7 +442,11 @@ toast?: Notification | null,
 /**
  * The save that another save overtook, which the form merges.
  */
-conflict?: Conflict | null, };
+conflict?: Conflict | null,
+/**
+ * The URL that an action's run opens in a new tab, while the page stays.
+ */
+openUrl?: string | null, };
 
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's
@@ -564,7 +568,17 @@ table: Table,
 /**
  * How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
  */
-maxContentWidth?: Width | null, };
+maxContentWidth?: Width | null,
+/**
+ * Whether the create and edit pages keep the form's buttons in a bar at the bottom of the
+ * window, which says whether the form has unsaved changes.
+ */
+formActionsAreSticky?: boolean,
+/**
+ * How many milliseconds the edit page waits after the user's last change before it saves the
+ * form on its own, when the resource autosaves.
+ */
+autosave?: number | null, };
 
 /**
  * A page of the panel besides the resources', such as its settings: a form of fields, entries and

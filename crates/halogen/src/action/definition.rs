@@ -5,12 +5,15 @@ use laravel::auth::Access;
 use laravel::rate_limit::Limit;
 use laravel::time::ExactDuration;
 
+use super::builtin::Replica;
+use super::bulk::Titles;
 use super::modal::{Modal, RecordModal};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::url::UrlFn;
 use super::{Action, Footer, FooterAction, RecordAction};
-use crate::form::{Form, FormComponent, IntoComponents, Step, Wizard};
+use crate::form::{Form, FormComponent, FormData, IntoComponents, Step, Wizard};
 use crate::i18n::Label;
+use crate::model_column::IntoModelColumns;
 use crate::schema::{self, KeyBinding};
 use crate::{Badge, Color, Icon, ModelResource, Notification};
 
@@ -148,6 +151,10 @@ pub struct ActionDefinition<M, I = ()> {
     /// The page that a built-in action, such as `EditAction`, opens for a record instead of running.
     pub(super) url: Option<Box<UrlFn<M>>>,
     pub(super) key_bindings: Vec<KeyBinding>,
+    pub(super) downloads: bool,
+    pub(super) atomic: bool,
+    pub(super) titles: Titles,
+    pub(super) replica: Replica<M>,
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
@@ -171,6 +178,10 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             rate_limit: None,
             url: None,
             key_bindings: Vec::new(),
+            downloads: false,
+            atomic: false,
+            titles: Titles::default(),
+            replica: Replica::default(),
         }
     }
 
@@ -409,6 +420,61 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             .as_mut()
             .expect("`rate_limited_notification` follows `rate_limit` or `rate_limit_with`");
         rate_limit.notification = Some(Arc::new(notification));
+        self
+    }
+
+    /// Lets the action's `handle` answer with a file, through
+    /// [`ActionResult::download`](super::ActionResult::download), such as a statement that it writes
+    /// as it streams. The run's request checks and validates the input as any run does, then sends
+    /// the browser to a one-time link for the user, where the action runs and streams its file while
+    /// the page stays as it is. Only a record action downloads.
+    pub fn downloads(mut self) -> Self {
+        self.downloads = true;
+        self
+    }
+
+    /// Runs the bulk action on every selected record or on none: the records run in one
+    /// transaction, and a record whose `handle` fails, with a [`Fail`](super::Fail) or any other
+    /// error, rolls them all back. A [`Skip`](super::Skip) still skips its record alone.
+    pub fn atomic(mut self) -> Self {
+        self.atomic = true;
+        self
+    }
+
+    /// The title of a bulk action's toast when it ran on every selected record, in place of the
+    /// panel's count of them. The toast's body still counts what it skipped.
+    pub fn success_notification_title(mut self, title: impl Into<Label>) -> Self {
+        self.titles.success = Some(title.into());
+        self
+    }
+
+    /// The title of a bulk action's toast when it skipped or failed on some of the selected records,
+    /// in place of the panel's count of them. The toast's body counts them by reason.
+    pub fn failure_notification_title(mut self, title: impl Into<Label>) -> Self {
+        self.titles.failure = Some(title.into());
+        self
+    }
+
+    /// Leaves the `columns`'s values out of the copy that the built-in
+    /// [`ReplicateAction`](super::ReplicateAction) makes, so that the form's defaults, or
+    /// [`mutate_record_data_using`](Self::mutate_record_data_using), fill them, as in
+    /// `excluded_attributes((Meetup::slides,))`.
+    pub fn excluded_attributes(mut self, columns: impl IntoModelColumns<M>) -> Self {
+        self.replica.excluded.extend(columns.into_names());
+        self
+    }
+
+    /// Changes the values that the built-in [`ReplicateAction`](super::ReplicateAction) copies from
+    /// `record` before the copy is created through the form, as next month's meetup moves the dates
+    /// of this one:
+    ///
+    /// ```ignore
+    /// definition.mutate_record_data_using(|data, meetup: &Meetup| {
+    ///     data.set(Meetup::starts_at, meetup.starts_at.add_months(1));
+    /// })
+    /// ```
+    pub fn mutate_record_data_using(mut self, mutate: impl Fn(&mut FormData<M>, &M) + Send + Sync + 'static) -> Self {
+        self.replica.mutate = Some(Box::new(mutate));
         self
     }
 

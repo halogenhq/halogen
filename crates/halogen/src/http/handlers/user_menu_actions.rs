@@ -1,9 +1,9 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
+use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
-use crate::{ActionResult, Panel};
 
 /// Runs an action of the user menu, `POST {panel}/user-menu/actions/{action}`, for the logged-in user
 /// with the modal's input as the JSON body, under the action's `authorize`, then shows the action's
@@ -30,12 +30,7 @@ pub async fn store<U: PanelUser>(
         return precognition::respond(ran);
     }
     match ran {
-        Ok(ActionResult { notification, redirect }) => {
-            if let Some(notification) = notification {
-                notification.send()?;
-            }
-            Ok(redirect.map_or_else(Redirect::back, Redirect::to).into_response())
-        }
+        Ok(result) => result.respond(None),
         Err(error)
             if error.status().is_client_error()
                 && ![

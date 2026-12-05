@@ -37,6 +37,12 @@ pub struct Args {
     pub without_version_check: bool,
     /// A `Width`, such as `Width::Full`, that bounds the content of the resource's pages.
     pub max_content_width: Option<Expr>,
+    /// Keeps the create and edit forms' buttons below the forms rather than in a bar at the bottom
+    /// of the window.
+    pub without_sticky_form_actions: bool,
+    /// A `std::time::Duration`, such as `Duration::from_secs(5)`, after which the edit page saves
+    /// the form on its own once the user stops changing it.
+    pub autosave: Option<Expr>,
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
@@ -45,7 +51,9 @@ impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version) = (None, None, None, None);
         let (mut record_title_attribute, mut max_content_width): (Option<Expr>, Option<Expr>) = (None, None);
+        let mut autosave: Option<Expr> = None;
         let (mut without_projection, mut without_version_check) = (false, false);
+        let mut without_sticky_form_actions = false;
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
         let mut strings: [(&str, Option<LitStr>); 4] = [
             ("slug", None),
@@ -116,6 +124,13 @@ impl Args {
                 max_content_width = Some(meta.value()?.parse()?);
                 return Ok(());
             }
+            if meta.path.is_ident("autosave") {
+                if autosave.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                autosave = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
             if meta.path.is_ident("record_title_attribute") {
                 if record_title_attribute.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -126,6 +141,7 @@ impl Args {
             for (name, flag) in [
                 ("without_projection", &mut without_projection),
                 ("without_version_check", &mut without_version_check),
+                ("without_sticky_form_actions", &mut without_sticky_form_actions),
             ] {
                 if meta.path.is_ident(name) {
                     if *flag {
@@ -164,7 +180,7 @@ impl Args {
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
                  `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
-                 `without_version_check` or `max_content_width`",
+                 `without_version_check`, `max_content_width`, `without_sticky_form_actions` or `autosave`",
             ))
         });
         parser.parse2(tokens)?;
@@ -202,6 +218,8 @@ impl Args {
             version,
             without_version_check,
             max_content_width,
+            without_sticky_form_actions,
+            autosave,
         })
     }
 }

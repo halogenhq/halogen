@@ -85,7 +85,8 @@ pub async fn update<P: Page>(
     }
     let url = panel.url(&format!("/{}", P::SLUG));
     match submitted {
-        Ok(ActionResult { notification, redirect }) => {
+        Ok(result) => {
+            let (notification, redirect) = result.into_visit()?;
             if panel.verification.is_some() && panel.is_profile(TypeId::of::<P>()) {
                 session.put(verification::SEND_LINK, true);
             }

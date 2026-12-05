@@ -96,13 +96,18 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
+use laravel::http::Download;
 use laravel::rate_limit;
 use serde_json::{Map, Value};
 
 use self::builtin::assert_not_builtin;
-pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, SaveSectionAction, ViewAction};
+pub use self::builtin::{
+    DeleteAction, DeleteBulkAction, EditAction, Replica, ReplicateAction, SaveSectionAction, ViewAction,
+};
 pub(crate) use self::bulk::BulkOutcome;
-pub use self::bulk::{BulkAction, BulkActionGroup, BulkActions, BulkRecordAction};
+pub use self::bulk::{
+    BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkReason, BulkRecordAction, Fail, Skip,
+};
 pub use self::definition::ActionDefinition;
 pub(crate) use self::definition::RateLimit;
 use self::definition::{Authorization, Denied, Fill, PerRecord, RecordFn};
@@ -231,19 +236,39 @@ pub trait Action<R: ModelResource>: ActionName + Send + Sync + 'static {
     ) -> impl Future<Output = laravel::Result<ActionResult>> + Send;
 }
 
-/// What a run of an action leads to: the toast it shows, and the page it goes to. Without a
-/// [`redirect`](Self::redirect), the user stays on the page the action ran from.
+/// What a run of an action leads to: the toast it shows, and the page it goes to, or the file it
+/// downloads. Without a [`redirect`](Self::redirect), the user stays on the page the action ran from.
 ///
 /// ```ignore
 /// Ok(ActionResult::success("Comment approved."))
 /// Ok(ActionResult::success(Notification::new("Published.").body(post.title.clone()).persistent())
 ///     .redirect(PostResource::url(ResourcePage::View(&post.id))?))
 /// Ok(ActionResult::danger("The newsletter service refused the issue."))
+/// Ok(ActionResult::none().redirect_external(format!("https://pay.example.com/invoices/{}", invoice.id)).open_in_new_tab())
+/// Ok(ActionResult::download(Download::stream("statement.csv", rows)))
 /// ```
-#[derive(Debug, Clone, PartialEq)]
+///
+/// A redirect elsewhere than a visit goes only to a URL that is relative, or whose scheme is `http`,
+/// `https`, `mailto` or `tel`: any other, such as `javascript:`, fails the run with a `500`, and the
+/// page stays.
+#[derive(Debug)]
 pub struct ActionResult {
     pub(crate) notification: Option<Notification>,
-    pub(crate) redirect: Option<String>,
+    redirect: Option<Redirect>,
+    download: Option<Download>,
+    /// The input of a download action's run, once it is valid, which the download's link runs with.
+    pending_download: Option<Map<String, Value>>,
+}
+
+/// Where a run of an action goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Redirect {
+    /// A visit to a page, such as one of the panel's.
+    Visit(String),
+    /// A full page load of a URL, such as another site's, through `inertia::location`.
+    External(String),
+    /// A URL that opens in a new tab, while the page stays.
+    NewTab(String),
 }
 
 impl ActionResult {
@@ -264,13 +289,9 @@ impl ActionResult {
         Self {
             notification: None,
             redirect: None,
+            download: None,
+            pending_download: None,
         }
-    }
-
-    /// Goes to `url` after the run, such as `PostResource::url(ResourcePage::Edit(&post.id))?`.
-    pub fn redirect(mut self, url: impl Into<String>) -> Self {
-        self.redirect = Some(url.into());
-        self
     }
 
     /// Shows `notification` with the status it has, such as an `Info` toast that tells what the run
@@ -278,9 +299,165 @@ impl ActionResult {
     pub fn notify(notification: Notification) -> Self {
         Self {
             notification: Some(notification),
-            redirect: None,
+            ..Self::none()
         }
     }
+
+    /// Answers with `download`, a file that the browser saves while the page stays, such as a
+    /// statement that `laravel::http::Download::stream` writes as it sends it. Only a record action
+    /// whose definition [`downloads`](ActionDefinition::downloads) may answer with one: the panel
+    /// fails the run of any other with a `500`. A download shows no toast.
+    pub fn download(download: Download) -> Self {
+        Self {
+            download: Some(download),
+            ..Self::none()
+        }
+    }
+
+    /// The result with `notification`'s toast when it shows none of its own.
+    pub(crate) fn or_notify(mut self, notification: impl FnOnce() -> Notification) -> Self {
+        self.notification.get_or_insert_with(notification);
+        self
+    }
+
+    /// Goes to `url` after the run, with an Inertia visit, such as
+    /// `PostResource::url(ResourcePage::Edit(&post.id))?`.
+    pub fn redirect(mut self, url: impl Into<String>) -> Self {
+        self.redirect = Some(Redirect::Visit(url.into()));
+        self
+    }
+
+    /// Goes to `url` after the run with a full page load, through `inertia::location`, as another
+    /// site's page needs, such as a payment provider's.
+    pub fn redirect_external(mut self, url: impl Into<String>) -> Self {
+        self.redirect = Some(Redirect::External(url.into()));
+        self
+    }
+
+    /// Opens the redirect's URL in a new tab instead, while the page the action ran from stays and
+    /// shows the run's toast.
+    pub fn open_in_new_tab(mut self) -> Self {
+        if let Some(Redirect::Visit(url) | Redirect::External(url)) = self.redirect.take() {
+            self.redirect = Some(Redirect::NewTab(url));
+        }
+        self
+    }
+
+    /// The result of a download action's first request, which checked the run with `input`: the
+    /// page then downloads its file from a one-time link, where the action runs.
+    fn pending_download(input: Map<String, Value>) -> Self {
+        Self {
+            pending_download: Some(input),
+            ..Self::none()
+        }
+    }
+
+    /// Whether the run is a download action's first request, which checked it and leaves the action
+    /// to the download's link.
+    pub fn is_pending_download(&self) -> bool {
+        self.pending_download.is_some()
+    }
+
+    /// Takes the input of a download action's checked run, which waits for its download's link.
+    pub(crate) fn take_pending_download(&mut self) -> Option<Map<String, Value>> {
+        self.pending_download.take()
+    }
+
+    /// Takes the file that the action answered with.
+    pub(crate) fn take_download(&mut self) -> Option<Download> {
+        self.download.take()
+    }
+
+    /// The run's toast and the page it visits, for a run that the browser answers itself, such as a
+    /// form action's. A full page load, a new tab and a file aren't one, which fails the run with a
+    /// `500`.
+    pub(crate) fn into_visit(self) -> laravel::Result<(Option<Notification>, Option<String>)> {
+        match (self.redirect, self.download.is_some()) {
+            (None, false) => Ok((self.notification, None)),
+            (Some(Redirect::Visit(url)), false) => Ok((self.notification, Some(url))),
+            _ => Err(laravel::Error::msg(
+                "this action can only visit a page: a full page load, a new tab or a download needs a page's action",
+            )),
+        }
+    }
+
+    /// The answer to the run: its toast, then the page it goes to, which keeps `referer`'s query
+    /// string when it is that page (see [`keep_list_query`]), or back. A URL whose scheme the panel
+    /// refuses, and a file, which only a download action's link answers with, fail the run with a
+    /// `500`.
+    pub(crate) fn respond(self, referer: Option<&str>) -> laravel::Result<laravel::http::Response> {
+        use laravel::http::{IntoResponse, Redirect as To};
+
+        if self.download.is_some() {
+            return Err(laravel::Error::msg(
+                "the action answered with a download: declare `downloads()` in its definition",
+            ));
+        }
+        let redirect = match self.redirect {
+            Some(Redirect::External(url)) => Some(Redirect::External(allowed_url(url)?)),
+            Some(Redirect::NewTab(url)) => Some(Redirect::NewTab(allowed_url(url)?)),
+            redirect => redirect,
+        };
+        if let Some(notification) = self.notification {
+            notification.send()?;
+        }
+        Ok(match redirect {
+            None => To::back().into_response(),
+            Some(Redirect::Visit(to)) => To::to(keep_list_query(to, referer)).into_response(),
+            Some(Redirect::External(url)) => laravel::inertia::location(url)?.into_response(),
+            Some(Redirect::NewTab(url)) => {
+                laravel::inertia::flash("openUrl", url)?;
+                To::back().into_response()
+            }
+        })
+    }
+}
+
+/// `url`, when a run of an action may lead to it: relative, or with one of the schemes that the
+/// panel links to. Any other, such as `javascript:`, is a `500`.
+fn allowed_url(url: String) -> laravel::Result<String> {
+    match crate::url::is_safe_url(&url) {
+        true => Ok(url),
+        false => Err(laravel::Error::msg(format!(
+            "an action can't lead to `{url}`: only to a relative URL, or one whose scheme is http, https, mailto or tel"
+        ))),
+    }
+}
+
+/// `to`, with the query string of `referer` when both are the same page, such as the list, ignoring
+/// the origin, which the application's URL may not share with the request's. The redirect keeps
+/// `to`'s own path, so a forged `Referer` can't lead elsewhere.
+fn keep_list_query(to: String, referer: Option<&str>) -> String {
+    let Some((path, query)) = referer.and_then(|referer| path_and_query(referer).split_once('?')) else {
+        return to;
+    };
+    match path == path_and_query(&to) && !query.is_empty() {
+        true => format!("{to}?{query}"),
+        false => to,
+    }
+}
+
+/// A URL's path and query, without its scheme, host and fragment.
+fn path_and_query(url: &str) -> &str {
+    let url = url.split_once('#').map_or(url, |(url, _)| url);
+    match url.split_once("://") {
+        Some((_, rest)) => rest.find(['/', '?']).map_or("", |start| &rest[start..]),
+        None => url,
+    }
+}
+
+/// The hidden context value that marks the request of a download action's link, whose run answers
+/// with the file rather than checking the input for it.
+const DOWNLOADING: &str = "halogen.download";
+
+/// Marks the current request as a download action's link, whose run answers with the file.
+pub(crate) fn start_download() {
+    laravel::context::add_hidden(DOWNLOADING, true);
+}
+
+/// Whether the current request is a download action's link.
+fn is_downloading() -> bool {
+    laravel::context::Context::current().is_some() && laravel::context::get_hidden::<bool>(DOWNLOADING) == Some(true)
 }
 
 /// The actions of the resource `R` in one place, such as its rows or a page's header, in the order
@@ -609,6 +786,10 @@ pub struct RecordAction<R: ModelResource> {
     fill: Option<Box<FillFn<R>>>,
     record_modal: RecordModal<R::Model>,
     kind: Kind<R>,
+    /// Whether the action answers with a file (see [`ActionDefinition::downloads`]).
+    downloads: bool,
+    /// What the built-in [`ReplicateAction`]'s copy leaves out and changes, which only it has.
+    replica: Option<Replica<R::Model>>,
 }
 
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
@@ -657,6 +838,23 @@ impl<R: ModelResource> RecordAction<R> {
             .map(|fill| erase_fill::<R, A::Input>(A::NAME, fill));
         let record_modal = std::mem::take(&mut definition.record_modal);
         let per_record = std::mem::take(&mut definition.per_record);
+        assert!(
+            !definition.atomic && definition.titles.is_empty(),
+            "the action `{}` runs on one record: only a bulk action is atomic or has its toast's titles",
+            A::NAME,
+        );
+        let replica = std::mem::take(&mut definition.replica);
+        let replica = match TypeId::of::<A>() == TypeId::of::<ReplicateAction>() {
+            true => Some(replica),
+            false => {
+                assert!(
+                    !replica.is_set(),
+                    "the action `{}` makes no copy: only `ReplicateAction` has excluded attributes or mutates its data",
+                    A::NAME,
+                );
+                None
+            }
+        };
         let footers: Vec<Footer<R, A::Input>> = std::mem::take(&mut definition.footers)
             .into_iter()
             .map(|entry| {
@@ -688,6 +886,8 @@ impl<R: ModelResource> RecordAction<R> {
             fill,
             record_modal,
             kind: Kind::Run(runner, definition.url),
+            downloads: definition.downloads,
+            replica,
         }
     }
 
@@ -710,6 +910,8 @@ impl<R: ModelResource> RecordAction<R> {
             fill: None,
             record_modal: RecordModal::default(),
             kind: Kind::Url(url),
+            downloads: false,
+            replica: None,
         }
     }
 
@@ -867,6 +1069,9 @@ impl<R: ModelResource> RecordAction<R> {
     /// Validates `input` against the action's modal, checks its relationship selects against
     /// `relationships`, decodes it into the action's input and runs the action on `record`. Call
     /// [`authorize`](Self::authorize) first.
+    ///
+    /// A download action's run, outside its download's link, stops once the input is valid, with
+    /// the [pending download](ActionResult::is_pending_download) that the link runs with.
     pub async fn run(
         &self,
         user: &R::User,
@@ -874,10 +1079,25 @@ impl<R: ModelResource> RecordAction<R> {
         input: Map<String, Value>,
         relationships: &Relationships<'_, R::User>,
     ) -> laravel::Result<ActionResult> {
-        match &self.kind {
-            Kind::Run(runner, _) => runner.run(user, record, input, relationships).await,
-            Kind::Url(_) => Err(laravel::abort(404)),
+        let Kind::Run(runner, _) = &self.kind else {
+            return Err(laravel::abort(404));
+        };
+        if self.replica.is_some() {
+            return Err(laravel::Error::msg(
+                "a `ReplicateAction` runs through its resource, which creates the copy",
+            ));
         }
+        if self.downloads && !is_downloading() {
+            runner.check(user, input.clone(), relationships).await?;
+            return Ok(ActionResult::pending_download(input));
+        }
+        runner.run(user, record, input, relationships).await
+    }
+
+    /// What the copy of the built-in [`ReplicateAction`] leaves out and changes, which its
+    /// resource creates through the create form, rather than [`run`](Self::run).
+    pub fn replica(&self) -> Option<&Replica<R::Model>> {
+        self.replica.as_ref()
     }
 
     fn is_visible(&self, record: &R::Model) -> bool {
@@ -892,7 +1112,12 @@ impl<R: ModelResource> RecordAction<R> {
 impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
     /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
+    /// A download action counts the run of its download's link, which runs it, rather than the request
+    /// that checks it.
     pub async fn throttle(&self, user: &R::User, slug: &str, key: &str) -> laravel::Result<()> {
+        if self.downloads && !is_downloading() {
+            return Ok(());
+        }
         throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}|{key}", self.name())).await
     }
 }
@@ -940,6 +1165,14 @@ trait Runner<R: ModelResource>: Send + Sync {
         input: Map<String, Value>,
         relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, Value>;
+
+    /// Validates `input`, as a run does, without running the action.
+    fn check<'a>(
+        &'a self,
+        user: &'a R::User,
+        input: Map<String, Value>,
+        relationships: &'a Relationships<'a, R::User>,
+    ) -> BoxFuture<'a, ()>;
 
     fn run<'a>(
         &'a self,
@@ -998,6 +1231,18 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
                 .ok_or_else(|| laravel::abort(404))?;
             let input = validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
             (footer.fill)(record, user, input)
+        })
+    }
+
+    fn check<'a>(
+        &'a self,
+        user: &'a R::User,
+        input: Map<String, Value>,
+        relationships: &'a Relationships<'a, R::User>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
+            Ok(())
         })
     }
 
@@ -1142,17 +1387,103 @@ mod tests {
         let persistent = Notification::new("Refused.").body("The service is down.").persistent();
         let danger = ActionResult::danger(persistent.clone()).redirect("/admin/issues");
         assert_eq!(danger.notification, Some(persistent.status(schema::Status::Danger)));
-        assert_eq!(danger.redirect.as_deref(), Some("/admin/issues"));
+        assert_eq!(danger.redirect, Some(Redirect::Visit("/admin/issues".into())));
 
         let info = Notification::new("No redirect.");
         assert_eq!(ActionResult::notify(info.clone()).notification, Some(info));
+        let none = ActionResult::none();
+        assert!(none.notification.is_none() && none.redirect.is_none() && none.download.is_none());
+    }
+
+    #[test]
+    fn a_redirect_goes_elsewhere_or_opens_a_new_tab() {
+        let external = ActionResult::none().redirect_external("https://pay.example.com/invoices/1");
         assert_eq!(
-            ActionResult::none(),
-            ActionResult {
-                notification: None,
-                redirect: None
-            }
+            external.redirect,
+            Some(Redirect::External("https://pay.example.com/invoices/1".into()))
         );
+        let tab = ActionResult::none().redirect("/admin/posts/1").open_in_new_tab();
+        assert_eq!(tab.redirect, Some(Redirect::NewTab("/admin/posts/1".into())));
+        assert_eq!(ActionResult::none().open_in_new_tab().redirect, None);
+    }
+
+    #[test]
+    fn a_redirect_to_a_script_url_is_refused() {
+        for url in [
+            "javascript:alert(1)",
+            " JavaScript:alert(1)",
+            "data:text/html,<script>",
+            "vbscript:x",
+        ] {
+            let error = ActionResult::none()
+                .redirect_external(url)
+                .respond(None)
+                .expect_err(url);
+            assert_eq!(
+                error.status(),
+                laravel::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "{url}"
+            );
+            assert!(
+                ActionResult::none()
+                    .redirect(url)
+                    .open_in_new_tab()
+                    .respond(None)
+                    .is_err(),
+                "{url}"
+            );
+        }
+        for url in ["https://pay.example.com/1", "/admin/posts", "mailto:editor@example.com"] {
+            assert_eq!(allowed_url(url.to_owned()).unwrap(), url);
+        }
+    }
+
+    #[test]
+    fn a_download_streams_its_file_as_an_attachment() {
+        use laravel::http::IntoResponse;
+
+        let rows = laravel::stream::iter(["date,fee\n", "2026-11-01,120\n"]);
+        let mut result = ActionResult::download(Download::stream("statement.csv", rows));
+        let response = result.take_download().expect("a download").into_response();
+        let disposition = response.headers()["content-disposition"].to_str().unwrap();
+        assert!(
+            disposition.starts_with("attachment") && disposition.contains("statement.csv"),
+            "{disposition}"
+        );
+        assert_eq!(response.headers()["content-type"], "text/csv");
+
+        let download = ActionResult::download(Download::new("statement.csv", "date,fee\n"));
+        assert!(
+            download.respond(None).is_err(),
+            "only a download action's link answers with a file"
+        );
+        let visit = ActionResult::download(Download::new("statement.csv", "date,fee\n")).into_visit();
+        assert!(visit.is_err());
+    }
+
+    #[test]
+    fn a_redirect_to_the_list_keeps_the_query_of_the_list_it_came_from() {
+        let list = || "http://localhost/admin/posts".to_owned();
+        let kept = |referer: &str| keep_list_query(list(), Some(referer));
+        assert_eq!(
+            kept("http://localhost/admin/posts?page=2"),
+            format!("{}?page=2", list())
+        );
+        assert_eq!(
+            kept("https://app.test/admin/posts?search=a#top"),
+            format!("{}?search=a", list())
+        );
+        assert_eq!(kept("/admin/posts?search=a"), format!("{}?search=a", list()));
+        for referer in [
+            "http://localhost/admin/posts",
+            "http://localhost/admin/posts?",
+            "http://localhost/admin/posts/1/edit?tab=2",
+            "http://localhost/admin/posts-archive?page=2",
+            "http://localhost?admin/posts",
+        ] {
+            assert_eq!(kept(referer), list(), "{referer}");
+        }
+        assert_eq!(keep_list_query(list(), None), list());
     }
 
     #[derive(Clone)]
@@ -1171,6 +1502,10 @@ mod tests {
                 (RecordAbility::Delete, "kept") => Access::deny("Kept notes stay."),
                 _ => Access::allow(),
             })
+        }
+
+        async fn check_create(_user: &()) -> laravel::Result<Access> {
+            Ok(Access::allow())
         }
 
         fn index_url() -> laravel::Result<String> {
@@ -1613,7 +1948,7 @@ mod tests {
 
         let edit = actions.find("edit").unwrap();
         let result = ready(edit.run(&(), &mut note("mine"), Map::new(), &Relationships::none())).unwrap();
-        assert_eq!(result.redirect.as_deref(), Some("/notes/mine/edit"));
+        assert_eq!(result.redirect, Some(Redirect::Visit("/notes/mine/edit".into())));
     }
 
     #[test]

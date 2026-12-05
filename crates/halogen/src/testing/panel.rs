@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::{FormData, ImportMapping, TestFormAction, TestFormState};
-use crate::action::{Action, ActionName, BulkAction, FormAction, PageAction, ResourceAction};
+use crate::action::{Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction};
 use crate::form::relation_name;
 use crate::relation_manager::{
     LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
@@ -303,6 +303,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.patch(self.record_url::<R>(key, "")).json(input)
     }
 
+    /// Saves the record whose route key is `key` from the form's `input`, as the edit page of a
+    /// resource that autosaves does on its own: without a toast, back to the edit page.
+    #[track_caller]
+    pub fn autosave<R>(&self, key: impl Display, input: FormData<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let url = self.record_url::<R>(key, "");
+        let separator = if url.contains('?') { '&' } else { '?' };
+        self.app
+            .patch(format!("{url}{separator}_autosave=1"))
+            .json(input.into_values())
+    }
+
     /// Fetches the options of the relationship select on `field`, filtered by the
     /// [`search`](Self::search).
     #[track_caller]
@@ -356,6 +370,23 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     where
         R: Resource<U> + ModelResource + Default,
         A: BulkAction<R>,
+    {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        self.bulk_action::<R, A>(json!({ "keys": keys, "input": input_map(A::NAME, input) }))
+    }
+
+    /// Runs the bulk collection action `A` on the records whose route keys are `keys`, with the
+    /// `input` its modal collects, as the table's selection does:
+    /// `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([first.id], input)`.
+    #[track_caller]
+    pub fn call_bulk_collection_action<R, A>(
+        &self,
+        keys: impl IntoIterator<Item = impl Display>,
+        input: A::Input,
+    ) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: BulkCollectionAction<R>,
     {
         let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
         self.bulk_action::<R, A>(json!({ "keys": keys, "input": input_map(A::NAME, input) }))

@@ -12,7 +12,7 @@ use halogen::table::{ImageColumn, Table, TernaryFilter, TextColumn};
 use halogen::{HasOptions, Icon};
 use laravel::db::Builder;
 
-use crate::admin::actions::RegenerateApiToken;
+use crate::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
@@ -182,6 +182,7 @@ impl StaffResource {
             ActionGroup::new()
                 .add::<ViewAction>()
                 .add::<EditAction>()
+                .add::<DownloadFeeStatement>()
                 .add::<DeleteAction>(),
         )
     }

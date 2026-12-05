@@ -231,6 +231,14 @@ pub struct Resource {
     /// How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_content_width: Option<Width>,
+    /// Whether the create and edit pages keep the form's buttons in a bar at the bottom of the
+    /// window, which says whether the form has unsaved changes.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub form_actions_are_sticky: bool,
+    /// How many milliseconds the edit page waits after the user's last change before it saves the
+    /// form on its own, when the resource autosaves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autosave: Option<u32>,
 }
 
 /// A page of the panel besides the resources', such as its settings: a form of fields, entries and
@@ -655,6 +663,8 @@ mod tests {
                 polling_interval: Some(5000),
             },
             max_content_width: Some(Width::Full),
+            form_actions_are_sticky: true,
+            autosave: Some(3000),
         }
     }
 
@@ -664,6 +674,8 @@ mod tests {
         assert_eq!(json["v"], json!(1));
         assert_eq!(json["pluralModelLabel"], json!("users"));
         assert_eq!(json["recordTitleAttribute"], json!("name"));
+        assert_eq!(json["formActionsAreSticky"], json!(true));
+        assert_eq!(json["autosave"], json!(3000));
         assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));

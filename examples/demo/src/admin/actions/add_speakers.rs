@@ -1,11 +1,14 @@
 use halogen::form::{Form, Repeater, TextInput};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, Input};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Fail, Icon, Input};
 use laravel::auth::Access;
 use laravel::db::Json;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, MeetupPolicy, Speaker, User};
+
+/// The most speakers a meetup's lineup holds, as its form allows.
+const LINEUP: u32 = 8;
 
 /// The guest speakers that a modal adds at the end of a lineup, each with a name, a topic and a
 /// length, but no email: a keynote speaker leaves theirs on the meetup's own form.
@@ -26,7 +29,7 @@ fn speakers() -> Repeater<AddSpeakersInput, Speaker> {
         .item_label(Speaker::name)
         .add_action_label("Add speaker")
         .min_items(1)
-        .max_items(8)
+        .max_items(LINEUP)
         // The speakers are appended, so their order in the modal doesn't matter.
         .without_reordering()
 }
@@ -66,7 +69,9 @@ impl Action<MeetupResource> for AddSpeakers {
     }
 }
 
-/// Adds the same speakers to each selected meetup, such as a touring speaker's.
+/// Adds the same speakers to each selected meetup, such as a touring speaker's dates. A tour is
+/// announced whole, so the speakers go on every selected meetup or on none: a meetup whose lineup
+/// they would take past eight speakers fails the run, and the others keep theirs.
 #[derive(Action)]
 pub struct AddSpeakersToSelected;
 
@@ -81,6 +86,8 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
             .icon(Icon::UserPlus)
             .slide_over()
             .schema((speakers(),))
+            .atomic()
+            .failure_notification_title("Not every meetup got the speakers")
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
@@ -88,6 +95,9 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
     }
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: &AddSpeakersInput) -> laravel::Result<()> {
+        if meetup.speakers.0.len() + input.speakers.len() > LINEUP as usize {
+            return Err(Fail(format!("{}'s lineup is full", meetup.title)).into());
+        }
         add(meetup, &input.speakers).await
     }
 }

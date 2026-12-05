@@ -115,6 +115,8 @@ export function ActionModal(props: ActionModalProps) {
     const { action, url, open, options, parentInput, onOpenChange } = props;
     const loads = action.hasRecordModal === true || options.authorize === true;
     const loaded = useRecordModal(loads, url, open, parentInput, () => onOpenChange(false));
+    // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
+    useEffect(() => (open ? router.on('location', () => succeeded(props)) : undefined), [open]);
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
     const form = Boolean(action.schema?.length || action.modalContent || action.extraFooterActions?.length);
     return form ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />;

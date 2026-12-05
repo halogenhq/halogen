@@ -436,7 +436,7 @@ impl<'a> FormActions<'a> {
         }
         super::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}")).await?;
         let mut state = self.reach.state(input);
-        let ActionResult { notification, redirect } = (server.handle)(&mut state, erased).await?;
+        let (notification, redirect) = (server.handle)(&mut state, erased).await?.into_visit()?;
         Ok(FormActionResult {
             patch: self.reach.patch(state),
             notification: notification.map(Into::into),

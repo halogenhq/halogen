@@ -22,7 +22,7 @@ use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
-use crate::{Notification, NotificationAction, Panel, RedirectPage, Resource};
+use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
 /// with what the user may do to each, its header's actions with what each is for the user, its
@@ -499,17 +499,22 @@ pub(super) async fn default_labels<U: PanelUser>(
 }
 
 /// The query string of an update: `_section=1` saves a section alone, as its
-/// [`SaveSectionAction`](crate::action::SaveSectionAction) asks, which stays on the edit page.
+/// [`SaveSectionAction`](crate::action::SaveSectionAction) asks, and `_autosave=1` is the save
+/// that the edit page makes on its own when its resource autosaves. Both stay on the edit page.
 #[laravel::query]
 pub struct UpdateQuery {
     #[serde(rename = "_section")]
     #[default]
     section: bool,
+    #[serde(rename = "_autosave")]
+    #[default]
+    autosave: bool,
 }
 
 /// Updates a record, or answers a Precognition request, which validates the update's input and
 /// writes nothing (D29). A section's save validates and writes the fields of its input alone, and
-/// leaves the others as they are.
+/// leaves the others as they are. An autosave shows no toast, since the form's bar says it saved,
+/// and neither hook nor panel sends it elsewhere.
 pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -544,9 +549,12 @@ pub async fn update<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    let toast = |saved: &SavedRecord| saved_toast(&panel, &**resource, saved, "resources.notifications.saved");
+    let toast = |saved: &SavedRecord| match query.autosave {
+        true => None,
+        false => saved_toast(&panel, &**resource, saved, "resources.notifications.saved"),
+    };
     respond_with(&panel, saved, toast, |saved| {
-        Redirect::to(match (query.section, saved.redirect.clone()) {
+        Redirect::to(match (query.section || query.autosave, saved.redirect.clone()) {
             (true, _) => saved_url(&panel, &slug, &saved, RedirectPage::Edit),
             (false, Some(redirect)) => redirect,
             (false, None) => saved_url(&panel, &slug, &saved, panel.edit_page_redirect),
@@ -571,6 +579,18 @@ fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
         _ if view => format!("/{slug}/{key}"),
         _ => format!("/{slug}"),
     }
+}
+
+/// The result of a [`ReplicateAction`](crate::ReplicateAction)'s run that created `saved`, a copy
+/// of a record of `resource`: the create's toast, then the copy's edit page, or else the page of it
+/// that the user may open.
+pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRecord) -> laravel::Result<ActionResult> {
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    let result = match saved_toast(&panel, resource, &saved, "resources.notifications.created") {
+        Some(toast) => ActionResult::notify(toast),
+        None => ActionResult::none(),
+    };
+    Ok(result.redirect(saved_url(&panel, resource.slug(), &saved, RedirectPage::Edit)))
 }
 
 /// The toast of a saved record: the one that the resource's hook gives, or else `message`, which

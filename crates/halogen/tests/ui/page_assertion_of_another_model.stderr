@@ -1,7 +1,7 @@
 error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
-  --> tests/ui/page_assertion_of_another_model.rs:35:37
+  --> tests/ui/page_assertion_of_another_model.rs:39:37
    |
-35 |     page.assert_table_column_exists(User::name);
+39 |     page.assert_table_column_exists(User::name);
    |          -------------------------- ^^^^^^^^^^ expected a column of `Post`
    |          |
    |          required by a bound introduced by this call
@@ -36,9 +36,9 @@ note: required by a bound in `AssertableHalogenPage::<R>::assert_table_column_ex
    |                                          ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `AssertableHalogenPage::<R>::assert_table_column_exists`
 
 error[E0277]: `support::Column<User, std::string::String>` isn't a column of `Post`
-  --> tests/ui/page_assertion_of_another_model.rs:36:33
+  --> tests/ui/page_assertion_of_another_model.rs:40:33
    |
-36 |     page.assert_has_form_errors([User::name]);
+40 |     page.assert_has_form_errors([User::name]);
    |          ---------------------- ^^^^^^^^^^^^ expected a column of `Post`
    |          |
    |          required by a bound introduced by this call
