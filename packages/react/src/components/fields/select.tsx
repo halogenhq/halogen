@@ -301,7 +301,8 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             virtualFocus
             name={choice.name}
             items={listData(choice, isDisabled)}
-            placeholder={choice.placeholder}
+            // A nullable column with no value reads as a dash, unless the field has a placeholder of its own.
+            placeholder={choice.placeholder ?? (choice.clearable ? '—' : undefined)}
             required={choice.required}
             disabled={choice.disabled}
             value={value}
