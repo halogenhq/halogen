@@ -27,6 +27,7 @@ import {
     type CSSProperties,
     type ReactNode,
 } from 'react';
+import { announce } from '@ui-sdk/core';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { isShown, RowActions, rowSlots } from '@/components/actions/record-actions';
@@ -36,7 +37,6 @@ import { DataTablePagination, paginationSummary } from '@/components/data-table-
 import { DataTableTabs } from '@/components/data-table-tabs';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { AliasedIcon } from '@/components/icon';
-import { announce } from '@/components/live-region';
 import { TableFilters } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { Button } from '@/components/ui/button';

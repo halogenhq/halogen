@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
+import { announce } from '@ui-sdk/core';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { announce } from '@/components/live-region';
 
 /**
  * After a visit to another page, or back or forward through the history, moves the focus to `heading`, the page's

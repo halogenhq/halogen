@@ -1,9 +1,9 @@
 import { Head, usePage } from '@inertiajs/react';
+import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
-import { lazy, Suspense, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
-import { LiveRegion } from '@/components/live-region';
 import { NetworkStatus } from '@/components/network-status';
 import { RenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
@@ -52,6 +52,9 @@ export default function AppLayout({
     const heading = useRef<HTMLHeadingElement>(null);
     useRouteFocus(heading, pageTitle);
     useRecentRecordTracking();
+    // UI SDK's live regions, which `announce` and the toasts write to, exist before the first announcement, as some
+    // screen readers need.
+    useEffect(() => prepareAnnouncements(document), []);
 
     return (
         <SidebarProvider
@@ -109,7 +112,6 @@ export default function AppLayout({
                     <RenderHook hook="contentAfter" />
                 </div>
             </SidebarInset>
-            <LiveRegion />
             <KeyboardShortcuts />
             <RenderHook hook="bodyEnd" />
         </SidebarProvider>

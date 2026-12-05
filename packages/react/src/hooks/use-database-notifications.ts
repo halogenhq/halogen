@@ -1,7 +1,7 @@
 import { router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { announce } from '@ui-sdk/core';
 import { isPanelUrl } from '@/components/actions/action-trigger';
-import { announce } from '@/components/live-region';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { isWriting, useIsWriting } from '@/lib/writes';
@@ -12,7 +12,7 @@ const COUNT = 'unreadDatabaseNotificationsCount';
 
 /**
  * The user's unread count, which every page carries and the bell reloads alone every `pollingInterval` milliseconds,
- * never while a write is in flight (see `lib/writes`). The live region reads out a rise that a poll finds.
+ * never while a write is in flight (see `lib/writes`). UI SDK's live region reads out a rise that a poll finds.
  */
 export function useUnreadDatabaseNotificationsCount(pollingInterval: number | null | undefined): number {
     const t = useTranslator();
