@@ -2,26 +2,9 @@
 import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useRef } from 'react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ShortcutSheet } from '@/components/shortcut-sheet';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
-
-beforeAll(() => {
-    // UI SDK's stubs for a popup in jsdom, which has no top layer, and the window's width, which it doesn't measure.
-    HTMLElement.prototype.showPopover ??= function () {};
-    HTMLElement.prototype.hidePopover ??= function () {};
-    Element.prototype.getAnimations ??= () => [];
-    document.head.append(
-        Object.assign(document.createElement('style'), { textContent: '[popover] { display: block !important }' }),
-    );
-    window.matchMedia ??= (query: string) =>
-        ({
-            matches: false,
-            media: query,
-            addEventListener() {},
-            removeEventListener() {},
-        }) as unknown as MediaQueryList;
-});
 
 beforeEach(() => setPlatform('other'));
 

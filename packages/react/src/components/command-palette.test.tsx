@@ -2,30 +2,11 @@
 import { usePage } from '@inertiajs/react';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { CommandPalette } from '@/components/command-palette';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { forgetUserStorage } from '@/lib/user-storage';
-
-beforeAll(() => {
-    // UI SDK's stubs for a popup in jsdom, which has no top layer, and the window's width and the list's scrolling to
-    // its highlighted command, which jsdom doesn't do.
-    HTMLElement.prototype.showPopover ??= function () {};
-    HTMLElement.prototype.hidePopover ??= function () {};
-    Element.prototype.getAnimations ??= () => [];
-    document.head.append(
-        Object.assign(document.createElement('style'), { textContent: '[popover] { display: block !important }' }),
-    );
-    window.matchMedia ??= (query: string) =>
-        ({
-            matches: false,
-            media: query,
-            addEventListener() {},
-            removeEventListener() {},
-        }) as unknown as MediaQueryList;
-    Element.prototype.scrollIntoView ??= () => {};
-});
 
 beforeEach(() => setPlatform('other'));
 
