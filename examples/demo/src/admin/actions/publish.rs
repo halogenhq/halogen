@@ -1,6 +1,6 @@
 use halogen::form::DateTimePicker;
 use halogen::{
-    Action, ActionDefinition, ActionResult, Icon, Input, Key, KeyBinding, Notification, NotificationAction,
+    Action, ActionDefinition, ActionResult, Color, Icon, Input, Key, KeyBinding, Notification, NotificationAction,
     ResourcePage, Status,
 };
 use laravel::auth::Access;
@@ -29,6 +29,7 @@ impl Action<PostResource> for Publish {
     fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
         definition
             .icon(Icon::Send)
+            .color(Color::Success)
             .requires_confirmation()
             .modal_description_with(|post| format!("Readers see “{}” on the website.", post.title))
             .schema((DateTimePicker::new(PublishInput::published_at)
@@ -54,7 +55,7 @@ impl Action<PostResource> for Publish {
         // Stored in the action's transaction, so a publish that rolls back notifies nobody.
         if post.user_id != user.id {
             let author = User::find_or_fail(post.user_id).await?;
-            PostResource::open_the_post(Notification::new("Published"), post)?
+            PostResource::open_the_post(Notification::new("Published"), post, [])?
                 .status(Status::Success)
                 .icon(Icon::Send)
                 .send_to_database(&author)

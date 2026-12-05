@@ -108,22 +108,25 @@ type ModalProps = ActionModalProps & { loaded: Loaded };
  *
  * A modal that depends on its record (`hasRecordModal`), with a `fill`, a heading, a description or content of its
  * own, asks the page for them as the partial reload of its `actionModal` prop, which the server authorizes as the
- * run. A refusal shows as a danger toast, and the modal closes.
+ * run. A refusal shows as a danger toast, and the modal closes. A modal that a deep link opens (`authorize`) asks the
+ * same of any action, and shows only once the page has sent it.
  */
 export function ActionModal(props: ActionModalProps) {
-    const { action, url, open, parentInput, onOpenChange } = props;
-    const loaded = useRecordModal(action, url, open, parentInput, () => onOpenChange(false));
+    const { action, url, open, options, parentInput, onOpenChange } = props;
+    const loads = action.hasRecordModal === true || options.authorize === true;
+    const loaded = useRecordModal(loads, url, open, parentInput, () => onOpenChange(false));
+    const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
     const form = Boolean(action.schema?.length || action.modalContent || action.extraFooterActions?.length);
-    return form ? <FormModal {...props} loaded={loaded} /> : <ConfirmationModal {...props} loaded={loaded} />;
+    return form ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />;
 }
 
 /**
- * The record's modal of `action`, whose endpoint `url` names the record and the action, as a partial reload of the
- * page: the list, or the record's edit or View page, each time the modal opens, as the record may have changed since. A
- * footer action's sends its parent's input along.
+ * The record's modal of the action whose endpoint `url` names the record and the action, when the modal `loads` it, as a
+ * partial reload of the page: the list, or the record's edit or View page, each time the modal opens, as the record may
+ * have changed since. A footer action's sends its parent's input along.
  */
 function useRecordModal(
-    action: Action,
+    loads: boolean,
     url: string,
     open: boolean,
     parentInput: FormStoreValues | undefined,
@@ -131,10 +134,10 @@ function useRecordModal(
 ): Loaded {
     const page = usePage();
     const t = useTranslator();
-    const [loaded, setLoaded] = useState<Loaded>({ loading: action.hasRecordModal === true });
+    const [loaded, setLoaded] = useState<Loaded>({ loading: loads });
 
     useEffect(() => {
-        if (!action.hasRecordModal || !open) return;
+        if (!loads || !open) return;
         setLoaded({ loading: true });
         const [, key, name] = /\/([^/]+)\/actions\/([^/]+)$/.exec(new URL(url, window.location.href).pathname) ?? [];
         if (!key || !name) return;

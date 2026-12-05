@@ -1,9 +1,9 @@
 use crate::i18n::Label;
-use crate::schema::ActionView;
-use crate::{Color, Icon};
+use crate::schema::{self, ActionSize, ActionView, Breakpoint, IconPosition};
+use crate::{Badge, Color, Icon};
 
-/// How an action's or a group's trigger shows: its label, icon and color, as a button, a link or an
-/// icon, and its tooltip.
+/// How an action's or a group's trigger shows: its label, icon and color, as a button, a link, an
+/// icon or a badge, its tooltip, and the style of a panel's own triggers ([`trigger_style_methods`]).
 #[derive(Default)]
 pub(crate) struct Trigger {
     pub(crate) label: Option<Label>,
@@ -11,6 +11,44 @@ pub(crate) struct Trigger {
     pub(crate) color: Option<Color>,
     pub(crate) view: Option<ActionView>,
     pub(crate) tooltip: Option<String>,
+    pub(crate) outlined: bool,
+    pub(crate) size: Option<ActionSize>,
+    pub(crate) icon_position: Option<IconPosition>,
+    pub(crate) labeled_from: Option<Breakpoint>,
+    pub(crate) badge: Option<Badge>,
+}
+
+impl Trigger {
+    /// Sets the trigger's keys of an action's schema, with `label` as its label.
+    pub(crate) fn apply(&self, action: &mut schema::Action, label: String) {
+        action.label = label;
+        action.icon = self.icon;
+        action.color = self.color;
+        action.view = self.view;
+        action.tooltip.clone_from(&self.tooltip);
+        action.outlined = self.outlined;
+        action.size = self.size;
+        action.icon_position = self.icon_position;
+        action.labeled_from = self.labeled_from;
+        action.badge = self.badge.clone().map(Badge::into_schema);
+    }
+
+    /// The schema of a group whose trigger this is, with no actions yet.
+    pub(crate) fn to_group(&self) -> schema::ActionGroup {
+        schema::ActionGroup {
+            label: self.label.as_ref().map(Label::text),
+            icon: self.icon,
+            color: self.color,
+            view: self.view,
+            tooltip: self.tooltip.clone(),
+            outlined: self.outlined,
+            size: self.size,
+            icon_position: self.icon_position,
+            labeled_from: self.labeled_from,
+            badge: self.badge.clone().map(Badge::into_schema),
+            ..schema::ActionGroup::default()
+        }
+    }
 }
 
 /// The builder methods of a trigger, on a builder whose `trigger` field holds it.
@@ -29,7 +67,9 @@ macro_rules! trigger_methods {
             self
         }
 
-        /// The trigger's color.
+        /// The trigger's color, through the panel's tokens: a button is filled with it, or outlined
+        /// in it when the trigger is `outlined`, a link and an icon take it as their text's, and a
+        /// badge as its tint.
         pub fn color(mut self, color: $crate::Color) -> Self {
             self.trigger.color = Some(color);
             self
@@ -62,4 +102,48 @@ macro_rules! trigger_methods {
     };
 }
 
-pub(crate) use trigger_methods;
+/// The builder methods that style a trigger of the panel's own pages, beside [`trigger_methods`].
+macro_rules! trigger_style_methods {
+    () => {
+        /// Shows the trigger as a badge, tinted with its color, as a status that the user can act on.
+        pub fn badge(mut self) -> Self {
+            self.trigger.view = Some($crate::schema::ActionView::Badge);
+            self
+        }
+
+        /// Shows a button's color as an outline on the card, rather than filled, which makes it less
+        /// prominent than a filled one beside it.
+        pub fn outlined(mut self) -> Self {
+            self.trigger.outlined = true;
+            self
+        }
+
+        /// The trigger's size, which defaults to [`ActionSize::Small`](crate::schema::ActionSize),
+        /// the size of a table row's controls.
+        pub fn size(mut self, size: $crate::schema::ActionSize) -> Self {
+            self.trigger.size = Some(size);
+            self
+        }
+
+        /// Where the trigger's icon sits beside its label, which defaults to before it.
+        pub fn icon_position(mut self, position: $crate::schema::IconPosition) -> Self {
+            self.trigger.icon_position = Some(position);
+            self
+        }
+
+        /// Shows the trigger's label from `breakpoint` up, and only its icon below, named by the
+        /// label for assistive technology, as a phone has room for.
+        pub fn labeled_from(mut self, breakpoint: $crate::schema::Breakpoint) -> Self {
+            self.trigger.labeled_from = Some(breakpoint);
+            self
+        }
+
+        /// Shows `badge` on the trigger's corner, such as a count.
+        pub fn count_badge(mut self, badge: $crate::Badge) -> Self {
+            self.trigger.badge = Some(badge);
+            self
+        }
+    };
+}
+
+pub(crate) use {trigger_methods, trigger_style_methods};

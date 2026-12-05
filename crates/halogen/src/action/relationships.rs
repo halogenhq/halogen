@@ -152,11 +152,8 @@ fn actions(items: &[ActionItem]) -> impl Iterator<Item = &schema::Action> {
         }
     }
     let mut all = Vec::new();
-    for item in items {
-        match item {
-            ActionItem::Action(action) => with_footers(action, &mut all),
-            ActionItem::Group(group) => group.group.iter().for_each(|action| with_footers(action, &mut all)),
-        }
+    for action in items.iter().flat_map(ActionItem::actions) {
+        with_footers(action, &mut all);
     }
     all.into_iter()
 }
@@ -219,11 +216,14 @@ mod tests {
                 ..schema::Action::default()
             }),
             schema::ActionItem::Group(schema::ActionGroup {
-                group: vec![schema::Action {
-                    name: "change-author".into(),
-                    schema: Some(modal),
-                    ..schema::Action::default()
-                }],
+                group: vec![
+                    schema::Action {
+                        name: "change-author".into(),
+                        schema: Some(modal),
+                        ..schema::Action::default()
+                    }
+                    .into(),
+                ],
                 ..schema::ActionGroup::default()
             }),
         ];

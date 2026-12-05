@@ -1,12 +1,13 @@
 import { cn } from 'cn';
 import { useRef } from 'react';
-import { ActionGroupMenu } from '@/components/actions/action-group-menu';
+import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator, type Translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
+import { toast } from '@/lib/toast';
 import type { Action, ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@/types';
 
 type Props = {
@@ -30,7 +31,8 @@ type Props = {
 /**
  * A record's actions: each that the record shows, as its trigger or in its group's menu. An action without a modal
  * runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal first. The built-in
- * Edit and View are links to the record's pages, and the built-in Delete asks to confirm the record's deletion.
+ * Edit and View are links to the record's pages, and the built-in Delete asks to confirm the record's deletion. An action
+ * that the policy denies with `authorizationNotification` shows the denial as a toast, and doesn't run.
  */
 export function RecordActions({
     items,
@@ -49,9 +51,12 @@ export function RecordActions({
     const url = (action: Action) =>
         (action.inModal && states[action.name]?.url) ||
         `${action.isResourceAction && resourceUrl ? resourceUrl : recordUrl}/actions/${encodeURIComponent(action.name)}`;
-    const run = (action: Action, trigger: HTMLElement | null) =>
+    const run = (action: Action, trigger: HTMLElement | null) => {
+        const denial = states[action.name]?.authorizationNotification;
+        if (denial) return void toast({ status: 'danger', title: denial });
         runner.run(action, url(action), trigger, wording(action, resource, record, t));
-    const actions = items.flatMap((item) => ('group' in item ? item.group : [item]));
+    };
+    const actions = actionsOf(items);
     const running = actions.find((action) => runner.running === url(action))?.name;
     const element = useRef<HTMLDivElement>(null);
     useActionKeyBindings(actions, states, run, running, element);
@@ -60,14 +65,7 @@ export function RecordActions({
         <div ref={element} className={cn('flex items-center justify-end gap-3', className)}>
             {items.map((item, index) =>
                 'group' in item ? (
-                    <ActionGroupMenu
-                        key={index}
-                        group={item}
-                        actions={item.group.filter((action) => states[action.name])}
-                        states={states}
-                        running={running}
-                        onRun={run}
-                    />
+                    <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />
                 ) : (
                     states[item.name] && (
                         <ActionTrigger

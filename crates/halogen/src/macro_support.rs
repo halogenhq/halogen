@@ -111,6 +111,16 @@ pub fn fill_url<M>(url: String, data: FormData<M>) -> String {
     }
 }
 
+/// `url` with the query that opens the modal of the action named `action` on the record whose route
+/// key is `key`, as `?action=publish&record=12`.
+pub fn action_url(url: String, action: &str, key: &(impl laravel::url::RouteParam + ?Sized)) -> String {
+    let query = form_urlencoded::Serializer::new(String::new())
+        .append_pair("action", action)
+        .append_pair("record", &key.to_route_param())
+        .finish();
+    format!("{url}?{query}")
+}
+
 /// A JSON value as a query string's text.
 fn query_text(value: Value) -> String {
     match value {

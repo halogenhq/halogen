@@ -5,14 +5,13 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
-use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
-use super::definition::RecordFn;
+use super::definition::{Authorization, Denied, RecordFn};
 use super::{
-    ActionDefinition, ActionName, ActionResult, ActionState, Input, Relationships, check_modal, modal_for, throttle,
-    validate,
+    ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships, check_modal, modal_for,
+    throttle, validate,
 };
 use crate::form::Form;
 use crate::http::PanelUser;
@@ -66,7 +65,7 @@ pub trait ResourceAction<R: ModelResource>: ActionName + Send + Sync + 'static {
     fn definition(definition: ActionDefinition<(), Self::Input>) -> ActionDefinition<(), Self::Input>;
 
     /// Whether `user` may run the action. A user it denies doesn't see the action, unless it shows the
-    /// denial as a tooltip, and a request that runs it anyway gets a `403` with the denial's message.
+    /// denial as a tooltip or a notification, and a request that runs it anyway gets a `403` with the denial's message.
     fn authorize(user: &R::User) -> impl Future<Output = laravel::Result<Access>> + Send;
 
     /// Runs the action, with the modal's validated `input`.
@@ -79,8 +78,8 @@ pub struct RecordLessAction<U> {
     pub(super) schema: schema::Action,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
-    authorization_tooltip: bool,
-    rate_limit: Option<Limit>,
+    authorization: Authorization,
+    rate_limit: Option<RateLimit>,
     /// `None` for `export` and `import`, which run at the list's own endpoints.
     runner: Option<Box<dyn Runner<U>>>,
 }
@@ -122,7 +121,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             schema: definition.to_schema(name),
             visible: definition.visible.take(),
             disabled: definition.disabled.take(),
-            authorization_tooltip: definition.authorization_tooltip,
+            authorization: definition.authorization,
             rate_limit: definition.rate_limit,
             runner: None,
         };
@@ -156,21 +155,21 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// Whether the page offers the action to `user`: hidden when its `visible` closure says so, or
-    /// when `authorize` denies, unless the action shows the denial as a tooltip; disabled when its
-    /// `disabled` closure says so.
+    /// when `authorize` denies, unless the action shows the denial as a tooltip or a notification and
+    /// the denial has a message; disabled when its `disabled` closure says so.
     pub(super) async fn state(&self, user: &U) -> laravel::Result<ActionState> {
         if !self.is_visible() {
             return Ok(ActionState::Hidden);
         }
-        if let Some(runner) = &self.runner
-            && let Err(denial) = runner.authorize(user).await?.authorize()
-        {
-            return Ok(match self.authorization_tooltip {
-                true => ActionState::Disabled {
-                    tooltip: Some(denial.to_string()),
-                },
-                false => ActionState::Hidden,
-            });
+        if let Some(runner) = &self.runner {
+            let access = runner.authorize(user).await?;
+            if !access.allowed() {
+                return Ok(match (self.authorization.denied, self.authorization.message(access)) {
+                    (Denied::Tooltip, Some(message)) => ActionState::Disabled { tooltip: Some(message) },
+                    (Denied::Notification, Some(message)) => ActionState::Denied { message },
+                    _ => ActionState::Hidden,
+                });
+            }
         }
         Ok(match self.is_disabled() {
             true => ActionState::Disabled { tooltip: None },
@@ -185,7 +184,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             ActionState::Disabled { tooltip } => Some(schema::RecordActionState {
                 disabled: true,
                 tooltip,
-                url: None,
+                ..schema::RecordActionState::default()
+            }),
+            ActionState::Denied { message } => Some(schema::RecordActionState {
+                authorization_notification: Some(message),
+                ..schema::RecordActionState::default()
             }),
             ActionState::Enabled => Some(schema::RecordActionState::default()),
         })
@@ -228,7 +231,7 @@ impl<U: PanelUser> RecordLessAction<U> {
     /// Counts a run by `user` against the action's [`rate_limit`](ActionDefinition::rate_limit),
     /// under `owner`, the resource's slug or the page's. A run over it is a `429`.
     pub async fn throttle(&self, user: &U, owner: &str) -> laravel::Result<()> {
-        throttle(self.rate_limit, user, &format!("{owner}|{}", self.name())).await
+        throttle(self.rate_limit.as_ref(), user, &format!("{owner}|{}", self.name())).await
     }
 }
 

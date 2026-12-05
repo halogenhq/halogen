@@ -175,3 +175,68 @@ async fn the_reviewer_an_edit_chooses_is_notified_unless_they_chose_themselves(
     again.assert_database_notification_not_sent::<Notification>(&reviewer);
     Ok(())
 }
+
+/// Whether `notification` offers "Review now", which opens Publish's modal on `post` in the list,
+/// marking itself as read.
+fn reviews(notification: &halogen::schema::Notification, post: &Post) -> bool {
+    let review = format!("/admin/posts?action=publish&record={}", post.id);
+    notification.actions.get(1).is_some_and(|action| {
+        action.label == "Review now"
+            && action.url.as_deref().is_some_and(|url| url.ends_with(&review))
+            && action.should_mark_as_read
+    })
+}
+
+#[laravel::test]
+async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let reviewer = User::factory().create().await?;
+    let contributor = User::factory().contributor().create().await?;
+    let post = create!(Post::factory() { user: &contributor, title: "Review me", stage: Stage::InReview }).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, reviewer.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    notifications.assert_database_notification_sent::<Notification>(&reviewer, |notification| {
+        opens(notification, &post) && reviews(notification, &post)
+    });
+
+    // The list serves Publish's modal on the post to the reviewer, under the run's authorization,
+    // and refuses it to the contributor, whose posts an editor publishes.
+    let modal = |user: &User| {
+        app.get(format!("/admin/posts?action=publish&record={}", post.id))
+            .acting_as(user)
+            .header("x-inertia", "true")
+            .header("x-inertia-partial-component", "Halogen/Resources/Index")
+            .header("x-inertia-partial-data", "actionModal")
+    };
+    let version = app
+        .get("/admin")
+        .acting_as(&reviewer)
+        .await
+        .assert_inertia()
+        .page()
+        .version
+        .clone();
+    let opened = modal(&reviewer).header("x-inertia-version", &version).await;
+    assert_eq!(
+        opened.assert_inertia().page().props["actionModal"]["description"],
+        "Readers see “Review me” on the website."
+    );
+    let version = app
+        .get("/admin")
+        .acting_as(&contributor)
+        .await
+        .assert_inertia()
+        .page()
+        .version
+        .clone();
+    modal(&contributor)
+        .header("x-inertia-version", &version)
+        .await
+        .assert_forbidden();
+    Ok(())
+}

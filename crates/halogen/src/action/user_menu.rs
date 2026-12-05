@@ -4,11 +4,12 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
-use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
 use super::definition::RecordFn;
-use super::{ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, check_modal};
+use super::{
+    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin, check_modal,
+};
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::resource::BoxFuture;
@@ -67,7 +68,7 @@ pub(crate) struct MenuAction<U> {
     schema: schema::Action,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
-    rate_limit: Option<Limit>,
+    rate_limit: Option<RateLimit>,
     runner: Box<dyn Runner<U>>,
 }
 
@@ -130,7 +131,7 @@ impl<U: PanelUser> MenuAction<U> {
             return Err(laravel::abort(403));
         }
         self.runner.authorize(user).await?.authorize()?;
-        super::throttle(self.rate_limit, user, &format!("user-menu|{}", self.name())).await?;
+        super::throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
         self.runner.run(user, input).await
     }
 

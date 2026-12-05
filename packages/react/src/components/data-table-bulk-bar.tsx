@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { ActionGroupMenu } from '@/components/actions/action-group-menu';
+import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -9,6 +9,7 @@ import { recordsTotal } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import type { Action, ActionItem, Records, RecordActionState, Resource, TableQuery } from '@/types';
 
 /** The parts of a TanStack table with `rowSelectionFeature` that the bar needs. */
@@ -82,7 +83,11 @@ export function DataTableBulkBar({
         return allMatching && params.size ? `${url}?${params}` : url;
     };
     const run = (action: Action, trigger: HTMLElement | null) => {
-        if (action.isResourceAction) return resourceActions.run(action, trigger);
+        if (action.isResourceAction) {
+            const denial = states[action.name]?.authorizationNotification;
+            if (denial) return void toast({ status: 'danger', title: denial });
+            return resourceActions.run(action, trigger);
+        }
         const options: RunOptions = {
             selection: allMatching ? { all: true } : { keys: selected },
             onSuccess: () => {
@@ -103,7 +108,7 @@ export function DataTableBulkBar({
     const waiting: RecordActionState = { disabled: true, tooltip: t('table.selection.none') };
     const stateOf = (action: Action) =>
         action.isResourceAction ? states[action.name] : count === 0 ? waiting : NO_STATE;
-    const shown = (item: ActionItem) => ('group' in item ? item.group.some(stateOf) : !!stateOf(item));
+    const shown = (item: ActionItem) => ('group' in item ? actionsOf(item.group).some(stateOf) : !!stateOf(item));
     const items = resource.table.toolbarActions.filter(shown);
     if (items.length === 0 && count === 0) return null;
 
@@ -135,9 +140,10 @@ export function DataTableBulkBar({
                             <ActionGroupMenu
                                 key={index}
                                 group={item}
-                                actions={item.group.filter(stateOf)}
-                                states={Object.fromEntries(item.group.map((action) => [action.name, stateOf(action)]))}
-                                running={item.group.find(isRunning)?.name}
+                                states={Object.fromEntries(
+                                    actionsOf(item.group).map((action) => [action.name, stateOf(action)]),
+                                )}
+                                running={actionsOf(item.group).find(isRunning)?.name}
                                 onRun={run}
                                 bulk
                             />

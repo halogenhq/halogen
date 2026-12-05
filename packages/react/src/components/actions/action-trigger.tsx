@@ -1,15 +1,23 @@
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
-import { textColor } from '@/components/columns/color';
+import { badgeColor, textColor } from '@/components/columns/color';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
 import { isSafeUrl } from '@/lib/url';
-import type { Action, ActionView, RecordActionState } from '@/types';
+import type {
+    Action,
+    ActionGroup,
+    ActionSize,
+    ActionView,
+    Breakpoint,
+    NavigationBadge,
+    RecordActionState,
+} from '@/types';
 
 type TriggerProps = {
     action: Action;
@@ -22,34 +30,180 @@ type TriggerProps = {
     onRun: (trigger: HTMLElement) => void;
     /** Whether the action runs on the selected records, which a built-in action's label tells. */
     bulk?: boolean;
+    /** Whether the trigger is joined to others in a button group, which outlines an icon button as it does a button. */
+    joined?: boolean;
 };
 
+/** How a trigger looks, which an action or a group sets, and a record may change for an action. */
+type TriggerStyle = Pick<ActionGroup, 'color' | 'outlined' | 'size' | 'iconPosition' | 'labeledFrom' | 'badge'>;
+
+/** The button's size of each trigger size, with a label and as an icon alone. */
+const SIZES: Record<
+    ActionSize,
+    { label: 'xs' | 'sm' | 'default' | 'lg'; icon: 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' }
+> = {
+    xs: { label: 'xs', icon: 'icon-xs' },
+    sm: { label: 'sm', icon: 'icon-sm' },
+    md: { label: 'default', icon: 'icon' },
+    lg: { label: 'lg', icon: 'icon-lg' },
+};
+
+/** The classes that show a label from a breakpoint up, and hide it below. */
+const LABELED_FROM: Record<Breakpoint, string> = {
+    sm: 'hidden sm:inline',
+    md: 'hidden md:inline',
+    lg: 'hidden lg:inline',
+    xl: 'hidden xl:inline',
+};
+
+/** `action` as `state` shows it on its record: with the record's own label, icon, color and badge. */
+export function onRecord(action: Action, state: RecordActionState | undefined): Action {
+    if (!state) return action;
+    return {
+        ...action,
+        label: state.label ?? action.label,
+        icon: state.icon ?? action.icon,
+        color: state.color ?? action.color,
+        badge: state.badge ?? action.badge,
+    };
+}
+
 /**
- * The trigger of an action that a record shows: a button, a link or an icon button. A URL action is a link to the
- * record's URL. A disabled action stays focusable, so that its tooltip can tell why. An icon button is named by the
- * action's label, which is also its tooltip unless the action sets another.
+ * The props of a trigger's `Button` that show `view` in `style`, through the panel's tokens: a button with a color is
+ * filled with it, or outlined in it, and one without is outlined on the card; a link and an icon button take the color
+ * as their text's, unless `joined` outlines an icon button in it as a button; a badge is tinted with it, as a status
+ * badge is.
  */
-export function ActionTrigger({ action, state, view: fallback, running, onRun, bulk }: TriggerProps) {
+export function triggerButton(
+    view: ActionView,
+    style: TriggerStyle,
+    label: string,
+    joined = false,
+): ComponentProps<typeof Button> {
+    const size = SIZES[style.size ?? 'sm'];
+    const color = style.color ?? undefined;
+    const disabled = 'data-disabled:cursor-not-allowed data-disabled:opacity-50';
+    const named = view === 'iconButton' || style.labeledFrom ? label : undefined;
+    switch (view) {
+        case 'button':
+            return {
+                variant: color && !style.outlined ? 'default' : 'outline',
+                size: size.label,
+                color,
+                className: disabled,
+                'aria-label': named,
+            };
+        case 'link':
+            return {
+                variant: 'link',
+                size: size.label,
+                className: cn('h-auto px-0', color && textColor(color), disabled),
+                'aria-label': named,
+            };
+        case 'iconButton':
+            return joined
+                ? { variant: 'outline', size: size.icon, color, className: disabled, 'aria-label': named }
+                : {
+                      variant: 'ghost',
+                      size: size.icon,
+                      className: cn(color && textColor(color), disabled),
+                      'aria-label': named,
+                  };
+        case 'badge':
+            return {
+                variant: 'ghost',
+                size: 'xs',
+                className: cn(
+                    'h-5 rounded-sm px-1.5 hover:ring-1 hover:ring-current/30 aria-expanded:ring-1',
+                    badgeColor(color ?? 'gray'),
+                    style.outlined && 'border-current bg-card',
+                    disabled,
+                ),
+                'aria-label': named,
+            };
+    }
+}
+
+/**
+ * What a trigger shows: its icon, before or after its label, the label unless the trigger is an icon button, or only
+ * from `labeledFrom` up, and its count badge on the corner.
+ */
+export function TriggerContent({
+    view,
+    style,
+    label,
+    icon,
+    running,
+}: {
+    view: ActionView;
+    style: TriggerStyle;
+    label: string;
+    icon: ReactNode;
+    running?: boolean;
+}) {
+    const shownIcon = running ? <LoaderCircleIcon className="animate-spin" /> : icon;
+    const text =
+        view === 'iconButton' ? null : (
+            <span className={cn(style.labeledFrom && shownIcon ? LABELED_FROM[style.labeledFrom] : undefined)}>
+                {label}
+            </span>
+        );
+    return (
+        <>
+            {style.iconPosition === 'after' ? (
+                <>
+                    {text}
+                    {shownIcon}
+                </>
+            ) : (
+                <>
+                    {shownIcon}
+                    {text}
+                </>
+            )}
+            {style.badge && <CountBadge badge={style.badge} />}
+        </>
+    );
+}
+
+/** A count on a trigger's corner, in the subtle tint of its color, ringed by the card so that it holds on any trigger. */
+function CountBadge({ badge }: { badge: NavigationBadge }) {
+    return (
+        <span
+            className={cn(
+                'pointer-events-none absolute -end-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] leading-none font-medium tabular-nums ring-2 ring-card',
+                badgeColor(badge.color ?? 'primary'),
+            )}
+            title={badge.tooltip ?? undefined}
+        >
+            {badge.label}
+            {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
+        </span>
+    );
+}
+
+/**
+ * The trigger of an action that a record shows: a button, a link, an icon button or a badge, with the record's own
+ * label, icon and color. A URL action is a link to the record's URL. A disabled action stays focusable, so that its
+ * tooltip can tell why. An icon button is named by the action's label, which is also its tooltip unless the action sets
+ * another.
+ */
+export function ActionTrigger({ action: schema, state, view: fallback, running, onRun, bulk, joined }: TriggerProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
+    const action = onRecord(schema, state);
     const label = actionLabel(action, t, bulk);
     const view = action.view ?? fallback;
     const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' ? label : undefined);
-    const props = {
-        variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : buttonVariant(action),
-        size: view === 'iconButton' ? 'icon-sm' : 'sm',
-        className: cn(
-            view === 'link' && 'h-auto px-0',
-            view !== 'button' && action.color && textColor(action.color),
-            'data-disabled:cursor-not-allowed data-disabled:opacity-50',
-        ),
-        'aria-label': view === 'iconButton' ? label : undefined,
-    } satisfies ComponentProps<typeof Button>;
+    const props = triggerButton(view, action, label, joined);
     const content = (
-        <>
-            {running ? <LoaderCircleIcon className="animate-spin" /> : <ActionIcon action={action} />}
-            {view !== 'iconButton' && label}
-        </>
+        <TriggerContent
+            view={view}
+            style={action}
+            label={label}
+            icon={<ActionIcon action={action} />}
+            running={running}
+        />
     );
     const trigger =
         state.url && !state.disabled && !action.inModal ? (
@@ -81,10 +235,14 @@ type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun'> & {
     onRun: () => void;
 };
 
-/** An action in a group's menu. A disabled one shows why under its label. */
-export function ActionMenuItem({ action, state, running, onRun, bulk }: MenuItemProps) {
+/**
+ * An action in a group's menu, with the record's own label, icon and color: a danger action reads as destructive, and
+ * any other color tints its text. A disabled one shows why under its label, and a count badge ends the item.
+ */
+export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: MenuItemProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
+    const action = onRecord(schema, state);
     const content = (
         <>
             {running ? <LoaderCircleIcon className="animate-spin" /> : <ActionIcon action={action} />}
@@ -94,17 +252,33 @@ export function ActionMenuItem({ action, state, running, onRun, bulk }: MenuItem
                     <span className="text-xs text-muted-foreground">{state.tooltip}</span>
                 )}
             </span>
+            {action.badge && (
+                <span
+                    className={cn(
+                        'ms-auto inline-flex h-5 items-center rounded-sm px-1.5 text-xs font-medium tabular-nums',
+                        badgeColor(action.badge.color ?? 'primary'),
+                    )}
+                >
+                    {action.badge.label}
+                </span>
+            )}
         </>
     );
     const variant = action.color === 'danger' ? 'destructive' : 'default';
+    const className = action.color && action.color !== 'danger' ? textColor(action.color) : undefined;
     if (state.url && !state.disabled && !action.inModal)
         return (
-            <DropdownMenuItem variant={variant} render={link(state.url, action, panel.path)}>
+            <DropdownMenuItem variant={variant} className={className} render={link(state.url, action, panel.path)}>
                 {content}
             </DropdownMenuItem>
         );
     return (
-        <DropdownMenuItem variant={variant} disabled={state.disabled === true || running} onClick={onRun}>
+        <DropdownMenuItem
+            variant={variant}
+            className={className}
+            disabled={state.disabled === true || running}
+            onClick={onRun}
+        >
             {content}
         </DropdownMenuItem>
     );
@@ -135,9 +309,4 @@ export function isPanelUrl(url: string, panelPath: string) {
         target.origin === window.location.origin &&
         (target.pathname === panelPath || target.pathname.startsWith(`${panelPath}/`))
     );
-}
-
-/** A button's variant for the action's color: a danger action is destructive. */
-function buttonVariant(action: Action) {
-    return action.color === 'danger' ? 'destructive' : 'outline';
 }

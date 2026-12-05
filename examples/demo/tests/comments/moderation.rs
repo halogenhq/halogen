@@ -1,5 +1,6 @@
-//! `Approve`, whose modal shows the comment whole, `MarkAsSpam`, one click per comment, and their
-//! bulk group: moderators, editors and admins run them, and the others see why they can't.
+//! `Approve`, whose modal shows the comment whole, and `MarkAsSpam`, one click per comment, joined in
+//! one button group, and their bulk group: moderators, editors and admins run them, and the others
+//! see why they can't.
 
 use app::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use app::admin::resources::CommentResource;
@@ -23,24 +24,31 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .acting_as(&moderator)
         .await
         .assert_halogen()
-        .equals("resource.table.recordActions.0.name", "approve")
-        .equals("resource.table.recordActions.0.view", "iconButton")
-        .equals("resource.table.recordActions.0.tooltip", "Show on the website")
-        .equals("resource.table.recordActions.0.requiresConfirmation", false)
-        .equals("resource.table.recordActions.0.keyBindings", json!(["a"]))
-        .equals("resource.table.recordActions.0.modalSubmitActionLabel", "Approve")
-        .equals("resource.table.recordActions.0.modalIconColor", "success")
-        .equals("resource.table.recordActions.0.hasRecordModal", true)
-        .equals("resource.table.recordActions.0.modalContent.components.0.name", "body")
-        .assert_action_has_label::<MarkAsSpam>("Mark as spam")
-        .assert_action_has_color::<MarkAsSpam>(Color::Danger)
-        .equals("resource.table.recordActions.1.view", "iconButton")
+        .equals("resource.table.recordActions.0.buttonGroup", true)
+        .equals("resource.table.recordActions.0.group.0.name", "approve")
+        .equals("resource.table.recordActions.0.group.0.view", "iconButton")
+        .equals("resource.table.recordActions.0.group.0.tooltip", "Show on the website")
+        .equals("resource.table.recordActions.0.group.0.requiresConfirmation", false)
+        .equals("resource.table.recordActions.0.group.0.keyBindings", json!(["a"]))
         .equals(
-            "resource.table.recordActions.1.tooltip",
+            "resource.table.recordActions.0.group.0.modalSubmitActionLabel",
+            "Approve",
+        )
+        .equals("resource.table.recordActions.0.group.0.modalIconColor", "success")
+        .equals("resource.table.recordActions.0.group.0.hasRecordModal", true)
+        .equals(
+            "resource.table.recordActions.0.group.0.modalContent.components.0.name",
+            "body",
+        )
+        .assert_action_has_label::<MarkAsSpam>("Mark as spam")
+        .assert_action_has_color::<MarkAsSpam>(Color::Warning)
+        .equals("resource.table.recordActions.0.group.1.view", "iconButton")
+        .equals(
+            "resource.table.recordActions.0.group.1.tooltip",
             "Hide from the website as spam",
         )
-        .equals("resource.table.recordActions.2.group.0.name", "edit")
-        .equals("resource.table.recordActions.2.group.1.name", "delete")
+        .equals("resource.table.recordActions.1.group.0.name", "edit")
+        .equals("resource.table.recordActions.1.group.1.name", "delete")
         .assert_record_action_visible::<Approve>(kind.id)
         .assert_record_action_visible::<MarkAsSpam>(kind.id);
 

@@ -22,9 +22,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
-use crate::{
-    ActionItem, BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Operand, Resource, VERSION,
-};
+use crate::{BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Operand, Resource, VERSION};
 
 /// The newest frozen schema version: every version up to it is frozen. The renderer accepts schema N-1, so the
 /// version before the current one is frozen by the time the current one ships.
@@ -240,11 +238,7 @@ fn the_current_corpus_holds_the_schema_and_covers_every_built_in() {
                 .chain(&table.toolbar_actions)
                 .chain(&table.header_actions)
             {
-                let group = match item {
-                    ActionItem::Action(action) => std::slice::from_ref(&**action),
-                    ActionItem::Group(group) => group.group.as_slice(),
-                };
-                actions.extend(group.iter().map(|action| action.name.clone()));
+                actions.extend(item.actions().into_iter().map(|action| action.name.clone()));
             }
         }
         let mut found = Vec::new();

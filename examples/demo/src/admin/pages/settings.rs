@@ -1,11 +1,12 @@
 use halogen::action::{FormAction, PageAction, PageActions};
 use halogen::form::{Form, FormState, Repeater, Section, Select, TextInput, Textarea, Toggle};
-use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input};
+use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input, Notification, Status};
 use laravel::auth::Access;
 use laravel::cache;
 use laravel::db::Json;
 use laravel::mail::{self, Message};
 use laravel::model::create;
+use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
 use laravel::url;
 use laravel::validation::{InvalidInput, Rule, Rules};
@@ -119,7 +120,8 @@ impl PageAction<SettingsPage> for PurgeCache {
 }
 
 /// Sends the editor an email from the contact address as the form holds it, before they save it, to
-/// check that the publication's mail goes out from there.
+/// check that the publication's mail goes out from there, five times an hour at most, so that a mail
+/// provider never takes the publication for a spammer.
 #[derive(Action)]
 pub struct SendTestEmail;
 
@@ -130,7 +132,15 @@ impl FormAction<Settings> for SendTestEmail {
         definition
             .label("Send a test email")
             .icon(Icon::MailCheck)
-            .rate_limit(5)
+            .rate_limit_with(Limit::per_hour(5))
+            .rate_limited_notification(|wait| {
+                Notification::new("Five test emails an hour")
+                    .body(format!(
+                        "Send the next one in {} minutes.",
+                        wait.as_millis().div_ceil(60_000)
+                    ))
+                    .status(Status::Warning)
+            })
     }
 
     async fn authorize(user: &User, _settings: Option<&Settings>) -> laravel::Result<Access> {

@@ -16,6 +16,7 @@ import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { FormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import type { Actions, FormAction, RecordActionState } from '@/types';
 
 /**
@@ -94,7 +95,8 @@ export function ActionsRow({ component }: { component: Actions }) {
 /**
  * The trigger of a form action: a link beside a hint, a small button inside an input's box, and a button in a row,
  * unless the action says how it shows. While an action runs on the server, its trigger spins and the others wait. An
- * action that `requiresConfirmation` asks first.
+ * action that `requiresConfirmation` asks first, and one that the policy denies with `authorizationNotification` shows
+ * the denial as a toast instead of running.
  */
 function FormActionTrigger({
     action,
@@ -110,7 +112,12 @@ function FormActionTrigger({
     const [confirming, setConfirming] = useState(false);
     const running = store.runningAction === action.name;
     const waiting = { ...state, disabled: state.disabled || (store.runningAction !== null && !running) };
-    const run = () => (action.requiresConfirmation ? setConfirming(true) : store.runAction(action));
+    const run = () => {
+        if (state.authorizationNotification)
+            return void toast({ status: 'danger', title: state.authorizationNotification });
+        if (action.requiresConfirmation) setConfirming(true);
+        else store.runAction(action);
+    };
     const trigger =
         place === 'affix' ? (
             <AffixTrigger action={action} state={waiting} running={running} onRun={run} />

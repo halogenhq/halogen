@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../crates/halogen/resources/lang/en.json';
+import { actionsOf } from '@/components/actions/action-group-menu';
 import { DataTable } from '@/components/data-table';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
@@ -14,7 +15,6 @@ import { RelationManagerTable, managerProp } from '@/components/relation-manager
 import { useFormStore, type ActionsEndpoint } from '@/lib/form-store';
 import { translator, type MessageKey } from '@/lib/i18n';
 import type {
-    ActionItem,
     BulkActionNames,
     Form,
     Infolist,
@@ -209,20 +209,19 @@ function FormPage({ testCase }: { testCase: Extract<Case, { form: Form }> }) {
  */
 function ListPage({ resource, records }: { resource: Resource; records: ResourceRecord[] }) {
     const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
-    const names = (items: ActionItem[]) => items.flatMap((item) => ('group' in item ? item.group : [item]));
     const each = <T,>(value: (record: ResourceRecord) => T) =>
         Object.fromEntries(records.map((record) => [key(record), value(record)]));
     const can: RecordAbilities = each(() => ['view', 'update', 'delete']);
     const recordActions: RecordActionStates = each(() =>
-        Object.fromEntries(names(resource.table.recordActions).map((action) => [action.name, {}])),
+        Object.fromEntries(actionsOf(resource.table.recordActions).map((action) => [action.name, {}])),
     );
     const bulkActions: BulkActionNames = each(() =>
-        names(resource.table.toolbarActions)
+        actionsOf(resource.table.toolbarActions)
             .filter((action) => !action.isResourceAction)
             .map((action) => action.name),
     );
     const toolbarStates = Object.fromEntries(
-        names(resource.table.toolbarActions)
+        actionsOf(resource.table.toolbarActions)
             .filter((action) => action.isResourceAction)
             .map((action) => [action.name, {}]),
     );

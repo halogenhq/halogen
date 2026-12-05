@@ -8,13 +8,12 @@ use std::future::Future;
 use std::sync::Arc;
 
 use laravel::auth::Access;
-use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
-use super::definition::RecordFn;
+use super::definition::{Authorization, Denied, RecordFn};
 use super::trigger::{Trigger, trigger_methods};
 use super::url::kebab_case;
-use super::{ActionDefinition, ActionName, ActionResult, assert_not_builtin};
+use super::{ActionDefinition, ActionName, ActionResult, RateLimit, assert_not_builtin};
 use crate::form::state::Reach;
 use crate::form::{Derive, Field, FieldAccess, Form, FormState, Operation};
 use crate::http::PanelUser;
@@ -74,7 +73,8 @@ pub trait FormAction<M>: ActionName + Send + Sync + 'static {
 
     /// Whether `user` may run the action on the form of `record`, the record of an edit page, or
     /// `None` on a create page or a schema page. `Access::deny`'s message is the error of a request
-    /// that runs it anyway, and the tooltip of an action marked `authorization_tooltip()`.
+    /// that runs it anyway, and the tooltip or toast of an action marked `authorization_tooltip()` or
+    /// `authorization_notification()`.
     fn authorize(user: &Self::User, record: Option<&M>) -> impl Future<Output = laravel::Result<Access>> + Send;
 
     /// Runs the action on the form's `state`: what it sets, the page shows as if the user had
@@ -193,8 +193,8 @@ pub struct FormActionEntry {
 struct Server {
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
-    authorization_tooltip: bool,
-    rate_limit: Option<Limit>,
+    authorization: Authorization,
+    rate_limit: Option<RateLimit>,
     user: TypeId,
     user_type: &'static str,
     authorize: Box<AuthorizeFn>,
@@ -236,7 +236,7 @@ impl FormActionEntry {
             server: Some(Arc::new(Server {
                 visible: definition.visible,
                 disabled: definition.disabled,
-                authorization_tooltip: definition.authorization_tooltip,
+                authorization: definition.authorization,
                 rate_limit: definition.rate_limit,
                 user: TypeId::of::<A::User>(),
                 user_type: type_name::<A::User>(),
@@ -305,7 +305,8 @@ impl FormActionEntry {
     }
 
     /// What the action is for `user` on the form of `record`, as the page receives it: `None` when it
-    /// is hidden, as when `authorize` denies it, unless the action shows the denial as a tooltip.
+    /// is hidden, as when `authorize` denies it, unless the action shows the denial as a tooltip or a
+    /// notification and the denial has a message.
     async fn state(
         &self,
         server: &Server,
@@ -315,12 +316,22 @@ impl FormActionEntry {
         if server.visible.as_ref().is_some_and(|visible| !visible(&())) {
             return Ok(None);
         }
-        if let Err(denial) = (server.authorize)(user, record).await?.authorize() {
-            return Ok(server.authorization_tooltip.then(|| RecordActionState {
-                disabled: true,
-                tooltip: Some(denial.to_string()),
-                url: None,
-            }));
+        let access = (server.authorize)(user, record).await?;
+        if !access.allowed() {
+            return Ok(
+                match (server.authorization.denied, server.authorization.message(access)) {
+                    (Denied::Tooltip, Some(message)) => Some(RecordActionState {
+                        disabled: true,
+                        tooltip: Some(message),
+                        ..RecordActionState::default()
+                    }),
+                    (Denied::Notification, Some(message)) => Some(RecordActionState {
+                        authorization_notification: Some(message),
+                        ..RecordActionState::default()
+                    }),
+                    _ => None,
+                },
+            );
         }
         Ok(Some(RecordActionState {
             disabled: server.disabled.as_ref().is_some_and(|disabled| disabled(&())),
@@ -423,7 +434,7 @@ impl<'a> FormActions<'a> {
         if server.disabled.as_ref().is_some_and(|disabled| disabled(&())) {
             return Err(laravel::abort(403));
         }
-        super::throttle(server.rate_limit, user, &format!("form:{scope}|{name}")).await?;
+        super::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}")).await?;
         let mut state = self.reach.state(input);
         let ActionResult { notification, redirect } = (server.handle)(&mut state, erased).await?;
         Ok(FormActionResult {

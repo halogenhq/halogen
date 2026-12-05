@@ -1,5 +1,5 @@
 use super::definition::RecordFn;
-use super::trigger::{Trigger, trigger_methods};
+use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use crate::schema;
 use crate::url::is_safe_url;
 
@@ -44,6 +44,8 @@ impl<M> UrlAction<M> {
 
     trigger_methods!();
 
+    trigger_style_methods!();
+
     /// The URL the action opens for a record, relative to the panel's page or absolute, or `None`
     /// for a record that doesn't show the action.
     pub fn url<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
@@ -64,21 +66,14 @@ impl<M> UrlAction<M> {
     }
 
     pub(super) fn to_schema(&self) -> schema::Action {
-        schema::Action {
+        let mut action = schema::Action {
             name: self.name.clone(),
-            label: self
-                .trigger
-                .label
-                .as_ref()
-                .map(crate::i18n::Label::text)
-                .unwrap_or_default(),
-            icon: self.trigger.icon,
-            color: self.trigger.color,
-            view: self.trigger.view,
-            tooltip: self.trigger.tooltip.clone(),
             should_open_url_in_new_tab: self.open_url_in_new_tab,
             ..schema::Action::default()
-        }
+        };
+        let label = self.trigger.label.as_ref().map(crate::i18n::Label::text);
+        self.trigger.apply(&mut action, label.unwrap_or_default());
+        action
     }
 }
 

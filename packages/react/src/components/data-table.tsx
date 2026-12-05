@@ -223,7 +223,7 @@ export function DataTable({
     );
     const selection = useBulkSelection(query);
     const tableElement = useRef<HTMLTableElement>(null);
-    const listRunner = useActionRunner(resource.slug, base);
+    const listRunner = useActionRunner(resource.slug, base, embedded ? undefined : resource.table.recordActions);
     const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? listRunner;
 
     // The viewer's layout of the table, which the browser keeps per panel and resource (D22).
