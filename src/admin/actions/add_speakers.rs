@@ -47,8 +47,13 @@ impl Action<MeetupResource> for AddSpeakers {
     fn definition(
         definition: ActionDefinition<Meetup, AddSpeakersInput>,
     ) -> ActionDefinition<Meetup, AddSpeakersInput> {
-        // A long list of speakers needs the room of a panel that slides over the page.
-        definition.icon(Icon::UserPlus).slide_over().schema((speakers(),))
+        // A long list of speakers needs the room of a panel that slides over the page, and is costly to
+        // type again, so a stray click beside the panel leaves it open.
+        definition
+            .icon(Icon::UserPlus)
+            .slide_over()
+            .without_closing_by_clicking_away()
+            .schema((speakers(),))
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
