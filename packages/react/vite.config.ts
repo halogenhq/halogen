@@ -4,46 +4,38 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
-// The page loads `app.js?id=<hash>` (`vendor_asset`). A chunk that imported `../app.js` would get a second module
-// instance without the query, so `app.js` is a facade: it only imports the hashed `assets/app-*.js` shell chunk, and
-// the page chunks share code through that chunk instead. An entry module can't join a chunk group, hence the facade.
-const entry = '\0halogen-entry';
-
-function facadeEntry(): Plugin {
-    return {
-        name: 'halogen:facade-entry',
-        resolveId: (id) => (id === entry ? id : null),
-        load: (id) => (id === entry ? "import '/src/app.tsx';" : null),
-    };
-}
-
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
-// resolves to these entries (`SHARED_MODULES` in `crates/halogen/src/custom.rs`), so that the host's components share
-// the panel's module instances: one React, one Inertia router, one registry. Like `app.js`, each entry is a facade over
-// the shared chunks, which the panel's own chunks import directly. React ships CommonJS, whose names an ES module must
-// spell out, so its facades list the names that the installed version exports.
-const require = createRequire(import.meta.url);
-const runtimePrefix = '\0halogen-runtime:';
-
-function commonJs(specifier: string): string {
-    const names = Object.keys(require(specifier)).filter((name) => /^[A-Za-z_$][\w$]*$/.test(name));
-    return `import module from '${specifier}';\nexport default module;\nexport const { ${names.join(', ')} } = module;`;
-}
-
-const runtime: Record<string, () => string> = {
-    'runtime/react': () => commonJs('react'),
-    'runtime/react-jsx-runtime': () => commonJs('react/jsx-runtime'),
-    'runtime/react-dom': () => commonJs('react-dom'),
-    'runtime/inertia-react': () => "export * from '@inertiajs/react';",
-    'runtime/halogen': () => "export * from '/src/index.ts';",
-    'runtime/halogen-registry': () => "export * from '/src/registry.ts';",
+// resolves to these entries (`SHARED_MODULES` in `crates/halogen/src/plugin.rs`), so that the host's components share
+// the panel's module instances: one React, one Inertia router, one registry. Each is an entry of the build beside
+// `app.js`, which the page loads as `app.js?id=<hash>` (`vendor_asset`). Rolldown keeps every entry's signature
+// (`preserveEntrySignatures: 'strict'`), so it never moves a shared module into an entry: the entries and the page
+// chunks import the shared chunks, and no chunk imports `app.js` or `runtime/*.js`, which would load a second instance.
+const runtime = {
+    'runtime/inertia-react': '@inertiajs/react',
+    'runtime/halogen': '/src/index.ts',
+    'runtime/halogen-registry': '/src/registry.ts',
 };
 
-function runtimeEntries(): Plugin {
+// React ships CommonJS, whose names an ES module must spell out, so its entries are modules that list the names that
+// the installed version exports.
+const require = createRequire(import.meta.url);
+const reactPrefix = '\0halogen-react:';
+const reactRuntime = {
+    'runtime/react': 'react',
+    'runtime/react-jsx-runtime': 'react/jsx-runtime',
+    'runtime/react-dom': 'react-dom',
+};
+
+function reactEntries(): Plugin {
     return {
-        name: 'halogen:runtime-entries',
-        resolveId: (id) => (id.startsWith(runtimePrefix) ? id : null),
-        load: (id) => (id.startsWith(runtimePrefix) ? runtime[id.slice(runtimePrefix.length)]() : null),
+        name: 'halogen:react-entries',
+        resolveId: (id) => (id.startsWith(reactPrefix) ? id : null),
+        load(id) {
+            if (!id.startsWith(reactPrefix)) return null;
+            const specifier = id.slice(reactPrefix.length);
+            const names = Object.keys(require(specifier)).filter((name) => /^[A-Za-z_$][\w$]*$/.test(name));
+            return `import module from '${specifier}';\nexport default module;\nexport const { ${names.join(', ')} } = module;`;
+        },
     };
 }
 
@@ -56,6 +48,11 @@ const iconModule = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/;
 // or Rolldown, so the icon chunks keep their hashes, and the browser its cached copies, when the panel's code changes.
 const lucideRuntime = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/](createLucideIcon|Icon|context|shared[\\/])/;
 
+// The shell, `src/app.tsx` with everything it imports, which every page loads. In one chunk the first load is one
+// request after `app.js`, and its modules compress together; `app.js`, whose signature is strict, becomes the facade
+// that imports it.
+const shell = /[\\/]src[\\/]app\.tsx$/;
+
 /** Whether a chunk is one icon, or the facade of an icon that another chunk also imports statically. */
 function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): boolean {
     const ids = chunk.facadeModuleId ? [chunk.facadeModuleId, ...chunk.moduleIds] : chunk.moduleIds;
@@ -65,7 +62,7 @@ function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): 
 export default defineConfig({
     base: '/vendor/halogen/',
     publicDir: false,
-    plugins: [react(), tailwindcss(), facadeEntry(), runtimeEntries()],
+    plugins: [react(), tailwindcss(), reactEntries()],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     build: {
         outDir: '../../crates/halogen/dist',
@@ -77,14 +74,16 @@ export default defineConfig({
         // chunks to preload with it.
         modulePreload: { resolveDependencies: (file, deps) => (file.startsWith('assets/icons/') ? [] : deps) },
         rolldownOptions: {
-            // Vite drops the exports of an application's entries, which the runtime entries exist for.
-            preserveEntrySignatures: 'exports-only',
+            preserveEntrySignatures: 'strict',
             input: {
-                app: entry,
-                ...Object.fromEntries(Object.keys(runtime).map((name) => [name, runtimePrefix + name])),
+                app: '/src/app.tsx',
+                ...runtime,
+                ...Object.fromEntries(
+                    Object.entries(reactRuntime).map(([name, specifier]) => [name, reactPrefix + specifier]),
+                ),
             },
             output: {
-                entryFileNames: (chunk) => (chunk.name === 'app' ? 'app.js' : '[name].js'),
+                entryFileNames: '[name].js',
                 chunkFileNames: (chunk) =>
                     isIcon(chunk) ? 'assets/icons/[name]-[hash].js' : 'assets/[name]-[hash].js',
                 assetFileNames: (asset) =>
@@ -92,7 +91,7 @@ export default defineConfig({
                 codeSplitting: {
                     groups: [
                         { name: 'icon-runtime', test: lucideRuntime, priority: 1 },
-                        { name: 'app', test: /[\\/]src[\\/]app\.tsx$/ },
+                        { name: 'app', test: shell },
                     ],
                 },
             },
