@@ -245,8 +245,11 @@ An AI client always acts as a user of the panel, never as a service account, thr
   - The authorization server registers clients by Client ID Metadata Documents, and by Dynamic Client Registration only as a fallback, since 2026-07-28 deprecates it. It checks the RFC 9207 issuer and asks the user's consent on a panel page that names the client, its redirect URI and the scopes, where the user can narrow them; the user revokes a client on the same account page.
 - **Upstream first (D38).** laravel-rust 0.2.0 has neither, only `RequestGuard`:
   - Personal access tokens are U36, which revives Taylor Otwell's own #268, closed with its base branch. Halogen can build them correctly with the public API, a host-generated token store and its own guard, so it ships them meanwhile (D38's first case) and moves to the framework's when they land.
-  - The authorization server is U37. It is security-critical, and no maintained Rust OAuth server library exists for it (oxide-auth's last release is 0.6.1, of 2024-06-02), so Halogen writes it as the upstream pull request and the panel's OAuth waits for it (D38's second case), and the gate with it. If upstream declines it, the maintainer decides again.
+  - The authorization server is U37. Halogen first writes it as the upstream pull request, so every laravel-rust application gets the same server. If upstream declines it, or hasn't merged it when P54 runs, Halogen builds its own on laravel-rust's public API (D38's first case), and moves to the framework's when it lands, deleting its own (D36).
+  - Either way the server is written from the specifications, since no maintained Rust OAuth server library covers MCP's profile (oxide-auth's last release is 0.6.1, of 2024-06-02): OAuth 2.1 with PKCE, RFC 8414 metadata, RFC 9728, RFC 8707 audiences, RFC 9207's `iss`, Client ID Metadata Documents with Dynamic Client Registration only as a fallback, and the consent screen in the panel. The MCP conformance suite's authorization-server scenarios run against it in CI.
   - The resource server's challenges need U35's request-guard hooks. Until they land, Halogen's MCP route answers its own challenges, which the public API allows.
+
+The maintainer decided the two credentials and upstream first on 2026-12-05, and later that day that Halogen builds its own authorization server when U37 hasn't merged, so no part of v1 waits for U37.
 
 ### D49: What an AI client may do
 
