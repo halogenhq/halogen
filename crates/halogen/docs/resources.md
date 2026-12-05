@@ -8,6 +8,8 @@
 - [Scoping the records](#scoping-the-records)
 - [Rules that need the user](#rules-that-need-the-user)
 - [Hooks](#hooks)
+- [Changing the form's data](#changing-the-forms-data)
+- [After a save](#after-a-save)
 - [The View page](#the-view-page)
 - [Stale saves](#stale-saves)
 - [Transactions and write events](#transactions-and-write-events)
@@ -149,7 +151,10 @@ The `impl` block holds `form` and `table`, which are required, and any of these 
 | `infolist(infolist: Infolist<M>) -> Infolist<M>` | The View page's [entries](entries.md), in place of the read-only form. |
 | `query(query: Builder<M>, user: &User) -> Builder<M>` | The records the user reaches (see [Scoping the records](#scoping-the-records)). |
 | `rules(user: &User, record: Option<&M>) -> Rules<M>` | Rules beside the fields' own (see [Rules that need the user](#rules-that-need-the-user)). |
-| `before_create`, `after_create`, `before_save`, `after_save` | [Hooks](#hooks) around a write. |
+| `before_create`, `after_create`, `before_save`, `after_save`, `before_delete`, `after_delete` | [Hooks](#hooks) around a write. |
+| `mutate_before_create`, `mutate_before_save`, `mutate_before_fill` | [Changes to the form's data](#changing-the-forms-data) before a write, and before a page shows a record. |
+| `create_page_redirect`, `edit_page_redirect` | The page that the create and edit pages go to once they save (see [After a save](#after-a-save)). |
+| `created_notification`, `saved_notification` | The toast of a create or a save (see [After a save](#after-a-save)). |
 | `record_actions(actions: Actions<Self>) -> Actions<Self>` | The actions of each row of the list (see [Actions](actions.md)). |
 | `toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` | The bulk actions on the selected rows (see [Actions](actions.md#bulk-actions)). |
 | `relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>` | The [relation managers](#relation-managers) under the edit and View pages. |
@@ -158,7 +163,7 @@ The `impl` block holds `form` and `table`, which are required, and any of these 
 | `export`, `import` | The list's [export and import](#exports-and-imports). |
 | `#[filter("name")]` methods | The query of a [`QueryFilter`](filters.md#query-filters). |
 
-The lists of actions and widgets only list, so they aren't `async`; the hooks and `navigation_badge` may be. Without `record_actions`, each row's menu offers Edit and Delete, and without `toolbar_actions`, the list offers a bulk delete that checks the policy's `delete` for each selected record. The edit page's header offers Delete, and the View page's header offers Edit.
+The lists of actions and widgets, the redirects and the toasts only describe, so they aren't `async`; the hooks, the changes to the form's data and `navigation_badge` may be. Without `record_actions`, each row's menu offers Edit and Delete, and without `toolbar_actions`, the list offers a bulk delete that checks the policy's `delete` for each selected record. The edit page's header offers Delete, and the View page's header offers Edit.
 
 ## Authorization
 
@@ -285,52 +290,55 @@ The scope bounds the relationships to the resource's model too. A relationship s
 
 ## Rules that need the user
 
-The policy sees a record as it was before the write, so it can't stop a writer from naming someone else as the author of a new post. A `rules` function adds the checks that need the acting user or the record:
+The policy sees a record as it was before the write, and a field's own rules see only its value. A `rules` function adds the checks that need the acting user or the record. The Forge's admins manage the staff, and nobody changes their own role, so the magazine always keeps an admin:
 
 ```rust
 # use app::*;
-use halogen::form::{Form, Operation, Rule, Rules, Select, TextInput};
+use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{User, UserPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
-impl PostResource {
-    fn form(form: Form<Post>) -> Form<Post> {
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
+impl StaffResource {
+    fn form(form: Form<User>) -> Form<User> {
         form.components((
-            Select::relationship(Post::user_id, User::name)
-                .label("Author")
-                .required()
-                .default_for(|user: &User| user.id)
-                .hidden_on(Operation::Edit),
-            TextInput::new(Post::title).required().max_length(255),
+            TextInput::new(User::name).required().max_length(255),
+            Select::new(User::role).enum_options().required(),
         ))
     }
 
-    /// A new post's author is the staff member who creates it.
-    fn rules(user: &User, _record: Option<&Post>) -> Rules<Post> {
-        Rules::new().field(Post::user_id, [Rule::one_of([user.id])])
+    /// Nobody changes their own role, so the magazine always keeps an admin.
+    fn rules(user: &User, member: Option<&User>) -> Rules<User> {
+        match member {
+            Some(member) if member.id == user.id => Rules::new().field(User::role, [Rule::one_of([member.role])]),
+            _ => Rules::new(),
+        }
     }
 
-    fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::name).sortable().searchable(),))
     }
 }
 # fn main() {}
 ```
 
-`record` is the record being edited, or `None` on the create page. The rules run together with the fields' own, and their errors show under the fields they name. `Rules<Post>` takes the model's typed columns, and each `Rule` the values of its column's type, so a misspelt column, or a value of another type, doesn't compile. `Rule::one_of` and `Rule::not_one_of` take those values, and any other `laravel::validation::Rule` converts into a `Rule`, as `Rule::from(laravel::validation::Rule::max_length(40))`. The panel fails to boot on a rule for a column that the form has no field for, since its input is never written.
+`record` is the record being edited, or `None` on the create page. The rules run together with the fields' own, and their errors show under the fields they name. `Rules<User>` takes the model's typed columns, and each `Rule` the values of its column's type, so a misspelt column, or a value of another type, doesn't compile. `Rule::one_of` and `Rule::not_one_of` take those values, and any other `laravel::validation::Rule` converts into a `Rule`, as `Rule::from(laravel::validation::Rule::max_length(40))`. The panel fails to boot on a rule for a column that the form has no field for, since its input is never written.
+
+A value that the user never chooses, such as the author of a new post, needs no rule: `Hidden::fill_on_create(Post::user_id, |user: &User| user.id)` writes it on the server whatever the input holds (see [Fields](fields.md#who-sees-and-changes-a-field)).
 
 ## Hooks
 
-Optional hooks run inside a write: `before_create(user)` and `after_create(record, user)` around a create, and `before_save(record, user)` and `after_save(record, user)` around an update, where `before_save` sees the record as it was before the save. Each returns `laravel::Result<()>` and may be `async`. An error halts the write, and inside a [transaction](#transactions-and-write-events) rolls it back; a client error, such as `laravel::abort_with(409, "..")`, shows its message as a danger toast.
+Optional hooks run inside a write: `before_create(user)` and `after_create(record, user)` around a create, `before_save(record, user)` and `after_save(record, user)` around an update, where `before_save` sees the record as it was before the save, and `before_delete(record, user)` and `after_delete(record, user)` around each delete, a bulk delete's included. Each returns `laravel::Result<()>` and may be `async`. An error halts the write, and inside a [transaction](#transactions-and-write-events) rolls it back; a client error, such as `laravel::abort_with(409, "..")`, shows its message as a danger toast. A bulk delete skips a record whose `before_delete` halts, and its toast counts the records it skipped.
+
+The Forge caps a writer's drafts, keeps a published post from its writer, and deletes no staff member who still writes posts:
 
 ```rust
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Post, PostPolicy, User, UserPolicy};
 
 #[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
@@ -366,10 +374,171 @@ impl PostResource {
         table.columns((TextColumn::new(Post::title).sortable().searchable(),))
     }
 }
+
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
+impl StaffResource {
+    /// A staff member's posts go with them, so their posts are handed over first. A bulk delete skips
+    /// whoever still has some.
+    async fn before_delete(member: &User, _user: &User) -> laravel::Result<()> {
+        let posts = Post::query().filter(Post::user_id.eq(member.id)).count().await?;
+        if posts > 0 {
+            return Err(laravel::abort_with(
+                409,
+                format!("{} still writes {posts} posts. Hand them over before deleting them.", member.name),
+            ));
+        }
+        Ok(())
+    }
+
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((TextInput::new(User::name).required().max_length(255),))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::name).sortable().searchable(),))
+    }
+}
 # fn main() {}
 ```
 
-The write itself goes through the model's setters, one per form field, so the model's own hooks and events run as they do for any other write.
+The write itself goes through the model's setters, one per form field, so the model's own hooks and events run as they do for any other write. An `after_delete` cleans up what the record leaves behind, as The Forge's posts delete their licensed cover from the private disk.
+
+## Changing the form's data
+
+Three hooks change a form's values, a `&mut halogen::form::FormData<M>` read and written by typed column:
+
+- `mutate_before_create(data, user)` and `mutate_before_save(data, record, user)` change the values that a create or an update writes, once they are valid and before the model's setters take them;
+- `mutate_before_fill(data, record, user)` changes the values that the edit and View pages start from, so the user sees the change and a save writes it.
+
+`data.get(Post::title)` is `None` when the form sends no value for the column, and `data.set(Post::title, "..")` takes a value of the column's type. Only the form's columns are written, so a value set for a column without a field goes nowhere. Each hook returns `laravel::Result<()>` and may be `async`, and an error halts the write as a [hook](#hooks)'s does. The Forge dates a post that an editor publishes without a date, and opens a post without a reading time with an estimate from its words:
+
+```rust
+# use app::*;
+use halogen::form::{DateTimePicker, Form, FormData, TextInput, Toggle};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Post, PostPolicy, User};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255),
+            TextInput::new(Post::reading_time).min_value(1).max_value(600).suffix("min"),
+            Toggle::new(Post::published),
+            DateTimePicker::new(Post::published_at),
+        ))
+    }
+
+    /// A post that an editor publishes without a date goes out now.
+    fn mutate_before_create(data: &mut FormData<Post>, _user: &User) -> laravel::Result<()> {
+        publish_now(data);
+        Ok(())
+    }
+
+    fn mutate_before_save(data: &mut FormData<Post>, _post: &Post, _user: &User) -> laravel::Result<()> {
+        publish_now(data);
+        Ok(())
+    }
+
+    /// A post without a reading time opens with an estimate from its words, at 200 a minute.
+    fn mutate_before_fill(data: &mut FormData<Post>, post: &Post, _user: &User) -> laravel::Result<()> {
+        if data.get(Post::reading_time) == Some(None) {
+            let words = post.content.as_deref().unwrap_or_default().split_whitespace().count();
+            data.set(Post::reading_time, Some(i32::try_from(words.div_ceil(200)).unwrap_or(i32::MAX).max(1)));
+        }
+        Ok(())
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+
+fn publish_now(data: &mut FormData<Post>) {
+    if data.get(Post::published) == Some(true) && data.get(Post::published_at) == Some(None) {
+        data.set(Post::published_at, Some(laravel::now().timestamp()));
+    }
+}
+# fn main() {}
+```
+
+A value that depends only on who creates the record belongs on its field instead, with [`Hidden::fill_on_create`](fields.md#who-sees-and-changes-a-field).
+
+## After a save
+
+The create page opens the record it created, and the edit page stays on the record it saved: each goes to the record's edit page. `Panel::resource_create_page_redirect` and `resource_edit_page_redirect` choose another page for every resource of the panel, `RedirectPage::Index`, `Edit` or `View`. A record page that the user may not open falls back to the edit page, then the View page, then the list. "Create & create another" returns to the create page, and a [section that saves alone](fields.md#layouts) returns to the edit page.
+
+A resource's `create_page_redirect(record)` and `edit_page_redirect(record)` choose for its own pages, with a `ResourcePage` typed by its route key. The Forge's community team adds readers one after another from support requests, so a subscriber's create returns to the list:
+
+```rust
+# use app::*;
+use halogen::ResourcePage;
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Subscriber, SubscriberPolicy};
+
+#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = Subscriber::email)]
+impl SubscriberResource {
+    /// The team adds readers one after another from support requests, so a create returns to the list.
+    fn create_page_redirect(_subscriber: &Subscriber) -> ResourcePage<'_, i64> {
+        ResourcePage::Index
+    }
+
+    fn form(form: Form<Subscriber>) -> Form<Subscriber> {
+        form.components((
+            TextInput::new(Subscriber::email).email().required().max_length(255),
+            TextInput::new(Subscriber::first_name).required().max_length(255),
+        ))
+    }
+
+    fn table(table: Table<Subscriber>) -> Table<Subscriber> {
+        table.columns((TextColumn::new(Subscriber::email).searchable(),))
+    }
+}
+# fn main() {}
+```
+
+A save's toast names the model and the record: "Post created" or "Post saved", the record's `record_title_attribute` as its body, and a View action that opens the record when the user may view it. The panel's catalog words the title, with the messages `resources.notifications.created` and `resources.notifications.saved` (see [Languages](panel.md#languages)).
+
+`created_notification(record)` and `saved_notification(record)` replace the toast with a `halogen::Notification` of their own, or with none when they return `None`. The Forge tells whoever saves a live post that readers see it at once:
+
+```rust
+# use app::*;
+use halogen::form::{Form, TextInput, Toggle};
+use halogen::table::{Table, TextColumn};
+use halogen::{Notification, NotificationAction, ResourcePage, Status};
+
+use crate::models::{Post, PostPolicy};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    /// A save of a live post tells whoever saved it that readers see it at once.
+    fn saved_notification(post: &Post) -> Option<Notification> {
+        let body = match post.published {
+            true => format!("{} is live: readers see this version now.", post.title),
+            false => post.title.clone(),
+        };
+        let toast = Notification::new("Post saved").status(Status::Success).body(body);
+        Some(match Self::url(ResourcePage::View(&post.id)) {
+            Ok(view) => toast.actions([NotificationAction::new("View").url(view)]),
+            Err(_) => toast,
+        })
+    }
+
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required().max_length(255), Toggle::new(Post::published)))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+The redirects and the toasts are plain functions of the saved record, so they aren't `async`. A [relation manager](#relation-managers) saves in a modal that stays on its page, so it takes the toasts' hooks and not the redirects'. [Testing](testing.md#notifications-and-denied-writes) asserts on the toast and on where the save went.
 
 ## The View page
 
@@ -377,7 +546,7 @@ A record's View page, at `/admin/posts/{key}`, shows the form read-only, or the 
 
 ## Stale saves
 
-Two people editing one record never overwrite each other's work silently. The edit page's record carries a version, which the save sends back; the update locks the row and compares, and when another save changed the record in between, it writes nothing. The edit page then merges the record's current values into the form and asks about each field that both sides changed.
+Two people editing one record never overwrite each other's work silently. The edit page's record carries a version, which the save sends back; the update locks the row and compares, and when another save changed the record in between, it writes nothing. The edit page then merges the record's current values into the form and asks about each field that both sides changed. A section that saves alone sends the version too.
 
 The version is the integer column that `version = Post::lock_version` names, which each save increments, or else `updated_at`, or else a hash of the edit page's record. A counter catches two saves within the same second, which `updated_at` may miss, so The Forge's posts, which a writer and an editor co-edit, count their saves. `without_version_check` turns the check off for a resource.
 
@@ -488,7 +657,7 @@ The header offers New, and each row Edit and Delete, unless the manager lists it
 - Associating and dissociating write the related records' foreign key, which the macro's `foreign_key = Post::reviewer_id` names, as The Forge's editors assign and release the posts a colleague reviews. Dissociating needs the key nullable.
 - Editing, attaching, detaching, associating and dissociating each need the related policy's `update` on the record.
 
-The macro takes `relationship` (required), `user`, the tab's `label` and `icon`, `model_label`, `plural_model_label`, `record_title_attribute`, which attaching and associating search by, `foreign_key`, and a resource's `without_projection`, `database_transactions`, `version` and `without_version_check`. A manager's table takes the same builders as a resource's, and its hooks, `#[filter]` methods and `rules` work as a resource's do. Its `query` scope, its View page's `infolist`, its export and its import belong to the related model's resource, so a manager that declares `query`, `infolist`, `export` or `import` doesn't compile, with an error that points to that resource.
+The macro takes `relationship` (required), `user`, the tab's `label` and `icon`, `model_label`, `plural_model_label`, `record_title_attribute`, which attaching and associating search by, `foreign_key`, and a resource's `without_projection`, `database_transactions`, `version` and `without_version_check`. A manager's table takes the same builders as a resource's, and its hooks, its changes to the form's data, its toasts' hooks, its `#[filter]` methods and its `rules` work as a resource's do. A manager's modal toasts "Created." and "Saved." unless its `created_notification` or `saved_notification` gives another. Its `query` scope, its View page's `infolist`, its export and its import belong to the related model's resource, so a manager that declares `query`, `infolist`, `export` or `import` doesn't compile, with an error that points to that resource, and neither does one that declares `create_page_redirect` or `edit_page_redirect`, since its modal stays on its page.
 
 ## Exports and imports
 
@@ -541,7 +710,7 @@ impl PostResource {
 
 A CSV export streams as it is written, with no queue worker, up to `max_rows` (50,000 by default) within `timeout` (5 minutes). An export reads the records 500 at a time in the list's order, with the relations that its columns show, and each batch starts after the last record of the one before it, by the sorted columns and the key: a batch deep in a large list costs what the first one does, and records that sort alike are written once each. A larger list, an export marked `queued()` and an XLSX workbook, `format(ExportFormat::Xlsx)`, run over a queue batch instead, and a [database notification](panel.md#database-notifications) links the user who asked to the file; a panel without database notifications refuses them. `laravel make:halogen-exporter Post` writes `fn export`, with `--generate` for the model's columns that the table doesn't show and `--xlsx` for a workbook.
 
-`fn import` puts an Import button over the list. Its dialog takes a CSV file and maps the file's headers to the import's columns, guessing each by its name or label. Each row is written through the resource's form, as the create and edit pages write: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. `resolve_record(Post::canonical_url)` updates the record whose column matches the row and creates one otherwise, and `fill_on_create(Subscriber::source, "import")` sets a column that only a created record gets. An import runs over a queue batch in chunks of `chunk_size` rows (100), refuses a file of more than `max_rows` rows (10,000), and notifies the user when it finishes, with a CSV of the rows that failed and why. `laravel make:halogen-importer Post` writes `fn import` with a column for each field of the form.
+`fn import` puts an Import button over the list. Its dialog takes a CSV file and maps the file's headers to the import's columns, guessing each by its name or label. Each row is written through the resource's form, as the create and edit pages write: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks, the changes to the form's data and the write events run. `resolve_record(Post::canonical_url)` updates the record whose column matches the row and creates one otherwise, and `fill_on_create(Subscriber::source, "import")` sets a column that only a created record gets. An import runs over a queue batch in chunks of `chunk_size` rows (100), refuses a file of more than `max_rows` rows (10,000), and notifies the user when it finishes, with a CSV of the rows that failed and why. `laravel make:halogen-importer Post` writes `fn import` with a column for each field of the form.
 
 The files of queued exports and imports live on the panel's [files disk](panel.md#requests-and-writes), or on the disk that `file_disk("exports")` names on the `ExportAction` or `ImportAction`, until the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes them a week later. [Security](security.md#exports-and-imports) covers formula injection, who reaches the files and the disks they may live on.
 
@@ -570,6 +739,22 @@ pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result
 
 `ResourcePage::Edit(&key).url::<User>("posts")` takes the panel's user type and the resource's slug instead, for code that doesn't name the resource.
 
+A create page starts its fields with the values of its URL's `fill` query, as `/admin/comments/create?fill[post_id]=12`, and `fill[tags][]=..` once for each item of a list. `create_url_with` builds that URL from typed values, so a moderator who answers on a post opens the comment form with the post chosen:
+
+```rust
+# use app::*;
+use crate::admin::resources::CommentResource;
+use crate::models::{Comment, Post};
+
+/// The comment form, with `post` chosen.
+pub fn add_comment(post: &Post) -> laravel::Result<String> {
+    CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id))
+}
+# fn main() {}
+```
+
+A value starts a field only when the user may see and change that field on the create page and the value is one of its column's. The page ignores any other: a field hidden from the user or locked by `editable_by`, a [`fill_on_create`](fields.md#who-sees-and-changes-a-field) column, a virtual field, an unknown name, and a value that its column doesn't take. The values are where the form starts, so the save validates and authorizes them as it does what the user types.
+
 ## How a request goes through Halogen
 
 The path of a request explains most surprises:
@@ -577,5 +762,5 @@ The path of a request explains most surprises:
 1. The panel's routes run under its own middleware stack: cookies, the session, CSRF protection and Inertia. They don't go through your `web` middleware.
 2. `Authenticate` sends a guest to the panel's login page, and a logged-in user whom the panel's access rule denies gets a `403`.
 3. The resource's handler checks the policy, and finds the record in the resource's `query` scope.
-4. A write validates the input against the form's fields and your `rules`, runs the hooks, then calls the model's setter for each field that the page doesn't hide and that the user may change, and dispatches its write event.
+4. A write validates the input against the form's fields and your `rules`, runs the hooks and the changes to the form's data, then calls the model's setter for each field that the page doesn't hide and that the user may change, and dispatches its write event. It goes to the page that [After a save](#after-a-save) chooses, with its toast.
 5. The response is an Inertia page whose props hold the resource's schema, with its `v` version, and the records, each projected to what the page shows. The React bundle embedded in the `halogen` crate renders it, and the browser keeps the page encrypted in its history, so it can't be restored after logging out (see [Security](security.md#history-encryption)).

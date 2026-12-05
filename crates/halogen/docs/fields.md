@@ -22,7 +22,7 @@ A resource's `form` builds its create and edit pages, and its View page shows th
 
 The server decides what a form writes. Each field adds its rules to the server's validation, and hands the browser the ones that it can check itself, which only spares the user a round trip. The field decodes its input as its column's type, so a value of another type is a field error rather than a write, and the resource writes the value through the model's setter, so the model's hooks and events run. A column of a type of your own works with the fields that write any column, such as `Select` and `Hidden`, once the type implements `halogen::form::FormValue`, which decodes its JSON input.
 
-A create gives a value to every column that the model requires: each one that is neither an `Option` nor `#[default]`, nor the key or a timestamp. As the panel boots, it checks that the field of each such column is required on create or has a `default`.
+A create gives a value to every column that the model requires: each one that is neither an `Option` nor `#[default]`, nor the key or a timestamp. As the panel boots, it checks that the field of each such column is required on create, has a `default`, or is filled on create.
 
 The same fields build an [action's modal](actions.md#modals-and-input), a [schema page](panel.md#schema-pages) and the [dashboard's filters](panel.md#dashboard-filters). There they are bound to the typed keys of a struct that derives `halogen::Input` rather than to a model's columns.
 
@@ -47,6 +47,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 | `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `default` |
 | `ColorPicker` | `String`, `Option<String>` | `default` |
 | `Hidden` | Any column a form writes | `default` |
+| `Hidden::fill_on_create(Post::user_id, \|user: &User\| user.id)` | Any column a form writes | None: no page shows or sends it |
 | `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `accepted_file_types`, `max_size_kb`; on a list, `reorderable` |
 | `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
 | `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `default`, the text rules |
@@ -70,7 +71,7 @@ Every field takes these options:
 
 An option that shows an icon, such as `hint_icon`, `prefix_icon` or `on_icon`, takes a `halogen::Icon`: a lucide icon, such as `Icon::Globe`, or with `Icon::custom("forge-anvil")` one that the application's asset module draws (see [Icons](panel.md#icons)).
 
-Every field also takes the [validation](#validation) rules that aren't about text, numbers or dates, the access options of [Who sees and changes a field](#who-sees-and-changes-a-field), the [conditions](#conditions), the [transforms](#derived-and-transformed-values) and the [live options](#live-fields). `default` belongs to the fields that the table above lists it for: it is the value that the create page starts with, and that a create writes when its input leaves the field out.
+Every field also takes the [validation](#validation) rules that aren't about text, numbers or dates, the access options of [Who sees and changes a field](#who-sees-and-changes-a-field), the [conditions](#conditions), the [transforms](#derived-and-transformed-values) and the [live options](#live-fields). `default` belongs to the fields that the table above lists it for: it is the value that the create page starts with, unless the page's URL [fills the field](resources.md#linking-to-a-resources-pages), and that a create writes when its input leaves the field out.
 
 ## Text
 
@@ -164,7 +165,7 @@ pub enum Stage {
 
 `Stage::options()` lists the variants with their labels, for `ToggleButtons::options`, a column's `labels` or a filter's `options`. An enum that derives `HasColor` or `HasIcon` names a color and an icon for every variant, while `HasDescription` leaves a variant without a `#[description]` undescribed. `Stage::colors()`, `Stage::icons()` and `Visibility::descriptions()` list them in the variants' order, for the `colors` and `icons` of toggle buttons, badges and icons and for a radio's `descriptions`, so that a post's stage looks the same on its form's buttons, in the list and on its View page. A builder takes these lists rather than reading the enum's traits itself, because Rust has no specialization to tell an enum that derives them from one that doesn't.
 
-On a `bool` column, `boolean()` offers "Yes" and "No". `option_groups` puts options under headings, and `disable_option_when` shows some options that neither the user nor a write may choose. On a list column, `multiple()` chooses several options, between `min_items` and `max_items` of them. A write that sends a multiple select, a checkbox list or a tags input more than 500 values is a `422` on the field before any value is read: `max_items_for_processing` moves that cap, and `without_max_items_for_processing()` lifts it. A meetup's form chooses its kind, its level and its languages:
+On a `bool` column, `boolean()` offers "Yes" and "No". `option_groups` puts options under headings, and `disable_option_when` shows some options that neither the user nor a write may choose. On a list column, `multiple()` chooses several options, between `min_items` and `max_items` of them. A write that sends a multiple select, a checkbox list or a tags input more than 500 values is a `422` on the field before any value is read: `max_items_for_processing` moves that cap, and `without_max_items_for_processing()` lifts it. A select's `default_for(|user: &User| ..)` starts the create page with a value that depends on the user who opens it, which they may still change; a value that isn't theirs to choose is [`Hidden::fill_on_create`](#who-sees-and-changes-a-field)'s. A meetup's form chooses its kind, its level and its languages:
 
 ```rust
 # use app::*;
@@ -225,7 +226,7 @@ The options come from the panel's resource of the related model, and the panel f
 
 ```rust
 # use app::*;
-use halogen::form::{Form, Operation, Select, TextInput, field};
+use halogen::form::{Form, Hidden, Operation, Select, TextInput, field};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, Post, PostPolicy, Tag, User};
@@ -234,12 +235,12 @@ use crate::models::{Category, Post, PostPolicy, Tag, User};
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
-            // The author is set once, and a new post starts with its writer as the author.
+            // A new post's author is whoever creates it, and the edit page shows whose post it is.
+            Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
             Select::relationship(Post::user_id, User::name)
                 .label("Author")
-                .required()
-                .default_for(|user: &User| user.id)
-                .hidden_on(Operation::Edit),
+                .hidden_on(Operation::Create)
+                .read_only(),
             TextInput::new(Post::title).required().max_length(255),
             Select::relationship(Post::category_id, Category::name).label("Category").preload(),
             Select::belongs_to_many(Post::tags, Tag::name),
@@ -261,7 +262,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-A relationship select loads its first options when it opens, or with `preload()` as soon as it shows, which suits a magazine's few categories. As the user types, it searches the related records on the server by its title column, or by the columns of `searchable_columns`. `modify_query` narrows both the options and what a write may choose. `option_label` labels each option from its whole record, and `ignore_record()` leaves out the record being edited, as a category can't be its own parent. `default_for(|user: &User| user.id)` starts the create page with a value that depends on the user, as a post starts with its writer as the author.
+A relationship select loads its first options when it opens, or with `preload()` as soon as it shows, which suits a magazine's few categories. As the user types, it searches the related records on the server by its title column, or by the columns of `searchable_columns`. `modify_query` narrows both the options and what a write may choose. `option_label` labels each option from its whole record, and `ignore_record()` leaves out the record being edited, as a category can't be its own parent. A read-only select shows the related record's title, as the post's author shows on its edit page.
 
 ## Dates and times
 
@@ -548,9 +549,9 @@ impl StaffResource {
 | `visible_to(PostPolicy::feature)` | Shows only to the users that the policy method allows. |
 | `editable_by(PostPolicy::publish_posts)` | Shows to everyone, and lets only the users that the policy method allows change it; the others see it read-only. |
 
-A field that a page hides, disables or shows read-only submits nothing. The server neither validates nor writes it, whatever the request sends, so an edit keeps the record's value, and a create leaves the column to its database default or to a hook. `visible_to` and `editable_by` take a `#[policy]` method without a record, which the server calls when it builds the page and again when it validates. For a user whom `visible_to` denies, the pages leave out both the field and its value.
+A field that a page hides, disables or shows read-only submits nothing. The server neither validates nor writes it, whatever the request sends, so an edit keeps the record's value, and a create leaves the column to its database default or to a hook. `visible_to` and `editable_by` take a `#[policy]` method without a record, which the server calls when it builds the page and again when it validates. For a user whom `visible_to` denies, the pages leave out both the field and its value. A create page's URL [fills](resources.md#linking-to-a-resources-pages) only the fields that the user sees and may change.
 
-A `Hidden` field's value comes from the browser like any other input, so a user can change it. Check what users may not choose, such as a post's author, with the resource's [`rules`](resources.md#rules-that-need-the-user).
+A `Hidden` field's value comes from the browser like any other input, so a user can change it. A value that the user may not choose, such as a post's author, is `Hidden::fill_on_create`'s: `Hidden::fill_on_create(Post::user_id, |user: &User| user.id)` writes what the closure gives for the user who creates the record, whatever the input holds. No page shows or sends it, and an update leaves the column as it is, so a field of its own, such as a read-only author select hidden on the create page, shows the value on the edit and View pages. It counts as a `default` for a column that the model requires. The closure takes the panel's user type, and a closure of another type is a server error when a create runs. A check that needs the user and the submitted values together belongs in the resource's [`rules`](resources.md#rules-that-need-the-user).
 
 ## Conditions
 
@@ -647,7 +648,8 @@ A field can take its value from another field, or turn its value on the way in a
 
 - `derive_from(Category::name, Derive::Slug)` fills a `TextInput` or `Textarea` from another text field as the user types, until the user edits it: `Derive::Slug` as a URL slug, `Derive::Copy` as it is, and `Derive::Lowercase` in lowercase. The browser derives the value, and the server validates it as any other.
 - `dehydrate_state(|value| ..)` turns the field's JSON value before it is validated and written, as The Forge lowercases a subscriber's email. `format_state(|value| ..)` turns the record's value before the edit and View pages show it, such as cents into a price. Each call adds a step after the earlier ones.
-- `Hidden` writes a value that the user doesn't see: its `default` on the create page, and the record's own value on the edit page. A user can still change it, as [Who sees and changes a field](#who-sees-and-changes-a-field) explains.
+- `Hidden` writes a value that the user doesn't see: its `default` on the create page, and the record's own value on the edit page. A user can still change it, so a value that isn't theirs to choose takes `Hidden::fill_on_create`, as [Who sees and changes a field](#who-sees-and-changes-a-field) explains.
+- A resource's [`mutate_before_create`, `mutate_before_save` and `mutate_before_fill`](resources.md#changing-the-forms-data) change several fields' values at once, from the whole form and the record.
 
 ```rust
 # use app::*;
@@ -771,7 +773,7 @@ A layout arranges the components it holds and writes nothing itself: its fields 
 | Layout | Arranges |
 |---|---|
 | `Form::columns(2)` | The form's own grid. A component spans one column unless `column_span` or `column_span_full` says otherwise. |
-| `Section::new("Publishing")` | Under a heading, with `description`, `collapsible` and `collapsed`, and on a View page `lazy`, which loads the section's entries once it shows. |
+| `Section::new("Publishing")` | Under a heading, with `description`, `collapsible` and `collapsed`, on a View page `lazy`, which loads the section's entries once it shows, and on the edit page `footer_actions([SaveSectionAction])`, which saves the section alone. |
 | `Grid::new()` | In a grid of two columns from `sm` up, or of `columns(3)`, or of `Breakpoints` that change the count with the screen's width. |
 | `Fieldset::new("Address")` | In a bordered group with a legend, in two columns from `sm` up unless `columns` says otherwise, or without the border with `without_border()`. |
 | `Group::new()` | In one column, or `columns(2)`, without a frame, often to show or hide several components with one condition. |
@@ -833,6 +835,45 @@ impl PostResource {
 
     fn table(table: Table<Post>) -> Table<Post> {
         table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+A section whose `footer_actions` hold `SaveSectionAction` shows a Save button under its fields on the edit page. The button sends only the section's fields, with the version that the page opened at, through the update that the page's own save makes: the same policy, validation, hooks, [version check](resources.md#stale-saves) and toast. The other fields keep the user's changes in the form, unsaved, and the page stays on the record. A staff member's new password saves on its own while their profile's changes wait:
+
+```rust
+# use app::*;
+use halogen::action::SaveSectionAction;
+use halogen::form::{Form, Operation, Section, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{User, UserPolicy};
+
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
+impl StaffResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((
+            TextInput::new(User::name).required().max_length(255),
+            Section::new("Password")
+                .description("Leave it blank to keep the current one.")
+                .footer_actions([SaveSectionAction])
+                .schema((
+                    TextInput::new(User::password)
+                        .password()
+                        .revealable()
+                        .required_on(Operation::Create)
+                        .min_length(8)
+                        .confirmed(),
+                    TextInput::virtual_field("password_confirmation")
+                        .label("Confirm password")
+                        .password(),
+                )),
+        ))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::name).sortable().searchable(),))
     }
 }
 # fn main() {}
