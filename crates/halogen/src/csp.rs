@@ -82,8 +82,10 @@ enum Reports {
 /// frame-ancestors 'self'
 /// ```
 ///
-/// No script is evaluated from a string, so the policy has no `'unsafe-eval'`. Only `style`
-/// attributes, which the components set to place and size what they show, keep `'unsafe-inline'`.
+/// No script is evaluated from a string, so the policy has no `'unsafe-eval'`. The `<style>` elements
+/// that the renderer adds as it runs, UI SDK's among them, read the nonce from the page's
+/// `<meta property="csp-nonce">`. Only `style` attributes, which the components set to place and
+/// size what they show, keep `'unsafe-inline'`.
 /// Add the origins that the host's own content needs with
 /// [`Panel::content_security_policy`](crate::Panel::content_security_policy):
 ///
