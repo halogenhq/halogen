@@ -143,7 +143,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await visit(page, '/admin/venues');
     await page.locator('tbody tr a').first().click();
     await page.waitForLoadState('networkidle');
-    // A save's toast, which loads sonner with the first toast.
+    // A save's toast, which loads the toast manager and the `Toaster` with the first toast.
     await visit(page, '/admin/categories/create');
     await page.getByLabel('Name').fill(`CSP ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();

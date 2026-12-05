@@ -32,14 +32,9 @@ pub fn panel() -> Panel<User> {
         // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
         .touch_icon("/apple-touch-icon.png")
         .manifest()
-        .theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))
-        // Tailwind's blue-700 and blue-400, which keep 4.5:1 against their foregrounds and the page.
-        .colors(
-            Colors::new()
-                .primary(ThemeColor::new("oklch(0.488 0.243 264.376)").dark("oklch(0.707 0.165 254.624)"))
-                .primary_foreground(ThemeColor::new("oklch(0.985 0 0)").dark("oklch(0.205 0 0)")),
-        )
-        .theme_stylesheet("/css/admin.css")
+        .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
+        // The blue of the anvil in the magazine's logo, from which the panel derives its accent's shades.
+        .colors(Colors::new().primary("#1447e6"))
         // Staff reset their password, which is how an invitee sets theirs, and verify their email
         // before they use the panel.
         .password_reset()
