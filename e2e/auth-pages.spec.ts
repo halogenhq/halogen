@@ -63,7 +63,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await page.getByLabel('Email address').fill(email);
     await page.getByRole('button', { name: 'Email password reset link' }).click();
     await expect(
-        page.getByText("If an account matches, we've emailed it a link to reset its password."),
+        page.locator('[data-slot="toast"]').getByText("If an account matches, we've emailed it a link to reset its password."),
         'the request shows the same toast whoever asks',
     ).toBeVisible();
 
@@ -78,7 +78,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await page.getByRole('button', { name: 'Reset password' }).click();
     await page.waitForURL('/admin/login');
     await expect(
-        page.getByText('Your password has been reset. You can log in with it now.'),
+        page.locator('[data-slot="toast"]').getByText('Your password has been reset. You can log in with it now.'),
         'a reset leads to the login page with a toast',
     ).toBeVisible();
 
@@ -98,7 +98,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     const sentVerifications = links(verifyLinks).length;
     await page.getByRole('button', { name: 'Resend verification email' }).click();
     await expect(
-        page.getByText("We've emailed you a new verification link."),
+        page.locator('[data-slot="toast"]').getByText("We've emailed you a new verification link."),
         'the prompt sends a new link',
     ).toBeVisible();
 
@@ -122,7 +122,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
     await passwordForm.getByRole('button', { name: 'Update password' }).click();
-    await page.getByText('Password updated.').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Password updated.').waitFor();
     await expect(page, 'an update stays on the profile').toHaveURL('/admin/profile');
 
     // A new email needs the current password, and sends a link to the new address at once.

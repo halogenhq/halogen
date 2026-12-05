@@ -83,8 +83,9 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     const associate = page.getByRole('dialog');
     await associate.getByRole('combobox', { name: 'Posts' }).click();
     await page.keyboard.type(run);
-    // A search keeps the option list to the run's post, and choosing it closes the list.
+    // A search keeps the option list to the run's post. The list of a multiple select stays open as items toggle.
     await page.getByRole('option', { name: renamed }).click();
+    await page.keyboard.press('Escape');
     await associate.getByRole('button', { name: 'Associate' }).click();
     await toast(page, 'Associated.');
     await search();

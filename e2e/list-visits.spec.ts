@@ -28,7 +28,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     // The sidebar's icons come from their own chunks, not from the layout's: the Newsroom's shows instead of its
     // items' own, in the label's first svg, ahead of its chevron.
     await page
-        .locator('[data-slot="sidebar-group-label"]', { hasText: 'Newsroom' })
+        .locator('[data-sidebar="group-label"]', { hasText: 'Newsroom' })
         .locator('svg')
         .first()
         .locator('path')
@@ -71,7 +71,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
 
     await page.getByLabel('Title', { exact: true }).fill(`Fresh from the cache ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByText('Post created').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
     // A create lands on the new post's edit page.
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
 

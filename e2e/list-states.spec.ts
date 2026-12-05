@@ -66,7 +66,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.getByRole('menuitem', { name: 'Edit' }).click();
     await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await page.getByText('Comment saved').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Comment saved').waitFor();
     await sidebarLink(page, 'Comments').click();
     await page.waitForURL((url) => url.search.includes('page=2'));
     const returned = new URL(page.url()).searchParams;
@@ -93,7 +93,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     expect(await spam(page), 'the Spam badge counts the new spam').toBe(seededSpam + 2);
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('region', { name: 'Selected comments' }).getByRole('button', { name: 'Approve' }).click();
-    await page.getByText('Approve: done for 2.', { exact: true }).waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Approve: done for 2.', { exact: true }).waitFor();
     await expect(page.getByText('No comments match'), 'the approved comments leave the Spam tab').toBeVisible();
     await expect(
         page.getByRole('tab', { name: `Spam ${seededSpam}`, exact: true }),
@@ -105,7 +105,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.waitForURL((url) => !url.search.includes('search='));
     await page.getByRole('tab', { name: /^Pending/ }).click();
     await page.waitForURL(/tab=pending/);
-    await page.getByRole('combobox', { name: 'Post' }).click();
+    await page.getByRole('button', { name: 'Post: All', exact: true }).click();
     // The search box is in the popup, which focuses it once it opens: keys typed before then are lost.
     await page.locator('input[aria-label="Post"]:focus').waitFor();
     await page.keyboard.type('Rust 1.92 in');

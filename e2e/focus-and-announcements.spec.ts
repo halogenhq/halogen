@@ -93,7 +93,8 @@ test("a search announces the list's result summary once", async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/posts');
     await page.locator('tbody tr').first().waitFor();
-    const region = page.locator('[data-slot="live-region"]');
+    // UI SDK's polite live region, which `announce` writes to.
+    const region = page.locator('[data-ui-sdk-announcer][aria-live=polite]');
     await region.evaluate((element) => {
         const announced: string[] = [];
         (window as unknown as { announced: string[] }).announced = announced;
