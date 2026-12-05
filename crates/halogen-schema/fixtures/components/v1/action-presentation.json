@@ -103,21 +103,23 @@
             ],
             "expect": [
                 {
-                    "role": "button",
-                    "name": "Feature"
-                },
-                {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": "Pin"
                 },
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": "Archive"
                 },
                 {
                     "text": "3"
                 }
-            ]
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.actions.open"
+                }
+            }
         },
         {
             "name": "a menu with a labelled section, placed above its trigger, narrow and short",

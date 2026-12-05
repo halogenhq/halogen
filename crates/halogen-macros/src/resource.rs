@@ -3886,6 +3886,20 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             trace.authorize(action.authorize(user, &record)).await?;
             action.throttle(user, &self.labels.slug, key).await?;
             let relationships = ::halogen::action::Relationships::new(self, related);
+            let mut input = input;
+            // The selected records' keys reach the action only for the records in the scope.
+            if let ::core::option::Option::Some(field) = action.selected_records_field() {
+                let wanted: ::std::vec::Vec<RouteKey> =
+                    ::halogen::macro_support::selected_keys(input.remove(field), self.table.selection_limit())?;
+                let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                let records: ::std::vec::Vec<ResourceModel> =
+                    trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
+                let mut keys = ::std::vec::Vec::with_capacity(records.len());
+                for selected in &records {
+                    keys.push(to_json(selected)?[route_key_name].clone());
+                }
+                input.insert(field.to_owned(), Value::Array(keys));
+            }
             transaction(#database_transactions, async || {
                 // Inside the run's transaction, the row stays locked until it ends, and
                 // the locked row is authorized again, since a run that came first, such

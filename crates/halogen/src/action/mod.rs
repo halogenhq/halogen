@@ -608,6 +608,8 @@ pub struct RecordAction<R: ModelResource> {
     rate_limit: Option<RateLimit>,
     fill: Option<Box<FillFn<R>>>,
     record_modal: RecordModal<R::Model>,
+    /// The field of the action's input that receives the selected records' route keys.
+    selected_records: Option<&'static str>,
     kind: Kind<R>,
 }
 
@@ -657,6 +659,7 @@ impl<R: ModelResource> RecordAction<R> {
             .map(|fill| erase_fill::<R, A::Input>(A::NAME, fill));
         let record_modal = std::mem::take(&mut definition.record_modal);
         let per_record = std::mem::take(&mut definition.per_record);
+        let selected_records = definition.selected_records.take();
         let footers: Vec<Footer<R, A::Input>> = std::mem::take(&mut definition.footers)
             .into_iter()
             .map(|entry| {
@@ -673,6 +676,7 @@ impl<R: ModelResource> RecordAction<R> {
         schema.modal_content = record_modal.content_schema();
         schema.has_record_modal = fill.is_some() || record_modal.is_set();
         schema.extra_footer_actions = footers.iter().map(|footer| footer.action.schema.clone()).collect();
+        schema.selected_records_field = selected_records.map(str::to_owned);
         let runner = Box::new(Typed::<A, R> {
             form: definition.form,
             footers,
@@ -687,6 +691,7 @@ impl<R: ModelResource> RecordAction<R> {
             rate_limit: definition.rate_limit,
             fill,
             record_modal,
+            selected_records,
             kind: Kind::Run(runner, definition.url),
         }
     }
@@ -709,6 +714,7 @@ impl<R: ModelResource> RecordAction<R> {
             rate_limit: None,
             fill: None,
             record_modal: RecordModal::default(),
+            selected_records: None,
             kind: Kind::Url(url),
         }
     }
@@ -716,6 +722,14 @@ impl<R: ModelResource> RecordAction<R> {
     /// The action's wire name, such as `publish`.
     pub fn name(&self) -> &str {
         &self.schema.name
+    }
+
+    /// The field of the action's input that receives the route keys of the table's selected
+    /// records, when its definition [`access_selected_records`](ActionDefinition::access_selected_records).
+    /// The resource's `run_action` narrows the keys that a run sends in it to the records of its
+    /// query scope before it runs the action.
+    pub fn selected_records_field(&self) -> Option<&'static str> {
+        self.selected_records
     }
 
     /// The action's schema, with its modal and its footer actions' as `user` may see them.
@@ -865,17 +879,22 @@ impl<R: ModelResource> RecordAction<R> {
     }
 
     /// Validates `input` against the action's modal, checks its relationship selects against
-    /// `relationships`, decodes it into the action's input and runs the action on `record`. Call
-    /// [`authorize`](Self::authorize) first.
+    /// `relationships`, decodes it into the action's input and runs the action on `record`. The
+    /// selected records' keys in `input`, for an action that reads them, pass as they are, so the
+    /// caller narrows them to its scope first. Call [`authorize`](Self::authorize) first.
     pub async fn run(
         &self,
         user: &R::User,
         record: &mut R::Model,
-        input: Map<String, Value>,
+        mut input: Map<String, Value>,
         relationships: &Relationships<'_, R::User>,
     ) -> laravel::Result<ActionResult> {
+        let selected = self.selected_records.map(|field| {
+            let keys = input.remove(field).unwrap_or_else(|| Value::Array(Vec::new()));
+            (field, keys)
+        });
         match &self.kind {
-            Kind::Run(runner, _) => runner.run(user, record, input, relationships).await,
+            Kind::Run(runner, _) => runner.run(user, record, input, selected, relationships).await,
             Kind::Url(_) => Err(laravel::abort(404)),
         }
     }
@@ -941,11 +960,14 @@ trait Runner<R: ModelResource>: Send + Sync {
         relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, Value>;
 
+    /// Runs the action with `input`, and with `selected`, the field of the input that receives the
+    /// selected records' keys and those keys, for an action that reads them.
     fn run<'a>(
         &'a self,
         user: &'a R::User,
         record: &'a mut R::Model,
         input: Map<String, Value>,
+        selected: Option<(&'static str, Value)>,
         relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, ActionResult>;
 }
@@ -1006,11 +1028,15 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
         user: &'a R::User,
         record: &'a mut R::Model,
         input: Map<String, Value>,
+        selected: Option<(&'static str, Value)>,
         relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
-            let input = validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
-            A::handle(record, user, input).await
+            let mut values = validated(self.form.as_ref(), user, input, relationships).await?;
+            if let Some((field, keys)) = selected {
+                values.insert(field.to_owned(), keys);
+            }
+            A::handle(record, user, A::Input::decode(values)?).await
         })
     }
 }
@@ -1066,9 +1092,19 @@ async fn validate<I: Input, U: Send + Sync + 'static>(
     input: Map<String, Value>,
     relationships: &Relationships<'_, U>,
 ) -> laravel::Result<I> {
+    I::decode(validated(form, user, input, relationships).await?)
+}
+
+/// The values that [`validate`] decodes into the action's input, once they are valid.
+async fn validated<I: Input, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+    input: Map<String, Value>,
+    relationships: &Relationships<'_, U>,
+) -> laravel::Result<Map<String, Value>> {
     let Some(form) = form else {
         Precognition::stop()?;
-        return I::decode(Map::new());
+        return Ok(Map::new());
     };
     let precognition = Precognition::current();
     let only = |result| match &precognition {
@@ -1085,7 +1121,7 @@ async fn validate<I: Input, U: Send + Sync + 'static>(
     )?;
     only(relationships.check(user, &form.to_schema().components, &values).await)?;
     Precognition::stop()?;
-    I::decode(values)
+    Ok(values)
 }
 
 /// `fill`, which only a record action whose resource's user is `U` takes, with its user's type

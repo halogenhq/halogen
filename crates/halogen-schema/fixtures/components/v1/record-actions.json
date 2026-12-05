@@ -84,24 +84,30 @@
             ],
             "expect": [
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": {
                         "message": "actions.view"
                     }
                 },
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": {
                         "message": "actions.edit"
                     }
                 },
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": {
                         "message": "actions.delete"
                     }
                 }
-            ]
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.actions.open"
+                }
+            }
         },
         {
             "name": "the built-in delete's confirmation",
@@ -177,12 +183,20 @@
                     "role": "alertdialog"
                 }
             ],
-            "click": {
-                "role": "button",
-                "name": {
-                    "message": "actions.delete"
+            "click": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.actions.open"
+                    }
+                },
+                {
+                    "role": "menuitem",
+                    "name": {
+                        "message": "actions.delete"
+                    }
                 }
-            }
+            ]
         },
         {
             "name": "the built-in view in a modal",
@@ -258,12 +272,20 @@
                     "role": "dialog"
                 }
             ],
-            "click": {
-                "role": "button",
-                "name": {
-                    "message": "actions.view"
+            "click": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.actions.open"
+                    }
+                },
+                {
+                    "role": "menuitem",
+                    "name": {
+                        "message": "actions.view"
+                    }
                 }
-            }
+            ]
         },
         {
             "name": "a link, a button and an icon button, with colors, icons and a tooltip",
@@ -357,18 +379,24 @@
             ],
             "expect": [
                 {
-                    "role": "button",
-                    "name": "Feature"
-                },
-                {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": "Pin"
                 },
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": "Archive"
+                },
+                {
+                    "role": "menuitem",
+                    "name": "View on the blog"
                 }
-            ]
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.actions.open"
+                }
+            }
         },
         {
             "name": "a confirmation with its own heading, description, button and icon, and a field",
@@ -550,8 +578,7 @@
             ],
             "expect": [
                 {
-                    "role": "dialog",
-                    "name": "Hand over"
+                    "role": "dialog"
                 },
                 {
                     "role": "textbox",

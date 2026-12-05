@@ -1034,15 +1034,16 @@ shouldMarkAsRead?: boolean,
  */
 shouldMarkAsUnread?: boolean,
 /**
- * The modal's heading, which defaults to the action's label.
+ * The modal's heading, which defaults to the action's label, followed by the record's title for a
+ * record action, as `Publish “Hello”`.
  */
 modalHeading?: string | null,
 /**
- * The text under the heading, which a confirmation defaults to asking whether to go on.
+ * The text under the heading, which has none unless set.
  */
 modalDescription?: string | null,
 /**
- * The label of the button that runs the action: "Confirm" for a confirmation, "Submit" otherwise.
+ * The label of the button that runs the action, which defaults to the action's label.
  */
 modalSubmitActionLabel?: string | null,
 /**
@@ -1112,6 +1113,11 @@ isResourceAction?: boolean,
  * Whether a bulk action clears the selection once it has run.
  */
 deselectRecordsAfterCompletion?: boolean,
+/**
+ * The field of a record action's input that receives the route keys of the table's selected
+ * records when the action runs on a row, as "Copy category to selected" reads them.
+ */
+selectedRecordsField?: string | null,
 /**
  * Whether the action runs on the queue, reporting its progress, rather than during the request.
  * Always false in v1, which runs every action during the request.
@@ -4962,6 +4968,28 @@ maxSelectableRecords: number,
  */
 selectCurrentPageOnly?: boolean,
 /**
+ * Whether the rows can be selected without a bulk action that allows them, for the record
+ * actions that read the selection.
+ */
+selectable?: boolean,
+/**
+ * Whether the browser forgets the list's search, filters, sort and page once the user leaves
+ * it, rather than returning to them.
+ */
+withoutQueryPersistence?: boolean,
+/**
+ * How dense the rows are until the viewer chooses, compact without one.
+ */
+density?: TableDensity | null,
+/**
+ * Where the column manager opens, a dropdown without one.
+ */
+columnManagerLayout?: ColumnManagerLayout | null,
+/**
+ * How many columns the column manager lists the table's columns in, one without it.
+ */
+columnManagerColumns?: number | null,
+/**
  * The tabs above the list, each of which keeps the records it matches. The `tab` query string
  * names the open one, and the first is open without it.
  */
@@ -5044,6 +5072,16 @@ badgeCount?: boolean, };
  * Where a table shows its filters.
  */
 export type FiltersLayout = "dropdown" | "aboveContent";
+
+/**
+ * How much room a table's rows take.
+ */
+export type TableDensity = "compact" | "comfortable";
+
+/**
+ * Where a table's column manager opens.
+ */
+export type ColumnManagerLayout = "dropdown" | "modal";
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
@@ -5597,15 +5635,16 @@ shouldMarkAsRead?: boolean,
  */
 shouldMarkAsUnread?: boolean,
 /**
- * The modal's heading, which defaults to the action's label.
+ * The modal's heading, which defaults to the action's label, followed by the record's title for a
+ * record action, as `Publish “Hello”`.
  */
 modalHeading?: string | null,
 /**
- * The text under the heading, which a confirmation defaults to asking whether to go on.
+ * The text under the heading, which has none unless set.
  */
 modalDescription?: string | null,
 /**
- * The label of the button that runs the action: "Confirm" for a confirmation, "Submit" otherwise.
+ * The label of the button that runs the action, which defaults to the action's label.
  */
 modalSubmitActionLabel?: string | null,
 /**
@@ -5675,6 +5714,11 @@ isResourceAction?: boolean,
  * Whether a bulk action clears the selection once it has run.
  */
 deselectRecordsAfterCompletion?: boolean,
+/**
+ * The field of a record action's input that receives the route keys of the table's selected
+ * records when the action runs on a row, as "Copy category to selected" reads them.
+ */
+selectedRecordsField?: string | null,
 /**
  * Whether the action runs on the queue, reporting its progress, rather than during the request.
  * Always false in v1, which runs every action during the request.

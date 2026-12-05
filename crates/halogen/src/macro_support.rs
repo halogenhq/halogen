@@ -121,6 +121,19 @@ pub fn action_url(url: String, action: &str, key: &(impl laravel::url::RoutePara
     format!("{url}?{query}")
 }
 
+/// The route keys that a run of a record action sends in `value`, the input's field that
+/// [`access_selected_records`](crate::ActionDefinition::access_selected_records) names: those that
+/// decode as the model's route key, as [`decode_key`] reads them. Another value than a list, or a
+/// list of more than `limit`, the table's `max_selectable_records`, is a `422`.
+pub fn selected_keys<K: serde::de::DeserializeOwned>(value: Option<Value>, limit: u64) -> laravel::Result<Vec<K>> {
+    let keys = match value {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(keys)) if keys.len() as u64 <= limit => keys,
+        Some(_) => return Err(laravel::abort(422)),
+    };
+    Ok(keys.iter().filter_map(decode_key).collect())
+}
+
 /// A JSON value as a query string's text.
 fn query_text(value: Value) -> String {
     match value {
