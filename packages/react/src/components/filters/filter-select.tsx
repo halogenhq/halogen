@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator, type Translator } from '@/lib/i18n';
 import type { Filter, FilterValue } from '@/types';
@@ -28,8 +29,10 @@ export const EMPTY_OPTION = '__empty';
 export function FilterSelect({ filter, value, onChange, options }: FilterProps & { options: FilterOption[] }) {
     const t = useTranslator();
     const all = placeholder(filter, t);
+    // UI SDK marks a placeholder only when nothing is selected, and the choice that doesn't filter is selected, so the
+    // trigger takes the placeholder's tone itself while the table isn't filtered by it.
     const trigger = (
-        <SelectTrigger aria-label={filter.label} className="w-48">
+        <SelectTrigger aria-label={filter.label} className={cn('w-48', value === undefined && 'text-muted-foreground')}>
             <SelectValue>
                 {(state) => t('table.filters.indicator', { label: filter.label, value: state.label || all })}
             </SelectValue>
