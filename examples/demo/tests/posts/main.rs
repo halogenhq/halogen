@@ -15,6 +15,7 @@ mod form;
 mod import;
 mod infolist;
 mod notifications;
+mod page_actions;
 mod query_counts;
 mod redirects;
 mod relation_managers;

@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import { router, usePage } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import translations from '../../../../../crates/halogen/resources/lang/en.json';
+import { useActionRunner } from '@/components/actions/action-runner';
+import { HeaderActions, ResourceHeaderActions } from '@/components/actions/header-actions';
+import { DataTableBulkBar } from '@/components/data-table-bulk-bar';
+import type { Action, Records, Resource, TableQuery } from '@/types';
+
+const sync: Action = {
+    name: 'sync-partner-feed',
+    label: 'Sync partner feed',
+    requiresConfirmation: false,
+    isResourceAction: true,
+};
+const exporting: Action = { name: 'export', label: 'Export', requiresConfirmation: false, isResourceAction: true };
+const publishSelected: Action = { name: 'publish-selected', label: 'Publish selected', requiresConfirmation: false };
+const resource = {
+    slug: 'posts',
+    modelLabel: 'post',
+    pluralModelLabel: 'posts',
+    recordRouteKeyName: 'id',
+    recordTitleAttribute: 'title',
+    table: { toolbarActions: [publishSelected, sync], importer: null, maxSelectableRecords: 100 },
+} as unknown as Resource;
+const query: TableQuery = {
+    search: null,
+    sort: null,
+    descending: false,
+    page: 1,
+    cursor: null,
+    perPage: 10,
+    filters: {},
+};
+const records = {
+    data: [],
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: null,
+    to: null,
+    links: [],
+} as Records;
+
+beforeEach(() => {
+    // A desktop's width, where the header's actions stay buttons.
+    vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })),
+    );
+    vi.mocked(usePage).mockReturnValue({
+        url: '/admin/posts?search=rust&sort=-title&page=3&per_page=25',
+        props: { panel: { path: '/admin', locale: 'en' }, translations },
+    } as unknown as ReturnType<typeof usePage>);
+});
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+describe('ResourceHeaderActions', () => {
+    it("runs the resource's own action under the resource, and hides one the user may not run", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(
+            <ResourceHeaderActions
+                resource={resource}
+                actions={[sync, exporting]}
+                states={{ 'sync-partner-feed': {} }}
+            />,
+        );
+        expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
+    });
+
+    it("exports every record that the list's query selects, rather than its page", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(<ResourceHeaderActions resource={resource} actions={[exporting]} states={{ export: {} }} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/exports',
+            { query: 'search=rust&sort=-title' },
+            expect.objectContaining({ preserveScroll: true }),
+        );
+    });
+});
+
+describe('HeaderActions', () => {
+    it("runs an action that runs on no record under the resource, from a record page's header", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(
+            <HeaderActions
+                resource={resource}
+                record={{ id: 1, title: 'Hello' }}
+                actions={[sync]}
+                states={{ 'sync-partner-feed': {} }}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
+    });
+});
+
+describe('DataTableBulkBar', () => {
+    function Toolbar({ selected }: { selected: string[] }) {
+        const runner = useActionRunner('posts', '/admin/posts');
+        return (
+            <DataTableBulkBar
+                table={{
+                    getSelectedRowIds: () => selected,
+                    getIsAllPageRowsSelected: () => false,
+                    toggleAllPageRowsSelected: () => {},
+                }}
+                selection={{
+                    rowSelection: {},
+                    onRowSelectionChange: () => {},
+                    allMatching: false,
+                    setAllMatching: () => {},
+                    clear: () => {},
+                }}
+                resource={resource}
+                records={records}
+                query={query}
+                base="/admin/posts"
+                runner={runner}
+                states={{ 'sync-partner-feed': {} }}
+                onDeselected={() => {}}
+            />
+        );
+    }
+
+    it('shows a bulk action disabled until records are selected, and runs its other actions at once', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(<Toolbar selected={[]} />);
+        const bulk = screen.getByRole('button', { name: 'Publish selected' });
+        expect(bulk.getAttribute('aria-disabled')).toBe('true');
+        await act(async () => {
+            fireEvent.focus(bulk);
+        });
+        expect(await screen.findByText('Select records first.')).not.toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
+    });
+
+    it('enables the bulk actions once records are selected', () => {
+        render(<Toolbar selected={['1']} />);
+        expect(screen.getByRole('button', { name: 'Publish selected' }).getAttribute('aria-disabled')).not.toBe('true');
+        expect(screen.getByText('1 selected')).not.toBeNull();
+    });
+});

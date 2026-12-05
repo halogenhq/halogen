@@ -18,6 +18,8 @@ type Props = {
     record: ResourceRecord;
     /** The record's URL, under which its actions run. */
     recordUrl: string;
+    /** The resource's URL, under which the actions that run on no record run, such as a page header's. */
+    resourceUrl?: string;
     runner: ActionRunner;
     /** How an action's trigger shows when the action doesn't say. */
     view: ActionView;
@@ -30,11 +32,23 @@ type Props = {
  * runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal first. The built-in
  * Edit and View are links to the record's pages, and the built-in Delete asks to confirm the record's deletion.
  */
-export function RecordActions({ items, states, resource, record, recordUrl, runner, view, className }: Props) {
+export function RecordActions({
+    items,
+    states,
+    resource,
+    record,
+    recordUrl,
+    resourceUrl,
+    runner,
+    view,
+    className,
+}: Props) {
     const t = useTranslator();
-    // An action that shows its page in a modal opens the page's URL; any other runs at its endpoint.
+    // An action that shows its page in a modal opens the page's URL; any other runs at its endpoint, the record's or,
+    // for one that runs on no record, the resource's.
     const url = (action: Action) =>
-        (action.inModal && states[action.name]?.url) || `${recordUrl}/actions/${encodeURIComponent(action.name)}`;
+        (action.inModal && states[action.name]?.url) ||
+        `${action.isResourceAction && resourceUrl ? resourceUrl : recordUrl}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) =>
         runner.run(action, url(action), trigger, wording(action, resource, record, t));
     const actions = items.flatMap((item) => ('group' in item ? item.group : [item]));

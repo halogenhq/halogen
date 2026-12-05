@@ -102,6 +102,10 @@ pub struct Action {
     /// page instead of going to it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub in_modal: bool,
+    /// Whether the action runs on no record, as a resource's list or create page runs it: at
+    /// `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_resource_action: bool,
     /// Whether a bulk action clears the selection once it has run.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deselect_records_after_completion: bool,
@@ -153,7 +157,8 @@ pub struct ActionModal {
 /// `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
 /// `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
 /// relation manager's table also creates a related record (`CreateAction`), links one
-/// (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). Any
+/// (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). A
+/// resource's list downloads its records (`export`) and writes them from a file (`import`). Any
 /// other action's name is the host's, which the renderer can't know, and which can't be one of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
@@ -175,11 +180,15 @@ pub enum BuiltinActionName {
     Associate,
     /// Unlinks a record from the owner, in a relation manager's one-to-many table.
     Dissociate,
+    /// Downloads the records that the list's search, filters, tab and sort select.
+    Export,
+    /// Writes records from a CSV file, through the import's dialog.
+    Import,
 }
 
 impl BuiltinActionName {
     /// Every built-in action.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Edit,
         Self::View,
         Self::Delete,
@@ -188,6 +197,8 @@ impl BuiltinActionName {
         Self::Detach,
         Self::Associate,
         Self::Dissociate,
+        Self::Export,
+        Self::Import,
     ];
 
     /// The action's name, as the schema writes it.
@@ -201,6 +212,8 @@ impl BuiltinActionName {
             Self::Detach => "detach",
             Self::Associate => "associate",
             Self::Dissociate => "dissociate",
+            Self::Export => "export",
+            Self::Import => "import",
         }
     }
 }
@@ -317,6 +330,7 @@ mod tests {
             modal_width: Some(Width::TwoExtraLarge),
             slide_over: true,
             in_modal: true,
+            is_resource_action: true,
             deselect_records_after_completion: true,
             queued: true,
             key_bindings: vec![KeyBinding::primary(Key::P)],
@@ -328,6 +342,7 @@ mod tests {
         assert_eq!(action["shouldMarkAsRead"], json!(true));
         assert_eq!(action["shouldMarkAsUnread"], json!(true));
         assert_eq!(action["modalSubmitActionLabel"], json!("Publish"));
+        assert_eq!(action["isResourceAction"], json!(true));
         assert_eq!(action["modalIcon"], json!("send"));
         assert_eq!(action["modalWidth"], json!("2xl"));
         assert_eq!(action["slideOver"], json!(true));

@@ -2,7 +2,8 @@
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
 //! that the panel or another resource has, nullable cursor sorts, a modal relationship select that
 //! the form doesn't have, a rule on a column that the form doesn't have, a relationship select of a
-//! column that no relation holds its key in, and two actions of one page on one key binding.
+//! column that no relation holds its key in, two actions of one page on one key binding, and actions
+//! placed where they can't run.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -10,8 +11,9 @@ use app::admin::actions::ClearMyDrafts;
 use app::admin::panel;
 use app::admin::resources::PostResource;
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, User};
-use halogen::action::Actions;
+use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
+use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::{Action, ActionDefinition, ActionResult, Input, Key, KeyBinding, MenuItem, Panel, any_user};
@@ -188,6 +190,50 @@ fn every_misuse_fails_the_boot_in_one_report() {
 - UploadsResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
 - the `paid-posts` resource's `fee` relates to a model that the panel has no resource for: add that model's \
          resource, whose query scope and policy bound the records it offers and writes"
+    );
+}
+
+/// Places each action where it can't run: Edit on the list, which has no record, the import on the edit
+/// page, and an export that it doesn't configure.
+#[halogen::resource(model = Post, policy = PostPolicy, user = User, slug = "misplaced-posts")]
+impl MisplacedPostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+
+    fn import(action: ImportAction<Post>) -> ImportAction<Post> {
+        action.columns([ImportColumn::new(Post::title)])
+    }
+
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>()
+    }
+
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_import().add::<DeleteAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add_export()
+    }
+}
+
+#[test]
+fn an_action_placed_where_it_cannot_run_fails_the_boot() {
+    assert_eq!(
+        boot_report(&Panel::<User>::new(any_user).resource::<MisplacedPostResource>()),
+        "the panel at `/admin` can't boot:
+- MisplacedPostResource's `index_header_actions` shows `edit`, which runs on a record, and the page has none: show \
+         it in `record_actions`, `edit_header_actions` or `view_header_actions`
+- MisplacedPostResource shows the export, which it doesn't configure: add `fn export`
+- MisplacedPostResource's `edit_header_actions` shows the import, which only the list's header and the table's \
+         toolbar can show: move `add_import()` to `index_header_actions` or `toolbar_actions`
+- MisplacedPostResource's `fn import` configures the import, which no place shows: add `add_import()` to \
+         `index_header_actions` or `toolbar_actions`"
     );
 }
 

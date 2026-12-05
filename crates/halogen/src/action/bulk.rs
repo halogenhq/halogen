@@ -8,12 +8,16 @@ use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::definition::RecordFn;
+use super::record_less::{RecordLessAction, ResourceAction};
 use super::trigger::{Trigger, trigger_methods};
-use super::{ActionDefinition, ActionName, Input, Relationships, check_modal, modal_for, throttle, validate};
+use super::{
+    ActionDefinition, ActionName, Input, Relationships, assert_new, check_modal, find_record_less, modal_for,
+    record_less_states, throttle, validate,
+};
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::resource::{BoxFuture, ModelResource};
-use crate::schema;
+use crate::schema::{self, BuiltinActionName};
 
 /// How many selected records a bulk action loads at once.
 pub const BULK_CHUNK: usize = 100;
@@ -103,8 +107,9 @@ impl BulkOutcome {
     }
 }
 
-/// The bulk actions of the resource `R`, which the table offers on its selected records, in the
-/// order the table shows them: actions, and groups of them in a dropdown menu.
+/// The actions of the resource `R` in its table's toolbar, in the order the toolbar shows them: bulk
+/// actions, which run on the selected records and stay disabled until some are, groups of them in a
+/// dropdown menu, and actions that run on no record.
 pub struct BulkActions<R: ModelResource> {
     entries: Vec<BulkEntry<R>>,
 }
@@ -112,6 +117,7 @@ pub struct BulkActions<R: ModelResource> {
 enum BulkEntry<R: ModelResource> {
     Action(Box<BulkRecordAction<R>>),
     Group(BulkActionGroup<R>),
+    RecordLess(Box<RecordLessAction<R::User>>),
 }
 
 impl<R: ModelResource> BulkActions<R> {
@@ -127,9 +133,44 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name, and when the action's modal can't be
     /// submitted, as [`Actions::add`](super::Actions::add) checks.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert_new_bulk(self.actions(), A::NAME);
+        assert_new_bulk(self.names(), A::NAME);
         self.entries
             .push(BulkEntry::Action(Box::new(BulkRecordAction::new::<A>())));
+        self
+    }
+
+    /// Adds the resource action `A`, which runs on no record, beside the bulk actions.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does.
+    pub fn add_resource_action<A: ResourceAction<R>>(self) -> Self {
+        self.add_record_less(RecordLessAction::resource::<A, R>())
+    }
+
+    /// Adds the export that the resource's `fn export` configures, as
+    /// [`Actions::add_export`](super::Actions::add_export) does to a page's header.
+    ///
+    /// # Panics
+    ///
+    /// When the toolbar shows the export already.
+    pub fn add_export(self) -> Self {
+        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Export))
+    }
+
+    /// Adds the import that the resource's `fn import` configures, as
+    /// [`Actions::add_import`](super::Actions::add_import) does to a page's header.
+    ///
+    /// # Panics
+    ///
+    /// When the toolbar shows the import already.
+    pub fn add_import(self) -> Self {
+        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Import))
+    }
+
+    fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
+        assert_new(self.names(), action.name());
+        self.entries.push(BulkEntry::RecordLess(Box::new(action)));
         self
     }
 
@@ -140,7 +181,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name as one of the group's.
     pub fn group(mut self, group: BulkActionGroup<R>) -> Self {
         for action in &group.actions {
-            assert_new_bulk(self.actions(), action.name());
+            assert_new_bulk(self.names(), action.name());
         }
         self.entries.push(BulkEntry::Group(group));
         self
@@ -153,6 +194,7 @@ impl<R: ModelResource> BulkActions<R> {
             .map(|entry| match entry {
                 BulkEntry::Action(action) => action.schema.clone().into(),
                 BulkEntry::Group(group) => schema::ActionItem::Group(group.to_schema()),
+                BulkEntry::RecordLess(action) => action.schema.clone().into(),
             })
             .collect()
     }
@@ -171,6 +213,7 @@ impl<R: ModelResource> BulkActions<R> {
                     }
                     schema::ActionItem::Group(schema)
                 }
+                BulkEntry::RecordLess(action) => action.schema_for(user).await?.into(),
             });
         }
         Ok(items)
@@ -194,19 +237,55 @@ impl<R: ModelResource> BulkActions<R> {
         Ok(names)
     }
 
+    /// What each action of the toolbar that runs on no record is for `user`, by name: those that the
+    /// user may not run are left out.
+    pub async fn record_less_states(
+        &self,
+        user: &R::User,
+    ) -> laravel::Result<std::collections::BTreeMap<String, schema::RecordActionState>> {
+        record_less_states(self.record_less(), user).await
+    }
+
+    /// The action of the toolbar named `name` that runs on no record and on the server. Any other
+    /// name is a `404`.
+    pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<R::User>> {
+        find_record_less(self.record_less(), name)
+    }
+
+    /// Whether the toolbar shows the built-in action `name`, such as the export.
+    pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
+        self.names().any(|action| action == name.as_str())
+    }
+
     /// Every bulk action, in groups or not.
     fn actions(&self) -> impl Iterator<Item = &BulkRecordAction<R>> {
         self.entries.iter().flat_map(|entry| match entry {
             BulkEntry::Action(action) => std::slice::from_ref(&**action),
             BulkEntry::Group(group) => &group.actions[..],
+            BulkEntry::RecordLess(_) => &[],
         })
+    }
+
+    /// Every action that runs on no record.
+    fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
+        self.entries.iter().filter_map(|entry| match entry {
+            BulkEntry::RecordLess(action) => Some(&**action),
+            _ => None,
+        })
+    }
+
+    /// The name of every action.
+    fn names(&self) -> impl Iterator<Item = &str> {
+        self.actions()
+            .map(BulkRecordAction::name)
+            .chain(self.record_less().map(RecordLessAction::name))
     }
 }
 
-/// Asserts that no bulk action of `actions` is named `name`, so that each name finds one action.
-fn assert_new_bulk<'a, R: ModelResource>(mut actions: impl Iterator<Item = &'a BulkRecordAction<R>>, name: &str) {
+/// Asserts that no bulk action of `names` is named `name`, so that each name finds one action.
+fn assert_new_bulk<'a>(mut names: impl Iterator<Item = &'a str>, name: &str) {
     assert!(
-        actions.all(|action| action.name() != name),
+        names.all(|other| other != name),
         "the bulk action `{name}` is added twice",
     );
 }
@@ -240,7 +319,7 @@ impl<R: ModelResource> BulkActionGroup<R> {
     ///
     /// As [`BulkActions::add`] does.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert_new_bulk(self.actions.iter(), A::NAME);
+        assert_new_bulk(self.actions.iter().map(BulkRecordAction::name), A::NAME);
         self.actions.push(BulkRecordAction::new::<A>());
         self
     }

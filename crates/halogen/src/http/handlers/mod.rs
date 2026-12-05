@@ -15,6 +15,7 @@ pub mod pages;
 pub mod password_resets;
 pub mod passwords;
 pub mod relation_managers;
+pub mod resource_action_runs;
 pub mod resources;
 pub mod uploads;
 pub mod user_menu_actions;

@@ -1,0 +1,24 @@
+use laravel::prelude::*;
+use serde_json::{Map, Value};
+
+use super::page_action_runs::respond;
+use crate::Panel;
+use crate::http::PanelUser;
+
+/// Runs a resource action, one that runs on no record, `POST {panel}/{resource}/actions/{action}`,
+/// with the modal's input as the JSON body, under the action's `authorize`, then shows the action's
+/// toast and goes where it leads, or back. The list's header, the create page's and the table's
+/// toolbar run their actions here, and so do the edit and View pages' for an action that runs on no
+/// record. A request for one that the resource offers nowhere, or that is a record action, is a
+/// `404`, and one that the page doesn't offer the user a `403`; the rest is answered as a schema
+/// page's action is (see `page_action_runs::respond`).
+pub async fn store<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, action)): Params<(String, String)>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let resource = panel.find(&slug)?;
+    let related = panel.related_resources(&**resource);
+    respond(resource.run_record_less_action(&user, &action, input, &related).await)
+}

@@ -916,6 +916,12 @@
     ],
     "toolbarActions": [
       {
+        "name": "export",
+        "label": "Export",
+        "requiresConfirmation": false,
+        "isResourceAction": true
+      },
+      {
         "name": "publish-selected",
         "label": "Publish selected",
         "icon": "send",
@@ -935,7 +941,6 @@
     "headerActions": [],
     "createAnother": true,
     "searchable": true,
-    "exportable": true,
     "importer": {
       "columns": [
         {

@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::{FormData, ImportMapping, TestFormState};
-use crate::action::{Action, ActionName, BulkAction, PageAction};
+use crate::action::{Action, ActionName, BulkAction, PageAction, ResourceAction};
 use crate::form::relation_name;
 use crate::relation_manager::{
     LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
@@ -319,6 +319,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app
             .post(self.record_url::<R>(key, &path))
             .json(input_map(A::NAME, input))
+    }
+
+    /// Runs the resource action `A`, which runs on no record, with the `input` its modal collects, as
+    /// a page's header or the table's toolbar does:
+    /// `call_resource_action::<PostResource, SyncPartnerFeed>(())`. An action that isn't one of the
+    /// resource's fails to compile (D26).
+    #[track_caller]
+    pub fn call_resource_action<R, A>(&self, input: A::Input) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: ResourceAction<R>,
+    {
+        let path = format!("/actions/{}", A::NAME);
+        self.app.post(self.url::<R>(&path)).json(input_map(A::NAME, input))
     }
 
     /// Runs the bulk action `A` on the records whose route keys are `keys`, with the `input` its

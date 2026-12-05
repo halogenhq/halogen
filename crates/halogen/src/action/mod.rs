@@ -58,10 +58,18 @@
 //! `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>`, and [`BulkActionGroup`]
 //! shows several in one dropdown menu.
 //!
+//! A [`ResourceAction`] runs on no record, such as pulling a partner's feed into the posts. The
+//! resource places it in the header of any of its pages, `index_header_actions`,
+//! `create_header_actions`, `edit_header_actions` and `view_header_actions`, which take
+//! `Actions<Self>` as the rows do, or in its table's toolbar beside the bulk actions, with
+//! `add_resource_action`. The list's export and import are such actions too, which `add_export` and
+//! `add_import` place.
+//!
 //! Halogen's own actions are types too: [`EditAction`], [`ViewAction`] and [`DeleteAction`] on a
 //! record, and [`DeleteBulkAction`] on the selected ones. A resource without `record_actions` shows
 //! Edit and Delete in each row's menu, and one without `toolbar_actions` offers Delete on the
-//! selected records. The edit page's header shows Delete, and the View page's shows Edit.
+//! selected records. The edit page's header shows View and Delete, the View page's shows Edit, and
+//! the list's shows the import and the export that the resource configures.
 //!
 //! Nothing that reaches the server is identified by a string in code: the endpoint finds the action
 //! by the name its type derives, and a test calls it as `call_action::<PostResource, Publish>(..)`.
@@ -75,6 +83,7 @@ pub(crate) mod input;
 pub(crate) mod key_binding;
 mod modal;
 mod page;
+mod record_less;
 mod relationships;
 pub(crate) mod trigger;
 mod url;
@@ -101,6 +110,7 @@ pub(crate) use self::input::decode_input;
 pub use self::input::{Input, InputField};
 use self::modal::RecordModal;
 pub use self::page::{PageAction, PageActions};
+pub use self::record_less::{RecordLessAction, ResourceAction};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
 pub use self::url::UrlAction;
@@ -114,6 +124,7 @@ use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
 pub use crate::relation_manager::{AssociateAction, AttachAction, CreateAction, DetachAction, DissociateAction};
 use crate::resource::{BoxFuture, ModelResource};
+use crate::schema::BuiltinActionName;
 use crate::{Notification, Panel, schema};
 
 /// The definition of the action `A` of the resource `R`.
@@ -269,8 +280,8 @@ impl ActionResult {
     }
 }
 
-/// The record actions of the resource `R`, in the order the rows show them: actions, and groups of
-/// them in a dropdown menu.
+/// The actions of the resource `R` in one place, such as its rows or a page's header, in the order
+/// they show: record actions, groups of them in a dropdown menu, and actions that run on no record.
 pub struct Actions<R: ModelResource> {
     entries: Vec<Entry<R>>,
 }
@@ -278,6 +289,7 @@ pub struct Actions<R: ModelResource> {
 enum Entry<R: ModelResource> {
     Action(Box<RecordAction<R>>),
     Group(ActionGroup<R>),
+    RecordLess(Box<RecordLessAction<R::User>>),
 }
 
 impl<R: ModelResource> Actions<R> {
@@ -306,7 +318,7 @@ impl<R: ModelResource> Actions<R> {
     /// As [`add`](Self::add) does, and when the definition opens a page in a modal for an action
     /// other than `ViewAction`.
     pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
-        assert_new(self.actions(), A::NAME);
+        assert_new(self.names(), A::NAME);
         self.entries
             .push(Entry::Action(Box::new(RecordAction::new::<A>(configure))));
         self
@@ -318,7 +330,7 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name, or when `action` has no URL.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
-        assert_new(self.actions(), &action.name);
+        assert_new(self.names(), &action.name);
         self.entries
             .push(Entry::Action(Box::new(RecordAction::from_url(action))));
         self
@@ -331,19 +343,59 @@ impl<R: ModelResource> Actions<R> {
     /// When the resource has an action of the same name as one of the group's.
     pub fn group(mut self, group: ActionGroup<R>) -> Self {
         for action in &group.actions {
-            assert_new(self.actions(), action.name());
+            assert_new(self.names(), action.name());
         }
         self.entries.push(Entry::Group(group));
         self
     }
 
-    /// The actions as the table's `recordActions`, with every field of their modals.
+    /// Adds the resource action `A`, which runs on no record.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does.
+    pub fn add_resource_action<A: ResourceAction<R>>(self) -> Self {
+        self.add_record_less(RecordLessAction::resource::<A, R>())
+    }
+
+    /// Adds the export that the resource's `fn export` configures, which downloads the records that
+    /// the list's search, filters, tab and sort select. Only the list's header and the table's
+    /// toolbar may show it: the panel fails to boot when another place does, or when the resource
+    /// has no `fn export`.
+    ///
+    /// # Panics
+    ///
+    /// When the place shows the export already.
+    pub fn add_export(self) -> Self {
+        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Export))
+    }
+
+    /// Adds the import that the resource's `fn import` configures, whose dialog writes records from a
+    /// CSV file. Only the list's header and the table's toolbar may show it, as
+    /// [`add_export`](Self::add_export) says of the export.
+    ///
+    /// # Panics
+    ///
+    /// When the place shows the import already.
+    pub fn add_import(self) -> Self {
+        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Import))
+    }
+
+    fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
+        assert_new(self.names(), action.name());
+        self.entries.push(Entry::RecordLess(Box::new(action)));
+        self
+    }
+
+    /// The actions as the place shows them, such as the table's `recordActions`, with every field of
+    /// their modals.
     pub fn to_schema(&self) -> Vec<schema::ActionItem> {
         self.entries
             .iter()
             .map(|entry| match entry {
                 Entry::Action(action) => action.schema.clone().into(),
                 Entry::Group(group) => schema::ActionItem::Group(group.to_schema()),
+                Entry::RecordLess(action) => action.schema.clone().into(),
             })
             .collect()
     }
@@ -363,12 +415,13 @@ impl<R: ModelResource> Actions<R> {
                     }
                     schema::ActionItem::Group(schema)
                 }
+                Entry::RecordLess(action) => action.schema_for(user).await?.into(),
             });
         }
         Ok(items)
     }
 
-    /// The action named `name`, which runs on the server, or the footer action that its modal
+    /// The action named `name`, which runs on a record on the server, or the footer action that its modal
     /// offers, named after it as `publish.schedule-post`. A name that no such action has, such as a
     /// URL action's, is a `404`.
     pub fn find(&self, name: &str) -> laravel::Result<&RecordAction<R>> {
@@ -427,13 +480,14 @@ impl<R: ModelResource> Actions<R> {
     }
 
     /// What each action is on `record` for `user`, by name, as the page receives it beside the
-    /// record: the actions that the record hides are left out.
+    /// record: the actions that the record hides are left out, and so are the actions that run on no
+    /// record and that the user may not run.
     pub async fn states(
         &self,
         user: &R::User,
         record: &R::Model,
     ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
-        let mut states = BTreeMap::new();
+        let mut states = self.record_less_states(user).await?;
         for action in self.actions() {
             if let Some(state) = action.record_state(user, record).await? {
                 states.insert(action.name().to_owned(), state);
@@ -442,21 +496,90 @@ impl<R: ModelResource> Actions<R> {
         Ok(states)
     }
 
-    /// Every action, in groups or not.
+    /// What each action that runs on no record is for `user`, by name, as a page without a record,
+    /// such as the list, receives it: those that the user may not run are left out.
+    pub async fn record_less_states(
+        &self,
+        user: &R::User,
+    ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
+        record_less_states(self.record_less(), user).await
+    }
+
+    /// The action named `name` that runs on no record and on the server. Any other name, such as a
+    /// record action's or the export's, is a `404`.
+    pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<R::User>> {
+        find_record_less(self.record_less(), name)
+    }
+
+    /// The names of the actions that run on a record, which a page without one, such as the list,
+    /// can't show.
+    pub fn record_action_names(&self) -> Vec<&str> {
+        self.actions().map(RecordAction::name).collect()
+    }
+
+    /// The names of the actions that run on no record, which a row can't show.
+    pub fn record_less_names(&self) -> Vec<&str> {
+        self.record_less().map(RecordLessAction::name).collect()
+    }
+
+    /// Whether the place shows the built-in action `name`, such as the export.
+    pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
+        self.names().any(|action| action == name.as_str())
+    }
+
+    /// Every action that runs on a record, in groups or not.
     fn actions(&self) -> impl Iterator<Item = &RecordAction<R>> {
         self.entries.iter().flat_map(|entry| match entry {
             Entry::Action(action) => std::slice::from_ref(&**action),
             Entry::Group(group) => &group.actions[..],
+            Entry::RecordLess(_) => &[],
         })
+    }
+
+    /// Every action that runs on no record.
+    fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
+        self.entries.iter().filter_map(|entry| match entry {
+            Entry::RecordLess(action) => Some(&**action),
+            _ => None,
+        })
+    }
+
+    /// The name of every action.
+    fn names(&self) -> impl Iterator<Item = &str> {
+        self.actions()
+            .map(RecordAction::name)
+            .chain(self.record_less().map(RecordLessAction::name))
     }
 }
 
-/// Asserts that no action of `actions` is named `name`, so that each name finds one action.
-fn assert_new<'a, R: ModelResource>(mut actions: impl Iterator<Item = &'a RecordAction<R>>, name: &str) {
-    assert!(
-        actions.all(|action| action.name() != name),
-        "the action `{name}` is added twice",
-    );
+/// Asserts that no action of `names` is named `name`, so that each name finds one action.
+fn assert_new<'a>(mut names: impl Iterator<Item = &'a str>, name: &str) {
+    assert!(names.all(|other| other != name), "the action `{name}` is added twice");
+}
+
+/// The states of `actions`, which run on no record, for `user`, by name: those that the user may not
+/// run are left out.
+async fn record_less_states<'a, U: Send + Sync + 'static>(
+    actions: impl Iterator<Item = &'a RecordLessAction<U>>,
+    user: &U,
+) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
+    let mut states = BTreeMap::new();
+    for action in actions {
+        if let Some(state) = action.page_state(user).await? {
+            states.insert(action.name().to_owned(), state);
+        }
+    }
+    Ok(states)
+}
+
+/// The action of `actions` named `name` that runs on the server, or a `404`.
+fn find_record_less<'a, U: Send + Sync + 'static>(
+    mut actions: impl Iterator<Item = &'a RecordLessAction<U>>,
+    name: &str,
+) -> laravel::Result<&'a RecordLessAction<U>> {
+    actions
+        .find(|action| action.name() == name && !action.is_builtin())
+        .ok_or_else(|| laravel::abort(404))
 }
 
 impl<R: ModelResource> Default for Actions<R> {
@@ -1181,6 +1304,146 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(record.title, "Done");
+    }
+
+    struct Tidy;
+
+    impl ActionName for Tidy {
+        const NAME: &'static str = "tidy";
+    }
+
+    impl ResourceAction<Notes> for Tidy {
+        type Input = PublishInput;
+
+        fn definition(definition: ActionDefinition<(), PublishInput>) -> ActionDefinition<(), PublishInput> {
+            definition
+                .label("Tidy up")
+                .schema((TextInput::new(PublishInput::NOTE).required(),))
+        }
+
+        async fn authorize(_user: &()) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(_user: &(), input: PublishInput) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::success(input.note))
+        }
+    }
+
+    struct Sweep;
+
+    impl ActionName for Sweep {
+        const NAME: &'static str = "sweep";
+    }
+
+    impl ResourceAction<Notes> for Sweep {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            definition.authorization_tooltip()
+        }
+
+        async fn authorize(_user: &()) -> laravel::Result<Access> {
+            Ok(Access::deny("Nothing to sweep."))
+        }
+
+        async fn handle(_user: &(), _input: ()) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::none())
+        }
+    }
+
+    #[test]
+    fn a_resource_action_runs_on_no_record_beside_the_record_actions() {
+        let actions = Actions::<Notes>::new()
+            .add::<Archive>()
+            .add_resource_action::<Tidy>()
+            .add_resource_action::<Sweep>();
+        let schema = serde_json::to_value(actions.to_schema()).unwrap();
+        assert_eq!(schema[1]["name"], json!("tidy"));
+        assert_eq!(schema[1]["label"], json!("Tidy up"));
+        assert_eq!(schema[1]["isResourceAction"], json!(true));
+        assert!(schema[0].get("isResourceAction").is_none());
+        assert_eq!(actions.record_action_names(), ["archive"]);
+        assert_eq!(actions.record_less_names(), ["tidy", "sweep"]);
+
+        // The record's states hold the record-less actions' too, as the edit and View pages show both.
+        let states = ready(actions.states(&(), &note("mine"))).unwrap();
+        assert_eq!(states["tidy"], schema::RecordActionState::default());
+        assert_eq!(states["sweep"].tooltip.as_deref(), Some("Nothing to sweep."));
+        assert!(states["sweep"].disabled);
+
+        assert_eq!(
+            actions.find("tidy").err().map(|error| error.status().as_u16()),
+            Some(404)
+        );
+        assert_eq!(
+            actions
+                .find_record_less("archive")
+                .err()
+                .map(|error| error.status().as_u16()),
+            Some(404)
+        );
+        let tidy = actions.find_record_less("tidy").unwrap();
+        let error = ready(tidy.run(&(), input(json!({})), &Relationships::none())).unwrap_err();
+        assert_eq!(error.status().as_u16(), 422);
+        let ran = ready(tidy.run(&(), input(json!({ "note": "Swept" })), &Relationships::none())).unwrap();
+        assert_eq!(ran.notification, ActionResult::success("Swept").notification);
+
+        let sweep = actions.find_record_less("sweep").unwrap();
+        let denial = ready(sweep.authorize(&())).unwrap_err();
+        assert_eq!(
+            (denial.status().as_u16(), denial.to_string()),
+            (403, "Nothing to sweep.".into())
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `tidy` is added twice")]
+    fn a_resource_action_is_added_once() {
+        let _ = Actions::<Notes>::new()
+            .add_resource_action::<Tidy>()
+            .add_resource_action::<Tidy>();
+    }
+
+    #[test]
+    fn the_export_and_the_import_are_placed_as_actions_and_run_at_their_own_endpoints() {
+        let actions = Actions::<Notes>::new().add_import().add_export();
+        let schema = serde_json::to_value(actions.to_schema()).unwrap();
+        assert_eq!(
+            schema,
+            json!([
+                { "name": "import", "label": "Import", "requiresConfirmation": false, "isResourceAction": true },
+                { "name": "export", "label": "Export", "requiresConfirmation": false, "isResourceAction": true },
+            ])
+        );
+        assert!(actions.has_builtin(BuiltinActionName::Export));
+        assert!(!Actions::<Notes>::new().has_builtin(BuiltinActionName::Export));
+        assert_eq!(ready(actions.record_less_states(&())).unwrap().len(), 2);
+        assert_eq!(
+            actions
+                .find_record_less("export")
+                .err()
+                .map(|error| error.status().as_u16()),
+            Some(404)
+        );
+
+        let toolbar = BulkActions::<Notes>::new()
+            .add_export()
+            .add_resource_action::<Tidy>()
+            .add::<DeleteBulkAction>();
+        assert!(toolbar.has_builtin(BuiltinActionName::Export));
+        assert!(toolbar.find_record_less("tidy").is_ok());
+        assert_eq!(
+            toolbar.find("tidy").err().map(|error| error.status().as_u16()),
+            Some(404)
+        );
+        assert_eq!(
+            ready(toolbar.record_less_states(&()))
+                .unwrap()
+                .keys()
+                .collect::<Vec<_>>(),
+            ["export", "tidy"]
+        );
     }
 
     fn view() -> UrlAction<Note> {

@@ -25,7 +25,7 @@ type Props = {
     fileUrls: FileUrls;
     /** The URLs that the record's entries link to, by name. */
     entryUrls: Record<string, string>;
-    /** The header's actions, the built-in Delete, and what each is on the record. */
+    /** The header's actions, by default the built-in View and Delete, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
     /** Whether the user may open the record's View page, which its breadcrumb then links to. */
