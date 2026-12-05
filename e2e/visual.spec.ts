@@ -3,14 +3,18 @@
 // light and dark mode, on a phone (390 px) and a tablet (834 px), both touch, and a desktop (1440 px). The browser is
 // Playwright's Linux image (playwright.config.ts), in UTC and US English, with reduced motion so that the charts draw
 // at once. The seed dates its records from the day of the run, so whatever shows a date or follows the calendar is
-// masked: every `<time>`, a chart's dates, the audience's monthly growth and this month's writer fees; the daily and
-// weekly charts count back from the day of the run and stay. The screenshots come first in the run, on the seed as it
-// is. `npx playwright test visual --update-snapshots` writes new baselines.
+// masked: every `<time>`, which `visual.css` holds at one width, a chart's dates, the audience's monthly growth and
+// this month's writer fees; the daily and weekly charts count back from the day of the run and stay. The screenshots
+// come first in the run, on the seed as it is. `npx playwright test --project=visual --update-snapshots` writes new
+// baselines.
+import { fileURLToPath } from 'node:url';
+
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
 
-test.use({ timezoneId: 'UTC', locale: 'en-US', reducedMotion: 'reduce' });
+// The panel's CSP would refuse the style element that applies `visual.css`; `csp.spec.ts` covers the policy.
+test.use({ timezoneId: 'UTC', locale: 'en-US', reducedMotion: 'reduce', bypassCSP: true });
 
 const VIEWPORTS = [
     { width: 390, height: 844, touch: true },
@@ -18,16 +22,16 @@ const VIEWPORTS = [
     { width: 1440, height: 900, touch: false },
 ];
 
-/** The widget headed `heading`, found by its text, since a modal hides it from the accessibility tree. */
-const widget = (page: Page, heading: string) =>
-    page.getByText(heading, { exact: true }).locator('xpath=ancestor::section[1]');
+/** The widget headed `heading` in `root`. */
+const widget = (root: Page | Locator, heading: string) =>
+    root.getByRole('heading', { name: heading, exact: true }).locator('xpath=ancestor::section[1]');
 
-/** What shows the day of the run, or follows the calendar, on `page`. */
-const dated = (page: Page): Locator[] => [
-    page.locator('time'),
-    page.locator('.recharts-xAxis-tick-labels'),
-    widget(page, 'Audience growth').locator('[data-slot=chart]'),
-    widget(page, 'Writer fees this month').locator('dd'),
+/** What shows the day of the run, or follows the calendar, in `root`. */
+const dated = (root: Page | Locator): Locator[] => [
+    root.locator('time'),
+    root.locator('.recharts-xAxis-tick-labels'),
+    widget(root, 'Audience growth').locator('[data-slot=chart]'),
+    widget(root, 'Writer fees this month').locator('dd'),
 ];
 
 /**
@@ -58,12 +62,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
         test.describe(`${colorScheme} at ${width} px`, () => {
             test.use({ colorScheme, viewport: { width, height }, isMobile: touch, hasTouch: touch });
 
-            /** Compares the whole page, or only the viewport where a modal covers it, with its baseline. */
-            const matches = async (page: Page, name: string, fullPage = true) => {
+            /**
+             * Compares the whole page, or a modal alone, with its baseline. A modal leaves out the page behind it,
+             * whose table the click on a row's action scrolls by an amount of its own.
+             */
+            const matches = async (page: Page, name: string, modal?: Locator) => {
                 await settle(page);
-                await expect(page).toHaveScreenshot(`${name}-${colorScheme}-${width}.png`, {
-                    fullPage,
-                    mask: dated(page),
+                await expect(modal ?? page).toHaveScreenshot(`${name}-${colorScheme}-${width}.png`, {
+                    fullPage: !modal,
+                    mask: dated(modal ?? page),
+                    stylePath: fileURLToPath(new URL('visual.css', import.meta.url)),
                 });
             };
 
@@ -99,14 +107,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 await logIn(page);
                 await page.goto('/admin/posts');
                 await draft(page).getByRole('button', { name: 'Publish', exact: true }).click();
-                await page.getByRole('dialog', { name: 'Publish' }).waitFor();
-                await matches(page, 'publish-modal', false);
+                await matches(page, 'publish-modal', page.getByRole('dialog', { name: 'Publish' }));
                 await page.keyboard.press('Escape');
                 await page.getByRole('dialog').waitFor({ state: 'detached' });
                 await draft(page).getByRole('button', { name: 'Open actions' }).click();
                 await page.getByRole('menuitem', { name: 'Delete' }).click();
-                await page.getByRole('alertdialog').waitFor();
-                await matches(page, 'delete-confirmation', false);
+                await matches(page, 'delete-confirmation', page.getByRole('alertdialog'));
             });
         });
     }
