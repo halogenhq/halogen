@@ -727,7 +727,7 @@ function HeaderTooltip({ text }: { text: string }) {
         <Tooltip>
             <TooltipTrigger
                 aria-label={text}
-                className="ml-1 inline-flex align-middle text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
+                className="ml-1 inline-flex rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
                 <CircleHelpIcon className="size-3.5" />
             </TooltipTrigger>

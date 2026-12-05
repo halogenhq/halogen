@@ -102,7 +102,7 @@ export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
                 value={tab}
                 onValueChange={(next) => setTab(String(next))}
                 className={cn(
-                    'gap-0 overflow-hidden rounded-lg border border-input-border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input',
+                    'gap-0 overflow-hidden rounded-lg border border-input-border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring dark:bg-input',
                     error && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
                     disabled && 'opacity-50',
                 )}

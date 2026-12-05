@@ -273,8 +273,11 @@
     --chart-4: #e670ac;
     --chart-5: #828690;
 
-    /* Dark surfaces rise by lightness: a shadow is only an outline and a deep drop. */
-    --elevation-xs: none;
+    /*
+     * Dark surfaces rise by lightness: a shadow is only an outline and a deep drop. The smallest is a transparent
+     * shadow rather than `none`, which would void the focus rings that a utility lists beside it.
+     */
+    --elevation-xs: 0 0 #0000;
     --elevation-md: 0 0 0 1px rgb(0 0 0 / 0.3), 0 8px 20px -4px rgb(0 0 0 / 0.5);
     --elevation-lg: 0 0 0 1px rgb(0 0 0 / 0.3), 0 20px 48px -8px rgb(0 0 0 / 0.65);
 }
