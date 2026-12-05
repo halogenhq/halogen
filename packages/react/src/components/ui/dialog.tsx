@@ -38,12 +38,13 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 /**
  * The dialog's surface: from `sm` up, a dialog 14 vh from the top; below it, a bottom drawer with a grab handle, as wide
  * as the window and at most 88 % of its dynamic height, above the safe area. A dialog presents as UI SDK's sheet there,
- * which places and moves it; an alert dialog, which never does, places itself at the bottom.
+ * which places and moves it; an alert dialog, which never does, places itself at the bottom. That drawer placement
+ * is held below `sm`, since its `:not()` outweighs the `sm:` placement that would otherwise undo it.
  */
 const dialogSurface = cn(
     'flex w-full flex-col gap-4 overflow-y-auto border-border bg-popover p-4 text-sm text-popover-foreground shadow-lg outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards',
     'max-h-[88dvh] rounded-t-2xl border-t pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] duration-(--duration-slow) ease-out',
-    'not-data-[presentation=sheet]:fixed not-data-[presentation=sheet]:inset-x-0 not-data-[presentation=sheet]:top-auto not-data-[presentation=sheet]:bottom-0 not-data-[presentation=sheet]:data-open:slide-in-from-bottom not-data-[presentation=sheet]:data-closed:slide-out-to-bottom',
+    'not-data-[presentation=sheet]:fixed max-sm:not-data-[presentation=sheet]:inset-x-0 max-sm:not-data-[presentation=sheet]:top-auto max-sm:not-data-[presentation=sheet]:bottom-0 max-sm:not-data-[presentation=sheet]:data-open:slide-in-from-bottom max-sm:not-data-[presentation=sheet]:data-closed:slide-out-to-bottom',
     'sm:inset-x-auto sm:top-[14dvh] sm:bottom-auto sm:left-1/2 sm:max-h-[80dvh] sm:max-w-md sm:-translate-x-1/2 sm:rounded-xl sm:border sm:pt-4 sm:pb-4 sm:data-open:slide-in-from-bottom-1 sm:data-open:zoom-in-98 sm:data-closed:slide-out-to-bottom-0 sm:data-closed:zoom-out-98',
 );
 
