@@ -83,20 +83,23 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
         `First reader ${run}`,
     );
 
-    // Rows link to their edit page and prefetch it on hover.
+    // Rows link to their edit page and prefetch it on mousedown, which a pointer sweeping across the rows never starts.
     await page.goto('/admin/posts');
     await posts(page).locator('tbody tr').first().waitFor();
     const [first, second] = await posts(page)
         .locator('tbody tr')
         .evaluateAll((rows) => rows.slice(0, 2).map((row) => row.querySelector('a')?.getAttribute('href') ?? ''));
-    const firstPrefetch = prefetchOfAnEditPage(page);
+    const hovered = prefetchOfAnEditPage(page, 1000);
     await rowLink(page, first).hover();
+    expect(await hovered, 'hovering a row prefetches nothing').toBeNull();
+    const firstPrefetch = prefetchOfAnEditPage(page);
+    await rowLink(page, first).dispatchEvent('mousedown');
     const prefetched = await firstPrefetch;
-    expect(prefetched, 'hovering a row prefetches its edit page').not.toBeNull();
+    expect(prefetched, 'pressing a row prefetches its edit page').not.toBeNull();
     await prefetched!.response();
     const secondPrefetch = prefetchOfAnEditPage(page);
-    await rowLink(page, second).hover();
-    expect(await secondPrefetch, 'hovering another row prefetches its edit page').not.toBeNull();
+    await rowLink(page, second).dispatchEvent('mousedown');
+    expect(await secondPrefetch, 'pressing another row prefetches its edit page').not.toBeNull();
 
     await rowLink(page, first).click();
     // Clicking a row opens its edit page.
@@ -108,26 +111,17 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL('/admin/posts');
     const again = prefetchOfAnEditPage(page);
-    await rowLink(page, second).hover();
+    await rowLink(page, second).dispatchEvent('mousedown');
     expect(await again, "after a save, a row's prefetched page is fetched again").not.toBeNull();
 
-    // A long page prefetches a row on mousedown only.
-    await page.goto('/admin/posts?per_page=100');
-    await posts(page).locator('tbody tr').first().waitFor();
-    const hovered = prefetchOfAnEditPage(page, 1000);
-    await rowLink(page, second).hover();
-    expect(await hovered, 'a page of more than 50 rows prefetches nothing on hover').toBeNull();
-
-    // A prefetch from an expired session isn't the page the guest returns to after logging in. The pointer leaves the
-    // row first: one resting over it would prefetch it as the page loads, before the cookies go.
-    await page.mouse.move(0, 0);
+    // A prefetch from an expired session isn't the page the guest returns to after logging in.
     await page.goto('/admin/posts');
     await posts(page).locator('tbody tr').first().waitFor();
     // The sidebar's badges and the header widget would otherwise answer after the cookies go, with the session's again.
     await page.waitForLoadState('networkidle');
     await context.clearCookies();
     const guestPrefetch = page.waitForResponse((response) => isPrefetch(response.request()));
-    await rowLink(page, second).hover();
+    await rowLink(page, second).dispatchEvent('mousedown');
     await guestPrefetch;
     await page.goto('/admin/login');
     await submitLogin(page);
