@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::action_runs;
 use super::relation_managers::manager_props;
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls};
@@ -53,6 +54,7 @@ pub async fn index<U: PanelUser>(
     };
     let widgets = resource_props(&panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(&panel, &user, &resource, &schema);
+    let action_modal = action_runs::modal_prop(&panel, &user, &resource, query_string);
     let page = (&resource, &user, &query);
     let props = props! {
             resource => schema_prop,
@@ -68,6 +70,7 @@ pub async fn index<U: PanelUser>(
             }),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
+            actionModal => action_modal,
     };
     let props = props.into_iter().chain(widgets).collect::<Props>();
     Ok(inertia::render("Halogen/Resources/Index", props).without_ssr())
@@ -267,7 +270,11 @@ async fn record_page<U: PanelUser>(
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
         .with("canView", can_view)
-        .with("relationManagers", tabs);
+        .with("relationManagers", tabs)
+        .with(
+            "actionModal",
+            action_runs::modal_prop(panel, user, resource, query_string),
+        );
     Ok(inertia::render(
         component,
         props.into_iter().chain(managers).chain(widgets).collect::<Props>(),

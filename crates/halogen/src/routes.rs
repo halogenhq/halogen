@@ -102,7 +102,9 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             route.middleware(authenticate.with(verified)).group(|route| {
                 route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
-                route.post("/user-menu/actions/{action}", user_menu_actions::store::<U>);
+                route
+                    .post("/user-menu/actions/{action}", user_menu_actions::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);
                 }
@@ -128,7 +130,9 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route
                     .post("/{resource}", resources::store::<U>)
                     .middleware(HandlePrecognitiveRequests);
-                route.post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>);
+                route
+                    .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
                 route
                     .post("/{resource}/form-state", form_states::store::<U>)
                     .middleware(precognition::throttle());
@@ -137,7 +141,9 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route
                     .patch("/{resource}/{key}", resources::update::<U>)
                     .middleware(HandlePrecognitiveRequests);
-                route.post("/{resource}/{key}/actions/{action}", action_runs::store::<U>);
+                route
+                    .post("/{resource}/{key}/actions/{action}", action_runs::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
                 route
                     .post("/{resource}/{key}/relations/{relation}", relation_managers::store::<U>)
                     .middleware(HandlePrecognitiveRequests);

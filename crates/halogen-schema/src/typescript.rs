@@ -176,6 +176,8 @@ fn generate() -> String {
         ActionGroup,
         ActionItem,
         RecordActionState,
+        SlideOverPosition,
+        ActionModal,
         Expr,
         Operand,
         Value

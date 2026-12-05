@@ -47,7 +47,9 @@ mod render_hook;
 mod typescript;
 mod width;
 
-pub use action::{Action, ActionGroup, ActionItem, ActionView, BuiltinActionName, RecordActionState};
+pub use action::{
+    Action, ActionGroup, ActionItem, ActionModal, ActionView, BuiltinActionName, RecordActionState, SlideOverPosition,
+};
 pub use color::Color;
 pub use components::*;
 pub use expr::{Expr, Operand};

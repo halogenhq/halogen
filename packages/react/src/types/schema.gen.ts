@@ -5099,9 +5099,49 @@ modalIcon?: Icon | null,
  */
 modalWidth?: Width | null,
 /**
+ * The color of the icon beside the heading, which defaults to the action's own.
+ */
+modalIconColor?: Color | null,
+/**
+ * How the modal aligns its heading, description and content: at the start, or for a modal of
+ * `sm` width or less, in its center.
+ */
+modalAlignment?: Alignment | null,
+/**
+ * Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
+ */
+stickyModalHeader?: boolean,
+/**
+ * Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
+ */
+stickyModalFooter?: boolean,
+/**
+ * Whether a click outside the modal leaves it open, rather than closing it.
+ */
+withoutClosingByClickingAway?: boolean,
+/**
  * Whether the modal slides over from the side of the page, rather than opening in its middle.
  */
 slideOver?: boolean,
+/**
+ * The side of the page that a slide-over enters from, which defaults to its end.
+ */
+slideOverPosition?: SlideOverPosition | null,
+/**
+ * The entries that the modal shows of the record, above its fields, with their states in the
+ * record's [`ActionModal`].
+ */
+modalContent?: Infolist | null,
+/**
+ * Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
+ * input it starts from, its heading and description, or its content's entries.
+ */
+hasRecordModal?: boolean,
+/**
+ * The actions beside the modal's submit button, each of which opens its own modal over this one,
+ * starting from this modal's validated input, and runs instead of it.
+ */
+extraFooterActions?: Array<Action>,
 /**
  * Whether the action shows its page, such as the record's View page, in a modal over the current
  * page instead of going to it.
@@ -5194,6 +5234,38 @@ tooltip?: string | null,
  * The page that a URL action opens for the record.
  */
 url?: string | null, };
+
+/**
+ * The side of the page that a slide-over enters from: its start, the left in a left-to-right
+ * language, or its end.
+ */
+export type SlideOverPosition = "start" | "end";
+
+/**
+ * What an action's modal shows of one record, which the page loads as its `actionModal` prop when
+ * the modal opens, under the run's authorization.
+ */
+export type ActionModal = {
+/**
+ * The input that the modal's fields start from, by field, in place of their defaults.
+ */
+fill?: { [key in string]: JsonValue } | null,
+/**
+ * The labels of the related records that the fill's relationship selects choose, by field.
+ */
+optionLabels?: { [key in string]: JsonValue },
+/**
+ * The heading, in place of the action's `modalHeading`.
+ */
+heading?: string | null,
+/**
+ * The description, in place of the action's `modalDescription`.
+ */
+description?: string | null,
+/**
+ * The states of the entries of the action's `modalContent`.
+ */
+content?: EntryStates | null, };
 
 /**
  * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and

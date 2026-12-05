@@ -328,7 +328,9 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
                 .patch(&path, pages::update::<P>)
                 .middleware(HandlePrecognitiveRequests);
         }
-        route.post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P>);
+        route
+            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P>)
+            .middleware(HandlePrecognitiveRequests);
     }
 }
 
