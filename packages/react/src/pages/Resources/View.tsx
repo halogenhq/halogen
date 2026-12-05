@@ -7,7 +7,7 @@ import { recordTitle } from '@/lib/record';
 import type { ActionItem, LayoutProps, RecordActionState, RelationManagerTab, SharedData, Widget } from '@/types';
 
 type Props = RecordViewProps & {
-    /** The header's actions, the built-in Edit, and what each is on the record. */
+    /** The header's actions, by default the built-in Edit, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
     /** The tabs of the record's relation managers, which only show the related records here. */

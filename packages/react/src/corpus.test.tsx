@@ -184,7 +184,7 @@ function FormPage({ testCase }: { testCase: Extract<Case, { form: Form }> }) {
 
 /**
  * The list page of `resource` over `records`, each of which allows everything: every ability, every record action and
- * every bulk action. A table with header actions is a relation manager's, which its owner's page shows.
+ * every bulk action, and the user may run each of the toolbar's actions that run on no record. A table with header actions is a relation manager's, which its owner's page shows.
  */
 function ListPage({ resource, records }: { resource: Resource; records: ResourceRecord[] }) {
     const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
@@ -195,7 +195,16 @@ function ListPage({ resource, records }: { resource: Resource; records: Resource
     const recordActions: RecordActionStates = each(() =>
         Object.fromEntries(names(resource.table.recordActions).map((action) => [action.name, {}])),
     );
-    const bulkActions: BulkActionNames = each(() => names(resource.table.toolbarActions).map((action) => action.name));
+    const bulkActions: BulkActionNames = each(() =>
+        names(resource.table.toolbarActions)
+            .filter((action) => !action.isResourceAction)
+            .map((action) => action.name),
+    );
+    const toolbarStates = Object.fromEntries(
+        names(resource.table.toolbarActions)
+            .filter((action) => action.isResourceAction)
+            .map((action) => [action.name, {}]),
+    );
     const query: TableQuery = {
         search: null,
         sort: null,
@@ -240,6 +249,7 @@ function ListPage({ resource, records }: { resource: Resource; records: Resource
             can={can}
             recordActions={recordActions}
             bulkActions={bulkActions}
+            toolbarStates={toolbarStates}
             query={query}
         />
     );

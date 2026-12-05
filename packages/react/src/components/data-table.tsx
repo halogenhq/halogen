@@ -13,16 +13,7 @@ import {
     type Column as TanStackColumn,
     type SortingState,
 } from '@tanstack/react-table';
-import {
-    ArrowDownIcon,
-    ArrowUpDownIcon,
-    ArrowUpIcon,
-    CircleHelpIcon,
-    Columns3Icon,
-    DownloadIcon,
-    SearchIcon,
-    UploadIcon,
-} from 'lucide-react';
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CircleHelpIcon, Columns3Icon, SearchIcon } from 'lucide-react';
 import {
     createContext,
     lazy,
@@ -77,6 +68,7 @@ import type {
     FilterValue,
     RecordAbilities,
     RecordAbility,
+    RecordActionState,
     RecordActionStates,
     RecordUrls,
     Records,
@@ -85,16 +77,12 @@ import type {
     TableQuery,
 } from '@/types';
 
-// The column manager's controls load apart from the list's own code, as the list shows, the bulk actions' bar once a
-// record is selected, and the import's dialog once it first opens.
+// The column manager's controls and the toolbar load apart from the list's own code, as the list shows.
 const ColumnManager = lazy(() =>
     import('@/components/column-manager').then((module) => ({ default: module.ColumnManager })),
 );
 const DataTableBulkBar = lazy(() =>
     import('@/components/data-table-bulk-bar').then((module) => ({ default: module.DataTableBulkBar })),
-);
-const ImportDialog = lazy(() =>
-    import('@/components/import-dialog').then((module) => ({ default: module.ImportDialog })),
 );
 
 const features = tableFeatures({
@@ -126,6 +114,8 @@ type Props = {
     recordUrls?: RecordUrls;
     recordActions?: RecordActionStates;
     bulkActions?: BulkActionNames;
+    /** What each of the toolbar's actions that run on no record is for the user, by name. */
+    toolbarStates?: Record<string, RecordActionState>;
     query: TableQuery;
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
     tabCounts?: Record<string, number> | null;
@@ -135,16 +125,6 @@ type Props = {
     embedded?: EmbeddedTable;
 };
 type Params = Record<string, FilterValue | number | undefined>;
-
-/** `params` as a query string, with a list's values under `key[]`, as the server reads a repeated filter. */
-function queryString(params: Params): string {
-    const search = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) {
-        if (Array.isArray(value)) for (const item of value) search.append(`${key}[]`, item);
-        else if (value !== undefined) search.append(key, String(value));
-    }
-    return search.toString();
-}
 
 /** The props that change with the list's query: its records, and what they allow. */
 const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions'];
@@ -198,6 +178,7 @@ export function DataTable({
     recordUrls = NO_RECORD_URLS,
     recordActions = NO_RECORD_ACTIONS,
     bulkActions = NO_BULK_ACTIONS,
+    toolbarStates = NO_STATES,
     query,
     tabCounts,
     canCreate = false,
@@ -530,19 +511,6 @@ export function DataTable({
 
     const narrowed = !!query.search || Object.keys(filters).length > 0;
     const visibleColumns = table.getVisibleLeafColumns().length;
-    const exportable = resource.table.exportable && !embedded;
-    // A write, so that no cross-site page can start one. The export holds every record that the list's search, filters,
-    // tab and sort select, rather than its page. The server sends the browser to a one-time link that downloads the file
-    // and leaves the list as it is, or back to the list with a toast when the export is queued or refused.
-    const startExport = () =>
-        router.post(
-            `${base}/exports`,
-            { query: queryString(listParams({ page: undefined, per_page: undefined })) },
-            { preserveScroll: true, preserveState: true },
-        );
-    const importer = embedded ? undefined : (resource.table.importer ?? undefined);
-    // Whether the import's dialog is open, or `undefined` until it first opens.
-    const [importing, setImporting] = useState<boolean>();
 
     return (
         <div data-halogen-table="" className="flex flex-col gap-4">
@@ -582,45 +550,16 @@ export function DataTable({
                     onChange={changeFilter}
                     onReset={reset}
                 />
-                {importer && (
-                    <Button variant="outline" className="ml-auto" onClick={() => setImporting(true)}>
-                        <UploadIcon />
-                        {t('table.import')}
-                    </Button>
-                )}
-                {exportable && (
-                    <Button
-                        variant="outline"
-                        className={cn(!importer && 'ml-auto')}
-                        disabled={writing}
-                        onClick={startExport}
-                    >
-                        <DownloadIcon />
-                        {t('table.export')}
-                    </Button>
-                )}
-                {importer && importing !== undefined && (
-                    <Suspense>
-                        <ImportDialog
-                            importer={importer}
-                            url={`${base}/import`}
-                            slug={resource.slug}
-                            label={resource.pluralModelLabel}
-                            open={importing}
-                            onOpenChange={setImporting}
-                        />
-                    </Suspense>
-                )}
                 <Suspense
                     fallback={
-                        <Button variant="outline" className={cn(!exportable && !importer && 'ml-auto')}>
+                        <Button variant="outline" className="ml-auto">
                             <Columns3Icon />
                             {t('table.columns')}
                         </Button>
                     }
                 >
                     <ColumnManager
-                        className={cn(!exportable && !importer && 'ml-auto')}
+                        className="ml-auto"
                         columns={table.getAllLeafColumns().filter((column) => schemaColumns.has(column.id))}
                         labels={schemaColumns}
                         layout={layout}
@@ -643,7 +582,7 @@ export function DataTable({
             />
 
             {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
-            {(selection.allMatching || table.getSelectedRowIds().length > 0) && (
+            {resource.table.toolbarActions.length > 0 && (
                 <Suspense>
                     <DataTableBulkBar
                         table={table}
@@ -653,6 +592,7 @@ export function DataTable({
                         query={query}
                         base={base}
                         runner={listRunner}
+                        states={toolbarStates}
                         onDeselected={() => tableElement.current?.caption?.focus()}
                     />
                 </Suspense>
