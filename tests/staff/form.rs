@@ -506,3 +506,58 @@ async fn a_staff_member_away_from_the_newsroom_gets_their_time_zone(app: Applica
     assert_eq!(User::find_or_fail(dung.id).await?.timezone, None);
     Ok(())
 }
+
+#[laravel::test]
+async fn the_password_section_saves_alone(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let tess = create!(User::factory().author() { name: "Tess" }).await?;
+    let edit = app.halogen().edit_url::<StaffResource>(tess.id);
+    let page = app.halogen().edit::<StaffResource>(tess.id).acting_as(&admin).await;
+    let page = page.assert_halogen();
+    let security = page
+        .prop("resource.form.components.0.children.1.children.0")
+        .expect("the Security tab's section");
+    assert_eq!(
+        (&security["heading"], &security["footerActions"]),
+        (&json!("Password"), &json!(["saveSection"]))
+    );
+    let opened = page
+        .prop("record.version")
+        .cloned()
+        .expect("the edit page's record has a version");
+
+    // The section sends its own fields with the version, and the page stays on the edit page.
+    let save = |password: &str, version: &serde_json::Value| {
+        app.patch(format!(
+            "{}?_section=1",
+            app.halogen().show_url::<StaffResource>(tess.id)
+        ))
+        .json(json!({ "password": password, "password_confirmation": password, "version": version }))
+        .acting_as(&admin)
+    };
+    save("correct horse", &opened)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .assert_notified(Status::Success, "Staff member saved");
+    let saved = User::find_or_fail(tess.id).await?;
+    assert!(laravel::hash::check("correct horse", saved.password.as_ref()).await);
+    assert_eq!(
+        (saved.name.as_str(), saved.role),
+        ("Tess", Role::Author),
+        "the other fields keep their values"
+    );
+
+    // A section save from a page that another save overtook writes nothing.
+    save("battery staple", &opened)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("conflict.version", json!(saved.updated_at))
+        .missing_flash("toast");
+    let kept = User::find_or_fail(tess.id).await?;
+    assert!(laravel::hash::check("correct horse", kept.password.as_ref()).await);
+    Ok(())
+}

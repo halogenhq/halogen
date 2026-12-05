@@ -1,9 +1,11 @@
 use halogen::action::{
-    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction,
+    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, SaveSectionAction,
+    ViewAction,
 };
 use halogen::entries::TextEntry;
 use halogen::form::{
-    CheckboxList, FileUpload, FileVisibility, Form, Operation, Rule, Rules, Select, Tab, Tabs, TextInput, Textarea,
+    CheckboxList, FileUpload, FileVisibility, Form, Operation, Rule, Rules, Section, Select, Tab, Tabs, TextInput,
+    Textarea,
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{ImageColumn, Table, TernaryFilter, TextColumn};
@@ -107,17 +109,23 @@ impl StaffResource {
                 )),
             )
             .tab(
-                Tab::new("Security").icon(Icon::KeyRound).schema((
-                    TextInput::new(User::password)
-                        .password()
-                        .revealable()
-                        .required_on(Operation::Create)
-                        .min_length(8)
-                        .confirmed(),
-                    TextInput::virtual_field("password_confirmation")
-                        .label("Confirm password")
-                        .password(),
-                )),
+                // A new password is saved on its own, without the profile changes still being made.
+                Tab::new("Security")
+                    .icon(Icon::KeyRound)
+                    .schema((Section::new("Password")
+                        .description("Leave it blank to keep the current one.")
+                        .footer_actions([SaveSectionAction])
+                        .schema((
+                            TextInput::new(User::password)
+                                .password()
+                                .revealable()
+                                .required_on(Operation::Create)
+                                .min_length(8)
+                                .confirmed(),
+                            TextInput::virtual_field("password_confirmation")
+                                .label("Confirm password")
+                                .password(),
+                        )),)),
             )
             .tab(
                 Tab::new("Beats")
