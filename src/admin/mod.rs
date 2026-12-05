@@ -9,7 +9,9 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
-use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor};
+use halogen::{
+    Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor,
+};
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
@@ -35,6 +37,8 @@ pub fn panel() -> Panel<User> {
         .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
         // The blue of the anvil in the magazine's logo, from which the panel derives its accent's shades.
         .colors(Colors::new().primary("#1447e6"))
+        // The anvil leads the sidebar to the dashboard, drawn by the asset module.
+        .icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])
         // Staff reset their password, which is how an invitee sets theirs, and verify their email
         // before they use the panel.
         .password_reset()
@@ -114,8 +118,10 @@ pub fn panel() -> Panel<User> {
         .page::<pages::SettingsPage>()
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
-        // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node.
+        // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node,
+        // and the theme that Tailwind compiles from its components' utilities, which the repository keeps built.
         .asset_module("/build/halogen-extensions.js")
+        .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
