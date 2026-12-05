@@ -4,11 +4,10 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
-use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
-use super::definition::RecordFn;
-use super::{ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, check_modal};
+use super::record_less::{RecordLessAction, Runner};
+use super::{ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin};
 use crate::form::Form;
 use crate::page::Page;
 use crate::resource::BoxFuture;
@@ -65,7 +64,7 @@ pub trait PageAction<P: Page>: ActionName + Send + Sync + 'static {
 
 /// The actions in the header of the schema page `P`, in their order.
 pub struct PageActions<P: Page> {
-    actions: Vec<HeaderAction<P>>,
+    actions: Vec<RecordLessAction<P::User>>,
 }
 
 impl<P: Page> PageActions<P> {
@@ -84,14 +83,12 @@ impl<P: Page> PageActions<P> {
     pub fn add<A: PageAction<P>>(mut self) -> Self {
         assert_not_builtin::<A>(A::NAME);
         assert!(
-            self.actions.iter().all(|action| action.schema.name != A::NAME),
+            self.actions.iter().all(|action| action.name() != A::NAME),
             "the action `{}` is added twice",
             A::NAME,
         );
-        let definition = A::definition(ActionDefinition::new());
-        check_modal(A::NAME, definition.form.as_ref());
-        if let Some(field) = definition
-            .form
+        let (action, form) = RecordLessAction::defined(A::NAME, A::definition(ActionDefinition::new()));
+        if let Some(field) = form
             .iter()
             .flat_map(Form::fields)
             .find(|field| field.relationship().is_some())
@@ -102,16 +99,10 @@ impl<P: Page> PageActions<P> {
                 field.name(),
             );
         }
-        self.actions.push(HeaderAction {
-            schema: definition.to_schema(A::NAME),
-            visible: definition.visible,
-            disabled: definition.disabled,
-            rate_limit: definition.rate_limit,
-            runner: Box::new(Typed::<A, P> {
-                form: definition.form,
-                action: PhantomData,
-            }),
-        });
+        self.actions.push(action.with_runner(Box::new(Typed::<A, P> {
+            form,
+            action: PhantomData,
+        })));
         self
     }
 
@@ -120,15 +111,13 @@ impl<P: Page> PageActions<P> {
         self.actions.iter().map(|action| action.schema.clone().into()).collect()
     }
 
-    /// The actions that `user` may run, as the page receives them, with their modals as `user` may see
-    /// them, and disabled where their `disabled` closure says so.
+    /// The actions that the page shows `user`, as the page receives them, with their modals as `user`
+    /// may see them.
     pub(crate) async fn to_schema_for(&self, user: &P::User) -> laravel::Result<Vec<schema::ActionItem>> {
         let mut items = Vec::new();
         for action in &self.actions {
-            if action.is_visible() && action.runner.authorize(user).await?.allowed() {
-                let mut schema = action.schema.clone();
-                schema.schema = action.runner.modal_for(user).await?;
-                items.push(schema.into());
+            if action.page_state(user).await?.is_some() {
+                items.push(action.schema_for(user).await?.into());
             }
         }
         Ok(items)
@@ -146,14 +135,11 @@ impl<P: Page> PageActions<P> {
         let action = self
             .actions
             .iter()
-            .find(|action| action.schema.name == name)
+            .find(|action| action.name() == name)
             .ok_or_else(|| laravel::abort(404))?;
-        if !action.is_visible() || action.is_disabled() {
-            return Err(laravel::abort(403));
-        }
-        action.runner.authorize(user).await?.authorize()?;
-        super::throttle(action.rate_limit, user, &format!("page:{}|{name}", P::SLUG)).await?;
-        action.runner.run(user, input).await
+        action.authorize(user).await?;
+        action.throttle(user, &format!("page:{}", P::SLUG)).await?;
+        action.run(user, input, &Relationships::none()).await
     }
 }
 
@@ -163,40 +149,12 @@ impl<P: Page> Default for PageActions<P> {
     }
 }
 
-/// An action that [`PageActions::add`] registered, with its type erased.
-struct HeaderAction<P: Page> {
-    schema: schema::Action,
-    visible: Option<Box<RecordFn<()>>>,
-    disabled: Option<Box<RecordFn<()>>>,
-    rate_limit: Option<Limit>,
-    runner: Box<dyn Runner<P>>,
-}
-
-impl<P: Page> HeaderAction<P> {
-    fn is_visible(&self) -> bool {
-        self.visible.as_ref().is_none_or(|visible| visible(&()))
-    }
-
-    fn is_disabled(&self) -> bool {
-        self.disabled.as_ref().is_some_and(|disabled| disabled(&()))
-    }
-}
-
-/// The typed half of a [`HeaderAction`]: the action's own `authorize` and `handle`.
-trait Runner<P: Page>: Send + Sync {
-    fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access>;
-
-    fn modal_for<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
-
-    fn run<'a>(&'a self, user: &'a P::User, input: Map<String, Value>) -> BoxFuture<'a, ActionResult>;
-}
-
 struct Typed<A: PageAction<P>, P: Page> {
     form: Option<Form<A::Input>>,
     action: PhantomData<fn() -> (A, P)>,
 }
 
-impl<A: PageAction<P>, P: Page> Runner<P> for Typed<A, P> {
+impl<A: PageAction<P>, P: Page> Runner<P::User> for Typed<A, P> {
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
         Box::pin(A::authorize(user))
     }
@@ -205,9 +163,14 @@ impl<A: PageAction<P>, P: Page> Runner<P> for Typed<A, P> {
         Box::pin(super::modal_for(self.form.as_ref(), user))
     }
 
-    fn run<'a>(&'a self, user: &'a P::User, input: Map<String, Value>) -> BoxFuture<'a, ActionResult> {
+    fn run<'a>(
+        &'a self,
+        user: &'a P::User,
+        input: Map<String, Value>,
+        relationships: &'a Relationships<'a, P::User>,
+    ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
-            let input = super::validate::<A::Input, _>(self.form.as_ref(), user, input, &Relationships::none()).await?;
+            let input = super::validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
             A::handle(user, input).await
         })
     }

@@ -8,12 +8,7 @@ use crate::{ActionResult, Notification, Panel};
 
 /// Runs an action in a schema page's header, `POST {panel}/{slug}/actions/{action}`, with the
 /// modal's input as the JSON body, under the page's policy and the action's `authorize`, then shows
-/// the action's toast and goes where it leads, or back.
-///
-/// An error of the action's own `handle`, such as `laravel::abort_with(409, "..")`, shows its message
-/// as a danger toast on the page. An unknown action stays a `404`, a denied one a `403`, invalid input
-/// a `422` with the fields' errors, and a run over the action's rate limit a `429`. A Precognition
-/// request (D29) validates the input and runs nothing, answering `204` when it is valid.
+/// the action's toast and goes where it leads, or back (see [`respond`]).
 pub async fn store<P: Page>(
     panel: Inject<Panel<P::User>>,
     Authenticated(user): Authenticated<P::User>,
@@ -22,7 +17,17 @@ pub async fn store<P: Page>(
 ) -> laravel::Result<Response> {
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
-    let ran = page.actions().run(&user, &action, input).await;
+    respond(page.actions().run(&user, &action, input).await)
+}
+
+/// The answer to a run of an action that runs on no record, a schema page's or a resource's: its
+/// toast, then the page it leads to, or back.
+///
+/// An error of the action's own `handle`, such as `laravel::abort_with(409, "..")`, shows its message
+/// as a danger toast on the page. An unknown action stays a `404`, a denied one a `403`, invalid input
+/// a `422` with the fields' errors, and a run over the action's rate limit a `429`. A Precognition
+/// request (D29) validates the input and runs nothing, answering `204` when it is valid.
+pub(super) fn respond(ran: laravel::Result<ActionResult>) -> laravel::Result<Response> {
     if Precognition::current().is_some() {
         return precognition::respond(ran);
     }

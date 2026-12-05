@@ -336,7 +336,7 @@ export type Icon = "a-arrow-down" | "a-arrow-up" | "a-large-small" | "activity" 
  * A place where the panel shows an icon of its own, which a panel's `icons` replaces, named as
  * Filament's icon aliases are.
  */
-export type IconAlias = "dashboardNavigationItem" | "sidebarGroupCollapseButton" | "topbarOpenDatabaseNotificationsButton" | "themeSwitcherLightButton" | "themeSwitcherDarkButton" | "themeSwitcherSystemButton" | "userMenuLogoutButton" | "tablesSearchField" | "tablesFiltersTriggerButton" | "createAction" | "viewAction" | "editAction" | "deleteAction" | "attachAction" | "detachAction" | "associateAction" | "dissociateAction";
+export type IconAlias = "dashboardNavigationItem" | "sidebarGroupCollapseButton" | "topbarOpenDatabaseNotificationsButton" | "themeSwitcherLightButton" | "themeSwitcherDarkButton" | "themeSwitcherSystemButton" | "userMenuLogoutButton" | "tablesSearchField" | "tablesFiltersTriggerButton" | "createAction" | "viewAction" | "editAction" | "deleteAction" | "attachAction" | "detachAction" | "associateAction" | "dissociateAction" | "exportAction" | "importAction";
 
 /**
  * A color from the panel's palette, as Filament names them. The renderer maps each one to a theme
@@ -4446,12 +4446,8 @@ createAnother?: boolean,
  */
 searchable?: boolean,
 /**
- * Whether the list offers its records as a file, as its search, filters, tab and sort select
- * them.
- */
-exportable?: boolean,
-/**
- * The import that writes the list's records from a CSV file.
+ * The import that writes the list's records from a CSV file, which the built-in `import` action
+ * opens wherever the resource places it.
  */
 importer?: Importer | null,
 /**
@@ -5157,6 +5153,11 @@ extraFooterActions?: Array<Action>,
  */
 inModal?: boolean,
 /**
+ * Whether the action runs on no record, as a resource's list or create page runs it: at
+ * `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
+ */
+isResourceAction?: boolean,
+/**
  * Whether a bulk action clears the selection once it has run.
  */
 deselectRecordsAfterCompletion?: boolean,
@@ -5188,10 +5189,11 @@ export type ActionView = "button" | "link" | "iconButton";
  * `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
  * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
  * relation manager's table also creates a related record (`CreateAction`), links one
- * (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). Any
+ * (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). A
+ * resource's list downloads its records (`export`) and writes them from a file (`import`). Any
  * other action's name is the host's, which the renderer can't know, and which can't be one of these.
  */
-export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate";
+export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate" | "export" | "import";
 
 /**
  * How wide something is at most, a modal or a page's content, by Tailwind's names for the sizes, as

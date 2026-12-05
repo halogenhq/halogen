@@ -15,7 +15,9 @@ use crate::form::{FieldAccess, file_urls, save_alone};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
-use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQuery, Update, key_segment};
+use crate::resource::{
+    FormRecord, IndexRecords, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update, key_segment,
+};
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
@@ -23,7 +25,8 @@ use crate::widgets::{Location, resource_props};
 use crate::{Notification, NotificationAction, Panel, RedirectPage, Resource};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
-/// with what the user may do to each, its widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
+/// with what the user may do to each, its header's actions with what each is for the user, its
+/// widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
 /// only when the visit asks for its prop, so that a partial reload, such as the bell's or a widget's,
 /// lists no records.
 pub async fn index<U: PanelUser>(
@@ -57,6 +60,7 @@ pub async fn index<U: PanelUser>(
     let widgets = resource_props(&panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(&panel, &user, &resource, &schema);
     let action_modal = action_runs::modal_prop(&panel, &user, &resource, query_string);
+    let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let page = (&resource, &user, &query);
     let props = props! {
             resource => schema_prop,
@@ -72,6 +76,8 @@ pub async fn index<U: PanelUser>(
             }),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
+            headerActions => header_actions,
+            actionStates => action_states,
             actionModal => action_modal,
     };
     let props = props.into_iter().chain(widgets).collect::<Props>();
@@ -102,6 +108,24 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
 }
 
+/// The props of the header of the list or the create page, `page`: its actions, and what each is for
+/// the user, which a request reads once for both.
+fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: RecordLessPage) -> (Prop, Prop) {
+    let header = || {
+        let inputs = (Arc::clone(resource), user.clone());
+        memo::once(
+            (resource.slug().to_owned(), page),
+            inputs,
+            move |(resource, user)| async move { resource.page_header_for(&user, page).await.map(Arc::new) },
+        )
+    };
+    let (actions, states): (_, _) = (header(), header());
+    (
+        inertia::lazy(async move || actions.await.map(|header: Arc<PageHeader>| header.actions.clone())),
+        inertia::lazy(async move || states.await.map(|header: Arc<PageHeader>| header.states.clone())),
+    )
+}
+
 /// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
 /// which lists no records. A table that doesn't count its records, because it pages without a total,
 /// has none.
@@ -123,8 +147,9 @@ async fn tab_counts<U: PanelUser>(
     Ok(counts)
 }
 
-/// The create page, under the policy's `create`. Its URL's `fill[..]` starts fields with values, as
-/// `?fill[post_id]=12`, which `Resource::create_form_for` keeps or leaves out.
+/// The create page, under the policy's `create`, with its header's actions. Its URL's `fill[..]`
+/// starts fields with values, as `?fill[post_id]=12`, which `Resource::create_form_for` keeps or
+/// leaves out.
 pub async fn create<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -138,11 +163,17 @@ pub async fn create<U: PanelUser>(
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
     let form = resource.create_form_for(&user, fill).await?;
     let (schema, access, schema_prop) = once_schema(with_form(&*resource, &user, form).await?)?;
+    let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     Ok(inertia::render(
         "Halogen/Resources/Create",
-        props! { resource => schema_prop, optionLabels => option_labels },
+        props! {
+            resource => schema_prop,
+            optionLabels => option_labels,
+            headerActions => header_actions,
+            actionStates => action_states,
+        },
     )
     .without_ssr())
 }
@@ -184,8 +215,8 @@ pub async fn store<U: PanelUser>(
 }
 
 /// The View page: the record's infolist, or else its form read-only, under the policy's `view`, or
-/// its `update` when the resource declares no `view`, with `EditAction` in its header, and its
-/// relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
+/// its `update` when the resource declares no `view`, with its header's actions, `EditAction` by
+/// default, and its relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
 /// prop `lazyEntries.<key>`.
 pub async fn show<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -200,8 +231,8 @@ pub async fn show<U: PanelUser>(
     record_page(&panel, &user, resource, &key, &request, record, Operation::View).await
 }
 
-/// The edit page, under the policy's `update`, with `DeleteAction` in its header, and its relation
-/// managers.
+/// The edit page, under the policy's `update`, with its header's actions, `ViewAction` and
+/// `DeleteAction` by default, and its relation managers.
 pub async fn edit<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,

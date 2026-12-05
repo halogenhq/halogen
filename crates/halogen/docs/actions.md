@@ -10,6 +10,7 @@
 - [How an action shows](#how-an-action-shows)
 - [Results and notifications](#results-and-notifications)
 - [Listing a resource's actions](#listing-a-resources-actions)
+- [Resource actions](#resource-actions)
 - [URL actions](#url-actions)
 - [Bulk actions](#bulk-actions)
 - [Page actions](#page-actions)
@@ -20,9 +21,10 @@
 
 An action is an operation that a user runs from the panel, such as publishing a post. It is a type, not a string: `#[derive(halogen::Action)]` names it on the wire by its type's name in kebab case, `publish-selected` for `PublishSelected`, and implementing `Action<PostResource>` makes it an action of the posts resource, whose records it receives typed. Lists and tests name it by its type, as `actions.add::<Publish>()` and `call_action::<PostResource, Publish>(..)`, so an action that isn't one of the resource's fails to compile.
 
-An action is one of five kinds:
+An action is one of six kinds:
 
-- A record action runs on one record, from its row.
+- A record action runs on one record, from its row or the header of its edit or View page.
+- A [resource action](#resource-actions) runs on no record, from the header of any of a resource's pages or from its table's toolbar.
 - A [bulk action](#bulk-actions) runs on the records selected in the list.
 - A [page action](#page-actions) runs on no record, from a schema page's header.
 - A [user menu action](#user-menu-actions) runs on no record, from the user menu.
@@ -112,7 +114,7 @@ A record action's modal can show the record it opens for. The page asks for what
 | `modal_description_with(\|record\| ..)` | The text under the heading, worded for the record, in place of `modal_description`. |
 | `content(Infolist::new().components((..)))` | The record's entries above the fields, read-only, as the View page shows its infolist (see [Entries](entries.md)). The panel fails to boot when it has a lazy section, which the modal shows at once. |
 
-`fill`'s user is the resource's user type, which the panel checks as it boots. A bulk, page or user menu action has no one record to show, so the panel fails to boot when one of them sets these. Handing a post to another writer opens on the post's current author, among the staff that the post form's author select offers:
+`fill`'s user is the resource's user type, which the panel checks as it boots. A bulk, resource, page or user menu action has no one record to show, so the panel fails to boot when one of them sets these. Handing a post to another writer opens on the post's current author, among the staff that the post form's author select offers:
 
 ```rust
 # use app::*;
@@ -164,7 +166,7 @@ impl Action<PostResource> for ChangeAuthor {
 
 ### Steps
 
-`steps([Step::new("Event").schema((..)), Step::new("Time").schema((..))])` lays a long modal out as a wizard of `halogen::form::Step`s, in place of `schema((..))`, which the user goes through one step at a time. "Next" sends the step's fields to the action's endpoint as a Precognition request and opens the next step once they are valid, and the last step runs the action. The modal keeps its open step to itself, out of the page's URL, and starts again at the first step each time it opens. Each kind of action, bulk and page actions included, takes steps.
+`steps([Step::new("Event").schema((..)), Step::new("Time").schema((..))])` lays a long modal out as a wizard of `halogen::form::Step`s, in place of `schema((..))`, which the user goes through one step at a time. "Next" sends the step's fields to the action's endpoint as a Precognition request and opens the next step once they are valid, and the last step runs the action. The modal keeps its open step to itself, out of the page's URL, and starts again at the first step each time it opens. Each kind of action, bulk, resource and page actions included, takes steps.
 
 ### Footer actions
 
@@ -318,9 +320,22 @@ A `Notification` has a title and a `body`, and a `status`, `Success`, `Warning`,
 
 ## Listing a resource's actions
 
-A resource lists its record actions in `record_actions`, in the order the rows show them, and groups some in a dropdown menu with `ActionGroup`. It lists its bulk actions in `toolbar_actions`, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in action's. Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete.
+A resource lists its actions by where they show, each list in the order it shows them:
 
-An action compiles in a resource's list only when it is that resource's. Two actions of one name, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot. The moderation queue approves a comment once the moderator has read it whole in the modal, which the list's row cuts short, or approves the selected ones at once:
+| Function | Place | Unless declared |
+|---|---|---|
+| `record_actions(actions: Actions<Self>)` | Each row of the list | Edit and Delete in one menu |
+| `toolbar_actions(actions: BulkActions<Self>)` | The table's toolbar | A bulk delete |
+| `index_header_actions(actions: Actions<Self>)` | The list's header, beside New | The import and the export that the resource configures, unless the toolbar shows them |
+| `create_header_actions(actions: Actions<Self>)` | The create page's header | Nothing |
+| `edit_header_actions(actions: Actions<Self>)` | The edit page's header | View and Delete |
+| `view_header_actions(actions: Actions<Self>)` | The View page's header | Edit |
+
+Each function returns the list it is given, with `add::<A>()` for a record or bulk action, `add_resource_action::<A>()` for a [resource action](#resource-actions), `add_url` for a [URL action](#url-actions), and `add_export()` and `add_import()` for the list's [export and import](resources.md#exports-and-imports). `ActionGroup` and `BulkActionGroup` gather some in a dropdown menu, and `add_with` changes a definition as it adds the action, such as a built-in action's. A list that a resource declares replaces the default whole, so the edit page keeps Delete only when `edit_header_actions` adds it.
+
+An action compiles in a resource's list only when it is that resource's. The panel fails to boot when an action shows where it can't run, and names the place: a record action in the header of the list or the create page, which have no record; a resource action in a row; the export or the import anywhere but the list's header or the toolbar, or placed without the `fn export` or `fn import` that configures it, or configured and placed nowhere. Two actions of one name in one place, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot too.
+
+The edit and View pages show their record actions with what each is on the record, as the row does, and their resource actions beside them. The moderation queue approves a comment once the moderator has read it whole in the modal, which the list's row cuts short, or approves the selected ones at once:
 
 ```rust
 # use app::*;
@@ -349,6 +364,11 @@ impl CommentResource {
         actions
             .add::<Approve>()
             .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+    }
+
+    /// The moderator approves a comment they read on its edit page too.
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Approve>().add::<DeleteAction>()
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
@@ -412,9 +432,118 @@ impl BulkAction<CommentResource> for ApproveSelected {
 # fn main() {}
 ```
 
+## Resource actions
+
+A resource action runs on no record, for the resource as a whole, such as pulling a partner's feed into the posts. It implements `ResourceAction<R>`, whose `authorize` and `handle` take the user alone, as a [page action's](#page-actions) do, and whose `definition` is an `ActionDefinition<(), I>`. A resource places it in the header of any of its pages, or in its table's toolbar beside the bulk actions, with `add_resource_action::<A>()`. It runs at `{resource}/actions/{name}`, under its own `authorize`: a user it denies doesn't see it, unless it shows the denial as a tooltip, and a request that runs it anyway gets a `403`. Its modal's relationship selects choose among the records that the resource's form offers, as a record action's do.
+
+No record is locked for a resource action, so `handle` opens a transaction of its own when its writes need one, and the run dispatches no write event of its own: the models it writes dispatch theirs. The Forge's editors pull the syndication partners' feed into the posts from the list's header, beside the import of the spreadsheet that a partner sends instead, and export what the list selects from its toolbar:
+
+```rust
+# use app::*;
+use halogen::action::{Actions, BulkActions, DeleteBulkAction, ResourceAction};
+use halogen::export::ExportAction;
+use halogen::form::{Form, TextInput};
+use halogen::import::{ImportAction, ImportColumn};
+use halogen::table::{Table, TextColumn};
+use halogen::{Action, ActionDefinition, ActionResult, Icon};
+use laravel::auth::Access;
+use laravel::http::client;
+use serde::Deserialize;
+
+use crate::admin::actions::PartnerFeedConfig;
+use crate::models::{Post, PostPolicy, User};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255),
+            TextInput::new(Post::canonical_url).url(),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action
+    }
+
+    fn import(action: ImportAction<Post>) -> ImportAction<Post> {
+        action
+            .columns([
+                ImportColumn::new(Post::title).required_mapping(),
+                ImportColumn::new(Post::canonical_url).required_mapping(),
+            ])
+            .resolve_record(Post::canonical_url)
+    }
+
+    /// The partners' articles come in from above the list, by their feed or by their spreadsheet.
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_resource_action::<SyncPartnerFeed>().add_import()
+    }
+
+    /// The export sits with the selection's actions, as it exports what the list above it selects.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add_export().add::<DeleteBulkAction>()
+    }
+}
+
+/// An article of the partners' feed.
+#[derive(Deserialize)]
+struct FeedArticle {
+    title: String,
+    url: String,
+}
+
+/// Files the partners' new articles as drafts of the editor's, by their original URL.
+#[derive(Action)]
+pub struct SyncPartnerFeed;
+
+impl ResourceAction<PostResource> for SyncPartnerFeed {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .label("Sync partner feed")
+            .icon(Icon::Rss)
+            .requires_confirmation()
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(PostPolicy::sync_partner_feed(user))
+    }
+
+    async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let url = laravel::config().section::<PartnerFeedConfig>().url.clone();
+        let articles: Vec<FeedArticle> = client::get(&url).ensure_successful().await?.json()?;
+        let mut filed = 0;
+        for article in articles {
+            let found = Post::query()
+                .filter(Post::canonical_url.eq(article.url.as_str()))
+                .first()
+                .await?;
+            if found.is_none() {
+                Post::create()
+                    .user_id(user.id)
+                    .title(article.title)
+                    .canonical_url(Some(article.url))
+                    .await?;
+                filed += 1;
+            }
+        }
+        Ok(ActionResult::success(format!("Filed {filed} new articles.")))
+    }
+}
+# fn main() {}
+```
+
+The toolbar shows above the table whenever it has an action. A bulk action in it stays disabled, with a tooltip that asks to select records first, until some are selected, while a resource action, the export and the import run from it at once. The export downloads the records that the list's search, filters, tab and sort select, wherever it shows. `halogen::testing` runs a resource action with `call_resource_action::<PostResource, SyncPartnerFeed>(())`, and `assert_header_action_visible` finds it in the header of any of the resource's pages (see [Testing](testing.md#actions)).
+
 ## URL actions
 
-A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens the page in another tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action, since a `javascript:` URL could run script in the panel. A URL action has no `authorize`, since it writes nothing, so link only to what the user may see. `add_url` lists it, in a group or on its own. A syndicated post links to where it first ran:
+A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens the page in another tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action, since a `javascript:` URL could run script in the panel. A URL action has no `authorize`, since it writes nothing, so link only to what the user may see. `add_url` lists it in a row or in the edit or View page's header, in a group or on its own. A syndicated post links to where it first ran:
 
 ```rust
 # use app::*;
@@ -450,6 +579,10 @@ impl PostResource {
                 .add::<EditAction>()
                 .add::<DeleteAction>(),
         )
+    }
+
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_url(open_original()).add::<EditAction>()
     }
 }
 # fn main() {}
@@ -614,11 +747,13 @@ impl UserMenuAction<User> for ClearMyDrafts {
 | Action | Where | Does |
 |---|---|---|
 | `EditAction` | Rows, the View page's header, relation managers | Opens the record's edit page, or a relation manager's edit modal. |
-| `ViewAction` | Rows | Opens the record's View page, or with `in_modal()` shows it in a modal over the list. |
+| `ViewAction` | Rows, the edit page's header | Opens the record's View page, or with `in_modal()` shows it in a modal over the list. |
 | `DeleteAction` | Rows, the edit page's header, relation managers | Deletes the record, after the policy's `delete` allows it and the user confirms. |
 | `DeleteBulkAction` | The toolbar | Deletes each selected record that the policy's `delete` allows. |
+| The export, `add_export()` | The list's header or the toolbar | Downloads the records that the list's search, filters, tab and sort select, as the resource's `fn export` configures it. |
+| The import, `add_import()` | The list's header or the toolbar | Opens the dialog of the resource's `fn import`, which writes records from a CSV file. |
 | `CreateAction` | A relation manager's header | Creates a related record through the relation, in a modal of the manager's form. |
 | `AttachAction`, `DetachAction` | A `#[belongs_to_many]` relation manager | Links existing records to the owner, and unlinks them, leaving the records themselves. |
 | `AssociateAction`, `DissociateAction` | A relation manager with a `foreign_key` | Sets existing records' foreign key to the owner, and clears it. |
 
-The first four are in `halogen::action`, and the relation managers' in `halogen::relation_manager` (see [Relation managers](resources.md#relation-managers)). They are types like any other action, so `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` changes one, and `halogen::testing` runs them as it runs yours (see [Testing](testing.md#actions)). A delete goes back to the list page, with the search, filters and page it came from.
+The first four are in `halogen::action`, and the relation managers' in `halogen::relation_manager` (see [Relation managers](resources.md#relation-managers)). They are types like any other action, so `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` changes one, and `halogen::testing` runs them as it runs yours (see [Testing](testing.md#actions)). The export and the import run at the list's own endpoints, under the checks that [Exports and imports](resources.md#exports-and-imports) describes. A delete goes back to the list page, with the search, filters and page it came from.

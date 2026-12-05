@@ -399,8 +399,9 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the header of an edit or View page shows the action `A`, such as `DeleteAction` on
-    /// the edit page: the policy lets the user run it on the record.
+    /// Assert that the header of a resource's page shows the action `A`, such as `DeleteAction` on the
+    /// edit page, or a resource action on the list: the policy lets the user run it, on the page's
+    /// record when it has one.
     #[track_caller]
     pub fn assert_header_action_visible<A: ActionName>(&self) -> &Self {
         let shown = self.header_actions();
@@ -412,7 +413,7 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the header of an edit or View page hides the action `A`.
+    /// Assert that the header of a resource's page hides the action `A`.
     #[track_caller]
     pub fn assert_header_action_hidden<A: ActionName>(&self) -> &Self {
         let shown = self.header_actions();

@@ -372,11 +372,8 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
-    /// Whether the list offers its records as a file, as its search, filters, tab and sort select
-    /// them.
-    #[serde(default, skip_serializing_if = "components::is_false")]
-    pub exportable: bool,
-    /// The import that writes the list's records from a CSV file.
+    /// The import that writes the list's records from a CSV file, which the built-in `import` action
+    /// opens wherever the resource places it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub importer: Option<Importer>,
     /// The page sizes that the per-page selector offers, the only ones a request may ask for.
@@ -632,7 +629,6 @@ mod tests {
                 }),
                 create_another: true,
                 searchable: true,
-                exportable: true,
                 importer: Some(Importer {
                     columns: vec![ImportColumn {
                         name: "email".into(),

@@ -195,10 +195,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             query
         }),
     };
-    // Without its own lists, a resource shows Edit and Delete in each row's menu, and offers Delete
-    // on the selected records. A relation manager shows Edit and Delete in each row, and Create in its
-    // header.
+    // Without its own lists, a resource shows Edit and Delete in each row's menu, offers Delete on
+    // the selected records, View and Delete in the edit page's header, Edit in the View page's, and
+    // its import and export in the list's. A relation manager shows Edit and Delete in each row, and
+    // Create in its header.
     let lists = |name: &str, kind: &str, module: &str, generic: &str, default: TokenStream| match function(name) {
+        Some(actions) if manager.is_some() && name.ends_with("_header_actions") => Err(syn::Error::new_spanned(
+            &actions.sig.ident,
+            format!(
+                "a relation manager has no pages of its own, so it has no `{name}`: declare it in the related model's \
+                 resource, or list the manager's header actions in `header_actions`"
+            ),
+        )),
         Some(actions) if actions.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
             actions.sig.asyncness,
             format!(
@@ -235,6 +243,59 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 "<Self>",
                 quote!(::halogen::action::BulkActions::new().add::<::halogen::action::DeleteBulkAction>()),
             )?;
+            // The list's header shows the import and the export that the resource configures, unless
+            // the toolbar shows them.
+            let place = |configured: bool, method: TokenStream, name: TokenStream| {
+                configured.then(|| {
+                    quote! {
+                        let actions = match toolbar_actions.has_builtin(::halogen::schema::BuiltinActionName::#name) {
+                            true => actions,
+                            false => actions.#method(),
+                        };
+                    }
+                })
+            };
+            let (place_import, place_export) = (
+                place(import.is_some(), quote!(add_import), quote!(Import)),
+                place(export.is_some(), quote!(add_export), quote!(Export)),
+            );
+            let index_header_actions = lists(
+                "index_header_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!({
+                    let actions = ::halogen::action::Actions::new();
+                    #place_import
+                    #place_export
+                    actions
+                }),
+            )?;
+            let create_header_actions = lists(
+                "create_header_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!(::halogen::action::Actions::new()),
+            )?;
+            let edit_header_actions = lists(
+                "edit_header_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!(
+                    ::halogen::action::Actions::new()
+                        .add::<::halogen::action::ViewAction>()
+                        .add::<::halogen::action::DeleteAction>()
+                ),
+            )?;
+            let view_header_actions = lists(
+                "view_header_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!(::halogen::action::Actions::new().add::<::halogen::action::EditAction>()),
+            )?;
             let relation_managers = match function("relation_managers") {
                 Some(managers) => {
                     let name = &managers.sig.ident;
@@ -260,8 +321,63 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             quote! {
                 let record_actions = #record_actions;
                 let toolbar_actions = #toolbar_actions;
-                let edit_actions = ::halogen::action::Actions::new().add::<::halogen::action::DeleteAction>();
-                let view_actions = ::halogen::action::Actions::new().add::<::halogen::action::EditAction>();
+                let index_actions = #index_header_actions;
+                let create_actions = #create_header_actions;
+                let edit_actions = #edit_header_actions;
+                let view_actions = #view_header_actions;
+                // Each action shows where it can run: a record action where there is a record, an
+                // action that runs on no record in a header or the toolbar, and the export and the
+                // import in the list's header or its toolbar, once the resource configures them.
+                for (place, actions) in [("index_header_actions", &index_actions), ("create_header_actions", &create_actions)] {
+                    for name in actions.record_action_names() {
+                        problems.push(::std::format!(
+                            "{}'s `{place}` shows `{name}`, which runs on a record, and the page has none: show it in \
+                             `record_actions`, `edit_header_actions` or `view_header_actions`",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                }
+                for name in record_actions.record_less_names() {
+                    problems.push(::std::format!(
+                        "{}'s `record_actions` shows `{name}`, which runs on no record: show it in a page's header \
+                         actions or in `toolbar_actions`",
+                        ::core::stringify!(#resource),
+                    ));
+                }
+                for (builtin, method, configured) in [
+                    (::halogen::schema::BuiltinActionName::Export, "export", export.is_some()),
+                    (::halogen::schema::BuiltinActionName::Import, "import", import.is_some()),
+                ] {
+                    let elsewhere = [
+                        ("record_actions", &record_actions),
+                        ("create_header_actions", &create_actions),
+                        ("edit_header_actions", &edit_actions),
+                        ("view_header_actions", &view_actions),
+                    ]
+                    .into_iter()
+                    .filter(|(_, actions)| actions.has_builtin(builtin));
+                    for (place, _) in elsewhere {
+                        problems.push(::std::format!(
+                            "{}'s `{place}` shows the {method}, which only the list's header and the table's toolbar \
+                             can show: move `add_{method}()` to `index_header_actions` or `toolbar_actions`",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                    let placed = index_actions.has_builtin(builtin) || toolbar_actions.has_builtin(builtin);
+                    if placed && !configured {
+                        problems.push(::std::format!(
+                            "{} shows the {method}, which it doesn't configure: add `fn {method}`",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                    if configured && !placed {
+                        problems.push(::std::format!(
+                            "{}'s `fn {method}` configures the {method}, which no place shows: add `add_{method}()` to \
+                             `index_header_actions` or `toolbar_actions`",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                }
                 let relation_managers = #relation_managers;
                 let header_widgets = #header_widgets;
                 let footer_widgets = #footer_widgets;
@@ -784,6 +900,49 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let record = trace.query(find(user, key, scope)).await?;
                     let relationships = ::halogen::action::Relationships::new(self, related);
                     actions.modal(user, &record, &to_json(&record)?, action, input, &relationships).await
+                })
+            }
+
+            fn page_header_for<'a>(
+                &'a self,
+                user: &'a #user,
+                page: ::halogen::macro_support::RecordLessPage,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::PageHeader> {
+                ::std::boxed::Box::pin(async move {
+                    let actions = match page {
+                        ::halogen::macro_support::RecordLessPage::Index => &self.index_actions,
+                        ::halogen::macro_support::RecordLessPage::Create => &self.create_actions,
+                    };
+                    let mut states = actions.record_less_states(user).await?;
+                    // The list's states hold its toolbar's too, which run on no record.
+                    if page == ::halogen::macro_support::RecordLessPage::Index {
+                        states.extend(self.toolbar_actions.record_less_states(user).await?);
+                    }
+                    ::core::result::Result::Ok(::halogen::macro_support::PageHeader {
+                        actions: actions.to_schema_for(user).await?,
+                        states,
+                    })
+                })
+            }
+
+            fn run_record_less_action<'a>(
+                &'a self,
+                user: &'a #user,
+                action: &'a str,
+                input: Map<String, Value>,
+                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ActionResult> {
+                ::std::boxed::Box::pin(async move {
+                    let headers = [&self.index_actions, &self.create_actions, &self.edit_actions, &self.view_actions];
+                    let action = match headers.into_iter().find_map(|actions| actions.find_record_less(action).ok()) {
+                        ::core::option::Option::Some(action) => action,
+                        ::core::option::Option::None => self.toolbar_actions.find_record_less(action)?,
+                    };
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
+                    trace.authorize(action.authorize(user)).await?;
+                    action.throttle(user, &self.labels.slug).await?;
+                    let relationships = ::halogen::action::Relationships::new(self, related);
+                    trace.write(action.run(user, input, &relationships)).await
                 })
             }
         },
@@ -3044,7 +3203,6 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         schema.table = ::halogen::schema::Table {
                             record_actions: actions.record_actions,
                             toolbar_actions: actions.toolbar_actions,
-                            exportable: self.export.is_some(),
                             importer: self.import.as_ref().map(|import| import.to_schema(&self.form)),
                             ..table.to_schema()
                         };
@@ -3589,6 +3747,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         action_fields: quote! {
             record_actions: ::halogen::action::Actions<#resource>,
             toolbar_actions: ::halogen::action::BulkActions<#resource>,
+            /// The list's header actions.
+            index_actions: ::halogen::action::Actions<#resource>,
+            /// The create page's header actions.
+            create_actions: ::halogen::action::Actions<#resource>,
             /// The edit page's header actions.
             edit_actions: ::halogen::action::Actions<#resource>,
             /// The View page's header actions.
@@ -3600,6 +3762,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         construct_fields: quote!(
             record_actions,
             toolbar_actions,
+            index_actions,
+            create_actions,
             edit_actions,
             view_actions,
             relation_managers,
@@ -4701,7 +4865,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 27] = [
+const HOOKS: [&str; 31] = [
     "form",
     "table",
     "infolist",
@@ -4711,6 +4875,10 @@ const HOOKS: [&str; 27] = [
     "import",
     "record_actions",
     "toolbar_actions",
+    "index_header_actions",
+    "create_header_actions",
+    "edit_header_actions",
+    "view_header_actions",
     "header_actions",
     "relation_managers",
     "header_widgets",

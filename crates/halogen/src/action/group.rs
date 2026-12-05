@@ -40,7 +40,7 @@ impl<R: ModelResource> ActionGroup<R> {
     ///
     /// As [`Actions::add_with`](super::Actions::add_with) does.
     pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
-        assert_new(self.actions.iter(), A::NAME);
+        assert_new(self.actions.iter().map(RecordAction::name), A::NAME);
         self.actions.push(RecordAction::new::<A>(configure));
         self
     }
@@ -51,7 +51,7 @@ impl<R: ModelResource> ActionGroup<R> {
     ///
     /// As [`Actions::add_url`](super::Actions::add_url) does.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
-        assert_new(self.actions.iter(), &action.name);
+        assert_new(self.actions.iter().map(RecordAction::name), &action.name);
         self.actions.push(RecordAction::from_url(action));
         self
     }

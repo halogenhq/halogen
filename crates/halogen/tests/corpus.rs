@@ -1727,7 +1727,7 @@ fn tables() -> Vec<Value> {
                     .to_schema();
                 // The resource sets these beside its table, as `#[halogen::resource]` does; no builder sets the
                 // reserved `live` yet.
-                table.exportable = true;
+                table.toolbar_actions = BulkActions::<Posts>::new().add_import().add_export().to_schema();
                 table.importer = Some(import.to_schema(&form));
                 table.live = Some(schema::Live { auto: false });
                 table

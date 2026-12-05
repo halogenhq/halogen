@@ -358,6 +358,7 @@
     "table.selection.select_page": "Select page",
     "table.selection.select_row": "Select row",
     "table.selection.count": ":count selected",
+    "table.selection.none": "Select records first.",
     "table.selection.delete": "Delete selected",
     "table.selection.all_matching": "All :records matching are selected.",
     "table.selection.all_on_page": "All :records on this page are selected.",
