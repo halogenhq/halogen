@@ -37,7 +37,7 @@ function Bell({ settings }: { settings: Settings }) {
                 {count > 0 && (
                     <span
                         aria-hidden="true"
-                        className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-medium text-primary-foreground tabular-nums"
+                        className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-medium text-primary-foreground tabular-nums"
                     >
                         {count > 99 ? '99+' : count}
                     </span>
