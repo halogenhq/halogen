@@ -1,13 +1,13 @@
 # P56: Generative UI and the assistant
 
 - **Status:** todo
-- **Effort:** about 20 d (estimate)
-- **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 6 and 7); D46, D50, D51
+- **Effort:** about 16 d for the chat (T56.4 4, T56.5 3, T56.7 2, T56.8 3, T56.9 1.5, T56.10 1, T56.11 1.5) and about 13 d for the generative UI (estimates)
+- **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 6 and 7); `docs/research/filament-spec-2026-12-05.md` (section 3.8, the chat); D46, D50, D51, D56
 
-- **Milestone:** after v1 (D53)
-- **Depends on:** P55 (the tools, the access check and the confirmation), P44 (the Precision design, D45), P11 (typed aggregates, charts and stats), P49 (T49.5's `TableSource`, T49.6's saved views store), P42 (the command palette), P18 (the schema corpus), P34 (schema pages), P47 (code splitting)
+- **Milestone:** M6 for the chat (T56.4, T56.5, T56.7–T56.11, D56); after v1 for the generative UI (T56.1–T56.3, T56.6, D53)
+- **Depends on:** P55 (the tools, the access check and the confirmation), P44 (the Precision design, D45), P11 (typed aggregates, charts and stats), P49 (T49.5's `TableSource`, T49.6's saved views store), P42 (the command palette), P18 (the schema corpus), P34 (schema pages), P47 (code splitting); for the chat also P60 (T56.10's discussions), P38 (T38.7's base snapshot, which T56.9 reuses) and P49 T49.4 (the selection T56.7 shares)
 - **Upstream:** U41 (the framework's AI package). It doesn't gate the phase: until it lands, the assistant's provider layer is rig-core behind Halogen's configuration (D38's first case, D51).
-- **Priority:** must-v1 (the maintainer's decision of 2026-12-05, D46, D50, D51)
+- **Priority:** must-v1 for the chat (the maintainer's decisions of 2026-12-05, D46, D51 and D56); the generative UI after v1 (D50, D53)
 - **Goal:** the AI composes interfaces from Halogen's own catalog, never code: the panel's real tables, records, forms and charts render inside Claude, ChatGPT and VS Code through MCP Apps, and in the panel an assistant on the host's own provider answers questions, acts through the same tools and rules as MCP, and builds screens and dashboards on request that the user can save beside the declared pages. Taylor Otwell's stated direction for a first-party admin is "a mix of generative UI and fixed" (D46); Filament, Nova and React-Admin ship neither.
 
 | Task | Scope | Owns | Status |
@@ -17,7 +17,12 @@
 | T56.3 | **Generated screens.** `render-view`, an MCP tool under the `read` scope whose input schema is T56.2's, returns the resolved screen with T56.1's view. In the panel, the assistant's compositions open as a page, `{panel}/screens/preview` and `{panel}/screens/{id}` (`screens::show`, the Inertia page `Halogen/Screens/Show`), with Refresh, Save, Share with the team and Pin to navigation. A saved screen keeps its composition, never its data: each visit resolves it again for the viewer, so a colleague sees what their own policies allow, and a part that names something no longer declared shows a notice in its place. Screens use T49.6's saved views store if its shape holds them, or a store of their own beside it, decided when the task starts; pinned screens are listed under "My screens" in the navigation. Demo: see the notes below. | `crates/halogen/src/composition/screens.rs` (new), `crates/halogen/src/http/handlers/screens.rs` (new), `crates/halogen/src/{panel,routes,navigation}.rs`, `packages/react/src/pages/Screens/Show.tsx` (new) | todo |
 | T56.4 | **The assistant's server.** See the notes below. | `crates/halogen/src/assistant/{mod,provider,agent,stream,conversations}.rs` (new), `crates/halogen-macros/src/conversation.rs` (new), `crates/halogen/src/console/{install,prune}.rs`, `crates/halogen/Cargo.toml` (`rig-core`) | todo |
 | T56.5 | **The assistant's UI.** See the notes below. | `packages/react/src/components/assistant/**` (new), `packages/react/src/components/command-palette.tsx`, `packages/react/src/layouts/app-layout.tsx`, `packages/react/package.json` (`@ai-sdk/react`), `crates/halogen/resources/lang/en.json` (`assistant.*`) | todo |
-| T56.6 | **Test kit, docs and demo (D35).** `halogen::testing::fake_assistant()` scripts the provider's replies over the framework's HTTP fake (`client::fake()`), with no network: `.reply_with_tool_call("list-records", json!({..})).then_text("..")`; `assert_assistant_called::<ListRecords>(..)`, `assert_approval_requested()`; composition resolution has unit tests per rule and corpus fixtures (D31), rendered by Vitest with axe; the chat's parts have Vitest tests; the guide pages `generative-ui.md` and `assistant.md`, which say what reaches the provider. | `crates/halogen/src/testing/assistant.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/{generative-ui,assistant}.md` (new), `examples/demo/src/admin/mod.rs`, `examples/demo/.env.example`, `examples/demo/tests/pages/{screens,assistant}.rs` (new), `examples/demo/e2e/{assistant,screens}.spec.ts` (new), `examples/demo/README.md` | todo |
+| T56.6 | **Test kit, docs and demo of the generative UI (D35).** T56.11's `fake_assistant()` gains `.reply_with_composition(..)`; composition resolution has unit tests per rule and corpus fixtures (D31), rendered by Vitest with axe; the guide page `generative-ui.md`. | `crates/halogen/src/testing/assistant.rs`, `crates/halogen/docs/generative-ui.md` (new), `examples/demo/tests/pages/screens.rs` (new), `examples/demo/e2e/screens.spec.ts` (new), `examples/demo/README.md` | todo |
+| T56.7 | **Context sharing and continuity (S-CA-17, S-CA-18, S-CA-20).** See the notes below. | `crates/halogen/src/assistant/context.rs` (new), `packages/react/src/components/assistant/context-chips.tsx` (new), `packages/react/src/hooks/use-assistant-context.ts` (new), `packages/react/src/layouts/app-layout.tsx` | todo |
+| T56.8 | **Tables and widgets in the conversation (S-SC-37, S-SC-41, S-CA-29–S-CA-33, S-CA-35).** See the notes below. | `crates/halogen/src/assistant/{views,tools}.rs` (new), `crates/halogen/src/http/handlers/assistant_views.rs` (new), `crates/halogen/src/widgets/widget.rs`, `crates/halogen/src/routes.rs`, `packages/react/src/components/assistant/parts/**` (new) | todo |
+| T56.9 | **Suggested edits (S-CA-13, S-CA-23).** See the notes below. | `crates/halogen/src/assistant/suggestions.rs` (new), `packages/react/src/lib/form-store.ts`, `packages/react/src/components/assistant/suggestions.tsx` (new), `packages/react/src/components/resource-form.tsx` | todo |
+| T56.10 | **The agent in page discussions (S-CA-21, S-CA-22, S-CA-28).** See the notes below. | `crates/halogen/src/assistant/discussions.rs` (new), `crates/halogen/src/discussions/**` (P60), `packages/react/src/components/discussions/**` (P60) | todo |
+| T56.11 | **The chat's test kit, docs and demo (D35).** `halogen::testing::fake_assistant()` scripts the provider's replies over the framework's HTTP fake (`client::fake()`), with no network: `.reply_with_tool_call("list-records", json!({..})).then_text("..")`; `assert_assistant_called::<ListRecords>(..)`, `assert_approval_requested()`, `assert_context_sent(..)`, `assert_rendered::<PostResource>()` and `assert_suggested(..)`; the chat's parts have Vitest tests with axe; the guide page `assistant.md`, which says what reaches the provider. Demo: see the notes below. | `crates/halogen/src/testing/assistant.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/assistant.md` (new), `examples/demo/src/admin/mod.rs`, `examples/demo/.env.example`, `examples/demo/tests/pages/assistant.rs` (new), `examples/demo/e2e/assistant.spec.ts` (new), `examples/demo/README.md` | todo |
 
 **T56.1 notes**
 - **One view resource:** `ui://halogen/{panel}/view`, of type `text/html;profile=mcp-app`, holds Halogen's prebuilt catalog in an MCP App entry that speaks the ext-apps bridge through `@modelcontextprotocol/ext-apps`'s React helpers. `list-records`, `get-record` and `render-view` point at it with `_meta.ui.resourceUri`.
@@ -55,6 +60,36 @@
   - **origin:** change callbacks see `details.source === "agent"`, so the form store records the write as "via the assistant" (P55 T55.6);
   - **cost:** the bridge loads with the assistant's chunk only (P47), never in the shell.
 
+**The v1 chat (D56)**
+- **What ships in v1.** T56.4, T56.5 and T56.7–T56.11. T56.4 and T56.5 ship as specified above without compositions: the parts render T56.8's tables and widgets, and Open as screen comes with T56.3. The Demo's Assistant and Configuration bullets below are the chat's; Screens and MCP Apps follow v1 with T56.1–T56.3 and T56.6.
+- **The specification's "Agent interfaces".** The chat is aligned with it point by point in D56: context the user shares, the requester's own permissions, confirmation of a specific proposal, results that respect a discussion's audience, and rendering the application controls.
+
+**T56.7 notes**
+- **Explicit context.** The composer shows what the user may share as chips: the current page, the open record, the table's selection (P49 T49.4's `{ keys }` or `{ all, filters, search, except }`) and the open form's unsaved input. Each is off until the user turns it on, or uses "Ask about this" on a page, a record or a selection, and nothing else of the page reaches the provider. The message carries references, never rows: the server reloads a shared record or selection through P55's reads as the user, so a reference the user can't read is dropped with a notice. Only unsaved input travels as values, inside D49's untrusted data block.
+- **Continuity.** The sheet lives in the persistent layout, so the conversation survives Inertia visits. Targets shared before a visit stay the conversation's, by resource and key, and never follow the new page; "Share this page" adds the new one beside them. Permissions are checked again at each tool call, so a visit grants nothing.
+
+**T56.8 notes**
+- **Application tables (S-CA-29, S-CA-35).** `render-table` names a resource and, from its table's whitelists, filters, search, sort, group and columns. The application fetches the rows through the table's scoped query for the viewer, and the part pages, sorts and filters through `{panel}/assistant/views/{id}` with no model turn. The view's `id` is a signed handle on the table and its state, bound to the user, never a query the model wrote (D50).
+- **Widgets (S-SC-37, S-SC-41, S-CA-31).** `Assistant::widgets([..])` lists the widgets the chat may render, `render-widget` names one, and its typed `Filters` input (P11) is validated on the server; a widget not listed, or input outside its schema, is a tool error. Charts and stats keep their filters in the part.
+- **Agent-processed data (S-CA-30).** `render-data` shows rows or values that the model produced in the same table and stat components, labelled as prepared by the assistant, with no live link and no actions.
+- **Application components (S-CA-32, S-CA-33).** Only these three tools render, over components the application declares; a `CustomWidget` (P11) with the host's own component counts as a widget. No query, layout or code from the model runs; composed layouts are T56.2's, after v1.
+
+**T56.9 notes**
+- **Suggestions, not writes.** `suggest-edits` names the open form and the values it proposes per field, checked against the form's field schemas and the user's field access. The form shows each as a change on its field with Accept and Dismiss, one by one or all; nothing is stored.
+- **The draft only.** Accepting writes the value into the form's draft (`form-store`). A field the user edited after the suggestion was made keeps the user's value, by the base snapshot T38.7 uses, and the record changes only when the user saves through the normal update and its version check.
+
+**T56.10 notes**
+- **Visible participation (S-CA-28).** In a page discussion (P60) the user mentions the assistant or turns on "Ask the assistant" in the composer, and the composer shows that the message goes to it before sending. The assistant receives the requester's message and the earlier messages of the thread that the requester may read, nothing else.
+- **On behalf of the requester (S-CA-21).** The agent runs as the requester, never with another participant's permissions, and posting in a discussion grants it nothing.
+- **The audience (S-CA-22).** A reply posted in the discussion uses only reads that the discussion's audience may make: by default the discussed record's View projection and what `Discussion::agent_reads(..)` adds. A table it posts resolves for each viewer, as T56.8's views do. Anything else answers the requester privately in their own sheet. The audience rule is an open question for the maintainer (`docs/research/filament-spec-2026-12-05.md`, section 7).
+
+**T56.11 notes**
+- **Demo.**
+  - **Context and suggestions:** Minh Nguyen (Editor), on a post's edit page, shares the record and his unsaved draft and asks to tighten the excerpt and suggest tags. The excerpt and tags show as suggestions; he accepts the excerpt, keeps the title he typed meanwhile, and saves.
+  - **Tables and widgets:** Chi Vo (Moderator) asks for this week's pending comments by post; the Comments table renders in the sheet and she pages and sorts it with no further turn. Linh Tran (Admin) asks how publishing went this quarter, and the Posts per week chart renders with its filters.
+  - **Continuity:** Linh shares a selection of five posts in review, opens Categories, and the assistant's Publish still names those five.
+  - **Discussions:** in a post's discussion (P60), Minh asks the assistant to summarize the reviewers' notes; Bao Le (Contributor), who reads the thread, sees the summary and none of the other writers' posts in the table it posts.
+
 **Demo**
 - **Screens:** Minh Nguyen (Editor) asks for "this week's posts in review with their reviewers, and posts per stage by section". The assistant composes a `RecordTable` of posts in `InReview` and a bar `Chart` of posts by stage and category. Minh saves it as "Review desk", shares it with the newsroom and pins it under Newsroom; Bao Le (Contributor) opening the shared screen sees only his own posts.
 - **Assistant:** Chi Vo (Moderator) asks to "approve the pending comments on the Rust roadmap post that aren't spam". The assistant lists them, proposes `Approve` on eight, and Chi approves in the confirmation modal; the log reads "Chi Vo via the assistant".
@@ -71,9 +106,17 @@
 - The MCP App view renders a table and a record from a tool result, with no undeclared domain in its CSP (Vitest, and a manual check in Claude recorded in the task).
 - The chat sheet and a generated screen pass axe, and new messages are announced (E2E).
 
+**Acceptance of the v1 chat**
+- With no chip on, the provider's request holds no record, selection or input of the page; with the record shared, it holds a reference that the server reloads as the user (feature test with the fake provider).
+- A selection shared before a visit is the one Publish names after it (E2E).
+- `render-table` pages and sorts with no provider call, and a forged view handle is refused (feature test).
+- `render-widget` refuses a widget that `Assistant::widgets` doesn't list and filters outside its schema (feature test).
+- Accepting a suggestion changes the draft and not the record, and a field edited after the suggestion keeps the user's value (E2E).
+- A table the assistant posts to a discussion resolves per viewer, so the Contributor sees only his posts (feature test).
+
 **Design notes**
 - **Why Halogen's schema (D50):** it is already a declarative catalog that the server types and checks, and the pattern that A2UI and json-render standardise; no model-written code runs on the panel's origin, and a generated screen gets the panel's accessibility, theming and policies for free.
 - **Why queries, not data:** the model can't invent figures or show what the viewer may not read, and a saved screen stays current.
 - **Why the AI SDK's stream (D51):** a documented protocol with a maintained React client, typed tool parts and an approval part, which Laravel's own AI SDK emits; Inertia has no streaming chat primitive (D33).
 - **Why the host's provider:** the host decides where its data goes and pays for it; Halogen neither sees the data nor holds keys.
-- **Shared wiring.** `panel.rs`, `routes.rs`, `navigation.rs`, `resource.rs` (the macro), `install.rs`, `prune.rs`, `vite.config.ts`, `en.json` and the demo's `admin/mod.rs` are this phase's alone in wave U.
+- **Shared wiring.** The chat's tasks run in wave U beside P59: the chat's lane owns `panel.rs`, `routes.rs`, `install.rs`, `prune.rs`, `en.json` and the demo's `admin/mod.rs` there, and P59's lane lands its changes to them after it. The generative UI's tasks take `navigation.rs`, `resource.rs` (the macro) and `vite.config.ts` in their own wave after v1.

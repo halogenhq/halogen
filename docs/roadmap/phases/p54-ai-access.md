@@ -4,10 +4,10 @@
 - **Effort:** about 19 d (estimate), with about 2 d for building T54.5's server in Halogen if U37 hasn't merged, and about 3 d for T54.7
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 4 and 5); D46, D48, D49
 
-- **Milestone:** after v1 (D53)
+- **Milestone:** M6 (D56, which brought it back into v1 after D53)
 - **Depends on:** P14 (T14.3's profile page holds the user's AI access), P51 (T51.3's step-up confirmation), P46 (T46.2's throttles, T46.4's security events), P53 (the origin in the activity log), P16 (the panel's routes under the tenant)
 - **Upstream:** U35 (request-guard hooks), U36 (personal access tokens), U37 (the OAuth 2.1 authorization server, whose pull request Halogen writes first, D48). None gates the phase: each task uses the framework's API if its ask has merged when the task starts, and Halogen's own on the public API otherwise (D38's first case), records which in the ask's row, and moves to the framework's as each lands.
-- **Priority:** must-v1 (the maintainer's decision of 2026-12-05, D46)
+- **Priority:** must-v1 (the maintainer's decisions of 2026-12-05, D46 and D56)
 - **Goal:** an AI client signs in as a user of the panel, through a personal access token the user creates, through OAuth 2.1 as MCP's authorization spec profiles it, or through an organization's identity provider by MCP's Enterprise-Managed Authorization extension, and its credential carries scopes that narrow, and never widen, what the user may do (D48, D49). Filament and Nova have nothing in core; their community MCP plugins hand-roll hashed tokens, and guava's says OAuth is "not supported yet". Avo sells OAuth with per-resource consent as a paid add-on.
 
 | Task | Scope | Owns | Status |
