@@ -9,6 +9,7 @@ import type {
     RecordActionState,
     Resource,
     SelectOption,
+    Width,
 } from './schema.gen';
 
 export * from './components';
@@ -163,4 +164,6 @@ export type LayoutProps = {
     description?: string;
     breadcrumbs?: BreadcrumbItem[];
     actions?: ReactNode;
+    /** How wide the content is at most, when the resource or the page sets its own width. */
+    maxContentWidth?: Width | null;
 };

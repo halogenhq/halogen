@@ -1,1 +1,0 @@
-import{t as e}from"../icon-runtime.js";var t={name:`square-arrow-left-exit`,size:24,node:[[`path`,{d:`M13 12H3`,key:`6sqtn1`}],[`path`,{d:`M3 17.67V19a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v1.33`,key:`1ycqbc`}],[`path`,{d:`m7 8-4 4 4 4`,key:`o5hrat`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

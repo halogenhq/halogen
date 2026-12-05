@@ -1,0 +1,24 @@
+use halogen::{Panel, Plugin};
+use laravel::config::Section;
+
+use {{ user_module }}::{{ user }};
+
+/// The settings of the {{ title }} plugin: each field reads the environment variable that its
+/// `#[env(..)]` names, such as `#[env("{{ env }}_ENABLED", default = true)]`.
+#[derive(Clone, Section)]
+pub struct {{ plugin }}Config {}
+
+/// What the {{ title }} plugin adds to a panel: resources, pages, navigation items, render hooks and
+/// asset modules, with the panel's own builder methods.
+#[derive(Default)]
+pub struct {{ plugin }};
+
+impl Plugin<{{ user }}> for {{ plugin }} {
+    const ID: &'static str = "{{ id }}";
+    const SCHEMA: u32 = halogen::schema::VERSION;
+    type Config = {{ plugin }}Config;
+
+    fn register(&self, panel: Panel<{{ user }}>, _config: &{{ plugin }}Config) -> Panel<{{ user }}> {
+        panel
+    }
+}

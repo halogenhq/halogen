@@ -1,0 +1,35 @@
+use std::future::Future;
+
+use halogen::custom::CustomPage;
+use laravel::auth::{Ability, Access};
+use serde::Serialize;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+/// What the `{{ name }}` page component receives as `props`, which `cargo test` exports to
+/// `resources/js/halogen/{{ kebab }}.gen.ts`.
+#[derive(Serialize, halogen::TS)]
+#[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/{{ kebab }}.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct {{ name }}Props {}
+
+/// A page of the panel that the `{{ name }}` component of the asset module renders.
+pub struct {{ page }};
+
+impl CustomPage for {{ page }} {
+    type User = User;
+    type Props = {{ name }}Props;
+
+    const COMPONENT: &'static str = "{{ name }}";
+    const SLUG: &'static str = "{{ kebab }}";
+    const TITLE: &'static str = "{{ title }}";
+
+    fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
+        Ability::check(AdminPolicy::view_panel, Some(user), ())
+    }
+
+    async fn props(_user: &User) -> laravel::Result<{{ name }}Props> {
+        Ok({{ name }}Props {})
+    }
+}

@@ -1,0 +1,34 @@
+{
+    "description": "DateTimePicker on a civil::DateTime column.",
+    "cases": [
+        {
+            "name": "a wall time, which no time zone shifts, between bounds",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "DateTimePicker",
+                        "withoutSeconds": true,
+                        "name": "launch_party_at",
+                        "label": "Launch party at",
+                        "required": false,
+                        "withoutTimezone": true,
+                        "minDate": "2026-01-01",
+                        "maxDate": "2026-12-31"
+                    }
+                ]
+            },
+            "record": {
+                "launch_party_at": "2026-11-02T19:30:00"
+            },
+            "expect": [
+                {
+                    "label": "Launch party at"
+                }
+            ]
+        }
+    ]
+}

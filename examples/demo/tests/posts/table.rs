@@ -2,6 +2,7 @@
 
 use app::admin::resources::PostResource;
 use app::models::{Category, Comment, Post, Stage, User};
+use halogen::form::OPTIONS_LIMIT;
 use halogen::table::EMPTY_OPTION;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -20,9 +21,10 @@ fn column<'a>(page: &'a AssertableHalogenPage, name: &str) -> Option<&'a Value> 
         .find(|column| column["name"] == name)
 }
 
-/// The posts table's filter named `name`, with its props.
+/// The posts table's filter named `name`, with its props and its related records, which the list
+/// reads on each visit.
 fn filter<'a>(page: &'a AssertableHalogenPage, name: &str) -> &'a Value {
-    page.prop("resource.table.filters")
+    page.prop("filters")
         .and_then(Value::as_array)
         .expect("the table's filters")
         .iter()
@@ -75,6 +77,7 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
         stage["colors"],
         json!([
             { "value": "pitch", "color": "gray" },
+            { "value": "draft", "color": "gray" },
             { "value": "in_review", "color": "warning" },
             { "value": "ready", "color": "success" },
         ])
@@ -473,6 +476,26 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
         .assert_halogen()
         .assert_can_see_table_records([loose.id])
         .assert_can_not_see_table_records([filed.id, argued.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_author_filter_of_a_large_masthead_searches_the_staff(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let author = filter(&index(&app, &editor).await, "user").clone();
+    assert!(author.get("searchable").is_none(), "a small masthead is listed whole");
+    assert_eq!(author["options"].as_object().map(|options| options.len()), Some(1));
+
+    // Past the options a page carries, the filter shows the first ones and searches the rest.
+    for _ in 0..OPTIONS_LIMIT {
+        User::factory().create().await?;
+    }
+    let author = filter(&index(&app, &editor).await, "user").clone();
+    assert_eq!(author["searchable"], json!(true));
+    assert_eq!(
+        author["options"].as_object().map(|options| options.len()),
+        Some(OPTIONS_LIMIT as usize)
+    );
     Ok(())
 }
 

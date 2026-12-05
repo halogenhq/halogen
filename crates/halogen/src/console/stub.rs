@@ -1,17 +1,24 @@
 //! The source of a generated resource, policy, export and import.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::str::Str;
 
-use super::model::{Kind, Model};
+use super::model::{Enum, Kind, Model};
+use super::stubs::render;
 use crate::model_column::label_for;
 
-/// A `*_id` column whose prefix names a model, as `user_id` names `User`.
+/// A `#[belongs_to]` relation of a model, as `user` with its key in `user_id`, which a
+/// relationship select writes and a relationship filter constrains.
 #[derive(Debug)]
 pub struct Relation {
+    /// The relation, such as `user`.
+    pub name: String,
+    /// The model's column that holds the related record's key, such as `user_id`.
     pub column: String,
     pub model: String,
+    /// The module that imports the model, such as `crate::models`.
+    pub module: String,
     /// The related model's text column that labels its records.
     pub title: String,
 }
@@ -19,7 +26,9 @@ pub struct Relation {
 /// What the resource is generated from.
 pub struct Resource<'a> {
     pub model: &'a Model,
-    /// The module that exports the policy, such as `crate::models`.
+    /// The module that imports the model, such as `crate::models`.
+    pub module: &'a str,
+    /// The module that exports the policy, such as `crate::policies`.
     pub policy_module: &'a str,
     /// Whether to choose the fields and columns from the model's fields.
     pub generate: bool,
@@ -28,43 +37,54 @@ pub struct Resource<'a> {
     pub record_title_attribute: Option<&'a str>,
     /// Whether the policy's `view` authorizes the View page, rather than `update`.
     pub view: bool,
+    /// The relation managers of the model's relations, such as `PostsRelationManager`.
+    pub managers: &'a [String],
 }
 
 /// The columns that the model fills in itself, which a form never writes.
 pub const MANAGED: [&str; 4] = ["id", "created_at", "updated_at", "deleted_at"];
 
 impl Resource<'_> {
-    pub fn render(&self) -> String {
+    /// The resource, from `stub`, the template `resource.rs.stub`.
+    pub fn render(&self, stub: &str) -> String {
         let model = &self.model.name;
         let policy = format!("{model}Policy");
-        let mut body = Body::new(self.model, self.relations, self.generate, &[]);
-
-        let mut out = body.imports();
-        if self.policy_module == "crate::models" {
-            body.models.insert(policy.clone());
-            out += &format!("use crate::models::{};\n\n", list(&body.models));
-        } else {
-            let mut uses = [
-                format!("use crate::models::{};\n", list(&body.models)),
-                format!("use {}::{policy};\n", self.policy_module),
-            ];
-            uses.sort();
-            out += &uses.concat();
-            out += "\n";
-        }
+        let mut body = Body::new(self.model, self.module, self.relations, self.generate, &[]);
+        body.uses(self.policy_module, &policy);
 
         let mut args = format!("model = {model}, policy = {policy}");
         if let Some(title) = self.record_title_attribute.or_else(|| self.model.title_column()) {
-            args += &format!(", record_title_attribute = \"{title}\"");
+            args += &format!(", record_title_attribute = {model}::{title}");
         }
         if self.view {
             args += ", view = true";
         }
-        out += &format!("#[halogen::resource({args})]\n");
-        out += &format!("impl {model}Resource {{\n");
-        out += &body.functions(model);
-        out += "}\n";
-        out
+        let managers = match self.managers {
+            [] => String::new(),
+            managers => {
+                body.uses("halogen::relation_manager", "RelationManagers");
+                for manager in managers {
+                    body.uses("crate::admin::relation_managers", manager);
+                }
+                let adds: String = managers.iter().map(|manager| format!(".add::<{manager}>()")).collect();
+                format!(
+                    "\n    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {{\n        \
+                     managers{adds}\n    }}\n"
+                )
+            }
+        };
+        render(
+            stub,
+            &[
+                ("uses", &body.uses_lines()),
+                ("arguments", &args),
+                ("resource", &format!("{model}Resource")),
+                ("model", model),
+                ("form", &body.form()),
+                ("table", &body.table()),
+                ("managers", &managers),
+            ],
+        )
     }
 }
 
@@ -72,6 +92,9 @@ impl Resource<'_> {
 /// its related model.
 pub struct RelationManager<'a> {
     pub owner: &'a str,
+    /// The modules that import the owner and the related model, such as `crate::models`.
+    pub owner_module: &'a str,
+    pub related_module: &'a str,
     pub relation: &'a str,
     pub related: &'a Model,
     /// Whether the relation is a `#[belongs_to_many]`, whose records the manager attaches and detaches.
@@ -90,41 +113,52 @@ impl RelationManager<'_> {
         format!("{}RelationManager", relation.studly())
     }
 
-    pub fn render(&self) -> String {
+    /// The relation manager, from `stub`, the template `relation-manager.rs.stub`.
+    pub fn render(&self, stub: &str) -> String {
         let related = &self.related.name;
         let skip: Vec<&str> = self.foreign_key.into_iter().collect();
-        let mut body = Body::new(self.related, self.relations, self.generate, &skip);
-        body.models.insert(self.owner.to_owned());
+        let mut body = Body::new(self.related, self.related_module, self.relations, self.generate, &skip);
+        body.uses(self.owner_module, self.owner);
         let title = self.related.title_column();
         // Attaching searches the records by their title, so a model without one can't attach.
         let links = self.many && title.is_some();
 
-        let mut out = body.imports();
-        if links {
-            out = format!("use halogen::action::{{AttachAction, CreateAction, DetachAction, EditAction}};\n{out}");
-            out = out.replacen(
-                "use halogen::table::",
-                "use halogen::relation_manager::{HeaderActions, RecordActions};\nuse halogen::table::",
-                1,
-            );
-        }
-        out += &format!("use crate::models::{};\n\n", list(&body.models));
+        let actions = match links {
+            true => {
+                for action in ["AttachAction", "CreateAction", "DetachAction", "EditAction"] {
+                    body.uses("halogen::action", action);
+                }
+                for list in ["HeaderActions", "RecordActions"] {
+                    body.uses("halogen::relation_manager", list);
+                }
+                "\n    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions.add::<CreateAction>().add::<AttachAction>()
+    }
+
+    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
+        actions.add::<EditAction>().add::<DetachAction>()
+    }
+"
+            }
+            false => "",
+        };
 
         let mut args = format!("relationship = {}::{}", self.owner, self.relation);
         if let Some(title) = title {
-            args += &format!(", record_title_attribute = \"{title}\"");
+            args += &format!(", record_title_attribute = {related}::{title}");
         }
-        out += &format!("#[halogen::relation_manager({args})]\n");
-        out += &format!("impl {} {{\n", Self::name(self.relation));
-        out += &body.functions(related);
-        if links {
-            out += "\n    fn header_actions(actions: HeaderActions) -> HeaderActions {\n";
-            out += "        actions.add::<CreateAction>().add::<AttachAction>()\n    }\n\n";
-            out += "    fn record_actions(actions: RecordActions) -> RecordActions {\n";
-            out += "        actions.add::<EditAction>().add::<DetachAction>()\n    }\n";
-        }
-        out += "}\n";
-        out
+        render(
+            stub,
+            &[
+                ("uses", &body.uses_lines()),
+                ("arguments", &args),
+                ("manager", &Self::name(self.relation)),
+                ("model", related),
+                ("form", &body.form()),
+                ("table", &body.table()),
+                ("actions", actions),
+            ],
+        )
     }
 }
 
@@ -133,7 +167,8 @@ impl RelationManager<'_> {
 struct Body {
     form_imports: BTreeSet<&'static str>,
     table_imports: BTreeSet<&'static str>,
-    models: BTreeSet<String>,
+    /// The application's items that the code names, by the module that imports them.
+    crate_uses: BTreeMap<String, BTreeSet<String>>,
     fields: Vec<String>,
     columns: Vec<String>,
     filters: Vec<String>,
@@ -142,11 +177,11 @@ struct Body {
 impl Body {
     /// The fields, columns and filters of `model`'s fields, with `generate`, other than those `skip`
     /// names; without it, none.
-    fn new(model: &Model, relations: &[Relation], generate: bool, skip: &[&str]) -> Self {
+    fn new(model: &Model, module: &str, relations: &[Relation], generate: bool, skip: &[&str]) -> Self {
         let mut body = Self {
             form_imports: BTreeSet::from(["Form"]),
             table_imports: BTreeSet::from(["Table"]),
-            models: BTreeSet::from([model.name.clone()]),
+            crate_uses: BTreeMap::from([(module.to_owned(), BTreeSet::from([model.name.clone()]))]),
             fields: Vec::new(),
             columns: Vec::new(),
             filters: Vec::new(),
@@ -158,14 +193,6 @@ impl Body {
     }
 
     fn generate(&mut self, model: &Model, relations: &[Relation], skip: &[&str]) {
-        let Self {
-            form_imports,
-            table_imports,
-            models,
-            fields,
-            columns,
-            filters,
-        } = self;
         let model_name = &model.name;
         for field in model.fields.iter().filter(|f| {
             (!f.hidden || f.kind == Kind::PasswordHash)
@@ -180,114 +207,210 @@ impl Body {
             } else {
                 ".required()"
             };
-            // A create can't leave a required password out, so the form asks for one there.
-            if field.kind == Kind::PasswordHash {
-                if !required.is_empty() {
-                    form_imports.extend(["Operation", "TextInput"]);
-                    fields.push(format!(
-                        "TextInput::new({column}).password().required_on(Operation::Create)"
-                    ));
-                }
-                continue;
-            }
             let writable = !MANAGED.contains(&name.as_str());
-            if let Some(relation) = relations.iter().find(|r| &r.column == name) {
-                let related = &relation.model;
-                let title = &relation.title;
-                let label = label_for(&related_snake(name));
-                models.insert(related.clone());
-                form_imports.insert("Select");
-                fields.push(format!(
-                    "Select::relationship({column}, {related}::{title}).label(\"{label}\"){required}"
-                ));
-                // A filter constrains through the model's `#[belongs_to]` relation on the key.
-                if let Some(belongs_to) = model.fields.iter().find(|candidate| {
-                    candidate.relation.as_ref().is_some_and(|candidate_relation| {
-                        candidate_relation.kind == "belongs_to"
-                            && candidate_relation.related.as_deref() == Some(related.as_str())
-                            && candidate_relation
-                                .foreign_key
-                                .as_deref()
-                                .unwrap_or(&format!("{}_id", candidate.name))
-                                == name.as_str()
-                    })
-                }) {
-                    table_imports.insert("SelectFilter");
-                    filters.push(format!(
-                        "SelectFilter::relationship({model_name}::{}, {related}::{title}).label(\"{label}\")",
-                        belongs_to.name
-                    ));
-                }
-                continue;
-            }
-            match field.kind {
-                Kind::Text => {
-                    let email = if name == "email" { ".email()" } else { "" };
-                    table_imports.insert("TextColumn");
-                    if writable {
-                        form_imports.insert("TextInput");
-                        fields.push(format!("TextInput::new({column}){email}{required}"));
+            if field.kind == Kind::PasswordHash {
+                // A create can't leave a required password out, so the form asks for one there.
+                let required = match required.is_empty() {
+                    true => "",
+                    false => {
+                        self.form_imports.insert("Operation");
+                        ".required_on(Operation::Create)"
                     }
-                    columns.push(format!("TextColumn::new({column}).sortable().searchable()"));
-                }
-                Kind::Boolean if !field.nullable => {
-                    table_imports.extend(["IconColumn", "TernaryFilter"]);
-                    if writable {
-                        form_imports.insert("Toggle");
-                        fields.push(format!("Toggle::new({column})"));
-                    }
-                    columns.push(format!("IconColumn::new({column}).boolean()"));
-                    filters.push(format!("TernaryFilter::new({column})"));
-                }
-                Kind::Timestamp | Kind::Date => {
-                    let date_format = if field.kind == Kind::Date { "date" } else { "date_time" };
-                    let toggleable = if writable { "" } else { ".toggleable()" };
-                    if writable {
-                        form_imports.insert("DateTimePicker");
-                        fields.push(format!("DateTimePicker::new({column}){required}"));
-                    }
-                    table_imports.insert("TextColumn");
-                    columns.push(format!(
-                        "TextColumn::new({column}).{date_format}().sortable(){toggleable}"
-                    ));
-                }
-                Kind::Integer if name == "id" => {
-                    table_imports.insert("TextColumn");
-                    columns.push(format!("TextColumn::new({column}).label(\"ID\").sortable()"));
-                }
-                Kind::Integer => {
-                    table_imports.insert("TextColumn");
-                    columns.push(format!("TextColumn::new({column}).sortable()"));
-                }
-                _ => {}
+                };
+                self.form_imports.insert("TextInput");
+                self.fields
+                    .push(format!("TextInput::new({column}).password().revealable(){required}"));
+            } else if let Some(relation) = relations.iter().find(|relation| &relation.column == name) {
+                self.relationship(model_name, relation, &column, required);
+            } else if let Some(enumeration) = &field.enumeration {
+                self.enumeration(enumeration, &column, required, writable);
+            } else {
+                self.column(field.kind, field.nullable, name, &column, required, writable);
             }
         }
     }
 
-    /// The `use` lines of the form's and the table's builders.
-    fn imports(&self) -> String {
-        format!(
-            "use halogen::form::{};\nuse halogen::table::{};\n\n",
-            list(&self.form_imports),
-            list(&self.table_imports),
-        )
+    /// A select of the related model's records, which writes the key, and a filter through the
+    /// relation.
+    fn relationship(&mut self, model: &str, relation: &Relation, column: &str, required: &str) {
+        let Relation {
+            name,
+            model: related,
+            module,
+            title,
+            ..
+        } = relation;
+        let label = label_for(name);
+        self.uses(module, related);
+        self.form_imports.insert("Select");
+        self.fields.push(format!(
+            "Select::relationship({column}, {related}::{title}).label(\"{label}\"){required}"
+        ));
+        self.table_imports.insert("SelectFilter");
+        self.filters.push(format!(
+            "SelectFilter::relationship({model}::{name}, {related}::{title}).label(\"{label}\")"
+        ));
     }
 
-    /// The `form` and `table` functions over `model`.
-    fn functions(&self, model: &str) -> String {
-        let mut out = format!("    fn form(form: Form<{model}>) -> Form<{model}> {{\n");
-        out += &match self.fields.len() {
-            0 => "        form\n".to_owned(),
-            1..=MAX_TUPLE => format!("        form.components({})\n", tuple(&self.fields, 12)),
-            _ => format!("        form{}\n", calls("components", &self.fields)),
+    /// A select of the enum's variants, a badge with their labels, and a filter of them.
+    fn enumeration(&mut self, enumeration: &Enum, column: &str, required: &str, writable: bool) {
+        let Enum {
+            name,
+            module,
+            variants,
+            has_options,
+        } = enumeration;
+        self.uses(module, name);
+        let options = match has_options {
+            true => {
+                self.uses("halogen", "HasOptions");
+                format!("{name}::options()")
+            }
+            false => {
+                let pairs: Vec<String> = variants
+                    .iter()
+                    .map(|variant| format!("({name}::{variant}, \"{}\")", label_for(&variant.snake())))
+                    .collect();
+                format!("[{}]", pairs.join(", "))
+            }
         };
-        out += "    }\n\n";
-        out += &format!("    fn table(table: Table<{model}>) -> Table<{model}> {{\n");
-        out += "        table";
-        out += &calls("columns", &self.columns);
-        out += &calls("filters", &self.filters);
-        out += "\n    }\n";
-        out
+        if writable {
+            self.form_imports.insert("Select");
+            self.fields.push(match has_options {
+                true => format!("Select::new({column}).enum_options(){required}"),
+                false => format!("Select::new({column}).options({options}){required}"),
+            });
+        }
+        self.table_imports.extend(["SelectFilter", "TextColumn"]);
+        self.columns.push(format!(
+            "TextColumn::new({column}).badge().labels({options}).sortable()"
+        ));
+        self.filters
+            .push(format!("SelectFilter::new({column}).options({options})"));
+    }
+
+    /// The field, column and filter of a column of `kind`, which the form writes when `writable`.
+    fn column(&mut self, kind: Kind, nullable: bool, name: &str, column: &str, required: &str, writable: bool) {
+        let Self {
+            form_imports,
+            table_imports,
+            fields,
+            columns,
+            filters,
+            ..
+        } = self;
+        match kind {
+            Kind::Text => {
+                let email = if name == "email" { ".email()" } else { "" };
+                table_imports.insert("TextColumn");
+                if writable {
+                    form_imports.insert("TextInput");
+                    fields.push(format!("TextInput::new({column}){email}{required}"));
+                }
+                columns.push(format!("TextColumn::new({column}).sortable().searchable()"));
+            }
+            Kind::Boolean if !nullable => {
+                table_imports.extend(["IconColumn", "TernaryFilter"]);
+                if writable {
+                    form_imports.insert("Toggle");
+                    fields.push(format!("Toggle::new({column})"));
+                }
+                columns.push(format!("IconColumn::new({column}).boolean()"));
+                filters.push(format!("TernaryFilter::new({column})"));
+            }
+            Kind::Timestamp | Kind::Date => {
+                let date_format = if kind == Kind::Date { "date" } else { "date_time" };
+                let toggleable = if writable { "" } else { ".toggleable()" };
+                if writable {
+                    form_imports.insert("DateTimePicker");
+                    fields.push(format!("DateTimePicker::new({column}){required}"));
+                }
+                table_imports.insert("TextColumn");
+                columns.push(format!(
+                    "TextColumn::new({column}).{date_format}().sortable(){toggleable}"
+                ));
+            }
+            Kind::Integer if name == "id" => {
+                table_imports.insert("TextColumn");
+                columns.push(format!("TextColumn::new({column}).label(\"ID\").sortable()"));
+            }
+            Kind::Integer | Kind::Float => {
+                let decimal_places = if kind == Kind::Integer { 0 } else { 2 };
+                if writable {
+                    form_imports.insert("TextInput");
+                    fields.push(format!("TextInput::new({column}){required}"));
+                }
+                table_imports.insert("TextColumn");
+                columns.push(format!(
+                    "TextColumn::new({column}).numeric({decimal_places}).sortable()"
+                ));
+            }
+            Kind::Time => {
+                if writable {
+                    form_imports.insert("TimePicker");
+                    fields.push(format!("TimePicker::new({column}){required}"));
+                }
+                table_imports.insert("TextColumn");
+                columns.push(format!("TextColumn::new({column}).sortable()"));
+            }
+            Kind::List => {
+                if writable {
+                    form_imports.insert("TagsInput");
+                    fields.push(format!("TagsInput::new({column})"));
+                }
+                table_imports.insert("TextColumn");
+                columns.push(format!("TextColumn::new({column}).badge()"));
+            }
+            _ => {}
+        }
+    }
+
+    /// Imports `item` from `module`.
+    fn uses(&mut self, module: &str, item: &str) {
+        self.crate_uses
+            .entry(module.to_owned())
+            .or_default()
+            .insert(item.to_owned());
+    }
+
+    /// The `use` lines of Halogen's builders and items, then those of the application's items.
+    fn uses_lines(&self) -> String {
+        let mut others = BTreeMap::from([
+            ("halogen::form", list(&self.form_imports)),
+            ("halogen::table", list(&self.table_imports)),
+        ]);
+        let mut own = String::new();
+        for (module, items) in &self.crate_uses {
+            match module.starts_with("crate::") {
+                true => own += &format!("use {module}::{};\n", list(items)),
+                false => {
+                    others.insert(module, list(items));
+                }
+            }
+        }
+        let others: String = others
+            .iter()
+            .map(|(module, items)| format!("use {module}::{items};\n"))
+            .collect();
+        format!("{others}\n{}", own.trim_end())
+    }
+
+    /// The body of `fn form`.
+    fn form(&self) -> String {
+        match self.fields.len() {
+            0 => "form".to_owned(),
+            1..=MAX_TUPLE => format!("form.components({})", tuple(&self.fields, 12)),
+            _ => format!("form{}", calls("components", &self.fields)),
+        }
+    }
+
+    /// The body of `fn table`.
+    fn table(&self) -> String {
+        format!(
+            "table{}{}",
+            calls("columns", &self.columns),
+            calls("filters", &self.filters)
+        )
     }
 }
 
@@ -350,52 +473,33 @@ pub fn import_method(model: &str, columns: &[ImportedColumn]) -> String {
 }
 
 /// A policy that lets every panel user manage the model's records, and with `view`, view them.
-pub fn policy(model: &str, view: bool) -> String {
-    let models = list(&BTreeSet::from([model, "User"]));
-    let plural = label_for(&model.plural().snake()).to_lowercase();
-    let view = if view {
-        format!("\n{}", view_method(model))
-    } else {
-        String::new()
+pub fn policy(stub: &str, model: &str, model_module: &str, user_module: &str, view: bool) -> String {
+    let mut crate_uses: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    crate_uses.entry(model_module).or_default().insert(model);
+    crate_uses.entry(user_module).or_default().insert("User");
+    let uses: Vec<String> = crate_uses
+        .iter()
+        .map(|(module, items)| format!("use {module}::{};", list(items)))
+        .collect();
+    let view = match view {
+        true => format!("\n{}", view_method(model)),
+        false => String::new(),
     };
-    format!(
-        "use laravel::auth::policy;
-
-use crate::models::{models};
-
-pub struct {model}Policy;
-
-/// Lets every user who may open the admin panel manage {plural}. Narrow it to your rules.
-#[policy]
-impl {model}Policy {{
-    pub fn view_any(_user: &User) -> bool {{
-        true
-    }}
-
-    pub fn create(_user: &User) -> bool {{
-        true
-    }}
-
-    pub fn update(_user: &User, _record: &{model}) -> bool {{
-        true
-    }}
-
-    pub fn delete(_user: &User, _record: &{model}) -> bool {{
-        true
-    }}
-{view}}}
-"
+    render(
+        stub,
+        &[
+            ("uses", &uses.join("\n")),
+            ("policy", &format!("{model}Policy")),
+            ("records", &label_for(&model.plural().snake()).to_lowercase()),
+            ("model", model),
+            ("view", &view),
+        ],
     )
 }
 
 /// The policy method that authorizes a resource's View page with `view = true`.
 pub fn view_method(model: &str) -> String {
     format!("    pub fn view(_user: &User, _record: &{model}) -> bool {{\n        true\n    }}\n")
-}
-
-/// `user` for `user_id`, and `blog_post` for `BlogPost`.
-fn related_snake(name: &str) -> String {
-    name.strip_suffix("_id").unwrap_or(name).snake()
 }
 
 fn list<S: AsRef<str>>(items: &BTreeSet<S>) -> String {
@@ -429,6 +533,7 @@ fn tuple(items: &[String], indent: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::console::stubs::builtin;
 
     const TAG: &str = "
         #[model]
@@ -451,8 +556,10 @@ mod tests {
 
     fn relations() -> Vec<Relation> {
         vec![Relation {
+            name: "user".into(),
             column: "user_id".into(),
             model: "User".into(),
+            module: "crate::models".into(),
             title: "name".into(),
         }]
     }
@@ -463,18 +570,22 @@ mod tests {
         let relations = relations();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::models",
             generate: true,
             relations: &relations,
             record_title_attribute: None,
             view: false,
+            managers: &["PostsRelationManager".to_owned()],
         };
         let expected = r#"use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Toggle};
+use halogen::relation_manager::RelationManagers;
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 
+use crate::admin::relation_managers::PostsRelationManager;
 use crate::models::{Tag, TagPolicy, User};
 
-#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]
 impl TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -483,7 +594,7 @@ impl TagResource {
             TextInput::new(Tag::description),
             Toggle::new(Tag::featured),
             DateTimePicker::new(Tag::published_at),
-            TextInput::new(Tag::secret).password().required_on(Operation::Create),
+            TextInput::new(Tag::secret).password().revealable().required_on(Operation::Create),
         ))
     }
 
@@ -503,25 +614,93 @@ impl TagResource {
                 TernaryFilter::new(Tag::featured),
             ))
     }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<PostsRelationManager>()
+    }
 }
 "#;
-        assert_eq!(resource.render(), expected);
+        assert_eq!(resource.render(builtin("resource.rs.stub")), expected);
     }
 
     #[test]
-    fn a_key_without_a_belongs_to_relation_gets_no_filter() {
-        let model = Model::parse("struct Tag { id: i64, user_id: i64 }", "Tag").unwrap();
+    fn numbers_times_and_lists_get_their_fields_and_columns() {
+        let model = Model::parse(
+            "struct Event { id: i64, seats: i32, price: Option<f64>, doors_open: Time, topics: Json<Vec<String>> }",
+            "Event",
+        )
+        .unwrap();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::models",
             generate: true,
-            relations: &relations(),
+            relations: &[],
             record_title_attribute: None,
             view: false,
+            managers: &[],
         };
-        let code = resource.render();
-        assert!(code.contains("Select::relationship(Tag::user_id, User::name)"));
-        assert!(!code.contains("SelectFilter"));
+        let code = resource.render(builtin("resource.rs.stub"));
+        assert!(
+            code.contains("use halogen::form::{Form, TagsInput, TextInput, TimePicker};"),
+            "{code}"
+        );
+        for line in [
+            "TextInput::new(Event::seats).required(),",
+            "TextInput::new(Event::price),",
+            "TimePicker::new(Event::doors_open).required(),",
+            "TagsInput::new(Event::topics),",
+            "TextColumn::new(Event::seats).numeric(0).sortable(),",
+            "TextColumn::new(Event::price).numeric(2).sortable(),",
+            "TextColumn::new(Event::doors_open).sortable(),",
+            "TextColumn::new(Event::topics).badge(),",
+        ] {
+            assert!(code.contains(line), "{line} in {code}");
+        }
+    }
+
+    #[test]
+    fn enums_become_selects_badges_and_filters() {
+        let mut model = Model::parse(
+            "struct Ticket { id: i64, status: Status, #[default] priority: Priority, kind: Option<Kind> }",
+            "Ticket",
+        )
+        .unwrap();
+        for (field, name, has_options) in [(1, "Status", true), (2, "Priority", false), (3, "Kind", true)] {
+            model.fields[field].enumeration = Some(Enum {
+                name: name.to_owned(),
+                module: "crate::models".to_owned(),
+                variants: vec!["Low".to_owned(), "InReview".to_owned()],
+                has_options,
+            });
+        }
+        let resource = Resource {
+            model: &model,
+            module: "crate::models",
+            policy_module: "crate::models",
+            generate: true,
+            relations: &[],
+            record_title_attribute: None,
+            view: false,
+            managers: &[],
+        };
+        let code = resource.render(builtin("resource.rs.stub"));
+        assert!(code.contains("use halogen::HasOptions;\n"), "{code}");
+        assert!(
+            code.contains("use crate::models::{Kind, Priority, Status, Ticket, TicketPolicy};"),
+            "{code}"
+        );
+        for line in [
+            "Select::new(Ticket::status).enum_options().required(),",
+            "Select::new(Ticket::priority).options([(Priority::Low, \"Low\"), (Priority::InReview, \"In review\")]),",
+            "Select::new(Ticket::kind).enum_options(),",
+            "TextColumn::new(Ticket::status).badge().labels(Status::options()).sortable(),",
+            "TextColumn::new(Ticket::priority).badge().labels([(Priority::Low, \"Low\"), (Priority::InReview, \"In \
+             review\")]).sortable(),",
+            "SelectFilter::new(Ticket::kind).options(Kind::options()),",
+        ] {
+            assert!(code.contains(line), "{line} in {code}");
+        }
     }
 
     #[test]
@@ -529,11 +708,13 @@ impl TagResource {
         let model = Model::parse("struct Tag { id: i64, code: i64 }", "Tag").unwrap();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::policies",
             generate: false,
             relations: &[],
             record_title_attribute: None,
             view: false,
+            managers: &[],
         };
         let expected = "use halogen::form::Form;
 use halogen::table::Table;
@@ -552,7 +733,7 @@ impl TagResource {
     }
 }
 ";
-        assert_eq!(resource.render(), expected);
+        assert_eq!(resource.render(builtin("resource.rs.stub")), expected);
     }
 
     #[test]
@@ -561,13 +742,15 @@ impl TagResource {
         let model = Model::parse(&format!("struct Tag {{ {fields} }}"), "Tag").unwrap();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::models",
             generate: true,
             relations: &[],
             record_title_attribute: None,
             view: false,
+            managers: &[],
         };
-        let code = resource.render();
+        let code = resource.render(builtin("resource.rs.stub"));
         for (call, tuples) in [
             ("form\n            .components((", 1),
             (".components((", 2),
@@ -637,7 +820,13 @@ impl TagResource {
 
     #[test]
     fn the_policy_of_the_user_model_names_it_once() {
-        let policy = policy("User", false);
+        let policy = policy(
+            builtin("policy.rs.stub"),
+            "User",
+            "crate::models",
+            "crate::models",
+            false,
+        );
         assert!(policy.contains("use crate::models::User;\n"));
         assert!(policy.contains("manage users."));
         assert!(policy.contains("pub fn delete(_user: &User, _record: &User) -> bool"));
@@ -649,17 +838,19 @@ impl TagResource {
         let model = Model::parse("struct Tag { id: i64, name: String, code: String }", "Tag").unwrap();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::models",
             generate: false,
             relations: &[],
             record_title_attribute: Some("code"),
             view: true,
+            managers: &[],
         };
-        assert!(resource.render().contains(
-            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = \"code\", view = true)]"
+        assert!(resource.render(builtin("resource.rs.stub")).contains(
+            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::code, view = true)]"
         ));
         assert!(
-            policy("Tag", true)
+            policy(builtin("policy.rs.stub"), "Tag", "crate::models", "crate::models", true)
                 .ends_with("    }\n\n    pub fn view(_user: &User, _record: &Tag) -> bool {\n        true\n    }\n}\n")
         );
     }

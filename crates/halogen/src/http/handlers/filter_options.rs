@@ -4,18 +4,19 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use laravel::prelude::*;
 use serde_json::Value;
 
+use crate::Panel;
 use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
+use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
-use crate::{Panel, RecordOptions};
 
 /// The options of a relationship filter: `GET {panel}/{resource}/filters/{filter}/options` answers
 /// `[{ "value", "label" }]`.
 ///
 /// - `?search=ann` gives at most [`OPTIONS_LIMIT`] of the related records whose title contains the
 ///   search, ordered by title, and no search the first ones.
-/// - `?values[]=3&values[]=4` gives the options of those related records, so that the list labels
-///   the chosen ones before any search.
+/// - `?values[]=3&values[]=4` gives the options of those related records, which one `in (..)` query
+///   reads, so that the list labels the chosen ones before any search.
 ///
 /// The user must be allowed to `view_any` the resource's records, as on its list page, and the
 /// related model's records by its resource in the panel, whose query scope the options keep to.
@@ -62,13 +63,9 @@ pub async fn index<U: PanelUser>(
         options.set_search(search.as_deref());
         return Ok(Json(related.record_options(&user, &options).await?));
     }
-    let mut labels = Vec::with_capacity(values.len());
-    for value in values {
-        if let Some(option) = related.record_option(&user, &options, &Value::String(value)).await? {
-            labels.push(option);
-        }
-    }
-    Ok(Json(labels))
+    let keys: Vec<Value> = values.into_iter().map(Value::String).collect();
+    let labels = related.record_options_for(&user, &options, &keys).await?;
+    Ok(Json(labels.into_iter().flatten().collect()))
 }
 
 /// `title` as the `&'static str` that [`RecordOptions::new`] takes, as the typed column that the filter was built from names it. The titles come from the

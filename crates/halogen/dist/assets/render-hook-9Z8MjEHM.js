@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{Fr as t,M as n}from"./app-DUd8TAhM.js";import{t as r}from"./host-component-B8XSVYpI.js";var i=e(t(),1);function a({hook:e}){let{panel:t}=n().props;return(t.renderHooks??[]).filter(t=>t.hook===e).map((e,t)=>(0,i.jsx)(r,{name:e.component,props:{props:e.props}},`${e.component}-${t}`))}export{a as t};

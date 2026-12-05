@@ -8,9 +8,6 @@ use crate::model_column::{HasRelation, ModelColumn, Searchable};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
-/// The most records a relationship filter offers. It lists the first ones by title.
-pub const MAX_RELATIONSHIP_OPTIONS: u64 = 1000;
-
 /// The value of the choice that [`has_empty_option`](SelectFilter::has_empty_option) adds, which
 /// keeps the records without a value, as Filament names it.
 pub const EMPTY_OPTION: &str = "__empty";
@@ -52,10 +49,13 @@ impl<M> SelectFilter<M> {
     /// Write both as paths: `#[halogen::resource]` reads the relation's name and the related model
     /// from them.
     ///
-    /// The list page offers the first [`MAX_RELATIONSHIP_OPTIONS`] related records, ordered by
-    /// `title`, to the users whom the related model's resource in the panel lets `view_any`, from
-    /// that resource's query scope. To anyone else, and when the panel has no such resource, it
-    /// offers none. A [`searchable`](Self::searchable) one searches them as the user types instead.
+    /// The list page offers the related records, ordered by `title`, to the users whom the related
+    /// model's resource in the panel lets `view_any`, from that resource's query scope. To anyone
+    /// else, and when the panel has no such resource, it offers none. The page carries at most
+    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them: a filter of more related records
+    /// searches them as the user types, starting with the first ones, as a
+    /// [`searchable`](Self::searchable) one that [`preload`](Self::preload)s them does. A searchable
+    /// one that doesn't preload them loads none with the page.
     pub fn relationship<R, Q, T>(_relation: R, title: T) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -302,6 +302,40 @@ mod tests {
             filter.constraint(&"x".into()),
             Some(Constraint::Equals("body", json!("x")))
         );
+    }
+
+    #[test]
+    fn unsigned_and_decimal_values_decode_whole() {
+        let shares = SelectFilter::<Post>::new(Post::SHARES);
+        assert_eq!(
+            shares.constraint(&"18446744073709551615".into()),
+            Some(Constraint::Equals("shares", json!(u64::MAX)))
+        );
+        assert_eq!(shares.constraint(&"-1".into()), None);
+        let price = SelectFilter::<Post>::new(Post::PRICE);
+        assert_eq!(
+            price.constraint(&"0.1000000000000000055511151231257827".into()),
+            Some(Constraint::Equals(
+                "price",
+                json!("0.1000000000000000055511151231257827")
+            ))
+        );
+    }
+
+    #[test]
+    fn a_relationship_key_decodes_as_the_related_models_key() {
+        use laravel::str::{Ulid, Uuid};
+
+        let uuid = "67e55044-10b1-426f-9247-bb680e5fe0c8";
+        assert_eq!(crate::resource::decode_key::<Uuid>(&json!(uuid)), uuid.parse().ok());
+        let ulid = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+        assert_eq!(crate::resource::decode_key::<Ulid>(&json!(ulid)), ulid.parse().ok());
+        assert_eq!(
+            crate::resource::decode_key::<u64>(&json!("18446744073709551615")),
+            Some(u64::MAX)
+        );
+        assert_eq!(crate::resource::decode_key::<u64>(&json!(42)), Some(42));
+        assert_eq!(crate::resource::decode_key::<Uuid>(&json!("4")), None);
     }
 
     #[test]

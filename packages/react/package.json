@@ -25,7 +25,8 @@
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
         "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs",
-        "test": "vitest run"
+        "test": "vitest run",
+        "size": "size-limit"
     },
     "dependencies": {
         "@base-ui/react": "^1.9.0",
@@ -53,6 +54,7 @@
     "devDependencies": {
         "@inertiajs/core": "^3.11.0",
         "@inertiajs/react": "^3.11.0",
+        "@size-limit/file": "^14.3.0",
         "@tailwindcss/vite": "^4.3.3",
         "@testing-library/dom": "^10.4.2",
         "@testing-library/react": "^16.3.3",
@@ -66,6 +68,7 @@
         "oxlint": "^1.96.0",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
+        "size-limit": "^14.3.0",
         "tailwindcss": "^4.3.3",
         "typescript": "^5.9.3",
         "unplugin-dts": "^1.1.2",
@@ -78,6 +81,28 @@
         "react": "^19.3.0",
         "react-dom": "^19.3.0"
     },
+    "size-limit": [
+        {
+            "name": "The shell, which every page loads",
+            "path": [
+                "../../crates/halogen/dist/app.js",
+                "../../crates/halogen/dist/assets/app-????????.js",
+                "../../crates/halogen/dist/assets/rolldown-runtime-*.js",
+                "../../crates/halogen/dist/assets/icon-runtime-*.js"
+            ],
+            "gzip": true,
+            "limit": "130 kB"
+        },
+        {
+            "name": "The posts list's page and table",
+            "path": [
+                "../../crates/halogen/dist/assets/Index-*.js",
+                "../../crates/halogen/dist/assets/data-table-*.js"
+            ],
+            "gzip": true,
+            "limit": "25 kB"
+        }
+    ],
     "engines": {
         "node": ">=24"
     }

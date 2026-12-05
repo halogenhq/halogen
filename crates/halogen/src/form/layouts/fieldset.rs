@@ -81,7 +81,7 @@ impl<C: ?Sized> Fieldset<C> {
 
 impl<C: LayoutChild + ?Sized> Fieldset<C> {
     /// Adds components after the ones the fieldset already has, as [`Form::components`](crate::form::Form::components) does.
-    pub fn schema<K>(mut self, components: impl IntoComponents<C, K>) -> Self {
+    pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
         self.group = self.group.schema(components);
         self
     }

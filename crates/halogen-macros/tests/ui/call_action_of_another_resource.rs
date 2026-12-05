@@ -49,7 +49,7 @@ impl Action<CategoryResource> for Unpublish {
     }
 
     async fn handle(_category: &mut Category, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 

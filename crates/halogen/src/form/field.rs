@@ -14,8 +14,8 @@ use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
 use crate::model_column::label_for;
+use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, Visibility};
-use crate::{BoxFuture, RecordOptions};
 
 /// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
@@ -140,6 +140,12 @@ impl Field {
     /// Whether no two records may have the same value in the column.
     pub fn is_unique(&self) -> bool {
         self.rules.is_unique()
+    }
+
+    /// Whether the column is unique among the records that a `unique_where` selects, as a partial
+    /// or a composite unique index enforces it, rather than a unique index on the column alone.
+    pub(crate) fn is_unique_where(&self) -> bool {
+        self.unique_where.is_some()
     }
 
     /// Whether no column holds the field, which the form then never writes, as a
@@ -691,13 +697,13 @@ macro_rules! field {
             /// record already.
             pub fn unique_where(
                 mut self,
-                modify: impl Fn(<M as $crate::HasUniqueRule>::Unique) -> <M as $crate::HasUniqueRule>::Unique
+                modify: impl Fn(<M as $crate::macro_support::HasUniqueRule>::Unique) -> <M as $crate::macro_support::HasUniqueRule>::Unique
                     + Send
                     + Sync
                     + 'static,
             ) -> Self
             where
-                M: $crate::HasUniqueRule,
+                M: $crate::macro_support::HasUniqueRule,
             {
                 self.field.rules_mut().unique();
                 self.field.set_unique_where(modify);

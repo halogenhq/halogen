@@ -4,22 +4,10 @@ error: `navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Users
 7 | #[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = "nope")]
   |                                                                          ^^^^^^
 
-warning: unused import: `halogen::form::Form`
- --> tests/ui/navigation_icon_string.rs:3:5
-  |
-3 | use halogen::form::Form;
-  |     ^^^^^^^^^^^^^^^^^^^
-  |
-  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
-warning: unused import: `halogen::table::Table`
- --> tests/ui/navigation_icon_string.rs:4:5
-  |
-4 | use halogen::table::Table;
-  |     ^^^^^^^^^^^^^^^^^^^^^
-
-warning: unused imports: `PostPolicy` and `Post`
- --> tests/ui/navigation_icon_string.rs:5:15
+warning: unused import: `PostPolicy`
+ --> tests/ui/navigation_icon_string.rs:5:21
   |
 5 | use support::{Post, PostPolicy};
-  |               ^^^^  ^^^^^^^^^^
+  |                     ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default

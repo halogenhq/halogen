@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
+import type { Breakpoint } from '@/types';
 import { PanelLeftIcon } from 'lucide-react';
 
 // The server reads the cookie to render the next page's sidebar as the user left it.
@@ -44,6 +45,8 @@ function useSidebar() {
 
 function SidebarProvider({
     defaultOpen = true,
+    // Below it, the sidebar opens over the page: `lg` leaves a portrait tablet the whole width (D45).
+    breakpoint = 'lg',
     open: openProp,
     onOpenChange: setOpenProp,
     className,
@@ -52,10 +55,11 @@ function SidebarProvider({
     ...props
 }: React.ComponentProps<'div'> & {
     defaultOpen?: boolean;
+    breakpoint?: Breakpoint;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
 }) {
-    const isMobile = useIsMobile();
+    const isMobile = useIsMobile(breakpoint);
     const [openMobile, setOpenMobile] = React.useState(false);
 
     // This is the internal state of the sidebar.
@@ -151,18 +155,7 @@ function Sidebar({
     const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
     const t = useTranslator();
 
-    if (collapsible === 'none') {
-        return (
-            <div
-                data-slot="sidebar"
-                className={cn('flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground', className)}
-                {...props}
-            >
-                {children}
-            </div>
-        );
-    }
-
+    // Below the breakpoint, even a sidebar that never collapses opens over the page, which keeps the whole width.
     if (isMobile) {
         return (
             <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
@@ -190,9 +183,22 @@ function Sidebar({
         );
     }
 
+    if (collapsible === 'none') {
+        return (
+            <div
+                data-slot="sidebar"
+                className={cn('flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground', className)}
+                {...props}
+            >
+                {children}
+            </div>
+        );
+    }
+
+    // Rendered only from the breakpoint up, which `isMobile` measures, so it needs no breakpoint of its own.
     return (
         <div
-            className="group peer hidden text-sidebar-foreground md:block"
+            className="group peer block text-sidebar-foreground"
             data-state={state}
             data-collapsible={state === 'collapsed' ? collapsible : ''}
             data-variant={variant}
@@ -217,7 +223,7 @@ function Sidebar({
                 data-slot="sidebar-container"
                 data-side={side}
                 className={cn(
-                    'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex',
+                    'fixed inset-y-0 z-10 flex h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]',
                     // Adjust the padding for floating and inset variants.
                     variant === 'floating' || variant === 'inset'
                         ? 'p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
@@ -296,7 +302,8 @@ function SidebarInset({ className, ...props }: React.ComponentProps<'main'>) {
         <main
             data-slot="sidebar-inset"
             className={cn(
-                'relative flex w-full flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2',
+                // `min-w-0` keeps a wide table from widening the page: only the table's own box scrolls sideways.
+                'relative flex w-full min-w-0 flex-1 flex-col bg-background peer-data-[variant=inset]:m-2 peer-data-[variant=inset]:ml-0 peer-data-[variant=inset]:rounded-xl peer-data-[variant=inset]:shadow-sm peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2',
                 className,
             )}
             {...props}

@@ -1,0 +1,158 @@
+//! The templates of the files that the `make:halogen-*` generators write, and `halogen:stubs`, which
+//! copies them into the application so that it can change what the generators write.
+
+use laravel::console::{Console, command};
+
+use super::project::{Note, Project, report};
+
+/// Where `halogen:stubs` copies the templates, which a generator prefers to its own.
+pub(super) const DIRECTORY: &str = "stubs/halogen";
+
+/// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
+const STUBS: [(&str, &str); 25] = [
+    ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
+    (
+        "action.bulk.test.rs.stub",
+        include_str!("stubs/action.bulk.test.rs.stub"),
+    ),
+    ("action.page.rs.stub", include_str!("stubs/action.page.rs.stub")),
+    (
+        "action.page.test.rs.stub",
+        include_str!("stubs/action.page.test.rs.stub"),
+    ),
+    ("action.rs.stub", include_str!("stubs/action.rs.stub")),
+    ("action.test.rs.stub", include_str!("stubs/action.test.rs.stub")),
+    (
+        "component.column.tsx.stub",
+        include_str!("stubs/component.column.tsx.stub"),
+    ),
+    (
+        "component.entry.tsx.stub",
+        include_str!("stubs/component.entry.tsx.stub"),
+    ),
+    (
+        "component.field.tsx.stub",
+        include_str!("stubs/component.field.tsx.stub"),
+    ),
+    ("component.rs.stub", include_str!("stubs/component.rs.stub")),
+    ("page.profile.rs.stub", include_str!("stubs/page.profile.rs.stub")),
+    ("page.react.rs.stub", include_str!("stubs/page.react.rs.stub")),
+    ("page.react.tsx.stub", include_str!("stubs/page.react.tsx.stub")),
+    ("page.rs.stub", include_str!("stubs/page.rs.stub")),
+    ("plugin.crate.rs.stub", include_str!("stubs/plugin.crate.rs.stub")),
+    ("plugin.crate.toml.stub", include_str!("stubs/plugin.crate.toml.stub")),
+    ("plugin.rs.stub", include_str!("stubs/plugin.rs.stub")),
+    ("plugin.test.rs.stub", include_str!("stubs/plugin.test.rs.stub")),
+    ("policy.rs.stub", include_str!("stubs/policy.rs.stub")),
+    (
+        "relation-manager.rs.stub",
+        include_str!("stubs/relation-manager.rs.stub"),
+    ),
+    ("resource.rs.stub", include_str!("stubs/resource.rs.stub")),
+    ("resource.test.rs.stub", include_str!("stubs/resource.test.rs.stub")),
+    ("widget.chart.rs.stub", include_str!("stubs/widget.chart.rs.stub")),
+    ("widget.stats.rs.stub", include_str!("stubs/widget.stats.rs.stub")),
+    ("widget.table.rs.stub", include_str!("stubs/widget.table.rs.stub")),
+];
+
+/// Copy the templates of the `make:halogen-*` generators to `stubs/halogen`, where the generators
+/// read them from instead of their own.
+#[command("halogen:stubs")]
+pub async fn publish_stubs(
+    /// Overwrite the templates that `stubs/halogen` has already.
+    #[arg(short = 'F', long)]
+    force: bool,
+    console: &mut Console,
+) -> u8 {
+    let base = laravel::config().app.base_path.clone();
+    report(console, publish(&Project { base: &base }, force))
+}
+
+/// Writes each template that the application hasn't got, or with `force`, every template.
+pub(super) fn publish(project: &Project, force: bool) -> Result<Vec<Note>, String> {
+    let mut written = 0;
+    for (name, stub) in STUBS {
+        let file = format!("{DIRECTORY}/{name}");
+        if project.exists(&file) && !force {
+            continue;
+        }
+        project.write(&file, stub)?;
+        written += 1;
+    }
+    Ok(vec![match written {
+        0 => Note::Done(format!(
+            "{DIRECTORY} has every template already. Pass --force to replace them with Halogen's."
+        )),
+        _ => Note::Done(format!(
+            "Copied {written} templates to {DIRECTORY}. The `make:halogen-*` commands write from them."
+        )),
+    }])
+}
+
+impl Project<'_> {
+    /// The template `name`: the application's copy in `stubs/halogen`, or else Halogen's own.
+    pub(super) fn stub(&self, name: &str) -> String {
+        self.read(&format!("{DIRECTORY}/{name}"))
+            .unwrap_or_else(|_| builtin(name).to_owned())
+    }
+}
+
+/// Halogen's own template `name`.
+pub(super) fn builtin(name: &str) -> &'static str {
+    STUBS
+        .iter()
+        .find(|(stub, _)| *stub == name)
+        .map(|(_, stub)| *stub)
+        .unwrap_or_else(|| panic!("Halogen has no template `{name}`"))
+}
+
+/// Replaces each `{{ key }}` of `stub` with its value.
+pub(super) fn render(stub: &str, values: &[(&str, &str)]) -> String {
+    values.iter().fold(stub.to_owned(), |out, (key, value)| {
+        out.replace(&format!("{{{{ {key} }}}}"), value)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn a_stub_fills_its_placeholders() {
+        assert_eq!(
+            render(
+                "impl {{ name }} {}\n// {{ name }} of {{ model }}\n",
+                &[("name", "PostResource"), ("model", "Post")]
+            ),
+            "impl PostResource {}\n// PostResource of Post\n"
+        );
+    }
+
+    #[test]
+    fn the_applications_copy_of_a_stub_wins() {
+        let base = std::env::temp_dir().join(format!("halogen-stubs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let project = Project { base: &base };
+        assert_eq!(project.stub("page.rs.stub"), builtin("page.rs.stub"));
+
+        let notes = publish(&project, false).unwrap();
+        assert_eq!(
+            notes,
+            [Note::Done(
+                "Copied 25 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+            )]
+        );
+        let copy = format!("{DIRECTORY}/page.rs.stub");
+        assert_eq!(project.read(&copy).unwrap(), builtin("page.rs.stub"));
+        fs::write(base.join(&copy), "// ours {{ page }}\n").unwrap();
+        assert_eq!(project.stub("page.rs.stub"), "// ours {{ page }}\n");
+        // Publishing again keeps the application's copies, unless forced.
+        publish(&project, false).unwrap();
+        assert_eq!(project.stub("page.rs.stub"), "// ours {{ page }}\n");
+        publish(&project, true).unwrap();
+        assert_eq!(project.stub("page.rs.stub"), builtin("page.rs.stub"));
+        let _ = fs::remove_dir_all(&base);
+    }
+}

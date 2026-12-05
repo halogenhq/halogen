@@ -10,7 +10,7 @@ use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
 use crate::http::PanelUser;
 use crate::resource::{ModelResource, RecordAbility, RecordPage};
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon, Notification, Panel, Status};
+use crate::{Color, Icon, Panel};
 
 /// Opens a record's edit page, for the users whom the policy's `update` allows.
 pub struct EditAction;
@@ -57,10 +57,7 @@ impl<R: ModelResource> Action<R> for EditAction {
     }
 
     async fn handle(record: &mut R::Model, _user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
-        Ok(ActionResult {
-            redirect: Some(R::record_url(record, RecordPage::Edit)?),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::none().redirect(R::record_url(record, RecordPage::Edit)?))
     }
 }
 
@@ -78,10 +75,7 @@ impl<R: ModelResource> Action<R> for ViewAction {
     }
 
     async fn handle(record: &mut R::Model, _user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
-        Ok(ActionResult {
-            redirect: Some(R::record_url(record, RecordPage::View)?),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::none().redirect(R::record_url(record, RecordPage::View)?))
     }
 }
 
@@ -102,10 +96,7 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::delete(user, record).await?;
         let panel = laravel::resolve::<Panel<R::User>>().await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new(panel.trans("resources.deleted", &[])).status(Status::Success)),
-            redirect: Some(R::index_url()?),
-        })
+        Ok(ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::index_url()?))
     }
 }
 

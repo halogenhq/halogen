@@ -25,6 +25,38 @@ pub fn has_label(item: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Colors each variant of a unit-only enum: `#[derive(halogen::HasColor)]` implements
+/// `halogen::HasColor` with the variant's `#[color(Success)]`, a `halogen::Color` variant, which
+/// every variant has. With `HasOptions`, `Stage::colors()` lists them for a badge's, an icon's or a
+/// toggle button's `colors(..)`.
+#[proc_macro_derive(HasColor, attributes(color))]
+pub fn has_color(item: TokenStream) -> TokenStream {
+    options::expand_color(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Gives each variant of a unit-only enum an icon: `#[derive(halogen::HasIcon)]` implements
+/// `halogen::HasIcon` with the variant's `#[icon(CircleCheck)]`, a `halogen::Icon` variant, which
+/// every variant has. With `HasOptions`, `Stage::icons()` lists them for an icon column's, an icon
+/// entry's or a toggle button's `icons(..)`.
+#[proc_macro_derive(HasIcon, attributes(icon))]
+pub fn has_icon(item: TokenStream) -> TokenStream {
+    options::expand_icon(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Describes the variants of a unit-only enum: `#[derive(halogen::HasDescription)]` implements
+/// `halogen::HasDescription` with the variant's `#[description("..")]`, if it has one. With
+/// `HasOptions`, `Visibility::descriptions()` lists them for a radio's `descriptions(..)`.
+#[proc_macro_derive(HasDescription, attributes(description))]
+pub fn has_description(item: TokenStream) -> TokenStream {
+    options::expand_description(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// Makes each variant of a unit-only enum an option: `#[derive(halogen::HasOptions)]` implements
 /// `halogen::HasOptions` with the variants in their order, which a select, a radio or a checkbox list
 /// on a column of the enum offers with `enum_options()`. The enum also derives `HasLabel`, `Clone`,
@@ -94,7 +126,7 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///     }
 /// }
 ///
-/// Panel::new(AdminPolicy::view_panel).resource(PostResource::new())
+/// Panel::new(AdminPolicy::view_panel).resource::<PostResource>()
 /// ```
 ///
 /// The macro declares `pub struct PostResource` and implements `halogen::Resource<User>` for it:
@@ -134,7 +166,8 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// - `user`: the panel's user model, `crate::models::User` by default.
 /// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
 ///   model's name (`posts`, "post", "posts", "Posts") unless given.
-/// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`.
+/// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`, the model's column
+///   that names a record, such as `Post::title`.
 /// - `navigation_group`, a value of the panel's type of groups such as `Desk::Newsroom`, which
 ///   `halogen::HasLabel` names, `navigation_sort`, and `navigation = false`.
 /// - `without_projection`: sends the pages whole records, as the model serializes them.
@@ -145,6 +178,8 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///   save increments. Without it, `updated_at` versions them, or for a model without one, a hash of
 ///   the edit page's record, which misses changes to the columns the form doesn't show.
 /// - `without_version_check`: saves without checking the record's version.
+/// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the content of the
+///   resource's pages, the panel's `Panel::max_content_width` unless given.
 ///
 /// The edit and View pages' record carries its version as `version`, and the edit form sends it
 /// back. The update locks the row, inside the write's transaction when the panel has one, and when
@@ -184,14 +219,22 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// `widgets.add::<PostsOverview>()`, where `PostsOverview` implements `halogen::widgets::Widget`.
 /// A widget reads the list's table query or the record's key from its `Context`.
 ///
-/// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the
-/// form's fields. `user` is the acting user, and `record` the record being edited, or `None` on
-/// create. The policy sees the record as it was before the write, so check the values a user may
-/// write here, such as the owner of a post.
+/// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules<Post>` adds rules to those of
+/// the form's fields, each on a typed column with values of its type, as in
+/// `Rules::new().field(Post::user_id, [Rule::one_of([user.id])])` (`halogen::form::Rules` and
+/// `Rule`). `user` is the acting user, and `record` the record being edited, or `None` on create. The
+/// policy sees the record as it was before the write, so check the values a user may write here,
+/// such as the owner of a post. The panel fails to boot on a rule for a column that the form has no
+/// field for.
+///
+/// The macro reads these functions by name. One whose name is a typo of theirs, such as `fn rule`
+/// or `fn qeury`, is a compile error that names the function it means, since the macro would never
+/// call it; any other function of the `impl` is the resource's own.
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
-    resource::expand(args.into(), item.into())
-        .unwrap_or_else(syn::Error::into_compile_error)
+    let item = proc_macro2::TokenStream::from(item);
+    resource::expand(args.into(), item.clone())
+        .unwrap_or_else(|error| rejected(error, item))
         .into()
 }
 
@@ -217,7 +260,7 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///
 ///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
 ///         user.clone().update().name(profile.name).await?;
-///         Ok(ActionResult::default())
+///         Ok(ActionResult::none())
 ///     }
 /// }
 ///
@@ -251,10 +294,13 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 /// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
 ///   `Desk::Administration`, `navigation_sort`, and `navigation = false`, which leaves the page out of
 ///   the sidebar.
+/// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the page's content, the
+///   panel's `Panel::max_content_width` unless given.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
-    page::expand(args.into(), item.into())
-        .unwrap_or_else(syn::Error::into_compile_error)
+    let item = proc_macro2::TokenStream::from(item);
+    page::expand(args.into(), item.clone())
+        .unwrap_or_else(|error| rejected(error, item))
         .into()
 }
 
@@ -262,7 +308,7 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// a relation manager: the table of an owner record's related records under its edit and View pages.
 ///
 /// ```ignore
-/// #[halogen::relation_manager(relationship = User::posts, record_title_attribute = "title")]
+/// #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
 /// impl PostsRelationManager {
 ///     fn form(form: Form<Post>) -> Form<Post> {
 ///         form.components((TextInput::new(Post::title).required(),))
@@ -294,9 +340,9 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// The owner is authorized as its page is, by its resource: `update` on the edit page, and `view` on
 /// the View page, whose managers are read-only.
 ///
-/// Optional functions list the table's actions: `fn header_actions(actions: HeaderActions) ->
-/// HeaderActions`, with `CreateAction` by default, and `AttachAction` and `AssociateAction`; and
-/// `fn record_actions(actions: RecordActions) -> RecordActions`, with `EditAction` and
+/// Optional functions list the table's actions: `fn header_actions(actions: HeaderActions<Self>) ->
+/// HeaderActions<Self>`, with `CreateAction` by default, and `AttachAction` and `AssociateAction`; and
+/// `fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self>`, with `EditAction` and
 /// `DeleteAction` by default, and `DetachAction` and `DissociateAction`. Attaching and detaching
 /// compile only for a `#[belongs_to_many]` relation; associating and dissociating write the related
 /// records' foreign key, which `foreign_key` names, and dissociating needs it nullable.
@@ -307,7 +353,8 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// - `user`: the panel's user model, `crate::models::User` by default.
 /// - `label` and `icon`: the tab's, which default to the relation's name in title case and none.
 /// - `model_label` and `plural_model_label`, derived from the related model's name unless given.
-/// - `record_title_attribute`, which `AttachAction` and `AssociateAction` search their records by.
+/// - `record_title_attribute`, the related model's column, such as `Post::title`, which `AttachAction`
+///   and `AssociateAction` search their records by.
 /// - `foreign_key = Post::user_id`: the related model's column that holds the owner's key.
 /// - `without_projection`, `database_transactions`, `version` and `without_version_check`, as a
 ///   resource's.
@@ -316,9 +363,38 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// own: its records keep to the related resource's.
 #[proc_macro_attribute]
 pub fn relation_manager(args: TokenStream, item: TokenStream) -> TokenStream {
-    relation_manager::expand(args.into(), item.into())
-        .unwrap_or_else(syn::Error::into_compile_error)
+    let item = proc_macro2::TokenStream::from(item);
+    relation_manager::expand(args.into(), item.clone())
+        .unwrap_or_else(|error| rejected(error, item))
         .into()
+}
+
+/// What a macro on an `impl` block expands to when it rejects the block: the error, beside the type
+/// that the block implements and the block's own items, so that their imports resolve, their bodies
+/// are still checked, and the error is the only one. A block that names no plain type is the error
+/// alone.
+fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
+    let error = error.into_compile_error();
+    let Ok(mut block) = syn::parse2::<syn::ItemImpl>(item) else {
+        return error;
+    };
+    let Ok(name) = resource::self_type(&block, "", "").cloned() else {
+        return error;
+    };
+    // `#[filter]` marks a resource's filter methods for the macro alone.
+    for item in &mut block.items {
+        if let syn::ImplItem::Fn(function) = item {
+            function.attrs.retain(|attr| !attr.path().is_ident("filter"));
+        }
+    }
+    quote::quote! {
+        #error
+
+        pub struct #name;
+
+        #[allow(dead_code)]
+        #block
+    }
 }
 
 /// Makes a `#[model]` the table of the users' database notifications, which `halogen:install

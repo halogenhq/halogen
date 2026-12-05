@@ -418,3 +418,31 @@ async fn the_system_theme_follows_the_scheme_the_bundle_found_without_a_hint(app
     assert_eq!(html_class(&app.get("/admin/login").await), "h-full");
     Ok(())
 }
+
+#[laravel::test]
+async fn the_widest_pages_take_the_whole_width_and_the_others_keep_the_panels(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+
+    for (url, width) in [
+        ("/admin/posts", "resource.maxContentWidth"),
+        ("/admin/meetups/create", "resource.maxContentWidth"),
+        ("/admin/calendar", "maxContentWidth"),
+    ] {
+        let page = app.get(url).acting_as(&editor).await.assert_ok().assert_halogen();
+        page.equals(width, "full").missing("panel.maxContentWidth");
+    }
+    for (url, width) in [
+        ("/admin/categories", "resource.maxContentWidth"),
+        ("/admin/profile", "page.maxContentWidth"),
+    ] {
+        let page = app.get(url).acting_as(&editor).await.assert_ok().assert_halogen();
+        page.missing(width).missing("panel.maxContentWidth");
+    }
+    // The login pages keep the renderer's width, and the sidebar its breakpoint.
+    app.get("/admin/login")
+        .await
+        .assert_halogen()
+        .missing("panel.simplePageMaxContentWidth")
+        .missing("panel.sidebar.breakpoint");
+    Ok(())
+}

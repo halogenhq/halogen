@@ -6,21 +6,25 @@ use serde_json::Value;
 
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, as_text};
+use crate::Resource;
 use crate::form::{Field, Form, FormValue, List};
-use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
+use crate::model_column::{HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
+use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
-use crate::{RecordOptions, Resource};
 
 /// How many records a relationship select's search returns at most.
 pub const OPTIONS_LIMIT: u64 = 50;
 
 impl<M, V: FormValue, R> Select<M, V, R> {
     /// A select over the records of a related model, `R`: `key` is this model's foreign key column,
-    /// and `title` the related model's text column that labels each option and that the search looks
-    /// in. Write `title` as `User::name`: `#[halogen::resource]` reads the related model from it,
-    /// checks that the chosen record exists, and serves the options, which the user may see when the
-    /// related model's resource allows them to `view_any`, from that resource's `query` scope. A
-    /// write may only choose one of those options, or keep the value the record holds.
+    /// which holds a key of `R`, and `title` the related model's text column that labels each option
+    /// and that the search looks in, as in `Select::relationship(Post::user_id, User::name)`. A column
+    /// of another type than `R`'s key doesn't compile. Write `title` as `User::name`:
+    /// `#[halogen::resource]` reads the related model from it, fails the panel's boot when no
+    /// `#[belongs_to]` relation of the form's model holds its key in `key`, checks that the chosen
+    /// record exists, and serves the options, which the user may see when the related model's
+    /// resource allows them to `view_any`, from that resource's `query` scope. A write may only
+    /// choose one of those options, or keep the value the record holds.
     ///
     /// The page loads the first options when the select opens, or with
     /// [`preload`](Self::preload) when it shows, and searches them as the user types.
@@ -29,6 +33,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         K: ModelColumn<M, Value = V>,
         T: ModelColumn<R>,
         T::Value: Searchable,
+        R: HasKey,
+        V: KeyOf<R::Key>,
     {
         let mut select = Self::for_column(key.name());
         select
@@ -165,18 +171,20 @@ impl<M: 'static> Form<M> {
         related.record_options(user, &options).await
     }
 
-    /// The option of the record of `related` whose key is `value`, among those that the relationship
-    /// field `field` offers. None when there is none, or `field` isn't a relationship field.
-    pub async fn relationship_option<U: Sync>(
+    /// The options of the records of `related` whose keys are `values`, among those that the
+    /// relationship field `field` offers, which one `in (..)` query reads: for each value, in order,
+    /// its record's option, or none when there is no such record. Each is none when `field` isn't a
+    /// relationship field.
+    pub async fn relationship_options_for<U: Sync>(
         &self,
         user: &U,
         field: &str,
         related: &dyn Resource<U>,
-        value: &Value,
-    ) -> laravel::Result<Option<SelectOption>> {
+        values: &[Value],
+    ) -> laravel::Result<Vec<Option<SelectOption>>> {
         match self.relationship(field) {
-            Some(options) => related.record_option(user, options, value).await,
-            None => Ok(None),
+            Some(options) => related.record_options_for(user, options, values).await,
+            None => Ok(vec![None; values.len()]),
         }
     }
 

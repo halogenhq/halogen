@@ -1,0 +1,25 @@
+use laravel::auth::policy;
+
+{{ uses }}
+
+pub struct {{ policy }};
+
+/// Lets every user who may open the admin panel manage {{ records }}. Narrow it to your rules.
+#[policy]
+impl {{ policy }} {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _record: &{{ model }}) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _record: &{{ model }}) -> bool {
+        true
+    }
+{{ view }}}

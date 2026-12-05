@@ -3,9 +3,9 @@ use std::marker::PhantomData;
 
 use serde_json::Value;
 
-use crate::Abilities;
 use crate::form::{FileVisibility, List};
 use crate::model_column::{FilePath, ModelColumn};
+use crate::resource::Abilities;
 use crate::schema;
 use crate::table::{Column, Table, TableColumn, column, option_text};
 

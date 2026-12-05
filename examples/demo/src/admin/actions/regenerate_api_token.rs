@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 
 use crate::admin::resources::StaffResource;
@@ -25,9 +25,6 @@ impl Action<StaffResource> for RegenerateApiToken {
 
     async fn handle(record: &mut User, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         record.update().api_token(Some(laravel::str::random(40))).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("API token regenerated.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("API token regenerated."))
     }
 }

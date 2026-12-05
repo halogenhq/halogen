@@ -8,9 +8,10 @@ use serde_json::Value;
 use super::widget::{Data, DataKind, WidgetContent, sealed};
 use crate::http::PanelUser;
 use crate::model_column::ModelColumn;
+use crate::resource::{IndexRecords, TableQuery};
 use crate::schema::{self, Breakpoints, ColumnSpan};
 use crate::table::{FilterValue, SortDirection};
-use crate::{IndexRecords, ModelResource, Panel, TableQuery};
+use crate::{ModelResource, Panel};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
 /// filters and pagination, read-only, and its records those of `R`'s query scope for the user, whom
@@ -118,7 +119,7 @@ impl<R: ModelResource> WidgetContent for TableWidget<R> {
 pub(crate) struct TablePage {
     resource: schema::Resource,
     records: Value,
-    can: BTreeMap<String, crate::Abilities>,
+    can: BTreeMap<String, crate::resource::Abilities>,
     record_actions: BTreeMap<String, ()>,
     query: TableQuery,
 }

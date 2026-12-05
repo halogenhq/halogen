@@ -9,6 +9,7 @@ import {
     type ResourceRecord,
     type SharedData,
     type Widget,
+    type Width,
 } from '@/types';
 
 /**
@@ -45,12 +46,12 @@ export type CustomWidgetProps<P = unknown> = { widget: Widget; data: P };
 /** What a host's render hook component receives from its `HookComponent`: its `Props`. */
 export type RenderHookProps<P = unknown> = { props: P };
 
-/** What a host's page component receives from its `CustomPage`: the page's title and its `Props`. */
-export type CustomPageProps<P = unknown> = { title: string; props: P };
+/** What a host's page component receives from its `CustomPage`: the page's title, its content's width and its `Props`. */
+export type CustomPageProps<P = unknown> = { title: string; maxContentWidth?: Width | null; props: P };
 
 /**
  * A host's page component. Like Halogen's own pages, it may pass the panel's layout its title, breadcrumbs and header
- * actions through its `layout` property, which defaults to the page's title.
+ * actions through its `layout` property, which defaults to the page's title and content width.
  */
 export type CustomPage<P = unknown> = ComponentType<CustomPageProps<P>> & {
     layout?: (props: CustomPageProps<P> & SharedData) => LayoutProps;

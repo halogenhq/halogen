@@ -7,7 +7,7 @@ use halogen::table::{Table, TextColumn};
 use crate::models::{Post, Tag};
 
 /// A post's tags, which its edit page attaches, creates and detaches, keeping the tags themselves.
-#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = "name", icon = Icon::Tags)]
+#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name, icon = Icon::Tags)]
 impl TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -23,11 +23,11 @@ impl TagsRelationManager {
         ))
     }
 
-    fn header_actions(actions: HeaderActions) -> HeaderActions {
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<CreateAction>().add::<AttachAction>()
     }
 
-    fn record_actions(actions: RecordActions) -> RecordActions {
+    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
         actions.add::<EditAction>().add::<DetachAction>()
     }
 }

@@ -66,6 +66,25 @@ impl ErrorNotifications {
     }
 }
 
+/// What a developer reads of a server error under `APP_DEBUG`: its message and where it originated,
+/// as `src/admin/resources/posts.rs:120:9`, in place of the toast's body, which would hide the cause
+/// in the log. A production toast never carries it, since the message may name a table, a query or a
+/// value.
+pub(crate) fn debug_detail(error: &laravel::Error, debug: bool) -> Option<String> {
+    if !debug {
+        return None;
+    }
+    Some(match error.location() {
+        Some(location) => format!(
+            "{error} ({}:{}:{})",
+            location.file(),
+            location.line(),
+            location.column()
+        ),
+        None => error.to_string(),
+    })
+}
+
 impl<U: PanelUser> Panel<U> {
     /// Words the toast of a request that fails with `status`, in place of Halogen's own, as
     /// Filament's `registerErrorNotification` does:
@@ -137,6 +156,17 @@ mod tests {
             .unwrap()
             .into();
         assert_eq!((own.title.as_str(), own.body), ("Gone", None));
+    }
+
+    #[test]
+    fn a_debug_toast_tells_the_errors_message_and_where_it_originated() {
+        let error = laravel::Error::msg("relation \"products\" does not exist");
+        assert_eq!(debug_detail(&error, false), None);
+        let detail = debug_detail(&error, true).unwrap();
+        assert!(
+            detail.starts_with("relation \"products\" does not exist (") && detail.contains("errors.rs:"),
+            "{detail}"
+        );
     }
 
     #[test]

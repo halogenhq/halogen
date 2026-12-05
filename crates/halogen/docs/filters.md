@@ -10,9 +10,9 @@
 
 ## Introduction
 
-A table's `.filters((..))` narrows its records. Each filter takes a typed column, a relation, or a query of the resource's own, and reads its state from the URL as `filter[name]`, so `/admin/posts?filter[published]=1&filter[stage][]=draft` is a list that can be bookmarked and shared. The list applies only the filters that the table declares, and ignores any other `filter[..]` and any value a filter doesn't offer.
+A table's `.filters((..))` narrows its records. Each filter takes a typed column, a relation, or a query of the resource's own, and reads its state from the URL as `filter[name]`, so `/admin/posts?filter[published]=1&filter[stage][]=draft` is a list that can be bookmarked and shared. The list applies only the filters that the table declares, and ignores any other `filter[..]` and any value a filter doesn't offer. `filters` takes a tuple of up to 32 filters, or an array or `Vec` of one type; call it again to add more.
 
-Every filter has a `name`, the key it reads, which defaults to its column's name, and a `label`, which defaults to that name in sentence case. A filter's `default` filters the list while the URL sets none of the table's filters, as when the list first opens. Each active filter shows a chip above the table that removes it, beside a Reset that removes them all. A filter on a column that the user may not see, through the column's `visible_when`, leaves the table with the column (see [Options of every column](columns.md#options-of-every-column)).
+Every filter has a `name`, the key it reads, which defaults to its column's name, and a `label`, which defaults to that name in sentence case. `tab` is the key of the list's [tabs](columns.md#tabs), so a filter of that name panics as the panel builds the table. A filter's `default` filters the list while the URL sets none of the table's filters, as when the list first opens. Each active filter shows a chip above the table that removes it, beside a Reset that removes them all. A filter on a column that the user may not see, through the column's `visible_when`, leaves the table with the column (see [Options of every column](columns.md#options-of-every-column)).
 
 ## Available filters
 
@@ -21,7 +21,7 @@ Every filter has a `name`, the key it reads, which defaults to its column's name
 | `TernaryFilter` | `bool` or `Option<bool>` on its value; any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label`, `default(true)` |
 | `SelectFilter` | The columns a `Select` writes | `options`, `placeholder`, `multiple`, `searchable`, `has_empty_option`, `empty_option_label`, `default(value)` |
 | `SelectFilter::relationship(Post::category, Category::name)` | A relation, and a text column of its related model | as `SelectFilter`, and `preload` |
-| `DateFilter` | `Timestamp`, `civil::Date`, or an `Option` of one | None |
+| `DateFilter` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | None |
 | `QueryFilter::new("upcoming")` | None: the resource's `#[filter("upcoming")]` method | `toggle`, `default()` |
 
 ## Ternary filters
@@ -35,7 +35,7 @@ use halogen::table::{Table, TernaryFilter, TextColumn};
 
 use crate::models::{Post, PostPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -59,9 +59,9 @@ impl PostResource {
 
 ## Select filters
 
-A `SelectFilter` keeps the records whose column holds the chosen option, or with `multiple()`, one of the chosen options, as `filter[stage][]=draft&filter[stage][]=ready`. Only the values of its `options` filter the list, and a filter reads at most 1,000 values. `searchable()` lets the user narrow the options by typing, and `has_empty_option()` adds a choice for the records without a value, which `empty_option_label` names; a filter can't be both `multiple` and have an empty option.
+A `SelectFilter` keeps the records whose column holds the chosen option, or with `multiple()`, one of the chosen options, as `filter[stage][]=draft&filter[stage][]=ready`. It reads the URL's value as the column's type, so `filter[views]=3` compares a number column with the number 3. Only the values of its `options` filter the list, and a filter reads at most 1,000 values. `searchable()` lets the user narrow the options by typing, and `has_empty_option()` adds a choice for the records without a value, which `empty_option_label` names; a filter can't be both `multiple` and have an empty option.
 
-`SelectFilter::relationship(Post::category, Category::name)` filters through a relation, as `filter[category]=3`, and is named after it. It offers the related records that the panel's resource of the related model lets the user see, from that resource's `query` scope and only to a user whom its `view_any` allows: the first 1,000 by the title column, or with `searchable()`, those that the server finds as the user types, which `preload()` starts with the first ones. The chip of an active filter shows the chosen records' titles. The Forge's posts list filters by stage, author and category:
+`SelectFilter::relationship(Post::category, Category::name)` filters through a relation, as `filter[category]=3`, and is named after it. It offers the related records, labelled by the title column, that the panel's resource of the related model lets the user see: those of that resource's `query` scope, and only to a user whom its `view_any` allows. The list page carries the first 50 by title. A filter with more related records searches them on the server as the user types, starting with those 50, as a `searchable()` filter does whatever their number; a `searchable()` filter loads none with the page unless `preload()` starts it with the first ones. The chip of an active filter shows the chosen records' titles, which one query reads however many are chosen. The Forge's posts list filters by stage, author and category:
 
 ```rust
 # use app::*;
@@ -71,7 +71,7 @@ use halogen::HasOptions;
 
 use crate::models::{Category, Post, PostPolicy, Stage, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -99,7 +99,7 @@ impl PostResource {
 
 ## Date filters
 
-A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. On a timestamp column the days are UTC's. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
+A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. The days of a timestamp column are UTC's, and those of a `civil::DateTime` column its own wall days. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
 
 ```rust
 # use app::*;
@@ -109,7 +109,7 @@ use halogen::HasOptions;
 
 use crate::models::{Subscriber, SubscriberPolicy, SubscriberStatus};
 
-#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = "email")]
+#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = Subscriber::email)]
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
         form.components((TextInput::new(Subscriber::email).email().required().unique(),))
@@ -146,7 +146,7 @@ use laravel::time::Timestamp;
 
 use crate::models::{Meetup, MeetupPolicy, User};
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((TextInput::new(Meetup::title).required(),))

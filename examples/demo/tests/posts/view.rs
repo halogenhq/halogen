@@ -1,0 +1,108 @@
+//! A post's View page shows its related records through their resources, as its list and form do:
+//! the author through the staff list, which moderators may not open, and the tags and comments
+//! through theirs. The fixture below is a resource whose own query loads the author.
+
+use app::admin::resources::{PostResource, StaffResource};
+use app::models::{Comment, Post, PostPolicy, Tag, User};
+use halogen::Resource;
+use halogen::entries::{Infolist, TextEntry};
+use halogen::form::{Form, Section, TextInput};
+use halogen::table::{Table, TextColumn};
+use halogen::testing::prelude::*;
+use laravel::db::Builder;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_moderator_sees_the_tags_and_comments_of_a_post_but_not_its_author(app: Application) -> laravel::Result<()> {
+    let author = create!(User::factory().author() { name: "Ann Author" }).await?;
+    let moderator = User::factory().moderator().create().await?;
+    let post = create!(Post::factory() { user: &author }).await?;
+    let rust = create!(Tag {
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    post.tags().attach([&rust]).await?;
+    create!(Comment::factory() { post: &post, body: "First!" }).await?;
+
+    let view = app
+        .halogen()
+        .show::<PostResource>(post.id)
+        .acting_as(&moderator)
+        .await
+        .assert_halogen();
+    // Moderators have no staff list, so the author's entry shows its placeholder.
+    view.equals("record.user__name", json!(null))
+        .equals("record.tags__handle", json!(["rust"]));
+    view.reload_only(&["lazyEntries.activity"])
+        .await
+        .equals("lazyEntries.activity.values.comments.0.values.body", "First!");
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_author_sees_their_own_name_on_their_post(app: Application) -> laravel::Result<()> {
+    let author = create!(User::factory().author() { name: "Ann Author" }).await?;
+    let post = create!(Post::factory() { user: &author }).await?;
+
+    app.halogen()
+        .show::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.user__name", "Ann Author");
+    Ok(())
+}
+
+// A hostile configuration: a resource whose query loads each post's author itself, which the
+// author's entries must still keep from a user whom the staff list's policy turns away.
+#[halogen::resource(model = Post, policy = PostPolicy, user = User, slug = "eager-posts", view = true)]
+impl EagerPostResource {
+    fn query(query: Builder<Post>, _user: &User) -> Builder<Post> {
+        query.with(Post::user)
+    }
+
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
+        infolist.components((
+            TextEntry::relationship(Post::user, User::name),
+            Section::new("Contact")
+                .lazy()
+                .schema((TextEntry::relationship(Post::user, User::email),)),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+}
+
+#[laravel::test]
+async fn an_author_that_the_query_loads_stays_hidden_from_a_moderator(_app: Application) -> laravel::Result<()> {
+    let author = create!(User::factory().author() {
+        name: "Ann Author",
+        email: "ann@example.com"
+    })
+    .await?;
+    let moderator = User::factory().moderator().create().await?;
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &author }).await?;
+    let (posts, staff) = (EagerPostResource::new(), StaffResource::new());
+    let related: [(&str, &dyn Resource<User>); 1] = [("user", &staff)];
+    let key = post.id.to_string();
+
+    for (user, name, email) in [
+        (&moderator, json!(null), json!(null)),
+        (&editor, json!("Ann Author"), json!("ann@example.com")),
+    ] {
+        let view = posts.view_record(user, &key, &related).await?;
+        assert_eq!(view.record["user__name"], name, "{:?}", user.role);
+        let contact = posts.lazy_entries(user, &key, "contact", &related).await?;
+        assert_eq!(contact.values.get("user__email"), Some(&email), "{:?}", user.role);
+    }
+    Ok(())
+}

@@ -22,6 +22,16 @@ describe('formatNumber', () => {
         );
     });
 
+    it('shows a decimal’s every digit, past what a number keeps', () => {
+        const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+        expect(formatNumber('12345678901234567.89', { decimalPlaces: 2 })).toBe(
+            new Intl.NumberFormat(undefined, options).format('12345678901234567.89'),
+        );
+        expect(formatNumber('12345678901234567.89', { decimalPlaces: 2 })).not.toBe(
+            number(Number('12345678901234567.89'), options),
+        );
+    });
+
     it('formats nothing that isn’t a number', () => {
         for (const value of ['', ' ', 'abc', null, undefined, true, [1], Number.NaN]) {
             expect(formatNumber(value, {})).toBeNull();

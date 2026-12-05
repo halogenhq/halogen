@@ -4,19 +4,25 @@ use std::sync::Arc;
 
 use laravel::inertia::{self, Page, Prop, Props, props};
 use laravel::prelude::*;
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
+use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls};
-use crate::http::PanelUser;
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
-use crate::resource::key_segment;
+use crate::http::{PanelUser, memo};
+use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQuery, Update, key_segment};
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
-use crate::{FormRecord, IndexRecords, Notification, Panel, RecordPage, Resource, SavedRecord, TableQuery, Update};
+use crate::{Notification, Panel, Resource};
 
+/// The list: the resource's schema, its filters with their related records, a page of its records
+/// with what the user may do to each, its widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
+/// only when the visit asks for its prop, so that a partial reload, such as the bell's or a widget's,
+/// lists no records.
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -24,20 +30,13 @@ pub async fn index<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = Arc::clone(panel.find(&slug)?);
-    let mut related = Vec::new();
-    for (column, _) in resource.relationships() {
-        if let Some(resource) = panel.related(&user, &*resource, column).await? {
-            related.push((column, resource));
-        }
-    }
-    // The list carries the form as the create page shows it, so that visiting that page doesn't
-    // send the schema again, and no field that the user may not see.
-    let schema = schema::Resource {
-        form: resource.form_for(&user).await?.0,
-        ..resource.index_schema(&user, &related).await?
-    };
+    let (schema, _, schema_prop) = page_schema(&user, &resource).await?;
     let query_string = request.uri().query().unwrap_or_default();
     let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
+    if !resource.can_view_any(&user).await? {
+        // Listing the records fails with the policy's denial and its message.
+        records(&resource, &user, &query).await?;
+    }
     let counted: Vec<String> = schema
         .table
         .tabs
@@ -45,31 +44,28 @@ pub async fn index<U: PanelUser>(
         .filter(|tab| tab.badge_count)
         .map(|tab| tab.name.clone())
         .collect();
-    // The fewest records a page offers, as counting reads one page of each tab.
-    let per_page = schema.table.pagination_page_options.iter().min().copied();
     let tab_counts = match counted.is_empty() {
         true => inertia::null(),
         false => {
             let (resource, user) = (Arc::clone(&resource), user.clone());
-            inertia::defer(async move || tab_counts(&*resource, &user, counted, per_page).await)
+            inertia::defer(async move || tab_counts(&*resource, &user, counted).await)
         }
     };
-    let IndexRecords {
-        records,
-        can,
-        record_urls,
-        record_actions,
-        bulk_actions,
-    } = resource.index(&user, query.clone()).await?;
     let widgets = resource_props(&panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
+    let filters = filters_prop(&panel, &user, &resource, &schema);
+    let page = (&resource, &user, &query);
     let props = props! {
-            resource => schema_prop(&schema)?,
-            records => records,
-            can => can,
-            recordUrls => record_urls,
-            recordActions => record_actions,
-            bulkActions => bulk_actions,
-            query => query,
+            resource => schema_prop,
+            filters => filters,
+            records => records_prop(page, |page| page.records.clone()),
+            can => records_prop(page, |page| page.can.clone()),
+            recordUrls => records_prop(page, |page| page.record_urls.clone()),
+            recordActions => records_prop(page, |page| page.record_actions.clone()),
+            bulkActions => records_prop(page, |page| page.bulk_actions.clone()),
+            query => inertia::lazy({
+                let query = query.clone();
+                async move || query
+            }),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
     };
@@ -77,24 +73,46 @@ pub async fn index<U: PanelUser>(
     Ok(inertia::render("Halogen/Resources/Index", props).without_ssr())
 }
 
-/// How many records each of `tabs` keeps, by name, which their badges show. A table that doesn't
-/// count its records, because it pages without a total, has none.
+/// The page of the list's records that `query` asks for, which a request lists once however many of
+/// the list's props read it.
+fn records<U: PanelUser>(
+    resource: &Arc<dyn Resource<U>>,
+    user: &U,
+    query: &TableQuery,
+) -> impl Future<Output = laravel::Result<Arc<IndexRecords>>> + Send + 'static {
+    let inputs = (Arc::clone(resource), user.clone(), query.clone());
+    memo::once(
+        resource.slug().to_owned(),
+        inputs,
+        |(resource, user, query)| async move { resource.index(&user, query).await.map(Arc::new) },
+    )
+}
+
+/// A prop of the list that `pick` reads from the page of its records (see [`records`]).
+fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
+    (resource, user, query): (&Arc<dyn Resource<U>>, &U, &TableQuery),
+    pick: fn(&IndexRecords) -> T,
+) -> Prop {
+    let page = records(resource, user, query);
+    inertia::lazy(async move || page.await.map(|page| pick(&page)))
+}
+
+/// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
+/// which lists no records. A table that doesn't count its records, because it pages without a total,
+/// has none.
 async fn tab_counts<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     tabs: Vec<String>,
-    per_page: Option<u64>,
 ) -> laravel::Result<BTreeMap<String, u64>> {
     let mut counts = BTreeMap::new();
     for tab in tabs {
         let query = TableQuery {
-            per_page,
             filters: BTreeMap::from([(TAB.to_owned(), FilterValue::One(tab.clone()))]),
             ..TableQuery::default()
         };
-        let records = resource.index(user, query).await?.records;
-        if let Some(total) = records.get("total").and_then(Value::as_u64) {
-            counts.insert(tab, total);
+        if let Some(count) = resource.count(user, query).await? {
+            counts.insert(tab, count);
         }
     }
     Ok(counts)
@@ -105,15 +123,16 @@ pub async fn create<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
 ) -> laravel::Result<Page> {
-    let resource = panel.find(&slug)?;
+    let resource = Arc::clone(panel.find(&slug)?);
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    let (schema, access) = form_schema(&**resource, &user).await?;
-    let option_labels = default_labels(&panel, &user, &**resource, &schema, &access).await?;
+    let (schema, access, schema_prop) = page_schema(&user, &resource).await?;
+    let panel = panel.clone();
+    let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     Ok(inertia::render(
         "Halogen/Resources/Create",
-        props! { resource => schema_prop(&schema)?, optionLabels => option_labels },
+        props! { resource => schema_prop, optionLabels => option_labels },
     )
     .without_ssr())
 }
@@ -163,7 +182,9 @@ pub async fn show<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let record = resource.view_record(&user, &key).await?;
+    let record = resource
+        .view_record(&user, &key, &panel.entry_resources(&**resource))
+        .await?;
     record_page(&panel, &user, resource, &key, &request, record, Operation::View).await
 }
 
@@ -202,22 +223,33 @@ async fn record_page<U: PanelUser>(
         action_states,
         can_view,
     } = record;
-    let (schema, access) = form_schema(&**resource, user).await?;
+    let (schema, access, schema_prop) = page_schema(user, resource).await?;
     let mut props = Props::new();
     match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
         Some(infolist) => {
             for section in infolist.lazy_sections() {
                 let prop = format!("lazyEntries.{section}");
-                let (resource, user, key, section) =
-                    (Arc::clone(resource), user.clone(), key.to_owned(), section.to_owned());
-                let entries = inertia::optional(async move || resource.lazy_entries(&user, &key, &section).await);
+                let (panel, resource, user, key, section) = (
+                    panel.clone(),
+                    Arc::clone(resource),
+                    user.clone(),
+                    key.to_owned(),
+                    section.to_owned(),
+                );
+                let entries = inertia::optional(async move || {
+                    let related = panel.entry_resources(&*resource);
+                    resource.lazy_entries(&user, &key, &section, &related).await
+                });
                 props = props.with(prop, entries);
             }
         }
         None => {
             hide_fields(&access, &mut record);
-            let labels = option_labels(panel, user, &**resource, &schema, &record, operation).await?;
-            let file_urls = file_urls(resource.form_fields(), &record, can_view).await?;
+            let (panel, user, labelled, shown) = (panel.clone(), user.clone(), Arc::clone(resource), record.clone());
+            let labels =
+                inertia::lazy(async move || option_labels(&panel, &user, &*labelled, &schema, &shown, operation).await);
+            let (resource, shown) = (Arc::clone(resource), record.clone());
+            let file_urls = inertia::lazy(async move || file_urls(resource.form_fields(), &shown, can_view).await);
             props = props.with("optionLabels", labels).with("fileUrls", file_urls);
         }
     }
@@ -229,7 +261,7 @@ async fn record_page<U: PanelUser>(
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
     let widgets = resource_props(panel, user, &**resource, Location::Record(key.to_owned()), query_string).await?;
     let props = props
-        .with("resource", schema_prop(&schema)?)
+        .with("resource", schema_prop)
         .with("record", record)
         .with("entryUrls", entry_urls)
         .with("headerActions", header_actions)
@@ -267,15 +299,66 @@ pub(super) fn hide_fields(access: &FieldAccess, record: &mut Value) {
     }
 }
 
-/// The resource's schema as a prop that the browser keeps. Its key changes with its content, so a
-/// visit from a page that shows the same schema, such as from the list to the create page, doesn't
-/// send it again, and a changed schema, such as a filter's new options, is always sent.
-fn schema_prop(schema: &schema::Resource) -> laravel::Result<Prop> {
-    let json = serde_json::to_value(schema)?;
+/// The resource's schema as `user` may see it on every page of the resource, its list's table and
+/// its form without what they may not see, with no relationship filter's options, which are records
+/// rather than what the user may see; and what they may do with the form's fields.
+pub(crate) async fn visible_schema<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+) -> laravel::Result<(schema::Resource, FieldAccess)> {
+    let (form, access) = resource.form_for(user).await?;
+    let schema = schema::Resource {
+        form,
+        ..resource.index_schema(user, &[]).await?
+    };
+    Ok((schema, access))
+}
+
+/// The resource's [`visible_schema`] for `user`, with what they may do with its fields, and the
+/// schema as a `once` prop that the browser keeps from page to page, under a key that tells apart
+/// what each user may see in each locale with no query: a hash of the visible schema. The list, the
+/// create and the record pages send the same schema, so that a visit between them sends it once.
+async fn page_schema<U: PanelUser>(
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
+    let (schema, access) = visible_schema(&**resource, user).await?;
     let mut hasher = DefaultHasher::new();
-    json.to_string().hash(&mut hasher);
+    serde_json::to_string(&schema)?.hash(&mut hasher);
     let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());
-    Ok(inertia::lazy(async move || json).once_as(key))
+    let sent = schema.clone();
+    Ok((schema, access, inertia::lazy(async move || sent).once_as(key)))
+}
+
+/// The list's filters with the options of its relationship filters, which are related records the
+/// user may see, rather than the schema the browser keeps: each visit to the list reads them again,
+/// so that a related record created, renamed or deleted since shows, and a filter that has grown
+/// past its options' limit turns searchable. A table without relationship filters has none, and a
+/// partial reload of the list's records doesn't ask for them.
+fn filters_prop<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    schema: &schema::Resource,
+) -> Prop {
+    let has_relationships = schema
+        .table
+        .filters
+        .iter()
+        .any(|filter| filter.props.contains_key("relationship"));
+    if !has_relationships {
+        return inertia::null();
+    }
+    let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
+    inertia::lazy(async move || {
+        let mut related = Vec::new();
+        for (column, _) in resource.relationships() {
+            if let Some(found) = panel.related(&user, &*resource, column).await? {
+                related.push((column, found));
+            }
+        }
+        Ok::<_, laravel::Error>(resource.index_schema(&user, &related).await?.table.filters)
+    })
 }
 
 /// The labels of the related records that the record's relationship selects have chosen, keyed by
@@ -311,17 +394,21 @@ pub(super) async fn option_labels<U: PanelUser>(
             continue;
         };
         // A `#[belongs_to_many]` field's value is a list of keys, which gets a list of options.
-        if let Value::Array(keys) = value {
-            let mut options = Vec::new();
-            for key in keys {
-                if let Some(option) = resource.relationship_option(user, field, related, key).await? {
-                    options.push(serde_json::to_value(option)?);
-                }
-            }
+        let keys = match value {
+            Value::Array(keys) => keys.as_slice(),
+            value => std::slice::from_ref(value),
+        };
+        let mut options = resource
+            .relationship_options_for(user, field, related, keys)
+            .await?
+            .into_iter()
+            .flatten();
+        if value.is_array() {
+            let options = options.map(serde_json::to_value).collect::<Result<Vec<_>, _>>()?;
             if !options.is_empty() {
                 labels.insert(field.to_owned(), Value::Array(options));
             }
-        } else if let Some(option) = resource.relationship_option(user, field, related, value).await? {
+        } else if let Some(option) = options.next() {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
     }
@@ -399,7 +486,8 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
 /// message; a missing record, or a server error, which is reported, with Halogen's message or the
 /// panel's wording of the status from [`error_notification`](Panel::error_notification). A panel
 /// [`without_error_notifications`](Panel::without_error_notifications) renders the error page
-/// instead. Invalid input stays a `422` with the fields' errors.
+/// instead. Invalid input stays a `422` with the fields' errors. With `APP_DEBUG`, a server error's
+/// toast tells its message and where it originated.
 pub(super) fn respond<U: PanelUser, T>(
     panel: &Panel<U>,
     result: laravel::Result<T>,
@@ -418,7 +506,12 @@ pub(super) fn respond<U: PanelUser, T>(
     let notifications = &panel.error_notifications;
     let toast = match status {
         StatusCode::NOT_FOUND => notifications.toast(status, || panel.trans("resources.missing", &[])),
-        status if status.is_server_error() => notifications.toast(status, || panel.trans("resources.failed", &[])),
+        status if status.is_server_error() => notifications
+            .toast(status, || panel.trans("resources.failed", &[]))
+            .map(|toast| match debug_detail(&error, laravel::config().app.debug) {
+                Some(detail) => toast.body(detail),
+                None => toast,
+            }),
         _ => notifications.message(error.to_string()),
     };
     let Some(toast) = toast else {

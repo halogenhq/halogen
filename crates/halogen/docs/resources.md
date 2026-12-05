@@ -75,7 +75,7 @@ use crate::models::{Category, CategoryPolicy};
     navigation_icon = Icon::Folder,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,
-    record_title_attribute = "name"
+    record_title_attribute = Category::name
 )]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -115,7 +115,9 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-`#[halogen::resource]` declares `pub struct CategoryResource` and implements `halogen::Resource<User>` for it, and the panel registers it with `.resource(CategoryResource::new())`. `new` builds the form and the table once, when the panel boots, and the boot fails with a list of every problem it finds, such as a field whose column isn't written as `Category::name`.
+`#[halogen::resource]` declares `pub struct CategoryResource` and implements `halogen::Resource<User>` for it, and the panel registers it with `.resource::<CategoryResource>()`. The panel builds the form and the table once, as it adds the resource, and the boot fails with a list of every problem it finds, such as a field whose column isn't written as `Category::name`.
+
+The macro reads the `impl`'s functions by name: `form`, `table` and the optional functions listed below. A function whose name is a typo of one of theirs, such as `fn rule` for `rules`, is a compile error that names the function it means, since a misspelt `query` or `rules` would otherwise drop a scope or a rule without a word; any other function is the resource's own. `Resource` is the macro's to implement: the code it writes names the items of `halogen::macro_support`, which exist for Halogen's macros alone. Your code names the builders and the traits that you implement yourself, such as [`Action`](actions.md) and `HasLabel`.
 
 Each page receives only what it shows. The macro declares a struct beside the resource for each page's records, which holds the record's route key, its `record_title_attribute`, and the table's columns or the form's fields, without password values. A column that the resource doesn't declare can't reach a page, and neither can a model field marked `#[serde(skip)]`. `without_projection` sends whole records instead, as the model serializes them (see [Security](security.md#model-attribute-exposure)).
 
@@ -131,7 +133,8 @@ The macro's arguments:
 | `navigation_group` | None. The sidebar group the resource is in, a value of the panel's type of groups, such as `Desk::Newsroom`, which `halogen::HasLabel` names (see [Navigation](panel.md#navigation)). |
 | `navigation_sort` | None. The resource's place in its group, lowest first; the items without one follow, in the panel's order. |
 | `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar, and its pages stay reachable. |
-| `record_title_attribute` | None. The column that names a record in titles, messages and searches, such as `name`. |
+| `max_content_width` | The panel's [content width](panel.md#layout). A `halogen::Width` that bounds the resource's pages, as `max_content_width = Width::Full` lets The Forge's posts, its widest list, fill the window. |
+| `record_title_attribute` | None. The model's column that names a record in titles, messages and searches, such as `Post::title`. |
 | `view` | `false`. `view = true` authorizes the View page with the policy's `view` method rather than `update`. |
 | `version` | `updated_at`. An integer column that versions the records, as `version = Post::lock_version` (see [Stale saves](#stale-saves)). |
 | `database_transactions` | The panel's [`database_transactions()`](#transactions-and-write-events). `true` or `false` overrides it for this resource. |
@@ -145,17 +148,17 @@ The `impl` block holds `form` and `table`, which are required, and any of these 
 | `table(table: Table<M>) -> Table<M>` | The list: [columns](columns.md), [filters](filters.md), tabs and pagination. |
 | `infolist(infolist: Infolist<M>) -> Infolist<M>` | The View page's [entries](entries.md), in place of the read-only form. |
 | `query(query: Builder<M>, user: &User) -> Builder<M>` | The records the user reaches (see [Scoping the records](#scoping-the-records)). |
-| `rules(user: &User, record: Option<&M>) -> Rules` | Rules beside the fields' own (see [Rules that need the user](#rules-that-need-the-user)). |
+| `rules(user: &User, record: Option<&M>) -> Rules<M>` | Rules beside the fields' own (see [Rules that need the user](#rules-that-need-the-user)). |
 | `before_create`, `after_create`, `before_save`, `after_save` | [Hooks](#hooks) around a write. |
 | `record_actions(actions: Actions<Self>) -> Actions<Self>` | The actions of each row of the list (see [Actions](actions.md)). |
 | `toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` | The bulk actions on the selected rows (see [Actions](actions.md#bulk-actions)). |
 | `relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>` | The [relation managers](#relation-managers) under the edit and View pages. |
 | `header_widgets`, `footer_widgets` | The [widgets](panel.md#widgets) above and below the list and the record's pages. |
-| `navigation_badge(user: &User)` | The sidebar item's [badge](#labels-urls-and-navigation). |
+| `navigation_badge(user: &User) -> laravel::Result<Option<Badge>>` | The sidebar item's [badge](#labels-urls-and-navigation). |
 | `export`, `import` | The list's [export and import](#exports-and-imports). |
 | `#[filter("name")]` methods | The query of a [`QueryFilter`](filters.md#query-filters). |
 
-Without `record_actions`, each row offers Edit and Delete, and without `toolbar_actions`, the list offers a bulk delete that checks the policy's `delete` for each selected record. The edit page's header offers Delete, and the View page's header offers Edit.
+The lists of actions and widgets only list, so they aren't `async`; the hooks and `navigation_badge` may be. Without `record_actions`, each row's menu offers Edit and Delete, and without `toolbar_actions`, the list offers a bulk delete that checks the policy's `delete` for each selected record. The edit page's header offers Delete, and the View page's header offers Edit.
 
 ## Authorization
 
@@ -193,7 +196,7 @@ use crate::models::{User, UserPolicy};
     navigation_label = "Staff",
     navigation_icon = Icon::Users,
     navigation_group = Desk::Administration,
-    record_title_attribute = "name"
+    record_title_attribute = User::name
 )]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
@@ -217,7 +220,7 @@ use halogen::{Badge, Color};
 
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = "author_name")]
+#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = Comment::author_name)]
 impl CommentResource {
     async fn navigation_badge(_user: &User) -> laravel::Result<Option<Badge>> {
         let pending = Comment::query()
@@ -252,7 +255,7 @@ use laravel::db::Builder;
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them.
     pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
@@ -278,7 +281,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-The scope bounds the relationships to the resource's model too. A relationship select or filter of another resource offers only the records in this scope, and a write that chooses any other is a field error. A relation manager's records keep to the scope of its related model's resource, and a widget counts within it through [`Context::scope`](panel.md#widgets). Code of your own, such as a custom page, reuses a `pub` scope as `PostResource::query(Post::query(), user)`.
+The scope bounds the relationships to the resource's model too. A relationship select or filter of another resource offers only the records in this scope, a write that chooses any other is a field error, and a [relationship entry](entries.md#relationships-and-lists) of another resource's View page shows only these records. A relation manager's records keep to the scope of its related model's resource, and a widget counts within it through [`Context::scope`](panel.md#widgets). Code of your own, such as a custom page, reuses a `pub` scope as `PostResource::query(Post::query(), user)`.
 
 ## Rules that need the user
 
@@ -286,13 +289,12 @@ The policy sees a record as it was before the write, so it can't stop a writer f
 
 ```rust
 # use app::*;
-use halogen::form::{Form, Operation, Select, TextInput};
+use halogen::form::{Form, Operation, Rule, Rules, Select, TextInput};
 use halogen::table::{Table, TextColumn};
-use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -306,8 +308,8 @@ impl PostResource {
     }
 
     /// A new post's author is the staff member who creates it.
-    fn rules(user: &User, _record: Option<&Post>) -> Rules {
-        Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
+    fn rules(user: &User, _record: Option<&Post>) -> Rules<Post> {
+        Rules::new().field(Post::user_id, [Rule::one_of([user.id])])
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
@@ -317,7 +319,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-`record` is the record being edited, or `None` on the create page. The rules run together with the fields' own, and their errors show under the fields they name.
+`record` is the record being edited, or `None` on the create page. The rules run together with the fields' own, and their errors show under the fields they name. `Rules<Post>` takes the model's typed columns, and each `Rule` the values of its column's type, so a misspelt column, or a value of another type, doesn't compile. `Rule::one_of` and `Rule::not_one_of` take those values, and any other `laravel::validation::Rule` converts into a `Rule`, as `Rule::from(laravel::validation::Rule::max_length(40))`. The panel fails to boot on a rule for a column that the form has no field for, since its input is never written.
 
 ## Hooks
 
@@ -330,7 +332,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     /// A writer holds at most 20 drafts.
     async fn before_create(user: &User) -> laravel::Result<()> {
@@ -436,7 +438,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, Tag};
 
-#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = "name", icon = Icon::Tags)]
+#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name, icon = Icon::Tags)]
 impl TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -452,16 +454,16 @@ impl TagsRelationManager {
         ))
     }
 
-    fn header_actions(actions: HeaderActions) -> HeaderActions {
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<CreateAction>().add::<AttachAction>()
     }
 
-    fn record_actions(actions: RecordActions) -> RecordActions {
+    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
         actions.add::<EditAction>().add::<DetachAction>()
     }
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -480,13 +482,13 @@ impl PostResource {
 
 `managers.add` compiles only for a manager of the resource's own model. The manager's records are the post's tags that the panel's tags resource gives the user, under that resource's `query` scope and policy, so the panel needs a resource of the related model, and the related policy's `view_any` authorizes the tab. The owner's own authorization decides the rest: on the edit page, which its `update` authorizes, a manager writes, and a tag created there is attached to the post; on the View page, a manager only shows its records. Each tab's table loads when the tab first shows, unless `managers.add_with::<MeetupsRelationManager>(RelationManager::eager)` sends it with the page, as a venue's meetups are.
 
-The header offers New, and each row Edit and Delete, unless the manager lists its own. `header_actions` takes `CreateAction`, `AttachAction` and `AssociateAction`, and `record_actions` takes `EditAction`, `DeleteAction`, `DetachAction` and `DissociateAction`:
+The header offers New, and each row Edit and Delete, unless the manager lists its own in `header_actions` and `record_actions`, whose `HeaderActions<Self>` and `RecordActions<Self>` are typed by the manager as a resource's `Actions<Self>` is by the resource. The header takes `CreateAction`, `AttachAction` and `AssociateAction`, and the rows take `EditAction`, `DeleteAction`, `DetachAction` and `DissociateAction`:
 
 - Attaching and detaching compile only for a `#[belongs_to_many]` relation.
 - Associating and dissociating write the related records' foreign key, which the macro's `foreign_key = Post::reviewer_id` names, as The Forge's editors assign and release the posts a colleague reviews. Dissociating needs the key nullable.
 - Editing, attaching, detaching, associating and dissociating each need the related policy's `update` on the record.
 
-The macro takes `relationship` (required), `user`, the tab's `label` and `icon`, `model_label`, `plural_model_label`, `record_title_attribute`, which attaching and associating search by, `foreign_key`, and a resource's `without_projection`, `database_transactions`, `version` and `without_version_check`. A manager's table takes the same builders as a resource's, and its hooks, `#[filter]` methods and `rules` work as a resource's do. It has no `query`, `infolist`, `navigation_badge`, `export` or `import` of its own: those belong to the related model's resource.
+The macro takes `relationship` (required), `user`, the tab's `label` and `icon`, `model_label`, `plural_model_label`, `record_title_attribute`, which attaching and associating search by, `foreign_key`, and a resource's `without_projection`, `database_transactions`, `version` and `without_version_check`. A manager's table takes the same builders as a resource's, and its hooks, `#[filter]` methods and `rules` work as a resource's do. Its `query` scope, its View page's `infolist`, its export and its import belong to the related model's resource, so a manager that declares `query`, `infolist`, `export` or `import` doesn't compile, with an error that points to that resource.
 
 ## Exports and imports
 
@@ -501,7 +503,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, Post, PostPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -537,7 +539,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-A CSV export streams as it is written, with no queue worker, up to `max_rows` (50,000 by default) within `timeout` (5 minutes). A larger list, an export marked `queued()` and an XLSX workbook, `format(ExportFormat::Xlsx)`, run over a queue batch instead, and a [database notification](panel.md#database-notifications) links the user who asked to the file; a panel without database notifications refuses them. `laravel make:halogen-exporter Post` writes `fn export`, with `--generate` for the model's columns that the table doesn't show and `--xlsx` for a workbook.
+A CSV export streams as it is written, with no queue worker, up to `max_rows` (50,000 by default) within `timeout` (5 minutes). An export reads the records 500 at a time in the list's order, with the relations that its columns show, and each batch starts after the last record of the one before it, by the sorted columns and the key: a batch deep in a large list costs what the first one does, and records that sort alike are written once each. A larger list, an export marked `queued()` and an XLSX workbook, `format(ExportFormat::Xlsx)`, run over a queue batch instead, and a [database notification](panel.md#database-notifications) links the user who asked to the file; a panel without database notifications refuses them. `laravel make:halogen-exporter Post` writes `fn export`, with `--generate` for the model's columns that the table doesn't show and `--xlsx` for a workbook.
 
 `fn import` puts an Import button over the list. Its dialog takes a CSV file and maps the file's headers to the import's columns, guessing each by its name or label. Each row is written through the resource's form, as the create and edit pages write: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. `resolve_record(Post::canonical_url)` updates the record whose column matches the row and creates one otherwise, and `fill_on_create(Subscriber::source, "import")` sets a column that only a created record gets. An import runs over a queue batch in chunks of `chunk_size` rows (100), refuses a file of more than `max_rows` rows (10,000), and notifies the user when it finishes, with a CSV of the rows that failed and why. `laravel make:halogen-importer Post` writes `fn import` with a column for each field of the form.
 

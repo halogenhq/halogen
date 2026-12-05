@@ -1,22 +1,22 @@
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
-use super::edit;
-use super::model::{Kind, Model};
-use super::stub::{self, MANAGED, Relation, Resource};
+use super::model::{self, Crate, Found, Kind, Model};
+use super::project::{Flags, Note, Project, report};
+use super::stub::{self, MANAGED, Relation, RelationManager, Resource};
+use super::stubs::render;
+use super::{edit, make_relation_manager};
+use crate::boot::RESERVED_SLUGS;
 
-/// Create a Halogen resource for a model.
+/// Create a Halogen resource for a model, or with `--all`, for every model that has none.
 #[command("make:halogen-resource")]
 pub async fn make_resource(
-    /// The model, such as `Post`. Without it, the command asks for one.
-    model: Option<String>,
-    /// Choose the form fields and table columns from the model's fields.
-    #[arg(short = 'G', long)]
-    generate: bool,
+    /// The model, such as `Post`. Without it, `--model` or `--all`, the command asks for one.
+    #[arg(value_name = "MODEL")]
+    name: Option<String>,
     /// The model's column that labels its records, such as `title`. Without it, a text column such as
     /// `name` or `title` does.
     #[arg(long, value_name = "COLUMN")]
@@ -24,171 +24,180 @@ pub async fn make_resource(
     /// Authorize the View page with the policy's own `view` method, rather than with `update`.
     #[arg(long)]
     view: bool,
-    /// Overwrite the resource if it exists.
-    #[arg(short = 'F', long)]
-    force: bool,
+    /// Create a resource for each model of the crate that has none yet.
+    #[arg(long)]
+    all: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let base = laravel::config().app.base_path.clone();
-    let model = match model {
-        Some(model) => model,
-        None => {
+    let options = Options {
+        generate: flags.generate,
+        record_title_attribute: record_title_attribute.as_deref(),
+        view,
+        force: flags.force,
+        path: flags.path.as_deref(),
+    };
+    if all {
+        let made = match (&name, &flags.model, &flags.path, &record_title_attribute) {
+            (None, None, None, None) => make_all(&base, &options),
+            _ => Err(
+                "--all creates a resource for every model: name no model, --path or --record-title-attribute."
+                    .to_owned(),
+            ),
+        };
+        return Ok(report(console, made));
+    }
+    let model = match flags.model_or(name.as_deref()) {
+        Ok(Some(model)) => model,
+        Ok(None) => {
             console
                 .ask("Which model is the resource for?")
                 .placeholder("Post")
-                .autocomplete(models(&base))
+                .autocomplete(Crate::read(&base).models())
                 .required(true)
                 .await?
         }
+        Err(error) => return Ok(report(console, Err(error))),
     };
-    let options = Options {
-        generate,
-        record_title_attribute: record_title_attribute.as_deref(),
-        view,
-        force,
-    };
-    Ok(match make(&base, &model, &options) {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    })
+    Ok(report(console, make(&base, &model, &options)))
 }
 
 /// How `make:halogen-resource` writes the resource.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Options<'a> {
-    /// Choose the form fields and table columns from the model's fields.
+    /// Choose the form fields, table columns and relation managers from the model's fields, and test
+    /// the resource.
     pub(crate) generate: bool,
     /// The column that labels the records, rather than the one the command picks.
     pub(crate) record_title_attribute: Option<&'a str>,
     /// Authorize the View page with the policy's `view`.
     pub(crate) view: bool,
-    /// Overwrite the resource if it exists.
+    /// Overwrite the resource, its test and its relation managers if they exist.
     pub(crate) force: bool,
+    /// The model's file, when the module tree doesn't lead to it.
+    pub(crate) path: Option<&'a Path>,
 }
 
-/// The models under `src/models` of the project at `base`, such as `BlogPost` for `blog_post.rs`.
-fn models(base: &Path) -> Vec<String> {
-    let mut models: Vec<String> = fs::read_dir(base.join("src/models"))
+/// Writes a resource for each model of the project at `base` that has none, as [`make`] does, and
+/// says why it skipped a model it couldn't write one for, as one whose slug the panel's own routes
+/// take, such as the notifications of `halogen:install --notifications`.
+pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, String> {
+    let krate = Crate::read(base);
+    let models: Vec<String> = krate
+        .models()
         .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let stem = name.strip_suffix(".rs")?;
-            (stem != "mod").then(|| stem.studly())
-        })
+        .filter(|model| krate.resource_of(model).is_none())
         .collect();
-    models.sort();
-    models
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Note {
-    Done(String),
-    Warn(String),
-    /// Code that the command couldn't add itself, for the user to paste.
-    Snippet(String, String),
+    if models.is_empty() {
+        return Ok(vec![Note::Done("Every model has a resource already.".to_owned())]);
+    }
+    let mut notes = Vec::new();
+    for model in models {
+        let slug = model.studly().plural().snake().replace('_', "-");
+        if RESERVED_SLUGS.contains(&slug.as_str()) {
+            notes.push(Note::Warn(format!(
+                "No resource for {model}: its slug `{slug}` is one of the panel's own paths."
+            )));
+            continue;
+        }
+        match make(base, &model, options) {
+            Ok(made) => notes.extend(made),
+            Err(error) => notes.push(Note::Warn(format!("No resource for {model}: {error}"))),
+        }
+    }
+    Ok(notes)
 }
 
 /// Writes `src/admin/resources/<plural>.rs` for `model` under the project at `base`, and registers it.
+/// With `generate`, it also writes a relation manager for each of the model's `#[has_many]` and
+/// `#[belongs_to_many]` relations, and `tests/<plural>_resource.rs`, the resource's smoke and snapshot
+/// tests.
 pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<Note>, String> {
     let Options {
         generate,
         record_title_attribute,
         view,
         force,
+        path,
     } = *options;
     let name = model.studly();
-    let snake = name.snake();
     let module = name.plural().snake();
     let resource = format!("{name}Resource");
     let project = Project { base };
 
-    let model_file = format!("src/models/{snake}.rs");
-    let source = project.read(&model_file)?;
-    let parsed = Model::parse(&source, &name).map_err(|error| format!("{model_file}: {error}"))?;
+    let krate = Crate::read(base);
+    let found = model::find(base, &krate, &name, path)?;
+    let parsed = &found.model;
     if let Some(title) = record_title_attribute
         && !parsed.fields.iter().any(|f| f.name == title && f.relation.is_none())
     {
         return Err(format!("{name} has no `{title}` column to label its records."));
     }
     let resource_file = format!("src/admin/resources/{module}.rs");
-    if project.path(&resource_file).exists() && !force {
-        return Err(format!("{resource_file} already exists. Pass --force to overwrite it."));
+    let test_file = format!("tests/{module}_resource.rs");
+    project.refuse_existing(&resource_file, force)?;
+    if generate {
+        project.refuse_existing(&test_file, force)?;
     }
 
     let mut notes = Vec::new();
-    project.ensure_columns(&model_file, &source, &parsed, &mut notes)?;
-    let relations = match generate {
-        true => project.relations(&parsed, &mut notes)?,
-        false => Vec::new(),
+    project.ensure_columns(&found, &mut notes)?;
+    let (relations, managers) = match generate {
+        true => (
+            project.relations(&krate, parsed, &mut notes)?,
+            project.managed_relations(&krate, parsed, force, &mut notes),
+        ),
+        false => (Vec::new(), Vec::new()),
     };
-    let policy_module = project.policy(&name, &source, view, &mut notes)?;
+    let policy_module = project.policy(&krate, &found, view, &mut notes)?;
 
+    let manager_names: Vec<String> = managers
+        .iter()
+        .map(|relation| RelationManager::name(relation))
+        .collect();
     let code = Resource {
-        model: &parsed,
-        policy_module,
+        model: parsed,
+        module: &found.module,
+        policy_module: &policy_module,
         generate,
         relations: &relations,
         record_title_attribute,
         view,
+        managers: &manager_names,
     }
-    .render();
+    .render(&project.stub("resource.rs.stub"));
     project.write(&resource_file, &code)?;
-    rustfmt(&project.path(&resource_file));
     notes.push(Note::Done(format!("Created {resource_file}.")));
     if generate {
-        for field in skipped(&parsed, &relations) {
+        for field in skipped(parsed) {
             notes.push(Note::Warn(format!(
                 "No form field for `{field}`: Halogen can't edit its type yet, so add one by hand if you need it."
             )));
         }
     }
     project.register(&module, &resource, &mut notes)?;
+    let flags = Flags {
+        generate: true,
+        force,
+        path: path.map(Path::to_path_buf),
+        ..Flags::default()
+    };
+    for relation in &managers {
+        notes.extend(make_relation_manager::make(base, &name, relation, &flags)?);
+    }
+    if generate {
+        project.test(&krate, &found, &test_file, &mut notes)?;
+    }
     Ok(notes)
 }
 
-pub(super) struct Project<'a> {
-    pub(super) base: &'a Path,
-}
-
 impl Project<'_> {
-    pub(super) fn path(&self, file: &str) -> PathBuf {
-        self.base.join(file)
-    }
-
-    pub(super) fn read(&self, file: &str) -> Result<String, String> {
-        fs::read_to_string(self.path(file)).map_err(|error| format!("Can't read {file}: {error}"))
-    }
-
-    pub(super) fn write(&self, file: &str, contents: &str) -> Result<(), String> {
-        let path = self.path(file);
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(|error| format!("Can't create {}: {error}", dir.display()))?;
-        }
-        fs::write(&path, contents).map_err(|error| format!("Can't write {file}: {error}"))
-    }
-
     /// Adds `halogen::columns!(Model);` after the model, which the typed columns of the resource need.
-    pub(super) fn ensure_columns(
-        &self,
-        file: &str,
-        source: &str,
-        model: &Model,
-        notes: &mut Vec<Note>,
-    ) -> Result<(), String> {
+    pub(super) fn ensure_columns(&self, found: &Found, notes: &mut Vec<Note>) -> Result<(), String> {
+        let Found {
+            model, file, source, ..
+        } = found;
         if model.has_columns {
             return Ok(());
         }
@@ -206,86 +215,168 @@ impl Project<'_> {
         Ok(())
     }
 
-    /// The `*_id` columns whose prefix names a model with a text column to label its records.
-    pub(super) fn relations(&self, model: &Model, notes: &mut Vec<Note>) -> Result<Vec<Relation>, String> {
+    /// The model's `#[belongs_to]` relations to models of the crate with a text column that labels
+    /// their records, whose key a relationship select writes.
+    pub(super) fn relations(
+        &self,
+        krate: &Crate,
+        model: &Model,
+        notes: &mut Vec<Note>,
+    ) -> Result<Vec<Relation>, String> {
         let mut relations = Vec::new();
-        let keys = model.fields.iter().filter(|f| f.kind == Kind::Integer && !f.hidden);
-        for key in keys {
-            let Some(prefix) = key.name.strip_suffix("_id") else {
+        for field in &model.fields {
+            let Some(declared) = field.relation.as_ref().filter(|relation| relation.kind == "belongs_to") else {
                 continue;
             };
-            let file = format!("src/models/{prefix}.rs");
-            if !self.path(&file).exists() {
+            let Some(name) = declared.related.as_deref() else {
+                continue;
+            };
+            let column = declared
+                .foreign_key
+                .clone()
+                .unwrap_or_else(|| format!("{}_id", field.name));
+            let has_column = model.fields.iter().any(|f| f.name == column && f.relation.is_none());
+            if !has_column || !krate.find(name).is_some_and(|declared| declared.is_model) {
                 continue;
             }
-            let name = prefix.studly();
-            let source = self.read(&file)?;
-            let related = Model::parse(&source, &name).map_err(|error| format!("{file}: {error}"))?;
-            let Some(title) = related.title_column() else {
+            let related = model::find(self.base, krate, name, None)?;
+            let Some(title) = related.model.title_column() else {
                 notes.push(Note::Warn(format!(
-                    "No select for `{}`: {name} has no text column to label its records.",
-                    key.name
+                    "No select for `{column}`: {name} has no text column to label its records."
                 )));
                 continue;
             };
-            if related.name != model.name {
-                self.ensure_columns(&file, &source, &related, notes)?;
+            let title = title.to_owned();
+            if related.model.name != model.name {
+                self.ensure_columns(&related, notes)?;
             }
             relations.push(Relation {
-                column: key.name.clone(),
-                model: name,
-                title: title.to_owned(),
+                name: field.name.clone(),
+                column,
+                model: name.to_owned(),
+                module: related.module,
+                title,
             });
         }
         Ok(relations)
     }
 
+    /// The model's `#[has_many]` and `#[belongs_to_many]` relations to models of the crate, which a
+    /// relation manager of the resource manages, other than those whose manager's file exists, unless
+    /// `force` overwrites it.
+    fn managed_relations(&self, krate: &Crate, model: &Model, force: bool, notes: &mut Vec<Note>) -> Vec<String> {
+        let mut managed = Vec::new();
+        for field in &model.fields {
+            let Some(relation) = &field.relation else {
+                continue;
+            };
+            let related = relation.related.as_deref().unwrap_or_default();
+            if !matches!(relation.kind.as_str(), "has_many" | "belongs_to_many")
+                || !krate.find(related).is_some_and(|declared| declared.is_model)
+            {
+                continue;
+            }
+            let file = format!("src/admin/relation_managers/{}.rs", field.name);
+            if self.exists(&file) && !force {
+                notes.push(Note::Warn(format!(
+                    "No relation manager for `{}::{}`: {file} exists already.",
+                    model.name, field.name
+                )));
+                continue;
+            }
+            managed.push(field.name.clone());
+        }
+        managed
+    }
+
+    /// Writes `file`, the smoke and snapshot tests of the model's resource, as a user whom the factory
+    /// of the crate's `User` makes, and says which factories it still needs.
+    fn test(&self, krate: &Crate, found: &Found, file: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+        let model = &found.model.name;
+        let user_module = krate.find("User").map_or("crate::models", |user| user.module.as_str());
+        let mut uses: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+        uses.entry(found.module.replacen("crate::", "app::", 1))
+            .or_default()
+            .insert(model);
+        uses.entry(user_module.replacen("crate::", "app::", 1))
+            .or_default()
+            .insert("User");
+        let resource = format!("{model}Resource");
+        uses.entry("app::admin::resources".to_owned())
+            .or_default()
+            .insert(&resource);
+        let mut lines: Vec<String> = uses
+            .iter()
+            .map(|(module, items)| {
+                let items: Vec<&str> = items.iter().copied().collect();
+                match items.as_slice() {
+                    [one] => format!("use {module}::{one};"),
+                    many => format!("use {module}::{{{}}};", many.join(", ")),
+                }
+            })
+            .collect();
+        lines.extend([
+            "use halogen::testing::prelude::*;".to_owned(),
+            "use laravel::testing::prelude::*;".to_owned(),
+        ]);
+        let records = model.plural().snake();
+        let code = render(
+            &self.stub("resource.test.rs.stub"),
+            &[
+                ("uses", &lines.join("\n")),
+                ("resource", &resource),
+                ("model", model),
+                ("user", "User"),
+                ("records", &records),
+                ("words", &records.replace('_', " ")),
+                ("slug", &records.replace('_', "-")),
+            ],
+        );
+        self.write(file, &code)?;
+        notes.push(Note::Done(format!(
+            "Created {file}, whose first run writes the schema's snapshot for you to review and commit."
+        )));
+        for factory in ["User", model.as_str()].into_iter().collect::<BTreeSet<_>>() {
+            if krate.find(&format!("{factory}Factory")).is_none() {
+                notes.push(Note::Warn(format!(
+                    "{file} creates its {factory} records with `{factory}::factory()`: give {factory} a factory before you run it."
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// The module that exports the model's policy, and with `view`, says to add its `view` method when
     /// it has none. Without a policy, writes one that lets every panel user manage the records, since
     /// a resource can't exist without a policy, and warns that it does.
-    fn policy(
-        &self,
-        model: &str,
-        model_source: &str,
-        view: bool,
-        notes: &mut Vec<Note>,
-    ) -> Result<&'static str, String> {
+    fn policy(&self, krate: &Crate, found: &Found, view: bool, notes: &mut Vec<Note>) -> Result<String, String> {
+        let model = &found.model.name;
         let policy = format!("{model}Policy");
-        let declared = |source: &str| edit::declares_struct(source, &policy);
-        let found = if declared(model_source) {
-            Some(("crate::models", model_source.to_owned()))
-        } else {
-            fs::read_dir(self.path("src/policies"))
-                .into_iter()
-                .flatten()
-                .flatten()
-                .map(|entry| fs::read_to_string(entry.path()).unwrap_or_default())
-                .find(|source| declared(source))
-                .map(|source| ("crate::policies", source))
-        };
-        if let Some((module, source)) = found {
-            if view && !source.contains("fn view(") {
+        if let Some(declared) = krate.find(&policy) {
+            if view && !self.read(&declared.file).unwrap_or_default().contains("fn view(") {
                 notes.push(Note::Snippet(
                     format!("Add `view` to `{policy}`, which authorizes the View page"),
                     stub::view_method(model),
                 ));
             }
-            return Ok(module);
+            return Ok(declared.module.clone());
         }
 
         let snake = model.snake();
         let file = format!("src/policies/{snake}.rs");
-        let code = stub::policy(model, view);
+        let user_module = krate.find("User").map_or("crate::models", |user| user.module.as_str());
+        let code = stub::policy(&self.stub("policy.rs.stub"), model, &found.module, user_module, view);
+        let policies = "crate::policies".to_owned();
         let Ok(mod_source) = self.read("src/policies/mod.rs") else {
             notes.push(Note::Snippet(
                 format!("Create {file} and export `{policy}` from `crate::policies`"),
                 code,
             ));
-            return Ok("crate::policies");
+            return Ok(policies);
         };
-        if self.path(&file).exists() {
+        if self.exists(&file) {
             notes.push(Note::Snippet(format!("Add `{policy}` to {file}"), code));
-            return Ok("crate::policies");
+            return Ok(policies);
         }
         self.write(&file, &code)?;
         self.write("src/policies/mod.rs", &edit::add_module(&mod_source, &snake, &policy))?;
@@ -294,7 +385,7 @@ impl Project<'_> {
              your rules before you deploy.",
             model.snake().replace('_', " ")
         )));
-        Ok("crate::policies")
+        Ok(policies)
     }
 
     /// Exports the resource from `src/admin/resources/mod.rs` and adds it to the panel.
@@ -304,7 +395,7 @@ impl Project<'_> {
         self.write(resources, &edit::add_module(&source, module, resource))?;
 
         let panel = "src/admin/mod.rs";
-        let call = format!(".resource(resources::{resource}::new())");
+        let call = format!(".resource::<resources::{resource}>()");
         let Ok(source) = self.read(panel) else {
             notes.push(Note::Warn(format!(
                 "There's no {panel}: run `halogen:install` to create the panel."
@@ -331,33 +422,25 @@ impl Project<'_> {
 }
 
 /// The model's columns that a generated form has no field for.
-fn skipped<'a>(model: &'a Model, relations: &[Relation]) -> Vec<&'a str> {
+fn skipped(model: &Model) -> Vec<&str> {
     model
         .fields
         .iter()
         .filter(|f| !f.hidden && f.relation.is_none() && !MANAGED.contains(&f.name.as_str()))
         .filter(|f| match f.kind {
-            Kind::Integer => !relations.iter().any(|r| r.column == f.name),
             Kind::Boolean => f.nullable,
-            Kind::Other => true,
-            Kind::Text | Kind::Timestamp | Kind::Date | Kind::PasswordHash => false,
+            Kind::Other => f.enumeration.is_none(),
+            _ => false,
         })
         .map(|f| f.name.as_str())
         .collect()
 }
 
-/// Formats a generated file with the project's rustfmt settings, when rustfmt is installed.
-pub(super) fn rustfmt(path: &Path) {
-    let _ = Command::new("rustfmt")
-        .args(["--edition", "2024"])
-        .arg(path)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
     use super::*;
 
     /// A scratch project with the demo's layout.
@@ -368,13 +451,19 @@ mod tests {
             let dir = std::env::temp_dir().join(format!("halogen-make-resource-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             let scratch = Self(dir);
+            // The modules that lead to the models, which the generators find them through.
+            scratch.write("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n");
+            scratch.write(
+                "src/models/mod.rs",
+                "mod post;\nmod tag;\nmod user;\n\npub use post::Post;\npub use tag::Tag;\npub use user::User;\n",
+            );
             scratch.write(
                 "src/models/user.rs",
                 "#[model]\npub struct User {\n    pub id: i64,\n    pub name: String,\n}\n",
             );
             scratch.write(
                 "src/admin/mod.rs",
-                "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource(resources::UserResource::new())\n}\n",
+                "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n",
             );
             scratch.write(
                 "src/admin/resources/mod.rs",
@@ -394,6 +483,10 @@ mod tests {
         fn read(&self, file: &str) -> String {
             fs::read_to_string(self.0.join(file)).unwrap()
         }
+
+        fn exists(&self, file: &str) -> bool {
+            self.0.join(file).exists()
+        }
     }
 
     impl Drop for Scratch {
@@ -407,15 +500,18 @@ mod tests {
         record_title_attribute: None,
         view: false,
         force: false,
+        path: None,
     };
     const FORCE: Options = Options {
         generate: false,
         record_title_attribute: None,
         view: false,
         force: true,
+        path: None,
     };
 
-    const TAG: &str = "#[model]\npub struct Tag {\n    pub id: i64,\n    pub user_id: Option<i64>,\n    pub name: String,\n    pub rank: Json<i64>,\n}\n";
+    const TAG: &str = "#[model]\npub struct Tag {\n    pub id: i64,\n    pub user_id: Option<i64>,\n    pub name: String,\n    \
+                       pub rank: Json<i64>,\n\n    #[belongs_to]\n    pub user: BelongsTo<Option<User>>,\n}\n";
 
     #[test]
     fn generates_and_registers_a_resource() {
@@ -427,7 +523,7 @@ mod tests {
         let resource = project.read("src/admin/resources/tags.rs");
         assert!(
             resource
-                .contains("#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = \"name\")]")
+                .contains("#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]")
         );
         assert!(resource.contains("use crate::policies::TagPolicy;"));
         assert!(resource.contains("Select::relationship(Tag::user_id, User::name)"));
@@ -452,7 +548,7 @@ mod tests {
             "mod tags;\nmod users;\n\npub use tags::TagResource;\npub use users::UserResource;\n"
         );
         assert!(project.read("src/admin/mod.rs").contains(
-            "        .resource(resources::UserResource::new())\n        .resource(resources::TagResource::new())\n}"
+            "        .resource::<resources::UserResource>()\n        .resource::<resources::TagResource>()\n}"
         ));
         assert!(
             notes.contains(&Note::Warn(
@@ -464,6 +560,27 @@ mod tests {
         assert!(notes.contains(&Note::Warn(
             "No form field for `rank`: Halogen can't edit its type yet, so add one by hand if you need it.".to_owned()
         )));
+        let test = project.read("tests/tags_resource.rs");
+        assert!(
+            test.contains("use app::admin::resources::TagResource;\nuse app::models::{Tag, User};\n"),
+            "{test}"
+        );
+        assert!(
+            test.contains(
+                "assert_resource_smoke::<TagResource>(&app, &user, [], async || Tag::factory().create().await)"
+            ),
+            "{test}"
+        );
+        assert!(
+            test.contains("assert_schema_snapshot::<TagResource>(&user, \"user\").await"),
+            "{test}"
+        );
+        assert!(
+            notes.contains(&Note::Warn(
+                "tests/tags_resource.rs creates its Tag records with `Tag::factory()`: give Tag a factory before you run it."
+                    .to_owned()
+            ))
+        );
     }
 
     #[test]
@@ -471,8 +588,9 @@ mod tests {
         let project = Scratch::new("force");
         project.write(
             "src/models/tag.rs",
-            "pub struct Tag {\n    pub id: i64,\n}\n\nhalogen::columns!(Tag);\n\npub struct TagPolicy;\n",
+            "#[model]\npub struct Tag {\n    pub id: i64,\n}\n\nhalogen::columns!(Tag);\n\npub struct TagPolicy;\n",
         );
+        project.write("src/models/mod.rs", "mod tag;\n\npub use tag::{Tag, TagPolicy};\n");
         project.write("src/admin/resources/tags.rs", "// mine\n");
 
         let error = make(&project.0, "Tag", &Options::default()).unwrap_err();
@@ -498,7 +616,7 @@ mod tests {
     fn a_missing_model_is_an_error() {
         let project = Scratch::new("missing");
         let error = make(&project.0, "Tag", &GENERATE).unwrap_err();
-        assert!(error.starts_with("Can't read src/models/tag.rs"), "{error}");
+        assert!(error.starts_with("There's no `#[model] struct Tag`"), "{error}");
     }
 
     #[test]
@@ -513,7 +631,7 @@ mod tests {
 
         make(&project.0, "Tag", &options).unwrap();
         assert!(project.read("src/admin/resources/tags.rs").contains(
-            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = \"user_id\", view = true)]"
+            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::user_id, view = true)]"
         ));
         assert!(
             project
@@ -545,10 +663,86 @@ mod tests {
     }
 
     #[test]
-    fn the_models_to_choose_from_are_the_model_files() {
-        let project = Scratch::new("models");
-        project.write("src/models/blog_post.rs", "");
-        project.write("src/models/mod.rs", "");
-        assert_eq!(models(&project.0), ["BlogPost", "User"]);
+    fn a_model_outside_the_module_tree_is_read_from_its_path() {
+        let project = Scratch::new("path");
+        project.write("src/domain/tag.rs", TAG);
+        let error = make(&project.0, "Tag", &Options::default()).unwrap_err();
+        assert!(error.contains("Pass its file with --path"), "{error}");
+
+        let options = Options {
+            path: Some(Path::new("src/domain/tag.rs")),
+            ..Options::default()
+        };
+        make(&project.0, "Tag", &options).unwrap();
+        let resource = project.read("src/admin/resources/tags.rs");
+        assert!(resource.contains("use crate::domain::Tag;"), "{resource}");
+        assert!(
+            project
+                .read("src/policies/tag.rs")
+                .contains("use crate::domain::Tag;\nuse crate::models::User;")
+        );
+        assert!(project.read("src/domain/tag.rs").contains("halogen::columns!(Tag);"));
+    }
+
+    #[test]
+    fn all_scaffolds_each_model_without_a_resource_from_its_enums_and_relations() {
+        let project = Scratch::new("all");
+        project.write(
+            "src/models/mod.rs",
+            "mod database_notification;\nmod post;\nmod tag;\nmod user;\n\npub use \
+             database_notification::DatabaseNotification;\npub use post::{Post, PostFactory, Stage};\npub use \
+             tag::Tag;\npub use user::User;\n",
+        );
+        project.write(
+            "src/models/database_notification.rs",
+            "#[model]\npub struct DatabaseNotification {\n    pub id: String,\n}\n",
+        );
+        project.write(
+            "src/models/post.rs",
+            "#[derive(Clone, Copy, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions)]\npub enum Stage \
+             {\n    Draft,\n    InReview,\n}\n\n#[model]\npub struct Post {\n    pub id: i64,\n    pub user_id: i64,\n    \
+             pub title: String,\n    #[default]\n    pub stage: Stage,\n\n    #[belongs_to]\n    pub user: \
+             BelongsTo<User>,\n    #[belongs_to_many]\n    pub tags: BelongsToMany<Tag>,\n}\n\npub struct PostFactory;\n",
+        );
+        project.write("src/models/tag.rs", TAG);
+        project.write(
+            "src/admin/resources/users.rs",
+            "#[halogen::resource(model = User, policy = UserPolicy)]\nimpl UserResource {}\n",
+        );
+
+        let notes = make_all(&project.0, &GENERATE).unwrap();
+        let posts = project.read("src/admin/resources/posts.rs");
+        // As rustfmt wraps them, or not where it isn't installed.
+        let unwrapped: String = posts.split_whitespace().collect();
+        for line in [
+            "Select::relationship(Post::user_id, User::name).label(\"User\").required(),",
+            "Select::new(Post::stage).enum_options(),",
+            "TextColumn::new(Post::stage).badge().labels(Stage::options()).sortable(),",
+            "SelectFilter::new(Post::stage).options(Stage::options()),",
+            "SelectFilter::relationship(Post::user, User::name).label(\"User\"),",
+            "managers.add::<TagsRelationManager>()",
+            "use crate::admin::relation_managers::TagsRelationManager;",
+        ] {
+            let line: String = line.split_whitespace().collect();
+            assert!(unwrapped.contains(&line), "{line} in {posts}");
+        }
+        assert!(
+            project.read("src/admin/relation_managers/tags.rs").contains(
+                "#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name)]"
+            )
+        );
+        assert!(project.exists("tests/posts_resource.rs") && project.exists("tests/tags_resource.rs"));
+        assert!(!project.exists("tests/users_resource.rs"), "the users have a resource");
+        assert!(
+            notes.contains(&Note::Done("Created src/admin/resources/tags.rs.".to_owned())),
+            "{notes:?}"
+        );
+        let reserved = Note::Warn(
+            "No resource for DatabaseNotification: its slug `database-notifications` is one of the panel's own paths."
+                .to_owned(),
+        );
+        assert!(notes.contains(&reserved), "{notes:?}");
+        assert!(!project.exists("src/admin/resources/database_notifications.rs"));
+        assert_eq!(make_all(&project.0, &GENERATE).unwrap(), [reserved]);
     }
 }

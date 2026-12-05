@@ -84,7 +84,7 @@ impl<C: ?Sized> Group<C> {
 
 impl<C: LayoutChild + ?Sized> Group<C> {
     /// Adds components after the ones the group already has, as [`Form::components`](crate::form::Form::components) does.
-    pub fn schema<K>(mut self, components: impl IntoComponents<C, K>) -> Self {
+    pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
         let mut components = components.into_components();
         hide_children(&mut components, &self.visibility);
         self.components.extend(components);

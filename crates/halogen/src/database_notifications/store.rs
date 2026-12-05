@@ -47,6 +47,9 @@ pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
 
     /// Deletes all the user's notifications.
     fn clear(user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Whether the database has the table, which `halogen:doctor` checks.
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
 }
 
 /// A page of a user's notifications, which serializes as `{ data }` for an infinite scroll prop
@@ -112,6 +115,8 @@ pub(crate) trait UserNotifications<U>: Send + Sync {
     fn mark_all_as_read<'a>(&self, user: &'a U) -> BoxFuture<'a, ()>;
 
     fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()>;
+
+    fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
 impl<S: DatabaseNotificationStore<U>, U: Sync + 'static> UserNotifications<U> for Store<S, U> {
@@ -145,6 +150,10 @@ impl<S: DatabaseNotificationStore<U>, U: Sync + 'static> UserNotifications<U> fo
 
     fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()> {
         Box::pin(S::clear(user))
+    }
+
+    fn has_table(&self) -> BoxFuture<'static, bool> {
+        Box::pin(S::has_table())
     }
 }
 

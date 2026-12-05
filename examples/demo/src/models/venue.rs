@@ -9,17 +9,31 @@ use serde_json::Value;
 
 use crate::models::{Meetup, User};
 
-/// What a venue offers the meetups held there.
+/// What a venue offers the meetups held there, each with the icon of its button in the form.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasIcon,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Amenity {
     #[label("Wi-Fi")]
+    #[icon(Wifi)]
     Wifi,
     #[label("Step-free access")]
+    #[icon(PersonWheelchair)]
     StepFreeAccess,
+    #[icon(Projector)]
     Projector,
+    #[icon(Car)]
     Parking,
 }
 

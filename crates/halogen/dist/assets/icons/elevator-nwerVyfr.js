@@ -1,0 +1,1 @@
+import{t as e}from"../icon-runtime-B1QTy6HN.js";var t={name:`elevator`,size:24,node:[[`path`,{d:`m18 10 2-2 2 2`,key:`1g5tfs`}],[`path`,{d:`m18 14 2 2 2-2`,key:`63ovq`}],[`path`,{d:`M2 19h14`,key:`188xsu`}],[`path`,{d:`M4 19V7a2 2 0 012-2h6a2 2 0 012 2v12`,key:`zgmpl8`}],[`path`,{d:`M9 5v14`,key:`1sj3rn`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

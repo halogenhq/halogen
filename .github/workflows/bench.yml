@@ -1,0 +1,116 @@
+name: bench
+
+# The panel's benchmark (examples/demo/benches/panel) at 10,000 and 1,000,000 rows on each production engine. Each run
+# keeps its JSON report as an artifact. A pull request compares itself with main's latest report on the same engine,
+# from the same kind of runner, and fails where it regressed past the tolerances of `report.rs`; the label
+# `accept-bench-regression` lets a change that means to cost more pass, and main's next report becomes the baseline.
+# The numbers go to each job's summary.
+
+on:
+  pull_request:
+    paths:
+      - crates/**
+      - examples/demo/**
+      - Cargo.lock
+      - Cargo.toml
+      - .github/workflows/bench.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # To download main's reports.
+  actions: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: bench on ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: PostgreSQL 18
+            engine: postgres
+            feature: postgres
+            postgres: postgres:18-alpine
+            url: postgres://postgres:password@127.0.0.1:5432/halogen_bench
+          - name: MySQL 8.4
+            engine: mysql
+            feature: mysql
+            mysql: mysql:8.4
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            url: mysql://root:password@127.0.0.1:3306/halogen_bench
+          - name: MariaDB 11.8
+            engine: mariadb
+            feature: mysql
+            mysql: mariadb:11.8
+            health: healthcheck.sh --connect --innodb_initialized
+            url: mariadb://root:password@127.0.0.1:3306/halogen_bench
+          - name: SQLite
+            engine: sqlite
+            feature: sqlite
+            url: sqlite:///tmp/halogen_bench.sqlite?mode=rwc&journal_mode=wal
+    services:
+      # A leg's engine runs as a service, and an empty image starts none.
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # MySQL or MariaDB, whose image also reads the MYSQL_ variables.
+      mysql:
+        image: ${{ matrix.mysql || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: halogen_bench
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: ${{ matrix.url }}
+      BENCH_ROWS: 10000,1000000
+      BENCH_OUT: ${{ github.workspace }}/bench/${{ matrix.engine }}.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup default stable
+      - name: Fetch main's latest report
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow bench.yml --branch main --event push \
+            --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$run" ] && gh run download "$run" --repo "$GITHUB_REPOSITORY" \
+            --name "bench-${{ matrix.engine }}" --dir baseline; then
+            echo "BENCH_BASELINE=$PWD/baseline/${{ matrix.engine }}.json" >> "$GITHUB_ENV"
+          else
+            echo "::notice::main has no report on ${{ matrix.name }} yet, so this run sets none against it."
+          fi
+      - name: Run the bench
+        run: cargo bench -p halogen-demo --no-default-features --features ${{ matrix.feature }} --bench panel --locked
+        continue-on-error: ${{ contains(github.event.pull_request.labels.*.name, 'accept-bench-regression') }}
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-${{ matrix.engine }}
+          path: bench/${{ matrix.engine }}.json
+          if-no-files-found: ignore

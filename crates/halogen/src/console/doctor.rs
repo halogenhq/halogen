@@ -1,0 +1,513 @@
+//! `halogen:doctor`, which checks each resource against its model's table and its policy, and the
+//! panel against the defaults that are unsafe outside local development.
+//!
+//! The `halogen` crate has no database driver, so the inspection of a resource's table runs in the
+//! code that `#[halogen::resource]` generates into the host, through laravel-rust's
+//! `schema().columns(..)`, `indexes(..)` and `foreign_keys(..)`, and returns an [`Inspection`].
+//! The comparison is driver-free: it reads only the presence of columns, their nullability and the
+//! indexes, since every engine names its types its own way.
+
+use std::any::TypeId;
+use std::sync::Arc;
+
+use laravel::config::app::Environment;
+use laravel::config::queue::ConnectionConfig;
+use laravel::console::{Console, command};
+use laravel::prelude::*;
+
+use crate::Panel;
+use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
+use crate::http::PanelUser;
+use crate::resource::{BoxFuture, Resource};
+use crate::schema;
+use crate::table::PaginationMode;
+
+/// How many rows a table holds before its list should page without counting them.
+pub(crate) const LARGE_TABLE: u64 = 100_000;
+
+/// What `halogen:doctor` reads of a resource: its model's table as the database has it, and how the
+/// resource reads the table. `#[halogen::resource]` builds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Inspection {
+    /// The model's table.
+    pub table: &'static str,
+    /// The model's columns.
+    pub model_columns: Vec<&'static str>,
+    /// The model's columns that hold the key of a `#[belongs_to]` relation.
+    pub relation_keys: Vec<&'static str>,
+    /// The table's columns, none when the table doesn't exist.
+    pub columns: Vec<DatabaseColumn>,
+    /// The table's indexes, with its primary key.
+    pub indexes: Vec<DatabaseIndex>,
+    /// The columns of each of the table's foreign keys.
+    pub foreign_keys: Vec<Vec<String>>,
+    /// How many rows the table holds.
+    pub rows: u64,
+    /// How the resource's list pages through the rows.
+    pub pagination: PaginationMode,
+    /// Whether the pages receive only the columns that the resource shows, rather than whole records
+    /// (`without_projection`).
+    pub is_projected: bool,
+    /// Each ability of the resource, such as `view_any`, with the policy method that decides it.
+    pub policy: Vec<(&'static str, String)>,
+}
+
+/// A column of a table, as the database reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DatabaseColumn {
+    /// The column's name.
+    pub name: String,
+    /// Whether the column allows `NULL`.
+    pub nullable: bool,
+}
+
+/// An index of a table, as the database reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DatabaseIndex {
+    /// The indexed columns, in order.
+    pub columns: Vec<String>,
+    /// Whether the index allows each value once: a unique index or the primary key.
+    pub unique: bool,
+}
+
+impl Inspection {
+    fn has_column(&self, name: &str) -> bool {
+        self.columns.iter().any(|column| column.name == name)
+    }
+
+    /// Whether an index starts with `columns`, so that a lookup or a sort by them uses it.
+    fn leads_an_index(&self, columns: &[String]) -> bool {
+        self.indexes.iter().any(|index| index.columns.starts_with(columns))
+    }
+
+    /// The problems of the resource whose form has `fields` and whose list is `table`.
+    pub(crate) fn findings(&self, fields: &[&Field], table: &schema::Table) -> Vec<String> {
+        let name = self.table;
+        if self.columns.is_empty() {
+            return vec![format!("The table `{name}` doesn't exist: run its migration.")];
+        }
+        let mut findings = Vec::new();
+        for column in self.model_columns.iter().filter(|column| !self.has_column(column)) {
+            findings.push(format!("`{name}.{column}` is missing, which the model reads."));
+        }
+        for field in fields.iter().filter(|field| self.model_columns.contains(&field.name())) {
+            let column = field.name();
+            let Some(stored) = self.columns.iter().find(|stored| stored.name == column) else {
+                continue;
+            };
+            match (field.is_nullable(), stored.nullable) {
+                (true, false) => findings.push(format!(
+                    "`{name}.{column}` is `NOT NULL`, but the model's field is an `Option`, so a save without a value fails."
+                )),
+                (false, true) => findings.push(format!(
+                    "`{name}.{column}` allows `NULL`, but the model's field isn't an `Option`, so a record with none fails to load."
+                )),
+                _ => {}
+            }
+            // A composite unique index, such as one on `(tenant_id, slug)`, allows the same value
+            // twice, so only an index on the column alone enforces an unscoped `.unique()`.
+            if field.is_unique()
+                && !field.is_unique_where()
+                && !self
+                    .indexes
+                    .iter()
+                    .any(|index| index.unique && index.columns == [column])
+            {
+                findings.push(format!(
+                    "`{name}.{column}` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check."
+                ));
+            }
+        }
+        let mut keys: Vec<Vec<String>> = self.foreign_keys.clone();
+        for key in &self.relation_keys {
+            let key = vec![(*key).to_owned()];
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        for key in keys.iter().filter(|key| !self.leads_an_index(key)) {
+            findings.push(format!(
+                "`{name}.{}` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.",
+                key.join(", ")
+            ));
+        }
+        let own = |column: &&str| self.model_columns.contains(column);
+        let mut sorts: Vec<&str> = table
+            .columns
+            .iter()
+            .filter(|column| column.sortable)
+            .map(|column| column.name.as_str())
+            .collect();
+        if let Some(sort) = &table.default_sort
+            && !sorts.contains(&sort.column.as_str())
+        {
+            sorts.push(&sort.column);
+        }
+        for column in sorts
+            .into_iter()
+            .filter(own)
+            .filter(|column| !self.leads_an_index(&[(*column).to_owned()]))
+        {
+            findings.push(format!(
+                "`{name}.{column}` sorts the list with no index, so each sort reads the whole table."
+            ));
+        }
+        // A search for a part of a value reads every row whatever the column's B-tree index, which
+        // matters only once the table is large.
+        let searched = table
+            .columns
+            .iter()
+            .filter(|column| column.searchable && self.rows >= LARGE_TABLE)
+            .map(|column| column.name.as_str());
+        for column in searched.filter(own) {
+            findings.push(format!(
+                "`{name}.{column}` is searched in {} rows, each of which a search reads: give it a trigram or full-text index.",
+                self.rows
+            ));
+        }
+        if self.rows >= LARGE_TABLE && self.pagination == PaginationMode::Default {
+            findings.push(format!(
+                "`{name}` holds {} rows, which each page of the list counts: `simple_paginate()` or `cursor_paginate()` skip the count.",
+                self.rows
+            ));
+        }
+        if !self.is_projected {
+            findings.push(
+                "`without_projection` sends the pages whole records, every column a user may not see included."
+                    .to_owned(),
+            );
+        }
+        findings
+    }
+}
+
+/// What `halogen:doctor` found of a resource.
+#[derive(Debug)]
+struct ResourceReport {
+    slug: String,
+    policy: Vec<(&'static str, String)>,
+    findings: Vec<String>,
+}
+
+/// What `halogen:doctor` found: the panel's problems and each resource's.
+#[derive(Debug, Default)]
+pub(crate) struct Report {
+    panel: Vec<String>,
+    resources: Vec<ResourceReport>,
+}
+
+impl Report {
+    fn count(&self) -> usize {
+        self.panel.len()
+            + self
+                .resources
+                .iter()
+                .map(|resource| resource.findings.len())
+                .sum::<usize>()
+    }
+}
+
+type BoxCheckup = Arc<dyn Fn() -> BoxFuture<'static, Report> + Send + Sync>;
+
+/// The checkup of the panel, which the panel registers for `halogen:doctor`.
+#[derive(Clone)]
+pub(crate) struct PanelDoctor(BoxCheckup);
+
+impl PanelDoctor {
+    pub(crate) fn of<U: PanelUser>(panel: &Panel<U>) -> Self {
+        let panel = panel.clone();
+        Self(Arc::new(move || {
+            let panel = panel.clone();
+            Box::pin(async move { checkup(&panel).await })
+        }))
+    }
+}
+
+async fn checkup<U: PanelUser>(panel: &Panel<U>) -> laravel::Result<Report> {
+    let mut report = Report {
+        panel: panel_findings(panel).await,
+        resources: Vec::new(),
+    };
+    for resource in &panel.resources {
+        report.resources.push(resource_report(resource.as_ref()).await?);
+    }
+    Ok(report)
+}
+
+async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<ResourceReport> {
+    let schema = resource.schema();
+    let (policy, findings) = match resource.doctor() {
+        Some(inspection) => {
+            let inspection = inspection.await?;
+            let findings = inspection.findings(&resource.form_fields(), &schema.table);
+            (inspection.policy, findings)
+        }
+        None => (Vec::new(), Vec::new()),
+    };
+    Ok(ResourceReport {
+        slug: schema.slug,
+        policy,
+        findings,
+    })
+}
+
+/// The panel's defaults that are unsafe outside development, `local` and `testing`, the table of
+/// notifications that the database lacks, and the files disk that the panel can't write to.
+async fn panel_findings<U: PanelUser>(panel: &Panel<U>) -> Vec<String> {
+    let config = laravel::config();
+    let mut findings = Vec::new();
+    let is_development = matches!(config.app.env, Environment::Local | Environment::Testing);
+    if panel.admits_any_user && !is_development {
+        findings.push(
+            "The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`."
+                .to_owned(),
+        );
+    }
+    if !panel.encrypt_history {
+        findings.push(
+            "`without_history_encryption` lets a browser's history restore the pages a user saw after they log out."
+                .to_owned(),
+        );
+    }
+    if panel.allows_public_files_disk {
+        findings.push(
+            "`allow_public_files_disk` lets anyone with a link download the uploads, exports and failed import rows."
+                .to_owned(),
+        );
+    }
+    let queue = &config.queue;
+    if !is_development && matches!(queue.connections.get(&queue.default), Some(ConnectionConfig::Sync)) {
+        findings.push(format!(
+            "The default queue `{}` is `sync`, so queued exports, imports and notifications run inside the request.",
+            queue.default
+        ));
+    }
+    if let Some(store) = &panel.database_notifications {
+        match store.has_table().await {
+            Ok(true) => {}
+            Ok(false) => findings.push(
+                "The database has no table of notifications, which the bell reads: run its migration.".to_owned(),
+            ),
+            Err(error) => findings.push(format!("The table of notifications can't be read: {error}")),
+        }
+    }
+    if let Err(error) = probe(panel.files_disk.as_deref()).await {
+        findings.push(format!(
+            "The panel's files disk `{}` can't be written to: {error}",
+            panel.files_disk.as_deref().unwrap_or(&config.filesystems.default)
+        ));
+    }
+    findings
+}
+
+/// Writes a file to the disk `name` and deletes it.
+async fn probe(name: Option<&str>) -> laravel::Result<()> {
+    let disk = disk(name)?;
+    let path = format!("{TEMPORARY_DIRECTORY}/doctor-probe");
+    disk.put(&path, Vec::new()).await?;
+    disk.delete(&path).await
+}
+
+/// Whether `access` is [`any_user`](crate::any_user).
+pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
+    fn type_of<T: 'static>(_: T) -> TypeId {
+        TypeId::of::<T>()
+    }
+    TypeId::of::<F>() == type_of(crate::any_user::<U>)
+}
+
+/// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `204` when the checks find no problem,
+/// and `503` when they find one.
+pub(crate) async fn ready(doctor: Inject<PanelDoctor>) -> laravel::Result<StatusCode> {
+    Ok(match (doctor.0)().await?.count() {
+        0 => StatusCode::NO_CONTENT,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
+    })
+}
+
+/// Check the panel: each resource against its model's table, with the policy method of each
+/// ability, and the panel's defaults that are unsafe outside local development. It reports and
+/// fails only with `--strict`.
+#[command("halogen:doctor")]
+pub async fn doctor(
+    doctor: Inject<PanelDoctor>,
+    /// Exit with a failure when there is a problem.
+    #[arg(long)]
+    strict: bool,
+    console: &mut Console,
+) -> laravel::Result<u8> {
+    let report = (doctor.0)().await?;
+    console.info("Panel");
+    report_findings(console, &report.panel);
+    for resource in &report.resources {
+        console.new_line();
+        console.info(format!("Resource `{}`", resource.slug));
+        console.table(
+            ["Ability", "Policy method"],
+            resource
+                .policy
+                .iter()
+                .map(|(ability, method)| [*ability, method.as_str()]),
+        );
+        report_findings(console, &resource.findings);
+    }
+    console.new_line();
+    let count = report.count();
+    if count == 0 {
+        console.success("No problems found.");
+        return Ok(0);
+    }
+    console.warn(format!("{count} problems found."));
+    Ok(u8::from(strict))
+}
+
+fn report_findings(console: &mut Console, findings: &[String]) {
+    if findings.is_empty() {
+        console.line("No problems found.");
+    }
+    for finding in findings {
+        console.warn(finding);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::form::{FormComponent, TextInput};
+    use crate::model_column::fixtures::Post;
+    use crate::table::{Table, TextColumn};
+
+    fn inspection() -> Inspection {
+        let column = |name: &str, nullable| DatabaseColumn {
+            name: name.to_owned(),
+            nullable,
+        };
+        let index = |columns: &[&str], unique| DatabaseIndex {
+            columns: columns.iter().map(|column| (*column).to_owned()).collect(),
+            unique,
+        };
+        Inspection {
+            table: "posts",
+            model_columns: vec!["id", "user_id", "title", "body"],
+            relation_keys: vec!["user_id"],
+            columns: vec![
+                column("id", false),
+                column("user_id", false),
+                column("title", false),
+                column("body", true),
+            ],
+            indexes: vec![
+                index(&["id"], true),
+                index(&["user_id", "title"], false),
+                index(&["title"], false),
+            ],
+            foreign_keys: vec![vec!["user_id".to_owned()]],
+            rows: 10,
+            pagination: PaginationMode::Default,
+            is_projected: true,
+            policy: vec![("view_any", "PostPolicy::view_any".to_owned())],
+        }
+    }
+
+    fn findings(inspection: &Inspection, fields: Vec<Field>, table: Table<Post>) -> Vec<String> {
+        let fields: Vec<&Field> = fields.iter().collect();
+        inspection.findings(&fields, &table.to_schema())
+    }
+
+    #[test]
+    fn a_table_that_matches_its_resource_has_no_problems() {
+        let table = Table::<Post>::new().columns([TextColumn::new(Post::TITLE).sortable().searchable()]);
+        let fields = FormComponent::<Post>::fields(&TextInput::new(Post::TITLE))
+            .into_iter()
+            .cloned()
+            .collect();
+        assert_eq!(findings(&inspection(), fields, table), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_relation_key_without_a_leading_index_is_flagged() {
+        let mut posts = inspection();
+        posts.indexes.retain(|index| index.columns[0] != "user_id");
+        assert_eq!(
+            findings(&posts, Vec::new(), Table::new()),
+            [
+                "`posts.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."
+            ]
+        );
+    }
+
+    #[test]
+    fn missing_columns_nullability_unique_and_sorts_are_flagged() {
+        let mut posts = inspection();
+        posts.columns.retain(|column| column.name != "id");
+        posts.columns[1].nullable = true;
+        let fields = FormComponent::<Post>::fields(&TextInput::new(Post::TITLE).unique())
+            .into_iter()
+            .cloned()
+            .collect();
+        let table = Table::<Post>::new().columns([TextColumn::new(Post::BODY).sortable()]);
+        let found = findings(&posts, fields, table);
+        assert_eq!(found.len(), 4, "{found:#?}");
+        assert!(found[0].starts_with("`posts.id` is missing"));
+        assert!(found[1].starts_with("`posts.title` allows `NULL`"));
+        assert!(found[2].starts_with("`posts.title` is `.unique()` with no unique index on it alone"));
+        assert!(found[3].starts_with("`posts.body` sorts the list with no index"));
+
+        // A composite unique index allows the same title twice, once per user.
+        let mut composite = inspection();
+        composite.indexes.push(DatabaseIndex {
+            columns: vec!["user_id".to_owned(), "title".to_owned()],
+            unique: true,
+        });
+        let unique_title = FormComponent::<Post>::fields(&TextInput::new(Post::TITLE).unique())
+            .into_iter()
+            .cloned()
+            .collect();
+        let found = findings(&composite, unique_title, Table::new());
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(found[0].starts_with("`posts.title` is `.unique()` with no unique index on it alone"));
+
+        // A `unique_where` is a partial or composite index's to enforce.
+        let mut scoped = FormComponent::<Post>::fields(&TextInput::new(Post::BODY).unique())[0].clone();
+        scoped.set_unique_where(|rule: ()| rule);
+        assert_eq!(
+            findings(&inspection(), vec![scoped], Table::new()),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_large_table_counted_on_each_page_and_whole_records_are_flagged() {
+        let mut posts = inspection();
+        posts.rows = LARGE_TABLE;
+        posts.is_projected = false;
+        let searched = || Table::<Post>::new().columns([TextColumn::new(Post::TITLE).searchable()]);
+        let found = findings(&posts, Vec::new(), searched());
+        assert_eq!(found.len(), 3, "{found:#?}");
+        assert!(found[0].starts_with("`posts.title` is searched in 100000 rows"));
+        assert!(found[1].contains("`simple_paginate()` or `cursor_paginate()`"));
+        assert!(found[2].starts_with("`without_projection`"));
+        posts.pagination = PaginationMode::Cursor;
+        assert_eq!(findings(&posts, Vec::new(), searched()).len(), 2);
+    }
+
+    #[test]
+    fn a_missing_table_is_the_only_problem() {
+        let mut posts = inspection();
+        posts.columns.clear();
+        assert_eq!(
+            findings(&posts, Vec::new(), Table::new()),
+            ["The table `posts` doesn't exist: run its migration."]
+        );
+    }
+
+    #[test]
+    fn the_panel_knows_any_user() {
+        struct User;
+        fn check<U: 'static, F: 'static>(_: F) -> bool {
+            is_any_user::<U, F>()
+        }
+        assert!(check::<User, _>(crate::any_user::<User>));
+        assert!(!check::<User, _>(|_: &User| true));
+    }
+}

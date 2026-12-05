@@ -44,7 +44,6 @@
 //! They run their listeners as they are dispatched, outside any transaction. A listener that fails
 //! is reported, and the request goes on.
 
-use laravel::auth::Authenticatable;
 use laravel::event::Event;
 use laravel::queue::Queueable;
 use serde::{Deserialize, Serialize};
@@ -166,13 +165,6 @@ action_event!(
 /// One of the write events, which
 /// [`assert_write_event`](crate::testing::assert_write_event) asserts.
 pub trait WriteEvent: std::fmt::Debug + Send + Sync + 'static {}
-
-/// The panel and the actor of a write by `user`, which the events that `#[halogen::resource]`
-/// dispatches carry.
-pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> {
-    let panel = laravel::context::get_hidden(PANEL).unwrap_or_default();
-    Ok((panel, serde_json::to_value(user.auth_id())?))
-}
 
 /// One of the security events, which [`assert_security_event`](crate::testing::assert_security_event)
 /// asserts. Each logs itself at its documented level as the panel dispatches it.

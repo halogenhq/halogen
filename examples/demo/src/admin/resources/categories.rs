@@ -13,7 +13,7 @@ use crate::models::{Category, CategoryPolicy};
     navigation_icon = Icon::Folder,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,
-    record_title_attribute = "name"
+    record_title_attribute = Category::name
 )]
 impl CategoryResource {
     /// Sections under different parents may share a name, as News › Releases and Events › Releases

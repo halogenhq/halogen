@@ -5,7 +5,7 @@
 //! `table` functions typed by the related model, as a resource's are:
 //!
 //! ```ignore
-//! #[halogen::relation_manager(relationship = User::posts, record_title_attribute = "title")]
+//! #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
 //! impl PostsRelationManager {
 //!     fn form(form: Form<Post>) -> Form<Post> {
 //!         form.components((TextInput::new(Post::title).required(),))
@@ -35,6 +35,7 @@
 //! so does a link to the page that opens the manager's tab.
 
 use std::any::{Any, TypeId, type_name};
+use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -425,16 +426,16 @@ manager_actions! {
     ManagerRecordAction for DissociateAction => Dissociate;
 }
 
-/// The actions of a relation manager's table header, which its
-/// `fn header_actions(actions: HeaderActions) -> HeaderActions` lists, as
-/// `actions.add::<CreateAction>().add::<AttachAction>()`. Without it, the header has `CreateAction`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct HeaderActions(Vec<ManagerAction>);
+/// The actions of the table header of the relation manager `M`, which its
+/// `fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self>` lists, as
+/// `actions.add::<CreateAction>().add::<AttachAction>()`, in the shape of every action list. Without
+/// it, the header has `CreateAction`.
+pub struct HeaderActions<M>(Vec<ManagerAction>, PhantomData<fn() -> M>);
 
-impl HeaderActions {
+impl<M> HeaderActions<M> {
     /// No header actions.
     pub fn new() -> Self {
-        Self::default()
+        Self(Vec::new(), PhantomData)
     }
 
     /// Adds the action `A`.
@@ -458,17 +459,16 @@ impl HeaderActions {
     }
 }
 
-/// The actions of a relation manager's rows, which its
-/// `fn record_actions(actions: RecordActions) -> RecordActions` lists, as
+/// The actions of the rows of the relation manager `M`, which its
+/// `fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self>` lists, as
 /// `actions.add::<EditAction>().add::<DetachAction>()`. Without it, the rows have `EditAction` and
 /// `DeleteAction`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RecordActions(Vec<ManagerAction>);
+pub struct RecordActions<M>(Vec<ManagerAction>, PhantomData<fn() -> M>);
 
-impl RecordActions {
+impl<M> RecordActions<M> {
     /// No row actions.
     pub fn new() -> Self {
-        Self::default()
+        Self(Vec::new(), PhantomData)
     }
 
     /// Adds the action `A`.
@@ -504,6 +504,32 @@ impl RecordActions {
     }
 }
 
+macro_rules! action_list {
+    ($($list:ident),*) => {
+        $(
+            impl<M> Default for $list<M> {
+                fn default() -> Self {
+                    Self::new()
+                }
+            }
+
+            impl<M> Clone for $list<M> {
+                fn clone(&self) -> Self {
+                    Self(self.0.clone(), PhantomData)
+                }
+            }
+
+            impl<M> fmt::Debug for $list<M> {
+                fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    formatter.debug_tuple(stringify!($list)).field(&self.0).finish()
+                }
+            }
+        )*
+    };
+}
+
+action_list!(HeaderActions, RecordActions);
+
 fn add(actions: &mut Vec<ManagerAction>, action: ManagerAction) {
     assert!(
         !actions.contains(&action),
@@ -538,7 +564,7 @@ pub fn scoped_query(query: &str, namespace: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::TableQuery;
+    use crate::resource::TableQuery;
     use crate::table::FilterValue;
 
     #[test]
@@ -568,12 +594,12 @@ mod tests {
     fn a_manager_lists_each_action_once() {
         use crate::action::{AttachAction, CreateAction, DetachAction, EditAction};
 
-        let header = HeaderActions::new().add::<CreateAction>().add::<AttachAction>();
+        let header = HeaderActions::<()>::new().add::<CreateAction>().add::<AttachAction>();
         assert_eq!(
             header.iter().collect::<Vec<_>>(),
             [ManagerAction::Create, ManagerAction::Attach]
         );
-        let rows = RecordActions::new().add::<EditAction>().add::<DetachAction>();
+        let rows = RecordActions::<()>::new().add::<EditAction>().add::<DetachAction>();
         assert_eq!(rows.find("detach").unwrap(), ManagerAction::Detach);
         assert_eq!(rows.find("delete").unwrap_err().status(), 404);
         let names: Vec<String> = rows
@@ -592,6 +618,6 @@ mod tests {
     fn an_action_is_added_once() {
         use crate::action::AttachAction;
 
-        HeaderActions::new().add::<AttachAction>().add::<AttachAction>();
+        HeaderActions::<()>::new().add::<AttachAction>().add::<AttachAction>();
     }
 }

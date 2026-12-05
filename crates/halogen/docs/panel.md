@@ -4,6 +4,7 @@
 - [The Forge's panel](#the-forges-panel)
 - [Branding and theme](#branding-and-theme)
 - [Navigation](#navigation)
+- [Layout](#layout)
 - [Languages](#languages)
 - [Authentication pages](#authentication-pages)
 - [Requests and writes](#requests-and-writes)
@@ -18,7 +19,7 @@
 
 A panel is a Laravel for Rust service provider that mounts its pages, its login page and its assets at `/admin`, under a middleware stack of its own: cookies, the session, CSRF protection and Inertia. The application registers it in `src/app.rs` with `providers.add(admin::panel())`, which `halogen:install` writes, and never in its `web` routes (see [Installation](installation.md)).
 
-`Panel<User>` is typed by the user model, which logs in through the application's session guard with the model's login field and password. `Panel::new` takes the access rule, a policy method without a record, such as `AdminPolicy::view_panel`. It runs on every request of a logged-in user, so a user who loses access is out on their next click. `halogen::any_user` lets every logged-in user in, for development only.
+`Panel<User>` is typed by the user model, which logs in through the application's session guard with the model's login field and password. `Panel::new` takes the access rule, a policy method without a record, such as `AdminPolicy::view_panel`. It runs on every request of a logged-in user, so a user who loses access is out on their next click. `halogen::any_user` lets every logged-in user in, for development only, and [`halogen:doctor`](deployment.md#checking-a-release) flags it in any other environment.
 
 ## The Forge's panel
 
@@ -37,10 +38,10 @@ use crate::admin::{dashboard, pages, plugins, profile, resources};
 use crate::models::{DatabaseNotification, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
-/// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
+/// The Forge's panel, where the magazine's staff run its newsroom, events and audience. It takes the
+/// magazine's name, "The Forge", from `APP_NAME`.
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
-        .brand_name("The Forge")
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
@@ -105,23 +106,24 @@ pub fn panel() -> Panel<User> {
             }
         })
         .dashboard::<dashboard::AdminDashboard>()
-        .resource(resources::PostResource::new())
-        .resource(resources::CommentResource::new())
-        .resource(resources::CategoryResource::new())
+        .resource::<resources::PostResource>()
+        .resource::<resources::CommentResource>()
+        .resource::<resources::CategoryResource>()
         .page::<pages::SettingsPage>()
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
         .asset_module("/build/halogen-extensions.js")
-        .plugin(plugins::Redirects)
+        .plugin::<plugins::Redirects>()
+        .readiness_route()
 }
 # fn main() {}
 ```
 
-The sections below take its options in turn, and [the reference](#reference) lists them all.
+Each resource, page, dashboard and plugin joins the panel by its type, as `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel builds it. The options that a deployment may set, such as the path, the brand name, a logo's or a stylesheet's URL, the locale, a navigation item's or a user menu item's label and URL, the sidebar's widths and an asset module's URL, take a `&'static str` or an owned `String`, so that their values can come from the configuration or the environment. The sections below take the options in turn, and [the reference](#reference) lists them all.
 
 ## Branding and theme
 
-`brand_name` names the panel in the sidebar and the page titles, "Admin" by default. `brand_logo` shows a logo in its place, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` sets their height, `1.5rem` by default; the brand name stays the logo's text alternative. `brand_logo_collapsed` shows a smaller mark in the [collapsed sidebar](#navigation). `favicon` sets the icon of the panel's browser tabs.
+`brand_name` names the panel in the sidebar and the page titles. Without it, the panel takes the application's name, `APP_NAME`, which it reads from the configuration when it registers: The Forge's `.env` names it. `brand_logo` shows a logo in its place, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` sets their height, `1.5rem` by default; the brand name stays the logo's text alternative. `brand_logo_collapsed` shows a smaller mark in the [collapsed sidebar](#navigation). `favicon` sets the icon of the panel's browser tabs.
 
 `touch_icon("/apple-touch-icon.png")` gives phones the panel's icon for their home screens, and `theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))` colors the browser's chrome around the page in the theme that the page shows. `manifest()` serves a web app manifest at `{panel}/manifest.webmanifest`, made of the brand name, the touch icon and the theme color, so that the panel installs as an app of its own.
 
@@ -137,9 +139,15 @@ The sidebar lists the dashboard, then each resource and page in the order the pa
 
 `navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort`, `open_url_in_new_tab()` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `url_using(|user| ..)` gives its URL per user, or from a typed target, as The Forge's "New post" item links to `PostResource::url(ResourcePage::Create)`; an item without a URL fails the boot. `badge(|user| async ..)` gives it a badge. A resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema page's `navigation_badge` and an item's `badge` load after the page, and `Badge::tooltip` says what one counts.
 
-The sidebar is a navigation landmark whose links mark the current page. Its toggle in the header, or `Ctrl`/`⌘`+`B`, collapses it to a strip of icons, where each group with an icon becomes one menu of its items, a badge becomes a dot and `brand_logo_collapsed` replaces the logo; it stays collapsed on the user's next visits. `sidebar(Sidebar::new().fully_collapsible())` collapses it out of the page instead, `without_collapsing()` keeps it open, and `width(..)` and `collapsed_width(..)` set its widths. On a narrow screen, it opens over the page with a close button.
+The sidebar is a navigation landmark whose links mark the current page. Its toggle in the header, or `Ctrl`/`⌘`+`B`, collapses it to a strip of icons, where each group with an icon becomes one menu of its items, a badge becomes a dot and `brand_logo_collapsed` replaces the logo; it stays collapsed on the user's next visits. `sidebar(Sidebar::new().fully_collapsible())` collapses it out of the page instead, `without_collapsing()` keeps it open, `width(..)` and `collapsed_width(..)` set its widths as CSS lengths, and `breakpoint(..)` sets the width below which it opens over the page, with a close button (see [Layout](#layout)).
 
 The user menu sits at the foot of the sidebar. `user_menu_items` adds a group of items to it, above its theme choice and logout, each call a group of its own. An item is a link, with an `icon`, a `color`, `open_url_in_new_tab()` and its own `visible`, or `MenuItem::action::<ClearMyDrafts>()`, a typed `UserMenuAction` that runs for the user at `{panel}/user-menu/actions/{name}`, after its confirmation or modal when it has one, as The Forge's writers clear their drafts (see [User menu actions](actions.md#user-menu-actions)). The profile's item takes its page's navigation label, and the theme choice and logout take their words from the [translations](#languages). `user_name` names the logged-in user in the menu, in place of the model's `name`, and `user_avatar` gives the URL of their image, in place of their initials. `user_menu_position(UserMenuPosition::Topbar)` moves the menu to the bar above the page, and `without_user_menu()` leaves it out.
+
+## Layout
+
+A page's content keeps to the middle of the window, while the bar above it spans the window. `max_content_width` bounds the content with a `halogen::Width`, the scale that [modals](actions.md#modals-and-input) take too: from `Width::Small` (24rem) to `Width::SevenExtraLarge` (80rem, 1280 px), the default, or `Width::Full`, which lets the content fill the window. A resource sets its own width with `#[halogen::resource(max_content_width = Width::Full)]`, a schema page with the same argument of `#[halogen::page]`, and a [custom page](plugins.md#custom-pages) with `const MAX_CONTENT_WIDTH`: The Forge's posts and meetups, its widest lists, and its calendar, a month grid, fill the window. `simple_page_max_content_width(Width::Medium)` widens the login, password reset and email verification pages, which are `Width::Small` unless set.
+
+The layout holds at every width down to a phone, and a wide table scrolls sideways in its own box rather than widening the page. Below the `lg` breakpoint (1024 px), the sidebar opens over the page from its toggle, which gives a portrait tablet the whole width for the page; `sidebar(Sidebar::new().breakpoint(Breakpoint::Md))`, with `halogen::table::Breakpoint`, moves that point, for a sidebar `without_collapsing()` too. The bar above the page sticks to the top as the page scrolls. A long heading wraps, with the page's header actions under it when they don't fit beside it, and the [breadcrumbs](#errors-and-breadcrumbs) truncate rather than wrap. Below `sm` (640 px), a link back to the first crumb that links somewhere, such as "Back to Posts", stands for the breadcrumbs, and a page header with three actions or more keeps the first as a button and folds the others into one menu.
 
 ## Languages
 
@@ -174,9 +182,9 @@ The panel has its own login page at `{panel}/login`. It logs a user in when the 
 
 A page that fails, such as a record that doesn't exist (`404`) or an edit page that the policy denies (`403`), renders inside the panel's layout for the users whom the panel lets in: with the sidebar, breadcrumbs to the sidebar item that the URL belongs to, a message for the status, the policy's own for a `403`, and links back and to the dashboard. Anyone else gets an error page of its own, which offers a guest the login.
 
-A failed save stays on its form with a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog: a method that the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` words the toast of a status, as The Forge tells its writers how large an image may be; an error with a message of its own, such as a policy's denial, keeps its message. `without_error_notifications()` turns the toasts off: a failed save then renders the error page, an expired page the framework's `419`, and a refused request Inertia's dialog.
+A failed save stays on its form with a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog: a method that the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` words the toast of a status, as The Forge tells its writers how large an image may be; an error with a message of its own, such as a policy's denial, keeps its message. The toast of a save that fails on a server error says only that it failed, and under `APP_DEBUG` it also tells the error's message and the file, line and column where it was raised, so that a developer finds it without the log. `without_error_notifications()` turns the toasts off: a failed save then renders the error page, an expired page the framework's `419`, and a refused request Inertia's dialog.
 
-Each page shows breadcrumbs above its heading, as a list whose last crumb is the current page. An edit page's record crumb leads to the record's View page when the user may view it, and a lone crumb that only repeats the heading is left out. `without_breadcrumbs()` leaves them all out.
+Each page shows breadcrumbs in the bar above it, as a list whose last crumb is the current page, and a phone shows a link back to the first of them instead (see [Layout](#layout)). An edit page's record crumb leads to the record's View page when the user may view it, and a lone crumb that only repeats the heading is left out. `without_breadcrumbs()` leaves them all out.
 
 ## The dashboard
 
@@ -388,7 +396,7 @@ impl SettingsPage {
             .comments_enabled_by_default(settings.comments_enabled_by_default)
             .structured_data(settings.structured_data)
             .await?;
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 # fn main() {}
@@ -398,11 +406,11 @@ The page is at `{panel}/{slug}`, `settings` here, with a sidebar item for the us
 
 - `components` lays out its form, typed by its data's struct, which derives `halogen::Input`, or `Form<()>` for a page without data.
 - `mount(user)`, optional and possibly `async`, gives the data the form starts from; without it, the form starts from the fields' defaults.
-- `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, with the values of the fields that the user may not change taken from `mount`. It returns an `ActionResult`: the toast, "Saved." unless set, and the page it leads to, the page itself unless set. Without `submit`, the page shows its form read-only.
+- `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, with the values of the fields that the user may not change taken from `mount`. It returns an [`ActionResult`](actions.md#results-and-notifications): `ActionResult::none()` shows the toast "Saved." and stays on the page, a result with a toast shows that toast instead, and one with a `redirect` leads to that page. A client error, such as `laravel::abort_with(409, "..")`, shows its message as a danger toast and keeps what the user typed. Without `submit`, the page shows its form read-only.
 - `header_actions` lists its [page actions](actions.md#page-actions).
 - `navigation_badge(user)`, optional and possibly `async`, returns the badge of its sidebar item.
 
-The macro takes `policy` (required), `user`, `slug` and `title`, derived from the type's name without `Page`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `navigation = false`. `laravel make:halogen-page Settings` writes one.
+The macro takes `policy` (required), `user`, `slug` and `title`, derived from the type's name without `Page`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation = false` and `max_content_width` (see [Layout](#layout)). `laravel make:halogen-page Settings` writes one.
 
 A page that a form can't express, such as The Forge's calendar of the month's posts and meetups, is a [custom page](plugins.md#custom-pages) in React.
 
@@ -442,14 +450,16 @@ A notification sent inside a write's transaction is stored only when the write c
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
 | `colors`, `theme_stylesheet`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme). |
 | `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
+| `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
 | `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
 | `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Errors and breadcrumbs](#errors-and-breadcrumbs). |
 | `dashboard` | The [dashboard](#the-dashboard). |
-| `resource` | Adds a [resource](resources.md), in the order the sidebar lists them. |
+| `resource::<PostResource>()` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling` | [Database notifications](#database-notifications). |
-| `asset_module`, `render_hook`, `plugin` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
+| `asset_module`, `render_hook`, `plugin::<Redirects>()` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
+| `readiness_route` | Answers a deploy's [readiness probe](deployment.md#checking-a-release) with the checks of `halogen:doctor`. |
 
 The panel checks its resources and pages when the application boots, and fails the boot with a list of every problem rather than serve a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

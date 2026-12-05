@@ -5,10 +5,11 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 use serde::Serialize;
 
+use crate::Panel;
 use crate::export::owner;
 use crate::form::{FileRules, Operation, keep_upload, pending_upload_bytes};
 use crate::http::PanelUser;
-use crate::{Panel, RecordPage};
+use crate::resource::RecordPage;
 
 /// The context key of the rules that the upload's field checks it with, which `StoreUpload::rules`
 /// reads, as it doesn't know the panel's user type.

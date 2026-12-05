@@ -4,7 +4,7 @@
 - **Effort:** about 20 d (estimate)
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 6 and 7); D46, D50, D51
 
-- **Milestone:** M6
+- **Milestone:** after v1 (D53)
 - **Depends on:** P55 (the tools, the access check and the confirmation), P44 (the Precision design, D45), P11 (typed aggregates, charts and stats), P49 (T49.5's `TableSource`, T49.6's saved views store), P42 (the command palette), P18 (the schema corpus), P34 (schema pages), P47 (code splitting)
 - **Upstream:** U41 (the framework's AI package). It doesn't gate the phase: until it lands, the assistant's provider layer is rig-core behind Halogen's configuration (D38's first case, D51).
 - **Priority:** must-v1 (the maintainer's decision of 2026-12-05, D46, D50, D51)

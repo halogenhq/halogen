@@ -6,8 +6,8 @@ use laravel::time::Timestamp;
 use syn::{Fields, Item, Type};
 
 use super::edit;
-use super::make_resource::{Note, rustfmt};
 use super::model::{Kind, Model};
+use super::project::{Note, Project, report};
 use super::stub::MANAGED;
 
 const PANEL: &str = "src/admin/mod.rs";
@@ -72,22 +72,7 @@ pub async fn install(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    match scaffold(&base, Options { notifications, agents }) {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    report(console, scaffold(&base, Options { notifications, agents }))
 }
 
 /// What `halogen:install` writes besides the panel.
@@ -110,11 +95,11 @@ pub(crate) fn scaffold(base: &Path, options: Options) -> Result<Vec<Note>, Strin
         .as_deref()
         .and_then(|source| Model::parse(source, "User").ok())
         .is_some_and(|user| user.fields.iter().any(|f| f.name == "email_verified_at"));
-    project.policy(verified, &mut notes)?;
+    project.admin_policy(verified, &mut notes)?;
     project.panel(&mut notes)?;
     project.panel_test(&mut notes)?;
     project.declare_modules(&mut notes)?;
-    project.register(&mut notes)?;
+    project.register_panel(&mut notes)?;
     project.user_command(user.as_deref(), &mut notes)?;
     if options.notifications {
         project.notifications(user.as_deref(), &mut notes)?;
@@ -134,29 +119,9 @@ pub(crate) fn scaffold(base: &Path, options: Options) -> Result<Vec<Note>, Strin
     Ok(notes)
 }
 
-struct Project<'a> {
-    base: &'a Path,
-}
-
 impl Project<'_> {
-    fn exists(&self, file: &str) -> bool {
-        self.base.join(file).exists()
-    }
-
-    fn read(&self, file: &str) -> Result<String, String> {
-        fs::read_to_string(self.base.join(file)).map_err(|error| format!("Can't read {file}: {error}"))
-    }
-
-    fn write(&self, file: &str, contents: &str) -> Result<(), String> {
-        let path = self.base.join(file);
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(|error| format!("Can't create {}: {error}", dir.display()))?;
-        }
-        fs::write(&path, contents).map_err(|error| format!("Can't write {file}: {error}"))
-    }
-
     /// Writes `src/policies/admin.rs` and exports `AdminPolicy` from `crate::policies`.
-    fn policy(&self, verified: bool, notes: &mut Vec<Note>) -> Result<(), String> {
+    fn admin_policy(&self, verified: bool, notes: &mut Vec<Note>) -> Result<(), String> {
         let code = admin_policy(verified);
         match self.read(POLICY) {
             Ok(source) if edit::declares_struct(&source, "AdminPolicy") => {}
@@ -168,7 +133,7 @@ impl Project<'_> {
                     false => "every user",
                 };
                 notes.push(Note::Warn(format!(
-                    "Created {POLICY}, which lets {who} into the panel only when APP_ENV is local. \
+                    "Created {POLICY}, which lets {who} into the panel only when APP_ENV is local or testing. \
                      Edit `view_panel` in {POLICY} to choose who may use the panel elsewhere."
                 )));
             }
@@ -351,7 +316,6 @@ impl Project<'_> {
         match console {
             Some(console) if unset.is_empty() => {
                 self.write(USER_COMMAND, &code)?;
-                rustfmt(&self.base.join(USER_COMMAND));
                 self.write(CONSOLE, &console)?;
                 notes.push(Note::Done(format!(
                     "Created {USER_COMMAND}: `make:halogen-user` creates a user who logs in to the panel."
@@ -378,7 +342,7 @@ impl Project<'_> {
     }
 
     /// Adds the panel to the application's providers in `src/app.rs`.
-    fn register(&self, notes: &mut Vec<Note>) -> Result<(), String> {
+    fn register_panel(&self, notes: &mut Vec<Note>) -> Result<(), String> {
         let source = self.read(APP).unwrap_or_default();
         match add_provider(&source) {
             Some(edited) if edited == source => {}
@@ -519,8 +483,10 @@ fn user_command(user: &Model) -> Result<String, String> {
     }
     let (name, verified) = (has("name", Kind::Text), has("email_verified_at", Kind::Timestamp));
     let mut out = String::from(
-        "use laravel::console::{Console, command};
+        "use halogen::json::{Map, Value};
+use laravel::console::{Console, command};
 use laravel::model::create;
+use laravel::validation::{DatabaseRules, Rule, Rules, ValidationError};
 
 use crate::models::User;
 
@@ -554,20 +520,32 @@ pub async fn make_halogen_user(
     }
     out += "    let email = match email {
         Some(email) => email,
-        None => console.ask(\"Email address\").required(true).validate(|email: &String| is_email(email)).await?,
+        None => console.ask(\"Email address\").required(true).await?,
     };
-    if let Err(message) = is_email(&email) {
-        console.error(message);
-        return Ok(1);
-    }
-    if User::query().filter(User::email.eq(&email)).exists().await? {
-        console.error(format!(\"A user with the email address {email} already exists.\"));
-        return Ok(1);
-    }
     let password = match password {
         Some(password) => password,
         None => console.password(\"Password\").required(true).await?,
     };
+
+    // The email rule of the panel's forms, and the application's password rule, which the panel's
+    // password reset and profile enforce.
+    let input = Map::from_iter([
+        (\"email\".to_owned(), Value::from(email.as_str())),
+        (\"password\".to_owned(), Value::from(password.as_str())),
+    ]);
+    let rules = Rules::new()
+        .field(\"email\", (Rule::required(), Rule::email(), Rule::unique(User::email)))
+        .field(\"password\", [Rule::required(), Rule::password()]);
+    match rules.validate(&input).await {
+        Ok(()) => {}
+        Err(ValidationError::Invalid(errors)) => {
+            for message in errors.errors().values().flatten() {
+                console.error(message);
+            }
+            return Ok(1);
+        }
+        Err(ValidationError::Failed(error)) => return Err(error),
+    }
 
     create!(User {
 ";
@@ -582,13 +560,6 @@ pub async fn make_halogen_user(
     .await?;
     console.success(format!(\"Created {email}.\"));
     Ok(0)
-}
-
-fn is_email(email: &str) -> Result<(), &'static str> {
-    match email.contains('@') {
-        true => Ok(()),
-        false => Err(\"Enter an email address.\"),
-    }
 }
 ";
     Ok(out)
@@ -608,19 +579,22 @@ fn unset_columns(user: &Model) -> Vec<&str> {
 fn admin_policy(verified: bool) -> String {
     let (doc, method) = match verified {
         true => (
-            "Lets users with a verified email address into the panel, in the local environment only.\n\
+            "Lets users with a verified email address into the panel, in local development and in tests only.\n\
              /// Replace it with your own rule, such as an `is_admin` column.",
             "pub fn view_panel(user: &User) -> bool {\n        \
-             laravel::config().app.env.is_local() && user.email_verified_at.is_some()\n    }",
+             matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n            \
+             && user.email_verified_at.is_some()\n    }",
         ),
         false => (
-            "Lets every user into the panel, in the local environment only. Replace it with your own rule,\n\
-             /// such as an `is_admin` column.",
-            "pub fn view_panel(_user: &User) -> bool {\n        laravel::config().app.env.is_local()\n    }",
+            "Lets every user into the panel, in local development and in tests only. Replace it with your own\n\
+             /// rule, such as an `is_admin` column.",
+            "pub fn view_panel(_user: &User) -> bool {\n        \
+             matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n    }",
         ),
     };
     format!(
         "use laravel::auth::policy;
+use laravel::config::app::Environment;
 
 use crate::models::User;
 
@@ -832,6 +806,8 @@ pub struct User {
             let dir = std::env::temp_dir().join(format!("halogen-install-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             let scratch = Self(dir);
+            // The settings of this repository, which the demo's files that the installer writes follow.
+            scratch.write("rustfmt.toml", "max_width = 120\n");
             scratch.write("src/app.rs", APP_RS);
             scratch.write("src/lib.rs", LIB_RS);
             scratch.write("src/models/user.rs", USER_RS);
@@ -892,7 +868,7 @@ pub struct User {
         assert!(
             project
                 .read(POLICY)
-                .contains("laravel::config().app.env.is_local() && user.email_verified_at.is_some()")
+                .contains("matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n            && user.email_verified_at.is_some()")
         );
         assert_eq!(project.read(POLICIES), "mod admin;\n\npub use admin::AdminPolicy;\n");
         assert_eq!(
@@ -946,7 +922,7 @@ pub struct User {
         assert!(
             project
                 .read(POLICY)
-                .contains("pub fn view_panel(_user: &User) -> bool {\n        laravel::config().app.env.is_local()\n")
+                .contains("pub fn view_panel(_user: &User) -> bool {\n        matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n")
         );
         assert!(
             notes

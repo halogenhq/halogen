@@ -324,6 +324,22 @@ describe('DateTimePickerField', () => {
             local('2026-12-31T23:59:59Z'),
         ]);
     });
+
+    it('writes a wall time as it is, without a time zone, within the bounds of its own dates', () => {
+        const component = { ...base, withoutTimezone: true, minDate: '2026-01-01', maxDate: '2026-12-31' };
+        const { onChange } = controlled('2026-12-02T10:30:15', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '2026-12-02T10:30:15');
+        expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([
+            '2026-01-01T00:00:00',
+            '2026-12-31T23:59:59',
+        ]);
+        expect(screen.queryByText(/GMT/)).toBeNull();
+        fireEvent.change(input, { target: { value: '2026-12-04T18:30' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-04T18:30');
+    });
 });
 
 describe('RadioField', () => {

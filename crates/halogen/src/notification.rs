@@ -110,6 +110,20 @@ impl Notification {
     }
 }
 
+/// A notification titled by the text, as `ActionResult::success("Published.")` takes it.
+impl From<&str> for Notification {
+    fn from(title: &str) -> Self {
+        Self::new(title)
+    }
+}
+
+/// A notification titled by the text, as `ActionResult::success(format!(..))` takes it.
+impl From<String> for Notification {
+    fn from(title: String) -> Self {
+        Self::new(title)
+    }
+}
+
 impl From<Notification> for schema::Notification {
     fn from(notification: Notification) -> Self {
         notification.0

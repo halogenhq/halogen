@@ -9,9 +9,10 @@ use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::{event, queue, task};
 
-use crate::support::{draft, pending_comment, staff};
+use crate::support::{Queries, draft, names, pending_comment, staff};
 
 /// The rows of a CSV file, each a list of its cells, after the byte order mark.
 fn rows(csv: &str) -> Vec<Vec<String>> {
@@ -116,6 +117,62 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
 
     // The rows were read and sent during the request: nothing waits on a queue worker.
     queue.assert_nothing_pushed();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let ann = create!(User::factory().author() { name: "Ann" }).await?;
+    let bob = create!(User::factory().author() { name: "Bob" }).await?;
+    // More than two of the export's pages: posts published on one of three days, which tie across
+    // the pages, and drafts without a publication date, by two writers, whom the Author column sorts.
+    let now = Timestamp::now();
+    for (writer, count) in [(&bob, 700), (&ann, 500)] {
+        let id = writer.id;
+        Post::factory()
+            .for_(Post::user, writer)
+            .count(count)
+            .sequence(move |post, _, index| {
+                let post = post.slug(format!("{id}-{index}"));
+                match index % 4 {
+                    0 => post,
+                    day => post.published(true).published_at(now - (24 * day as i64).hours()),
+                }
+            })
+            .insert()
+            .await?;
+    }
+    let posts = Post::query().get().await?;
+    // Each page starts after the last post of the one before it, rather than at an offset.
+    let offsets = Queries::matching(|sql| names(sql, "posts") && names(sql, "offset"));
+    let export = async |sort: &str| -> Vec<String> {
+        let export = app
+            .halogen()
+            .sort(sort)
+            .export::<PostResource>()
+            .acting_as(&editor)
+            .follow_redirects()
+            .await
+            .assert_ok()
+            .text();
+        column(&rows(&export), "ID")
+    };
+    let ids = |posts: Vec<&Post>| -> Vec<String> { posts.iter().map(|post| post.id.to_string()).collect() };
+
+    // The newest first and the drafts last, as the list shows them, and the posts of a day by key.
+    let mut newest: Vec<&Post> = posts.iter().collect();
+    newest.sort_by_key(|post| {
+        (
+            post.published_at.is_none(),
+            std::cmp::Reverse((post.published_at, post.id)),
+        )
+    });
+    assert_eq!(export("-published_at").await, ids(newest));
+    let mut by_author: Vec<&Post> = posts.iter().collect();
+    by_author.sort_by_key(|post| (post.user_id != ann.id, post.id));
+    assert_eq!(export("user__name").await, ids(by_author));
+    assert_eq!(offsets.count(), 0);
     Ok(())
 }
 
@@ -252,7 +309,7 @@ async fn without_database_notifications_a_list_above_the_row_cap_opens_again_wit
     let editor = staff(Role::Editor).await?;
     let ann = staff(Role::Author).await?;
     many_posts(&ann, 50_001).await?;
-    app.swap(Panel::new(any_user).resource(PostResource::new()));
+    app.swap(Panel::new(any_user).resource::<PostResource>());
     let queue = queue::fake();
 
     app.halogen()
@@ -282,7 +339,7 @@ fn revoked(_: &User) -> bool {
 async fn a_staff_member_who_loses_panel_access_gets_403_before_any_byte(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     draft(&editor, "Unsent").await?;
-    app.swap(Panel::new(revoked).resource(PostResource::new()));
+    app.swap(Panel::new(revoked).resource::<PostResource>());
 
     let export = app
         .halogen()
@@ -336,13 +393,21 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
     let tampered = link.replace("signature=", "signature=0");
     app.get(tampered.as_str()).acting_as(&editor).await.assert_forbidden();
     // Two visits at once, as a double click sends them: one downloads, the other finds the link used.
-    let visit = || app.get(link.as_str()).acting_as(&editor).into_future();
+    let visit = || {
+        app.get(link.as_str())
+            .acting_as(&editor)
+            .header("accept-encoding", "br, gzip")
+            .into_future()
+    };
     let (first, second) = task::join!(visit(), visit());
     let (file, used) = match first.status().is_success() {
         true => (first, second),
         false => (second, first),
     };
-    file.assert_ok().assert_download("posts.csv");
+    // The panel compresses its responses, but not a CSV, which goes out as the export reads it.
+    file.assert_ok()
+        .assert_download("posts.csv")
+        .assert_header_missing("content-encoding");
     used.assert_not_found();
     assert_eq!(column(&rows(&file.text()), "Title"), ["Weekly plan"]);
     app.get(link.as_str()).acting_as(&editor).await.assert_not_found();

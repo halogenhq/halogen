@@ -92,7 +92,7 @@ pub async fn store<U: PanelUser>(
     let import = QueuedImport::store(&slug, &user, importer, files_disk, headers, mapping, rows).await?;
     resource.queue_import(&user, import).await?;
     dispatch_security(ImportStarted {
-        panel: panel.path.to_owned(),
+        panel: panel.path.to_string(),
         resource: slug,
         actor: serde_json::to_value(user.auth_id())?,
         rows: count as u64,

@@ -64,6 +64,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let filter_signature =
         format!("(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>");
     let filter_methods = filter_methods(&mut block.items, &filter_signature)?;
+    check_hook_names(&block.items, &filter_methods)?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -112,7 +113,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
         None => quote!(::core::option::Option::None),
     };
-    let load_entry_relations = load_entry_relations(&infolist_relations);
+    let load_entry_relations = load_entry_relations(user, &infolist_relations);
     // The list's export and import (P17), which a relation manager's table doesn't offer.
     let list_action = |name: &str, action: &str| match function(name) {
         Some(function) if manager.is_some() => Err(syn::Error::new_spanned(
@@ -148,15 +149,23 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let filter_calls = filter_methods.iter().map(|FilterMethod { name, method }| {
         quote_spanned!(method.span()=> #name => #resource::#method(builder, user, value),)
     });
-    let rules = match function("rules") {
+    // `rules` returns `halogen::form::Rules`, typed by its model's columns, which the panel checks
+    // at boot against the form's fields.
+    let (rules, rule_columns) = match function("rules") {
         Some(rules) => {
             let name = &rules.sig.ident;
-            quote!(#resource::#name(user, record))
+            (
+                quote!(::laravel::validation::Rules::from(#resource::#name(user, record))),
+                ruled_columns(model, rules),
+            )
         }
-        None => quote!({
-            let _ = (user, record);
-            ::laravel::validation::Rules::new()
-        }),
+        None => (
+            quote!({
+                let _ = (user, record);
+                ::laravel::validation::Rules::new()
+            }),
+            Vec::new(),
+        ),
     };
     // The resource's `query` narrows its model's queries to the user's scope. A relation manager's
     // records are its related resource's, whose `query` narrows them.
@@ -263,7 +272,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 "record_actions",
                 "RecordActions",
                 "relation_manager",
-                "",
+                "<Self>",
                 quote!(
                     ::halogen::relation_manager::RecordActions::new()
                         .add::<::halogen::action::EditAction>()
@@ -274,7 +283,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 "header_actions",
                 "HeaderActions",
                 "relation_manager",
-                "",
+                "<Self>",
                 quote!(::halogen::relation_manager::HeaderActions::new().add::<::halogen::action::CreateAction>()),
             )?;
             quote! {
@@ -347,7 +356,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let children_in_token = (!has_many.is_empty()).then(|| {
         quote! {
             let column = column.map(|column| {
-                ::halogen::version_token(::core::option::Option::None, &Value::Array(::std::vec![column, projected.clone()]))
+                ::halogen::macro_support::version_token(::core::option::Option::None, &Value::Array(::std::vec![column, projected.clone()]))
             });
         }
     });
@@ -363,7 +372,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                     .and_then(|column| token((column.value)(model)));
                 #children_in_token
-                ::halogen::version_token(column, projected)
+                ::halogen::macro_support::version_token(column, projected)
             }
 
             /// A version column's value as a token: an integer, or a time as text.
@@ -400,6 +409,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         many,
         ..
     } = bound_columns(model, form);
+    let relationship_keys: Vec<&Ident> = relationships.iter().map(|relationship| &relationship.key).collect();
     let BoundColumns {
         columns: table_columns,
         filters: relation_filters,
@@ -412,6 +422,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let Relations {
         keys: relation_keys,
         fns: relation_fns,
+        sort_values: relation_sort_values,
         boot_checks: relation_checks,
         nullable: nullable_relations,
         texts: text_relations,
@@ -420,9 +431,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         search_keys: relation_search_keys,
     } = relations(resource, &relation_columns);
     let mut search_columns = table_columns.clone();
-    for column in searched_columns(model, table) {
+    for column in named_columns(model, table, "searchable") {
         if !search_columns.contains(&column) {
             search_columns.push(column);
+        }
+    }
+    // A sort orders by the columns that only `sortable_by` and `default_sort` may name, whose NULL
+    // order and collation `is_nullable` and `is_text` tell too, as a cursor's boot check does.
+    let mut sort_columns = table_columns.clone();
+    for column in ["sortable_by", "default_sort"]
+        .into_iter()
+        .flat_map(|method| named_columns(model, table, method))
+    {
+        if !sort_columns.contains(&column) {
+            sort_columns.push(column);
         }
     }
     let search_fns = search(&relation_searches, &relation_search_keys, &search_columns);
@@ -451,29 +473,29 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     });
 
     // Each relationship filter offers the records of the related model's resource that the user may
-    // see, labelled by the title column, and no options to the users who may see none. A filter is
-    // keyed by its relation's name, which no public laravel-rust item gives, so it comes from the
-    // relation's path.
+    // see, labelled by the title column, and no options to the users who may see none. It reads one
+    // record more than the page carries, which tells that the filter searches the rest, and none when
+    // it searches them all. A filter is keyed by its relation's name, which no public laravel-rust
+    // item gives, so it comes from the relation's path.
     let relation_name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
     let filter_relationship_options = relation_filters.iter().map(|Relationship { key, related, title }| {
         let name = relation_name(key);
         quote_spanned!(related.span()=>
             {
                 let key = #name;
-                let mut options = Map::new();
-                if let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key) {
-                    let records = ::halogen::Resource::<#user>::record_options(
+                let mut options = ::std::vec::Vec::new();
+                if table.loads_relationship_options(key)
+                    && let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key)
+                {
+                    options = ::halogen::Resource::<#user>::record_options(
                         *resource,
                         user,
-                        &::halogen::RecordOptions::new(
+                        &::halogen::macro_support::RecordOptions::new(
                             ::laravel::model::Column::name(&#related::#title),
-                            ::halogen::table::MAX_RELATIONSHIP_OPTIONS,
+                            ::halogen::form::OPTIONS_LIMIT + 1,
                         ),
                     )
                     .await?;
-                    for option in records {
-                        options.insert(option.value, Value::String(option.label));
-                    }
                 }
                 table.fill_relationship_options(&mut schema.table, key, options);
             }
@@ -509,7 +531,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         quote_spanned!(related.span()=>
             if name == #name {
                 let keys: ::std::vec::Vec<<#related as ::laravel::model::Model>::Key> =
-                    keys.iter().filter_map(::halogen::decode_key).collect();
+                    keys.iter().filter_map(::halogen::macro_support::decode_key).collect();
                 return (!keys.is_empty()).then(|| {
                     ::laravel::model::Relation::exists_where(
                         ResourceModel::#key,
@@ -610,17 +632,31 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             ::core::option::Option::None
         }),
     };
-    let record_title_attribute = option(&args.record_title_attribute);
+    let record_title_attribute = match &args.record_title_attribute {
+        Some(title) => {
+            let name = column_name(title);
+            quote_spanned!(title.span()=> ::core::option::Option::Some(::std::string::String::from(#name)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
+    let max_content_width = match &args.max_content_width {
+        Some(width) => quote_spanned!(width.span()=> ::core::option::Option::Some::<::halogen::Width>(#width)),
+        None => quote!(::core::option::Option::None),
+    };
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
     // struct that isn't a `#[model]` fails the first check. The model is then named `ResourceModel`
     // through the type its create returns, which stays unknown for such a struct rather than
     // becoming a type whose every use is another error. Records only pass through functions whose
     // signatures name `ResourceModel`, which keeps them unknown too.
+    // A model without its `halogen::columns!` line fails the second check, once, here, whose message
+    // names the line, before each of its columns fails in `form()` and `table()`.
     let is_model = quote_spanned!(model.span()=>
         const _: fn() = || {
             fn is_model<T: ::laravel::model::Model>() {}
             is_model::<#model>();
+            fn has_columns<T: ::halogen::macro_support::HasKey>() {}
+            has_columns::<#model>();
         };
     );
     let record = quote_spanned!(model.span()=>
@@ -660,6 +696,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         scope,
         access,
         boot_checks,
+        doctor,
     } = match &manager {
         None => resource_mode(&args, &context, &narrow),
         Some(manager) => crate::relation_manager::mode(&args, &context, manager)?,
@@ -746,7 +783,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             // a save that came first may have taken it out of the user's reach.
             if let ::core::option::Option::Some(version) = &version {
                 record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
                 let #extended_mut theirs = edit_record(self, &record)?;
                 #child_theirs
                 let current = version_of(&record, &theirs);
@@ -755,7 +792,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let Value::Object(theirs) = theirs else {
                         return ::core::result::Result::Err(::laravel::abort(500));
                     };
-                    return ::core::result::Result::Ok(::halogen::Update::Conflict(::halogen::schema::Conflict {
+                    return ::core::result::Result::Ok(::halogen::macro_support::Update::Conflict(::halogen::schema::Conflict {
                         theirs,
                         version: current,
                     }));
@@ -870,6 +907,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         return ::core::result::Result::Err(::laravel::abort(404));
                     };
                     let scope = self.current_scope();
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
                     #authorize_view_any
                     let table = self.table.visible_to(user).await?;
                     let sheet = action.sheet(&table);
@@ -879,11 +917,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         0 => ::std::vec::Vec::new(),
                         limit => {
                             let matching = filtered(&table, export.query(), user, scope)?;
-                            eager(sorted(matching, &table, export.query())?, &shown)
-                                .offset(offset)
-                                .limit(limit)
-                                .get()
-                                .await?
+                            let page = eager(sorted(matching, &table, export.query())?, &shown).offset(offset).limit(limit);
+                            trace.query(page.get()).await?
                         }
                     };
                     export
@@ -904,22 +939,27 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn export<'a>(
                 &'a self,
                 user: &'a #user,
-                query: ::halogen::TableQuery,
-            ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::export::Export>> {
+                query: ::halogen::macro_support::TableQuery,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::export::Export>> {
                 ::std::boxed::Box::pin(async move {
                     let ::core::option::Option::Some(action) = &self.export else {
                         return ::core::result::Result::Ok(::core::option::Option::None);
                     };
                     let scope = self.current_scope();
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
                     #authorize_view_any
                     let table = self.table.visible_to(user).await?;
                     let sheet = action.sheet(&table);
                     let shown = sheet.names();
                     let matching = filtered(&table, &query, user, scope)?;
-                    let rows = ::core::clone::Clone::clone(&matching).count().await?;
+                    let rows = trace.query(::core::clone::Clone::clone(&matching).count()).await?;
                     // Pages rather than a cursor, which reads no relation and holds its connection
-                    // until it ends, so that the relation columns load with each page.
-                    let pages = eager(sorted(matching, &table, &query)?, &shown).chunk(::halogen::export::CHUNK_SIZE);
+                    // until it ends, so that the relation columns load with each page; each after the
+                    // last record of the one before it, rather than at an offset that reads every
+                    // record before it again.
+                    let names = shown.iter().map(|name| ::std::string::String::from(*name)).collect();
+                    let slug = ::std::string::String::from(::halogen::Resource::<#user>::slug(self));
+                    let pages = keyset_pages(matching, Sort::of(&table, &query)?, names, slug);
                     let export = action.prepare(sheet, rows, query, pages, move |model: &ResourceModel| {
                         let mut record = to_json(model)?;
                         if let Value::Object(attributes) = &mut record {
@@ -939,7 +979,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 &'a self,
                 user: &'a #user,
                 export: ::halogen::export::QueuedExport,
-            ) -> ::halogen::BoxFuture<'a, ()> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
                     let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
                         .map(|chunk| #export_chunk {
@@ -1019,7 +1059,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 mut input: Map<String, Value>,
                 related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 database_transactions: bool,
-            ) -> ::halogen::BoxFuture<'a, ()> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
                     let ::core::option::Option::Some(import) = &self.import else {
                         return ::core::result::Result::Err(::laravel::abort(404));
@@ -1050,12 +1090,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             let names: ::std::vec::Vec<::std::string::String> = input.keys().cloned().collect();
                             let imported: ::std::vec::Vec<&str> =
                                 names.iter().map(::std::string::String::as_str).collect();
-                            self.update_input(user, &key, input, related, database_transactions, &imported)
+                            self.update_input(user, &key, input, related, database_transactions, ::core::option::Option::Some(&imported))
                                 .await?;
                         }
                         ::core::option::Option::None => {
                             importer.fill(&mut input);
-                            self.store_input(user, input, related, database_transactions, &importer.names())
+                            self.store_input(user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()))
                                 .await?;
                         }
                     }
@@ -1067,7 +1107,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 &'a self,
                 user: &'a #user,
                 import: ::halogen::import::QueuedImport,
-            ) -> ::halogen::BoxFuture<'a, ()> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
                     let jobs: ::std::vec::Vec<#import_chunk> = (0..import.chunks())
                         .map(|chunk| #import_chunk {
@@ -1092,6 +1132,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     });
 
     Ok(quote! {
+        #is_model
+
         #block
 
         pub struct #resource {
@@ -1100,7 +1142,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             table: ::halogen::table::Table<#model>,
             export: ::core::option::Option<::halogen::export::ExportAction<#model>>,
             import: ::core::option::Option<::halogen::import::ImportAction<#model>>,
-            labels: ::halogen::Labels,
+            labels: ::halogen::macro_support::Labels,
             /// What `new` found wrong with the resource, which the panel reports at boot.
             problems: ::std::vec::Vec<::std::string::String>,
             #action_fields
@@ -1114,8 +1156,6 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
 
         #row_structs
-
-        #is_model
 
         const _: () = {
             use ::halogen::json::{Map, Value};
@@ -1169,6 +1209,34 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             ));
                         }
                     }
+                    let ruled: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#rule_columns)),*];
+                    for column in ruled {
+                        if !form.fields().any(|field| field.name() == *column) {
+                            problems.push(::std::format!(
+                                "{}'s `rules` checks `{column}`, which the form has no field for, so the rule never \
+                                 sees a value that the form writes: add the field, or remove the rule",
+                                ::core::stringify!(#resource),
+                            ));
+                        }
+                    }
+                    // A relationship select writes the related record's key, so its column is a
+                    // `#[belongs_to]` relation's foreign key.
+                    let foreign_keys: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#relationship_keys)),*];
+                    for column in foreign_keys {
+                        let is_foreign_key = <ResourceModel as ::laravel::model::Model>::META
+                            .columns
+                            .iter()
+                            .any(|field| field.name == *column && !field.relations.is_empty());
+                        if !is_foreign_key {
+                            problems.push(::std::format!(
+                                "{}'s relationship select of `{column}` writes a related record's key in a column \
+                                 that no `#[belongs_to]` relation of {} holds its key in: choose the relation's \
+                                 foreign key, as in `Select::relationship(Post::user_id, User::name)`",
+                                ::core::stringify!(#resource),
+                                ::core::stringify!(#model_name),
+                            ));
+                        }
+                    }
                     #check_version_field
                     #child_checks
                     if let ::core::result::Result::Err(error) = form.check(&required()) {
@@ -1214,10 +1282,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let counts: &[&str] = &[#(#counts),*];
                         for sortable in table.sortable_columns() {
                             for column in table.sort_columns(sortable).unwrap_or_default() {
-                                if is_nullable(column) {
+                                if is_nullable(column) && column == sortable {
                                     problems.push(::std::format!(
                                         "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column \
                                          that holds NULL. Remove `sortable()` or `cursor_paginate()`",
+                                        ::core::stringify!(#resource),
+                                    ));
+                                } else if is_nullable(column) {
+                                    problems.push(::std::format!(
+                                        "{} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort \
+                                         by a column that holds NULL. Sort it by columns that hold none, or remove \
+                                         `cursor_paginate()`",
                                         ::core::stringify!(#resource),
                                     ));
                                 }
@@ -1245,8 +1320,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             impl #write_target {
-                /// Creates a record from `input`, as the create page or an import's row writes it. The
-                /// form writes the fields in `imported`, an import's columns, even when it shows them
+                /// Creates a record from `input`, as the create page writes it, or an import's row with
+                /// its columns, `imported`. The form writes an import's columns even when it shows them
                 /// disabled or read-only.
                 async fn store_input(
                     &self,
@@ -1254,36 +1329,40 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     input: Map<String, Value>,
                     related: &[(&str, &dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                    imported: &[&str],
-                ) -> ::laravel::Result<::halogen::SavedRecord> {
+                    imported: ::core::option::Option<&[&str]>,
+                ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
                     let scope = self.current_scope();
+                    let action = if imported.is_some() { "import" } else { "store" };
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                    let imported = imported.unwrap_or_default();
                     #authorize_create
                     let mut files = ::halogen::form::StoredFiles::default();
                     #child_keys
                     let saved = transaction(#store_transactions, async || {
-                        let mut form = validate(
-                            &self.form,
-                            ::halogen::form::Operation::Create,
-                            user,
-                            ::core::option::Option::None,
-                            input,
-                            related,
-                            imported,
-                        )
-                        .await?;
+                        let mut form = trace
+                            .validate(validate(
+                                &self.form,
+                                ::halogen::form::Operation::Create,
+                                user,
+                                ::core::option::Option::None,
+                                input,
+                                related,
+                                imported,
+                            ))
+                            .await?;
                         files = form
                             .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
                             .await?;
                         #take_links
                         #take_children
                         #before_create
-                        let record = create_record(form, scope).await?;
+                        let record = trace.write(create_record(form, scope)).await?;
                         #sync_create
                         #write_create_children
                         let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
                         #add_changes
                         #add_child_changes
-                        let (panel, actor) = ::halogen::events::origin(user)?;
+                        let (panel, actor) = ::halogen::macro_support::origin(user)?;
                         ::laravel::event::dispatch(::halogen::events::RecordCreated {
                             panel,
                             resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
@@ -1308,27 +1387,31 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     input: Map<String, Value>,
                     related: &[(&str, &dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                    imported: &[&str],
-                ) -> ::laravel::Result<::halogen::Update> {
+                    imported: ::core::option::Option<&[&str]>,
+                ) -> ::laravel::Result<::halogen::macro_support::Update> {
                     #take_version
                     let scope = self.current_scope();
-                    let mut record = find(user, key, scope).await?;
-                    allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                    let action = if imported.is_some() { "import" } else { "update" };
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                    let imported = imported.unwrap_or_default();
+                    let mut record = trace.query(find(user, key, scope)).await?;
+                    trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
                     let mut files = ::halogen::form::StoredFiles::default();
                     #child_keys
                     let updated = transaction(#update_transactions, async || {
                         #declare_checked
                         #check_version
-                        let mut form = validate(
-                            &self.form,
-                            ::halogen::form::Operation::Edit,
-                            user,
-                            ::core::option::Option::Some(&record),
-                            input,
-                            related,
-                            imported,
-                        )
-                        .await?;
+                        let mut form = trace
+                            .validate(validate(
+                                &self.form,
+                                ::halogen::form::Operation::Edit,
+                                user,
+                                ::core::option::Option::Some(&record),
+                                input,
+                                related,
+                                imported,
+                            ))
+                            .await?;
                         let stored = to_json(&record)?;
                         files = form
                             .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
@@ -1338,14 +1421,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #before_save
                         // Called as a function, so that a struct that isn't a model stays one error.
                         let before = ::core::clone::Clone::clone(&record);
-                        update_record(&mut record, form).await?;
+                        trace.write(update_record(&mut record, form)).await?;
                         #sync_update
                         #write_update_children
                         let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
                         #add_changes
                         #add_child_changes
                         if !changes.is_empty() {
-                            let (panel, actor) = ::halogen::events::origin(user)?;
+                            let (panel, actor) = ::halogen::macro_support::origin(user)?;
                             ::laravel::event::dispatch(::halogen::events::RecordUpdated {
                                 panel,
                                 resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
@@ -1356,7 +1439,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             .await?;
                         }
                         #after_save
-                        ::core::result::Result::Ok(::halogen::Update::Saved(saved(user, &record, scope).await?))
+                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope).await?))
                     })
                     .await;
                     settle(files, updated.is_ok()).await?;
@@ -1391,16 +1474,39 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         importer: resource.import.as_ref().map(|import| import.to_schema(&resource.form)),
                         ..resource.table.to_schema()
                     },
+                    max_content_width: #max_content_width,
                 }
             }
 
             /// Decodes a field's input into the column's type, which the column tells, so that the
             /// macro never writes a type.
             fn take<T: ::halogen::form::FormValue>(
-                form: &mut ::halogen::form::FormInput,
+                form: &mut ::halogen::macro_support::FormInput,
                 column: ::laravel::model::Column<ResourceModel, T>,
             ) -> ::core::option::Option<T::Input> {
                 form.take::<T>(column.name())
+            }
+
+            /// Hands `builder` back typed through `column`, whose setter is called on it next. A
+            /// column that doesn't resolve, such as `Post::titel`, leaves the type unknown, so that
+            /// the setter named after it is no error of its own beside the column's.
+            fn through<C: Through<B>, B>(column: &C, builder: B) -> C::Builder {
+                let _ = column;
+                C::through(builder)
+            }
+
+            trait Through<B> {
+                type Builder;
+
+                fn through(builder: B) -> Self::Builder;
+            }
+
+            impl<N, T, B> Through<B> for ::laravel::model::Column<N, T> {
+                type Builder = B;
+
+                fn through(builder: B) -> B {
+                    builder
+                }
             }
 
             /// The records of the user's scope that a table's search and filters match: each term of
@@ -1408,7 +1514,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// whose search and filters leave out the columns withheld from them.
             fn filtered(
                 table: &::halogen::table::Table<ResourceModel>,
-                query: &::halogen::TableQuery,
+                query: &::halogen::macro_support::TableQuery,
                 user: &#user,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
@@ -1455,10 +1561,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// past the last one, which a bulk delete can leave behind, shows the last page.
             async fn paginate(
                 resource: &#resource,
-                query: ::halogen::TableQuery,
+                query: ::halogen::macro_support::TableQuery,
                 user: &#user,
                 scope: Scope<'_>,
-            ) -> ::laravel::Result<::halogen::IndexRecords> {
+            ) -> ::laravel::Result<::halogen::macro_support::IndexRecords> {
                 let table = &resource.table.visible_to(user).await?;
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
                 #index_names
@@ -1487,8 +1593,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                 };
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                ::halogen::table::resolve_image_urls(table, &mut records, route_key, &can).await?;
-                ::core::result::Result::Ok(::halogen::IndexRecords {
+                ::halogen::macro_support::resolve_image_urls(table, &mut records, route_key, &can).await?;
+                ::core::result::Result::Ok(::halogen::macro_support::IndexRecords {
                     records,
                     can,
                     record_urls,
@@ -1497,44 +1603,198 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 })
             }
 
-            /// The records in the order of the table's sort, or of their key without one. The key breaks
-            /// ties, so that every record has one place in the order and pages neither repeat nor skip
-            /// records that sort alike.
+            /// The records in the order of the table's sort, or of their key without one (see `Sort`).
             fn sorted(
-                mut builder: ::laravel::db::Builder<ResourceModel>,
+                builder: ::laravel::db::Builder<ResourceModel>,
                 table: &::halogen::table::Table<ResourceModel>,
-                query: &::halogen::TableQuery,
+                query: &::halogen::macro_support::TableQuery,
             ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                let direction = if query.descending {
-                    ::laravel::db::Direction::Desc
-                } else {
-                    ::laravel::db::Direction::Asc
-                };
-                let sort = query
-                    .sort
-                    .as_deref()
-                    .and_then(|sort| ::core::option::Option::Some((sort, table.sort_columns(sort)?)));
-                let ::core::option::Option::Some((sort, columns)) = sort else {
-                    return ::core::result::Result::Ok(builder.order_by(column(key).order(direction)));
-                };
-                // A cursor compares the columns as they are, so a cursor-paginated table orders by
-                // them alone, never by an expression.
-                let ordering = match table.pagination_mode() {
-                    ::halogen::table::PaginationMode::Cursor => ::core::option::Option::None,
-                    _ => ::core::option::Option::Some(Ordering {
-                        nulls: table.sort_nulls(sort),
-                        collation: table.sort_collation(sort),
-                        driver: connection()?.driver(),
-                    }),
-                };
-                for name in &columns {
-                    builder = order(builder, name, direction, ordering);
+                ::core::result::Result::Ok(in_order(builder, &Sort::of(table, query)?))
+            }
+
+            /// `builder`'s records in `sort`'s order. A function rather than a method of `Sort`, so that a
+            /// struct that isn't a model stays one error.
+            fn in_order(
+                mut builder: ::laravel::db::Builder<ResourceModel>,
+                sort: &Sort,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                for (name, ordering) in sort.orderings() {
+                    builder = order(builder, name, sort.direction, ordering);
                 }
-                if !columns.contains(&key) {
-                    builder = builder.order_by(column(key).order(direction));
+                builder
+            }
+
+            /// The order of a table's sort: by its columns, by name, then by the key unless they hold it,
+            /// all in one direction, and beyond it as `ordering` says. The key breaks ties, so that every
+            /// record has one place in the order and pages neither repeat nor skip records that sort alike.
+            #[derive(Clone)]
+            struct Sort {
+                columns: ::std::vec::Vec<::std::string::String>,
+                direction: ::laravel::db::Direction,
+                ordering: ::core::option::Option<Ordering>,
+                /// Whether the last column is the key, which the sort adds to break ties.
+                key_appended: bool,
+            }
+
+            impl Sort {
+                /// The order that `query` asks of `table`: its sort's, or the key's without one.
+                fn of(
+                    table: &::halogen::table::Table<ResourceModel>,
+                    query: &::halogen::macro_support::TableQuery,
+                ) -> ::laravel::Result<Self> {
+                    let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                    let direction = if query.descending {
+                        ::laravel::db::Direction::Desc
+                    } else {
+                        ::laravel::db::Direction::Asc
+                    };
+                    let sort = query
+                        .sort
+                        .as_deref()
+                        .and_then(|sort| ::core::option::Option::Some((sort, table.sort_columns(sort)?)));
+                    let ::core::option::Option::Some((sort, names)) = sort else {
+                        return ::core::result::Result::Ok(Self {
+                            columns: ::std::vec![::std::string::String::from(key)],
+                            direction,
+                            ordering: ::core::option::Option::None,
+                            key_appended: true,
+                        });
+                    };
+                    // A cursor compares the columns as they are, so a cursor-paginated table orders by
+                    // them alone, never by an expression.
+                    let ordering = match table.pagination_mode() {
+                        ::halogen::table::PaginationMode::Cursor => ::core::option::Option::None,
+                        _ => ::core::option::Option::Some(Ordering {
+                            nulls: table.sort_nulls(sort),
+                            collation: table.sort_collation(sort),
+                            driver: connection()?.driver(),
+                        }),
+                    };
+                    let mut columns: ::std::vec::Vec<::std::string::String> =
+                        names.iter().map(|name| ::std::string::String::from(*name)).collect();
+                    let key_appended = !names.contains(&key);
+                    if key_appended {
+                        columns.push(::std::string::String::from(key));
+                    }
+                    ::core::result::Result::Ok(Self {
+                        columns,
+                        direction,
+                        ordering,
+                        key_appended,
+                    })
                 }
-                ::core::result::Result::Ok(builder)
+
+                /// Each column with how it is ordered beyond its direction: the key that the sort adds
+                /// to break ties, as it is.
+                fn orderings(&self) -> impl ::core::iter::Iterator<Item = (&str, ::core::option::Option<Ordering>)> {
+                    let appended = self.key_appended;
+                    let last = self.columns.len().saturating_sub(1);
+                    self.columns.iter().enumerate().map(move |(index, name)| match appended && index == last {
+                        true => (name.as_str(), ::core::option::Option::None),
+                        false => (name.as_str(), self.ordering),
+                    })
+                }
+
+                /// The condition that a record comes after `model` in this order, as the records of the
+                /// next page of a keyset do: on the first column where they differ, it sorts after
+                /// `model`'s, by the column's direction and its NULL order. An error when `model` didn't
+                /// load the value of a column, such as a relationship's that the query didn't join.
+                fn after(&self, model: &ResourceModel) -> ::laravel::Result<::laravel::db::Condition> {
+                    use ::halogen::table::Nulls;
+                    let mut ties: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
+                    let mut after: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
+                    for (name, ordering) in self.orderings() {
+                        let target = sort_target(name, ordering);
+                        let value = sort_value(model, name)?;
+                        let later = |value: ::laravel::db::Expr| match self.direction {
+                            ::laravel::db::Direction::Asc => target.clone().gt(value),
+                            ::laravel::db::Direction::Desc => target.clone().lt(value),
+                        };
+                        let nulls = ordering.filter(|_| is_nullable(name)).map(|ordering| ordering.nulls);
+                        let next = match (value.clone(), nulls) {
+                            (::core::option::Option::Some(value), ::core::option::Option::None) => {
+                                ::core::option::Option::Some(later(value))
+                            }
+                            (::core::option::Option::Some(value), ::core::option::Option::Some(Nulls::Last)) => {
+                                ::core::option::Option::Some(target.clone().is_null() | later(value))
+                            }
+                            (::core::option::Option::Some(value), ::core::option::Option::Some(Nulls::First)) => {
+                                ::core::option::Option::Some(target.clone().is_not_null() & later(value))
+                            }
+                            (::core::option::Option::None, ::core::option::Option::Some(Nulls::First)) => {
+                                ::core::option::Option::Some(target.clone().is_not_null())
+                            }
+                            (::core::option::Option::None, _) => ::core::option::Option::None,
+                        };
+                        if let ::core::option::Option::Some(next) = next {
+                            after.push(::laravel::db::all(ties.iter().cloned().chain([next])));
+                        }
+                        ties.push(match value {
+                            ::core::option::Option::Some(value) => target.eq(value),
+                            ::core::option::Option::None => target.is_null(),
+                        });
+                    }
+                    ::core::result::Result::Ok(::laravel::db::any(after))
+                }
+            }
+
+            /// The pages of `matching`'s records in `sort`'s order, `CHUNK_SIZE` at a time, with the
+            /// relations of the `shown` columns: each page starts after the last record of the page
+            /// before it, a keyset on the sort's columns and the key, so that reading a page costs the
+            /// same however far into the records it is.
+            fn keyset_pages(
+                matching: ::laravel::db::Builder<ResourceModel>,
+                sort: Sort,
+                shown: ::std::vec::Vec<::std::string::String>,
+                slug: ::std::string::String,
+            ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
+                ::std::boxed::Box::pin(::laravel::stream::try_stream! {
+                    let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
+                    let mut after: ::core::option::Option<::laravel::db::Condition> = ::core::option::Option::None;
+                    loop {
+                        let mut builder = eager(::core::clone::Clone::clone(&matching), &shown);
+                        for name in &sort.columns {
+                            if !shown.contains(&name.as_str()) {
+                                builder = sort_load(builder, name);
+                            }
+                        }
+                        if let ::core::option::Option::Some(after) = after.take() {
+                            builder = builder.filter(after);
+                        }
+                        let page = in_order(builder, &sort).limit(::halogen::export::CHUNK_SIZE).get();
+                        let page: ::std::vec::Vec<ResourceModel> =
+                            ::halogen::macro_support::Trace::new(&slug, "export").query(page).await?;
+                        let ::core::option::Option::Some(last) = page.last() else {
+                            break;
+                        };
+                        let is_last = (page.len() as u64) < ::halogen::export::CHUNK_SIZE;
+                        after = ::core::option::Option::Some(sort.after(last)?);
+                        yield page;
+                        if is_last {
+                            break;
+                        }
+                    }
+                })
+            }
+
+            /// The value of `model`'s column `name` that a sort orders it by, bound as the column's type,
+            /// or `None` for NULL: the model's own column, a relationship's column from its loaded
+            /// related record, or a count from its loaded count.
+            fn sort_value(
+                model: &ResourceModel,
+                name: &str,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Expr>> {
+                #relation_sort_values
+                let ::core::option::Option::Some(column) =
+                    <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)
+                else {
+                    return ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
+                        "{} can't page after a record by `{name}`, which isn't one of its columns",
+                        ::core::stringify!(#resource),
+                    )));
+                };
+                let value = (column.value)(model).into_owned();
+                ::core::result::Result::Ok((!is_null(&value)).then(|| ::laravel::db::expr(value)))
             }
 
             /// How a sort orders a column beyond its direction (D41).
@@ -1545,32 +1805,41 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 driver: ::laravel::db::Driver,
             }
 
-            /// Orders the records by `column`, the table column `name` as the query names it: the
-            /// records without a value last, unless `ordering` puts them first, and text in the
-            /// collation that `ordering` asks for. Without an `ordering`, by the column alone.
+            /// Orders the records by `target`, what the table column `name` orders by as `sort_target`
+            /// gives it: the records without a value last, unless `ordering` puts them first. Without an
+            /// `ordering`, by the column alone.
             fn ordered(
                 builder: ::laravel::db::Builder<ResourceModel>,
-                column: &str,
+                target: ::laravel::db::Expr,
                 name: &str,
                 direction: ::laravel::db::Direction,
                 ordering: ::core::option::Option<Ordering>,
             ) -> ::laravel::db::Builder<ResourceModel> {
-                use ::halogen::table::{Collation, Nulls};
-                use ::laravel::db::{Direction, Driver, col};
-                let ::core::option::Option::Some(Ordering { nulls, collation, driver }) = ordering else {
-                    return builder.order_by(col(column).order(direction));
-                };
+                use ::halogen::table::Nulls;
+                use ::laravel::db::Direction;
                 // Postgres puts NULLs last going up and first going down, and MySQL, MariaDB and
                 // SQLite the other way round, so the records without a value are ordered apart
                 // first, until the query builder orders NULLs itself (U22).
-                let builder = if is_nullable(name) {
-                    let first = match nulls {
-                        Nulls::First => Direction::Desc,
-                        Nulls::Last => Direction::Asc,
-                    };
-                    builder.order_by(::laravel::db::expr(col(column).is_null()).order(first))
-                } else {
-                    builder
+                let builder = match ordering.filter(|_| is_nullable(name)) {
+                    ::core::option::Option::Some(Ordering { nulls, .. }) => {
+                        let first = match nulls {
+                            Nulls::First => Direction::Desc,
+                            Nulls::Last => Direction::Asc,
+                        };
+                        builder.order_by(::laravel::db::expr(target.clone().is_null()).order(first))
+                    }
+                    ::core::option::Option::None => builder,
+                };
+                builder.order_by(target.order(direction))
+            }
+
+            /// `column`, the table column `name` as the query names it, as a sort compares it: text in
+            /// the collation that `ordering` asks for (D41), and without an `ordering`, the column alone.
+            fn collated(column: &str, name: &str, ordering: ::core::option::Option<Ordering>) -> ::laravel::db::Expr {
+                use ::halogen::table::Collation;
+                use ::laravel::db::{Driver, col};
+                let ::core::option::Option::Some(Ordering { collation, driver, .. }) = ordering else {
+                    return col(column);
                 };
                 let collate = match (collation, driver) {
                     (Collation::CaseInsensitive, Driver::Sqlite) => "nocase",
@@ -1579,11 +1848,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     _ => "",
                 };
                 if collate.is_empty() || !is_text(name) {
-                    return builder.order_by(col(column).order(direction));
+                    return col(column);
                 }
                 let quoted = quote(driver, column);
-                let collated = ::laravel::db::raw!(::laravel::db::sqlx::AssertSqlSafe(::std::format!("{quoted} collate {collate}")));
-                builder.order_by(::laravel::db::Expr::from(collated).order(direction))
+                ::laravel::db::Expr::from(::laravel::db::raw!(::laravel::db::sqlx::AssertSqlSafe(::std::format!("{quoted} collate {collate}"))))
             }
 
             /// Page `page` of the records, the table's own, or the first without one: never the
@@ -1647,7 +1915,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             ) -> ::laravel::Result<(
                 ::std::vec::Vec<#index_row>,
                 (
-                    ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
+                    ::std::collections::BTreeMap<::std::string::String, ::halogen::macro_support::Abilities>,
                     ::std::collections::BTreeMap<::std::string::String, ::core::option::Option<::std::string::String>>,
                     ::std::collections::BTreeMap<
                         ::std::string::String,
@@ -1688,7 +1956,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 user: &#user,
                 record: &ResourceModel,
                 scope: Scope<'_>,
-            ) -> ::laravel::Result<::halogen::Abilities> {
+            ) -> ::laravel::Result<::halogen::macro_support::Abilities> {
                 let mut can = ::std::vec::Vec::new();
                 let update = allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed();
                 if #can_view {
@@ -1709,8 +1977,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 user: &#user,
                 record: &ResourceModel,
                 scope: Scope<'_>,
-            ) -> ::laravel::Result<::halogen::SavedRecord> {
-                ::core::result::Result::Ok(::halogen::SavedRecord {
+            ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
+                ::core::result::Result::Ok(::halogen::macro_support::SavedRecord {
                     key: route_key(&to_json(record)?)?,
                     can: abilities(user, record, scope).await?,
                 })
@@ -1719,7 +1987,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// Inserts the record that a create's input describes, through the model's setters,
             /// which run its hooks and dispatch its events.
             async fn create_record(
-                form: ::halogen::form::FormInput,
+                form: ::halogen::macro_support::FormInput,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<ResourceModel> {
                 let _ = scope;
@@ -1730,7 +1998,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// Writes an update's input to `record`, as `create_record` does.
             async fn update_record(
                 record: &mut ResourceModel,
-                form: ::halogen::form::FormInput,
+                form: ::halogen::macro_support::FormInput,
             ) -> ::laravel::Result<()> {
                 #update
                 #increment_version
@@ -1742,8 +2010,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             async fn delete_record(slug: &str, user: &#user, record: ResourceModel) -> ::laravel::Result<()> {
                 let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
                 let key = key_value(&record)?;
-                record.delete().await?;
-                let (panel, actor) = ::halogen::events::origin(user)?;
+                ::halogen::macro_support::Trace::new(slug, "delete").write(record.delete()).await?;
+                let (panel, actor) = ::halogen::macro_support::origin(user)?;
                 ::laravel::event::dispatch(::halogen::events::RecordDeleted {
                     panel,
                     resource: slug.into(),
@@ -1932,7 +2200,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 model: &ResourceModel,
                 operation: ::halogen::form::Operation,
                 can_view: bool,
-            ) -> ::laravel::Result<::halogen::FormRecord> {
+            ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
                 let attributes = match to_json(model)? {
                     Value::Object(attributes) => attributes,
                     _ => Map::new(),
@@ -1976,7 +2244,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             #child_fns
 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
-                ::core::result::Result::Ok(::halogen::json::to_value(record)?)
+                ::core::result::Result::Ok(::halogen::macro_support::to_wire(::halogen::json::to_value(record)?))
             }
 
             /// The records' route keys, as URLs and a bulk action's selection name them.
@@ -1989,14 +2257,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// The route key of a record's JSON.
             fn route_key(record: &Value) -> ::laravel::Result<::std::string::String> {
                 let name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                ::halogen::table::option_text(&record[name]).ok_or_else(|| ::laravel::abort(500))
+                ::halogen::macro_support::option_text(&record[name]).ok_or_else(|| ::laravel::abort(500))
             }
 
             /// The record that a URL names by its route key, which the schema advertises as
             /// `recordRouteKeyName`. A key that doesn't parse, or that no record of the user's
             /// scope has, is a `404`.
             async fn find(user: &#user, key: &str, scope: Scope<'_>) -> ::laravel::Result<ResourceModel> {
-                let key = ::halogen::parse_key::<RouteKey>(key)?;
+                let key = ::halogen::macro_support::parse_key::<RouteKey>(key)?;
                 find_by_route_key(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))
             }
 
@@ -2007,7 +2275,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 key: &str,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
-                let ::core::result::Result::Ok(key) = ::halogen::parse_key::<RouteKey>(key) else {
+                let ::core::result::Result::Ok(key) = ::halogen::macro_support::parse_key::<RouteKey>(key) else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 };
                 first(by_route_key(user, key, scope).lock_for_update()).await
@@ -2026,11 +2294,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn offered(
                 user: &#user,
                 scope: Scope<'_>,
-                options: &::halogen::RecordOptions,
+                options: &::halogen::macro_support::RecordOptions,
             ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
                 let mut builder = scoped(user, scope);
                 if let ::core::option::Option::Some(key) =
-                    options.except().and_then(|key| ::halogen::parse_key::<RouteKey>(key).ok())
+                    options.except().and_then(|key| ::halogen::macro_support::parse_key::<RouteKey>(key).ok())
                 {
                     let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
                     builder = builder.filter(column(route_key).ne(key));
@@ -2041,7 +2309,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// The records as the options of a relationship, labelled as `options` labels them.
             fn record_options(
                 records: &[ResourceModel],
-                options: &::halogen::RecordOptions,
+                options: &::halogen::macro_support::RecordOptions,
             ) -> ::laravel::Result<::std::vec::Vec<::halogen::schema::SelectOption>> {
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                 records
@@ -2078,7 +2346,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             ) -> ::laravel::Result<bool> {
                 let ::core::option::Option::Some(keys) = keys
                     .iter()
-                    .map(|key| ::halogen::parse_key::<M::Key>(key).ok())
+                    .map(|key| ::halogen::macro_support::parse_key::<M::Key>(key).ok())
                     .collect::<::core::option::Option<::std::collections::HashSet<M::Key>>>()
                 else {
                     return ::core::result::Result::Ok(false);
@@ -2169,8 +2437,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn is_nullable(column: &str) -> bool {
                 let _ = column;
                 #(
-                    if column == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
-                        return (&Nullable(ResourceModel::#table_columns)).is_nullable();
+                    if column == ::laravel::model::Column::name(&ResourceModel::#sort_columns) {
+                        return (&Nullable(ResourceModel::#sort_columns)).is_nullable();
                     }
                 )*
                 #nullable_relations
@@ -2210,8 +2478,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn is_text(column: &str) -> bool {
                 let _ = column;
                 #(
-                    if column == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
-                        return (&Texts(ResourceModel::#table_columns)).is_text();
+                    if column == ::laravel::model::Column::name(&ResourceModel::#sort_columns) {
+                        return (&Texts(ResourceModel::#sort_columns)).is_text();
                     }
                 )*
                 #text_relations
@@ -2243,7 +2511,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 input: Map<String, Value>,
                 related: &[(&str, &dyn ::halogen::Resource<#user>)],
                 imported: &[&str],
-            ) -> ::laravel::Result<::halogen::form::FormInput> {
+            ) -> ::laravel::Result<::halogen::macro_support::FormInput> {
                 let rules = #rules #(#exists)*;
                 // The rule ignores the edited record, then the field's `unique_where` changes it.
                 let unique = |column: &'static str| -> ::laravel::validation::Rule {
@@ -2274,7 +2542,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::core::option::Option::Some(record) => ::core::option::Option::Some(route_key(&to_json(record)?)?),
                     ::core::option::Option::None => ::core::option::Option::None,
                 };
-                let input = ::halogen::form::FormInput::validate(
+                let input = ::halogen::macro_support::FormInput::validate(
                     form,
                     operation,
                     user,
@@ -2307,7 +2575,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::laravel::db::Driver::MySql | ::laravel::db::Driver::MariaDb => '`',
                     ::laravel::db::Driver::Postgres | ::laravel::db::Driver::Sqlite => '"',
                 };
-                ::halogen::table::quote_identifier(column, mark)
+                ::halogen::macro_support::quote_identifier(column, mark)
             }
 
             /// The model's column `name`, named with its table, as the list's joins need.
@@ -2317,7 +2585,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             /// The condition that the text `column`, as the query names it, contains `term`: ignoring
             /// case and accents when `folded`, so that "pho" finds "Phở", or else the exact text
-            /// (D41). Each driver gets there its own way, which `halogen::table::contains_pattern`
+            /// (D41). Each driver gets there its own way, which `halogen::macro_support::contains_pattern`
             /// tells.
             fn text_matches(column: &str, term: &str, folded: bool) -> ::laravel::Result<::laravel::db::Condition> {
                 use ::laravel::db::{Driver, Expr, col, raw, sqlx::AssertSqlSafe};
@@ -2325,7 +2593,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let driver = connection.driver();
                 let quoted = quote(driver, column);
                 let collated = |collation: &str| Expr::from(raw!(AssertSqlSafe(::std::format!("{quoted} collate {collation}"))));
-                let pattern = ::halogen::table::contains_pattern(term);
+                let pattern = ::halogen::macro_support::contains_pattern(term);
                 ::core::result::Result::Ok(match (driver, folded) {
                     (Driver::Postgres, true) => {
                         Expr::from(raw!(AssertSqlSafe(::std::format!("unaccent({quoted})")))).like(raw!("unaccent({pattern})"))
@@ -2413,15 +2681,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             // A column's type that decodes from JSON and binds, or any other, told apart as
-            // `Nullable` is.
-            struct Filtered<T>(::laravel::model::Column<ResourceModel, T>);
+            // `Nullable` is. The column is the model's, or a related model's.
+            struct Filtered<N, T>(::laravel::model::Column<N, T>);
 
             trait TypedLiteral {
                 fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr>;
             }
 
-            impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>>
-                TypedLiteral for &Filtered<T>
+            impl<N, T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>>
+                TypedLiteral for &Filtered<N, T>
             {
                 fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
                     let value: ::laravel::db::Value<'static> = ::halogen::json::from_value::<T>(value).ok()?.into();
@@ -2433,7 +2701,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr>;
             }
 
-            impl<T> UntypedLiteral for Filtered<T> {
+            impl<N, T> UntypedLiteral for Filtered<N, T> {
                 fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
                     untyped(value)
                 }
@@ -2480,7 +2748,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 fn navigation_badge<'a>(
                     &'a self,
                     user: &'a #user,
-                ) -> ::core::option::Option<::halogen::BoxFuture<'a, ::core::option::Option<::halogen::Badge>>> {
+                ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::Badge>>> {
                     #navigation_badge
                 }
 
@@ -2491,7 +2759,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 fn form_for<'a>(
                     &'a self,
                     user: &'a #user,
-                ) -> ::halogen::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
                     ::std::boxed::Box::pin(self.form.schema_for(user))
                 }
 
@@ -2502,7 +2770,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 fn table_actions_for<'a>(
                     &'a self,
                     user: &'a #user,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::TableActions> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::TableActions> {
                     #table_actions_for
                 }
 
@@ -2514,8 +2782,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &self.problems
                 }
 
+                fn doctor<'a>(
+                    &'a self,
+                ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Inspection>> {
+                    #doctor
+                }
+
                 fn relationships(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
                     ::std::vec![#(#relationship_types,)* #(#link_types,)* #(#child_types,)*]
+                }
+
+                fn entry_relations(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+                    entry_relations()
                 }
 
                 fn relationship_options<'a>(
@@ -2525,21 +2803,21 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a dyn ::halogen::Resource<#user>,
                     search: ::core::option::Option<&'a str>,
                     record: ::core::option::Option<&'a str>,
-                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                     ::std::boxed::Box::pin(async move {
                         self.form.relationship_options(user, field, related, search, record).await
                     })
                 }
 
-                fn relationship_option<'a>(
+                fn relationship_options_for<'a>(
                     &'a self,
                     user: &'a #user,
                     field: &'a str,
                     related: &'a dyn ::halogen::Resource<#user>,
-                    value: &'a Value,
-                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
+                    values: &'a [Value],
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::core::option::Option<::halogen::schema::SelectOption>>> {
                     ::std::boxed::Box::pin(async move {
-                        self.form.relationship_option(user, field, related, value).await
+                        self.form.relationship_options_for(user, field, related, values).await
                     })
                 }
 
@@ -2547,15 +2825,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     field: &'a str,
                     parent: Value,
-                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::std::vec::Vec<::halogen::schema::SelectOption>>> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::std::vec::Vec<::halogen::schema::SelectOption>>> {
                     ::std::boxed::Box::pin(self.form.dependent_options(field, parent))
                 }
 
                 fn record_options<'a>(
                     &'a self,
                     user: &'a #user,
-                    options: &'a ::halogen::RecordOptions,
-                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
+                    options: &'a ::halogen::macro_support::RecordOptions,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                     ::std::boxed::Box::pin(async move {
                         let mut builder = offered(user, self.current_scope(), options)?;
                         if let ::core::option::Option::Some(term) = options.search() {
@@ -2575,44 +2853,52 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
-                fn record_option<'a>(
+                fn record_options_for<'a>(
                     &'a self,
                     user: &'a #user,
-                    options: &'a ::halogen::RecordOptions,
-                    key: &'a Value,
-                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
+                    options: &'a ::halogen::macro_support::RecordOptions,
+                    keys: &'a [Value],
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::core::option::Option<::halogen::schema::SelectOption>>> {
                     ::std::boxed::Box::pin(async move {
-                        let ::core::option::Option::Some(key) =
-                            ::halogen::decode_key::<<ResourceModel as ::laravel::model::Model>::Key>(key)
-                        else {
-                            return ::core::result::Result::Ok(::core::option::Option::None);
-                        };
-                        let column = <ResourceModel as ::laravel::model::Model>::META.key;
-                        let record = first(offered(user, self.current_scope(), options)?.filter(column.eq(key))).await?;
-                        let records: ::std::vec::Vec<ResourceModel> = record.into_iter().collect();
-                        ::core::result::Result::Ok(record_options(&records, options)?.pop())
+                        type Key = <ResourceModel as ::laravel::model::Model>::Key;
+                        let decoded: ::std::vec::Vec<::core::option::Option<Key>> =
+                            keys.iter().map(::halogen::macro_support::decode_key::<Key>).collect();
+                        let wanted: ::std::collections::HashSet<Key> = decoded.iter().flatten().cloned().collect();
+                        let mut found = ::std::collections::HashMap::new();
+                        if !wanted.is_empty() {
+                            let column = <ResourceModel as ::laravel::model::Model>::META.key;
+                            let records: ::std::vec::Vec<ResourceModel> = offered(user, self.current_scope(), options)?
+                                .filter(column.is_in(wanted))
+                                .get()
+                                .await?;
+                            let keys = ::laravel::model::ModelList::keys(records.as_slice());
+                            found.extend(keys.into_iter().zip(record_options(&records, options)?));
+                        }
+                        ::core::result::Result::Ok(
+                            decoded.iter().map(|key| key.as_ref().and_then(|key| found.get(key).cloned())).collect(),
+                        )
                     })
                 }
 
                 fn can_choose<'a>(
                     &'a self,
                     user: &'a #user,
-                    options: &'a ::halogen::RecordOptions,
+                    options: &'a ::halogen::macro_support::RecordOptions,
                     keys: &'a [::std::string::String],
-                ) -> ::halogen::BoxFuture<'a, bool> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
                         finds_every_key(offered(user, self.current_scope(), options)?, keys).await
                     })
                 }
 
-                fn can_view_any<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, bool> {
+                fn can_view_any<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         #can_view_any
                     })
                 }
 
-                fn can_create<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, bool> {
+                fn can_create<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         #can_create
@@ -2622,12 +2908,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 fn index<'a>(
                     &'a self,
                     user: &'a #user,
-                    query: ::halogen::TableQuery,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::IndexRecords> {
+                    query: ::halogen::macro_support::TableQuery,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::IndexRecords> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
-                        paginate(self, query, user, scope).await
+                        trace.query(paginate(self, query, user, scope)).await
                     })
                 }
 
@@ -2635,7 +2922,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-                ) -> ::halogen::BoxFuture<'a, ::halogen::schema::Resource> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::Resource> {
                     ::std::boxed::Box::pin(async move {
                         let table = self.table.visible_to(user).await?;
                         let actions = ::halogen::Resource::<#user>::table_actions_for(self, user).await?;
@@ -2652,22 +2939,41 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
+                fn count<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    query: ::halogen::macro_support::TableQuery,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<u64>> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
+                        #authorize_view_any
+                        let table = self.table.visible_to(user).await?;
+                        if table.pagination_mode() != ::halogen::table::PaginationMode::Default {
+                            return ::core::result::Result::Ok(::core::option::Option::None);
+                        }
+                        let count = trace.query(filtered(&table, &query, user, scope)?.count()).await?;
+                        ::core::result::Result::Ok(::core::option::Option::Some(count))
+                    })
+                }
+
                 fn matching_keys<'a>(
                     &'a self,
                     user: &'a #user,
-                    query: ::halogen::TableQuery,
+                    query: ::halogen::macro_support::TableQuery,
                     limit: u64,
-                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let table = self.table.visible_to(user).await?;
                         let records = filtered(&table, &query, user, scope)?
                             .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
                             .limit(limit)
-                            .get()
-                            .await?;
+                            .get();
+                        let records = trace.query(records).await?;
                         route_keys(records)
                     })
                 }
@@ -2681,7 +2987,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     user: &'a #user,
                     name: &'a str,
                     value: Value,
-                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<Value>> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<Value>> {
                     ::std::boxed::Box::pin(async move {
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let ::core::option::Option::Some(value) = meta
@@ -2707,13 +3013,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     key: &'a str,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::FormRecord> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
-                        let mut model = find(user, key, scope).await?;
-                        allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "view");
+                        let mut model = trace.query(find(user, key, scope)).await?;
+                        trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                         if let ::core::option::Option::Some(infolist) = &self.infolist {
-                            load_entry_relations(&mut model, infolist, ::core::option::Option::None).await?;
+                            load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
                         }
                         form_record(self, user, &model, ::halogen::form::Operation::View, true).await
                     })
@@ -2724,15 +3032,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     user: &'a #user,
                     key: &'a str,
                     section: &'a str,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::schema::EntryStates> {
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::EntryStates> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
-                        let mut model = find(user, key, scope).await?;
-                        allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "view");
+                        let mut model = trace.query(find(user, key, scope)).await?;
+                        trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                         let ::core::option::Option::Some(infolist) = &self.infolist else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
-                        load_entry_relations(&mut model, infolist, ::core::option::Option::Some(section)).await?;
+                        load_entry_relations(&mut model, infolist, ::core::option::Option::Some(section), user, related)
+                            .await?;
                         let Value::Object(attributes) = to_json(&model)? else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
@@ -2744,12 +3055,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     key: &'a str,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::FormRecord> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
-                        let model = find(user, key, scope).await?;
-                        allows(scope, user, &model, ::halogen::RecordAbility::Update).await?.authorize()?;
-                        let can_view = allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed();
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "edit");
+                        let model = trace.query(find(user, key, scope)).await?;
+                        trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                        let can_view = trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.allowed();
                         form_record(self, user, &model, ::halogen::form::Operation::Edit, can_view).await
                     })
                 }
@@ -2760,8 +3072,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     input: Map<String, Value>,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::SavedRecord> {
-                    ::std::boxed::Box::pin(self.store_input(user, input, related, database_transactions, &[]))
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
+                    ::std::boxed::Box::pin(self.store_input(user, input, related, database_transactions, ::core::option::Option::None))
                 }
 
                 fn update<'a>(
@@ -2771,8 +3083,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     input: Map<String, Value>,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::Update> {
-                    ::std::boxed::Box::pin(self.update_input(user, key, input, related, database_transactions, &[]))
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
+                    ::std::boxed::Box::pin(self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None))
                 }
 
                 fn run_bulk_action<'a>(
@@ -2783,7 +3095,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     input: Map<String, Value>,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::action::BulkOutcome> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::BulkOutcome> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         #run_bulk_action
@@ -2798,7 +3110,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     input: Map<String, Value>,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::ActionResult> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ActionResult> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         #run_action
@@ -2815,8 +3127,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     key: &'a str,
-                    page: ::halogen::RecordPage,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+                    page: ::halogen::macro_support::RecordPage,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::relation_manager::Owner> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         #owner
@@ -2837,7 +3149,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     user: &'a #user,
                     record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
                     ability: ::halogen::RecordAbility,
-                ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         #access
@@ -2898,6 +3210,8 @@ pub struct Mode {
     pub access: TokenStream,
     /// The checks that `new` runs on the built resource.
     pub boot_checks: TokenStream,
+    /// The body of `doctor`, which inspects the model's table for `halogen:doctor`.
+    pub doctor: TokenStream,
 }
 
 /// A resource reaches the records of its `query`, under its policy, whose methods the macro calls
@@ -2915,11 +3229,33 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         .policy
         .as_ref()
         .expect("`Args::parse` requires a resource's policy");
-    let [view_any, create_ability, update_ability, delete_ability, view_ability] =
-        ["view_any", "create", "update", "delete", "view"].map(|method| {
-            let method = format_ident!("{method}", span = policy.span());
-            quote_spanned!(policy.span()=> #policy::#method)
-        });
+    // A method that the policy lacks resolves to its namesake in `PolicyFallback`, since the
+    // policy's own methods come first, and that one's bound fails with a message that names them
+    // all, rather than a list of unrelated traits that have a method of the name. The trait is in
+    // scope in these paths alone, so that it never stands in for another type's function.
+    // The checks share the policy's span too, so that the bound that a missing method fails is one
+    // error at the policy rather than another at each check.
+    let [view_any, create_ability, update_ability, delete_ability, view_ability] = [
+        ("view_any", false),
+        ("create", false),
+        ("update", true),
+        ("delete", true),
+        ("view", true),
+    ]
+    .map(|(method, takes_record)| {
+        let method = format_ident!("{method}", span = policy.span());
+        let check = if takes_record {
+            quote_spanned!(policy.span()=> check_record)
+        } else {
+            quote_spanned!(policy.span()=> check)
+        };
+        let record = takes_record.then(|| quote!(, record));
+        quote_spanned!(policy.span()=> #check({
+                    #[allow(unused_imports)]
+                    use policy_fallback::PolicyFallback as _;
+                    #policy::#method
+                }, user #record))
+    });
     // Without `view = true`, the View page falls back to `update`.
     let (view_ability, can_view) = if args.view {
         let can_view = quote!(
@@ -2950,12 +3286,12 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
 
             fn record_url(
                 record: &ResourceModel,
-                page: ::halogen::RecordPage,
+                page: ::halogen::macro_support::RecordPage,
             ) -> ::laravel::Result<::std::string::String> {
-                let key = ::halogen::parse_key::<RouteKey>(&route_key(&to_json(record)?)?)?;
+                let key = ::halogen::macro_support::parse_key::<RouteKey>(&route_key(&to_json(record)?)?)?;
                 #resource::url(match page {
-                    ::halogen::RecordPage::Edit => ::halogen::ResourcePage::Edit(&key),
-                    ::halogen::RecordPage::View => ::halogen::ResourcePage::View(&key),
+                    ::halogen::macro_support::RecordPage::Edit => ::halogen::ResourcePage::Edit(&key),
+                    ::halogen::macro_support::RecordPage::View => ::halogen::ResourcePage::View(&key),
                 })
             }
 
@@ -2964,6 +3300,48 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             }
         }
 
+        mod policy_fallback {
+            #[allow(dead_code)]
+            pub trait PolicyFallback<U, R> {
+                fn view_any(_: &U) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn create(_: &U) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn view(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn update(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn delete(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+            }
+        }
+
+        impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
+
         // The policy checks return a named type, so that a missing policy method is one error
         // rather than one more for each use of its result.
 
@@ -2971,7 +3349,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
             ability: A,
             user: &'a #user,
-        ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
             ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
         }
 
@@ -2980,7 +3358,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             ability: A,
             user: &'a #user,
             record: &'a ResourceModel,
-        ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
             ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), record))
         }
 
@@ -2993,9 +3371,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         ) -> ::laravel::Result<::laravel::auth::Access> {
             let _ = scope;
             match ability {
-                ::halogen::RecordAbility::View => check_record(#view_ability, user, record).await,
-                ::halogen::RecordAbility::Update => check_record(#update_ability, user, record).await,
-                ::halogen::RecordAbility::Delete => check_record(#delete_ability, user, record).await,
+                ::halogen::RecordAbility::View => #view_ability.await,
+                ::halogen::RecordAbility::Update => #update_ability.await,
+                ::halogen::RecordAbility::Delete => #delete_ability.await,
             }
         }
 
@@ -3036,7 +3414,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         ) -> ::laravel::Result<::halogen::ActionResult> {
             let before = ::core::clone::Clone::clone(&*record);
             let result = action.run(user, record, input, relationships).await?;
-            let (panel, actor) = ::halogen::events::origin(user)?;
+            let (panel, actor) = ::halogen::macro_support::origin(user)?;
             ::laravel::event::dispatch(::halogen::events::ActionRan {
                 panel,
                 resource: resource.labels.slug.clone(),
@@ -3054,12 +3432,12 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         async fn run_bulk_record(
             resource: &#resource,
             user: &#user,
-            run: &::halogen::action::BulkRun<'_, #resource>,
+            run: &::halogen::macro_support::BulkRun<'_, #resource>,
             record: &mut ResourceModel,
         ) -> ::laravel::Result<()> {
             let before = ::core::clone::Clone::clone(&*record);
             run.run(user, record).await?;
-            let (panel, actor) = ::halogen::events::origin(user)?;
+            let (panel, actor) = ::halogen::macro_support::origin(user)?;
             ::laravel::event::dispatch(::halogen::events::BulkActionRan {
                 panel,
                 resource: resource.labels.slug.clone(),
@@ -3116,7 +3494,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 ::halogen::form::Operation::View => &resource.view_actions,
                 _ => &resource.edit_actions,
             };
-            ::core::result::Result::Ok(::halogen::FormRecord {
+            ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
                 record,
                 entry_urls,
                 header_actions: actions.to_schema_for(user).await?,
@@ -3130,7 +3508,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         schema: quote!(resource_schema(self)),
         table_actions_for: quote! {
             ::std::boxed::Box::pin(async move {
-                ::core::result::Result::Ok(::halogen::TableActions {
+                ::core::result::Result::Ok(::halogen::macro_support::TableActions {
                     record_actions: self.record_actions.to_schema_for(user).await?,
                     toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
                 })
@@ -3138,28 +3516,29 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         },
         can_view_any: quote!({
             let _ = scope;
-            ::core::result::Result::Ok(check(#view_any, user).await?.allowed())
+            ::core::result::Result::Ok(#view_any.await?.allowed())
         }),
         can_create: quote!({
             let _ = scope;
-            ::core::result::Result::Ok(check(#create_ability, user).await?.allowed())
+            ::core::result::Result::Ok(#create_ability.await?.allowed())
         }),
-        authorize_view_any: quote!(check(#view_any, user).await?.authorize()?;),
-        authorize_create: quote!(check(#create_ability, user).await?.authorize()?;),
+        authorize_view_any: quote!(trace.authorize(#view_any).await?.authorize()?;),
+        authorize_create: quote!(trace.authorize(#create_ability).await?.authorize()?;),
         run_bulk_action: quote! {
             let bulk_action = self.toolbar_actions.find(action)?;
+            let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), bulk_action.name());
             bulk_action.throttle(user, &self.labels.slug).await?;
             let relationships = ::halogen::action::Relationships::new(self, related);
             let run = bulk_action.prepare(user, input, &relationships).await?;
             let enabled = #database_transactions;
             let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-            let mut outcome = ::halogen::action::BulkOutcome::new(keys.len());
-            for chunk in keys.chunks(::halogen::action::BULK_CHUNK) {
+            let mut outcome = ::halogen::macro_support::BulkOutcome::new(keys.len());
+            for chunk in keys.chunks(::halogen::macro_support::BULK_CHUNK) {
                 let keys: ::std::vec::Vec<RouteKey> =
-                    chunk.iter().filter_map(|key| ::halogen::parse_key(key).ok()).collect();
-                let records = scoped(user, scope).filter(column(route_key_name).is_in(keys)).get().await?;
+                    chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
+                let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
                 for record in records {
-                    if !run.allows(user, &record).await? {
+                    if !trace.authorize(run.allows(user, &record)).await? {
                         continue;
                     }
                     let key = route_key(&to_json(&record)?)?;
@@ -3171,10 +3550,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                         let ::core::option::Option::Some(mut record) = find_locked(user, &key, scope).await? else {
                             return ::core::result::Result::Ok(false);
                         };
-                        if !run.allows(user, &record).await? {
+                        if !trace.authorize(run.allows(user, &record)).await? {
                             return ::core::result::Result::Ok(false);
                         }
-                        run_bulk_record(self, user, &run, &mut record).await?;
+                        trace.write(run_bulk_record(self, user, &run, &mut record)).await?;
                         ::core::result::Result::Ok(true)
                     })
                     .await;
@@ -3194,7 +3573,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 .find(action)
                 .or_else(|_| self.edit_actions.find(action))
                 .or_else(|_| self.view_actions.find(action))?;
-            action.authorize(user, &find(user, key, scope).await?).await?;
+            let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
+            let record = trace.query(find(user, key, scope)).await?;
+            trace.authorize(action.authorize(user, &record)).await?;
             action.throttle(user, &self.labels.slug, key).await?;
             let relationships = ::halogen::action::Relationships::new(self, related);
             transaction(#database_transactions, async || {
@@ -3202,8 +3583,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 // the locked row is authorized again, since a run that came first, such
                 // as a change of author, may have taken it out of the user's reach.
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                action.authorize(user, &record).await?;
-                run_record_action(self, user, action, &mut record, input, &relationships).await
+                trace.authorize(action.authorize(user, &record)).await?;
+                trace.write(run_record_action(self, user, action, &mut record, input, &relationships)).await
             })
             .await
         },
@@ -3211,8 +3592,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         owner: quote! {
             let model = find(user, key, scope).await?;
             let ability = match page {
-                ::halogen::RecordPage::Edit => ::halogen::RecordAbility::Update,
-                ::halogen::RecordPage::View => ::halogen::RecordAbility::View,
+                ::halogen::macro_support::RecordPage::Edit => ::halogen::RecordAbility::Update,
+                ::halogen::macro_support::RecordPage::View => ::halogen::RecordAbility::View,
             };
             allows(scope, user, &model, ability).await?.authorize()?;
             ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
@@ -3226,6 +3607,82 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             allows(scope, user, record, ability).await
         },
         boot_checks: TokenStream::new(),
+        doctor: doctor(args),
+    }
+}
+
+/// The body of a resource's `doctor`: its model's table, read through the model's connection with
+/// laravel-rust's schema inspection, the rows it holds, and how the resource reads it.
+fn doctor(args: &Args) -> TokenStream {
+    let policy = args
+        .policy
+        .as_ref()
+        .expect("`Args::parse` requires a resource's policy");
+    let policy_name = quote!(#policy).to_string().replace(' ', "");
+    let view = if args.view { "view" } else { "update" };
+    let abilities = [
+        ("view_any", "view_any"),
+        ("view", view),
+        ("create", "create"),
+        ("update", "update"),
+        ("delete", "delete"),
+    ]
+    .map(|(ability, method)| {
+        let method = format!("{policy_name}::{method}");
+        quote!((#ability, ::std::string::String::from(#method)))
+    });
+    let is_projected = !args.without_projection;
+    quote! {
+        ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+            let meta = <ResourceModel as ::laravel::model::Model>::META;
+            let connection = match meta.connection {
+                ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
+                ::core::option::Option::None => ::laravel::db::default_connection()?,
+            };
+            let columns = connection.schema().columns(meta.table).await?;
+            let rows = match columns.is_empty() {
+                true => 0,
+                false => ResourceModel::query().count().await?,
+            };
+            ::core::result::Result::Ok(::halogen::macro_support::Inspection {
+                table: meta.table,
+                model_columns: meta.columns.iter().map(|column| column.name).collect(),
+                relation_keys: meta
+                    .columns
+                    .iter()
+                    .filter(|column| !column.relations.is_empty())
+                    .map(|column| column.name)
+                    .collect(),
+                columns: columns
+                    .into_iter()
+                    .map(|column| ::halogen::macro_support::DatabaseColumn {
+                        name: column.name,
+                        nullable: column.nullable,
+                    })
+                    .collect(),
+                indexes: connection
+                    .schema()
+                    .indexes(meta.table)
+                    .await?
+                    .into_iter()
+                    .map(|index| ::halogen::macro_support::DatabaseIndex {
+                        columns: index.columns,
+                        unique: index.unique || index.primary,
+                    })
+                    .collect(),
+                foreign_keys: connection
+                    .schema()
+                    .foreign_keys(meta.table)
+                    .await?
+                    .into_iter()
+                    .map(|key| key.columns)
+                    .collect(),
+                rows,
+                pagination: self.table.pagination_mode(),
+                is_projected: #is_projected,
+                policy: ::std::vec![#(#abilities),*],
+            })
+        }))
     }
 }
 
@@ -3315,7 +3772,7 @@ fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
                 let old = if created { Value::Null } else { current_keys().await? };
                 let keys = keys
                     .iter()
-                    .map(|key| ::halogen::parse_key::<#key>(key))
+                    .map(|key| ::halogen::macro_support::parse_key::<#key>(key))
                     .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
                 relation(record).sync(keys).await?;
                 let new = current_keys().await?;
@@ -3354,9 +3811,9 @@ fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
         /// The keys that the input links through each `#[belongs_to_many]` field, in `form()`'s
         /// order: `None` for a field that it doesn't write.
         fn take_links(
-            form: &mut ::halogen::form::FormInput,
+            form: &mut ::halogen::macro_support::FormInput,
         ) -> ::std::vec::Vec<::core::option::Option<::std::vec::Vec<::std::string::String>>> {
-            ::std::vec![#(form.take::<::halogen::form::RelatedKeys>(#names)),*]
+            ::std::vec![#(form.take::<::halogen::macro_support::RelatedKeys>(#names)),*]
         }
 
         /// Links `record`, which the save `created` or updated, to exactly the records of `links`,
@@ -3379,7 +3836,7 @@ fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
             if !related.iter().any(|(field, _)| *field == #name) {
                 let keys = input.attached(#name, stored.as_ref()).unwrap_or_default();
                 if !finds_every_key(#related::query(), &keys).await? {
-                    return ::core::result::Result::Err(::halogen::form::invalid_choice(form, #name));
+                    return ::core::result::Result::Err(::halogen::macro_support::invalid_choice(form, #name));
                 }
             }
         )
@@ -3420,7 +3877,9 @@ fn entry_relation(entry: &EntryRelation) -> TokenStream {
                 ResourceModel::#relation,
                 #model::#column,
                 #key,
-                |model: &ResourceModel| ::halogen::json::to_value(model.#relation.try_loaded()).unwrap_or(Value::Null),
+                |model: &ResourceModel| {
+                    ::halogen::json::to_value(model.#relation.try_loaded()).map_or(Value::Null, ::halogen::macro_support::to_wire)
+                },
             )
         ),
         None => quote_spanned!(span=>
@@ -3434,32 +3893,73 @@ fn entry_relation(entry: &EntryRelation) -> TokenStream {
 }
 
 /// `load_entry_relations`, which loads the relations that the infolist's relationship entries show
-/// into the record of the View page, one query each, when the page shows them.
-fn load_entry_relations(entries: &[EntryRelation]) -> TokenStream {
+/// into the record of the View page, one query each, when the page shows them, and `entry_relations`,
+/// which names them with their related models. A relation whose related model has a resource in the
+/// panel loads through it, as a relationship column or select does: only the records of its `query`
+/// scope, and none for a user whom its policy doesn't allow to `view_any`.
+fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     let mut relations: Vec<&Ident> = Vec::new();
     for entry in entries {
         if !relations.contains(&&entry.relation) {
             relations.push(&entry.relation);
         }
     }
+    let name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
     let loads = relations.iter().map(|relation| {
+        let name = name(relation);
         quote_spanned!(relation.span()=>
             if infolist.shows_relation(ResourceModel::#relation, section) {
-                ::laravel::model::ModelList::load(::core::slice::from_mut(model), ResourceModel::#relation).await?;
+                match related.iter().find(|(relation, _)| *relation == #name) {
+                    ::core::option::Option::Some((_, resource)) => {
+                        if resource.can_view_any(user).await? {
+                            let scoped = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
+                                resource.scope(user, ::halogen::relation_manager::ModelQuery::new(query)).downcast()
+                            });
+                            ::laravel::model::ModelList::load(::core::slice::from_mut(&mut *model), scoped).await?;
+                        } else {
+                            // The resource's own query may have loaded the relation already.
+                            model.#relation = ::core::default::Default::default();
+                        }
+                    }
+                    ::core::option::Option::None => {
+                        ::laravel::model::ModelList::load(::core::slice::from_mut(&mut *model), ResourceModel::#relation)
+                            .await?;
+                    }
+                }
             }
         )
     });
+    let types = relations.iter().map(|relation| {
+        let name = name(relation);
+        quote_spanned!(relation.span()=> (#name, related_model(ResourceModel::#relation)))
+    });
+    let related_model = (!relations.is_empty()).then(|| {
+        quote! {
+            fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
+                ::core::any::TypeId::of::<R::Related>()
+            }
+        }
+    });
     quote! {
         /// Loads into the record the relations that the infolist's relationship entries show with the
-        /// record, or with the lazy section whose key is `section`.
+        /// record, or with the lazy section whose key is `section`, through their related models'
+        /// resources in `related`.
         async fn load_entry_relations(
             model: &mut ResourceModel,
             infolist: &::halogen::entries::Infolist<ResourceModel>,
             section: ::core::option::Option<&str>,
+            user: &#user,
+            related: &[(&str, &dyn ::halogen::Resource<#user>)],
         ) -> ::laravel::Result<()> {
-            let _ = (&model, infolist, section);
+            let _ = (&model, infolist, section, user, related);
             #(#loads)*
             ::core::result::Result::Ok(())
+        }
+
+        /// The relations of the infolist's relationship entries, with their related models.
+        fn entry_relations() -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+            #related_model
+            ::std::vec![#(#types),*]
         }
     }
 }
@@ -3468,8 +3968,11 @@ fn load_entry_relations(entries: &[EntryRelation]) -> TokenStream {
 struct Relations {
     /// The `RelationKey`s that name the columns, which `new` builds the table with.
     keys: Vec<TokenStream>,
-    /// `eager`, `relation_values` and `order`, and the helpers they and `search_condition` call.
+    /// `eager`, `relation_values`, `order`, `joined`, `sort_target` and `sort_load`, and the helpers
+    /// they and `search_condition` call.
     fns: TokenStream,
+    /// The branches of `sort_value` for the relationships' columns and the counts.
+    sort_values: TokenStream,
     /// The checks that `new` runs on the built table: that a relationship's sortable column has a
     /// `#[belongs_to]` relation, whose foreign key the record holds.
     boot_checks: TokenStream,
@@ -3494,7 +3997,10 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
     let mut values = Vec::new();
     let mut searches = Vec::new();
     let mut search_keys = Vec::new();
-    let mut orders = Vec::new();
+    let mut joins = Vec::new();
+    let mut targets = Vec::new();
+    let mut sort_loads = Vec::new();
+    let mut sort_values = Vec::new();
     let mut checks = Vec::new();
     let mut nullable = Vec::new();
     let mut texts = Vec::new();
@@ -3515,10 +4021,12 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     quote!(Column(#title)),
                     quote_spanned!(span=> with(ResourceModel::#relation)),
                     quote_spanned!(span=>
-                        ::halogen::json::to_value(model.#relation.try_loaded())?
-                            .get(#title)
-                            .cloned()
-                            .unwrap_or(Value::Null)
+                        ::halogen::macro_support::to_wire(
+                            ::halogen::json::to_value(model.#relation.try_loaded())?
+                                .get(#title)
+                                .cloned()
+                                .unwrap_or(Value::Null),
+                        )
                     ),
                 )
             }
@@ -3538,7 +4046,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     quote!(Sum(#column))
                 },
                 quote_spanned!(span=> with_sum(ResourceModel::#relation, #model::#column)),
-                quote_spanned!(span=> ::halogen::json::to_value(model.#relation.sum(#model::#column))?),
+                quote_spanned!(span=> ::halogen::macro_support::to_wire(::halogen::json::to_value(model.#relation.sum(#model::#column))?)),
             ),
             RelationValue::Avg(related @ RelatedColumn { model, column }) => (
                 {
@@ -3568,16 +4076,38 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                 search_keys.push(key.clone());
                 // Joined under the column's name, so that a relation to the model's own table, or
                 // two relations to one table, don't clash.
-                orders.push(quote_spanned!(span=>
+                joins.push(quote_spanned!(span=>
                     if name == #key {
                         let related = <#model as ::laravel::model::Model>::META;
                         let foreign = foreign_key(#relation_name).map_or("", |field| field.name);
-                        let joined = builder.left_join(
+                        return builder.left_join(
                             ::std::format!("{} as {}", related.table, #key),
                             ::laravel::db::col(::std::format!("{}.{}", #key, related.key.name())).eq(column(foreign)),
                         );
+                    }
+                ));
+                targets.push(quote_spanned!(span=>
+                    if name == #key {
                         let column = ::std::format!("{}.{}", #key, ::laravel::model::Column::name(&#model::#column));
-                        return ordered(joined, &column, name, direction, ordering);
+                        return collated(&column, name, ordering);
+                    }
+                ));
+                sort_loads.push(quote_spanned!(span=>
+                    if name == #key {
+                        return builder.with(ResourceModel::#relation);
+                    }
+                ));
+                sort_values.push(quote_spanned!(span=>
+                    if name == #key {
+                        let ::core::option::Option::Some(related) = model.#relation.try_loaded() else {
+                            return ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
+                                "{} can't page after a record by `{name}` without its related record",
+                                ::core::stringify!(#resource),
+                            )));
+                        };
+                        let title = ::laravel::model::Column::name(&#model::#column);
+                        let value = ::halogen::json::to_value(related)?.get(title).cloned().unwrap_or(Value::Null);
+                        return ::core::result::Result::Ok((&&Filtered(#model::#column)).literal(value));
                     }
                 ));
                 checks.push(quote! {
@@ -3603,12 +4133,21 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                 ));
             }
             RelationValue::Count => {
-                orders.push(quote_spanned!(span=>
+                targets.push(quote_spanned!(span=>
                     if name == #key {
-                        return builder.order_by(
-                            ::laravel::db::expr(::laravel::model::Relation::count(ResourceModel::#relation))
-                                .order(direction),
-                        );
+                        return ::laravel::db::expr(::laravel::model::Relation::count(ResourceModel::#relation));
+                    }
+                ));
+                sort_loads.push(quote_spanned!(span=>
+                    if name == #key {
+                        return builder.with_count(ResourceModel::#relation);
+                    }
+                ));
+                sort_values.push(quote_spanned!(span=>
+                    if name == #key {
+                        return ::core::result::Result::Ok(::core::option::Option::Some(
+                            ::laravel::db::expr(model.#relation.count()),
+                        ));
                     }
                 ));
                 counts.push(key.clone());
@@ -3716,9 +4255,37 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             direction: ::laravel::db::Direction,
             ordering: ::core::option::Option<Ordering>,
         ) -> ::laravel::db::Builder<ResourceModel> {
-            #(#orders)*
-            let column = ::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table);
-            ordered(builder, &column, name, direction, ordering)
+            let builder = joined(builder, name);
+            ordered(builder, sort_target(name, ordering), name, direction, ordering)
+        }
+
+        /// `builder` with what a sort by the column `name` reads: a relationship's related table,
+        /// joined under the column's name.
+        fn joined(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            #(#joins)*
+            let _ = name;
+            builder
+        }
+
+        /// What a sort by the column `name` orders by: a relationship's joined column, a count's
+        /// subquery, or the model's column, as `collated` compares it.
+        fn sort_target(name: &str, ordering: ::core::option::Option<Ordering>) -> ::laravel::db::Expr {
+            #(#targets)*
+            collated(&qualified(name), name, ordering)
+        }
+
+        /// `builder` loading what `sort_value` reads of the column `name`: a relationship's related
+        /// record, or a count.
+        fn sort_load(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            #(#sort_loads)*
+            let _ = name;
+            builder
         }
 
         #search_helpers
@@ -3733,6 +4300,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
     Relations {
         keys,
         fns,
+        sort_values: quote!(#(#sort_values)*),
         boot_checks: boot_checks.unwrap_or_default(),
         nullable: quote!(#(#nullable)*),
         texts: quote!(#(#texts)*),
@@ -3831,11 +4399,15 @@ fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: 
     }
 }
 
-/// The model's columns that `Table::searchable(..)` adds to the search in `table()`, as `id` and
-/// `slug` in `.searchable((Post::id, Post::slug))`. A column's own `searchable()` takes no argument.
-fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
+/// The model's columns that `table()` names in the first argument of its calls of `method`: as `id`
+/// and `slug` in `.searchable((Post::id, Post::slug))`, which adds them to the search,
+/// `last_name` in `.sortable_by([Subscriber::last_name])`, or `published_at` in
+/// `.default_sort(Post::published_at, SortDirection::Desc)`. A column's own `searchable()` takes no
+/// argument.
+fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: &str) -> Vec<Ident> {
     struct Calls<'a> {
         model: &'a Ident,
+        method: &'a str,
         columns: Vec<Ident>,
     }
 
@@ -3843,8 +4415,10 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
 
     impl<'ast> Visit<'ast> for Calls<'_> {
         fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-            if call.method == "searchable" && call.args.len() == 1 {
-                Columns(self).visit_expr(&call.args[0]);
+            if call.method == self.method
+                && let Some(first) = call.args.first()
+            {
+                Columns(self).visit_expr(first);
             }
             visit::visit_expr_method_call(self, call);
         }
@@ -3865,9 +4439,42 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
 
     let mut calls = Calls {
         model: &model.segments.last().expect("a path has a segment").ident,
+        method,
         columns: Vec::new(),
     };
     calls.visit_block(&table.block);
+    calls.columns
+}
+
+/// The model's columns that `rules()` puts rules on, as `user_id` in
+/// `Rules::new().field(Post::user_id, [..])`.
+fn ruled_columns(model: &syn::Path, rules: &syn::ImplItemFn) -> Vec<Ident> {
+    struct Calls<'a> {
+        model: &'a Ident,
+        columns: Vec<Ident>,
+    }
+
+    impl<'ast> Visit<'ast> for Calls<'_> {
+        fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+            if call.method == "field"
+                && let Some(Expr::Path(path)) = call.args.first()
+                && let [.., model, column] = &path.path.segments.iter().collect::<Vec<_>>()[..]
+                && model.ident == *self.model
+                && !self.columns.contains(&column.ident)
+            {
+                self.columns.push(column.ident.clone());
+            }
+            visit::visit_expr_method_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut calls = Calls {
+        model: &model.segments.last().expect("a path has a segment").ident,
+        columns: Vec::new(),
+    };
+    calls.visit_block(&rules.block);
     calls.columns
 }
 
@@ -3962,6 +4569,81 @@ fn filter_ident(name: &LitStr) -> String {
         .chars()
         .map(|character| if character.is_alphanumeric() { character } else { '_' })
         .collect()
+}
+
+/// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
+/// by name.
+const HOOKS: [&str; 18] = [
+    "form",
+    "table",
+    "infolist",
+    "query",
+    "rules",
+    "export",
+    "import",
+    "record_actions",
+    "toolbar_actions",
+    "header_actions",
+    "relation_managers",
+    "header_widgets",
+    "footer_widgets",
+    "navigation_badge",
+    "before_create",
+    "after_create",
+    "before_save",
+    "after_save",
+];
+
+/// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would
+/// otherwise leave uncalled: a misspelt `query` or `rules` silently drops a scope or a rule. The
+/// filter methods, which `#[filter]` names, are left alone.
+fn check_hook_names(items: &[ImplItem], filters: &[FilterMethod]) -> syn::Result<()> {
+    for item in items {
+        let ImplItem::Fn(function) = item else {
+            continue;
+        };
+        let ident = &function.sig.ident;
+        let name = ident.unraw().to_string();
+        if HOOKS.contains(&name.as_str()) || filters.iter().any(|filter| filter.method == *ident) {
+            continue;
+        }
+        let closest = HOOKS
+            .iter()
+            .map(|hook| (edit_distance(&name, hook), hook))
+            .filter(|(distance, hook)| *distance <= if hook.len() <= 5 { 1 } else { 2 })
+            .min_by_key(|(distance, _)| *distance);
+        if let Some((_, hook)) = closest {
+            return Err(syn::Error::new_spanned(
+                ident,
+                format!("`{name}` isn't a function that the resource reads: did you mean `{hook}`?"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The optimal string alignment distance between `a` and `b`: the insertions, deletions,
+/// substitutions and swaps of adjacent characters that turn one into the other.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut rows = vec![vec![0; b.len() + 1]; a.len() + 1];
+    for (i, row) in rows.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    rows[0] = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut distance = (rows[i - 1][j] + 1)
+                .min(rows[i][j - 1] + 1)
+                .min(rows[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                distance = distance.min(rows[i - 2][j - 2] + 1);
+            }
+            rows[i][j] = distance;
+        }
+    }
+    rows[a.len()][b.len()]
 }
 
 /// A has-many repeater of `form()`, as in
@@ -4213,12 +4895,14 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
             let columns = repeater.columns.iter().map(|column| {
                 quote_spanned!(column.span()=>
                     if let ::core::option::Option::Some(value) = take_child(&mut item, #related::#column) {
-                        #builder = #builder.#column(value);
+                        #builder = through(&#related::#column, #builder).#column(value);
                     }
                 )
             });
             let order = repeater.order_column.as_ref().map(|column| {
-                quote_spanned!(column.span()=> #builder = #builder.#column(position(#related::#column, &item)?);)
+                quote_spanned!(column.span()=>
+                    #builder = through(&#related::#column, #builder).#column(position(#related::#column, &item)?);
+                )
             });
             quote!(#(#columns)* #order)
         };
@@ -4290,7 +4974,7 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
         /// The items that the input writes through each has-many repeater, in `form()`'s order,
         /// with the keys that `stored_keys` read: `None` for a repeater that it doesn't write.
         fn take_children(
-            form: &mut ::halogen::form::FormInput,
+            form: &mut ::halogen::macro_support::FormInput,
             keys: ::std::vec::Vec<::std::vec::Vec<::core::option::Option<::std::string::String>>>,
         ) -> ::std::vec::Vec<::core::option::Option<::halogen::form::Children>> {
             let mut keys = keys.into_iter();
@@ -4374,7 +5058,7 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
                 .await?
                 .into_iter()
                 .map(|record| {
-                    let json = ::halogen::json::to_value(&record)?;
+                    let json = ::halogen::macro_support::to_wire(::halogen::json::to_value(&record)?);
                     ::core::result::Result::Ok((record, json))
                 })
                 .collect()
@@ -4434,7 +5118,7 @@ fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ident]) -> Tok
         let #mutable #kind = #builder;
         #(
             if let ::core::option::Option::Some(value) = take(&mut form, ResourceModel::#columns) {
-                #kind = #kind.#columns(value);
+                #kind = through(&ResourceModel::#columns, #kind).#columns(value);
             }
         )*
         form.finish()?;
@@ -4453,7 +5137,7 @@ fn labels(args: &Args, model: &str) -> TokenStream {
         let method = format_ident!("{method}");
         value.as_ref().map(|value| quote!(.#method(#value)))
     });
-    quote!(::halogen::Labels::new(#model) #(#overrides)*)
+    quote!(::halogen::macro_support::Labels::new(#model) #(#overrides)*)
 }
 
 /// What a resource's pages receive of a record, in the parts that the expansion places.
@@ -4526,14 +5210,8 @@ impl Projection {
         let mut index = Vec::new();
         let mut edit = Vec::new();
         if let Some(title) = &args.record_title_attribute {
-            let ident = attribute(title).ok_or_else(|| {
-                syn::Error::new_spanned(
-                    title,
-                    "`record_title_attribute` names an attribute of the model, such as `\"title\"`",
-                )
-            })?;
-            RowField::push(&mut index, ident.clone(), quote!(#title));
-            RowField::push(&mut edit, ident, quote!(#title));
+            RowField::push(&mut index, title.clone(), column_name(title));
+            RowField::push(&mut edit, title.clone(), column_name(title));
         }
         for column in shown_columns {
             RowField::push(&mut index, column.clone(), column_name(column));
@@ -4595,7 +5273,7 @@ impl Projection {
                 };
                 let schema = resource_schema(&resource);
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                resource.index_attributes = ::halogen::index_attributes(&schema);
+                resource.index_attributes = ::halogen::macro_support::index_attributes(&schema);
                 let index_keys: &[&str] = &[#(#index_keys),*];
                 for name in &resource.index_attributes {
                     let is_computed = resource
@@ -4610,7 +5288,7 @@ impl Projection {
                         ));
                     }
                 }
-                resource.edit_attributes = ::halogen::edit_attributes(&schema);
+                resource.edit_attributes = ::halogen::macro_support::edit_attributes(&schema);
                 let edit_keys: &[&str] = &[#(#edit_keys),*];
                 for name in &resource.edit_attributes {
                     if name != route_key && !edit_keys.contains(&name.as_str()) {
@@ -4743,23 +5421,56 @@ fn row(name: &Ident, doc: &str, fields: &[RowField], states: bool) -> (TokenStre
 }
 
 fn column_name(column: &Ident) -> TokenStream {
-    quote!(::laravel::model::Column::name(&ResourceModel::#column))
+    quote_spanned!(column.span()=> ::laravel::model::Column::name(&ResourceModel::#column))
 }
 
-/// The field that holds the attribute `name`, such as `created_at`, or `r#type` for a keyword. None
-/// when no field can have that name.
-fn attribute(name: &LitStr) -> Option<Ident> {
-    let value = name.value();
-    let mut ident = syn::parse_str::<Ident>(&value)
-        .or_else(|_| syn::parse_str::<Ident>(&format!("r#{value}")))
-        .ok()?;
-    ident.set_span(name.span());
-    Some(ident)
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn option(value: &Option<LitStr>) -> TokenStream {
-    match value {
-        Some(value) => quote!(::core::option::Option::Some(::std::string::String::from(#value))),
-        None => quote!(::core::option::Option::None),
+    #[test]
+    fn edits_count_each_insertion_deletion_substitution_and_swap() {
+        assert_eq!(edit_distance("rules", "rules"), 0);
+        assert_eq!(edit_distance("rule", "rules"), 1);
+        assert_eq!(edit_distance("qeury", "query"), 1);
+        assert_eq!(edit_distance("befor_saves", "before_save"), 2);
+        assert_eq!(edit_distance("label", "table"), 2);
+        assert_eq!(edit_distance("mine", "form"), 4);
+    }
+
+    #[test]
+    fn a_typo_of_a_hook_suggests_it_and_a_helper_expands() {
+        let resource = |extra: TokenStream| {
+            quote!(
+                impl PostResource {
+                    fn form(form: Form<Post>) -> Form<Post> {
+                        form
+                    }
+
+                    fn table(table: Table<Post>) -> Table<Post> {
+                        table
+                    }
+
+                    #extra
+                }
+            )
+        };
+        let typo = resource(quote!(
+            fn after_saev(post: &Post, user: &User) -> laravel::Result<()> {
+                Ok(())
+            }
+        ));
+        let error = expand(quote!(model = Post, policy = PostPolicy), typo).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "`after_saev` isn't a function that the resource reads: did you mean `after_save`?"
+        );
+
+        let helper = resource(quote!(
+            fn word_count(post: &Post) -> usize {
+                0
+            }
+        ));
+        assert!(expand(quote!(model = Post, policy = PostPolicy), helper).is_ok());
     }
 }

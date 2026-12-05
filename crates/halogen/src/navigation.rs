@@ -1,18 +1,21 @@
 //! The panel's sidebar, with its groups, the resources' and pages' items and the panel's own, and
 //! their badges, the user menu's items, and the breadcrumbs.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::future::Future;
-use std::sync::Arc;
+use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
+use std::sync::{Arc, LazyLock};
 
 use laravel::auth::Ability;
+use serde_json::Value;
 
 use crate::action::{MenuAction, UserMenuAction};
 use crate::branding::css_length;
 use crate::http::PanelUser;
 use crate::resource::{BoxAbility, BoxFuture};
-use crate::schema::{self, Color, Icon, SidebarCollapsible, UserMenuPosition};
+use crate::schema::{self, Breakpoint, Color, Icon, SidebarCollapsible, UserMenuPosition};
 use crate::{HasLabel, Panel, Resource};
 
 /// The cookie that keeps whether the user collapsed the sidebar, `true` while it is open, which the
@@ -49,12 +52,13 @@ impl<U: PanelUser> Panel<U> {
 /// The sidebar of [`Panel::sidebar`]: by default, it collapses to a strip of its icons, where each
 /// group with an icon is one menu of its items, as Filament's `sidebarCollapsibleOnDesktop()`. The
 /// toggle in the header and `Ctrl`/`⌘`+`B` collapse it, and it stays collapsed across the user's
-/// visits. On a narrow screen, it opens over the page.
+/// visits. On a screen narrower than its [`breakpoint`](Self::breakpoint), it opens over the page.
 #[derive(Debug, Clone, Default)]
 pub struct Sidebar {
     collapsible: SidebarCollapsible,
-    width: Option<&'static str>,
-    collapsed_width: Option<&'static str>,
+    width: Option<Cow<'static, str>>,
+    collapsed_width: Option<Cow<'static, str>>,
+    breakpoint: Option<Breakpoint>,
 }
 
 impl Sidebar {
@@ -82,8 +86,8 @@ impl Sidebar {
     ///
     /// When `width` is empty or holds `;`, `{`, `}`, `<` or `>`, which no CSS length has.
     #[track_caller]
-    pub fn width(mut self, width: &'static str) -> Self {
-        self.width = Some(css_length(width));
+    pub fn width(mut self, width: impl Into<Cow<'static, str>>) -> Self {
+        self.width = Some(css_length(width.into()));
         self
     }
 
@@ -93,8 +97,17 @@ impl Sidebar {
     ///
     /// As [`width`](Self::width) does.
     #[track_caller]
-    pub fn collapsed_width(mut self, width: &'static str) -> Self {
-        self.collapsed_width = Some(css_length(width));
+    pub fn collapsed_width(mut self, width: impl Into<Cow<'static, str>>) -> Self {
+        self.collapsed_width = Some(css_length(width.into()));
+        self
+    }
+
+    /// The breakpoint below which the sidebar opens over the page, from its toggle, rather than beside
+    /// it, as in `breakpoint(Breakpoint::Md)` with [`halogen::table::Breakpoint`](crate::table::Breakpoint).
+    /// It defaults to [`Breakpoint::Lg`], 64rem (1024 px), which leaves a portrait tablet the whole
+    /// width for the page.
+    pub fn breakpoint(mut self, breakpoint: Breakpoint) -> Self {
+        self.breakpoint = Some(breakpoint);
         self
     }
 
@@ -102,9 +115,10 @@ impl Sidebar {
     pub(crate) fn to_schema(&self, is_collapsed: bool) -> schema::Sidebar {
         schema::Sidebar {
             collapsible: self.collapsible,
-            width: self.width.map(Into::into),
-            collapsed_width: self.collapsed_width.map(Into::into),
+            width: self.width.as_deref().map(Into::into),
+            collapsed_width: self.collapsed_width.as_deref().map(Into::into),
             is_collapsed: is_collapsed && self.collapsible != SidebarCollapsible::None,
+            breakpoint: self.breakpoint,
         }
     }
 }
@@ -176,7 +190,7 @@ type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
 /// Where a [`NavigationItem`] leads.
 enum Target<U> {
     None,
-    Url(&'static str),
+    Url(Cow<'static, str>),
     Using(BoxUrl<U>),
 }
 
@@ -184,7 +198,7 @@ impl<U> Clone for Target<U> {
     fn clone(&self) -> Self {
         match self {
             Self::None => Self::None,
-            Self::Url(url) => Self::Url(url),
+            Self::Url(url) => Self::Url(url.clone()),
             Self::Using(url) => Self::Using(Arc::clone(url)),
         }
     }
@@ -213,7 +227,7 @@ type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + S
 ///     )
 /// ```
 pub struct NavigationItem<U> {
-    label: &'static str,
+    label: Cow<'static, str>,
     target: Target<U>,
     icon: Option<Icon>,
     group: Option<String>,
@@ -225,9 +239,9 @@ pub struct NavigationItem<U> {
 
 impl<U: PanelUser> NavigationItem<U> {
     /// An item that the panel needs a [`url`](Self::url) or [`url_using`](Self::url_using) for.
-    pub fn new(label: &'static str) -> Self {
+    pub fn new(label: impl Into<Cow<'static, str>>) -> Self {
         Self {
-            label,
+            label: label.into(),
             target: Target::None,
             icon: None,
             group: None,
@@ -239,8 +253,8 @@ impl<U: PanelUser> NavigationItem<U> {
     }
 
     /// Where the item leads, such as `/reports` or another site's `https://` URL.
-    pub fn url(mut self, url: &'static str) -> Self {
-        self.target = Target::Url(url);
+    pub fn url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.target = Target::Url(url.into());
         self
     }
 
@@ -318,7 +332,7 @@ impl<U: PanelUser> NavigationItem<U> {
     fn url_for(&self, user: &U) -> laravel::Result<String> {
         match &self.target {
             Target::None => Ok(String::new()),
-            Target::Url(url) => Ok((*url).to_owned()),
+            Target::Url(url) => Ok(url.to_string()),
             Target::Using(url) => url(user),
         }
     }
@@ -327,7 +341,7 @@ impl<U: PanelUser> NavigationItem<U> {
 impl<U> Clone for NavigationItem<U> {
     fn clone(&self) -> Self {
         Self {
-            label: self.label,
+            label: self.label.clone(),
             target: self.target.clone(),
             icon: self.icon,
             group: self.group.clone(),
@@ -380,7 +394,7 @@ impl Badge {
 /// What a [`MenuItem`] does.
 enum MenuTarget<U> {
     None,
-    Url { url: &'static str, new_tab: bool },
+    Url { url: Cow<'static, str>, new_tab: bool },
     Action(Arc<MenuAction<U>>),
 }
 
@@ -388,7 +402,10 @@ impl<U> Clone for MenuTarget<U> {
     fn clone(&self) -> Self {
         match self {
             Self::None => Self::None,
-            Self::Url { url, new_tab } => Self::Url { url, new_tab: *new_tab },
+            Self::Url { url, new_tab } => Self::Url {
+                url: url.clone(),
+                new_tab: *new_tab,
+            },
             Self::Action(action) => Self::Action(Arc::clone(action)),
         }
     }
@@ -407,7 +424,7 @@ impl<U> Clone for MenuTarget<U> {
 ///     .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
 /// ```
 pub struct MenuItem<U> {
-    label: &'static str,
+    label: Cow<'static, str>,
     target: MenuTarget<U>,
     icon: Option<Icon>,
     color: Option<Color>,
@@ -416,9 +433,9 @@ pub struct MenuItem<U> {
 
 impl<U: PanelUser> MenuItem<U> {
     /// A link that the panel needs a [`url`](Self::url) for.
-    pub fn new(label: &'static str) -> Self {
+    pub fn new(label: impl Into<Cow<'static, str>>) -> Self {
         Self {
-            label,
+            label: label.into(),
             target: MenuTarget::None,
             icon: None,
             color: None,
@@ -440,8 +457,11 @@ impl<U: PanelUser> MenuItem<U> {
     }
 
     /// Where the link leads, such as `/profile` or another site's `https://` URL.
-    pub fn url(mut self, url: &'static str) -> Self {
-        self.target = MenuTarget::Url { url, new_tab: false };
+    pub fn url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.target = MenuTarget::Url {
+            url: url.into(),
+            new_tab: false,
+        };
         self
     }
 
@@ -495,7 +515,7 @@ impl<U: PanelUser> MenuItem<U> {
             return Ok(None);
         }
         let item = schema::MenuItem {
-            label: self.label.into(),
+            label: self.label.to_string(),
             icon: self.icon,
             color: self.color,
             ..schema::MenuItem::default()
@@ -503,7 +523,7 @@ impl<U: PanelUser> MenuItem<U> {
         Ok(match &self.target {
             MenuTarget::None => None,
             MenuTarget::Url { url, new_tab } => Some(schema::MenuItem {
-                url: Some((*url).into()),
+                url: Some(url.to_string()),
                 should_open_url_in_new_tab: *new_tab,
                 ..item
             }),
@@ -521,7 +541,7 @@ impl<U: PanelUser> MenuItem<U> {
 impl<U> Clone for MenuItem<U> {
     fn clone(&self) -> Self {
         Self {
-            label: self.label,
+            label: self.label.clone(),
             target: self.target.clone(),
             icon: self.icon,
             color: self.color,
@@ -616,6 +636,27 @@ pub(crate) async fn user_menu<U: PanelUser>(panel: &Panel<U>, user: &U) -> larav
     }))
 }
 
+/// What tells this run of the application from the others, so that a deploy, which may change
+/// which items a user sees, sends each user's sidebar and user menu again.
+static RUN: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one("halogen.navigation"));
+
+/// The key under which the browser keeps the sidebar and the user menu of the user whose
+/// `attributes` these are, as `once` props, so that a visit from a page that has them computes
+/// neither. It changes with the user and any of their attributes, such as their role, with the
+/// locale, the panel's messages and the application's run, and the browser then asks for both again.
+pub(crate) fn key<U>(panel: &Panel<U>, attributes: &Value, locale: &str) -> String {
+    let mut hasher = DefaultHasher::new();
+    (
+        &panel.path,
+        attributes.to_string(),
+        locale,
+        panel.translator.version(),
+        *RUN,
+    )
+        .hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
 /// Whether `ability`, an item's visibility, allows `user`: an item without one shows to everyone.
 async fn is_visible<U: PanelUser>(ability: Option<&BoxAbility<U>>, user: &U) -> laravel::Result<bool> {
     Ok(match ability {
@@ -683,7 +724,7 @@ pub(crate) async fn navigation<U: PanelUser>(
         entries.push(Entry {
             group: item.group.clone(),
             item: schema::NavigationItem {
-                label: item.label.into(),
+                label: item.label.to_string(),
                 // Exact, since a custom URL such as `/` would otherwise be the prefix of every page.
                 active_pattern: url.clone(),
                 url,
@@ -892,6 +933,15 @@ mod tests {
         );
         let fixed = Sidebar::new().without_collapsing().to_schema(true);
         assert!(!fixed.is_collapsed, "a sidebar that never collapses ignores the cookie");
+    }
+
+    #[test]
+    fn the_sidebar_opens_over_the_page_below_the_renderers_breakpoint_unless_set() {
+        assert_eq!(Sidebar::new().to_schema(false).breakpoint, None);
+        assert_eq!(
+            Sidebar::new().breakpoint(Breakpoint::Md).to_schema(false).breakpoint,
+            Some(Breakpoint::Md)
+        );
     }
 
     #[test]

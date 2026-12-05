@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
+use crate::console::doctor::Inspection;
 use crate::export::{Export, QueuedExport};
 use crate::form::{Field, FieldAccess};
 use crate::import::{Importer, QueuedImport};
@@ -91,10 +92,21 @@ pub trait Resource<U>: Send + Sync {
     /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
     fn problems(&self) -> &[String];
 
+    /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
+    /// how the resource pages, projects and authorizes. None for a relation manager's records, which
+    /// their own resource covers.
+    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>>;
+
     /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
     /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
     /// and a filter's by its relation.
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
+
+    /// The relations of the infolist's relationship entries, by name, with their related models'
+    /// `TypeId`s, through whose resources the View page loads them.
+    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
 
     /// The options of the relationship select on `field`: at most
     /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of the records of `related`, the related
@@ -110,15 +122,17 @@ pub trait Resource<U>: Send + Sync {
         record: Option<&'a str>,
     ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
 
-    /// The option of the record of `related` whose key is `value`, the value of the relationship
-    /// select on `field`, among those that the select offers. None when there is no such record.
-    fn relationship_option<'a>(
+    /// The options of the records of `related` whose keys are `values`, the values of the relationship
+    /// field `field`, among those that the field offers, which one `in (..)` query reads: for each
+    /// value, in order, its record's option, or none when there is no such record. Each is none when
+    /// `field` isn't a relationship field.
+    fn relationship_options_for<'a>(
         &'a self,
         user: &'a U,
         field: &'a str,
         related: &'a dyn Resource<U>,
-        value: &'a Value,
-    ) -> BoxFuture<'a, Option<schema::SelectOption>>;
+        values: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
     /// The options of the select on `field` whose options depend on another field, for that
     /// field's value `parent` (see [`Select::options_from`](crate::form::Select::options_from)).
@@ -137,14 +151,15 @@ pub trait Resource<U>: Send + Sync {
         options: &'a RecordOptions,
     ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
 
-    /// The option of the record whose key is `key` among those that `options` finds, without its
-    /// search and its limit. None when there is no such record.
-    fn record_option<'a>(
+    /// The options of the records whose keys are `keys` among those that `options` finds, without its
+    /// search and its limit, which one `in (..)` query reads: for each key, in order, its record's
+    /// option, or none when there is no such record or the key isn't one of the model's.
+    fn record_options_for<'a>(
         &'a self,
         user: &'a U,
         options: &'a RecordOptions,
-        key: &'a Value,
-    ) -> BoxFuture<'a, Option<schema::SelectOption>>;
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
     /// Whether each record whose key is in `keys`, the model's keys as text, is among those that
     /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key
@@ -165,6 +180,10 @@ pub trait Resource<U>: Send + Sync {
     ) -> BoxFuture<'a, schema::Resource>;
     /// The page of the records that the query's search, filters and tab match, in its sort.
     fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, IndexRecords>;
+
+    /// How many records the query's search, filters and tab match, which one count query reads without
+    /// listing any. None when the table doesn't count its records, because it pages without a total.
+    fn count<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<u64>>;
 
     /// The route keys of the records that the query's search and filters match, at most `limit`
     /// of them, in key order. The sort and page are ignored.
@@ -230,12 +249,27 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
-    /// The record of the View page, which shows the infolist, or else the form read-only.
-    fn view_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
+    /// The record of the View page, which shows the infolist, or else the form read-only. `related`
+    /// holds the resources of the [`entry_relations`](Self::entry_relations)' related models, by
+    /// relation: an entry shows only the related records of that resource's `query` scope, and none
+    /// to a user whom its policy doesn't allow to `view_any`. A relation without a resource there
+    /// loads all of its records.
+    fn view_record<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, FormRecord>;
     /// The states of the entries of the infolist's lazy section whose key is `section`, of the record
     /// whose key is `key`, which the View page loads once the section shows. The record is found and
-    /// authorized as for [`view_record`](Self::view_record).
-    fn lazy_entries<'a>(&'a self, user: &'a U, key: &'a str, section: &'a str) -> BoxFuture<'a, schema::EntryStates>;
+    /// authorized, and its relations loaded through `related`, as for [`view_record`](Self::view_record).
+    fn lazy_entries<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        section: &'a str,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::EntryStates>;
     /// The record of the edit page.
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
     /// Creates a record from `input`. `related` holds the resources of the relationships' related
@@ -289,7 +323,7 @@ pub trait Resource<U>: Send + Sync {
     ) -> BoxFuture<'a, ActionResult>;
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
-    /// modal's `input`, loading them [`BULK_CHUNK`](crate::action::BULK_CHUNK) at a time. Each record
+    /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
     /// gets its own transaction, in which it is read again, locked, and checked again against the
     /// action, as [`run_action`](Self::run_action) does, and its own
     /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
@@ -535,6 +569,23 @@ pub enum RecordAbility {
     Update,
     /// The policy's `delete`.
     Delete,
+}
+
+/// The bound that `#[halogen::resource]` puts on a policy that lacks one of the methods a resource
+/// authorizes with, so that the missing method is one error that names them all. No type
+/// implements it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` lacks a method that `#[halogen::resource]` authorizes with",
+    label = "this policy needs `view_any`, `create`, `update` and `delete`",
+    note = "a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, \
+            `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with \
+            `view = true`, `pub fn view(user: &User, record: &Post)`",
+    note = "each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`"
+)]
+pub trait ResourcePolicy: sealed::Sealed {}
+
+mod sealed {
+    pub trait Sealed {}
 }
 
 /// A page of one record.
@@ -949,6 +1000,7 @@ mod tests {
             form: form.to_schema(),
             infolist: None,
             table: table.to_schema(),
+            max_content_width: None,
         }
     }
 

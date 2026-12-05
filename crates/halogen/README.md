@@ -13,7 +13,7 @@ use halogen::Panel;
 use crate::models::{Post, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -32,12 +32,12 @@ impl PostResource {
 
 /// The panel, a service provider that `src/app.rs` adds with `providers.add(admin::panel())`.
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).resource(PostResource::new())
+    Panel::new(AdminPolicy::view_panel).resource::<PostResource>()
 }
 # fn main() {}
 ```
 
-Halogen has typed fields, layouts and conditions; tables with search, sorting, filters, tabs and pagination; typed actions, View pages, relation managers, imports and exports; a dashboard of widgets, schema and custom pages, database notifications and auth pages; plugins and test helpers. Your policies authorize all of it.
+Halogen has typed fields, layouts and conditions; tables with search, sorting, filters, tabs and pagination; typed actions, View pages, relation managers, imports and exports; a dashboard of widgets, schema and custom pages, database notifications and auth pages; plugins and generators; test helpers; and `halogen:doctor`, which checks your tables and the panel's defaults before a release. Your policies authorize all of it.
 
 ## Documentation
 

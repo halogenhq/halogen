@@ -1,0 +1,1 @@
+import{n as e}from"../rolldown-runtime-BLXQ4ufn.js";import{t}from"../icon-runtime-B1QTy6HN.js";var n=e({__iconData:()=>r,default:()=>i}),r={name:`chevron-up`,size:24,node:[[`path`,{d:`m18 15-6-6-6 6`,key:`153udz`}]]};r.node;var i=t(r);export{n,i as t};

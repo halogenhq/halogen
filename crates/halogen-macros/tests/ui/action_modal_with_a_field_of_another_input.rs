@@ -46,7 +46,7 @@ impl Action<PostResource> for Publish {
     }
 
     async fn handle(_post: &mut Post, _user: &User, _input: PublishInput) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 

@@ -41,3 +41,6 @@ jobs:
             echo "::error::crates/halogen/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
             exit 1
           fi
+      # size-limit fails above the gzip budgets in package.json.
+      - run: npm run size
+        working-directory: packages/react

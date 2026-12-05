@@ -4,7 +4,8 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
-use super::make_resource::{Note, Project, rustfmt};
+use super::project::{Flags, Note, Project, report};
+use super::stubs::render;
 
 /// Create a widget for the dashboard or a resource's page: a stats overview, a chart, or a table of
 /// a resource's records.
@@ -24,29 +25,15 @@ pub async fn make_widget(
     /// The resource of a table widget, such as `PostResource`.
     #[arg(long)]
     resource: Option<String>,
-    /// Overwrite the widget if it exists.
-    #[arg(long)]
-    force: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    let made = kind(stats, chart, table, resource.as_deref()).and_then(|kind| make(&base, &name, kind, force));
-    match made {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    let made = flags
+        .without_model("make:halogen-widget")
+        .and_then(|()| kind(stats, chart, table, resource.as_deref()))
+        .and_then(|kind| make(&base, &name, kind, flags.force));
+    report(console, made)
 }
 
 /// What a widget shows.
@@ -76,17 +63,24 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind<'_>, force: bool) -> Resu
     let snake = widget.snake();
     let project = Project { base };
     let file = format!("src/admin/widgets/{snake}.rs");
-    if project.path(&file).exists() && !force {
-        return Err(format!("{file} already exists. Pass --force to overwrite it."));
-    }
+    project.refuse_existing(&file, force)?;
 
+    let label = widget.headline();
     let code = match kind {
-        Kind::Stats => stats(&widget),
-        Kind::Chart => chart(&widget),
-        Kind::Table(resource) => table(&widget, &resource.studly()),
+        Kind::Stats => render(
+            &project.stub("widget.stats.rs.stub"),
+            &[("widget", &widget), ("label", &label)],
+        ),
+        Kind::Chart => render(
+            &project.stub("widget.chart.rs.stub"),
+            &[("widget", &widget), ("label", &label)],
+        ),
+        Kind::Table(resource) => render(
+            &project.stub("widget.table.rs.stub"),
+            &[("widget", &widget), ("label", &label), ("resource", &resource.studly())],
+        ),
     };
     project.write(&file, &code)?;
-    rustfmt(&project.path(&file));
     let mut notes = vec![Note::Done(format!("Created {file}."))];
 
     let widgets = "src/admin/widgets/mod.rs";
@@ -101,83 +95,6 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind<'_>, force: bool) -> Resu
         format!("widgets.add::<crate::admin::widgets::{widget}>()"),
     ));
     Ok(notes)
-}
-
-fn stats(widget: &str) -> String {
-    let label = widget.headline();
-    format!(
-        r#"use halogen::widgets::{{Context, Stat, StatsOverviewWidget, Widget}};
-
-use crate::models::User;
-
-/// Figures side by side, which `Stat::count::<Post>()` and `Stat::sum(Order::total)` compute from a
-/// model's records.
-pub struct {widget};
-
-impl Widget for {widget} {{
-    type User = User;
-    type Filters = ();
-    type Content = StatsOverviewWidget;
-
-    async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {{
-        Ok(StatsOverviewWidget::new([Stat::new("{label}", 0)]))
-    }}
-}}
-"#
-    )
-}
-
-fn chart(widget: &str) -> String {
-    let label = widget.headline();
-    format!(
-        r#"use halogen::widgets::{{ChartWidget, Context, Dataset, Widget}};
-
-use crate::models::User;
-
-/// A chart of datasets with a value per label, such as a `Trend` of a model's records per day.
-pub struct {widget};
-
-impl Widget for {widget} {{
-    type User = User;
-    type Filters = ();
-    type Content = ChartWidget;
-
-    const HEADING: Option<&'static str> = Some("{label}");
-
-    async fn content(_context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {{
-        Ok(ChartWidget::line()
-            .labels(["Mon", "Tue", "Wed"])
-            .dataset(Dataset::new("{label}", [1.0, 3.0, 2.0])))
-    }}
-}}
-"#
-    )
-}
-
-fn table(widget: &str, resource: &str) -> String {
-    let label = widget.headline();
-    format!(
-        r#"use halogen::widgets::{{Context, TableWidget, Widget}};
-
-use crate::admin::resources::{resource};
-use crate::models::User;
-
-/// The records of `{resource}` in its own table, read-only, for the users it lets list them.
-pub struct {widget};
-
-impl Widget for {widget} {{
-    type User = User;
-    type Filters = ();
-    type Content = TableWidget<{resource}>;
-
-    const HEADING: Option<&'static str> = Some("{label}");
-
-    async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<{resource}>> {{
-        Ok(TableWidget::new())
-    }}
-}}
-"#
-    )
 }
 
 #[cfg(test)]

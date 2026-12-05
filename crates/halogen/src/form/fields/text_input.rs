@@ -1,19 +1,27 @@
 use std::marker::PhantomData;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use laravel::numeric::Decimal;
 use laravel::validation::Rule;
 use serde_json::{Number, Value};
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, RuleKind, derived, field};
+use crate::form::{Field, FormValue, RuleKind, derived, field};
 use crate::model_column::{ModelColumn, Numeric, Text, TextInputValue};
 use crate::schema::{self, Icon, InputMode, TextInputType};
 
-/// A single-line input, bound to a text, password hash or number column (see [`TextInputValue`]).
+/// A single-line input, bound to a text, password hash, number, `Decimal` or IP address column (see
+/// [`TextInputValue`]).
 ///
 /// A number column asks for a number, and checks for one: an integer column for a whole one. The
-/// browser sends its value as a JSON number, and an empty input as `null`. Its bounds and step are
-/// written in the column's own number type: `.min_value(0)` on an `i32` column, `.min_value(0.0)` on
-/// an `f64` one.
+/// browser sends its value as a JSON number, or as text past what a JavaScript number holds exactly,
+/// and an empty input as `null`. Its bounds and step are written in the column's own number type:
+/// `.min_value(0)` on an `i32` column, `.min_value(0.0)` on an `f64` one.
+///
+/// A `Decimal` column asks for text that reads as a number, which the browser sends as it was typed,
+/// so that no float rounds its digits. Its bounds and step are written as `f64`, such as
+/// `.min_value(0.01)`. An IP address column requires an address of its own kind: an `IpAddr` either,
+/// an `Ipv4Addr` or `Ipv6Addr` that one.
 ///
 /// A `PasswordHash` column is masked, and its input starts blank: the form sends the plaintext, and
 /// the column's setter hashes it.
@@ -70,6 +78,13 @@ impl<M, V> TextInput<M, V> {
         if V::NUMBER {
             input.input_type = Some(TextInputType::Number);
             input = if V::INTEGER { input.integer() } else { input.numeric() };
+        }
+        // A decimal stays text that reads as a number, so that a float never rounds its digits.
+        if V::DECIMAL {
+            input = input.numeric();
+        }
+        if let Some(rule) = V::IP {
+            input.field.rules_mut().add(RuleKind::Ip, rule);
         }
         input
     }
@@ -376,25 +391,29 @@ impl<T: Into<String>> TextInputDefault<Option<String>> for T {
     }
 }
 
-macro_rules! number_defaults {
+/// Defaults sent as the browser receives the column's values: a number, as text past what a
+/// JavaScript number holds exactly, a `Decimal`'s exact digits, or an IP address.
+macro_rules! value_defaults {
     ($($ty:ty),*) => {
         $(
             impl TextInputDefault<$ty> for $ty {
                 fn into_value(self) -> Value {
-                    self.into()
+                    <$ty as FormValue>::encode(self)
                 }
             }
 
             impl TextInputDefault<Option<$ty>> for $ty {
                 fn into_value(self) -> Value {
-                    self.into()
+                    <$ty as FormValue>::encode(self)
                 }
             }
         )*
     };
 }
 
-number_defaults!(i16, i32, i64, f32, f64);
+value_defaults!(
+    i8, i16, i32, i64, u8, u16, u32, u64, usize, f32, f64, Decimal, IpAddr, Ipv4Addr, Ipv6Addr
+);
 
 /// A NaN or infinite float has no JSON number, so it gives no hint.
 fn json_number(value: impl Into<Value>) -> Option<Number> {
@@ -593,5 +612,58 @@ mod tests {
         let whole = Form::<Post>::new().components((TextInput::new(Post::RATING).integer(),));
         assert!(accepts(&whole, "rating", json!(4)));
         assert!(!accepts(&whole, "rating", json!(4.5)));
+    }
+
+    #[test]
+    fn an_unsigned_column_takes_a_whole_number_as_a_number_or_as_text() {
+        let shares = TextInput::new(Post::SHARES).default(u64::MAX);
+        assert_eq!(schema(shares)["default"], json!("18446744073709551615"));
+        let form = Form::<Post>::new().components((TextInput::new(Post::SHARES),));
+        for (value, valid) in [
+            (json!(3), true),
+            (json!(u64::MAX), true),
+            (json!("18446744073709551615"), true),
+            (json!("1.5"), false),
+        ] {
+            assert_eq!(accepts(&form, "shares", value.clone()), valid, "shares {value}");
+        }
+    }
+
+    #[test]
+    fn a_decimal_column_keeps_the_digits_as_typed() {
+        let price = TextInput::new(Post::PRICE)
+            .min_value(0.01)
+            .default("19.99".parse::<Decimal>().unwrap());
+        let price = schema(price);
+        assert_eq!(price.get("type"), None);
+        assert_eq!(
+            (&price["inputMode"], &price["minValue"], &price["default"]),
+            (&json!("decimal"), &json!(0.01), &json!("19.99"))
+        );
+        let form = Form::<Post>::new().components((TextInput::new(Post::PRICE).min_value(0.01),));
+        for (value, valid) in [
+            (json!("19.99"), true),
+            (json!("0.0100000000000000000001"), true),
+            (json!(19.99), true),
+            (json!("0.001"), false),
+            (json!("19,99"), false),
+            (json!(null), false),
+        ] {
+            assert_eq!(accepts(&form, "price", value.clone()), valid, "price {value}");
+        }
+    }
+
+    #[test]
+    fn an_ip_address_column_requires_an_address() {
+        let form = Form::<Post>::new().components((TextInput::new(Post::IP_ADDRESS),));
+        for (value, valid) in [
+            (json!("192.0.2.1"), true),
+            (json!("2001:db8::1"), true),
+            (json!(null), true),
+            (json!("192.0.2.256"), false),
+            (json!("localhost"), false),
+        ] {
+            assert_eq!(accepts(&form, "ip_address", value.clone()), valid, "ip_address {value}");
+        }
     }
 }

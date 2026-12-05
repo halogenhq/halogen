@@ -42,7 +42,8 @@ const hostPages = new Map<string, CustomPage<never>>();
 
 /**
  * The host's page `name`, which an asset module registers (`lib/registry`). A page that sets no `layout` passes the
- * panel's layout its title, through a wrapper made once, so that a visit back to the page keeps it mounted.
+ * panel's layout its title and content width, through a wrapper made once, so that a visit back to the page keeps it
+ * mounted.
  */
 async function hostPage(name: string): Promise<ComponentType> {
     const load = registeredPage(name);
@@ -52,7 +53,7 @@ async function hostPage(name: string): Promise<ComponentType> {
     let wrapper = hostPages.get(name);
     if (!wrapper) {
         wrapper = Object.assign((props: CustomPageProps<never>) => createElement(page, props), {
-            layout: ({ title }: CustomPageProps<never>) => ({ title }),
+            layout: ({ title, maxContentWidth }: CustomPageProps<never>) => ({ title, maxContentWidth }),
         });
         hostPages.set(name, wrapper);
     }

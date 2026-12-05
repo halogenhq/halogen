@@ -1,6 +1,5 @@
-use halogen::action::ModalWidth;
 use halogen::form::Select;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Width};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
@@ -31,7 +30,7 @@ impl Action<PostResource> for ChangeAuthor {
             .modal_description("The new author can edit, publish and delete it.")
             .modal_submit_action_label("Change author")
             .modal_icon(Icon::UserPen)
-            .modal_width(ModalWidth::Medium)
+            .modal_width(Width::Medium)
             .rate_limit(5)
     }
 
@@ -50,9 +49,6 @@ impl Action<PostResource> for ChangeAuthor {
                 .send_to_database(&author)
                 .await?;
         }
-        Ok(ActionResult {
-            notification: Some(Notification::new("Author changed.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Author changed."))
     }
 }

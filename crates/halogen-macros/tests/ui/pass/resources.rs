@@ -6,12 +6,11 @@ mod models {
 }
 
 use halogen::action::Actions;
-use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
+use halogen::form::{DateTimePicker, Form, Rule, Rules, Select, TextInput, Textarea, Toggle};
 use halogen::table::{SelectFilter, Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Resource};
 use laravel::auth::Access;
 use laravel::db::Builder;
-use laravel::validation::{Rule, Rules};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 /// `user` defaults to `crate::models::User`.
@@ -31,10 +30,10 @@ impl PostResource {
         table.columns((TextColumn::new(Post::title).searchable().sortable(),))
     }
 
-    fn rules(user: &User, record: Option<&Post>) -> Rules {
+    fn rules(user: &User, record: Option<&Post>) -> Rules<Post> {
         Rules::new()
-            .field("title", [Rule::not_one_of(record.map(|post| post.title.clone()))])
-            .field("user_id", [Rule::one_of([user.id.to_string()])])
+            .field(Post::title, [Rule::not_one_of(record.map(|post| post.title.clone()))])
+            .field(Post::user_id, [Rule::one_of([user.id])])
     }
 }
 
@@ -81,7 +80,7 @@ impl UserResource {
     plural_model_label = "articles",
     navigation_label = "Writing",
     navigation_icon = Icon::Newspaper,
-    record_title_attribute = "title",
+    record_title_attribute = Post::title,
 )]
 impl ArticleResource {
     fn form(form: Form<Post>) -> Form<Post> {
@@ -223,7 +222,7 @@ impl Action<ActedResource> for ChangeAuthor {
 
     async fn handle(post: &mut Post, _user: &User, input: ChangeAuthorInput) -> laravel::Result<ActionResult> {
         post.update().user_id(input.user_id).await?;
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 
@@ -242,7 +241,7 @@ impl Action<ActedResource> for Archive {
     }
 
     async fn handle(_post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 

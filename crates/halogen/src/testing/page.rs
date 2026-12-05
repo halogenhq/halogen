@@ -409,6 +409,14 @@ impl AssertableHalogenPage {
         actions
     }
 
+    /// What the page's form would submit on `operation`'s page started with the page's record, once
+    /// its fields' conditions settle: the record's values that the fields of that page write.
+    #[track_caller]
+    pub(super) fn submitted_form(&self, operation: Operation) -> Map<String, Value> {
+        let record = self.page.prop("record").and_then(Value::as_object);
+        FormState::new(self.expect("resource.form.components"), operation, record).submitted
+    }
+
     /// The page's form as the page starts it, for the assertions on its fields' states.
     #[track_caller]
     fn form_state(&self) -> FormState<'_> {

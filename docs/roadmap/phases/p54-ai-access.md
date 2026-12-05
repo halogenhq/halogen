@@ -4,7 +4,7 @@
 - **Effort:** about 19 d (estimate), with about 2 d for building T54.5's server in Halogen if U37 hasn't merged, and about 3 d for T54.7
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 4 and 5); D46, D48, D49
 
-- **Milestone:** M6
+- **Milestone:** after v1 (D53)
 - **Depends on:** P14 (T14.3's profile page holds the user's AI access), P51 (T51.3's step-up confirmation), P46 (T46.2's throttles, T46.4's security events), P53 (the origin in the activity log), P16 (the panel's routes under the tenant)
 - **Upstream:** U35 (request-guard hooks), U36 (personal access tokens), U37 (the OAuth 2.1 authorization server, whose pull request Halogen writes first, D48). None gates the phase: each task uses the framework's API if its ask has merged when the task starts, and Halogen's own on the public API otherwise (D38's first case), records which in the ask's row, and moves to the framework's as each lands.
 - **Priority:** must-v1 (the maintainer's decision of 2026-12-05, D46)
@@ -41,7 +41,7 @@
 - **On the framework's guards:** once U35's hooks land, the resource server is a `RequestGuard` behind `Authenticate::via`, whose `unauthenticated` answers these challenges. Until then the MCP route authenticates itself with the same store, which the public API allows: Halogen's tools take the user as a value, as its handlers already do.
 
 **T54.5 notes**
-- **Upstream first, then Halogen's own (D48).** Halogen opens U37's pull request ahead of wave S, from the draft `oauth-authorization-server.body.md`, with the design and tests below. When this task starts:
+- **Upstream first, then Halogen's own (D48).** Halogen opens U37's pull request ahead of P54, from the draft `oauth-authorization-server.body.md`, with the design and tests below. When this task starts:
   - **U37 has merged:** the panel turns on the framework's server with `Mcp::oauth()`, and this task adds the consent screen and the MCP profile's settings on it.
   - **Upstream declined it or hasn't merged it:** Halogen builds the same server in `crates/halogen/src/ai/oauth/` on laravel-rust's public API (D38's first case), from the pull request's design and tests, and `Mcp::oauth()` turns it on. Its store is host-generated, as T54.2's is: `#[halogen::oauth_store(user = User)]` on the host's model, and `halogen:install --ai` writes the clients, consents, authorization codes and tokens tables, each secret stored as a SHA-256 hash. When U37 lands, Halogen moves to the framework's server and deletes its own (D36).
   - The task records which case holds in U37's row.

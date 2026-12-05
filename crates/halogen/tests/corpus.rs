@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, DetachAction, DissociateAction,
-    EditAction, ModalWidth, UrlAction, ViewAction,
+    EditAction, UrlAction, ViewAction,
 };
 use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::{
@@ -26,6 +26,7 @@ use halogen::form::{
     Section, Select, Step, Tab, Tabs, TagsInput, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
+use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions, RecordActions};
 use halogen::schema::{self, Alignment, Breakpoint, Breakpoints, FiltersLayout};
 use halogen::table::{
@@ -33,8 +34,7 @@ use halogen::table::{
     TextColumn,
 };
 use halogen::{
-    ActionDefinition, ActionResult, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, RecordPage,
-    Status,
+    ActionDefinition, ActionResult, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
@@ -97,6 +97,7 @@ support::model!(Post {
     blocks: Json<Vec<ContentBlock>>,
     newsletter_at: Option<civil::Time>,
     sponsored: bool,
+    launch_party_at: Option<civil::DateTime>,
 });
 
 support::model!(Staff {
@@ -219,7 +220,7 @@ macro_rules! action {
             }
 
             async fn handle(_: &mut Post, _: &Editor, _: $input) -> laravel::Result<ActionResult> {
-                Ok(ActionResult::default())
+                Ok(ActionResult::none())
             }
         }
     };
@@ -273,7 +274,7 @@ action!(Publish, PublishInput, |definition| definition
 action!(HandOver, HandOverInput, |definition| definition
     .label("Hand over")
     .slide_over()
-    .modal_width(ModalWidth::Large)
+    .modal_width(Width::Large)
     .schema((TextInput::new(HandOverInput::reason).required(),)));
 action!(Unpublish, (), |definition| definition
     .label("Unpublish")
@@ -685,6 +686,19 @@ fn date_time_picker() -> Vec<Value> {
         )),
         json!({ "published_at": "2026-11-02T09:30:00Z", "embargo_on": "2026-11-01", "created_at": "2026-10-30T12:00:00Z" }),
         vec![label("Published at"), label("Embargo on"), label("Created at")],
+    )]
+}
+
+fn wall_time_picker() -> Vec<Value> {
+    vec![form(
+        "a wall time, which no time zone shifts, between bounds",
+        Operation::Edit,
+        Form::<Post>::new().components((DateTimePicker::new(Post::launch_party_at)
+            .min_date(civil::date(2026, 1, 1))
+            .max_date(civil::date(2026, 12, 31))
+            .without_seconds(),)),
+        json!({ "launch_party_at": "2026-11-02T19:30:00" }),
+        vec![label("Launch party at")],
     )]
 }
 
@@ -1773,7 +1787,7 @@ fn toolbar_actions() -> Vec<Value> {
 }
 
 fn relation_manager_actions() -> Vec<Value> {
-    let table = |header: HeaderActions, rows: RecordActions| {
+    let table = |header: HeaderActions<()>, rows: RecordActions<()>| {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();
@@ -1824,6 +1838,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ),
         ("toggle", "Toggle.", toggle()),
         ("date-time-picker", "DateTimePicker and DatePicker.", date_time_picker()),
+        (
+            "date-time-picker-wall-time",
+            "DateTimePicker on a civil::DateTime column.",
+            wall_time_picker(),
+        ),
         ("checkbox", "Checkbox.", checkbox()),
         ("checkbox-list", "CheckboxList.", checkbox_list()),
         ("radio", "Radio.", radio()),

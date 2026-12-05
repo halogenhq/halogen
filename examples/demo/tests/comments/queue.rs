@@ -7,7 +7,7 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::{draft, pending_comment, staff};
+use crate::support::{Queries, draft, names, pending_comment, staff};
 
 #[laravel::test]
 async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) -> laravel::Result<()> {
@@ -91,13 +91,13 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
         .acting_as(&moderator)
         .await
         .assert_halogen()
-        .equals("resource.table.filters.0.name", "post")
-        .equals("resource.table.filters.0.searchable", true)
+        .equals("filters.0.name", "post")
+        .equals("filters.0.searchable", true)
         .equals(
-            "resource.table.filters.0.relationship",
+            "filters.0.relationship",
             json!({ "name": "post", "titleAttribute": "title" }),
         )
-        .missing("resource.table.filters.0.options");
+        .missing("filters.0.options");
 
     let found = app
         .halogen()
@@ -226,5 +226,30 @@ async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::R
         .reload_only(&["navigationBadges"])
         .await
         .equals("navigationBadges", json!({}));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_tab_badges_count_the_comments_without_listing_them(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    pending_comment(&post).await?;
+    create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
+
+    let page = app
+        .halogen()
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .clone();
+    let counts = Queries::matching(|sql| names(sql, "comments") && sql.starts_with("select count("));
+    let reads = Queries::matching(|sql| names(sql, "comments"));
+    page.deferred("default", &["tabCounts"])
+        .load_deferred_props()
+        .await
+        .equals("tabCounts", json!({ "pending": 1, "spam": 1 }));
+    // One count for each of the Pending and Spam badges, and no page of their comments.
+    assert_eq!((counts.count(), reads.count()), (2, 2));
     Ok(())
 }

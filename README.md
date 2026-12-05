@@ -15,7 +15,7 @@ use halogen::Panel;
 use crate::models::{Post, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -34,12 +34,12 @@ impl PostResource {
 
 /// The panel, a service provider that `src/app.rs` adds with `providers.add(admin::panel())`.
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).resource(PostResource::new())
+    Panel::new(AdminPolicy::view_panel).resource::<PostResource>()
 }
 # fn main() {}
 ```
 
-`PostPolicy` authorizes every read and write of the resource, and the macro calls its methods directly, so a missing one is a compile error. Writes go through the model's own setters, so your model hooks and events run, and each page receives only the attributes it shows.
+`PostPolicy` authorizes every read and write of the resource, and the macro calls its methods directly, so a missing one is a compile error. Writes go through the model's own setters, so your model hooks and events run, and each page receives only the attributes it shows. Before a release, `laravel halogen:doctor` compares your resources with the database's tables and flags the defaults that are unsafe outside local development.
 
 ## Documentation
 

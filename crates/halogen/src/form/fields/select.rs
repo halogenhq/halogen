@@ -8,10 +8,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::BoxFuture;
 use crate::form::{Field, Form, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
+use crate::resource::BoxFuture;
 use crate::schema::{self, OptionGroup, SelectOption};
 use crate::table::option_text;
 

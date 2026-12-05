@@ -7,8 +7,9 @@ use serde_json::{Map, Value};
 
 use crate::action::BulkOutcome;
 use crate::http::PanelUser;
+use crate::resource::TableQuery;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
-use crate::{Notification, Panel, TableQuery};
+use crate::{Notification, Panel};
 
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
 /// table's search and filters in the query string match, as the "select all" banner offers, with

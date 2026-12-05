@@ -8,20 +8,29 @@ use laravel::session::StartSession;
 
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    action_runs, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options, filter_options,
-    imports, manifest, passwords, relation_managers, resources, uploads, user_menu_actions,
+    action_runs, assets, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options,
+    filter_options, imports, manifest, passwords, relation_managers, resources, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
-    RequireVerifiedEmail, SCHEME_COOKIE, SetLocale,
+    RequireVerifiedEmail, SCHEME_COOKIE, SetLocale, compression,
 };
 use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::{Panel, csp};
 
+/// The panel's bundle, compressed, at `/vendor/halogen/*`. A route answers before the framework's
+/// asset route, which serves a package's files only when no route matches.
+pub fn assets(route: &mut Router) {
+    route
+        .get("/vendor/halogen/{*path}", assets::show)
+        .middleware(compression());
+}
+
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
     let web = MiddlewareGroup::new()
+        .with(compression())
         .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE]))
         .with(StartSession)
         .with(SetLocale(panel.clone()))
@@ -30,8 +39,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .with(PageExpired(panel.clone()))
         .with(panel.middleware.clone());
     let head = Head::new()
-        .exact_title(panel.brand_name)
-        .title_template(format!("%s · {}", panel.brand_name))
+        .exact_title(panel.brand())
+        .title_template(format!("%s · {}", panel.brand()))
         .robots([Robots::NoIndex, Robots::NoFollow]);
     let (login, authenticate, guest) = (
         panel.login,
@@ -57,8 +66,15 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             );
     }
 
+    // A probe has no session, and only learns whether the checks pass.
+    if panel.has_readiness_route {
+        route
+            .get(&format!("{}/ready", panel.path), crate::console::doctor::ready)
+            .middleware(Throttle::per_minute(6).bucket("halogen.ready"));
+    }
+
     route
-        .prefix(panel.path)
+        .prefix(&panel.path)
         .middleware(web)
         .with_head(head)
         .group(move |route| {

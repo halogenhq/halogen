@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Color, Component, Icon};
+use crate::{Color, Component, Icon, Width};
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
 /// ID, which the server derives from the action's type, such as `publish-selected` for
@@ -62,7 +62,7 @@ pub struct Action {
     /// How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
     /// fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub modal_width: Option<ModalWidth>,
+    pub modal_width: Option<Width>,
     /// Whether the modal slides over from the side of the page, rather than opening in its middle.
     #[serde(default, skip_serializing_if = "is_false")]
     pub slide_over: bool,
@@ -149,45 +149,6 @@ pub enum ActionView {
     Link,
     /// The icon alone, named by the label, which is also its tooltip unless another is set.
     IconButton,
-}
-
-/// How wide a modal is at most, by Tailwind's names for the sizes, as Filament's `Width` names them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
-pub enum ModalWidth {
-    /// `sm`, 24rem.
-    #[serde(rename = "sm")]
-    Small,
-    /// `md`, 28rem.
-    #[serde(rename = "md")]
-    Medium,
-    /// `lg`, 32rem.
-    #[serde(rename = "lg")]
-    Large,
-    /// `xl`, 36rem.
-    #[serde(rename = "xl")]
-    ExtraLarge,
-    /// `2xl`, 42rem.
-    #[serde(rename = "2xl")]
-    TwoExtraLarge,
-    /// `3xl`, 48rem.
-    #[serde(rename = "3xl")]
-    ThreeExtraLarge,
-    /// `4xl`, 56rem.
-    #[serde(rename = "4xl")]
-    FourExtraLarge,
-    /// `5xl`, 64rem.
-    #[serde(rename = "5xl")]
-    FiveExtraLarge,
-    /// `6xl`, 72rem.
-    #[serde(rename = "6xl")]
-    SixExtraLarge,
-    /// `7xl`, 80rem.
-    #[serde(rename = "7xl")]
-    SevenExtraLarge,
-    /// As wide as the page.
-    #[serde(rename = "full")]
-    Full,
 }
 
 /// Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
@@ -285,7 +246,7 @@ mod tests {
             modal_description: Some("Readers see it at once.".into()),
             modal_submit_action_label: Some("Publish".into()),
             modal_icon: Some(Icon::Send),
-            modal_width: Some(ModalWidth::TwoExtraLarge),
+            modal_width: Some(Width::TwoExtraLarge),
             slide_over: true,
             in_modal: true,
             deselect_records_after_completion: true,

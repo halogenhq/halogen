@@ -5,9 +5,9 @@ use serde_json::{Map, Value};
 
 use super::relation::{RelatedRecords, related_records};
 use super::{Entry, EntryBase, EntryKind, EntryRelation, InfolistComponent, entry, entry_component, entry_states};
-use crate::BoxFuture;
 use crate::form::IntoComponents;
 use crate::model_column::HasRelation;
+use crate::resource::BoxFuture;
 use crate::schema::{self, Breakpoints, Operation};
 
 /// How many items a [`RepeatableEntry`] processes by default, as Filament's.
@@ -63,7 +63,7 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
     /// Adds the components that each item shows after the ones the entry already has: entries of
     /// the related model, and layouts of them. Pass a tuple to mix component types, or an array or
     /// `Vec` of one type.
-    pub fn schema<K>(mut self, components: impl IntoComponents<dyn InfolistComponent<N>, K>) -> Self {
+    pub fn schema(mut self, components: impl IntoComponents<dyn InfolistComponent<N>>) -> Self {
         self.components.extend(components.into_components());
         self
     }

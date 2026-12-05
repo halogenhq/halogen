@@ -96,9 +96,14 @@ This is stricter than Filament's whole-model exposure, which matters because an 
 
 ### D13: Typed icons
 
-`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error. Schema icons resolve through a static map generated at build time or one sprite served immutable, and the shell's own icons ship in the shell chunk; `DynamicIcon` stays only for icon names that host modules bring (P47 T47.4).
+`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union of the 2,169 names that lucide-react's `dynamicIconImports` lists. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error.
 
-On 2026-12-04 the maintainer revisited this entry (the v1 audit's PF-05). Until then icons resolved through lucide `DynamicIcon` in code-split chunks, and a page fetched 54–83 unhashed icon chunks one by one. P47 T47.4 chooses between the map and the sprite and rewrites this entry with its measured numbers.
+Icons load the way lucide-react and the bundler document, with no machinery of Halogen's own (AGENTS.md, standard over custom):
+- **An icon that the schema names** renders through lucide-react's `DynamicIcon` (`lucide-react/dynamic`), loaded with `React.lazy` on the first one. Its map imports every icon, so each icon is a chunk of its own.
+- **The renderer's own icons** are lucide-react static named imports. The map imports them too, so they are chunks of their own as well, which the page that shows them preloads: the posts list loads 28, 7.2 KB of gzip.
+- **Every icon chunk is named by its content hash**, and the panel serves it `immutable` (P41 T41.6), so a browser fetches an icon once per release and never revalidates it. The icon runtime and React are a chunk of their own, so the icons keep their hashes when the panel's code changes. The map is 37 KB of gzip, 18 KB more than with unhashed names, and loads once per release.
+
+The renderer's 72 icons could join the shell chunk: Rolldown's lazy barrel optimization (`experimental.lazyBarrel`) tells the statically imported icons apart, and a `codeSplitting` group moves them. That makes every first load larger, the login page's included, which needs one icon: its JavaScript grows from 148.5 KB to 153.4 KB of gzip, over the 150 KB budget (T4.5), so the icons stay one chunk each until that budget changes. A sprite or a generated map would hold the same icons, but as build machinery that Halogen would own (P47 T47.4). Before this, a page fetched 54–83 unhashed icon chunks with `no-cache` and revalidated each of them on every reload (the v1 audit's PF-05).
 
 ### D14: Controlled form state
 
@@ -191,7 +196,7 @@ A fixture corpus per schema version is generated from the real builders, frozen 
 
 ### D32: Plugins are typed and checked at boot
 
-`halogen::Plugin<U>` has `const ID`, `type Config`, `const SCHEMA` and `register(&self, panel, &config)`. `Config` is a struct that derives `laravel::config::Section`; laravel-rust 0.1.x has no `Section` trait to bound it by (U21), so the bound is `Default + Send + Sync + 'static`. Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision, an unset config section or a component with no renderer. `halogen::testing::assert_plugin_conforms(plugin)` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
+`halogen::Plugin<U>` has `const ID`, `type Config`, `const SCHEMA` and `register(&self, panel, &config)`. `Config` is a struct that derives `laravel::config::Section`; laravel-rust 0.1.x has no `Section` trait to bound it by (U21), so the bound is `Default + Send + Sync + 'static`. A panel adds a plugin as it adds its resources, pages and dashboard, by type: `.plugin::<Redirects>()` builds it with `Default`, and the deployment configures it through its section rather than through fields set in code (P52 T52.4, the v1 audit's DX-25). Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision, an unset config section or a component with no renderer. `halogen::testing::assert_plugin_conforms::<User, Redirects>()` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
 
 ### D44: Tenant billing is hooks only
 
@@ -314,6 +319,11 @@ Coding agents get Halogen's context through MCP while a developer builds a panel
 
 The maintainer decided on 2026-12-05 that dev-time MCP is in v1, and the same day that it runs early, in wave I after P41's doctor: it needs nothing else that isn't done, and only its move onto the framework's MCP and Boost (P57 T57.5) waits for upstream.
 
+
+### D53: AI comes after v1
+
+On 2026-12-05, after recording D46–D52, the maintainer decided to leave AI out of v1 and build it after the launch: "bo qua AI di, se lam sau v1" (skip AI, do it after v1). P54–P57 move out of the must-v1 set (D16) and out of the v1 waves, and dev-time MCP (P57) no longer runs early in wave I. D46–D52 stand as the design for that work: AI stays in core and free (D34), on the same access, safety and generative-UI rules, and their upstream asks (U33–U41) stay tracked without gating v1. Halogen's v1 competes on being type-safe, complete and fast (D46); the AI-forward part follows it.
+
 ## Release
 
 ### D8: Release gate
@@ -334,7 +344,7 @@ MariaDB joined the production targets later on 2026-12-04 (the v1 audit's open d
 
 The maintainer also accepted the scope as the gate the same day: about 380 lane-days by the v1 audit's estimate (section 8, decision 16), with the answers to its open decisions.
 
-On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48).
+On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48). The same day the maintainer moved them after v1 (D53), so the set is the 2026-12-04 scope again.
 
 ### D34: Open-core boundary
 

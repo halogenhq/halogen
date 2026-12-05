@@ -104,7 +104,7 @@ pub fn attached_start(lines: &[String], at: usize) -> usize {
         .unwrap_or(at)
 }
 
-/// Adds `.resource(resources::Resource::new())` to the panel: after its last `.resource(..)`, or
+/// Adds `.resource::<resources::Resource>()` to the panel: after its last `.resource::<..>()`, or
 /// else after `Panel::new(..)`.
 pub fn add_resource(source: &str, resource: &str) -> Option<String> {
     if source.contains(&format!("resources::{resource}")) {
@@ -114,7 +114,7 @@ pub fn add_resource(source: &str, resource: &str) -> Option<String> {
     let indent = |line: &str| line[..line.len() - line.trim_start().len()].to_owned();
     let (at, indent) = lines
         .iter()
-        .rposition(|line| line.trim_start().starts_with(".resource(") && is_balanced(line))
+        .rposition(|line| line.trim_start().starts_with(".resource::<") && is_balanced(line))
         .map(|i| (i, indent(lines[i])))
         .or_else(|| {
             lines
@@ -132,8 +132,51 @@ pub fn add_resource(source: &str, resource: &str) -> Option<String> {
     out[at] = anchor.to_owned();
     out.insert(
         at + 1,
-        format!("{indent}.resource(resources::{resource}::new()){semicolon}"),
+        format!("{indent}.resource::<resources::{resource}>(){semicolon}"),
     );
+    Some(out.join("\n") + "\n")
+}
+
+/// Adds `call` to the panel: after its last `.resource::<..>()`, `.page::<..>()`, `.custom_page::<..>()`,
+/// `.profile::<..>()` or `.plugin::<..>()`, or else after `Panel::new(..)`. The source as it is when the
+/// panel has the call already, and none when there is no panel to add it to.
+pub fn add_to_panel(source: &str, call: &str) -> Option<String> {
+    if source.contains(call) {
+        return Some(source.to_owned());
+    }
+    let lines: Vec<&str> = source.lines().collect();
+    let indent = |line: &str| line[..line.len() - line.trim_start().len()].to_owned();
+    let is_registration = |line: &&str| {
+        let line = line.trim_start();
+        [
+            ".resource::<",
+            ".page::<",
+            ".custom_page::<",
+            ".profile::<",
+            ".plugin::<",
+        ]
+        .iter()
+        .any(|start| line.starts_with(start))
+            && line.trim_end().trim_end_matches(';').ends_with(')')
+    };
+    let (at, indent) = lines
+        .iter()
+        .rposition(is_registration)
+        .map(|i| (i, indent(lines[i])))
+        .or_else(|| {
+            lines
+                .iter()
+                .rposition(|line| line.contains("Panel::new(") && line.trim_end().ends_with(')'))
+                .map(|i| (i, indent(lines[i]) + "    "))
+        })?;
+    let anchor = lines[at].trim_end();
+    let (anchor, semicolon) = match anchor.strip_suffix(';') {
+        Some(anchor) => (anchor, ";"),
+        None => (anchor, ""),
+    };
+    let mut out: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
+    out[at] = anchor.to_owned();
+    out.insert(at + 1, format!("{indent}{call}{semicolon}"));
     Some(out.join("\n") + "\n")
 }
 
@@ -435,17 +478,17 @@ mod tests {
 
     #[test]
     fn registers_a_resource_after_the_last_one() {
-        let source = "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource(resources::UserResource::new())\n}\n";
+        let source = "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n";
         assert_eq!(
             add_resource(source, "TagResource").unwrap(),
-            "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource(resources::UserResource::new())\n        .resource(resources::TagResource::new())\n}\n"
+            "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n        .resource::<resources::TagResource>()\n}\n"
         );
         assert_eq!(add_resource(source, "UserResource").unwrap(), source);
 
         let bare = "fn panel() -> Panel<User> {\n    let panel = Panel::new(AdminPolicy::view_panel);\n    panel\n}\n";
         assert_eq!(
             add_resource(bare, "TagResource").unwrap(),
-            "fn panel() -> Panel<User> {\n    let panel = Panel::new(AdminPolicy::view_panel)\n        .resource(resources::TagResource::new());\n    panel\n}\n"
+            "fn panel() -> Panel<User> {\n    let panel = Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::TagResource>();\n    panel\n}\n"
         );
         assert!(add_resource("fn panel() {}\n", "TagResource").is_none());
     }

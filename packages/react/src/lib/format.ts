@@ -21,14 +21,16 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
  * `currency`, as in "€1,234.50". A decimal column's value may arrive as a string. Null when the value isn't a number.
  */
 export function formatNumber(value: unknown, { decimalPlaces, currency }: NumberFormat): string | null {
-    const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+    const text = typeof value === 'string' ? value.trim() : '';
+    const number = typeof value === 'number' ? value : text ? Number(text) : NaN;
     if (!Number.isFinite(number)) return null;
     const digits = decimalPlaces ?? undefined;
+    // A decimal's text formats exactly, past the 15 or so significant digits that a number keeps.
     return new Intl.NumberFormat(undefined, {
         ...(currency ? { style: 'currency', currency } : {}),
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
-    }).format(number);
+    }).format(text ? (text as Intl.StringNumericLiteral) : number);
 }
 
 /** A moment as text in a date format, its machine-readable form for `<time dateTime>`, and its full form. */

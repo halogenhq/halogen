@@ -2,8 +2,11 @@
 //! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
 
 use std::collections::BTreeMap;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
+use laravel::numeric::Decimal;
+use laravel::str::{Ulid, Uuid};
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::de::DeserializeOwned;
@@ -64,6 +67,27 @@ fn deserialize<T: DeserializeOwned>(value: Value) -> Option<T> {
     serde_json::from_value(value).ok()
 }
 
+/// `Number.MAX_SAFE_INTEGER`, the largest integer that a JavaScript number holds exactly.
+const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+
+/// `value` as the browser receives it: an integer that a JavaScript number can't hold exactly, past
+/// `Number.MAX_SAFE_INTEGER` either way, becomes its text, which Halogen's decoders read back (D1).
+/// The values of arrays and objects are converted too, and every other value stays as it is.
+pub fn to_wire(value: Value) -> Value {
+    match value {
+        Value::Number(number)
+            if number.as_u64().or(number.as_i64().map(i64::unsigned_abs)) > Some(MAX_SAFE_INTEGER) =>
+        {
+            Value::String(number.to_string())
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(to_wire).collect()),
+        Value::Object(entries) => {
+            Value::Object(entries.into_iter().map(|(key, value)| (key, to_wire(value))).collect())
+        }
+        value => value,
+    }
+}
+
 impl FormValue for String {
     type Input = String;
 
@@ -108,7 +132,9 @@ impl FormValue for Timestamp {
     }
 }
 
-/// Numbers also decode from numeric strings, which is what a `<select>` sends.
+/// Numbers also decode from numeric strings, which is what a `<select>` sends, and an integer past
+/// `Number.MAX_SAFE_INTEGER` is sent as one (see [`to_wire`]). A number out of the type's range
+/// doesn't decode.
 macro_rules! numbers {
     ($($ty:ty),* $(,)?) => {
         $(impl FormValue for $ty {
@@ -122,12 +148,12 @@ macro_rules! numbers {
             }
 
             fn encode(input: $ty) -> Value {
-                input.into()
+                to_wire(input.into())
             }
 
             fn from_query(value: Value) -> Value {
                 match Self::decode(value.clone()) {
-                    Some(number) if value.is_string() => number.into(),
+                    Some(number) if value.is_string() => Self::encode(number),
                     _ => value,
                 }
             }
@@ -135,7 +161,7 @@ macro_rules! numbers {
     };
 }
 
-numbers!(i16, i32, i64);
+numbers!(i8, i16, i32, i64, u8, u16, u32, u64, usize);
 
 /// As the integers, except that "NaN" and "inf", which parse as floats, are invalid.
 macro_rules! floats {
@@ -166,6 +192,43 @@ macro_rules! floats {
 }
 
 floats!(f32, f64);
+
+/// An exact decimal, sent as text so that no float rounds it on the way, such as `19.99`. A JSON
+/// number decodes too, through its shortest text.
+impl FormValue for Decimal {
+    type Input = Decimal;
+
+    fn decode(value: Value) -> Option<Decimal> {
+        match value {
+            Value::String(text) => text.trim().parse().ok(),
+            value @ Value::Number(_) => deserialize(value),
+            _ => None,
+        }
+    }
+
+    fn encode(input: Decimal) -> Value {
+        Value::String(input.to_string())
+    }
+}
+
+/// A value sent as its text, such as a UUID key or an IP address.
+macro_rules! texts {
+    ($($ty:ty),* $(,)?) => {
+        $(impl FormValue for $ty {
+            type Input = $ty;
+
+            fn decode(value: Value) -> Option<$ty> {
+                value.as_str()?.trim().parse().ok()
+            }
+
+            fn encode(input: $ty) -> Value {
+                Value::String(input.to_string())
+            }
+        })*
+    };
+}
+
+texts!(Uuid, Ulid, IpAddr, Ipv4Addr, Ipv6Addr);
 
 /// The form sends the plaintext, and the column's setter hashes it. A password bcrypt can't hash is
 /// a field error here, because the setter's error names no field.
@@ -210,7 +273,8 @@ pub(crate) fn is_date(text: &str) -> bool {
         })
 }
 
-/// A time of day, sent as `HH:MM` or `HH:MM:SS`. No time zone applies to it.
+/// A time of day, sent as `HH:MM` or `HH:MM:SS`, with a stored time's fraction of a second kept.
+/// No time zone applies to it.
 impl FormValue for civil::Time {
     type Input = civil::Time;
 
@@ -227,10 +291,43 @@ impl FormValue for civil::Time {
     }
 }
 
-/// Whether `text` is a time of day as `HH:MM` or `HH:MM:SS`, with nothing after it.
+/// A date and a time of day, sent as `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS`, with a stored
+/// time's fraction of a second kept, which no time zone shifts: the wall time as it was picked.
+impl FormValue for civil::DateTime {
+    type Input = civil::DateTime;
+
+    fn decode(value: Value) -> Option<civil::DateTime> {
+        match value {
+            Value::String(text)
+                if text
+                    .split_once('T')
+                    .is_some_and(|(date, time)| is_date(date) && is_time(time)) =>
+            {
+                text.parse().ok()
+            }
+            _ => None,
+        }
+    }
+
+    /// Whole seconds, as a date and time input sends.
+    fn encode(input: civil::DateTime) -> Value {
+        Value::String(input.strftime("%Y-%m-%dT%H:%M:%S").to_string())
+    }
+}
+
+/// Whether `text` is a time of day as `HH:MM`, `HH:MM:SS` or `HH:MM:SS.fffffffff`, with nothing
+/// after it. The fraction is what a stored time with sub-second precision serializes to, which a
+/// picker sends back unchanged until the user edits it.
 fn is_time(text: &str) -> bool {
-    let bytes = text.as_bytes();
+    let (time, fraction) = text
+        .split_once('.')
+        .map_or((text, None), |(time, fraction)| (time, Some(fraction)));
+    let bytes = time.as_bytes();
+    let fraction_fits = fraction.is_none_or(|fraction| {
+        bytes.len() == 8 && (1..=9).contains(&fraction.len()) && fraction.bytes().all(|byte| byte.is_ascii_digit())
+    });
     matches!(bytes.len(), 5 | 8)
+        && fraction_fits
         && bytes.iter().enumerate().all(|(i, byte)| {
             if i == 2 || i == 5 {
                 *byte == b':'
@@ -510,7 +607,11 @@ impl FormInput {
                     let current = stored.and_then(option_text);
                     current.is_some_and(|current| option_text(value) == Some(current))
                         || (resource.can_view_any(user).await?
-                            && resource.record_option(user, &options, value).await?.is_some())
+                            && resource
+                                .record_options_for(user, &options, std::slice::from_ref(value))
+                                .await?
+                                .iter()
+                                .all(Option::is_some))
                 }
             };
             if !allowed {
@@ -677,6 +778,90 @@ mod tests {
     }
 
     #[test]
+    fn every_integer_type_decodes_within_its_range() {
+        assert_eq!(i8::decode(json!(-128)), Some(-128));
+        assert_eq!(i8::decode(json!(128)), None);
+        assert_eq!(u8::decode(json!("255")), Some(255));
+        assert_eq!(u8::decode(json!(-1)), None);
+        assert_eq!(u16::decode(json!(65_535)), Some(65_535));
+        assert_eq!(u32::decode(json!(" 7 ")), Some(7));
+        assert_eq!(usize::decode(json!(3)), Some(3));
+        assert_eq!(u64::decode(json!(u64::MAX)), Some(u64::MAX));
+        assert_eq!(u64::decode(json!("18446744073709551615")), Some(u64::MAX));
+        assert_eq!(u64::decode(json!("18446744073709551616")), None);
+        assert_eq!(<Option<u32>>::decode(Value::Null), Some(None));
+    }
+
+    #[test]
+    fn an_integer_past_what_a_javascript_number_holds_is_sent_as_text() {
+        let safe = (1_u64 << 53) - 1;
+        assert_eq!(u64::encode(safe), json!(safe));
+        assert_eq!(u64::encode(safe + 1), json!("9007199254740992"));
+        assert_eq!(i64::encode(-(1_i64 << 53)), json!("-9007199254740992"));
+        assert_eq!(
+            u64::from_query(json!("18446744073709551615")),
+            json!("18446744073709551615")
+        );
+        assert_eq!(through_query::<u64>(u64::MAX), Some(u64::MAX));
+        assert_eq!(
+            to_wire(json!({ "id": u64::MAX, "views": 3, "tags": [1, i64::MIN], "rating": 4.5 })),
+            json!({ "id": "18446744073709551615", "views": 3, "tags": [1, "-9223372036854775808"], "rating": 4.5 })
+        );
+    }
+
+    #[test]
+    fn a_decimal_travels_as_exact_text() {
+        let price: Decimal = "19.99".parse().unwrap();
+        assert_eq!(Decimal::encode(price.clone()), json!("19.99"));
+        assert_eq!(Decimal::decode(json!(" 19.99 ")), Some(price.clone()));
+        assert_eq!(Decimal::decode(json!(19.99)), Some(price));
+        let exact = "0.1000000000000000055511151231257827";
+        assert_eq!(
+            Decimal::decode(json!(exact)).map(|value| value.to_string()).as_deref(),
+            Some(exact)
+        );
+        for invalid in [json!("NaN"), json!("1,5"), json!(""), json!(true)] {
+            assert_eq!(Decimal::decode(invalid.clone()), None, "{invalid}");
+        }
+        assert_eq!(<Option<Decimal>>::decode(Value::Null), Some(None));
+    }
+
+    #[test]
+    fn keys_and_addresses_decode_from_their_text() {
+        let uuid: Uuid = "67e55044-10b1-426f-9247-bb680e5fe0c8".parse().unwrap();
+        assert_eq!(Uuid::decode(Uuid::encode(uuid)), Some(uuid));
+        assert_eq!(Uuid::decode(json!("not-a-uuid")), None);
+        let ulid: Ulid = "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse().unwrap();
+        assert_eq!(Ulid::decode(json!("01ARZ3NDEKTSV4RRFFQ69G5FAV")), Some(ulid));
+        assert_eq!(Ulid::encode(ulid), json!("01ARZ3NDEKTSV4RRFFQ69G5FAV"));
+        assert_eq!(IpAddr::decode(json!("2001:db8::1")), "2001:db8::1".parse().ok());
+        assert_eq!(Ipv4Addr::decode(json!("192.0.2.1")), Some(Ipv4Addr::new(192, 0, 2, 1)));
+        assert_eq!(Ipv4Addr::decode(json!("2001:db8::1")), None);
+        assert_eq!(IpAddr::decode(json!(19202)), None);
+        assert_eq!(<Vec<Uuid>>::decode(json!([uuid.to_string()])), Some(vec![uuid]));
+    }
+
+    #[test]
+    fn a_date_and_time_is_the_wall_time_as_picked() {
+        let at = civil::date(2026, 12, 4).at(18, 30, 0, 0);
+        assert_eq!(civil::DateTime::decode(json!("2026-12-04T18:30")), Some(at));
+        assert_eq!(civil::DateTime::decode(json!("2026-12-04T18:30:00")), Some(at));
+        assert_eq!(civil::DateTime::encode(at), json!("2026-12-04T18:30:00"));
+        let stored = civil::date(2026, 12, 4).at(18, 30, 0, 123_456_000);
+        assert_eq!(civil::DateTime::decode(json!(stored.to_string())), Some(stored));
+        for invalid in [
+            json!("2026-12-04T18:30:00."),
+            json!("2026-12-04T18:30.5"),
+            json!("2026-12-04T18:30:00Z"),
+            json!("2026-12-04T18:30:00+07:00"),
+            json!("2026-12-04 18:30"),
+            json!("2026-12-04"),
+        ] {
+            assert_eq!(civil::DateTime::decode(invalid.clone()), None, "{invalid}");
+        }
+    }
+
+    #[test]
     fn floats_are_finite() {
         for text in ["NaN", "nan", "inf", "-inf", "infinity", "1e999"] {
             let mut form = input(json!({ "a": text, "b": text }), &["a", "b"]);
@@ -747,9 +932,15 @@ mod tests {
     fn a_time_is_only_a_time_of_day() {
         assert_eq!(civil::Time::decode(json!("14:30")), Some(civil::time(14, 30, 0, 0)));
         assert_eq!(civil::Time::decode(json!("09:05:07")), Some(civil::time(9, 5, 7, 0)));
+        assert_eq!(
+            civil::Time::decode(json!("09:05:07.5")),
+            Some(civil::time(9, 5, 7, 500_000_000))
+        );
         for invalid in [
             json!("9:05"),
-            json!("14:30:00.5"),
+            json!("14:30:00."),
+            json!("14:30:00.1234567891"),
+            json!("14:30:00.5Z"),
             json!("24:00"),
             json!("2026-12-02T14:30:00"),
             json!(1430),

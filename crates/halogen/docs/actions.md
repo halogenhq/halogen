@@ -9,15 +9,24 @@
 - [URL actions](#url-actions)
 - [Bulk actions](#bulk-actions)
 - [Page actions](#page-actions)
+  - [User menu actions](#user-menu-actions)
 - [Built-in actions](#built-in-actions)
 
 ## Introduction
 
 An action is an operation that a user runs from the panel, such as publishing a post. It is a type, not a string: `#[derive(halogen::Action)]` names it on the wire by its type's name in kebab case, `publish-selected` for `PublishSelected`, and implementing `Action<PostResource>` makes it an action of the posts resource, whose records it receives typed. Lists and tests name it by its type, as `actions.add::<Publish>()` and `call_action::<PostResource, Publish>(..)`, so an action that isn't one of the resource's fails to compile.
 
-There are five kinds: record actions run on one record, [bulk actions](#bulk-actions) on the selected ones, [page actions](#page-actions) on no record, from a schema page's header, [user menu actions](#user-menu-actions) on no record, from the user menu, and [URL actions](#url-actions) only open a page. All but URL actions implement `authorize`, a required method, so none can be added without its authorization.
+An action is one of five kinds:
 
-A run of a record action finds the record in the resource's `query` scope, checks that the record offers the action to the user, validates the modal's input, and runs `handle`, inside a transaction when the panel wraps its writes in one (see [Requests and writes](panel.md#requests-and-writes)). It then dispatches `halogen::events::ActionRan` with the changes to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
+- A record action runs on one record, from its row.
+- A [bulk action](#bulk-actions) runs on the records selected in the list.
+- A [page action](#page-actions) runs on no record, from a schema page's header.
+- A [user menu action](#user-menu-actions) runs on no record, from the user menu.
+- A [URL action](#url-actions) only opens a page.
+
+All but URL actions implement `authorize`, a required method, so none can be added without its authorization.
+
+A run of a record action finds the record in the resource's `query` scope, checks that the record offers the action to the user, validates the modal's input, and runs `handle`, inside a transaction when the panel wraps its writes in one (see [Requests and writes](panel.md#requests-and-writes)). It then dispatches `halogen::events::ActionRan` with the changes that the run made to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
 
 ## Record actions
 
@@ -26,7 +35,7 @@ The Forge's editors publish a post, at once or at the time the modal sets:
 ```rust
 # use app::*;
 use halogen::form::DateTimePicker;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -66,34 +75,30 @@ impl Action<PostResource> for Publish {
             .published(true)
             .published_at(input.published_at.unwrap_or_else(Timestamp::now))
             .await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Published.").body(post.title.clone()).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(Notification::new("Published.").body(post.title.clone())))
     }
 }
 # fn main() {}
 ```
 
-`definition` builds on the definition it is given, as a resource's `form` builds on its form, so that its closures' records are typed. `authorize` decides whether the user may run the action on a record, usually through a policy method: a record it denies doesn't offer the action, and a request that runs it anyway gets a `403` with the denial's message. `handle` writes the record through the model, as `post.update().published(true).await`, so the model's hooks and events run. An error from `handle` rolls the write back, and a client error, such as `laravel::abort_with(409, "..")`, shows its message as a danger toast.
+`definition` builds on the definition it is given, as a resource's `form` builds on its form, so that its closures' records are typed. `authorize` decides whether the user may run the action on a record, usually through a policy method: a record it denies doesn't offer the action, and a request that runs it anyway gets a `403` with the denial's message. `handle` writes the record through the model, as `post.update().published(true).await`, so that the model's hooks and events run, and returns the [result](#results-and-notifications) that the user sees. An error from `handle` rolls the write back, and a client error, such as `laravel::abort_with(409, "..")`, shows its message as a danger toast.
 
 ## Modals and input
 
-`type Input = ()` runs the action without a modal, or after a confirmation with `requires_confirmation()`. A struct that derives `halogen::Input`, `Serialize` and `Deserialize` is what a modal collects: the derive gives each of its fields a typed key, such as `PublishInput::published_at`, which the modal's [fields](fields.md) take in `schema((..))`, as a resource's form fields take a model's columns. The server validates the input with the fields' rules, as a create form's, decodes it into the struct, and passes it to `handle`; a value that doesn't decode is its field's error.
+An action with `type Input = ()` runs without a modal, or after a confirmation when its definition says `requires_confirmation()`. An action that collects input names a struct that derives `halogen::Input`, `Serialize` and `Deserialize`. The derive gives each of the struct's fields a typed key, such as `PublishInput::published_at`, which the modal's [fields](fields.md) take in `schema((..))`, as a resource's form fields take a model's columns. The server validates the input with the fields' rules, as it validates a create form, decodes it into the struct and passes it to `handle`; a value that doesn't decode is its field's error.
 
 A modal's fields work as a form's do, conditions included, within these limits:
 
 - A field can't be `unique`, since an input has no table to check it against; the panel fails to boot.
-- A relationship select chooses among the records that the resource's form offers on the column of the same name and title, so both keep to the same scope and policy. The panel fails to boot when the form has no such select.
-- A file field uploads for a field of a resource's form, so a modal holds none.
+- A relationship select chooses among the records that the resource's form offers on the column of the same name and title, so that both keep to the same scope and policy. The panel fails to boot when the form has no such select.
+- A file field uploads for a column of a resource's form, so a modal holds none.
 
 Handing a post to another writer chooses among the staff that the post form's author select offers:
 
 ```rust
 # use app::*;
-use halogen::action::ModalWidth;
 use halogen::form::Select;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Width};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
@@ -121,7 +126,7 @@ impl Action<PostResource> for ChangeAuthor {
             .modal_description("The new author can edit, publish and delete it.")
             .modal_submit_action_label("Change author")
             .modal_icon(Icon::UserPen)
-            .modal_width(ModalWidth::Medium)
+            .modal_width(Width::Medium)
             .rate_limit(5)
     }
 
@@ -131,35 +136,42 @@ impl Action<PostResource> for ChangeAuthor {
 
     async fn handle(post: &mut Post, _user: &User, input: ChangeAuthorInput) -> laravel::Result<ActionResult> {
         post.update().user_id(input.user_id).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Author changed.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Author changed."))
     }
 }
 # fn main() {}
 ```
 
-`modal_heading`, which defaults to the action's label, `modal_description`, `modal_submit_action_label`, which defaults to "Confirm" or "Submit", `modal_icon` and `modal_width` shape the modal. `slide_over()` opens it as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers.
+The definition's `modal_*` methods shape the modal:
+
+| Method | Sets | Unless set |
+|---|---|---|
+| `modal_heading` | The modal's heading | The action's label |
+| `modal_description` | The text under the heading | A confirmation asks whether to go on |
+| `modal_submit_action_label` | The label of the button that runs the action | "Confirm" for a confirmation, "Submit" for a modal with fields |
+| `modal_icon` | The icon beside the heading | A warning sign for a confirmation |
+| `modal_width` | How wide the modal is at most | `Width::Medium` for a confirmation or a slide-over, `Width::TwoExtraLarge` for a modal with fields |
+
+`modal_width` takes a `halogen::Width`, the same sizes that the panel's [content width](panel.md#layout) takes, from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`. `slide_over()` opens the modal as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers.
 
 ## How an action shows
 
 | Option | Does |
 |---|---|
-| `label`, `icon`, `color` | The trigger's text, icon and color. The label defaults to the type's name in sentence case. |
-| `button()`, `link()`, `icon_button()` | Shows the trigger as a button, a link, or an icon alone. |
-| `tooltip("..")` | Explains the trigger on hover. |
+| `label`, `icon`, `color` | The trigger's text, icon and color. The label defaults to the type's name in sentence case, "Publish selected" for `PublishSelected`. |
+| `button()`, `link()`, `icon_button()` | Shows the trigger as a button, a link, or its icon alone, which its label still names for assistive technology and shows as its tooltip. |
+| `tooltip("..")` | The text that shows when the pointer or the focus rests on the trigger. |
 | `visible(\|record\| ..)` | Hides the action on the records for which the closure is false. |
 | `disabled(\|record\| ..)` | Shows it disabled on the records for which the closure is true. |
 | `authorization_tooltip()` | Shows it disabled, with `authorize`'s denial as its tooltip, rather than hiding it from a user it denies. |
 | `requires_confirmation()` | Asks before running an action without input. |
-| `rate_limit(5)` | Runs at most that many times a minute for each user, on each record; above it, a `429` with a toast that says when to try again. |
+| `rate_limit(5)` | Runs at most that many times a minute for each user, on each record for a record action; above it, a `429` with a toast that says when to try again. |
 
 A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. The moderation queue's actions are one click each, and a viewer sees why they can't mark a comment as spam:
 
 ```rust
 # use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
@@ -188,10 +200,7 @@ impl Action<CommentResource> for MarkAsSpam {
 
     async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         comment.update().status(CommentStatus::Spam).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Comment marked as spam.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Comment marked as spam."))
     }
 }
 # fn main() {}
@@ -199,11 +208,24 @@ impl Action<CommentResource> for MarkAsSpam {
 
 ## Results and notifications
 
-`handle` returns an `ActionResult`: the `notification` that the run shows as a toast, if any, and the page it goes to, `redirect`, if any, such as `PostResource::url(ResourcePage::Edit(&post.id))?` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)); without one, the user stays on the page the action ran from. A `Notification` has a title, a `body`, a `status` (`Success`, `Warning`, `Danger` or `Info`, which is the default) that gives its color and icon, an `icon` and `icon_color` that replace them, and a `duration`, or `persistent()` to keep the toast until the user closes it or follows its link. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post.
+`handle` returns an `ActionResult`, which says what the user sees after the run:
+
+| Result | Shows |
+|---|---|
+| `ActionResult::success("Published.")` | A success toast, of a title or of a whole `Notification`. |
+| `ActionResult::danger("Nothing to send.")` | A danger toast, for a run that did nothing the user asked for. |
+| `ActionResult::notify(notification)` | The notification with its own status, such as a warning or an info toast that tells what the run found. |
+| `ActionResult::none()` | No toast of its own; a [schema page's](panel.md#schema-pages) `submit` then shows "Saved.". |
+
+`.redirect(url)` sends the user to another page after any of them, as `ActionResult::success("Duplicated.").redirect(PostResource::url(ResourcePage::Edit(&copy.id))?)` opens a copy's edit page (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)). Without it, the user stays on the page the action ran from.
+
+A `Notification` has a title and a `body`, and a `status`, `Success`, `Warning`, `Danger` or `Info`, the default, which gives its color and icon; `icon` and `icon_color` replace them. Its toast closes on its own after the panel's usual time or the `duration` it sets, and `persistent()` keeps it until the user dismisses it. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server; a link whose URL isn't relative or `http`, `https`, `mailto` or `tel` keeps the notification from being sent. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post.
 
 ## Listing a resource's actions
 
-A resource lists its actions in `record_actions`, in the order the rows show them, and groups some in a dropdown menu with `ActionGroup`; `toolbar_actions` lists its bulk actions, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in one's. An action compiles in a resource's list only when it is that resource's, and two actions of one name, or a modal that can't be submitted, such as one whose conditions read each other in a cycle, fail the boot. Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete. The moderation queue approves a comment, or the selected ones, with one click:
+A resource lists its record actions in `record_actions`, in the order the rows show them, and groups some in a dropdown menu with `ActionGroup`. It lists its bulk actions in `toolbar_actions`, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in action's. Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete.
+
+An action compiles in a resource's list only when it is that resource's. Two actions of one name, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot. The moderation queue approves a comment, or the selected ones, with one click:
 
 ```rust
 # use app::*;
@@ -212,12 +234,12 @@ use halogen::action::{
 };
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
 use laravel::auth::Access;
 
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = "author_name")]
+#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = Comment::author_name)]
 impl CommentResource {
     fn form(form: Form<Comment>) -> Form<Comment> {
         form.components((TextInput::new(Comment::author_name).required(),))
@@ -260,10 +282,7 @@ impl Action<CommentResource> for Approve {
 
     async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         comment.update().status(CommentStatus::Approved).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Comment approved.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Comment approved."))
     }
 }
 
@@ -294,7 +313,7 @@ impl BulkAction<CommentResource> for ApproveSelected {
 
 ## URL actions
 
-A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens it in a new tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action. A URL action has no `authorize`, since it writes nothing: link only to what the user may see. `add_url` lists it, in a group or on its own. A syndicated post links to where it first ran:
+A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens the page in another tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action, since a `javascript:` URL could run script in the panel. A URL action has no `authorize`, since it writes nothing, so link only to what the user may see. `add_url` lists it, in a group or on its own. A syndicated post links to where it first ran:
 
 ```rust
 # use app::*;
@@ -313,7 +332,7 @@ fn open_original() -> UrlAction<Post> {
         .open_url_in_new_tab()
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -337,7 +356,7 @@ impl PostResource {
 
 ## Bulk actions
 
-A bulk action runs on the selected records, each on its own. It is declared as an action is, implementing `BulkAction<R>`, whose `handle` takes one record and the input, validated once, by reference:
+A bulk action runs on the selected records, each on its own. It is declared as a record action is, implementing `BulkAction<R>`, whose `handle` takes one record and the input, which the panel validates once and passes by reference:
 
 ```rust
 # use app::*;
@@ -381,7 +400,9 @@ impl BulkAction<PostResource> for PublishSelected {
 # fn main() {}
 ```
 
-The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record runs in its own transaction, when the panel wraps its writes in them, and dispatches `BulkActionRan`; an error from `handle` rolls that record back and counts it as failed. The toast sums up the run: a success when it ran on every record, a warning when it skipped some, and a danger when it ran on none. `deselect_records_after_completion()` clears the selection afterwards; it stays by default, so that another bulk action can run on the same records. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 by default, runs on none.
+The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record runs in its own transaction, when the panel wraps its writes in them, and dispatches `BulkActionRan`; an error from `handle` rolls that record back and counts it as failed. The toast sums up the run: a success when it ran on every record, a warning when it skipped or failed on some, and a danger when it ran on none.
+
+`deselect_records_after_completion()` clears the selection after the run; by default it stays, so that another bulk action can run on the same records. A bulk action's `rate_limit` counts each run of it by a user. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on none.
 
 ## Page actions
 
@@ -391,7 +412,7 @@ A page action runs from the header of a [schema page](panel.md#schema-pages), on
 # use app::*;
 use halogen::action::PageAction;
 use halogen::form::TextInput;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
 use laravel::auth::Access;
 use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
@@ -431,10 +452,7 @@ impl PageAction<SettingsPage> for SendTestEmail {
             .subject("A test email from The Forge")
             .text("The publication's mail settings work.");
         mail::to(&input.to).send(message).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new(format!("Test email sent to {}.", input.to)).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(format!("Test email sent to {}.", input.to)))
     }
 }
 # fn main() {}
@@ -447,7 +465,7 @@ A user menu action runs from the [user menu](panel.md#navigation), for the logge
 ```rust
 # use app::*;
 use halogen::action::UserMenuAction;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 
 use crate::models::{Post, PostPolicy, User};
@@ -484,10 +502,7 @@ impl UserMenuAction<User> for ClearMyDrafts {
             PostPolicy::delete(user, &draft).authorize()?;
             draft.delete().await?;
         }
-        Ok(ActionResult {
-            notification: Some(Notification::new(format!("Deleted {count} drafts.")).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(format!("Deleted {count} drafts.")))
     }
 }
 # fn main() {}

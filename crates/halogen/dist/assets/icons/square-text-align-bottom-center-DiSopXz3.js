@@ -1,0 +1,1 @@
+import{t as e}from"../icon-runtime-B1QTy6HN.js";var t={name:`square-text-align-bottom-center`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}],[`path`,{d:`M8 13h8`,key:`1s9po7`}],[`path`,{d:`M10 17h4`,key:`pvmtpo`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

@@ -1,0 +1,25 @@
+error[E0277]: `(halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>)` isn't a list of table columns for this model
+  --> tests/ui/table_of_more_than_32_columns.rs:10:42
+   |
+10 |       let _ = Table::<Post>::new().columns((
+   |  __________________________________-------_^
+   | |                                  |
+   | |                                  required by a bound introduced by this call
+11 | |         c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(),
+12 | |         c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(), c(),
+13 | |     ));
+   | |_____^ expected a tuple, array or `Vec` of columns bound to this table's model
+   |
+   = help: the trait `IntoColumns<Post>` is not implemented for `(halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Post, String>)`
+   = note: write the columns as a tuple to mix types: `(TextColumn::new(Post::title), IconColumn::new(Post::published).boolean())`
+   = note: a tuple holds up to 32 columns: call `.columns(..)` again with the rest
+   = note: an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description
+   = help: the following other types implement trait `IntoColumns<M>`:
+             (T₁, T₂, …, Tₙ) for tuples of arity 1 up to and including 32
+note: required by a bound in `halogen::table::Table::<M>::columns`
+  --> src/table/mod.rs
+   |
+   | impl<M: 'static> Table<M> {
+...
+   |     pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
+   |                                            ^^^^^^^^^^^^^^ required by this bound in `Table::<M>::columns`

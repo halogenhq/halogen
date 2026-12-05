@@ -4,7 +4,7 @@ use halogen::form::{
     RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table, TextColumn};
-use halogen::{Color, HasOptions, Icon, Status};
+use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::Timestamp;
 use laravel::validation::Rule;
@@ -27,13 +27,15 @@ const LANGUAGES: [(&str, &str); 6] = [
 
 /// The magazine's talks, workshops and socials, at a venue or online. Moderators run their
 /// logistics; the agenda is the editors' programme, which `AgendaItemPolicy` guards slot by slot.
+/// Its list is one of the widest, so its pages take the window's whole width.
 #[halogen::resource(
     model = Meetup,
     policy = MeetupPolicy,
     navigation_icon = Icon::CalendarDays,
     navigation_group = Desk::Events,
     navigation_sort = 1,
-    record_title_attribute = "title"
+    record_title_attribute = Meetup::title,
+    max_content_width = Width::Full
 )]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
@@ -45,15 +47,8 @@ impl MeetupResource {
                     .column_span_full(),
                 ToggleButtons::new(Meetup::kind)
                     .options(MeetupKind::options())
-                    .colors([
-                        (MeetupKind::Workshop, Color::Warning),
-                        (MeetupKind::Social, Color::Success),
-                    ])
-                    .icons([
-                        (MeetupKind::Talk, Icon::Presentation),
-                        (MeetupKind::Workshop, Icon::Hammer),
-                        (MeetupKind::Social, Icon::Coffee),
-                    ])
+                    .colors(MeetupKind::colors())
+                    .icons(MeetupKind::icons())
                     .default(MeetupKind::Talk)
                     .grouped(),
                 // Masterclasses are by invitation: the form shows the level but can't choose it.

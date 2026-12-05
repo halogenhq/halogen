@@ -10,6 +10,8 @@ pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
+            // The magazine's name, which `.env.example` gives the panel's brand.
+            ("APP_NAME", "The Forge"),
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
             // The URLs that tests compare, whatever the developer's `.env` serves the demo on.

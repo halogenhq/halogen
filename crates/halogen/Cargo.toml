@@ -11,6 +11,15 @@ keywords.workspace = true
 categories.workspace = true
 include = ["/src", "/resources", "/dist", "/docs", "/README.md", "/LICENSE.md"]
 
+[features]
+default = ["xlsx", "custom-components", "generators"]
+# Excel workbooks for queued exports, `ExportFormat::Xlsx`.
+xlsx = ["dep:rust_xlsxwriter"]
+# Fields, columns, entries, pages, widgets and render hooks that the host's own React renders.
+custom-components = ["dep:ts-rs"]
+# `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
+generators = ["dep:syn"]
+
 [dependencies]
 halogen-macros = { path = "../halogen-macros", version = "0.1.0" }
 halogen-schema = { path = "../halogen-schema", version = "0.1.0" }
@@ -23,14 +32,18 @@ percent-encoding = "2"
 # but only with a database driver. Keep it on the sqlx version that laravel-rust uses.
 sqlx = { version = "0.9", default-features = false, features = ["json"] }
 # Reads the host's model structs for `make:halogen-resource --generate`.
-syn = { version = "2", features = ["full"] }
+syn = { version = "2", features = ["full", "visit"], optional = true }
 ammonia = "4.2"
 # Types the props of the host's custom components (`halogen::custom`), which hosts derive through `halogen::TS`.
-ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }
+ts-rs = { version = "12.0.1", features = ["serde-json-impl"], optional = true }
 # Writes a queued export's XLSX file.
-rust_xlsxwriter = "0.105.0"
+rust_xlsxwriter = { version = "0.105.0", optional = true }
 # Logs the security events, as laravel-rust's logging reads `tracing`'s macros.
 tracing = "0.1.44"
+# Compresses the panel's responses and its bundle through `laravel::http::layer`, on laravel-rust's version.
+tower-http = { version = "0.7", default-features = false, features = ["compression-br", "compression-gzip"] }
+# Types the bundle's files by their extensions, as laravel-rust's asset route does.
+mime_guess = "2"
 
 [dev-dependencies]
 trybuild = "1"

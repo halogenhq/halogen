@@ -37,8 +37,13 @@ async function submit(page: Page) {
 }
 
 test('the post form shows, hides and submits its fields by their conditions', async ({ page, run }) => {
+    // The requests to the server, apart from the icon chunks that the sidebar still loads.
     let requests: string[] | null = null;
-    page.on('request', (request) => requests?.push(`${request.method()} ${request.url()}`));
+    page.on(
+        'request',
+        (request) =>
+            ['fetch', 'xhr'].includes(request.resourceType()) && requests?.push(`${request.method()} ${request.url()}`),
+    );
     await logIn(page);
 
     // Toggling shows and hides the field in the browser alone.

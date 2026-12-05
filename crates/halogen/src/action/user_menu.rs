@@ -35,7 +35,7 @@ use crate::schema;
 ///     }
 ///
 ///     async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
-///         Ok(ActionResult::default())
+///         Ok(ActionResult::none())
 ///     }
 /// }
 ///

@@ -10,7 +10,7 @@
 
 ## Introduction
 
-Halogen renders its built-in fields, columns, entries, widgets and pages with the React bundle inside the crate, so an application needs no Node for them. When the panel needs a component that Halogen doesn't have, such as a map, the application writes it in React, in an ES module of its own that the panel loads. A Rust struct types the component's props and ts-rs exports it to TypeScript, so the server and the component read the same type. A plugin packages resources, pages, navigation items, render hooks and asset modules under an ID, for one application or for many.
+Halogen renders its built-in fields, columns, entries, widgets and pages with the React bundle inside the crate, so an application needs no Node for them. When the panel needs a component that Halogen doesn't have, such as a map, the application writes it in React, in an ES module of its own that the panel loads. A Rust struct types the component's props and ts-rs exports it to TypeScript, so the server and the component read the same type. Custom components and `halogen::TS` come with the crate's `custom-components` feature, which is on by default (see [Cargo features](installation.md#cargo-features)). A plugin packages resources, pages, navigation items, render hooks and asset modules under an ID, for one application or for many.
 
 ## Asset modules
 
@@ -86,7 +86,7 @@ impl CustomColumn for LocationColumn {
     type Props = LocationProps;
 }
 
-#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = Venue::name)]
 impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.components((TextInput::new(Venue::name).required(),))
@@ -113,7 +113,7 @@ A custom page is a page of the panel that a component of your asset module rende
 use std::future::Future;
 
 use halogen::custom::CustomPage;
-use halogen::{HasLabel, Icon};
+use halogen::{HasLabel, Icon, Width};
 use laravel::auth::{Ability, Access};
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::Serialize;
@@ -145,6 +145,7 @@ impl CustomPage for CalendarPage {
     const TITLE: &'static str = "Calendar";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
     const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Newsroom);
+    const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
@@ -171,7 +172,9 @@ impl CustomPage for CalendarPage {
 # fn main() {}
 ```
 
-The page joins the sidebar's group of The Forge's `Desk::Newsroom`, a [navigation group](panel.md#navigation) typed as an enum. A user whom `authorize` denies doesn't see the page's sidebar item, and opening the page is a `403` with the denial's message. The component receives `props` beside the page's `title`, and the layout shows the `TITLE` as the heading. A visit to the page swaps only the content, so the sidebar stays mounted, as between Halogen's own pages. A component name in Halogen's own `Halogen/` namespace fails the boot.
+The page is at `{panel}/{SLUG}` and joins the sidebar's group of The Forge's `Desk::Newsroom`, a [navigation group](panel.md#navigation) typed as an enum. `NAVIGATION_LABEL`, `NAVIGATION_SORT` and `SHOULD_REGISTER_NAVIGATION` place its sidebar item as a schema page's arguments do, and `navigation_badge(user)` gives the item a badge that loads after the page, as The Forge's calendar counts the week's meetups. A user whom `authorize` denies doesn't see the item, and opening the page is a `403` with the denial's message.
+
+The component receives `props` beside the page's `title`, and the layout shows the `TITLE` as the heading, in content as wide as `MAX_CONTENT_WIDTH` sets, or else the panel's [content width](panel.md#layout): a month grid reads better the wider it is, so The Forge's calendar fills the window. A visit to the page swaps only the content, so the sidebar stays mounted, as between Halogen's own pages. A component name in Halogen's own `Halogen/` namespace fails the boot.
 
 ## Render hooks
 
@@ -190,7 +193,7 @@ The component's type implements `HookComponent`, with its `COMPONENT` and the ty
 
 ## Writing a plugin
 
-A plugin implements `Plugin<User>`: its `ID`, unique among the panel's plugins, the `SCHEMA` version it was built for, its `Config` section, and `register`, which adds what the plugin brings with the panel's own builder methods. The Forge's Redirects plugin keeps the old links of renamed posts: a post's slug follows its headline, so a better headline would otherwise break every link to the post.
+A plugin is a type that implements `Default` and `Plugin<User>`: its `ID`, unique among the panel's plugins, the `SCHEMA` version it was built for, its `Config` section, and `register`, which adds what the plugin brings with the panel's own builder methods. The panel builds the plugin with `Default`, so its settings come from its section, which the deploy sets, rather than from fields set in code. The Forge's Redirects plugin keeps the old links of renamed posts: a post's slug follows its headline, so a better headline would otherwise break every link to the post.
 
 ```rust
 # use app::*;
@@ -226,6 +229,7 @@ impl HookComponent for RedirectsNotice {
     type Props = RedirectsNoticeProps;
 }
 
+#[derive(Default)]
 pub struct Redirects;
 
 impl Plugin<User> for Redirects {
@@ -235,7 +239,7 @@ impl Plugin<User> for Redirects {
 
     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
         panel
-            .resource(RedirectResource::new())
+            .resource::<RedirectResource>()
             .page::<CheckLinkPage>()
             .navigation_item(
                 NavigationItem::new("Search Console")
@@ -260,9 +264,11 @@ const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
 # fn main() {}
 ```
 
-The host adds it with `Panel::new(..).plugin(Redirects)`. The panel registers its plugins as it registers itself, once the application's configuration is final, so each plugin receives its section. A section derives `laravel::config::Section`, and its fields read the environment, as `REDIRECTS_POST_PATH`. A plugin in the application's crate has its section discovered with the application's; a plugin crate discovers its own from its service provider's `config`, with `config.discover(env!("CARGO_CRATE_NAME"), env)`.
+The host adds it with `Panel::new(..).plugin::<Redirects>()`. The panel registers its plugins as it registers itself, once the application's configuration is final, so each plugin receives its section. A section derives `laravel::config::Section`, and its fields read the environment, as `REDIRECTS_POST_PATH`. A plugin in the application's crate has its section discovered with the application's; a plugin crate discovers its own from its service provider's `config`, with `config.discover(env!("CARGO_CRATE_NAME"), env)`, and the host adds that provider.
 
 A plugin ships its module inside its code. `AssetModule::embedded("redirects", BUNDLE, "redirects.js")` takes the directory that `laravel::embed!` embeds, which the panel serves at `/vendor/redirects/` as a package's assets, so the host copies nothing into `public`. The module imports its chunks by relative paths, and the import map loads the module and each chunk at the embedded file's content hash, which joins the panel's Inertia version. `.components([..]).pages([..])` lists what the module registers, which the boot checks against what the plugin renders. A plugin may also listen to the panel's [write events](resources.md#transactions-and-write-events), which carry every resource's writes: the Redirects plugin keeps a renamed post's old link inside the save's transaction.
+
+`laravel make:halogen-plugin Redirects` writes a plugin of the application in `src/admin/plugins/redirects.rs`, with an empty config section, and adds it to the panel. With `--crate`, it writes a plugin crate under `packages/` instead, with the service provider that discovers its section and a plugin of panels of any user type, and prints the steps that add it to the application: `cargo add --path`, the provider in `src/app.rs` and `.plugin::<..>()` on the panel. Both write `tests/redirects_plugin.rs`, which runs [the boot's checks](#what-the-boot-checks) on the plugin.
 
 ## What the boot checks
 
@@ -276,4 +282,4 @@ The panel's boot fails, naming the plugin, when:
 - it renders a component, in a render hook, a custom field, column, entry or widget, or a custom page, that none of its asset modules lists;
 - anything it adds has a problem of its own, as a resource of the application would.
 
-`halogen::testing::assert_plugin_conforms(Redirects)` runs these checks in a test (see [Testing](testing.md#the-boot-check)). The schema's version, and what it promises a plugin across releases, is in [Version support](version-support.md#the-schema).
+`halogen::testing::assert_plugin_conforms::<User, Redirects>()` runs these checks in a test (see [Testing](testing.md#the-boot-check)). The schema's version, and what it promises a plugin across releases, is in [Version support](version-support.md#the-schema).

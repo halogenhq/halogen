@@ -11,7 +11,7 @@ use crate::models::{Post, User};
 #[halogen::relation_manager(
     relationship = User::reviewed_posts,
     foreign_key = Post::reviewer_id,
-    record_title_attribute = "title",
+    record_title_attribute = Post::title,
     label = "Reviews",
     icon = Icon::ClipboardCheck
 )]
@@ -29,11 +29,11 @@ impl ReviewsRelationManager {
             .cursor_paginate()
     }
 
-    fn header_actions(actions: HeaderActions) -> HeaderActions {
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<AssociateAction>()
     }
 
-    fn record_actions(actions: RecordActions) -> RecordActions {
+    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
         actions.add::<DissociateAction>()
     }
 }
