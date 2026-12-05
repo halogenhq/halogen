@@ -1,8 +1,8 @@
 import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
 import { createContext, use, useState, type ReactNode } from 'react';
+import { announce } from '@ui-sdk/core';
 import { Icon } from '@/components/icon';
-import { announce } from '@/components/live-region';
 import { Button } from '@/components/ui/button';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
@@ -78,7 +78,7 @@ export function WizardLayout({ steps, renderStep, validate, validating, processi
                                 disabled={position > reached}
                                 aria-current={position === index ? 'step' : undefined}
                                 onClick={() => go(position)}
-                                className="flex items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
+                                className="flex items-center gap-3 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
                             >
                                 <span
                                     className={cn(

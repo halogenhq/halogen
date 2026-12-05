@@ -34,7 +34,7 @@ export function RadioField(props: FieldProps<Radio>) {
                 required={required}
                 disabled={disabled}
                 value={toKey(value)}
-                onValueChange={(next) => onChange(typeof next === 'string' ? (boolean ? next === 'true' : next) : null)}
+                onValueChange={(next) => onChange(next === null ? null : boolean ? next === 'true' : next)}
                 onBlur={onBlur}
                 aria-labelledby={`${id}-legend`}
                 aria-invalid={!!error}

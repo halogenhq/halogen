@@ -31,7 +31,7 @@ async function send(page: Page) {
 /** Creates the post and returns the JSON the form submitted. */
 async function submit(page: Page) {
     const body = await send(page);
-    await page.getByText('Post created').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
     return body;
 }
 

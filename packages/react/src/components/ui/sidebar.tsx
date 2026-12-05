@@ -1,6 +1,5 @@
 import * as React from 'react';
-import { mergeProps } from '@base-ui/react/merge-props';
-import { useRender } from '@base-ui/react/use-render';
+import { mergeProps, renderElement, type RenderProp } from '@ui-sdk/react/primitive';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
@@ -259,8 +258,8 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
             variant="ghost"
             size="icon-sm"
             className={cn(className)}
-            onClick={(event) => {
-                onClick?.(event);
+            onClick={(event, details) => {
+                onClick?.(event, details);
                 toggleSidebar();
             }}
             {...props}
@@ -362,10 +361,13 @@ function SidebarGroupLabel({
     className,
     render,
     ...props
-}: useRender.ComponentProps<'div'> & React.ComponentProps<'div'>) {
-    return useRender({
-        defaultTagName: 'div',
-        props: mergeProps<'div'>(
+}: React.ComponentProps<'div'> & {
+    render?: RenderProp;
+} & React.ComponentProps<'div'>) {
+    return renderElement(
+        'div',
+        mergeProps(
+            { 'data-slot': 'sidebar-group-label', 'data-sidebar': 'group-label' },
             {
                 className: cn(
                     'flex h-7 shrink-0 items-center rounded-sm px-2 text-xs font-medium text-sidebar-muted transition-[margin,opacity] duration-(--duration-slow) ease-out group-data-[collapsible=icon]:-mt-7 group-data-[collapsible=icon]:opacity-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>svg]:size-4 [&>svg]:shrink-0',
@@ -375,11 +377,7 @@ function SidebarGroupLabel({
             props,
         ),
         render,
-        state: {
-            slot: 'sidebar-group-label',
-            sidebar: 'group-label',
-        },
-    });
+    );
 }
 
 function SidebarMenu({ className, ...props }: React.ComponentProps<'ul'>) {
@@ -388,20 +386,6 @@ function SidebarMenu({ className, ...props }: React.ComponentProps<'ul'>) {
             data-slot="sidebar-menu"
             data-sidebar="menu"
             className={cn('flex w-full min-w-0 flex-col gap-0', className)}
-            {...props}
-        />
-    );
-}
-
-function SidebarMenuBadge({ className, ...props }: React.ComponentProps<'div'>) {
-    return (
-        <div
-            data-slot="sidebar-menu-badge"
-            data-sidebar="menu-badge"
-            className={cn(
-                'pointer-events-none absolute top-1/2 right-1 flex h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-md px-1 text-xs font-medium text-sidebar-muted tabular-nums select-none peer-hover/menu-button:text-sidebar-accent-foreground peer-data-active/menu-button:text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden',
-                className,
-            )}
             {...props}
         />
     );
@@ -448,28 +432,29 @@ function SidebarMenuButton({
     tooltip,
     className,
     ...props
-}: useRender.ComponentProps<'button'> &
-    React.ComponentProps<'button'> & {
+}: React.ComponentProps<'button'> & {
+    render?: RenderProp;
+} & React.ComponentProps<'button'> & {
         isActive?: boolean;
         tooltip?: string | React.ComponentProps<typeof TooltipContent>;
     } & VariantProps<typeof sidebarMenuButtonVariants>) {
     const { isMobile, state } = useSidebar();
-    const comp = useRender({
-        defaultTagName: 'button',
-        props: mergeProps<'button'>(
+    const comp = renderElement(
+        'button',
+        mergeProps(
+            {
+                'data-slot': 'sidebar-menu-button',
+                'data-sidebar': 'menu-button',
+                'data-size': size,
+                'data-active': isActive ? '' : undefined,
+            },
             {
                 className: cn(sidebarMenuButtonVariants({ variant, size }), className),
             },
             props,
         ),
-        render: !tooltip ? render : <TooltipTrigger render={render} />,
-        state: {
-            slot: 'sidebar-menu-button',
-            sidebar: 'menu-button',
-            size,
-            active: isActive,
-        },
-    });
+        !tooltip ? render : <TooltipTrigger render={render} />,
+    );
 
     if (!tooltip) {
         return comp;
@@ -482,10 +467,24 @@ function SidebarMenuButton({
     }
 
     return (
-        <Tooltip>
+        <Tooltip disabled={state !== 'collapsed' || isMobile}>
             {comp}
-            <TooltipContent side="right" align="center" hidden={state !== 'collapsed' || isMobile} {...tooltip} />
+            <TooltipContent side="right" align="center" {...tooltip} />
         </Tooltip>
+    );
+}
+
+function SidebarMenuBadge({ className, ...props }: React.ComponentProps<'div'>) {
+    return (
+        <div
+            data-slot="sidebar-menu-badge"
+            data-sidebar="menu-badge"
+            className={cn(
+                'pointer-events-none absolute top-1/2 right-1 flex h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-md px-1 text-xs font-medium text-sidebar-muted tabular-nums select-none peer-hover/menu-button:text-sidebar-accent-foreground peer-data-active/menu-button:text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden',
+                className,
+            )}
+            {...props}
+        />
     );
 }
 

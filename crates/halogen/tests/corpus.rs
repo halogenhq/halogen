@@ -913,7 +913,7 @@ fn tags_input() -> Vec<Value> {
         json!({ "tags": ["rust"], "keywords": "async,traits" }),
         vec![
             role("combobox", "Tags"),
-            role("textbox", "Keywords"),
+            role("combobox", "Keywords"),
             text("rust"),
             text("async"),
         ],

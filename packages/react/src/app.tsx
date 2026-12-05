@@ -1,5 +1,3 @@
-import { CSPProvider } from '@base-ui/react/csp-provider';
-import { Tooltip } from '@base-ui/react/tooltip';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
@@ -131,14 +129,10 @@ void createInertiaApp({
     nonce: cspNonce,
     withApp(app) {
         return (
-            // Base UI's own `<style>` elements, such as the one that hides a dialog's scroll bar, carry the nonce.
-            <CSPProvider nonce={cspNonce}>
-                {/* The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk. */}
-                <Tooltip.Provider delay={0}>
-                    {app}
-                    <Toasts />
-                </Tooltip.Provider>
-            </CSPProvider>
+            <>
+                {app}
+                <Toasts />
+            </>
         );
     },
 });

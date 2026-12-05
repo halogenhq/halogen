@@ -139,6 +139,6 @@ test('the top bar stays on screen and the header folds on a phone', async ({ pag
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(actions.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
-    await expect(actions.getByRole('button', { name: 'Edit' })).toBeVisible();
+    await expect(actions.getByRole('link', { name: 'Edit' })).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Open actions' })).toHaveCount(0);
 });

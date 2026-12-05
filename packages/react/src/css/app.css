@@ -1,3 +1,5 @@
+@layer ui-sdk;
+
 /*
  * Halogen's stylesheet, which the panel loads as `app.css`, and which `@halogenhq/react/app.css` exports to a host's
  * theme (`Panel::theme`, `make:halogen-theme`). The theme imports it, adds its own components' files as sources and
@@ -5,6 +7,10 @@
  * `data-checked:border-4`, after its base, such as `border`, whichever component uses them. The sources are Halogen's
  * components, relative to this file, which Tailwind scans wherever the package is installed. The fonts are a stylesheet
  * of their own (`fonts.css`), which the panel loads beside this one or the theme.
+ *
+ * UI SDK adds the CSS its components need, such as keeping a closed popup hidden, in a cascade layer named `ui-sdk`.
+ * Declaring that layer first, above Tailwind's, puts it under every other layer, so that Halogen's and a theme's
+ * classes win over it wherever the page loads it. That is why a theme imports this file before anything else.
  */
 @import 'tailwindcss' source(none);
 @import './preset.css';

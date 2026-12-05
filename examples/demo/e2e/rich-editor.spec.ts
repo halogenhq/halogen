@@ -32,6 +32,8 @@ test("a post's rich content", async ({ page, run }) => {
     const bold = toolbar.getByRole('button', { name: 'Bold', exact: true });
     await bold.click();
     await expect(bold, 'the bold button is pressed once bold is on').toHaveAttribute('aria-pressed', 'true');
+    // The toolbar's toggle takes the focus as it is pressed, and the editor's command takes it back on the next frame.
+    await expect(editor, 'the editor keeps the focus').toBeFocused();
     await page.keyboard.type('everyone');
     await expect(editor.locator('strong'), 'the typed text is bold').toHaveText('everyone');
     await bold.focus();

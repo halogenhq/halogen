@@ -89,7 +89,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         route.request().method() === 'POST' ? expire(route) : route.continue(),
     );
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByText('The page expired, so nothing was saved. Try again.').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('The page expired, so nothing was saved. Try again.').waitFor();
     await expect(page, 'an expired save stays on its page with a toast').toHaveURL('/admin/categories/create');
     await expect(categoryName, 'the form keeps what the user typed after an expired save').toHaveValue('Unsaved shell');
     await page.unroute('/admin/categories');
@@ -123,7 +123,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
     for (const { save, route, toast } of failedSaves) {
         await page.route(update, (each) => (each.request().method() === 'PATCH' ? route(each) : each.continue()));
         await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-        await page.getByText(toast).waitFor();
+        await page.locator('[data-slot="toast"]').getByText(toast).waitFor();
         await page.unroute(update);
         await expect(page, `${save} stays on the edit page with a toast`).toHaveURL(`${update}/edit`);
         await expect(name, `the edit form keeps what the user typed after ${save}`).toHaveValue('Unsaved news');

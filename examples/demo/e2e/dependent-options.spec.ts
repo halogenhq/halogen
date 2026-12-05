@@ -53,11 +53,7 @@ test('the subcategory offers the children of the category', async ({ page, run }
     await loaded(2);
     await expect(subcategory(page), 'a new category drops a choice it does not offer').not.toContainText('Releases');
     await subcategory(page).click();
-    await expect(page.getByRole('option'), 'the subcategory offers the children of Tutorials').toHaveText([
-        '—',
-        'Databases',
-        'Web',
-    ]);
+    await expect(page.getByRole('option'), 'the subcategory offers the children of Tutorials').toHaveText(['Databases', 'Web']);
     await page.keyboard.press('Escape');
 
     await chooseCategory(page, 'News');
@@ -71,7 +67,7 @@ test('the subcategory offers the children of the category', async ({ page, run }
     const body = JSON.parse((await request).postData() ?? '{}');
     expect(body.category_id, 'the form submits the category').toBe(loads[2]);
     expect(typeof body.subcategory_id, 'and its subcategory').toBe('string');
-    await page.getByText('Post created').waitFor();
+    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
 
     await expect(page.locator('#subcategory_id'), 'the edit page shows the subcategory by its label').toContainText(

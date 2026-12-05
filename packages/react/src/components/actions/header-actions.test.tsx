@@ -45,11 +45,6 @@ const records = {
 } as Records;
 
 beforeEach(() => {
-    // A desktop's width, where the header's actions stay buttons.
-    vi.stubGlobal(
-        'matchMedia',
-        vi.fn(() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })),
-    );
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/posts?search=rust&sort=-title&page=3&per_page=25',
         props: { panel: { path: '/admin', locale: 'en' }, translations },
@@ -59,7 +54,6 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
 });
 
 describe('ResourceHeaderActions', () => {

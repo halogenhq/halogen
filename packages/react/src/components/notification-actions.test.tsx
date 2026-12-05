@@ -20,7 +20,7 @@ describe('NotificationActions', () => {
                 actions={[action('view', 'View', '/admin/posts/1'), action('open', 'Open', 'javascript:alert(1)')]}
             />,
         );
-        expect(screen.getByRole('button', { name: 'View' }).getAttribute('href')).toBe('/admin/posts/1');
+        expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toBe('/admin/posts/1');
         expect(screen.queryByText('Open')).toBeNull();
     });
 
@@ -29,7 +29,7 @@ describe('NotificationActions', () => {
         const download = { ...action('download', 'Download', 'https://example.com/1'), shouldOpenUrlInNewTab: true };
         render(<NotificationActions actions={[download, action('later', 'Later')]} onAction={onAction} />);
 
-        const link = screen.getByRole('button', { name: 'Download' });
+        const link = screen.getByRole('link', { name: 'Download' });
         expect(link.getAttribute('target')).toBe('_blank');
         expect(link.getAttribute('rel')).toBe('noopener noreferrer');
         fireEvent.click(screen.getByRole('button', { name: 'Later' }));

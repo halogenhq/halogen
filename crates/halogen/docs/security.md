@@ -1,109 +1,151 @@
 # Security
 
 - [Introduction](#introduction)
+- [Panel access](#panel-access)
 - [Authorization](#authorization)
 - [Scoping queries](#scoping-queries)
 - [Model attribute exposure](#model-attribute-exposure)
 - [Validating user input](#validating-user-input)
 - [HTML sanitization](#html-sanitization)
-- [Panel access](#panel-access)
-- [History encryption](#history-encryption)
-- [CSRF and throttling](#csrf-and-throttling)
-- [Processing caps](#processing-caps)
 - [Stale writes](#stale-writes)
 - [File uploads and rich editor attachments](#file-uploads-and-rich-editor-attachments)
 - [Exports and imports](#exports-and-imports)
-- [Security events](#security-events)
+- [CSRF and throttling](#csrf-and-throttling)
+- [Processing caps](#processing-caps)
+- [History encryption](#history-encryption)
 - [Content Security Policy](#content-security-policy)
+- [Security events](#security-events)
 - [The boot check](#the-boot-check)
 - [Reporting a vulnerability](#reporting-a-vulnerability)
 
 ## Introduction
 
-This page describes what Halogen protects on its own and what remains the application's responsibility, with a link to the page that documents each feature in full.
+This page follows a request from the login page to the browser's history, and at each step says what Halogen guards on its own, what remains the application's job, and which page documents the feature in full.
 
-Halogen's defaults are stricter than Filament's, and many of them are enforced by its typed builders, so a mistake surfaces when the code compiles or the panel boots rather than when a user meets it. Halogen treats everything that the application passes to its builders as trusted configuration: a URL action's closure, a custom component's props, a brand color, a font. When a user controls any part of such a value, validate it before it reaches a builder.
-
-## Authorization
-
-**Every resource has a policy, and the policy has every method.** `#[halogen::resource(model = Post, policy = PostPolicy)]` calls the policy's methods directly, so a missing method is a compile error that names it. The resource checks:
-
-- `view_any` for the list and its endpoints, and `create` for a create;
-- `update` on the record for the edit page and each update, and `delete` on the record for a delete;
-- `update` for the View page, or the policy's `view` when the resource sets `view = true`;
-- `view`, `update` and `delete` on each row of the list, whose answers decide which links the row shows.
-
-A policy sees the record as it is before the write. A rule about the values that a user writes, such as who may own a post, belongs in the resource's [`rules`](resources.md#rules-that-need-the-user).
-
-**Every request checks again.** The panel's access rule, the policy method that `Panel::new` takes, runs on every request of a logged-in user, so a user who loses access is out by their next click. Each page, endpoint and action checks its own authorization on every request too: a schema page its `policy`, a custom page its `authorize`, a relation manager the related resource's policy, a widget its `can_view`, and a table widget its resource's `view_any`. A [live field](fields.md#live-fields)'s request is authorized as the save of its page: the policy's `create` on the create page, and its `update` of the record, within the query scope, on the edit page.
-
-**Actions authorize themselves.** An action is a type with a required `authorize` method, so no action exists without its authorization. Before an action runs, the panel finds the record within the resource's query scope and checks that the record offers the action to the user. A [bulk action](actions.md#bulk-actions) authorizes each selected record, and skips the records it doesn't allow rather than failing the whole selection.
-
-**Fields can be limited to some users.** [`visible_to` and `editable_by`](fields.md#who-sees-and-changes-a-field) take a policy method, which the server calls both when it builds the page and when it validates a save. For any other user, the page leaves the field and its value out, or shows it read-only, and the save neither validates nor writes it.
-
-Test authorization end to end through the panel's routes, with a user of each role: `halogen::testing` sends a resource's requests and asserts on what each user sees and may do (see [Testing](testing.md)). The application's own routes, jobs and commands don't pass through the panel, so they need their own checks.
-
-## Scoping queries
-
-A resource's [`query`](resources.md#scoping-the-records) scopes every read of its records: the list and its exports, the bulk actions, the View and edit pages, the actions and the writes. A record outside the scope is a `404`, and so is a route key that doesn't parse as the model's key type.
-
-The scope also bounds every relationship whose related model has a resource:
-
-- A relationship select offers only the records in the related resource's scope for the user, and a create or update that writes any other key is a field error, whether or not the user may list the related records.
-- A relationship entry on the View page shows only the related records in that scope, and none to a user whom the related resource's policy doesn't allow to `view_any`.
-- A relation manager keeps to the related resource's scope and policy, and so do an import's updates.
-
-The query string never names a database column directly: a list may be sorted, searched and filtered only by the columns that its table declares for it.
-
-## Model attribute exposure
-
-Records reach the browser projected. For each resource, `#[halogen::resource]` generates a struct holding only the route key, the record title and the columns that its table or form shows, and each page receives records of that struct. A column that the resource doesn't declare has no field in the struct and can't reach a page. A field that the built table or form doesn't show to the user, such as one that `visible_to` denies, is left out at run time. Password fields are never sent, and the model's `#[serde(skip)]` fields never enter the struct. The user that every page shares is a typed `PanelUser`, never the serialized model.
-
-The resource argument `without_projection` sends whole records instead, as the model serializes them. Keep secrets out of the model's JSON before using it.
-
-## Validating user input
-
-The server validates every write, with Laravel for Rust's validator and the rules of the form's typed fields; the browser's checks only spare the user a round trip. Each field decodes its input as its column's type, so a value of another type is a field error rather than a write (see [Validation](fields.md#validation)).
-
-Every URL that the panel builds a link from passes a scheme allow-list, in Rust and again in the browser: a URL action's, a record URL, an entry's, a notification action's, and the rich editor's links and images. A relative URL passes, and so do `http`, `https`, `mailto` and `tel`, judged as a browser parses them, so a `javascript:` URL disguised with spaces, tabs or capitals is still refused. The allow-list stops script and nothing more: it doesn't check that a host is yours, so build links that must stay within the application from its routes.
-
-`Panel::colors`, `Panel::font`, `Panel::theme`, `Panel::icons` and the props of custom components and render hooks are configuration. A render hook of the document or of the login form renders for guests too, so its props are public; the rest reach only the users whom the panel lets in. The builders refuse values that could break out of the CSS they write:
-
-- A brand color of `Colors` must parse as an opaque CSS color, and the panel writes it back as a hex of its own.
-- A `ThemeColor` refuses `;`, `{`, `}`, `<` and `>`.
-- A font family refuses the same characters, as well as quotes and backslashes.
-
-Each of them panics on a value it refuses, so check a user's colors and fonts against what the application supports before they reach a builder.
-
-## HTML sanitization
-
-The server sanitizes the [rich editor](fields.md#files-and-rich-content)'s content on every save, against an allow-list of the elements, attributes and URL schemes that the editor produces. The stored content is safe whatever the browser sends: a `<script>`, an `onerror` attribute or a `javascript:` link is removed.
-
-The Markdown editor stores Markdown as written, raw HTML included, as Filament's does. Its preview renders through DOMPurify; sanitize the Markdown wherever the application renders it itself.
+Halogen starts strict, and its typed builders hold many of its rules, so a mistake fails the build or the boot instead of reaching a user. What the application hands a builder is trusted configuration: a URL action's closure, a custom component's props, a brand color, a font. Validate any part of such a value that a user controls before it reaches the builder.
 
 ## Panel access
 
-- **Who may log in.** `Panel::new` takes the access rule. The `AdminPolicy::view_panel` that `halogen:install` writes admits users with a verified email address, and only while `APP_ENV` is `local` or `testing`. Tests reach the panel, and a fresh install fails closed in production until you write your own rule (see [Installation](installation.md#who-may-enter-the-panel)). `any_user` admits every logged-in user and is meant for development only.
-- **Login.** A user whom the rule denies sees the same message as for a wrong password, so the login page doesn't reveal who has an account. Failed attempts are throttled in two buckets: five a minute for one login from one IP address, and five a minute from one IP address whatever the login, so an address can't try one password against many accounts. [`Panel::login_rate_limit(Limit::per_minute(n))`](panel.md#authentication-pages) changes the second bucket. A successful login counts in neither, so staff who share an office's address don't lock each other out. The attempts of one address take turns through a lock of the application's cache, from the check to the count, so attempts sent at once can't all pass before the first failure is counted.
-- **The client's address.** The throttles that count by IP address read `request.ip()`. Behind a load balancer or a CDN, that is the proxy's address unless the application trusts the proxy, and every user then shares one bucket. List the proxies' networks with `middleware.trust_proxies([..])` in `src/app.rs`, as [Laravel for Rust's middleware guide](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-proxies) explains, and never trust `"*"` when more than one proxy forwards the request.
-- **Password reset.** [`Panel::password_reset`](panel.md#authentication-pages) answers every request alike, so it doesn't reveal who has an account either. A reset link works once, within 60 minutes, and a reset logs the user out of their other sessions.
-- **Email verification.** `Panel::email_verification` holds a user whose email address isn't verified on its prompt, and answers a request that expects JSON with a `403`.
-- **Search engines.** Every page of the panel carries `noindex, nofollow`.
-- **Error details.** A write that fails with a server error shows a toast. The toast names the error's message and the place in the code it came from only while `APP_DEBUG` is on, so keep `APP_DEBUG` off in production (see [Deployment](deployment.md#the-environment)).
+**The access rule.** `Panel::new` takes a policy method that decides who may use the panel. `halogen:install` writes `AdminPolicy::view_panel`, which lets in users whose email address is verified, and only while `APP_ENV` is `local` or `testing`: tests reach the panel, and a fresh install stays shut in production until you write your own rule (see [Installation](installation.md#who-may-enter-the-panel)). `any_user` lets in everyone who is logged in, and is for development only.
 
-The session and its guard belong to the application, so logging in to the panel also logs the user in to the application.
+**Login.** To a user whom the rule refuses, the login page says what it says to a wrong password, so it never tells anyone who has an account. It throttles failures in two buckets:
 
-## History encryption
+- one login from one IP address fails at most five times a minute;
+- one IP address fails at most five times a minute whatever the login, so that it can't spray one password across many accounts. [`Panel::login_rate_limit(Limit::per_minute(n))`](panel.md#authentication-pages) sets this bucket.
 
-The browser keeps each Inertia page in its history, props included. The panel encrypts that history, and logging out clears the key, so the records that a page showed can't be restored from the history after logout. Browsers encrypt only in a secure context, over HTTPS or on `localhost`. `Panel::without_history_encryption()` turns the encryption off.
+Logins that succeed count in neither bucket, so colleagues behind one office address never lock each other out. An address's attempts are serialized by a lock in the application's cache, held from the check to the count, so a burst fired at once can't slip through before its first failure counts.
+
+**The client's address.** The throttles that count by address read `request.ip()`. Behind a load balancer or a CDN, that is the proxy's address until the application trusts the proxy, and then every user shares one bucket. Name the proxies' networks with `middleware.trust_proxies([..])` in `src/app.rs`, as [Laravel for Rust's middleware guide](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-proxies) shows. Don't trust `"*"` when the request passes more than one proxy, because `"*"` then reports a proxy's address as the client's. On Laravel Cloud, the framework trusts the proxy in front of the application with no setting.
+
+**Password reset.** [`Panel::password_reset`](panel.md#authentication-pages) gives every request the same answer, so it hides who has an account as well. A reset link works once and expires after 60 minutes, and the reset ends the user's other sessions.
+
+**Email verification.** `Panel::email_verification` keeps a user whose address is unverified on its prompt, and gives a request that expects JSON a `403`.
+
+**Search engines.** Every panel page carries `noindex, nofollow`.
+
+**Error details.** When a write fails with a server error, a toast says so. Only while `APP_DEBUG` is on does it show the error's message and where in the code it arose, so production runs with `APP_DEBUG` off (see [Deployment](deployment.md#the-environment)).
+
+The panel uses the application's session and guard, so a user who logs in to the panel is logged in to the application too.
+
+## Authorization
+
+**A resource can't exist without a complete policy.** `#[halogen::resource(model = Post, policy = PostPolicy)]` calls each policy method by name, so a method the policy lacks fails the build with its name. The resource asks:
+
+- `view_any` before the list and its endpoints, and `create` before a create;
+- `update` of the record before the edit page and each update, and `delete` of the record before a delete;
+- `update` before the View page, or `view` when the resource sets `view = true`;
+- `view`, `update` and `delete` of each row of the list, to decide which links the row offers.
+
+The policy judges the record as it stands before the write. A rule about what the user writes, such as who may become a post's owner, goes in the resource's [`rules`](resources.md#rules-that-need-the-user).
+
+**Nothing is authorized once for good.** The access rule runs on each request of a logged-in user, so someone whose access is revoked is out by their next click. Every page, endpoint and action repeats its own check on each request as well: a schema page asks its `policy`, a custom page its `authorize`, a relation manager the related resource's policy, a widget its `can_view`, and a table widget its resource's `view_any`. A [live field](fields.md#live-fields)'s request passes the check that saving its page would: `create` on the create page, and on the edit page `update` of the record, which it finds within the query scope.
+
+**Every action carries its own authorization.** An action is a type whose `authorize` method is required, so none exists unauthorized. Before an action runs, the panel looks its record up within the resource's query scope and confirms that the record offers the action to the user. A [bulk action](actions.md#bulk-actions) asks for each selected record, and passes over the records it refuses instead of failing the whole selection.
+
+**A field can belong to some users only.** [`visible_to` and `editable_by`](fields.md#who-sees-and-changes-a-field) take a policy method, which the server asks both as it builds the page and as it validates a save. For anyone else, the page omits the field and its value, or shows it read-only, and a save neither validates nor writes it.
+
+Test authorization through the panel's own routes, once with a user of each role: `halogen::testing` sends a resource's requests and asserts on what each user sees and may do (see [Testing](testing.md)). The application's own routes, jobs and commands bypass the panel, and need checks of their own.
+
+## Scoping queries
+
+A resource's [`query`](resources.md#scoping-the-records) bounds every read of its records: the list and its exports, the bulk actions, the View and edit pages, the actions and the writes. A record outside it answers `404`, as does a route key that doesn't parse as the model's key type.
+
+Every relationship whose related model has a resource stays inside that resource's scope:
+
+- A relationship select lists only the related records that the user's scope holds, and a create or update that submits another key fails on the field, whether or not the user may list the related records.
+- A relationship entry on the View page lists only the related records in that scope, and nothing at all for a user whom the related resource's policy refuses `view_any`.
+- A relation manager follows the related resource's scope and policy, as an import's updates do.
+
+No column name reaches the database from the query string: a list sorts, searches and filters only by the columns that its table declares for each.
+
+## Model attribute exposure
+
+A page never receives a model as it is. For each resource, `#[halogen::resource]` generates a struct of the route key, the record's title and the columns that its table or form shows, and pages receive their records as that struct. A column that the resource doesn't declare has no field there, so no page can leak it. A field that the built table or form hides from the user, as `visible_to` does, is dropped at run time. Passwords never leave the server, and the model's `#[serde(skip)]` fields never enter the struct. The user that each page shares is a typed `PanelUser`, not the serialized model.
+
+`without_projection` on a resource sends whole records instead, as the model serializes them, so keep secrets out of the model's JSON before reaching for it.
+
+## Validating user input
+
+Every write is validated on the server, with Laravel for Rust's validator and the rules of the form's typed fields; checks in the browser only save the user a round trip. Each field decodes its input as its column's type, so a value of the wrong type is a field error, never a write (see [Validation](fields.md#validation)).
+
+Every URL the panel turns into a link passes a scheme allow-list, once in Rust and once in the browser: a URL action's, a record URL, an entry's, a notification action's, and the links and images of the rich editor. Relative URLs pass, as do `http`, `https`, `mailto` and `tel`, read the way a browser parses them, so a `javascript:` URL hidden behind spaces, tabs or capitals is still refused. The list stops script, not foreign hosts: build the links that must stay inside the application from its routes.
+
+`Panel::colors`, `Panel::font`, `Panel::theme`, `Panel::icons` and the props of custom components and render hooks are configuration. The render hooks of the document and of the login form render for guests too, so their props are public; everything else reaches only the users whom the panel admits. The builders reject values that could escape the CSS they write:
+
+- A brand color of `Colors` must parse as an opaque CSS color, which the panel writes back as its own hex.
+- A `ThemeColor` rejects `;`, `{`, `}`, `<` and `>`.
+- A font family rejects those characters, quotes and backslashes.
+
+Each of them panics on a value it rejects, so check a user's colors and fonts against what the application supports before they reach a builder.
+
+## HTML sanitization
+
+Each save of the [rich editor](fields.md#files-and-rich-content) is sanitized on the server against an allow-list of the elements, attributes and URL schemes that the editor itself produces. The stored content is safe whatever the browser sends: a `<script>`, an `onerror` attribute or a `javascript:` link doesn't survive.
+
+The Markdown editor keeps Markdown exactly as written, raw HTML and all. Its preview goes through DOMPurify; wherever the application renders that Markdown itself, it sanitizes it there.
+
+## Stale writes
+
+The edit and View pages carry each record's version. An update that finds the record changed since its page loaded writes nothing, and offers the user a merge of the changes (see [Stale saves](resources.md#stale-saves)). That spares colleagues from overwriting each other's work, but it guards nothing: the server doesn't require the version, and a client that omits it writes regardless.
+
+## File uploads and rich editor attachments
+
+A file field sends each file ahead of the save, to `{panel}/uploads`, which checks the user's right to write before it checks the file against the field's rules:
+
+- on the create page, the policy's `create` must allow the user;
+- on the edit page, which names its record, the record must be in the user's query scope and the policy's `update` must allow them;
+- on either page, the user must be allowed to change the field.
+
+A user who may only read records uploads nothing.
+
+A user uploads at most 60 files a minute. [`Panel::max_pending_upload_bytes(bytes)`](panel.md#requests-and-writes) bounds the combined size of a user's uploads that no save has claimed yet, and refuses an upload past it with a `422`. With the bound set, a user's uploads are serialized by a lock in the application's cache, so parallel uploads can't each count the same pending bytes.
+
+The upload answers with a token, which the form submits in the file's place: the upload's path, its field and the session's CSRF token, encrypted with the application's key and good for 24 hours. A save takes a token only from its own session and for the same field, or a path that the edited record holds already, so nobody can make a save keep another user's upload or point a field at an arbitrary file on the disk. Uploads wait on the panel's [files disk](#exports-and-imports), and the scheduled `halogen:prune` removes those that no save claimed within a day.
+
+Files on a private disk are shown through signed URLs that expire after 30 minutes. The rich editor's images always follow the upload rules: each image's `data-id` must be a token that the session uploaded for that field, or an image that the record holds already, or the save fails with a `422`. [Deployment](deployment.md#uploads-and-files) covers where the files live.
+
+## Exports and imports
+
+**Formula injection.** Spreadsheets read a cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A CSV export, and an import's file of failed rows, put a single quote before every such cell, signed numbers such as `-5` excepted. An XLSX export writes text and numbers, and never a formula. `ExportColumn::without_formula_injection_protection()` exempts a column whose values are all trusted.
+
+**Exports** begin with a `POST` to `{panel}/{resource}/exports`, whose body carries the list's query string, and pick their records as the list does: within the resource's scope, under its policy's `view_any`, and by the search, filters and sort that the table declares.
+
+- A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`. The link works once, for five minutes, and only for the user who started the export, even when two requests for it race. The download reads the records afresh, and checks the panel's access rule again before it sends a byte.
+- A queued export checks the access rule in each of its jobs. Its file lands in its user's own directory for its resource, and only that user's download through that resource reaches it, as long as the policy's `view_any` still lets them list the records. Only the notification sent to that user links to it.
+
+**Imports** pass each row through the resource's form, as the create and edit pages do: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of these lands in the failures' file with its reason, and the rest are written. Each job checks the panel's access rule again before it writes, and runs no more than once, so no row is written twice. The failures' file is held as a queued export's file is.
+
+**Private files.** Uploads awaiting a save, queued exports' files, and imports' rows and failures live on the panel's files disk, [`Panel::files_disk("local")`](panel.md#requests-and-writes), which defaults to the application's default disk, or on the disk that an export's or import's `file_disk(..)` names. The panel hands them out only through its own authorized downloads, so it won't boot when one of those disks is unconfigured or public: the `public` disk, a local disk marked `public()`, a public Laravel Cloud bucket, or a read-through disk over any of these. `Panel::allow_public_files_disk()` lifts the check. An S3 bucket's policy, which decides who reaches its files, is out of the panel's sight, so keep such a bucket private.
+
+Schedule [`halogen:prune`](deployment.md#uploads-and-files). It removes the uploads that no save claimed within a day, and the export and import files older than a week. Each file it can't remove is reported, and the command exits with a failure, so a failed removal never fails a user's upload. [Exports and imports](resources.md#exports-and-imports) shows how a resource adds them.
 
 ## CSRF and throttling
 
-Every write of the panel passes Laravel for Rust's `PreventRequestForgery`, which lets every `GET` through, so nothing that writes or starts work answers a `GET`: starting an export is a `POST`, as running an action is. A request with an expired token gets a toast asking the user to try again, and the form keeps its values.
+Every write passes Laravel for Rust's `PreventRequestForgery`, which waves every `GET` through, so no endpoint that writes or starts work answers a `GET`: an export starts with a `POST`, as an action runs with one. When a request's token has expired, a toast asks the user to try again, and the form keeps what they typed.
 
-The panel's cookies are encrypted, except the three that the browser writes itself: `appearance`, the chosen theme, `prefers_color_scheme`, the system's color scheme, and `sidebar_state`, whether the sidebar is collapsed.
+The panel encrypts its cookies, except the three that the browser writes itself: `appearance`, the chosen theme; `prefers_color_scheme`, the system's color scheme; and `sidebar_state`, whether the sidebar is collapsed.
 
-The panel throttles every endpoint that a user could repeat to wear down an account or the server:
+Every endpoint that a user could repeat to wear down an account or the server is throttled:
 
 | What | Limit |
 |---|---|
@@ -111,15 +153,16 @@ The panel throttles every endpoint that a user could repeat to wear down an acco
 | Password reset | 2 requests and 2 resets a minute |
 | Email verification | 2 links sent a minute |
 | The current password, when the profile asks for it | 5 attempts a minute |
-| Live validation (Precognition) and [live fields](fields.md#live-fields) | 60 requests a minute for each user, the two counted together |
-| An action with `rate_limit(n)` | `n` runs a minute for each user, and for each record on a record action. Above it the action doesn't run, and the answer is a `429` with a toast |
-| Export starts | 10 a minute for each user, across the panel's resources; above it a `429` with a toast |
-| Import starts | 5 a minute for each user, across the panel's resources; above it a `429` with a toast |
-| Uploads | 60 a minute for each user; above it a `429` |
+| Live validation (Precognition) and [live fields](fields.md#live-fields) | 60 requests a minute for each user, counted together |
+| An action with `rate_limit(n)` | `n` runs a minute for each user, and for each record on a record action; past it the action doesn't run, and the answer is a `429` with a toast |
+| Export starts | 10 a minute for each user, across the panel's resources; past it a `429` with a toast |
+| Import starts | 5 a minute for each user, across the panel's resources; past it a `429` with a toast |
+| Uploads | 60 a minute for each user; past it a `429` |
+| [Violation reports](#violation-reports) | 60 a minute from each address, of at most 64 KB each |
 
 ## Processing caps
 
-The panel caps how much one request may ask it to process, so a crafted query string or payload can't run away with the server:
+One request can ask the panel for only so much work, so a crafted query string or payload can't tie up the server:
 
 | What | Cap |
 |---|---|
@@ -128,60 +171,18 @@ The panel caps how much one request may ask it to process, so a crafted query st
 | A search | 1,000 characters, split into at most 50 words |
 | Values of one filter | 1,000 |
 | Items a repeater or builder processes, `max_items_for_processing` | 500 |
-| Values of a multiple select, a `belongs_to_many` select, a checkbox list or a tags input, `max_items_for_processing` | 500; more is a `422` on the field before any value is read. A `belongs_to_many` field's keys are de-duplicated, and those that the record doesn't already link are checked with one `in (..)` query |
+| Values of a multiple select, a `belongs_to_many` select, a checkbox list or a tags input, `max_items_for_processing` | 500; more is a `422` on the field before any value is read. A `belongs_to_many` field's keys are de-duplicated, and those that the record doesn't link yet are checked with one `in (..)` query |
 | Items a repeatable entry processes | 1,000 |
-| Rows a streamed export writes, `ExportAction::max_rows` | 50,000, within the 5 minutes of `timeout`; a larger list is queued, or refused when the panel has no database notifications |
-| Rows an import file holds, `ImportAction::max_rows` | 10,000; a larger file is refused before any row is written |
+| Rows a streamed export writes, `ExportAction::max_rows` | 50,000, within the 5 minutes of `timeout`; a longer list is queued, or refused when the panel has no database notifications |
+| Rows an import file holds, `ImportAction::max_rows` | 10,000; a longer file is refused before any row is written |
 
-## Stale writes
+## History encryption
 
-Each record on the edit and View pages carries a version. An update that finds the record changed since the page loaded writes nothing and lets the user merge the changes (see [Stale saves](resources.md#stale-saves)). This keeps colleagues from overwriting each other's work. It is not a security boundary: the server doesn't require the version, so a client that leaves it out writes regardless.
-
-## File uploads and rich editor attachments
-
-A file field uploads each file before the form is saved, to `{panel}/uploads`. That endpoint checks that the user may write the file before it validates the file against the field's rules: on the create page, that the policy's `create` allows them; on the edit page, which names its record, that the record is in their query scope and the policy's `update` allows them; and on either page, that they may change the field. A user who may only view records can't upload.
-
-Each user uploads at most 60 files a minute. [`Panel::max_pending_upload_bytes(bytes)`](panel.md#requests-and-writes) caps the total size of a user's uploads that no save has taken yet, and an upload beyond it is a `422`. With that cap set, a user's uploads take turns through a lock of the application's cache, so uploads sent at once can't each count the same pending bytes.
-
-An upload answers with a token, which the form submits in place of the file: the upload's path, its field and the session's CSRF token, encrypted with the application's key and valid for 24 hours. A save accepts only a token from its own session for the same field, or a path that the edited record already holds, so a user can't make a save store someone else's upload or point a field at an arbitrary file on the disk. Uploads wait on the panel's [files disk](#exports-and-imports), and the scheduled `halogen:prune` deletes those that no save took within a day.
-
-A file on a private disk is shown through a signed URL that lasts 30 minutes. The rich editor's images are always held to the same rule: each image's `data-id` must be a token that the session uploaded for that field, or an image that the record already holds, or the save is a `422`. [Deployment](deployment.md#uploads-and-files) covers where the files live.
-
-## Exports and imports
-
-**Formula injection.** A spreadsheet treats a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. Every such cell of a CSV export, and of an import's file of failed rows, gets a single quote in front, except a signed number such as `-5`. An XLSX export writes text and numbers, never formulas. `ExportColumn::without_formula_injection_protection()` opts out a column that holds only trusted values.
-
-**Exports** start with a `POST` to `{panel}/{resource}/exports`, carrying the list's query string in its body, and select the records as the list does: through the resource's scope, its policy's `view_any`, and the search, filters and sort that the table declares.
-
-- A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`, which works once, within five minutes, for the user who started it, even when two requests for it arrive at once. The download reads the records again and checks the panel's access rule again before its first byte.
-- A queued export checks the access rule in each of its jobs. Its file sits in its user's own directory for the resource it came from, and only that user's download through that resource reaches it, while the policy's `view_any` still lets them list the records. Only the notification sent to that user links to it.
-
-**Imports** write each row through the resource's form, as the create and edit pages do: the form's rules validate the row, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of these goes into the failures' file with its reason, and the other rows are written. Each job checks the panel's access rule again before it writes, and runs at most once, so no row is written twice. The failures' file is kept the way a queued export's file is.
-
-**Private files.** The uploads waiting for a save, a queued export's file, and an import's rows and failures live on the panel's files disk, [`Panel::files_disk("local")`](panel.md#requests-and-writes), which is the application's default disk unless set, or on the disk that an export's or import's `file_disk(..)` names. The panel serves them only through its own authorized downloads, so it refuses to boot when one of these disks isn't configured or is public: the `public` disk, a local disk marked `public()`, a public Laravel Cloud bucket, or a read-through disk over one of them. `Panel::allow_public_files_disk()` opts out. The panel can't read an S3 bucket's policy, which decides for its files, so keep that bucket private.
-
-Schedule [`halogen:prune`](deployment.md#uploads-and-files). It deletes the uploads that no save took within a day and the export and import files older than a week, and it reports each file it can't delete and exits with a failure, so a failed delete never fails a user's upload. [Exports and imports](resources.md#exports-and-imports) shows how to add them to a resource.
-
-## Security events
-
-At each point that belongs in a security trail, the panel dispatches an event from `halogen::events` and logs it through `tracing`, with the panel's path, the user's key or the login typed, and the client's address, never a password or a record's values:
-
-| Event | When | Logged at |
-|---|---|---|
-| `LoginFailed` | A wrong password, a login that no account has, or a user whom the access rule denies | `warn` |
-| `Lockout` | A login over the throttle of its login or of its address | `warn` |
-| `LoggedIn`, `LoggedOut` | A login, a logout | `info` |
-| `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | `info` |
-| `PasswordReset` | A password set through a reset link | `info` |
-| `AuthorizationDenied` | A `403` to a logged-in user, or a denied save that returns to its form with a toast, with the request's method and path | `warn` |
-| `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `info` |
-| `ImportStarted` | An import queued, with its row count | `info` |
-
-Listen to them like any other event, with `#[listener]`, to keep an audit trail or to raise an alert on a burst of `LoginFailed`. A listener that fails is reported, and the request carries on. [`assert_security_event`](testing.md#security-events) tests them. Laravel for Rust 0.2 dispatches no authentication events of its own ([laravel/rust-framework#411](https://github.com/laravel/rust-framework/issues/411) tracks them), so the panel dispatches these from its own handlers.
+Browsers keep every Inertia page in their history, props and all. The panel encrypts that history and drops the key at logout, so the records a page showed can't come back from the history once the user has logged out. Browsers encrypt only in a secure context, which is HTTPS or `localhost`. `Panel::without_history_encryption()` switches the encryption off.
 
 ## Content Security Policy
 
-Every response of the panel carries a strict Content Security Policy, with a nonce that changes on every request:
+Each response of the panel carries a strict Content Security Policy, whose nonce changes with every request:
 
 ```text
 default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';
@@ -190,13 +191,15 @@ font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-ac
 frame-ancestors 'self'
 ```
 
-**Scripts** run only with the request's nonce, together with the scripts they load through `'strict-dynamic'`, so an [asset module](plugins.md#asset-modules) needs no source of its own. The policy has no `'unsafe-eval'`: the panel evaluates its forms' conditions with an interpreter, never as code. The nonce is given to the bundle's `<script>`, the import map, the module preloads, the colors' `<style>` and a `csp-nonce` meta tag. The middleware of `Panel::middleware` runs after the policy is set, so it can read the nonce with `laravel::view::csp_nonce()` and give it to a script of its own.
+**Scripts.** A script runs only with the request's nonce, or when such a script loads it, through `'strict-dynamic'`; that is how an [asset module](plugins.md#asset-modules) runs with no source of its own. There is no `'unsafe-eval'`: the panel runs its forms' conditions through an interpreter, never as code. The nonce goes on the bundle's `<script>`, the import map, the module preloads, the colors' `<style>` and a `csp-nonce` meta tag. The middleware of `Panel::middleware` runs once the policy is in place, so it can read the nonce with `laravel::view::csp_nonce()` for a script of its own.
 
-**Styles** follow the same rule. Stylesheets load from the panel's origin: Halogen's, or the [custom theme](panel.md#custom-theme) that replaces it, the fonts' stylesheet beside it, and the stylesheets of `Panel::font`. The `<style>` elements that components add at run time, for the chart's colors, the rich editor, Base UI and the progress bar, carry the nonce that the page's `csp-nonce` meta tag holds for the whole document, while the toasts, which are Base UI's, take their styles from the stylesheet. Only `style` attributes keep `'unsafe-inline'`, in `style-src-attr`, since the components place and size what they show with them. A component of an asset module that adds a `<style>` element must give it the same nonce, `document.querySelector('meta[property="csp-nonce"]').nonce`, or the browser refuses it.
+**Styles.** Stylesheets come from the panel's origin: Halogen's, or the [custom theme](panel.md#custom-theme) that stands in for it, the fonts' stylesheet beside it, and those of `Panel::font`. A `<style>` element that the panel adds while it runs carries the nonce that the page's `<meta property="csp-nonce">` holds for the whole document. UI SDK, which the panel's components are built on, reads that tag itself for the CSS its components need; the progress bar, Inertia's error dialog, the chart's colors and the rich editor get the same nonce from the panel's script. `'unsafe-inline'` applies to `style` attributes alone, in `style-src-attr`: the components position and size what they draw with them, and a nonce can't apply to an attribute.
 
-In debug mode, the framework's error page for a server error is sent without the policy, since its inline script and styles carry no nonce. A server error during a visit still shows in Inertia's error dialog, which keeps the page's policy, so read its details in the log or on a full page load.
+A component of an asset module that adds its own `<style>` element gives it the same nonce, `document.querySelector('meta[property="csp-nonce"]').nonce`, or the browser drops it.
 
-`content_security_policy` adds the sources that the application's own content needs, such as the CDN of its users' avatars:
+In debug mode, the framework's error page for a server error is sent without the policy, because its inline script and styles have no nonce. A server error during a visit still opens Inertia's error dialog under the page's policy, so its details are in the log, or on a full page load.
+
+`content_security_policy` allows the sources that the application's own content needs, such as a CDN that serves its users' avatars:
 
 ```rust
 # use app::*;
@@ -213,20 +216,20 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`Directive` names `ScriptSrc`, `StyleSrc`, `ImgSrc`, `FontSrc`, `ConnectSrc`, `MediaSrc`, `FrameSrc`, `WorkerSrc` and `FrameAncestors`, and a `StyleSrc` source applies to both `style-src` and `style-src-elem`. `add` panics on a source that holds whitespace, `;` or `,`, on `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` in `script-src`, and on `'unsafe-inline'` in `style-src`. Halogen's end-to-end tests fail on any violation that the browser reports.
+The directives that `Directive` names are `ScriptSrc`, `StyleSrc`, `ImgSrc`, `FontSrc`, `ConnectSrc`, `MediaSrc`, `FrameSrc`, `WorkerSrc` and `FrameAncestors`; a `StyleSrc` source goes into both `style-src` and `style-src-elem`. `add` panics on an empty source or one that holds whitespace, `;` or `,`, on `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` in `script-src`, and on `'unsafe-inline'` in `style-src`. Halogen's end-to-end tests fail on any violation the browser reports.
 
 ### Violation reports
 
-`report_to_panel()` asks browsers to report each violation to the panel's own `POST {panel}/csp-reports`, which logs it at the `warn` level with the page's path, the directive, the refused source and where the violation happened, never the page's query string or a sample of the refused code. The route takes no session or CSRF token, since browsers send reports without them, and accepts at most 60 reports a minute from each address, of at most 64 KB each. `report_to("https://reports.example.com/csp")` sends the reports to a reporting service instead. Either way, the policy names the endpoint in `report-to`, which the `Reporting-Endpoints` header defines, and in the older `report-uri`, for browsers without the Reporting API.
+With `report_to_panel()`, browsers report each violation to the panel's own `POST {panel}/csp-reports`. The route logs it at the `warn` level: the page's path, the directive, the refused source's origin and where the violation happened, and never the page's query string or a sample of the refused code. Browsers send reports without cookies or a CSRF token, so the route needs neither; it takes at most 60 reports a minute from an address, of at most 64 KB each. `report_to("https://reports.example.com/csp")` sends them to a reporting service instead. Either way, the policy names the endpoint twice: in `report-to`, which the `Reporting-Endpoints` header defines, and in `report-uri`, for browsers without the Reporting API.
 
 ### Rolling out a stricter policy
 
-A change that could make the policy refuse something the panel shows, such as an asset module that adds `<style>` elements or a source you mean to drop, is safest rolled out in report-only mode first:
+Before a change that might make the policy refuse something the panel shows, such as an asset module that adds `<style>` elements, or a source you plan to drop, run the policy in report-only mode:
 
-1. Send the policy with `report_only()`, as `Content-Security-Policy-Report-Only`, with its reports going to `report_to_panel()` or `report_to(..)`. Browsers refuse nothing and report what they would have refused.
-2. Use every page for a while, as the staff do, and read the reports: each names the directive and the source it would refuse.
-3. Fix each source, by giving its `<style>` the nonce or by adding its origin with `add`, until the reports stop.
-4. Remove `report_only()`, and keep the reports on to catch what a later change breaks.
+1. Send it with `report_only()`, as `Content-Security-Policy-Report-Only`, with its reports going to `report_to_panel()` or `report_to(..)`. Browsers then refuse nothing, and report what they would have refused.
+2. Work through every page for a while, as the staff do, and read the reports, each of which names a directive and the source it would refuse.
+3. Fix each source, by giving its `<style>` the nonce or by allowing its origin with `add`, until no more reports arrive.
+4. Drop `report_only()`, and leave the reports on to catch what a later change breaks.
 
 ```rust
 # use app::*;
@@ -241,12 +244,30 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
+## Security events
+
+Wherever something belongs in a security trail, the panel dispatches an event of `halogen::events` and logs it through `tracing`. Each event carries the panel's path, and none carries a password or a record's values:
+
+| Event | When | Carries | Logged at |
+|---|---|---|---|
+| `LoginFailed` | A wrong password, a login that no account has, or a user whom the access rule denies | The login typed, the client's address | `warn` |
+| `Lockout` | A login over the throttle of its login or of its address | The login typed, the client's address | `warn` |
+| `LoggedIn` | A login | The user's key, the client's address | `info` |
+| `LoggedOut` | A logout | The user's key | `info` |
+| `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | The login typed, the client's address | `info` |
+| `PasswordReset` | A password set through a reset link | The user's key, the client's address | `info` |
+| `AuthorizationDenied` | A `403` to a logged-in user, or a denied save that returns to its form with a toast | The user's key, the request's method and path, without its query string | `warn` |
+| `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | The resource, the user's key, and a queued export's file name | `info` |
+| `ImportStarted` | An import queued | The resource, the user's key, and the file's row count | `info` |
+
+A `#[listener]` hears them as it hears any event, to keep an audit trail or to alert on a burst of `LoginFailed`. A listener that fails is reported, and the request goes on. [`assert_security_event`](testing.md#security-events) asserts them in tests. Laravel for Rust 0.2 dispatches no authentication events of its own ([laravel/rust-framework#411](https://github.com/laravel/rust-framework/issues/411) tracks them), so the panel dispatches these from its own handlers.
+
 ## The boot check
 
-When the application boots, the panel checks its resources, pages and plugins, and rather than serve a panel that would misbehave, it fails the boot with a list of every problem it found: two resources or pages with one slug, a slug that one of the panel's own routes takes, an empty label, a relationship whose related model has no resource to scope and authorize its records, a relationship select of a column that no relation of the model holds, a form field that a resource can't save, a create that could leave a required column out, or an invalid `regex`. The `panel_boots` test that `halogen:install` writes runs the same checks under `cargo test` (see [Testing](testing.md#the-boot-check)).
+As the application boots, the panel inspects its resources, pages and plugins, and refuses to serve a panel that would misbehave. The boot fails with the list of every problem found: two resources or pages with one slug, a slug that a route of the panel's own takes, an empty label, a relationship whose related model has no resource to scope and authorize its records, a relationship select of a column that no relation of the model holds, a form field that its resource can't save, a create that could leave a required column out, or an invalid `regex`. The `panel_boots` test that `halogen:install` writes runs the same checks under `cargo test` (see [Testing](testing.md#the-boot-check)).
 
-The boot check reads the code. [`halogen:doctor`](deployment.md#checking-a-release) reads the database and the configuration. Among its findings are a `.unique()` field whose column has no unique index of its own, which two simultaneous saves could both pass, `any_user` outside `local` and `testing`, `without_history_encryption` and `allow_public_files_disk`.
+The boot check reads the code; [`halogen:doctor`](deployment.md#checking-a-release) reads the database and the configuration. Its findings include a `.unique()` field whose column lacks a unique index of its own, which two simultaneous saves could both pass, `any_user` outside `local` and `testing`, `without_history_encryption` and `allow_public_files_disk`.
 
 ## Reporting a vulnerability
 
-Report a vulnerability privately, as [`SECURITY.md`](https://github.com/halogenhq/halogen/blob/main/SECURITY.md) describes.
+Report vulnerabilities privately, as [`SECURITY.md`](https://github.com/halogenhq/halogen/blob/main/SECURITY.md) describes.

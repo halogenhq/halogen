@@ -1,12 +1,17 @@
+import { matchesShortcut } from '@ui-sdk/core/shortcuts';
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { createKeybindingsHandler } from 'tinykeys';
 
-/** The keys that move along a table's rows, open one and select it, as the shortcut sheet lists them. */
+/**
+ * The keys that move along a table's rows, open one and select it, in UI SDK's shortcut syntax, several apart by
+ * spaces, as the shortcut sheet lists them.
+ */
 export const ROW_KEYS = {
-    previous: 'arrowup',
-    next: 'arrowdown',
+    previous: 'up',
+    next: 'down',
+    first: 'home',
+    last: 'end',
     open: 'enter',
-    select: ['space', 'x'],
+    select: 'space x',
 } as const;
 
 /** The tables on the page whose rows the keyboard moves along, which the shortcut sheet lists the keys of. */
@@ -44,7 +49,8 @@ type Options = {
  * and ↓ move it along the rows, Home and End to the first and the last. On the row itself, Enter follows its link and
  * Space selects it; `x` selects it from anywhere in the row. The keys run only while the focus is in the rows, so they
  * stay on with single-key shortcuts off (WCAG 2.1.4 exempts a key that only a focused component takes), and they leave
- * a field, which types them, alone. tinykeys matches the keys, as it does the panel's shortcuts.
+ * a field, which types them, and an open popup, which moves along its own items, alone. UI SDK's `matchesShortcut`
+ * matches them, as its shortcuts do the panel's.
  */
 export function useRowNavigation({ count, onToggle }: Options) {
     const [active, setActive] = useState(0);
@@ -63,32 +69,34 @@ export function useRowNavigation({ count, onToggle }: Options) {
     });
 
     const onKeyDown = (event: KeyboardEvent<HTMLTableSectionElement>) => {
-        const row = (event.target as Element).closest<HTMLElement>('tr[data-row-index]');
-        if (!row || (event.target as Element).closest('input, textarea, select, [contenteditable]')) return;
+        const target = event.target as Element;
+        const row = target.closest<HTMLElement>('tr[data-row-index]');
+        // UI SDK renders a row's popups, such as its action menu, in place, so their keys bubble up through the row.
+        if (!row || event.defaultPrevented || target.closest('input, textarea, select, [contenteditable], [popover]')) {
+            return;
+        }
         const index = Number(row.dataset.rowIndex);
-        const onRow = event.target === row;
+        const onRow = target === row;
         const move = (to: number) => {
-            const target = row.parentElement?.querySelector<HTMLElement>(`tr[data-row-index="${to}"]`);
-            if (!target) return;
+            const next = row.parentElement?.querySelector<HTMLElement>(`tr[data-row-index="${to}"]`);
+            if (!next) return;
             setActive(to);
-            target.focus();
+            next.focus();
         };
-        const handle =
-            (run: () => void, when = true) =>
-            (keyboard: globalThis.KeyboardEvent) => {
-                if (!when) return;
-                keyboard.preventDefault();
-                run();
-            };
-        createKeybindingsHandler({
-            ArrowUp: handle(() => move(index - 1)),
-            ArrowDown: handle(() => move(index + 1)),
-            Home: handle(() => move(0), onRow),
-            End: handle(() => move(count - 1), onRow),
-            Enter: handle(() => row.querySelector<HTMLElement>('a[href]')?.click(), onRow),
-            Space: handle(() => onToggle(index), onRow),
-            x: handle(() => onToggle(index)),
-        })(event.nativeEvent);
+        const keys: [string, boolean, () => void][] = [
+            [ROW_KEYS.previous, true, () => move(index - 1)],
+            [ROW_KEYS.next, true, () => move(index + 1)],
+            [ROW_KEYS.first, onRow, () => move(0)],
+            [ROW_KEYS.last, onRow, () => move(count - 1)],
+            [ROW_KEYS.open, onRow, () => row.querySelector<HTMLElement>('a[href]')?.click()],
+            // Of the select keys, Space only on the row, since a button or a checkbox in it takes Space.
+            ['space', onRow, () => onToggle(index)],
+            ['x', true, () => onToggle(index)],
+        ];
+        const pressed = keys.find(([shortcut, when]) => when && matchesShortcut(event.nativeEvent, shortcut));
+        if (!pressed) return;
+        event.preventDefault();
+        pressed[2]();
     };
 
     return { rowProps, onKeyDown };

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { router } from '@inertiajs/react';
+import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
@@ -90,6 +91,13 @@ describe('TabsLayout', () => {
         render(<Form schema={tabs} overrides={{}} />);
         fireEvent(screen.getByLabelText('Hint'), new Event('invalid', { bubbles: false }));
         expect(screen.getByRole('tab', { name: 'Recovery' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it("follows WAI-ARIA's tabs pattern, with every tab's panel and keys", async () => {
+        render(<Form schema={tabs} overrides={{}} />);
+        await act(async () => {
+            await checkPattern(screen.getByRole('tablist').parentElement!, 'tabs');
+        });
     });
 
     it('keeps the first tab open while the browser reports the later invalid controls', async () => {

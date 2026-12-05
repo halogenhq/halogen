@@ -87,8 +87,11 @@ export type ActionModalProps = {
     options: RunOptions;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Where the focus returns when the modal closes: the trigger, or the menu's when a menu item opened it. */
-    finalFocus: () => HTMLElement | false;
+    /**
+     * Where the focus returns when the modal closes: the trigger, or the menu's when a menu item opened it, or `null`
+     * for UI SDK's own return when neither is left.
+     */
+    finalFocus: () => HTMLElement | null;
     /** Runs once the modal has closed and its animation has ended. */
     onClosed: () => void;
     /** A footer action's: the validated input of the modal that it opened from, which its own modal's fill reads. */
@@ -193,9 +196,10 @@ function refusal(t: Translator, failure: unknown): Notification {
 }
 
 /**
- * The modal of an action that only asks to confirm. Its button says what the action does, filled with the action's
- * color, solid red for a danger action. The focus starts on the button, or on the heading for a danger action, so that
- * Enter never deletes what the user hasn't read about yet.
+ * The modal of an action that only asks to confirm. Without a description of its own it asks whether to go on, as
+ * Filament's does, so that the alert dialog always has the message it points at. Its button says what the action does,
+ * filled with the action's color, solid red for a danger action. The focus starts on the button, or on the heading for
+ * a danger action, so that Enter never deletes what the user hasn't read about yet.
  */
 function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
@@ -223,7 +227,7 @@ function ConfirmationModal(props: ModalProps) {
         >
             <AlertDialogContent
                 className={WIDTHS[action.modalWidth ?? 'md']}
-                initialFocus={danger ? heading : submit}
+                initialFocus={() => (danger ? heading.current : submit.current)}
                 finalFocus={finalFocus}
             >
                 <AlertDialogHeader className={alignment.header}>
@@ -231,7 +235,9 @@ function ConfirmationModal(props: ModalProps) {
                     <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
                         {text.heading}
                     </AlertDialogTitle>
-                    {text.description && <AlertDialogDescription>{text.description}</AlertDialogDescription>}
+                    <AlertDialogDescription>
+                        {text.description ?? t('actions.modal.confirmation')}
+                    </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className={alignment.footer}>
                     <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
@@ -276,7 +282,9 @@ function FormModal(props: ModalProps) {
     const autofocus = fields.find((field) => field.autofocus)?.name;
     const confirms = fields.length === 0 && action.color !== 'danger';
     const initialFocus = () =>
-        (autofocus && document.getElementById(autofocus)) || (confirms && submitButton.current) || heading.current;
+        (autofocus ? document.getElementById(autofocus) : null) ??
+        (confirms ? submitButton.current : null) ??
+        heading.current;
     // A modal that loads the record opens on its heading, and moves to its button once the button shows.
     const focusLoaded = () => {
         if (confirms && document.activeElement === heading.current) submitButton.current?.focus();
@@ -292,7 +300,7 @@ function FormModal(props: ModalProps) {
         open,
         onOpenChange: close,
         onOpenChangeComplete: (next: boolean) => !next && onClosed(),
-        disablePointerDismissal: action.withoutClosingByClickingAway === true,
+        closeOnOutsidePress: action.withoutClosingByClickingAway !== true,
     };
     const icon = <ModalIcon action={action} />;
     const discard = (
@@ -335,7 +343,7 @@ function FormModal(props: ModalProps) {
                     initialFocus={initialFocus}
                     finalFocus={finalFocus}
                 >
-                    <SheetHeader className={cn('pr-12', alignment.header)}>
+                    <SheetHeader className={cn('pe-12', alignment.header)}>
                         {icon}
                         <SheetTitle ref={heading} tabIndex={-1} className="outline-none">
                             {text.heading}
@@ -358,7 +366,7 @@ function FormModal(props: ModalProps) {
                 initialFocus={initialFocus}
                 finalFocus={finalFocus}
             >
-                <DialogHeader className={cn('pr-8', alignment.header)}>
+                <DialogHeader className={cn('pe-8', alignment.header)}>
                     {icon}
                     <DialogTitle ref={heading} tabIndex={-1} className="outline-none">
                         {text.heading}
@@ -565,7 +573,7 @@ function ActionForm(props: ActionFormProps) {
                     parentInput={stacked.input}
                     open={stackedOpen}
                     onOpenChange={setStackedOpen}
-                    finalFocus={() => (stacked.trigger.isConnected ? stacked.trigger : false)}
+                    finalFocus={() => (stacked.trigger.isConnected ? stacked.trigger : null)}
                     onClosed={() => setStacked(null)}
                 />
             )}
@@ -617,8 +625,8 @@ function succeeded({ options, onOpenChange }: ActionModalProps) {
 
 /**
  * The modal's heading, description and submit label: the page's wording, then the record's, then the action's. Without
- * them, the heading names the action and the record it runs on, the modal describes nothing that the heading doesn't
- * say, and the button says what the action does, by its label.
+ * them, the heading names the action and the record it runs on, a form's modal describes nothing that the heading
+ * doesn't say (a confirmation asks whether to go on), and the button says what the action does, by its label.
  */
 function modalText(action: Action, options: RunOptions, t: Translator, modal?: RecordModal) {
     const label = actionLabel(action, t, options.selection !== undefined);

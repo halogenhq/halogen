@@ -202,13 +202,18 @@ function smallTargets(page: Page, min: number) {
             await Promise.all(
                 document
                     .getAnimations()
-                    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                    .filter(
+                        (animation) =>
+                            animation.timeline === document.timeline &&
+                            animation.effect?.getComputedTiming().endTime !== Infinity,
+                    )
                     .map((animation) => animation.finished.catch(() => {})),
             );
             return [...document.querySelectorAll<HTMLElement>(selector)]
                 .filter((element) => !element.closest('[aria-hidden="true"], [inert]') && element.checkVisibility())
                 .flatMap((element) => {
-                    // A visually hidden input stands in for the control that Base UI draws beside it.
+                    // The 1 px input that UI SDK renders beside a checkbox, switch or radio for the form is no control.
                     const own = element.getBoundingClientRect();
                     if (own.width <= 1 || own.height <= 1) return [];
                     const group = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]');
@@ -259,7 +264,12 @@ function faintIndicators(page: Page, focus = false) {
             await Promise.all(
                 document
                     .getAnimations()
-                    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                    .filter(
+                        (animation) =>
+                            animation.timeline === document.timeline &&
+                            animation.effect?.getComputedTiming().endTime !== Infinity,
+                    )
                     .map((animation) => animation.finished.catch(() => {})),
             );
             const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -338,7 +348,7 @@ function faintIndicators(page: Page, focus = false) {
             return [...document.querySelectorAll<HTMLElement>(selector)]
                 .filter((element) => !element.closest('[aria-hidden="true"], [inert]') && element.checkVisibility())
                 .flatMap((element) => {
-                    // A visually hidden input stands in for the control that Base UI draws beside it.
+                    // The 1 px input that UI SDK renders beside a checkbox, switch or radio for the form is no control.
                     const own = element.getBoundingClientRect();
                     if (own.width <= 1 || own.height <= 1) return [];
                     const box = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element;
@@ -438,7 +448,7 @@ test.describe('on a phone', () => {
             expect.soft(await smallTargets(page, 44), `every control on ${view} is 44 px`).toEqual([]),
         );
         await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
-        await page.locator('[data-slot="sidebar"][data-mobile="true"]').waitFor();
+        await page.locator('[data-sidebar="sidebar"][data-mobile="true"]').waitFor();
         expect.soft(await smallTargets(page, 44), 'every control in the sidebar is 44 px').toEqual([]);
     });
 });

@@ -28,11 +28,22 @@ The first public release.
   - Filters: `TernaryFilter`, `SelectFilter`, with static or relationship options.
   - Whitelisted search and sort, row selection, bulk delete with a policy check per record, a per-page selector, and cursor pagination.
 - **Schema:** `halogen-schema`, a versioned JSON contract (`v: 1`) with generated TypeScript types.
-- **UI:** a prebuilt React renderer (shadcn/ui on Base UI, TanStack Table) embedded in the crate. It has a sidebar with persistent layouts, dark mode, toasts and per-page code splitting. The host app needs no Node.
+- **UI:** a prebuilt React renderer embedded in the crate, built on shadcn/ui's `ui-sdk` base over UI SDK (`@ui-sdk/react` and `@ui-sdk/core` 0.1.0-beta.24) and TanStack Table. It has a sidebar with persistent layouts, dark mode, toasts and per-page code splitting. The host app needs no Node.
 - **Commands**
   - `halogen:install` scaffolds the panel and its access policy.
   - `halogen:install --agents` writes an agent skill that translates Filament into Halogen, with a script that finds the docs bundled in the installed crate.
   - `make:halogen-resource {model} --generate` writes a resource from the model struct.
   - Register them with `HalogenServiceProvider`.
+
+### Changed
+
+- **The renderer moved from shadcn/ui's Base UI base to its `ui-sdk` base, on UI SDK (P58, D54).** The renderer has one component library, and Base UI, cmdk and tinykeys leave it.
+  - The UI primitives that `@halogenhq/react` exports take UI SDK's API: composition with `render`, no providers, and popups that open in the browser's top layer.
+  - Toasts render in UI SDK's toast region, named Notifications, and a danger toast is announced assertively.
+  - UI SDK reads the nonce of the panel's Content Security Policy from the page's `csp-nonce` meta tag. The policy's directives are unchanged.
+  - The command palette is UI SDK's `Command`, with fuzzy matching on labels and keywords.
+  - Keyboard shortcuts run on UI SDK's shortcuts. The shortcut sheet lists them from its registry, and they pause while a dialog is open.
+  - `TagsInput` is a multiple `Combobox` with chips and free values.
+- **Key bindings are written in UI SDK's shortcut syntax.** An action's `key_bindings` serialize as one space-separated string, such as `p mod+shift+p`, and the panel's boot check refuses a binding that UI SDK can't match: Alt with `,`, `.` or `/`, and Shift with `,` or `.`.
 
 [0.1.0]: https://github.com/halogenhq/halogen/releases/tag/v0.1.0

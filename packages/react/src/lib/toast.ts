@@ -13,12 +13,13 @@ export type ToastData = {
     actions?: ReactNode;
 };
 
-// The toast manager and the `Toaster` load on the first toast instead of with the shell chunk, which keeps them out of
-// the first page load. The manager drops a toast that nothing listens to, so a toast waits for the `Toaster` to mount.
+/** UI SDK's type of each status, which a danger toast's `error` has announced assertively. */
+const TYPES = { success: 'success', warning: 'warning', danger: 'error', info: 'info' } as const;
+
+// The toaster's queue and the `Toaster` load on the first toast instead of with the shell chunk, which keeps them out
+// of the first page load. The queue keeps a toast until the `Toaster` mounts and shows it.
 let requested = false;
 const listeners = new Set<() => void>();
-let mounted: () => void;
-const isMounted = new Promise<void>((resolve) => (mounted = resolve));
 
 // The `Toaster` renders beside the page rather than inside it, so it can't read the page's props: they follow the
 // visits, for the panel's path, which tells an action's URL into the panel from any other, and the messages.
@@ -36,11 +37,6 @@ export function subscribeToToasts(listener: () => void): () => void {
 /** Whether a toast has been shown, so the `Toaster` should be mounted. */
 export function hasToasts(): boolean {
     return requested;
-}
-
-/** Tells the toasts waiting for the `Toaster` that it listens to the manager. */
-export function toasterMounted(): void {
-    mounted();
 }
 
 /** The messages of the page shown, for the `Toaster`. */
@@ -78,12 +74,11 @@ export async function toast({
         requested = true;
         listeners.forEach((listener) => listener());
     }
-    const [{ toast }, parts] = await Promise.all([
-        import('@/components/ui/toast'),
+    const [{ toaster }, parts] = await Promise.all([
+        import('@/components/toaster'),
         icon || actions?.length
             ? Promise.all([import('@/components/icon'), import('@/components/notification-actions')])
             : null,
-        isMounted,
     ]);
     const [iconModule, actionsModule] = parts ?? [];
     const data: ToastData = {
@@ -95,21 +90,16 @@ export async function toast({
                 ? createElement(actionsModule.NotificationActions, {
                       actions,
                       panelPath: props.panel?.path,
-                      onAction: () => toast.close(id),
+                      onAction: () => toaster.dismiss(id),
                   })
                 : undefined,
     };
-    const id: string = toast.add({
+    const id: string = toaster({
+        type: TYPES[status],
         title,
         description: body ?? undefined,
-        timeout: duration === 'persistent' ? 0 : (duration ?? undefined),
-        actionProps: button && {
-            children: button.label,
-            onClick: () => {
-                toast.close(id);
-                button.onClick();
-            },
-        },
+        duration: duration === 'persistent' ? Infinity : (duration ?? undefined),
+        action: button && { label: button.label, onAction: button.onClick },
         data,
     });
 }

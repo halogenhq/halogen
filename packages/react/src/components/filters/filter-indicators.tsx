@@ -26,7 +26,7 @@ export function FilterIndicators({ filters, values, labels, onRemove, onReset }:
             {active.map((filter) => {
                 const indicator = indicatorOf(filter, values[filter.name], labels[filter.name] ?? {}, t);
                 return (
-                    <Badge key={filter.name} variant="secondary" className="h-6 gap-1 pr-0.5">
+                    <Badge key={filter.name} variant="secondary" className="h-6 gap-1 pe-0.5">
                         {indicator}
                         <Button
                             variant="ghost"

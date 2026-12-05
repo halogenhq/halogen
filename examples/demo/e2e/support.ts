@@ -70,7 +70,12 @@ export async function audit(page: Page, name: string) {
         Promise.all(
             document
                 .getAnimations()
-                .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                .filter(
+                    (animation) =>
+                        animation.timeline === document.timeline &&
+                        animation.effect?.getComputedTiming().endTime !== Infinity,
+                )
                 .map((animation) => animation.finished.catch(() => {})),
         ),
     );

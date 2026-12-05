@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
+import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +21,7 @@ import { TextareaField } from '@/components/fields/textarea';
 import { TimePickerField } from '@/components/fields/time-picker';
 import { ToggleField } from '@/components/fields/toggle';
 import { ToggleButtonsField } from '@/components/fields/toggle-buttons';
-import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, SelectOption } from '@/types';
+import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, Select, SelectOption } from '@/types';
 
 afterEach(cleanup);
 
@@ -55,15 +56,6 @@ function controlled(
     }
     render(<Store />);
     return { onChange, set: (value: FormDataConvertible) => act(() => set(value)) };
-}
-
-/** Presses an option of a select's popup, which Base UI chooses on the whole press, not on a click alone. */
-function press(option: HTMLElement) {
-    fireEvent.pointerDown(option, { pointerType: 'mouse' });
-    fireEvent.mouseDown(option);
-    fireEvent.pointerUp(option, { pointerType: 'mouse' });
-    fireEvent.mouseUp(option);
-    fireEvent.click(option);
 }
 
 describe('TextInputField', () => {
@@ -181,7 +173,7 @@ describe('ToggleField', () => {
         expect(onChange).toHaveBeenLastCalledWith(true);
         expect(toggle.getAttribute('aria-checked')).toBe('true');
         expect(toggle.className).toContain('data-checked:bg-success');
-        expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('right-1');
+        expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('end-1');
     });
 
     it('puts its label above the switch when it is not inline', () => {
@@ -379,9 +371,19 @@ describe('SelectField', () => {
         const trigger = screen.getByRole('combobox');
         expect(trigger.textContent).toContain('Draft');
         fireEvent.click(trigger);
-        press(await screen.findByRole('option', { name: 'Published' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith('published');
         expect(trigger.textContent).toContain('Published');
+    });
+
+    it('clears the choice of a nullable column with the button beside it', () => {
+        const component = { ...base, options, nullable: true };
+        const { onChange } = controlled('draft', (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        expect(onChange).toHaveBeenLastCalledWith(null);
+        expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
     });
 
     it('writes a list from a multiple select', async () => {
@@ -390,7 +392,7 @@ describe('SelectField', () => {
             <SelectField component={component} optionsUrl={url} {...props} />
         ));
         fireEvent.click(screen.getByRole('combobox'));
-        press(await screen.findByRole('option', { name: 'Published' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
     });
 
@@ -450,7 +452,7 @@ describe('SelectField', () => {
         fireEvent.click(screen.getByRole('combobox'));
         expect(await screen.findByText('France')).toBeTruthy();
         expect(screen.getByRole('option', { name: 'Anywhere' }).getAttribute('aria-disabled')).toBe('true');
-        press(screen.getByRole('option', { name: 'Paris' }));
+        fireEvent.click(screen.getByRole('option', { name: 'Paris' }));
         expect(onChange).toHaveBeenLastCalledWith('paris');
     });
 
@@ -471,7 +473,7 @@ describe('SelectField', () => {
         const trigger = screen.getByRole('combobox');
         expect(trigger.textContent).toContain('Yes');
         fireEvent.click(trigger);
-        press(await screen.findByRole('option', { name: 'No' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'No' }));
         expect(onChange).toHaveBeenLastCalledWith(false);
     });
 
@@ -533,7 +535,7 @@ describe('SelectField with options from another field', () => {
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
         expect(parents()).toEqual(['1', '2']);
         fireEvent.click(trigger);
-        press(await screen.findByRole('option', { name: 'Berlin' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Berlin' }));
         expect(onChange).toHaveBeenLastCalledWith('20');
 
         setParent(null);
@@ -579,6 +581,65 @@ describe('SelectField with options from another field', () => {
                 ['10', '3'],
             ]),
         );
+    });
+});
+
+describe("the selects and the tags input as WAI-ARIA's combobox", () => {
+    const url = '/admin/posts';
+
+    afterEach(() => vi.restoreAllMocks());
+
+    /**
+     * Runs UI SDK's check of the combobox pattern on a field: its role, name, expanded state and popup, the references
+     * between them, and its keys. The select's popup follows the select-only combobox, and a search's the editable one.
+     */
+    async function checkCombobox() {
+        await act(async () => {
+            await checkPattern(screen.getByRole('combobox').closest('[data-slot="field"]')!, 'combobox');
+        });
+    }
+
+    it.each<[string, Partial<Select>]>([
+        ['a select', { options }],
+        ['a multiple select', { options, multiple: true }],
+        ['a searchable select', { options, searchable: true }],
+        ['a searchable multiple select', { options, searchable: true, multiple: true }],
+        [
+            'a select with option groups',
+            { options, optionGroups: [{ label: 'Archive', options: [{ value: 'archived', label: 'Archived' }] }] },
+        ],
+    ])('builds %s', async (_, select) => {
+        const component = { ...base, label: 'Status', ...select };
+        controlled(component.multiple ? [] : null, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        await checkCombobox();
+    });
+
+    it("builds a relationship select on the server's search", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = {
+            ...base,
+            name: 'tags',
+            label: 'Tags',
+            multiple: true,
+            relationship: { titleAttribute: 'name' },
+        };
+        controlled([], (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        await checkCombobox();
+    });
+
+    it('builds the tags input with suggestions', async () => {
+        controlled([], (props) => (
+            <TagsInputField component={{ ...base, label: 'Tags', suggestions: ['rust', 'laravel'] }} {...props} />
+        ));
+        await checkCombobox();
+    });
+
+    it('builds the tags input without suggestions', async () => {
+        controlled(['rust'], (props) => <TagsInputField component={{ ...base, label: 'Tags' }} {...props} />);
+        await checkCombobox();
     });
 });
 
@@ -635,16 +696,55 @@ describe('TagsInputField', () => {
         expect(onChange).toHaveBeenLastCalledWith([]);
     });
 
-    it("adds the tags typed or pasted before a text column's separator, and the rest on blur", () => {
-        const component = { ...base, separator: ',', suggestions: ['react'] };
+    it("adds the tags typed or pasted before a text column's separator, and the rest on Tab", () => {
+        const component = { ...base, separator: ',' };
         const { onChange } = controlled([], (props) => <TagsInputField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
-        expect(document.querySelector('datalist option')?.getAttribute('value')).toBe('react');
+        act(() => input.focus());
         fireEvent.change(input, { target: { value: 'a, b,c' } });
         expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
         expect(input).toHaveProperty('value', 'c');
-        fireEvent.blur(input);
+        fireEvent.keyDown(input, { key: 'Tab', code: 'Tab' });
         expect(onChange).toHaveBeenLastCalledWith(['a', 'b', 'c']);
+        expect(input).toHaveProperty('value', '');
+    });
+
+    it.each<[string, (input: HTMLElement, save: HTMLElement) => void]>([
+        [
+            'Tab',
+            (input, save) => {
+                fireEvent.keyDown(input, { key: 'Tab', code: 'Tab' });
+                act(() => save.focus());
+            },
+        ],
+        [
+            'a click on Save',
+            (_, save) => {
+                fireEvent.pointerDown(save);
+                fireEvent.mouseDown(save);
+                act(() => save.focus());
+                fireEvent.click(save);
+            },
+        ],
+    ])('keeps the text typed as a tag on %s, and drops it on Escape', (_, leave) => {
+        const { onChange } = controlled(['rust'], (props) => (
+            <>
+                <TagsInputField component={{ ...base, suggestions: ['rust', 'laravel'] }} {...props} />
+                <button type="button">Save</button>
+            </>
+        ));
+        const input = screen.getByLabelText('Title');
+        const save = screen.getByRole('button', { name: 'Save' });
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: 'axum' } });
+        leave(input, save);
+        expect(onChange).toHaveBeenLastCalledWith(['rust', 'axum']);
+        expect(input).toHaveProperty('value', '');
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: 'tokio' } });
+        fireEvent.keyDown(input, { key: 'Escape', code: 'Escape' });
+        leave(input, save);
+        expect(onChange).toHaveBeenCalledTimes(1);
     });
 });
 

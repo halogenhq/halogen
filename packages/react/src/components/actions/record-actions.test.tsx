@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { http, router, usePage } from '@inertiajs/react';
+import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
@@ -477,6 +478,60 @@ describe('ActionGroupMenu', () => {
         expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('border-success text-success-text');
         fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
+    });
+});
+
+describe("the actions' menus and modals as WAI-ARIA's patterns", () => {
+    /**
+     * Opens the action named `label` from the record's actions and runs UI SDK's check of `pattern` on what it opened:
+     * roles, names, states, the references between the parts, and the keys, Escape's return of the focus included.
+     */
+    async function check(label: string, role: 'menu' | 'dialog' | 'alertdialog') {
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: label }));
+        });
+        await screen.findByRole(role);
+        await act(settle);
+        await act(async () => {
+            await checkPattern(document.body, role);
+        });
+    }
+
+    it("builds a group's menu", async () => {
+        // The check activates an item.
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([{ group: [archive, edit] }], {
+            archive: {},
+            edit: { url: 'https://app.test/admin/posts/1/edit' },
+        });
+        await check('Open actions', 'menu');
+    });
+
+    it('builds a confirmation as an alert dialog that its description describes', async () => {
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([{ ...publish, modalDescription: 'Readers see it at once.' }], { publish: {} });
+        await check('Publish', 'alertdialog');
+    });
+
+    it('builds a confirmation without a description as an alert dialog', async () => {
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([publish], { publish: {} });
+        await check('Publish', 'alertdialog');
+    });
+
+    it('builds the confirmation of a danger action, which opens on its heading', async () => {
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([destroy], { delete: {} });
+        await check('Delete', 'alertdialog');
+    });
+
+    it("builds an action's form as a modal dialog, and as a slide-over", async () => {
+        renderActions([{ ...changeAuthor, slideOver: false }], { 'change-author': {} });
+        await check('Change author', 'dialog');
+        cleanup();
+
+        renderActions([changeAuthor], { 'change-author': {} });
+        await check('Change author', 'dialog');
     });
 });
 

@@ -1,0 +1,18 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "rules": {
+        "no-restricted-imports": [
+            "error",
+            {
+                "patterns": [
+                    { "regex": "^@base-ui(/|$)", "message": "Every primitive comes from UI SDK (D54)." },
+                    {
+                        "regex": "^cmdk(/|$)",
+                        "message": "Build a command menu on UI SDK's `@ui-sdk/react/command` (D54)."
+                    },
+                    { "regex": "^tinykeys(/|$)", "message": "Bind keys with UI SDK's `@ui-sdk/react/shortcuts` (D54)." }
+                ]
+            }
+        ]
+    }
+}

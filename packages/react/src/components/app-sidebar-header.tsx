@@ -37,8 +37,8 @@ export function AppSidebarHeader({ title, breadcrumbs }: { title: string; breadc
             {/* A sidebar that never collapses has its toggle only where it opens over the page. */}
             {(isMobile || panel.sidebar?.collapsible !== 'none') && (
                 <>
-                    <SidebarTrigger className="-ml-1" />
-                    <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-center" />
+                    <SidebarTrigger className="-ms-1" />
+                    <Separator orientation="vertical" className="me-2 data-vertical:h-4 data-vertical:self-center" />
                 </>
             )}
             {crumbs.length > 0 && (
@@ -69,7 +69,7 @@ export function AppSidebarHeader({ title, breadcrumbs }: { title: string; breadc
                     <span className="truncate">{t('layout.back', { title: back.title })}</span>
                 </Button>
             )}
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="ms-auto flex shrink-0 items-center gap-2">
                 <DatabaseNotificationsTrigger />
                 <NavUser placement="topbar" />
             </div>

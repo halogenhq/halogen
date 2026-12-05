@@ -45,7 +45,7 @@
                     "name": "Tags"
                 },
                 {
-                    "role": "textbox",
+                    "role": "combobox",
                     "name": "Keywords"
                 },
                 {

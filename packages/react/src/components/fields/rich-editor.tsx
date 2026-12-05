@@ -7,6 +7,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { ToolbarButton } from '@ui-sdk/react/toolbar';
 import { cn } from 'cn';
 import {
     BoldIcon,
@@ -37,7 +38,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EditorToolbar, ToolButton, type ToolbarButtonProps } from '@/components/fields/editor-toolbar';
+import { EditorToolbar, ToolButton, toolClassName } from '@/components/fields/editor-toolbar';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
@@ -419,18 +420,13 @@ function Toolbar({
         <EditorToolbar
             groups={groups}
             label={label}
-            renderTool={(tool, button) => {
+            renderTool={(tool) => {
                 if (tool === 'link') {
-                    return <LinkTool key={tool} editor={editor} active={!!state?.link} button={button} />;
+                    return <LinkTool key={tool} editor={editor} active={!!state?.link} />;
                 }
                 if (tool === 'attachFiles') {
                     return (
-                        <ToolButton
-                            key={tool}
-                            {...button}
-                            label={t('forms.fields.editor.attach_files')}
-                            onClick={onAttach}
-                        >
+                        <ToolButton key={tool} label={t('forms.fields.editor.attach_files')} onClick={onAttach}>
                             <ImagePlusIcon aria-hidden="true" />
                         </ToolButton>
                     );
@@ -440,7 +436,6 @@ function Toolbar({
                 return (
                     <ToolButton
                         key={tool}
-                        {...button}
                         label={t(toolLabel)}
                         pressed={isActive ? !!state?.active[tool] : undefined}
                         unavailable={unavailable}
@@ -454,8 +449,11 @@ function Toolbar({
     );
 }
 
-/** The link button, which opens a popover that sets the selection's link, or removes it. */
-function LinkTool({ editor, active, button }: { editor: Editor; active: boolean; button: ToolbarButtonProps }) {
+/**
+ * The link button, which opens a popover that sets the selection's link, or removes it. The popover holds a form, so it
+ * renders through `container` into the page's body, outside the form that holds the editor, as UI SDK documents.
+ */
+function LinkTool({ editor, active }: { editor: Editor; active: boolean }) {
     const t = useTranslator();
     const [open, setOpen] = useState(false);
     const [href, setHref] = useState('');
@@ -475,14 +473,16 @@ function LinkTool({ editor, active, button }: { editor: Editor; active: boolean;
                 setOpen(next);
             }}
         >
-            <PopoverTrigger
-                render={
-                    <button type="button" {...button} aria-label={label} title={label} aria-pressed={active}>
-                        <LinkIcon aria-hidden="true" />
-                    </button>
-                }
-            />
-            <PopoverContent align="start">
+            <ToolbarButton
+                render={<PopoverTrigger />}
+                aria-label={label}
+                title={label}
+                aria-pressed={active}
+                className={toolClassName}
+            >
+                <LinkIcon aria-hidden="true" />
+            </ToolbarButton>
+            <PopoverContent align="start" container={document.body}>
                 <form
                     className="flex flex-col gap-2"
                     onSubmit={(event) => {

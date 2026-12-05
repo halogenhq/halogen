@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImageColumnCell } from '@/components/columns/image-column';
@@ -39,6 +39,12 @@ describe('TextColumnCell', () => {
         expect(text({}, ['rust', 'react'])).toBe('rust, react');
         cleanup();
         expect(text({ list: true, limitList: 1 }, ['rust', 'react', 'laravel'])).toBe('rustand 2 more');
+    });
+
+    it('describes the value with its tooltip, on a button around it', () => {
+        render(<TextColumnCell column={{ ...base, tooltip: 'Counted from the content' }} value="5 min" record={{}} />);
+        const button = screen.getByRole('button', { name: '5 min' });
+        expect(screen.getByRole('tooltip', { hidden: true }).id).toBe(button.getAttribute('aria-describedby'));
     });
 
     it('shows the record’s description below the value', () => {
