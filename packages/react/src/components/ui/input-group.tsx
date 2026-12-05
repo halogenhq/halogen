@@ -11,7 +11,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
             data-slot="input-group"
             role="group"
             className={cn(
-                'group/input-group relative flex h-(--control-h) w-full min-w-0 items-center rounded-lg border border-input-border bg-input transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 hover:border-border-strong has-disabled:border-border has-disabled:bg-inset has-disabled:opacity-50 has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-1 has-[[data-slot=input-group-control]:focus-visible]:ring-ring has-[[data-slot][aria-invalid=true]]:border-danger has-[[data-slot][aria-invalid=true]]:ring-danger has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5',
+                'group/input-group relative flex h-(--control-h) w-full min-w-0 items-center rounded-lg border border-input-border bg-input transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 hover:border-border-strong has-[:disabled:not([popover]_*)]:border-border has-[:disabled:not([popover]_*)]:bg-inset has-[:disabled:not([popover]_*)]:opacity-50 has-[[data-slot=input-group-control]:focus-visible:not([popover]_*)]:border-ring has-[[data-slot=input-group-control]:focus-visible:not([popover]_*)]:ring-1 has-[[data-slot=input-group-control]:focus-visible:not([popover]_*)]:ring-ring has-[[data-slot][aria-invalid=true]:not([popover]_*)]:border-danger has-[[data-slot][aria-invalid=true]:not([popover]_*)]:ring-danger has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5',
                 className,
             )}
             {...props}
@@ -50,7 +50,7 @@ function InputGroupAddon({
             data-align={align}
             className={cn(inputGroupAddonVariants({ align }), className)}
             onClick={(e) => {
-                if ((e.target as HTMLElement).closest('button')) {
+                if ((e.target as HTMLElement).closest('button, [popover]')) {
                     return;
                 }
                 e.currentTarget.parentElement?.querySelector('input')?.focus();
@@ -107,10 +107,11 @@ function InputGroupText({ className, ...props }: React.ComponentProps<'span'>) {
     );
 }
 
-function InputGroupInput({ className, ...props }: React.ComponentProps<'input'>) {
+function InputGroupInput({ className, ...props }: React.ComponentProps<typeof Input>) {
     return (
         <Input
-            data-slot="input-group-control"
+            // The group's focus and invalid styles find its control by this slot.
+            render={<input data-slot="input-group-control" />}
             className={cn(
                 'h-full flex-1 rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0',
                 className,

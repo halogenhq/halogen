@@ -1,12 +1,12 @@
-import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
+import * as React from 'react';
+import * as TabsPrimitive from '@ui-sdk/react/tabs';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
-function Tabs({ className, orientation = 'horizontal', ...props }: TabsPrimitive.Root.Props) {
+function Tabs({ className, orientation = 'horizontal', ...props }: React.ComponentProps<typeof TabsPrimitive.Tabs>) {
     return (
-        <TabsPrimitive.Root
-            data-slot="tabs"
-            data-orientation={orientation}
+        <TabsPrimitive.Tabs
+            orientation={orientation}
             className={cn('group/tabs flex gap-2 data-horizontal:flex-col', className)}
             {...props}
         />
@@ -32,10 +32,9 @@ function TabsList({
     className,
     variant = 'default',
     ...props
-}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+}: React.ComponentProps<typeof TabsPrimitive.TabsList> & VariantProps<typeof tabsListVariants>) {
     return (
-        <TabsPrimitive.List
-            data-slot="tabs-list"
+        <TabsPrimitive.TabsList
             data-variant={variant}
             className={cn(tabsListVariants({ variant }), className)}
             {...props}
@@ -43,14 +42,13 @@ function TabsList({
     );
 }
 
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
+function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.TabsTab>) {
     return (
-        <TabsPrimitive.Tab
-            data-slot="tabs-trigger"
+        <TabsPrimitive.TabsTab
             className={cn(
-                "relative inline-flex h-full items-center justify-center gap-1.5 rounded-md border border-transparent text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors duration-(--duration-fast) group-data-vertical/tabs:min-h-(--nav-item-h) group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-                'px-px group-data-vertical/tabs:px-2.5 group-data-vertical/tabs:data-active:bg-inset',
-                'after:absolute after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-1 group-data-vertical/tabs:after:left-0 group-data-vertical/tabs:after:w-0.5 data-active:after:opacity-100',
+                "relative inline-flex h-full items-center justify-center gap-1.5 rounded-md border border-transparent text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors duration-(--duration-fast) group-data-vertical/tabs:min-h-(--nav-item-h) group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[selected]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                'px-px group-data-vertical/tabs:px-2.5 group-data-vertical/tabs:data-[selected]:bg-inset',
+                'after:absolute after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-1 group-data-vertical/tabs:after:left-0 group-data-vertical/tabs:after:w-0.5 data-[selected]:after:opacity-100',
                 className,
             )}
             {...props}
@@ -58,10 +56,9 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     );
 }
 
-function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.TabsPanel>) {
     return (
-        <TabsPrimitive.Panel
-            data-slot="tabs-content"
+        <TabsPrimitive.TabsPanel
             className={cn(
                 'flex-1 rounded-sm text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 className,

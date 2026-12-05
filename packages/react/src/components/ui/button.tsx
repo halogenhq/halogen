@@ -1,6 +1,8 @@
-import { Button as ButtonPrimitive } from '@base-ui/react/button';
+import * as React from 'react';
+import { Button as ButtonPrimitive } from '@ui-sdk/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
+import { useTranslator } from '@/lib/i18n';
 
 // Heights come from the density tokens, which grow to 44 px on a coarse pointer; a smaller button keeps its size and
 // takes a `--hit` hit area. A `color` gives a solid or outlined button one of the schema's colors.
@@ -109,10 +111,11 @@ function Button({
     size = 'default',
     color,
     ...props
-}: Omit<ButtonPrimitive.Props, 'color'> & VariantProps<typeof buttonVariants>) {
+}: Omit<React.ComponentProps<typeof ButtonPrimitive>, 'color'> & VariantProps<typeof buttonVariants>) {
+    const t = useTranslator();
     return (
         <ButtonPrimitive
-            data-slot="button"
+            pendingAnnouncement={t('controls.pending')}
             className={cn(buttonVariants({ variant, size, color, className }))}
             {...props}
         />
