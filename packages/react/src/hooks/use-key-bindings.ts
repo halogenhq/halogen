@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
+import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
-import { createKeybindingsHandler } from 'tinykeys';
 import { isPanelUrl, pathOf } from '@/components/actions/action-trigger';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { useTranslator } from '@/lib/i18n';
@@ -13,8 +13,8 @@ export type KeyBinding = {
     id: string;
     /** What it does, as the shortcut sheet and the command palette name it. */
     label: string;
-    /** Its bindings, as the schema writes them: `mod+shift+p`, `a`. */
-    keys: string[];
+    /** Its keys in UI SDK's syntax, as the schema writes them: `mod+shift+p`, or several apart by spaces, `p mod+p`. */
+    keys: string;
     /** Runs it. */
     run: () => void;
     /** Whether it may run now, such as an action that isn't running already. */
@@ -42,7 +42,29 @@ function subscribe(listener: () => void) {
     return () => listeners.delete(listener);
 }
 
-/** Offers `bindings` on the page while the calling component is mounted. Each runs its latest `run`. */
+/**
+ * Turns the scope of a row's shortcuts on while the focus is in the row, as UI SDK's scopes are switched, so that a
+ * table whose every row binds the same keys runs the focused row's.
+ */
+function followFocus(row: Element, scope: string) {
+    const enter = () => shortcuts.setScope(scope, true);
+    const leave = (event: Event) =>
+        shortcuts.setScope(scope, row.contains((event as FocusEvent).relatedTarget as Node | null));
+    row.addEventListener('focusin', enter);
+    row.addEventListener('focusout', leave);
+    shortcuts.setScope(scope, row.contains(document.activeElement));
+    return () => {
+        row.removeEventListener('focusin', enter);
+        row.removeEventListener('focusout', leave);
+        shortcuts.setScope(scope, false);
+    };
+}
+
+/**
+ * Offers `bindings` on the page while the calling component is mounted, through UI SDK's shortcuts: a binding inside a
+ * table's row runs while the focus is in that row, one that may not run now waits through `when`, and the single-key
+ * bindings drop out of its keys while the user has turned them off. Each runs its latest `run`.
+ */
 export function useKeyBindings(bindings: KeyBinding[]) {
     const id = useId();
     const latest = useRef(bindings);
@@ -51,17 +73,31 @@ export function useKeyBindings(bindings: KeyBinding[]) {
     });
     const signature = JSON.stringify(bindings.map(({ id, label, keys, isPanel }) => [id, label, keys, isPanel]));
     useEffect(() => {
-        registered.set(
-            id,
-            latest.current.map((binding, index) => ({
+        // A scope for each row that a binding is in.
+        const scopes = new Map<Element, string>();
+        const held = latest.current.map((binding, index) => {
+            const row = binding.scope?.current?.closest('tr[data-record-row]') ?? null;
+            if (row && !scopes.has(row)) scopes.set(row, `halogen:row:${id}:${scopes.size}`);
+            return {
                 ...binding,
                 run: () => latest.current[index]?.run(),
                 isEnabled: () => latest.current[index]?.isEnabled?.() ?? true,
-                row: binding.scope?.current?.closest('tr[data-record-row]') ?? null,
-            })),
+                row,
+            };
+        });
+        const unregister = held.map((binding) =>
+            // The keys are read on each press, so that the single-key preference applies at once.
+            shortcuts.register(() => availableKeys(binding.keys), binding.run, {
+                description: binding.label,
+                scope: binding.row ? scopes.get(binding.row) : undefined,
+                when: binding.isEnabled,
+            }),
         );
+        const unfollow = [...scopes].map(([row, scope]) => followFocus(row, scope));
+        registered.set(id, held);
         publish();
         return () => {
+            for (const off of [...unregister, ...unfollow]) off();
             registered.delete(id);
             publish();
         };
@@ -94,11 +130,11 @@ export function useActionKeyBindings(
     const t = useTranslator();
     useKeyBindings(
         actions
-            .filter((action) => states[action.name] && action.keyBindings?.length)
+            .filter((action) => states[action.name] && action.keyBindings)
             .map((action) => ({
                 id: action.name,
                 label: actionLabel(action, t),
-                keys: action.keyBindings ?? [],
+                keys: action.keyBindings ?? '',
                 scope,
                 isEnabled: () => !states[action.name]?.disabled && running !== action.name,
                 run: () => {
@@ -162,86 +198,18 @@ export function useSingleKeyShortcuts(): [boolean, (enabled: boolean) => void] {
     return [enabled, set];
 }
 
-/** The modifiers and the key of a binding, such as `['mod', 'shift', 'p']`. */
-export function keyParts(binding: string) {
-    const parts = binding.split('+');
-    return { modifiers: new Set(parts.slice(0, -1)), key: parts.at(-1) ?? '' };
-}
-
 /** Whether `binding` presses one character key without ⌘, Ctrl or Alt, which the user may turn off. */
 export function isSingleKey(binding: string) {
-    const { modifiers, key } = keyParts(binding);
-    return !modifiers.has('mod') && !modifiers.has('alt') && !['enter', 'backspace', 'del'].includes(key);
+    const parts = binding.split('+');
+    const key = parts.at(-1) ?? '';
+    return !parts.includes('mod') && !parts.includes('alt') && !['enter', 'backspace', 'delete'].includes(key);
 }
 
-/** The keys that `KeyboardEvent.key` names, which tinykeys compares without case. */
-const NAMED_KEYS: Record<string, string> = { enter: 'enter', backspace: 'backspace', del: 'delete' };
-/** The places on the keyboard of the punctuation keys, as `KeyboardEvent.code` names them. */
-const KEY_CODES: Record<string, string> = { ',': 'comma', '.': 'period', '/': 'slash' };
-
-/**
- * `binding` in tinykeys' syntax, such as `$mod+Shift+p`. A key that Shift or Alt types as another character, such as
- * ⌥S typing `ß` on a Mac, is matched by its place on the keyboard, `KeyboardEvent.code`, through tinykeys' regular
- * expressions, which ignore case. Shift with `/` is `?`, wherever the layout puts it.
- */
-export function tinykeysBinding(binding: string) {
-    const { modifiers, key } = keyParts(binding);
-    const shift = modifiers.has('shift');
-    const alt = modifiers.has('alt');
-    const held = (modifiers.has('mod') ? '$mod+' : '') + (alt ? 'Alt+' : '') + (shift ? 'Shift+' : '');
-    let name = NAMED_KEYS[key] ?? key;
-    if (key === '/' && shift && !alt) name = '?';
-    else if (/^[a-z]$/.test(key) && alt) name = `(key${key})`;
-    else if (/^\d$/.test(key) && (shift || alt)) name = `(digit${key})`;
-    else if (KEY_CODES[key] && (shift || alt)) name = `(${KEY_CODES[key]})`;
-    return held + name;
-}
-
-/**
- * Whether a key press is the page's own rather than a shortcut: one held down, one that composes a character, one
- * inside a dialog or a menu, which take their keys, and one without ⌘, Ctrl or Alt in a field, which types it.
- */
-function isIgnored(event: KeyboardEvent) {
-    if (event.repeat || event.isComposing || event.defaultPrevented) return true;
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return true;
-    const isField = target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
-    return !!isField && !(event.metaKey || event.ctrlKey || event.altKey);
-}
-
-/**
- * Listens for the page's shortcuts, once for the panel's layout: a press runs the first binding of its keys that may run
- * now, that of the row which holds the focus for a row's action, and leaves the browser's own shortcut alone otherwise.
- */
-export function useKeyBindingListener() {
-    const bindings = useRegisteredKeyBindings();
-    const [singleKeys] = useSingleKeyShortcuts();
-    useEffect(() => {
-        const byKeys = new Map<string, RegisteredKeyBinding[]>();
-        for (const binding of bindings) {
-            for (const keys of binding.keys) {
-                if (!singleKeys && isSingleKey(keys)) continue;
-                const pattern = tinykeysBinding(keys);
-                byKeys.set(pattern, [...(byKeys.get(pattern) ?? []), binding]);
-            }
-        }
-        const handlers = Object.fromEntries(
-            [...byKeys].map(([pattern, candidates]) => [
-                pattern,
-                (event: KeyboardEvent) => {
-                    const binding = candidates.find(
-                        (candidate) =>
-                            (!candidate.row || candidate.row.contains(document.activeElement)) &&
-                            (candidate.isEnabled?.() ?? true),
-                    );
-                    if (!binding) return;
-                    event.preventDefault();
-                    binding.run();
-                },
-            ]),
-        );
-        const handler = createKeybindingsHandler(handlers, { ignore: isIgnored });
-        window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
-    }, [bindings, singleKeys]);
+/** The bindings of `keys` that run: without its single-key ones while the user has turned them off. */
+export function availableKeys(keys: string) {
+    if (readSingleKeys()) return keys;
+    return keys
+        .split(' ')
+        .filter((binding) => !isSingleKey(binding))
+        .join(' ');
 }
