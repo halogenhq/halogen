@@ -1,5 +1,5 @@
 use halogen::entries::{Infolist, TextEntry};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
@@ -28,6 +28,7 @@ impl Action<CommentResource> for Approve {
             .modal_icon(Icon::Check)
             .modal_icon_color(Color::Success)
             .visible(|comment| comment.status != CommentStatus::Approved)
+            .key_bindings([KeyBinding::new(Key::A)])
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {

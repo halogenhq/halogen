@@ -2,8 +2,8 @@
 //! page, dashboard and item, it notes what is wrong with it rather than panicking, and the panel's
 //! boot then fails once, with a report of every problem: slugs that two resources or pages share or
 //! that the panel's own routes take, empty labels, relationships whose related model has no
-//! resource, and what each resource's `new` found, such as a field it can't save or a cursor sort by
-//! a nullable column. A [`Plugin`](crate::Plugin)'s problems name the plugin, and so do those of its
+//! resource, actions of one page that share a key binding, and what each resource's `new` found,
+//! such as a field it can't save or a cursor sort by a nullable column. A [`Plugin`](crate::Plugin)'s problems name the plugin, and so do those of its
 //! ID, its schema version and the components it renders, in its custom fields, columns, entries,
 //! widgets, pages and render hooks, that its asset modules don't list. With the application's final
 //! configuration, the boot also checks the disks of the panel's files, which must be configured and
@@ -79,6 +79,8 @@ impl BootChecks {
         self.custom_widgets(name, resource.header_widgets());
         self.custom_widgets(name, resource.footer_widgets());
         self.unlabeled(name, &unlabeled(&schema), "Title");
+        self.problems
+            .extend(crate::action::key_binding::resource_problems(name, &schema.table));
         let unrelated = crate::action::unrelated_selects(&schema);
         if !unrelated.is_empty() {
             self.problems.push(format!(
@@ -104,6 +106,10 @@ impl BootChecks {
         }
         unlabeled_actions(&schema.header_actions, &mut unlabeled);
         self.unlabeled(name, &unlabeled, "Title");
+        self.problems.extend(crate::action::key_binding::page_problems(
+            name,
+            [&schema.header_actions[..]],
+        ));
         self.problems.extend(page.problems(name));
     }
 

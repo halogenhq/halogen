@@ -50,7 +50,7 @@ pub use halogen_macros::{
     relation_manager, resource,
 };
 pub use halogen_schema as schema;
-pub use halogen_schema::{Color, Icon, IconAlias, Status, ThemeMode, UserMenuPosition, Width};
+pub use halogen_schema::{Color, Icon, IconAlias, Key, KeyBinding, Status, ThemeMode, UserMenuPosition, Width};
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, DateTime, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent, Searchable, Ternary,

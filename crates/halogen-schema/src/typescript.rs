@@ -171,6 +171,7 @@ fn generate() -> String {
         ImageColumn,
         Filter,
         Action,
+        KeyBinding,
         ActionView,
         BuiltinActionName,
         Width,

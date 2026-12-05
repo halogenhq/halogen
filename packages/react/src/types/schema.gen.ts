@@ -5168,7 +5168,15 @@ queued?: boolean,
 /**
  * The keyboard shortcuts that run the action, such as `mod+s`.
  */
-keyBindings?: Array<string>, };
+keyBindings?: Array<KeyBinding>, };
+
+/**
+ * A keyboard shortcut: a [`Key`] with the modifiers held while it is pressed. In the schema it is
+ * the string Filament's key bindings use, with Mousetrap's names: the modifiers in the order `mod`,
+ * `alt`, `shift`, then the key, joined by `+`, as `mod+shift+p`. `mod` is ⌘ on Apple devices and
+ * Ctrl elsewhere.
+ */
+export type KeyBinding = string;
 
 /**
  * How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.

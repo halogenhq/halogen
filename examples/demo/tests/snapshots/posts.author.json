@@ -854,6 +854,9 @@
             "modalIcon": "calendar-clock",
             "hasRecordModal": true
           }
+        ],
+        "keyBindings": [
+          "alt+shift+p"
         ]
       },
       {

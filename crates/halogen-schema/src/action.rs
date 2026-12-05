@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Alignment, Color, Component, EntryStates, Icon, Infolist, Width};
+use crate::{Alignment, Color, Component, EntryStates, Icon, Infolist, KeyBinding, Width};
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
 /// ID, which the server derives from the action's type, such as `publish-selected` for
@@ -111,7 +111,7 @@ pub struct Action {
     pub queued: bool,
     /// The keyboard shortcuts that run the action, such as `mod+s`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub key_bindings: Vec<String>,
+    pub key_bindings: Vec<KeyBinding>,
 }
 
 /// The side of the page that a slide-over enters from: its start, the left in a left-to-right
@@ -281,6 +281,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::Key;
     use crate::tests::round_trip;
 
     fn publish() -> Action {
@@ -318,7 +319,7 @@ mod tests {
             in_modal: true,
             deselect_records_after_completion: true,
             queued: true,
-            key_bindings: vec!["mod+p".into()],
+            key_bindings: vec![KeyBinding::primary(Key::P)],
             ..publish()
         }));
         assert_eq!(action["icon"], json!("send"));
