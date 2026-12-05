@@ -1,4 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
+import { HistoryIcon, WifiOffIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
@@ -9,6 +11,7 @@ import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore, type FormEndpoint, type LiveEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordUrl } from '@/lib/record';
+import { draftKey, rememberDraft, restoreDraft } from '@/lib/remember';
 import { failed } from '@/lib/writes';
 import {
     isBuiltin,
@@ -34,12 +37,30 @@ const ANOTHER = 'another';
 
 /**
  * The create form, or with a `record`, the edit form, which submits the form store's values as JSON, once its file
- * fields have uploaded their files. An edit that
- * another save overtook asks which values to keep where both changed a field, in a dialog that renders in a portal
- * outside the form element. A form with a wizard shows its buttons in the wizard, and its submit buttons on the last
- * step only.
+ * fields have uploaded their files. An edit that another save overtook asks which values to keep where both changed a
+ * field, in a dialog that renders in a portal outside the form element. A form with a wizard shows its buttons in the
+ * wizard, and its submit buttons on the last step only.
+ *
+ * The form remembers its unsaved values, its secrets aside, in the page's entry in the browser's history
+ * (`lib/remember`), so that coming back to the page through the history restores them, under a bar that offers to
+ * discard them. A save forgets them unless it fails, and so does a change of the record's version. A save that the
+ * network fails keeps the form, says that nothing was saved with a Retry button, and goes again once when the browser
+ * is back online, which the record's version keeps from overwriting a later save.
  */
-export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUrls }: Props) {
+export function ResourceForm(props: Props) {
+    // Discarding a draft starts the form over, from the record's values.
+    const [restarts, setRestarts] = useState(0);
+    return <DraftedForm key={restarts} {...props} onDiscard={() => setRestarts((count) => count + 1)} />;
+}
+
+function DraftedForm({
+    resource,
+    record,
+    optionLabels,
+    fileUrls,
+    entryUrls,
+    onDiscard,
+}: Props & { onDiscard: () => void }) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
@@ -50,8 +71,30 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
     const live: LiveEndpoint = record
         ? { url: `${base}/form-state`, action: 'update', key: recordKey(resource, record) }
         : { url: `${base}/form-state`, action: 'create' };
-    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint, live);
+    const key = draftKey(resource.slug, record && recordKey(resource, record));
+    const [draft] = useState(() => restoreDraft(key, record?.version));
+    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint, live, draft);
     useUnsavedChanges(store.isDirty);
+    const [offline, setOffline] = useState(false);
+    const form = useRef<HTMLFormElement>(null);
+    // The button that sent the last save, which a retry presses again.
+    const submitter = useRef<HTMLElement | null>(null);
+
+    // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again.
+    const unsaved = store.isDirty && !store.processing;
+    const remembered = useRef(!!draft);
+    useEffect(() => {
+        if (!unsaved && !remembered.current) return;
+        remembered.current = unsaved;
+        rememberDraft(key, store.fields, unsaved ? store.values : null, record?.version);
+    }, [unsaved, store.values]);
+
+    const retry = () => form.current?.requestSubmit(submitter.current);
+    useEffect(() => {
+        if (!offline) return;
+        window.addEventListener('online', retry, { once: true });
+        return () => window.removeEventListener('online', retry);
+    }, [offline]);
 
     const submit = (
         <>
@@ -73,23 +116,64 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
 
     return (
         <form
+            ref={form}
             onSubmit={(event) => {
                 event.preventDefault();
+                submitter.current = (event.nativeEvent as SubmitEvent).submitter;
+                setOffline(false);
+                // The form keeps its values, unsaved, rather than Inertia's rejecting the visit.
+                const onNetworkError = () => {
+                    setOffline(true);
+                    return false;
+                };
                 if (record) {
-                    store.submit(endpoint.method, endpoint.url, { invalidateCacheTags });
-                } else if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === ANOTHER) {
+                    store.submit(endpoint.method, endpoint.url, { invalidateCacheTags, onNetworkError });
+                } else if (submitter.current?.getAttribute('name') === ANOTHER) {
                     // The server returns to this page, whose form then starts over blank unless the save failed.
                     store.submit('post', `${base}?_another=1`, {
                         invalidateCacheTags,
+                        onNetworkError,
                         preserveState: (page) => Object.keys(page.props.errors ?? {}).length > 0 || failed(page),
                     });
                 } else {
-                    store.submit(endpoint.method, endpoint.url, { invalidateCacheTags });
+                    store.submit(endpoint.method, endpoint.url, { invalidateCacheTags, onNetworkError });
                 }
             }}
             className="max-w-2xl rounded-lg border bg-card p-6"
         >
             <FieldGroup>
+                {offline && (
+                    <div
+                        role="alert"
+                        className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-subtle px-3 py-2 text-sm text-danger-text"
+                    >
+                        <WifiOffIcon aria-hidden="true" className="size-4 shrink-0" />
+                        <span className="flex-1">{t('resources.form.offline')}</span>
+                        <Button type="button" variant="outline" size="sm" onClick={retry}>
+                            {t('network.retry')}
+                        </Button>
+                    </div>
+                )}
+                {draft && store.isDirty && (
+                    <div
+                        role="status"
+                        className="flex items-center gap-2 rounded-lg border border-info/30 bg-info-subtle px-3 py-2 text-sm text-info-text"
+                    >
+                        <HistoryIcon aria-hidden="true" className="size-4 shrink-0" />
+                        <span className="flex-1">{t('resources.form.draft_restored')}</span>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                rememberDraft(key, store.fields, null, record?.version);
+                                onDiscard();
+                            }}
+                        >
+                            {t('resources.form.discard_draft')}
+                        </Button>
+                    </div>
+                )}
                 <WizardActions value={{ submit, cancel }}>
                     <FormRenderer
                         store={store}
