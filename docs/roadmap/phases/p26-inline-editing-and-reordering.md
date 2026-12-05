@@ -24,3 +24,9 @@
 
 **Acceptance of the v1 audit additions**
 - Approving a comment shows at once and rolls back with a toast when the policy denies (E2E).
+
+**D55 notes (Filament's specification, `docs/research/filament-spec-2026-12-05.md`)**
+- **Summaries are a shared read (S-RD-15).** T26.3's summaries come from a read over the table's scoped, filtered and searched query, and each result names its scope (the page, all matching records, or a group), so P55 T55.8's `list-records` and P59 T59.3's list return the values the footer shows. A summary over a column with `visible_to` is computed only for users who pass it, as the column's search is in P12.
+
+**Acceptance of the D55 notes**
+- The posts list's fee sum, `list-records` and the API's list return the same total for an admin under one filter, and none of them returns it to a writer (feature test).

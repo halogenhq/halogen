@@ -1,11 +1,11 @@
 # P35: Localization and accessibility
 
-- **Status:** review
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T35.4–T35.5, and the earlier tasks stay done.
-- **Effort:** 6.5 d (+3 d for the v1 audit additions)
+- **Status:** review (T35.1–T35.5); T35.6–T35.7 todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T35.4–T35.5, and the earlier tasks stay done. Reopened again on 2026-12-05 by D55 (`docs/research/filament-spec-2026-12-05.md`); its additions are T35.6–T35.7.
+- **Effort:** 6.5 d (+3 d for the v1 audit additions, +4 d for the D55 additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T35.3)
 
-- **Milestone:** M3; the v1 audit additions (T35.4–T35.5) in M6
+- **Milestone:** M3; the v1 audit additions (T35.4–T35.5) and the D55 additions (T35.6–T35.7) in M6
 - **Depends on:** R2, R4
 - **Priority:** must-v1 (the maintainer's decision of 2026-12-04 moved every should-v1 item into v1)
 
@@ -16,6 +16,8 @@
 | T35.3 | **A11y requirements in builder types.** Accessible names and alternatives are required by the builders, not left to audits:<br>- an empty field, column or action label fails at boot, naming the resource and the field (T36.4 folds this into its single boot report);<br>- the rule for builders that later phases add: `Action::icon_button()` needs a label or tooltip (P8 T8.3), and `ImageColumn` (P24 T24.3) and `ImageEntry` (P33 T33.2) need either `alt(..)` or `decorative()`. This task decides whether the image rule is a typestate (a compile error) or a boot check, and documents it for those phases;<br>- optimistic rollbacks and undo or restore results are announced in a polite live region;<br>- focus returns to the trigger after a modal or slide-over closes, and moves to the next row or the caption after a delete. | `crates/halogen/src/panel.rs` (boot check), `packages/react/src/components/live-region.tsx` (new), `packages/react/src/components/ui/dialog.tsx` | done |
 | T35.4 | **Host translations and time zones (PNL-21, PNL-22).** Halogen's own catalog stays English (the 2026-12-04 decision); hosts register catalogs in their own namespace, and builders take typed keys resolved per request, with a boot check per registered locale; `Panel::timezone(..)` and `timezone_using(\|user\| ..)`, used by columns, entries, pickers and exports, with input parsed in it. Demo: the contributors' portal in Vietnamese (P16 T16.6); meetup times for staff in another zone; the Calendar's days in the panel's zone, where it buckets them in UTC today. | `crates/halogen/src/i18n/**`, `crates/halogen/src/panel.rs`, `packages/react/src/lib/{format,i18n}.ts` | done |
 | T35.5 | **Focus and announcements (PNL-23, PNL-24).** Dialog, AlertDialog and Sheet contain focus and make the outside inert, with an E2E test that tabs past the last control; the table's result summary is announced after a search, filter, tab or page change, debounced; a tab's accessible name separates its error count ("Search, 1 error", the Backlog row). Demo: the Publish and Change author modals; the Posts search; the Staff form's tabs after a failed save. | `packages/react/src/components/ui/{dialog,alert-dialog,sheet}.tsx`, `packages/react/src/components/{data-table,live-region,layouts/tabs}.tsx` | done |
+| T35.6 | **Locale-aware numbers, money and dates (S-IX-12, D55).** See the notes below. | `crates/halogen/src/i18n/{mod,format}.rs` (`format` new), `crates/halogen/src/panel.rs`, `crates/halogen/src/form/fields/**` (number and money input), `crates/halogen/src/http/middleware/handle_inertia_requests.rs`, `crates/halogen-schema/src/lib.rs`, `packages/react/src/lib/{format,i18n}.ts`, `packages/react/src/components/{columns,entries,fields,widgets}/**`, `crates/halogen/docs/panel.md`, `examples/demo/src/{admin,write}/**`, `examples/demo/README.md` | todo |
+| T35.7 | **Right-to-left layouts (S-IX-13, D55).** See the notes below. | `packages/react/src/**` (logical utilities, `DirectionProvider`, mirrored icons), `packages/react/src/components/ui/**`, `packages/react/src/css/**`, `crates/halogen/docs/panel.md`, `examples/demo/README.md` | todo |
 
 **T35.1 notes**
 - **No framework module:** laravel-rust 0.1.2 to 0.1.4 (the latest on crates.io) and `0.x` still have none on 2026-12-02 (`grep -ri translat` hits only `head/` and the error renderer), so Halogen owns the catalog (`crates/halogen/src/i18n/`) and U7 stays open.
@@ -53,9 +55,28 @@
 - **The result summary is announced after the visit's records arrive.** `DataTable` marks its own visits (search, filters, tabs, sort, page and page size) and, 500 ms after the records change, announces `paginationSummary(..)`, the same "Showing 1 to 10 of 12 results" text the pagination shows, through the live region. A keystroke restarts the delay, so typing a search announces once. A reload that nobody asked for, such as polling, announces nothing.
 - **A tab with errors is named "Profile, 1 error".** The tab's `aria-label` comes from `forms.layouts.tab_errors`, a plural message, and its badge is `aria-hidden`, so a screen reader no longer reads the label and the count as one word.
 
+**T35.6 notes**
+- **One formatting locale per request.** The request's locale (T35.1's `halogen.locale`) is also its formatting locale, so a `vi` panel shows a fee as "2.500.000 ₫" and an `en` one as "₫2,500,000". `Panel::formatting_locale("vi-VN")` and `formatting_locale_using(|request, user| ..)` set a BCP 47 locale apart from the catalog's, for a panel in English with Vietnamese numbers, and boot fails on a malformed tag. `schema::Panel` shares it, and `format.ts` passes it to every `Intl.NumberFormat` and `Intl.DateTimeFormat`, which take the browser's locale today. Dates keep T35.4's time zone.
+- **Per builder.** P48 T48.3 gives table columns `locale(..)` (TBL-13); T35.6 gives the same to entries, stats, summaries and chart axes, so one value can pin its locale wherever it shows. A currency stays an ISO 4217 code, as `money(..)` takes it today.
+- **Input.** `TextInput::numeric()` and `TextInput::money(currency)` accept the locale's decimal and grouping separators, read from `Intl.NumberFormat`'s `formatToParts`, and submit a canonical number, which the server validates as today; text the locale can't read is a field error, never a zero.
+- **Exports** keep numbers and dates as values, not formatted text, so a spreadsheet shows them in its own locale.
+- **Demo.** A staff member whose locale is `vi` sees the posts' fee column and the Writer fees widget in Vietnamese formatting, and the post form's fee becomes `TextInput::money("VND")` in place of its "₫" suffix.
+
+**T35.7 notes**
+- **Direction.** `<html dir>` follows the catalog's `layout.direction` (T35.1). The renderer wraps the panel in Base UI's `DirectionProvider` (`@base-ui/react` 1.9.0), so menus, popovers, sliders, scroll areas and the toast's swipe follow it.
+- **Logical sides.** Every physical side utility (`ml-`, `pr-`, `left-`, `text-left`, `border-l`, `rounded-r` and the like: 131 uses in 32 files on 2026-12-05) becomes Tailwind 4's logical one (`ms-`, `pe-`, `start-`, `text-start`, `border-s`, `rounded-e`), and the `rtl:` variant covers what has no logical form, such as a translate. New components from wave K use logical utilities only (the README's scheduling notes), so this sweep stays small.
+- **Icons.** Directional icons (chevrons, arrows, the sidebar toggle, pagination) mirror with `rtl:-scale-x-100`; the others don't.
+- **Not placed.** The Forge publishes in English and Vietnamese, both left to right, so right-to-left layouts are in the demo's "Not placed" list. The renderer's Vitest tests render the shell, a list, a form, a modal and a menu under `dir="rtl"`.
+
 **Acceptance:** `rg` finds no hard-coded user-facing English string outside the `en` catalog (a lint script); a `vi` override changes the toast; axe reports no serious violations on login, index, create, edit and view; a field with an empty label fails at boot with a message naming the resource and the field; closing a modal returns focus to its trigger (E2E).
 
 **Acceptance of the v1 audit additions**
 - Tab from an action modal's last control stays inside it (E2E).
 - A search that finds 12 posts announces it once (E2E with the live region).
 - A date column renders in the panel's zone whatever the browser's (E2E with an emulated zone).
+
+**Acceptance of the D55 additions**
+- For a `vi` staff member, the posts' fee column reads "2.500.000 ₫", and "2.500.000" typed in the fee input saves 2500000 (feature test and E2E).
+- A posts export writes the fee as a number (feature test).
+- Under `dir="rtl"`, the sidebar sits at the inline start (the right), a dropdown aligns to its trigger's start, and the pagination's next chevron points left (Vitest).
+- `rg` finds no physical side utility in `packages/react/src`.
