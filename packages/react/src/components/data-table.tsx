@@ -27,8 +27,9 @@ import {
     type CSSProperties,
     type ReactNode,
 } from 'react';
+import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
-import { RecordActions } from '@/components/actions/record-actions';
+import { isShown, RowActions, rowSlots } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { DataTableEmpty } from '@/components/data-table-empty';
 import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
@@ -46,20 +47,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
+import { useRowNavigation } from '@/hooks/use-row-navigation';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
-import {
-    clampWidth,
-    defaultLayout,
-    MAX_COLUMN_WIDTH,
-    MIN_COLUMN_WIDTH,
-    readLayout,
-    writeLayout,
-} from '@/lib/table-layout';
+import { defaultLayout, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH, readLayout, writeLayout } from '@/lib/table-layout';
+import { readStorage, removeStorage, userStorageKey, writeStorage } from '@/lib/user-storage';
 import { useIsWriting } from '@/lib/writes';
 import { recordKey, recordUrl } from '@/lib/record';
 import { isSafeUrl } from '@/lib/url';
 import type {
+    ActionItem,
     Alignment,
     Breakpoint,
     BulkActionNames,
@@ -185,7 +182,7 @@ export function DataTable({
     queryProps = NO_QUERY_PROPS,
     embedded,
 }: Props) {
-    const { panel } = usePage().props;
+    const { panel, auth } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
@@ -204,9 +201,13 @@ export function DataTable({
         if (allows(record, 'view')) return { url: recordUrl(base, resource, record), cacheTags };
         return null;
     };
-    const linkedColumns = resource.table.columns.filter(isLinkable).map((column) => column.name);
-    // A record can be selected when it allows one of the table's bulk actions.
-    const isSelectable = (record: ResourceRecord) => Object.hasOwn(bulkActions, key(record));
+    // A record can be selected when it allows one of the table's bulk actions, or any record of a selectable table
+    // whose page offers an action that reads the selection.
+    const readers = actionsOf(resource.table.recordActions).filter((action) => action.selectedRecordsField);
+    const readsSelection =
+        resource.table.selectable === true &&
+        records.data.some((record) => readers.some((action) => recordActions[key(record)]?.[action.name]));
+    const isSelectable = (record: ResourceRecord) => readsSelection || Object.hasOwn(bulkActions, key(record));
     const selectable = records.data.some(isSelectable);
     const [search, setSearch] = useState(query.search ?? '');
     // The search the list was last visited with, which the input follows when a visit changes it.
@@ -226,14 +227,16 @@ export function DataTable({
     const listRunner = useActionRunner(resource.slug, base, embedded ? undefined : resource.table.recordActions);
     const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? listRunner;
 
-    // The viewer's layout of the table, which the browser keeps per panel and resource (D22).
-    const layoutKey = `halogen:layout:${panel.path}/${resource.slug}${embedded ? `:${embedded.namespace}` : ''}`;
-    const [layout, setLayout] = useState(() => readLayout(layoutKey, resource.table.columns));
-    useEffect(() => writeLayout(layoutKey, layout), [layoutKey, layout]);
-    const isLayoutChanged = useMemo(
-        () => JSON.stringify(layout) !== JSON.stringify(defaultLayout(resource.table.columns)),
-        [layout, resource.table.columns],
+    // The viewer's layout of the table, which the browser keeps per user, panel and resource (D22), over the table's
+    // own, with its density.
+    const layoutKey = userStorageKey('layout', auth.user?.id, `${base}${embedded ? `:${embedded.namespace}` : ''}`);
+    const density = resource.table.density ?? undefined;
+    const tableLayout = useMemo(
+        () => defaultLayout(resource.table.columns, density),
+        [resource.table.columns, density],
     );
+    const [layout, setLayout] = useState(() => readLayout(layoutKey, resource.table.columns, density));
+    useEffect(() => writeLayout(layoutKey, layout), [layoutKey, layout]);
     // The selection column stays first, then the pinned columns, which stick at the start of the table, then the
     // rest in the viewer's order. The selection column sticks with the pinned ones.
     const columnOrder = useMemo(() => {
@@ -243,38 +246,9 @@ export function DataTable({
     const isPinned = (column: TableColumn) =>
         column.id === SELECT ? layout.pinned.length > 0 : layout.pinned.includes(column.id);
 
-    /** The width that the column with `id` renders at, which a pinned or resized column starts from. */
+    /** The width that the column with `id` renders at, which a pinned column keeps. */
     const widthOf = (id: string) =>
         tableElement.current?.querySelector<HTMLElement>(`th[data-column="${CSS.escape(id)}"]`)?.offsetWidth;
-    const resize = (id: string, width: number | undefined) =>
-        setLayout((current) => {
-            const { [id]: _, ...sizing } = current.columnSizing;
-            return { ...current, columnSizing: width === undefined ? sizing : { ...sizing, [id]: clampWidth(width) } };
-        });
-    const pin = (id: string, pinned: boolean) => {
-        const width = layout.columnSizing[id] ?? widthOf(id);
-        setLayout((current) => {
-            const others = current.pinned.filter((other) => other !== id);
-            return {
-                ...current,
-                pinned: pinned ? [...others, id] : others,
-                columnSizing:
-                    pinned && width !== undefined
-                        ? { ...current.columnSizing, [id]: clampWidth(width) }
-                        : current.columnSizing,
-            };
-        });
-    };
-    const move = (id: string, offset: -1 | 1) =>
-        setLayout((current) => {
-            if (current.pinned.includes(id)) return { ...current, pinned: swapped(current.pinned, id, offset) };
-            const names = resource.table.columns.map((column) => column.name);
-            const order = [...current.columnOrder, ...names.filter((name) => !current.columnOrder.includes(name))];
-            return {
-                ...current,
-                columnOrder: swapped(order, id, offset, (name) => !current.pinned.includes(name)),
-            };
-        });
 
     // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
     // An embedded table is one prop of its page, which holds all of them.
@@ -373,13 +347,15 @@ export function DataTable({
         else poll.start();
     }, [polling, writing]);
 
-    // The browser remembers the list's last query, which a visit from another page to the list without one, such as
-    // from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its address
-    // shows what the address says. An embedded table's state is its page's, which the page's address holds.
-    const listKey = `halogen:list:${panel.path}/${resource.slug}`;
+    // The browser remembers the user's last query of the list, which a visit from another page to the list without
+    // one, such as from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its
+    // address shows what the address says. An embedded table's state is its page's, which the page's address holds,
+    // and a table without query persistence forgets its query, as one that searches readers' emails must.
+    const listKey = userStorageKey('list', auth.user?.id, base);
     const restored = useRef(false);
     useEffect(() => {
         if (embedded) return;
+        if (resource.table.withoutQueryPersistence) return removeStorage(listKey);
         const current = window.location.search.slice(1);
         if (!restored.current) {
             restored.current = true;
@@ -468,6 +444,13 @@ export function DataTable({
     const settled = useDeferredValue(true, false);
     const rows = table.getRowModel().rows;
     const shownRows = settled ? rows : rows.slice(0, EAGER_ROWS);
+    const navigation = useRowNavigation({
+        count: shownRows.length,
+        onToggle: (index) => {
+            const row = shownRows[index];
+            if (row?.getCanSelect()) row.toggleSelected();
+        },
+    });
 
     /** The width that a column keeps whatever its content: the viewer's, or its own once pinned. */
     const fixedWidth = (column: TableColumn) =>
@@ -492,12 +475,22 @@ export function DataTable({
               ? SELECT_CELL
               : columnClassName(schemaColumns.get(column.id));
 
+    // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
+    // View only show inline where no row opens its record, as in a table `without_record_url`.
+    const rowsOpenRecords = records.data.some((record) => rowTarget(record) !== null);
+    const slots = useMemo(
+        () => rowSlots(resource.table.recordActions, rowsOpenRecords),
+        [resource.table.recordActions, rowsOpenRecords],
+    );
+    const fills = (item: ActionItem | undefined) =>
+        !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
+    const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };
+    const selected = Object.keys(selection.rowSelection).filter((id) => selection.rowSelection[id]);
     const rowsContext: RowsContextValue = {
         target: rowTarget,
         panelPath: panel.path,
-        focusable: table.getVisibleLeafColumns().find((visible) => linkedColumns.includes(visible.id))?.id,
         actions: (record) => (
-            <RecordActions
+            <RowActions
                 items={resource.table.recordActions}
                 states={recordActions[key(record)] ?? NO_STATES}
                 resource={resource}
@@ -505,6 +498,9 @@ export function DataTable({
                 recordUrl={embedded?.recordUrl(record) ?? recordUrl(base, resource, record)}
                 runner={runnerFor(record)}
                 view="link"
+                slots={slots}
+                reserved={reserved}
+                selected={selected}
             />
         ),
     };
@@ -550,27 +546,28 @@ export function DataTable({
                     onChange={changeFilter}
                     onReset={reset}
                 />
-                <Suspense
-                    fallback={
-                        <Button variant="outline" className="ml-auto">
-                            <Columns3Icon />
-                            {t('table.columns')}
-                        </Button>
-                    }
-                >
-                    <ColumnManager
-                        className="ml-auto"
-                        columns={table.getAllLeafColumns().filter((column) => schemaColumns.has(column.id))}
-                        labels={schemaColumns}
-                        layout={layout}
-                        isChanged={isLayoutChanged}
-                        onPin={pin}
-                        onMove={move}
-                        onResize={resize}
-                        onDensityChange={(density) => setLayout((current) => ({ ...current, density }))}
-                        onReset={() => setLayout(defaultLayout(resource.table.columns))}
-                    />
-                </Suspense>
+                {/* The column manager shows once there is a column to show or hide. */}
+                {resource.table.columns.some((column) => column.toggleable) && (
+                    <Suspense
+                        fallback={
+                            <Button variant="outline" className="ml-auto">
+                                <Columns3Icon />
+                                {t('table.columns')}
+                            </Button>
+                        }
+                    >
+                        <ColumnManager
+                            className="ml-auto"
+                            columns={resource.table.columns}
+                            layout={layout}
+                            defaultLayout={tableLayout}
+                            managerLayout={resource.table.columnManagerLayout ?? undefined}
+                            managerColumns={resource.table.columnManagerColumns ?? undefined}
+                            measure={widthOf}
+                            onApply={setLayout}
+                        />
+                    </Suspense>
+                )}
             </div>
 
             <FilterIndicators
@@ -582,7 +579,7 @@ export function DataTable({
             />
 
             {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
-            {resource.table.toolbarActions.length > 0 && (
+            {(resource.table.toolbarActions.length > 0 || resource.table.selectable) && (
                 <Suspense>
                     <DataTableBulkBar
                         table={table}
@@ -648,15 +645,20 @@ export function DataTable({
                         ))}
                     </TableHeader>
                     {/* While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders. */}
-                    <TableBody className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}>
+                    <TableBody
+                        className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                        onKeyDown={navigation.onKeyDown}
+                    >
                         <RowsContext value={rowsContext}>
                             {rows.length ? (
-                                shownRows.map((row) => (
-                                    // The row whose link was followed shows as chosen while its page loads.
+                                shownRows.map((row, index) => (
+                                    // The row whose link was followed shows as chosen while its page loads. The row
+                                    // takes the focus, which the arrow keys move along the rows.
                                     <TableRow
                                         key={row.id}
                                         data-record-row=""
-                                        className="group/row has-[[data-loading]]:bg-primary-subtle"
+                                        {...navigation.rowProps(index)}
+                                        className="group/row outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle"
                                     >
                                         {row.getVisibleCells().map((cell) => (
                                             <TableCell
@@ -721,8 +723,6 @@ type RowsContextValue = {
     target: (record: ResourceRecord) => RowTarget | null;
     actions: (record: ResourceRecord) => ReactNode;
     panelPath: string;
-    /** The first visible column whose cells link, the only one whose link takes the focus. */
-    focusable: string | undefined;
 };
 const RowsContext = createContext<RowsContextValue | null>(null);
 
@@ -732,9 +732,9 @@ function DataCell({ column, value, record }: { column: Column; value: unknown; r
     const content = <ColumnCell column={column} value={value} record={record} />;
     const target = rows.target(record);
     if (!target || !isLinkable(column)) return content;
-    // Each cell links, so that the whole row is a target, but only the first takes the focus.
+    // Each cell links, so that the whole row is a target. The row takes the focus, and Enter on it follows the link.
     return (
-        <RowLink target={target} panelPath={rows.panelPath} focusable={rows.focusable === column.name}>
+        <RowLink target={target} panelPath={rows.panelPath}>
             {content}
         </RowLink>
     );
@@ -786,15 +786,6 @@ function Fixed({ width, children }: { width: number | undefined; children: React
             {children}
         </div>
     );
-}
-
-/** `order` with `id` swapped with its neighbour `offset` away among the names that `among` keeps. */
-function swapped(order: string[], id: string, offset: -1 | 1, among: (name: string) => boolean = () => true) {
-    const group = order.filter(among);
-    const index = group.indexOf(id);
-    const neighbour = index < 0 ? undefined : group[index + offset];
-    if (neighbour === undefined) return order;
-    return order.map((name) => (name === id ? neighbour : name === neighbour ? id : name));
 }
 
 /** Rows of placeholders in the place of the records, while a visit loads the list's next ones. */
@@ -849,23 +840,6 @@ function isDocumentLoad() {
     return loaded;
 }
 
-/** The query string that the browser remembers for a list, which storage may not offer, as in a private window. */
-function readStorage(key: string) {
-    try {
-        return localStorage.getItem(key);
-    } catch {
-        return null;
-    }
-}
-
-function writeStorage(key: string, value: string) {
-    try {
-        localStorage.setItem(key, value);
-    } catch {
-        // The list then opens without its last query.
-    }
-}
-
 /** The classes of a column's header and cells: its alignment, and from which breakpoint it shows. */
 function columnClassName(column: Column | undefined) {
     if (!column) return undefined;
@@ -903,26 +877,24 @@ type RowTarget = { url: string; cacheTags: string[] };
 type RowLinkProps = {
     target: RowTarget;
     panelPath: string;
-    focusable: boolean;
     children: ReactNode;
 };
 
 /**
- * A cell's content as a link to its row's URL, filling the cell. A URL into the panel is an Inertia link that
- * prefetches on mousedown, which a pointer sweeping across the rows never starts; any other is a plain link, since it
- * may lead to a page that isn't Inertia's.
+ * A cell's content as a link to its row's URL, filling the cell, out of the tab order, since the row takes the focus. A
+ * URL into the panel is an Inertia link that prefetches on mousedown, which a pointer sweeping across the rows never
+ * starts; any other is a plain link, since it may lead to a page that isn't Inertia's.
  */
-function RowLink({ target, panelPath, focusable, children }: RowLinkProps) {
+function RowLink({ target, panelPath, children }: RowLinkProps) {
     const className = '-m-2 block p-2';
-    const tabIndex = focusable ? undefined : -1;
     if (!isPanelUrl(target.url, panelPath))
         return (
-            <a href={target.url} className={className} tabIndex={tabIndex}>
+            <a href={target.url} className={className} tabIndex={-1}>
                 {children}
             </a>
         );
     return (
-        <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} className={className} tabIndex={tabIndex}>
+        <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} className={className} tabIndex={-1}>
             {children}
         </Link>
     );

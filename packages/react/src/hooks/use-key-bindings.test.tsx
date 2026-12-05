@@ -190,7 +190,12 @@ describe('RecordActions', () => {
             </>,
         );
         fireEvent.keyDown(document.body, { key: 'a', code: 'KeyA' });
-        expect(run).toHaveBeenCalledWith(approve, '/admin/comments/7/actions/approve', document.body, {});
+        expect(run).toHaveBeenCalledWith(
+            approve,
+            '/admin/comments/7/actions/approve',
+            document.body,
+            expect.anything(),
+        );
 
         rerender(
             <>

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { http, router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { RecordActions } from '@/components/actions/record-actions';
+import { RecordActions, RowActions, rowSlots } from '@/components/actions/record-actions';
 import { toast } from '@/lib/toast';
 import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@/types';
 
@@ -80,6 +80,92 @@ async function openMenu(trigger: HTMLElement) {
     });
 }
 
+describe('rowSlots', () => {
+    const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
+    const view: Action = { name: 'view', label: 'View', requiresConfirmation: false };
+
+    it('shows the first action that is no danger and no page the row opens inline, and the rest in a menu', () => {
+        expect(rowSlots([edit, feature, archive, destroy], true)).toEqual({
+            primary: feature,
+            menu: { group: [edit, archive, destroy] },
+        });
+        expect(rowSlots([destroy], true)).toEqual({ menu: { group: [destroy] } });
+    });
+
+    it('shows the built-in Edit inline in a table whose rows open nothing', () => {
+        expect(rowSlots([edit, destroy], false).primary).toBe(edit);
+        expect(rowSlots([view, edit], true).primary).toBeUndefined();
+    });
+
+    it('keeps a single group as the menu, and shows joined buttons inline', () => {
+        const group = { group: [edit, destroy], label: 'More' };
+        const joined = { group: [archive, feature], buttonGroup: true };
+        expect(rowSlots([group], true)).toEqual({ menu: group });
+        expect(rowSlots([joined, group], true)).toEqual({ primary: joined, menu: group });
+    });
+});
+
+describe('RowActions', () => {
+    function renderRow(states: Record<string, RecordActionState>, selected: string[] = []) {
+        const items: ActionItem[] = [publish, edit, destroy];
+        function Row() {
+            const runner = useActionRunner('posts', '/admin/posts');
+            return (
+                <>
+                    <RowActions
+                        items={items}
+                        states={states}
+                        resource={resource}
+                        record={{ id: 1, title: 'Hello' }}
+                        recordUrl="/admin/posts/1"
+                        runner={runner}
+                        view="link"
+                        slots={rowSlots(items, true)}
+                        reserved={{ primary: true, menu: true }}
+                        selected={selected}
+                    />
+                    {runner.modal}
+                </>
+            );
+        }
+        render(<Row />);
+    }
+
+    it('keeps the room of an action that the row leaves out, which another row shows', () => {
+        renderRow({ edit: {}, delete: {} });
+        expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+        expect(document.querySelector('.invisible[aria-hidden]')?.textContent).toBe('Publish');
+        expect(screen.getByRole('button', { name: 'Open actions' })).not.toBeNull();
+    });
+
+    it("posts the table's selection in the input of an action that reads it, and waits for one", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const copy: Action = { ...archive, name: 'copy', label: 'Copy', selectedRecordsField: 'posts' };
+        function Row({ selected }: { selected: string[] }) {
+            const runner = useActionRunner('posts', '/admin/posts');
+            return (
+                <RowActions
+                    items={[copy]}
+                    states={{ copy: {} }}
+                    resource={resource}
+                    record={{ id: 1, title: 'Hello' }}
+                    recordUrl="/admin/posts/1"
+                    runner={runner}
+                    view="link"
+                    slots={rowSlots([copy], true)}
+                    reserved={{ primary: true, menu: false }}
+                    selected={selected}
+                />
+            );
+        }
+        const { rerender } = render(<Row selected={[]} />);
+        expect(screen.getByRole('button', { name: 'Copy' }).getAttribute('aria-disabled')).toBe('true');
+        rerender(<Row selected={['2', '3']} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/copy', { posts: ['2', '3'] }, expect.anything());
+    });
+});
+
 describe('RecordActions', () => {
     it('shows only the actions that the record has a state for', () => {
         renderActions([archive, publish], { publish: {} });
@@ -98,16 +184,17 @@ describe('RecordActions', () => {
         );
     });
 
-    it('asks to confirm, with the default description and button, before it runs', async () => {
+    it('asks to confirm by naming the record, with its button on the action, before it runs', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         renderActions([publish], { publish: {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         });
-        const dialog = await screen.findByRole('alertdialog');
-        expect(dialog.textContent).toContain('Are you sure you would like to do this?');
+        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
+        const submit = within(dialog).getByRole('button', { name: 'Publish' });
+        await waitFor(() => expect(document.activeElement).toBe(submit));
         expect(post).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+        fireEvent.click(submit);
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/publish', {}, expect.anything());
     });
 
@@ -131,6 +218,20 @@ describe('RecordActions', () => {
         const button = screen.getByRole('button', { name: 'Archive' });
         expect(button.textContent).toBe('');
         expect(button.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('says why an action is disabled, as its description and in a popover that a tap opens', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([archive], { archive: { disabled: true, tooltip: 'Archived notes stay.' } });
+        const button = screen.getByRole('button', { name: 'Archive' });
+        expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe(
+            'Archived notes stay.',
+        );
+        await act(async () => {
+            fireEvent.click(button);
+        });
+        expect(await screen.findByRole('dialog')).toHaveProperty('textContent', 'Archived notes stay.');
+        expect(post).not.toHaveBeenCalled();
     });
 
     it('groups actions in a menu, and links a URL action', async () => {
@@ -194,10 +295,13 @@ describe('RecordActions', () => {
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         });
-        const dialog = await screen.findByRole('alertdialog');
-        expect(dialog.textContent).toContain('Delete Hello?');
+        const dialog = await screen.findByRole('alertdialog', { name: 'Delete Hello?' });
         expect(dialog.textContent).toContain('This post will be permanently deleted.');
-        fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).at(-1)!);
+        // The focus starts on the heading, so that Enter deletes nothing before the user reads what goes.
+        await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('heading')));
+        const submit = within(dialog).getByRole('button', { name: 'Delete post' });
+        expect(submit.className).toContain('bg-danger');
+        fireEvent.click(submit);
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/delete', {}, expect.anything());
     });
 

@@ -46,11 +46,16 @@ type Message = { message: MessageKey; replace?: Record<string, string> };
 /** What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not. */
 type Query = { role: ByRoleMatcher; name?: string | Message } | { label: string } | { text: string };
 
+type RoleQuery = Extract<Query, { role: ByRoleMatcher }>;
+
 type Case = {
     name: string;
     expect: Query[];
-    /** What to click before the expectations, the first element the query finds, such as an action's trigger. */
-    click?: Extract<Query, { role: ByRoleMatcher }>;
+    /**
+     * What to click before the expectations, the first element each query finds, in turn: an action's trigger, or a
+     * row's menu and then its item.
+     */
+    click?: RoleQuery | RoleQuery[];
     /**
      * The page's props beside the schema, such as the entries' URLs, the errors of a failed save and what the form's
      * actions that run on the server are for the user.
@@ -90,7 +95,11 @@ vi.mock('@inertiajs/react', async (original) => ({
 const errors: unknown[][] = [];
 
 beforeEach(() => {
-    page.props = { panel: { path: '/admin', locale: 'en', brandName: 'The Forge' }, translations };
+    page.props = {
+        panel: { path: '/admin', locale: 'en', brandName: 'The Forge' },
+        auth: { user: null },
+        translations,
+    };
     errors.length = 0;
     vi.spyOn(console, 'error').mockImplementation((...args) => void errors.push(args));
     for (const visit of ['get', 'visit', 'reload', 'replace', 'prefetch'] as const) {
@@ -118,8 +127,8 @@ for (const version of versions) {
                     await act(async () => {
                         render(<Page testCase={testCase} />);
                     });
-                    if (testCase.click) {
-                        const [trigger] = await find(testCase.click);
+                    for (const click of [testCase.click ?? []].flat()) {
+                        const [trigger] = await find(click);
                         await act(async () => {
                             fireEvent.click(trigger);
                         });

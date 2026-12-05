@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultLayout, readLayout, writeLayout } from '@/lib/table-layout';
+import {
+    defaultLayout,
+    orderedColumns,
+    readLayout,
+    withMoved,
+    withPinned,
+    withVisibility,
+    withWidth,
+    writeLayout,
+} from '@/lib/table-layout';
 import type { Column } from '@/types';
 
 const column = (name: string, props: Partial<Column> = {}): Column => ({
@@ -17,7 +26,7 @@ const columns = [
     column('status', { toggledHiddenByDefault: true }),
     column('id', { toggleable: false }),
 ];
-const KEY = 'halogen:layout:/admin/posts';
+const KEY = 'halogen:layout:7:/admin/posts';
 
 describe('the stored table layout', () => {
     let stored: Map<string, string>;
@@ -30,9 +39,11 @@ describe('the stored table layout', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    it('starts from the schema, with the columns it hides hidden', () => {
+    it('starts from the schema, with the columns it hides hidden and its density', () => {
         expect(readLayout(KEY, columns)).toEqual(defaultLayout(columns));
         expect(defaultLayout(columns).columnVisibility).toEqual({ status: false });
+        expect(defaultLayout(columns).density).toBe('compact');
+        expect(readLayout(KEY, columns, 'comfortable').density).toBe('comfortable');
     });
 
     it('survives a reload', () => {
@@ -87,5 +98,32 @@ describe('the stored table layout', () => {
         });
         expect(readLayout(KEY, columns)).toEqual(defaultLayout(columns));
         expect(() => writeLayout(KEY, defaultLayout(columns))).not.toThrow();
+    });
+});
+
+describe("a draft of the viewer's layout", () => {
+    const names = columns.map((column) => column.name);
+
+    it('pins a column at the start with the width it renders at, and moves it among the pinned ones', () => {
+        const pinned = withPinned(defaultLayout(columns), 'status', true, 151.6);
+        expect(pinned.pinned).toEqual(['status']);
+        expect(pinned.columnSizing).toEqual({ status: 152 });
+        expect(orderedColumns(pinned, names)[0]).toBe('status');
+        const both = withPinned(pinned, 'id', true);
+        expect(withMoved(both, names, 'id', -1).pinned).toEqual(['id', 'status']);
+        expect(withPinned(both, 'status', false).pinned).toEqual(['id']);
+    });
+
+    it('moves a column among the unpinned ones, and leaves one at an end where it is', () => {
+        const moved = withMoved(defaultLayout(columns), names, 'title', 1);
+        expect(orderedColumns(moved, names)).toEqual([names[1], 'title', ...names.slice(2)]);
+        expect(withMoved(defaultLayout(columns), names, 'title', -1).columnOrder).toEqual(names);
+    });
+
+    it('shows or hides a column, and gives it a width within the bounds or its own again', () => {
+        expect(withVisibility(defaultLayout(columns), 'title', false).columnVisibility.title).toBe(false);
+        const wide = withWidth(defaultLayout(columns), 'title', 5000);
+        expect(wide.columnSizing.title).toBe(960);
+        expect(withWidth(wide, 'title', undefined).columnSizing).toEqual({});
     });
 });

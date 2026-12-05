@@ -1,5 +1,5 @@
 import { LoaderCircleIcon } from 'lucide-react';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import {
@@ -190,7 +190,10 @@ function AffixTrigger({
     );
 }
 
-/** Asks to confirm an action before it runs, in its modal's words or the panel's. */
+/**
+ * Asks to confirm an action before it runs, as a record action's confirmation does: the heading names the action, the
+ * button says what it does, and the focus starts on the button, or on the heading for a danger action.
+ */
 function ConfirmationDialog({
     action,
     open,
@@ -203,22 +206,29 @@ function ConfirmationDialog({
     onConfirm: () => void;
 }) {
     const t = useTranslator();
+    const heading = useRef<HTMLHeadingElement>(null);
+    const submit = useRef<HTMLButtonElement>(null);
+    const danger = action.color === 'danger';
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent>
+            <AlertDialogContent initialFocus={danger ? heading : submit}>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>{action.modalHeading ?? actionLabel(action, t)}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        {action.modalDescription ?? t('actions.modal.confirmation')}
-                    </AlertDialogDescription>
+                    <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
+                        {action.modalHeading ?? actionLabel(action, t)}
+                    </AlertDialogTitle>
+                    {action.modalDescription && (
+                        <AlertDialogDescription>{action.modalDescription}</AlertDialogDescription>
+                    )}
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
-                        variant={action.color === 'danger' ? 'destructive' : 'default'}
+                        ref={submit}
+                        variant={danger ? 'destructive' : 'default'}
+                        color={danger ? undefined : (action.color ?? undefined)}
                         onClick={onConfirm}
                     >
-                        {action.modalSubmitActionLabel ?? t('actions.confirm')}
+                        {action.modalSubmitActionLabel ?? actionLabel(action, t)}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

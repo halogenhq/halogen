@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { LoaderCircleIcon, TriangleExclamationPointIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { body, type RunOptions } from '@/components/actions/action-runner';
-import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
+import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { badgeColor } from '@/components/columns/color';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
@@ -190,14 +190,22 @@ function refusal(t: Translator, failure: unknown): Notification {
     return { status: 'danger', title, body: status === 403 && message ? message : description };
 }
 
+/**
+ * The modal of an action that only asks to confirm. Its button says what the action does, filled with the action's
+ * color, solid red for a danger action. The focus starts on the button, or on the heading for a danger action, so that
+ * Enter never deletes what the user hasn't read about yet.
+ */
 function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
     const [processing, setProcessing] = useState(false);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const submit = useRef<HTMLButtonElement>(null);
     const text = modalText(action, options, t, loaded.modal);
     const alignment = alignmentOf(action);
+    const danger = action.color === 'danger';
     const run = () =>
-        router.post(url, body(options.selection, {}), {
+        router.post(url, body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
@@ -211,16 +219,24 @@ function ConfirmationModal(props: ModalProps) {
             onOpenChange={(next) => !processing && onOpenChange(next)}
             onOpenChangeComplete={(next) => !next && onClosed()}
         >
-            <AlertDialogContent className={WIDTHS[action.modalWidth ?? 'md']} finalFocus={finalFocus}>
+            <AlertDialogContent
+                className={WIDTHS[action.modalWidth ?? 'md']}
+                initialFocus={danger ? heading : submit}
+                finalFocus={finalFocus}
+            >
                 <AlertDialogHeader className={alignment.header}>
                     <ModalIcon action={action} />
-                    <AlertDialogTitle>{text.heading}</AlertDialogTitle>
+                    <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
+                        {text.heading}
+                    </AlertDialogTitle>
                     {text.description && <AlertDialogDescription>{text.description}</AlertDialogDescription>}
                 </AlertDialogHeader>
                 <AlertDialogFooter className={alignment.footer}>
                     <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
-                        variant={action.color === 'danger' ? 'destructive' : 'default'}
+                        ref={submit}
+                        variant={danger ? 'destructive' : 'default'}
+                        color={danger ? undefined : (action.color ?? undefined)}
                         disabled={processing || loaded.loading}
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
@@ -239,6 +255,10 @@ function ConfirmationModal(props: ModalProps) {
  * scrolls in a slide-over, and in a dialog with `stickyModalHeader` or `stickyModalFooter`; any other dialog scrolls
  * as a whole. Closing it once the user has changed a field asks first, when the panel alerts on unsaved changes, and
  * `withoutClosingByClickingAway` keeps a click outside it from closing it at all.
+ *
+ * The focus starts on the heading, so that the user reads what the modal is for before its first field, unless a field
+ * asks for it with `autofocus`. A modal without a field to fill, such as one that shows the record to approve, asks to
+ * confirm as a confirmation does, with the focus on its button, unless the action is a danger one.
  */
 function FormModal(props: ModalProps) {
     const { action, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
@@ -248,6 +268,17 @@ function FormModal(props: ModalProps) {
     const [asking, setAsking] = useState(false);
     const text = modalText(action, options, t, loaded.modal);
     const alignment = alignmentOf(action);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const submitButton = useRef<HTMLButtonElement>(null);
+    const fields = shownFields(action.schema ?? [], 'create');
+    const autofocus = fields.find((field) => field.autofocus)?.name;
+    const confirms = fields.length === 0 && action.color !== 'danger';
+    const initialFocus = () =>
+        (autofocus && document.getElementById(autofocus)) || (confirms && submitButton.current) || heading.current;
+    // A modal that loads the record opens on its heading, and moves to its button once the button shows.
+    const focusLoaded = () => {
+        if (confirms && document.activeElement === heading.current) submitButton.current?.focus();
+    };
     const close = (next: boolean) => {
         if (!next && alerts && dirty.current) {
             setAsking(true);
@@ -282,6 +313,8 @@ function FormModal(props: ModalProps) {
             <ActionForm
                 {...props}
                 submit={text.submit}
+                submitButton={submitButton}
+                onShown={focusLoaded}
                 className={className}
                 footer={footer}
                 close={close}
@@ -294,10 +327,17 @@ function FormModal(props: ModalProps) {
         const side = (action.slideOverPosition === 'start') !== rtl ? 'left' : 'right';
         return (
             <Sheet {...root}>
-                <SheetContent side={side} className={WIDTHS[action.modalWidth ?? 'md']} finalFocus={finalFocus}>
+                <SheetContent
+                    side={side}
+                    className={WIDTHS[action.modalWidth ?? 'md']}
+                    initialFocus={initialFocus}
+                    finalFocus={finalFocus}
+                >
                     <SheetHeader className={cn('pr-12', alignment.header)}>
                         {icon}
-                        <SheetTitle>{text.heading}</SheetTitle>
+                        <SheetTitle ref={heading} tabIndex={-1} className="outline-none">
+                            {text.heading}
+                        </SheetTitle>
                         {text.description && <SheetDescription>{text.description}</SheetDescription>}
                     </SheetHeader>
                     {content('flex-1 overflow-y-auto px-4', (buttons) => (
@@ -311,10 +351,16 @@ function FormModal(props: ModalProps) {
     const sticky = action.stickyModalHeader || action.stickyModalFooter;
     return (
         <Dialog {...root}>
-            <DialogContent className={WIDTHS[action.modalWidth ?? '2xl']} finalFocus={finalFocus}>
+            <DialogContent
+                className={WIDTHS[action.modalWidth ?? '2xl']}
+                initialFocus={initialFocus}
+                finalFocus={finalFocus}
+            >
                 <DialogHeader className={cn('pr-8', alignment.header)}>
                     {icon}
-                    <DialogTitle>{text.heading}</DialogTitle>
+                    <DialogTitle ref={heading} tabIndex={-1} className="outline-none">
+                        {text.heading}
+                    </DialogTitle>
                     {text.description && <DialogDescription>{text.description}</DialogDescription>}
                 </DialogHeader>
                 {content(sticky ? 'min-h-0 flex-1 overflow-y-auto' : '', (buttons) => (
@@ -349,6 +395,9 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
 
 type ActionFormProps = ModalProps & {
     submit: string;
+    submitButton: RefObject<HTMLButtonElement | null>;
+    /** Runs once the form shows, after the record that the modal loads has arrived. */
+    onShown: () => void;
     /** The classes of the body's container, which scrolls when the header and the buttons stay in view. */
     className: string;
     footer: (buttons: ReactNode) => ReactNode;
@@ -370,15 +419,31 @@ type Stacked = { action: Action; input: FormStoreValues; trigger: HTMLElement };
  * it has run, both close.
  */
 function ActionForm(props: ActionFormProps) {
-    const { action, url, resourceUrl, slug, options, loaded, onOpenChange, submit, className, footer, close, dirty } =
-        props;
+    const {
+        action,
+        url,
+        resourceUrl,
+        slug,
+        options,
+        loaded,
+        onOpenChange,
+        submit,
+        submitButton,
+        onShown,
+        className,
+        footer,
+        close,
+        dirty,
+    } = props;
     const t = useTranslator();
     const components: Component[] = action.schema ?? [];
     const fill = loaded.modal?.fill;
     const store = useFormStore(components, 'create', fill ? filled(components, fill) : undefined, {
         method: 'post',
         url,
-        ...(options.selection && { wrap: (input) => body(options.selection, input) }),
+        ...((options.selection || options.input) && {
+            wrap: (input) => body(options.selection, { ...input, ...options.input }),
+        }),
     });
     const [stacked, setStacked] = useState<Stacked | null>(null);
     const [stackedOpen, setStackedOpen] = useState(false);
@@ -388,6 +453,7 @@ function ActionForm(props: ActionFormProps) {
     useEffect(() => {
         dirty.current = store.isDirty;
     }, [store.isDirty]);
+    useEffect(onShown, []);
 
     const openFooter = (footerAction: Action, trigger: HTMLElement) => {
         const input = store.submitted;
@@ -422,7 +488,14 @@ function ActionForm(props: ActionFormProps) {
                     {actionLabel(footerAction, t)}
                 </Button>
             ))}
-            <Button type="submit" disabled={busy} aria-busy={store.processing || undefined}>
+            <Button
+                ref={submitButton}
+                type="submit"
+                variant={action.color === 'danger' ? 'destructive' : 'default'}
+                color={action.color === 'danger' ? undefined : (action.color ?? undefined)}
+                disabled={busy}
+                aria-busy={store.processing || undefined}
+            >
                 {store.processing && <LoaderCircleIcon className="animate-spin" />}
                 {submit}
             </Button>
@@ -445,7 +518,7 @@ function ActionForm(props: ActionFormProps) {
                             invalidateCacheTags: resourceCacheTag(slug),
                             onSuccess: (page) => !failed(page) && succeeded(props),
                         },
-                        (input) => body(options.selection, input),
+                        (input) => body(options.selection, { ...input, ...options.input }),
                     );
                 }}
             >
@@ -541,21 +614,19 @@ function succeeded({ options, onOpenChange }: ActionModalProps) {
 }
 
 /**
- * The modal's heading, description and submit label, with their defaults: the page's wording, then the record's, then
- * the action's, then its label and the panel's. A built-in action submits with its own label, such as "Delete".
+ * The modal's heading, description and submit label: the page's wording, then the record's, then the action's. Without
+ * them, the heading names the action and the record it runs on, the modal describes nothing that the heading doesn't
+ * say, and the button says what the action does, by its label.
  */
 function modalText(action: Action, options: RunOptions, t: Translator, modal?: RecordModal) {
     const label = actionLabel(action, t, options.selection !== undefined);
     return {
-        heading: options.heading ?? modal?.heading ?? action.modalHeading ?? label,
-        description:
-            options.description ??
-            modal?.description ??
-            action.modalDescription ??
-            (action.requiresConfirmation ? t('actions.modal.confirmation') : undefined),
-        submit:
-            action.modalSubmitActionLabel ??
-            (builtinName(action) ? actionLabel(action, t) : undefined) ??
-            t(action.requiresConfirmation ? 'actions.confirm' : 'actions.submit'),
+        heading:
+            options.heading ??
+            modal?.heading ??
+            action.modalHeading ??
+            (options.record ? t('actions.modal.heading_record', { label, record: options.record }) : label),
+        description: options.description ?? modal?.description ?? action.modalDescription,
+        submit: action.modalSubmitActionLabel ?? options.submit ?? actionLabel(action, t),
     };
 }

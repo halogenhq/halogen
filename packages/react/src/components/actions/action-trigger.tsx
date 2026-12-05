@@ -1,11 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
-import type { ComponentProps, ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { badgeColor, textColor } from '@/components/columns/color';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
 import { isSafeUrl } from '@/lib/url';
@@ -184,9 +185,11 @@ function CountBadge({ badge }: { badge: NavigationBadge }) {
 
 /**
  * The trigger of an action that a record shows: a button, a link, an icon button or a badge, with the record's own
- * label, icon and color. A URL action is a link to the record's URL. A disabled action stays focusable, so that its
- * tooltip can tell why. An icon button is named by the action's label, which is also its tooltip unless the action sets
- * another.
+ * label, icon and color. A URL action is a link to the record's URL. An icon button is named by the action's label,
+ * which is also its tooltip unless the action sets another.
+ *
+ * A disabled action stays focusable and tells why, as its description for a screen reader, and in a popover that a
+ * hover, a tap or Enter opens, since a touch screen shows no tooltip.
  */
 export function ActionTrigger({ action: schema, state, view: fallback, running, onRun, bulk, joined }: TriggerProps) {
     const { panel } = usePage().props;
@@ -205,6 +208,8 @@ export function ActionTrigger({ action: schema, state, view: fallback, running, 
             running={running}
         />
     );
+    const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;
+    if (reason) return <DisabledTrigger button={props} content={content} reason={reason} />;
     const trigger =
         state.url && !state.disabled && !action.inModal ? (
             <Button {...props} nativeButton={false} render={link(state.url, action, panel.path)}>
@@ -227,6 +232,49 @@ export function ActionTrigger({ action: schema, state, view: fallback, running, 
             <TooltipTrigger render={trigger} />
             <TooltipContent>{tooltip}</TooltipContent>
         </Tooltip>
+    );
+}
+
+/** How long a pointer rests on a disabled trigger before its reason shows, in milliseconds, as a tooltip's. */
+const REASON_DELAY = 600;
+
+/**
+ * A disabled action's trigger, which runs nothing: it says why it is disabled through `aria-describedby`, and in a
+ * popover that opens on hover, as a tooltip would, and on a tap or a press of Enter or Space.
+ */
+function DisabledTrigger({
+    button,
+    content,
+    reason,
+}: {
+    button: ComponentProps<typeof Button>;
+    content: ReactNode;
+    reason: string;
+}) {
+    const id = useId();
+    return (
+        <Popover>
+            <PopoverTrigger
+                openOnHover
+                delay={REASON_DELAY}
+                render={
+                    <Button
+                        {...button}
+                        aria-disabled
+                        aria-describedby={id}
+                        className={cn(button.className, 'cursor-not-allowed opacity-50')}
+                    />
+                }
+            >
+                {content}
+            </PopoverTrigger>
+            <span id={id} hidden>
+                {reason}
+            </span>
+            <PopoverContent side="top" initialFocus={false} className="w-auto max-w-xs px-2 py-1 text-xs">
+                {reason}
+            </PopoverContent>
+        </Popover>
     );
 }
 

@@ -5,5 +5,5 @@ import translations from '../../crates/halogen/resources/lang/en.json';
 // give the page other props with `vi.mocked(usePage).mockReturnValue(..)`.
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: vi.fn(() => ({ props: { panel: { locale: 'en' }, translations } })),
+    usePage: vi.fn(() => ({ props: { panel: { locale: 'en' }, auth: { user: null }, translations } })),
 }));
