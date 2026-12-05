@@ -81,7 +81,8 @@ async fn the_edit_page_offers_delete_where_the_policy_allows(app: Application) -
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .equals("headerActions.0.name", "delete")
+        .equals("headerActions.0.name", "view")
+        .equals("headerActions.1.name", "delete")
         .assert_record_action_visible::<DeleteAction>(colleague.id);
     // Nobody deletes themselves.
     app.halogen()
