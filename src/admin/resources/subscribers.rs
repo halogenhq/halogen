@@ -118,7 +118,8 @@ impl SubscriberResource {
     /// A long list, which pages by cursor so that no page counts it, with the confirmed readers who
     /// get the newsletter first. A cursor holds the sorted columns' values, so Name sorts by the
     /// first name and the address, which every reader has, rather than the last name, which some
-    /// lack.
+    /// lack. Staff search it by readers' email addresses, which the browser doesn't keep once they
+    /// leave the list.
     fn table(table: Table<Subscriber>) -> Table<Subscriber> {
         table
             .columns((
@@ -152,6 +153,7 @@ impl SubscriberResource {
             .select_current_page_only()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
+            .without_query_persistence()
     }
 
     /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports.

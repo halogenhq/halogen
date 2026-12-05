@@ -88,7 +88,11 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await confirmation.waitFor({ state: 'detached' });
     await expect(publish, 'Cancel returns the focus to the trigger').toBeFocused();
     await publish.click();
-    await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Confirm' }).click();
+    // The modal names the post, and its button says what it does.
+    await page
+        .getByRole('dialog', { name: `Publish “${title}”` })
+        .getByRole('button', { name: 'Publish', exact: true })
+        .click();
     await page.getByText('Published.').waitFor();
     await expect(publish, 'Publish runs once confirmed, and a published post no longer offers it').toHaveCount(0);
 });

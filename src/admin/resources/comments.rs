@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use halogen::action::{ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
-use halogen::table::{DateFilter, SelectFilter, SortDirection, Tab, Table, TextColumn};
+use halogen::table::{DateFilter, SelectFilter, SortDirection, Tab, Table, TableDensity, TextColumn};
 use halogen::{Badge, Color, HasOptions, Icon};
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
@@ -54,7 +54,8 @@ impl CommentResource {
     }
 
     /// The queue, newest first, which picks up new comments while a moderator works through it.
-    /// Moderators paste an exact spam phrase into the search, and moderate from the row's actions.
+    /// Moderators paste an exact spam phrase into the search, and moderate from the row's actions,
+    /// on comfortable rows that read the comment's two lines and take a tap on a phone.
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
@@ -103,6 +104,7 @@ impl CommentResource {
             .split_search_terms(false)
             .max_selectable_records(500)
             .without_record_url()
+            .density(TableDensity::Comfortable)
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
