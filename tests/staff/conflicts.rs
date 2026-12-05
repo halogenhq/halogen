@@ -9,13 +9,13 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().admin().create().await?;
+    let editor = User::factory().create().await?;
     let tess = create!(User::factory().author() { name: "Tess", api_token: "tok_secret" }).await?;
     let edit = app.halogen().edit_url::<StaffResource>(tess.id);
     let opened = app
         .halogen()
         .edit::<StaffResource>(tess.id)
-        .acting_as(&admin)
+        .acting_as(&editor)
         .await
         .assert_halogen()
         .prop("record.version")
@@ -31,14 +31,14 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
 
     app.halogen()
         .update::<StaffResource>(tess.id, save("Tessa"))
-        .acting_as(&admin)
+        .acting_as(&editor)
         .await
         .assert_redirect_to(&edit);
 
     let page = app
         .halogen()
         .update::<StaffResource>(tess.id, save("Tess Two"))
-        .acting_as(&admin)
+        .acting_as(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -55,7 +55,7 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
     assert_eq!(
         theirs,
         ["avatar", "bio", "categories", "email", "id", "name", "role", "timezone"],
-        "the edit page's attributes, without its passwords or the API token"
+        "the edit page's attributes for an editor, without its passwords or the API token, which only admins see"
     );
     assert_eq!(User::find_or_fail(tess.id).await?.name, "Tessa");
     Ok(())

@@ -1,6 +1,6 @@
 use halogen::action::{
-    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, SaveSectionAction,
-    ViewAction,
+    ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
+    SaveSectionAction, ViewAction,
 };
 use halogen::entries::TextEntry;
 use halogen::form::{
@@ -109,10 +109,9 @@ impl StaffResource {
                 )),
             )
             .tab(
-                // A new password is saved on its own, without the profile changes still being made.
-                Tab::new("Security")
-                    .icon(Icon::KeyRound)
-                    .schema((Section::new("Password")
+                Tab::new("Security").icon(Icon::KeyRound).schema((
+                    // A new password is saved on its own, without the profile changes still being made.
+                    Section::new("Password")
                         .description("Leave it blank to keep the current one.")
                         .footer_actions([SaveSectionAction])
                         .schema((
@@ -125,7 +124,17 @@ impl StaffResource {
                             TextInput::virtual_field("password_confirmation")
                                 .label("Confirm password")
                                 .password(),
-                        )),)),
+                        )),
+                    // Admins rotate a departing writer's token and hand a new colleague theirs.
+                    TextInput::new(User::api_token)
+                        .label("API token")
+                        .visible_to(UserPolicy::manage_api_tokens)
+                        .min_length(32)
+                        .max_length(255)
+                        .helper_text("The magazine's API reads it. A regenerated token takes effect once saved.")
+                        .suffix_action::<RegenerateApiToken>()
+                        .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),
+                )),
             )
             .tab(
                 Tab::new("Beats")
@@ -173,7 +182,6 @@ impl StaffResource {
             ActionGroup::new()
                 .add::<ViewAction>()
                 .add::<EditAction>()
-                .add::<RegenerateApiToken>()
                 .add::<DeleteAction>(),
         )
     }

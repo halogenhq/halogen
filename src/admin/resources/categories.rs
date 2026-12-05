@@ -1,5 +1,5 @@
 use halogen::Icon;
-use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction};
+use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, ViewAction};
 use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
@@ -29,6 +29,13 @@ impl CategoryResource {
             TextInput::new(Category::slug)
                 .derive_from(Category::name, Derive::Slug)
                 .hint("Follows the name until you edit it")
+                // A renamed section takes a slug of its new name again.
+                .hint_client_action(ClientAction::set(
+                    "Generate from name",
+                    Category::slug,
+                    Category::name,
+                    Derive::Slug,
+                ))
                 .prefix("/categories/")
                 .required()
                 .max_length(255)

@@ -69,7 +69,7 @@ pub struct User {
     /// The IANA time zone that the panel shows them times in, for staff who work away from the
     /// newsroom, or none for the newsroom's own, Hanoi's.
     pub timezone: Option<String>,
-    /// The token of the host's own API, which the model serializes but the panel never shows.
+    /// The token of the magazine's own API, which only admins see and rotate in the panel.
     pub api_token: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -165,11 +165,11 @@ impl UserPolicy {
         user.is_admin()
     }
 
-    /// Rotates a staff member's API token, such as a departing writer's.
-    pub fn regenerate_api_token(user: &User, _record: &User) -> Access {
+    /// Sees and rotates the staff's API tokens, such as a departing writer's.
+    pub fn manage_api_tokens(user: &User) -> Access {
         match user.is_admin() {
             true => Access::allow(),
-            false => Access::deny("Only admins regenerate API tokens."),
+            false => Access::deny("Only admins manage API tokens."),
         }
     }
 }
