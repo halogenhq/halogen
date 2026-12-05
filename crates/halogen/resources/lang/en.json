@@ -141,6 +141,7 @@
     "actions.associate": "Associate",
     "actions.dissociate": "Dissociate",
     "actions.save": "Save",
+    "actions.modal.confirmation": "Are you sure you would like to do this?",
     "actions.modal.loading": "Loading :label…",
     "actions.modal.heading_record": ":label “:record”",
     "actions.modal.heading_records": ":label (:records)",

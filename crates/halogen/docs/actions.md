@@ -475,7 +475,7 @@ A modal speaks of the action and of what it runs on, so that the user knows what
 | Method | Sets | Unless set |
 |---|---|---|
 | `modal_heading` | The heading | The action's label, followed by the record's title for a record action, as Publish “Hello”, or by the selection for a bulk action, as Approve (3 comments) |
-| `modal_description` | The text under the heading, such as what the action changes | None, so the modal says nothing that its heading and button don't |
+| `modal_description` | The text under the heading, such as what the action changes | In a confirmation, a modal with no fields, content or footer actions, "Are you sure you would like to do this?", the message that the confirmation's alert dialog points assistive technology at; in any other modal, none, so it says nothing that its heading and button don't |
 | `modal_submit_action_label` | The label of the button that runs the action | The action's label, so that the button says what it does |
 | `modal_icon` | The icon beside the heading | A warning sign for a confirmation |
 | `modal_icon_color` | The icon's color, such as `Color::Success` for an approval | Gray |
@@ -1394,7 +1394,7 @@ A form shows a form action in one of these places:
 
 An action on a field shows while its field does. A `halogen::form::Actions` row spans the grid's columns unless `column_span` says otherwise, and the layout that holds it hides it as it hides its fields. The Forge's venue form has "Locate on map" in a row under the address, which asks OpenStreetMap for the address's coordinates through `laravel::http::client` and pins them on the map field below. The Settings page has "Send a test email" beside the contact address, which sends from the address as the form holds it, before the editor saves it.
 
-`definition` builds an `ActionDefinition<(), ()>`, whose `visible` and `disabled` closures receive `&()`. A form action has no modal of its own, only a confirmation, which `requires_confirmation`, `modal_heading` and `modal_description` shape as a record action's: its heading and button name the action unless they say otherwise. A definition with fields, a `fill`, footer actions or key bindings panics as the form is built. `type User` is the panel's user, which the panel checks as it boots, and `authorize` receives the record of the edit page, or `None` on a create page and on a schema page.
+`definition` builds an `ActionDefinition<(), ()>`, whose `visible` and `disabled` closures receive `&()`. A form action has no modal of its own, only a confirmation, which `requires_confirmation`, `modal_heading` and `modal_description` shape as a record action's: its heading and button name the action, and its description asks whether to go on, unless they say otherwise. A definition with fields, a `fill`, footer actions or key bindings panics as the form is built. `type User` is the panel's user, which the panel checks as it boots, and `authorize` receives the record of the edit page, or `None` on a create page and on a schema page.
 
 The Forge's admins rotate a departing writer's API token beside its field, once they confirm, and copy a new colleague's:
 

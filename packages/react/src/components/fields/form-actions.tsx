@@ -192,7 +192,8 @@ function AffixTrigger({
 
 /**
  * Asks to confirm an action before it runs, as a record action's confirmation does: the heading names the action, the
- * button says what it does, and the focus starts on the button, or on the heading for a danger action.
+ * description asks whether to go on unless the action words its own, the button says what it does, and the focus
+ * starts on the button, or on the heading for a danger action.
  */
 function ConfirmationDialog({
     action,
@@ -216,9 +217,9 @@ function ConfirmationDialog({
                     <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
                         {action.modalHeading ?? actionLabel(action, t)}
                     </AlertDialogTitle>
-                    {action.modalDescription && (
-                        <AlertDialogDescription>{action.modalDescription}</AlertDialogDescription>
-                    )}
+                    <AlertDialogDescription>
+                        {action.modalDescription ?? t('actions.modal.confirmation')}
+                    </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>

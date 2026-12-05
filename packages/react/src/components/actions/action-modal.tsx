@@ -196,9 +196,10 @@ function refusal(t: Translator, failure: unknown): Notification {
 }
 
 /**
- * The modal of an action that only asks to confirm. Its button says what the action does, filled with the action's
- * color, solid red for a danger action. The focus starts on the button, or on the heading for a danger action, so that
- * Enter never deletes what the user hasn't read about yet.
+ * The modal of an action that only asks to confirm. Without a description of its own it asks whether to go on, as
+ * Filament's does, so that the alert dialog always has the message it points at. Its button says what the action does,
+ * filled with the action's color, solid red for a danger action. The focus starts on the button, or on the heading for
+ * a danger action, so that Enter never deletes what the user hasn't read about yet.
  */
 function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
@@ -234,7 +235,9 @@ function ConfirmationModal(props: ModalProps) {
                     <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
                         {text.heading}
                     </AlertDialogTitle>
-                    {text.description && <AlertDialogDescription>{text.description}</AlertDialogDescription>}
+                    <AlertDialogDescription>
+                        {text.description ?? t('actions.modal.confirmation')}
+                    </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className={alignment.footer}>
                     <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
@@ -622,8 +625,8 @@ function succeeded({ options, onOpenChange }: ActionModalProps) {
 
 /**
  * The modal's heading, description and submit label: the page's wording, then the record's, then the action's. Without
- * them, the heading names the action and the record it runs on, the modal describes nothing that the heading doesn't
- * say, and the button says what the action does, by its label.
+ * them, the heading names the action and the record it runs on, a form's modal describes nothing that the heading
+ * doesn't say (a confirmation asks whether to go on), and the button says what the action does, by its label.
  */
 function modalText(action: Action, options: RunOptions, t: Translator, modal?: RecordModal) {
     const label = actionLabel(action, t, options.selection !== undefined);

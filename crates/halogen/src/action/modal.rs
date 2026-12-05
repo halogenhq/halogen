@@ -105,8 +105,9 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// The text under the modal's heading, such as what the action changes. The modal has none
-    /// unless this or [`modal_description_with`](Self::modal_description_with) sets it.
+    /// The text under the modal's heading, such as what the action changes. Unless this or
+    /// [`modal_description_with`](Self::modal_description_with) sets it, a confirmation, which has no
+    /// fields, content or footer actions, asks whether to go on, and any other modal has none.
     pub fn modal_description(mut self, description: impl Into<String>) -> Self {
         self.modal.description = Some(description.into());
         self
