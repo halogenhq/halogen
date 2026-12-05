@@ -1,11 +1,15 @@
 import * as React from 'react';
+import { Button as ButtonPrimitive } from '@ui-sdk/react/button';
 import * as ToastPrimitive from '@ui-sdk/react/toast';
 import { cn } from 'cn';
 
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { XIcon } from 'lucide-react';
 
 const createToaster = ToastPrimitive.createToaster;
+
+// The toaster renders beside the page, outside the Inertia context that the panel's `Button` reads its messages from,
+// so the toasts' buttons are UI SDK's own in the panel's button styles.
 
 function ToastRegion({ className, ...props }: React.ComponentProps<typeof ToastPrimitive.ToastRegion>) {
     return (
@@ -69,7 +73,7 @@ function ToastDescription({ className, ...props }: React.ComponentProps<typeof T
 
 function ToastAction({
     className,
-    render = <Button variant="outline" size="sm" />,
+    render = <ButtonPrimitive className={buttonVariants({ variant: 'outline', size: 'sm' })} />,
     ...props
 }: React.ComponentProps<typeof ToastPrimitive.ToastAction>) {
     return <ToastPrimitive.ToastAction render={render} className={cn('shrink-0', className)} {...props} />;
@@ -78,7 +82,7 @@ function ToastAction({
 function ToastClose({
     className,
     children,
-    render = <Button variant="ghost" size="icon-sm" />,
+    render = <ButtonPrimitive className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })} />,
     ...props
 }: React.ComponentProps<typeof ToastPrimitive.ToastClose>) {
     return (

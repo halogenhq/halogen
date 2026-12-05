@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { settle } from '@ui-sdk/core/testing';
+import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
@@ -41,6 +42,26 @@ describe('Toaster', () => {
         const region = screen.getByRole('region', { name: 'Notifications' });
         expect(region.getAttribute('aria-keyshortcuts')).toBe('F6');
         expect(within(region).getByText('Post saved')).toBeTruthy();
+    });
+
+    it("renders its toasts' buttons beside the page, outside Inertia's context", async () => {
+        vi.mocked(usePage).mockImplementation(() => {
+            throw new Error('usePage must be used within the Inertia component');
+        });
+        try {
+            render(<Toaster />);
+            await show({
+                status: 'success',
+                title: 'Published',
+                actions: [{ name: 'view', label: 'View post', url: '/admin/posts/1', requiresConfirmation: false }],
+                button: { label: 'Retry', onClick: () => {} },
+            });
+            expect(screen.getByRole('link', { name: 'View post' })).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+        } finally {
+            vi.mocked(usePage).mockReset();
+        }
     });
 
     it('names each toast by its title and describes it by its body, with its status as its type', async () => {
