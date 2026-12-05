@@ -27,6 +27,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .equals("resource.table.recordActions.0.view", "iconButton")
         .equals("resource.table.recordActions.0.tooltip", "Show on the website")
         .equals("resource.table.recordActions.0.requiresConfirmation", false)
+        .equals("resource.table.recordActions.0.keyBindings", json!(["a"]))
         .equals("resource.table.recordActions.0.modalSubmitActionLabel", "Approve")
         .equals("resource.table.recordActions.0.modalIconColor", "success")
         .equals("resource.table.recordActions.0.hasRecordModal", true)

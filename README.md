@@ -181,6 +181,7 @@ CI runs every scenario against PostgreSQL on each change, in the `e2e` job of `.
 | `locale.spec.ts` | A Vietnamese browser, and the editor's own language. |
 | `time-zones.spec.ts` | A New York browser that reads the meetups and picks a post's publication time in Hanoi time, and the board member who reads the same times in Berlin time. |
 | `panel-shell.spec.ts` | The theme of the first paint, leaving a dirty form, and an expired CSRF token. |
+| `keyboard.spec.ts` | The command palette on ⌘K or Ctrl+K for a moderator, with the pages they may list and the records they opened last, which a logout forgets; Approve on the focused row of the comments queue by its `a`; and the shortcut sheet on `?`, whose switch turns single-key shortcuts off. |
 | `shell-navigation.spec.ts` | The sidebar collapsed and its groups folded across a reload, its menus while collapsed, and a viewer's 403 inside the layout, with axe checking `region`. |
 | `reflow.spec.ts` | Every list, form and page within the window at 1280, 1024, 834 and 390 px; the sidebar over the page below 1024 px; and on a phone the sticky top bar, "Back to Posts" and the Settings' tools folded into a menu. |
 | `accessibility.spec.ts` | axe in light and dark mode on the login page, the posts' list, create, edit and View pages, the comments queue, the venue and subscriber View pages, Settings, the Calendar and each step of the Issue wizard; the focus after visits, saves, dialogs and deletes; boundaries and focus rings at 3:1 (WCAG 1.4.11, which axe doesn't check) on the dashboard, the posts list, a row's menu, the Publish dialog, the post form, the Staff form and its Role options, and Settings; targets of 24 px, and 44 px on a phone; and popups that neither slide nor zoom under reduced motion. |
@@ -528,6 +529,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `PageAction` with an input | `SendTestEmail` on Settings | An editor checks the publication's mail settings. | [Actions](../../crates/halogen/docs/actions.md#page-actions) |
 | `PageAction` with a `Repeater` input, denied by role | `InviteStaff` on Settings, for admins only | Each invitee's account opens with an unknown password, which they set through the panel's password reset. | [Actions](../../crates/halogen/docs/actions.md#page-actions) |
 | `ActionResult::success`, `notify`, `none`; `Notification`, `Status` | `Publish`'s `ActionResult::success(..)` and every other action's toast, the profile's "Profile saved.", the Redirects check's success or info through `notify`, and the Settings page's `none()`, which shows "Saved." | | [Actions](../../crates/halogen/docs/actions.md#results-and-notifications) |
+| `key_bindings` with `KeyBinding` and `Key`, run on the row that has the focus, and the boot check of a page's shared bindings | `Publish` on posts (`alt+shift+p`), `Approve` on comments (`a`) | An editor publishes from the list without the mouse, and a moderator works through the queue with one key per comment. | [Actions](../../crates/halogen/docs/actions.md) |
 
 ### Relation managers
 
@@ -553,6 +555,8 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `halogen::events::{ACTOR, PANEL}` in a job | `ReindexPost`, which `after_save` dispatches | The site's search index learns who saved. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
 | `HasLabel`, `HasOptions`, `#[label]`, and the `Input`, `Blocks`, `Action` and `halogen::TS` derives | The enums, `Speaker`, `IssueSection`, the actions' inputs and the custom components' props | | [Fields](../../crates/halogen/docs/fields.md#choices) |
 | `HasColor`, `HasIcon`, `HasDescription`, `#[color]`, `#[icon]`, `#[description]` | The post's `Stage` and `Visibility`, the meetup's `MeetupKind`, the venue's `Amenity` | Each enum says once how its values look, and every field, badge and entry of it follows. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| The shortcut sheet (`?`), with the switch that turns single-key shortcuts off (WCAG 2.1.4) | Every page; on the Comments queue it lists `Approve` on the focused row | A moderator who dictates to the browser turns `A` off, so that no word approves a comment. | [Panel](../../crates/halogen/docs/panel.md) |
+| The command palette (⌘K or Ctrl+K): the sidebar's pages, Create on a list that allows it, the header's bound actions, and the records opened last, which a logout forgets | Every page; a moderator's leaves out Staff, which they can't list | The newsroom moves between posts, comments and meetups all day, and a shared newsroom computer shows no one the last user's records. | [Panel](../../crates/halogen/docs/panel.md) |
 
 ### Plugins
 
@@ -630,7 +634,7 @@ Each phase below lands its feature in the place that its row names, as the phase
 | P39 durable work | The issue's `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
 | P40 search and counts | Full-text search on the posts, on SQLite too; `count_limit(10_000)` on the subscribers. |
 | P41 developer kit | The scaffolder's fields for list and JSON columns, tested on `Venue::amenities`, `Meetup::audiences`, `Meetup::description` and `Venue::details`. |
-| P42 SPA UX | Drafts on the post form, never of the staff password; key bindings on `Publish` and `Approve`; the column manager on the posts. |
+| P42 SPA UX | Drafts on the post form, never of the staff password; the column manager on the posts. |
 | P47 request efficiency | The posts list and export read the columns they show, never `posts.content` or `users.password`, and the Comments' Post filter and the Posts' Author and Category filters read their records' keys and titles alone, once model queries can read some columns (U43). |
 | P49 saved views | Comments: a moderator's private "My spam sweep"; Posts: "This week's tutorials", which an editor shares with the newsroom. |
 | P53 activity log | The post View's Activity: the writer's edits, the reviewer chosen, the editor's Publish; the panel's Activity page for admins, filtered from a staff member's View page; it replaces `AuditEntry` in `src/listeners.rs`. |
