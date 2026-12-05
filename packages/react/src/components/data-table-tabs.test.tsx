@@ -27,7 +27,9 @@ function Tabs({ onChange }: { onChange: (name: string) => void }) {
                 onChange(name);
                 setValue(name);
             }}
-        />
+        >
+            <p>The {value} posts</p>
+        </DataTableTabs>
     );
 }
 

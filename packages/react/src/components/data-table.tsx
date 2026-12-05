@@ -508,17 +508,8 @@ export function DataTable({
     const narrowed = !!query.search || Object.keys(filters).length > 0;
     const visibleColumns = table.getVisibleLeafColumns().length;
 
-    return (
-        <div data-halogen-table="" className="flex flex-col gap-4">
-            {tabs.length > 0 && tab !== undefined && (
-                <DataTableTabs
-                    tabs={tabs}
-                    value={tab}
-                    counts={tabCounts ?? undefined}
-                    label={resource.navigationLabel}
-                    onChange={(name) => visit({ tab: name, page: undefined })}
-                />
-            )}
+    const list = (
+        <>
             <div className="flex flex-wrap items-center gap-2">
                 {resource.table.searchable && (
                     <div className="relative w-full max-w-sm">
@@ -706,7 +697,24 @@ export function DataTable({
             </div>
 
             <DataTablePagination records={records} options={resource.table.paginationPageOptions} onChange={visit} />
+        </>
+    );
 
+    return (
+        <div data-halogen-table="" className="flex flex-col gap-4">
+            {tabs.length > 0 && tab !== undefined ? (
+                <DataTableTabs
+                    tabs={tabs}
+                    value={tab}
+                    counts={tabCounts ?? undefined}
+                    label={resource.navigationLabel}
+                    onChange={(name) => visit({ tab: name, page: undefined })}
+                >
+                    {list}
+                </DataTableTabs>
+            ) : (
+                list
+            )}
             {!embedded && listRunner.modal}
         </div>
     );
