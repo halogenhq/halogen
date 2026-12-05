@@ -1,3 +1,4 @@
+import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { useState } from 'react';
 import { FieldHeading } from '@/components/fields/field-label';
 import {
@@ -16,12 +17,16 @@ import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { FieldProps, TagsInput } from '@/types';
 
+/** Why the list closes when the person moves on from the input, which keeps the text they typed. */
+const LEAVING = new Set<ComboboxQueryChangeReason>(['focus-out', 'outside-press', 'window-blur']);
+
 /**
  * The field's tags, on UI SDK's Combobox with `multiple` and free values: each tag is a chip with a button that removes
  * it, Enter adds the text typed as a tag, Backspace in the empty input removes the last one, and the arrow keys move
- * between the chips. The input offers the field's `suggestions`, and the text left in it is added when it loses the
- * focus, so that a save keeps it. A text column's `separator` also adds the tags typed or pasted before it. The value
- * is the list of tags, without blanks or repeats.
+ * between the chips. The input offers the field's `suggestions`. UI SDK empties the input when its list closes, so the
+ * text left in it is added as the focus leaves or a press lands outside, as on Tab or a click on Save, and only Escape
+ * drops it. A text column's `separator` also adds the tags typed or pasted before it. The value is the list of tags,
+ * without blanks or repeats.
  */
 export function TagsInputField(props: FieldProps<TagsInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
@@ -51,6 +56,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                 onValueChange={(next) => onChange(next)}
                 query={query}
                 onQueryChange={(typed, details) => {
+                    if (LEAVING.has(details.reason)) return add(query);
                     const end = separator && !details.composing ? typed.lastIndexOf(separator) : -1;
                     if (!separator || end < 0) return setQuery(typed);
                     add(typed.slice(0, end), typed.slice(end + separator.length));
@@ -78,10 +84,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                         placeholder={placeholder ?? t('forms.fields.tags.placeholder')}
                         enterKeyHint="enter"
                         className="placeholder:text-muted-foreground"
-                        onBlur={() => {
-                            add(query);
-                            onBlur?.();
-                        }}
+                        onBlur={onBlur}
                         aria-invalid={!!error}
                         aria-describedby={ariaDescribedBy}
                     />

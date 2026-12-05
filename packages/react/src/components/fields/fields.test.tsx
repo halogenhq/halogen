@@ -696,15 +696,55 @@ describe('TagsInputField', () => {
         expect(onChange).toHaveBeenLastCalledWith([]);
     });
 
-    it("adds the tags typed or pasted before a text column's separator, and the rest on blur", () => {
+    it("adds the tags typed or pasted before a text column's separator, and the rest on Tab", () => {
         const component = { ...base, separator: ',' };
         const { onChange } = controlled([], (props) => <TagsInputField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
+        act(() => input.focus());
         fireEvent.change(input, { target: { value: 'a, b,c' } });
         expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
         expect(input).toHaveProperty('value', 'c');
-        fireEvent.blur(input);
+        fireEvent.keyDown(input, { key: 'Tab', code: 'Tab' });
         expect(onChange).toHaveBeenLastCalledWith(['a', 'b', 'c']);
+        expect(input).toHaveProperty('value', '');
+    });
+
+    it.each<[string, (input: HTMLElement, save: HTMLElement) => void]>([
+        [
+            'Tab',
+            (input, save) => {
+                fireEvent.keyDown(input, { key: 'Tab', code: 'Tab' });
+                act(() => save.focus());
+            },
+        ],
+        [
+            'a click on Save',
+            (_, save) => {
+                fireEvent.pointerDown(save);
+                fireEvent.mouseDown(save);
+                act(() => save.focus());
+                fireEvent.click(save);
+            },
+        ],
+    ])('keeps the text typed as a tag on %s, and drops it on Escape', (_, leave) => {
+        const { onChange } = controlled(['rust'], (props) => (
+            <>
+                <TagsInputField component={{ ...base, suggestions: ['rust', 'laravel'] }} {...props} />
+                <button type="button">Save</button>
+            </>
+        ));
+        const input = screen.getByLabelText('Title');
+        const save = screen.getByRole('button', { name: 'Save' });
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: 'axum' } });
+        leave(input, save);
+        expect(onChange).toHaveBeenLastCalledWith(['rust', 'axum']);
+        expect(input).toHaveProperty('value', '');
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: 'tokio' } });
+        fireEvent.keyDown(input, { key: 'Escape', code: 'Escape' });
+        leave(input, save);
+        expect(onChange).toHaveBeenCalledTimes(1);
     });
 });
 
