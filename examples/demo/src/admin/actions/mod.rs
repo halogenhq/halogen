@@ -7,6 +7,7 @@ mod open_original;
 mod publish;
 mod publish_selected;
 mod regenerate_api_token;
+mod schedule_post;
 mod send_test_issue;
 mod unsubscribe_selected;
 
@@ -19,5 +20,6 @@ pub use open_original::open_original;
 pub use publish::{Publish, PublishInput};
 pub use publish_selected::PublishSelected;
 pub use regenerate_api_token::RegenerateApiToken;
+pub use schedule_post::{SchedulePost, SchedulePostInput};
 pub use send_test_issue::SendTestIssue;
 pub use unsubscribe_selected::UnsubscribeSelected;

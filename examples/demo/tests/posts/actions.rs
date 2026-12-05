@@ -1,5 +1,6 @@
-//! The posts' record actions: `Publish` with its modal, the row menu of "Change author" and "Open
-//! original", their rate limits, and runs that race another write. The fixtures below are a hostile
+//! The posts' record actions: `Publish` with its modal and its "Schedule instead", the row menu of
+//! "Change author" and "Open original", the modals that open on the record, Precognition on their
+//! endpoint, their rate limits, and runs that race another write. The fixtures below are a hostile
 //! modal select and a race harness.
 
 use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput, PublishSelected, open_original};
@@ -18,7 +19,7 @@ use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -316,6 +317,163 @@ async fn only_an_editor_hands_a_post_over(app: Application) -> laravel::Result<(
         .await
         .assert_forbidden();
     assert_eq!(Post::find_or_fail(mine.id).await?.user_id, author.id);
+    Ok(())
+}
+
+/// The modal of `action` on the post `key`, as the list asks for it when the modal opens: a partial
+/// reload of its `actionModal` prop, with a footer action's parent `input`.
+fn modal(app: &Application, user: &User, version: &str, action: &str, key: i64, input: Option<Value>) -> TestRequest {
+    let mut url = format!("/admin/posts?action={action}&record={key}");
+    if let Some(input) = input {
+        let encoded: String = input
+            .to_string()
+            .bytes()
+            .map(|byte| match byte.is_ascii_alphanumeric() {
+                true => char::from(byte).to_string(),
+                false => format!("%{byte:02X}"),
+            })
+            .collect();
+        url.push_str(&format!("&input={encoded}"));
+    }
+    app.get(url)
+        .acting_as(user)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version)
+        .header("x-inertia-partial-component", "Halogen/Resources/Index")
+        .header("x-inertia-partial-data", "actionModal")
+}
+
+#[laravel::test]
+async fn change_author_opens_on_the_posts_current_author(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let author = create!(User::factory().author() { name: "An Pham" }).await?;
+    let post = create!(Post::factory() { user: &author }).await?;
+    let version = version(&app, &editor).await;
+
+    let page = modal(&app, &editor, &version, "change-author", post.id, None).await;
+    page.assert_ok();
+    let inertia = page.assert_inertia();
+    let props = &inertia.page().props;
+    assert_eq!(props["actionModal"]["fill"], json!({ "user_id": author.id }));
+    assert_eq!(props["actionModal"]["optionLabels"], json!({ "user_id": "An Pham" }));
+    assert!(
+        props.get("records").is_none(),
+        "the partial reload sends the modal alone"
+    );
+
+    // The modal is the run's: a writer who may not hand the post over gets the run's refusal.
+    let mine = create!(Post::factory() { user: &author }).await?;
+    let version = self::version(&app, &author).await;
+    modal(&app, &author, &version, "change-author", mine.id, None)
+        .await
+        .assert_forbidden();
+    modal(
+        &app,
+        &editor,
+        &self::version(&app, &editor).await,
+        "open-original",
+        post.id,
+        None,
+    )
+    .await
+    .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_precognition_request_validates_the_input_and_runs_nothing(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let author = User::factory().author().create().await?;
+    let post = create!(Post::factory() { user: &editor }).await?;
+    let events = event::fake();
+    let precognition = |input: Value| {
+        app.post(format!("/admin/posts/{}/actions/change-author", post.id))
+            .json(input)
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .header("precognition", "true")
+            .header("precognition-validate-only", "user_id")
+    };
+
+    precognition(json!({ "user_id": author.id }))
+        .await
+        .assert_no_content()
+        .assert_header("precognition-success", "true");
+    precognition(json!({}))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["user_id"]);
+    assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
+    events.assert_not_dispatched::<ActionRan>();
+    Ok(())
+}
+
+#[laravel::test]
+async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Draft" }).await?;
+    let version = version(&app, &editor).await;
+    let next_year = Timestamp::now() + (24 * 365).hours();
+
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals(
+            "resource.table.recordActions.0.extraFooterActions.0.name",
+            "schedule-post",
+        )
+        .equals(
+            "resource.table.recordActions.0.extraFooterActions.0.label",
+            "Schedule instead",
+        );
+
+    // "Schedule instead" starts from Publish's input once it is valid.
+    let opened = modal(
+        &app,
+        &editor,
+        &version,
+        "publish.schedule-post",
+        post.id,
+        Some(json!({ "published_at": next_year })),
+    )
+    .await;
+    opened.assert_ok();
+    let inertia = opened.assert_inertia();
+    assert!(inertia.page().props["actionModal"]["fill"]["publish_on"].is_string());
+    // An invalid one goes back with its errors, as an Inertia request's invalid input does.
+    modal(
+        &app,
+        &editor,
+        &version,
+        "publish.schedule-post",
+        post.id,
+        Some(json!({ "published_at": "someday" })),
+    )
+    .await
+    .assert_redirect()
+    .assert_invalid(&["published_at"]);
+
+    let url = format!("/admin/posts/{}/actions/publish.schedule-post", post.id);
+    app.post(&url)
+        .json(json!({ "publish_on": Timestamp::now() }))
+        .acting_as(&editor)
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("publish_on", "The post can only be scheduled for a time to come.")]);
+    app.post(&url)
+        .json(json!({ "publish_on": next_year }))
+        .acting_as(&editor)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Scheduled.");
+    let post = Post::find_or_fail(post.id).await?;
+    assert_eq!(post.stage, Stage::Ready);
+    assert!(!post.published, "a scheduled post waits in the calendar");
+    assert_eq!(post.published_at.map(|at| at.as_second()), Some(next_year.as_second()));
     Ok(())
 }
 

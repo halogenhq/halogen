@@ -6,11 +6,13 @@ use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use super::SchedulePost;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Publishes a post, at once or at the time its modal sets. When an editor publishes a contributor's
-/// post, its author finds it in their notifications.
+/// post, its author finds it in their notifications. Its modal offers to schedule the post instead
+/// ([`SchedulePost`]), which plans it into the editorial calendar without publishing it.
 #[derive(Action)]
 pub struct Publish;
 
@@ -27,10 +29,12 @@ impl Action<PostResource> for Publish {
         definition
             .icon(Icon::Send)
             .requires_confirmation()
+            .modal_description_with(|post| format!("Readers see “{}” on the website.", post.title))
             .schema((DateTimePicker::new(PublishInput::published_at)
                 .label("Publish at")
                 .min_date(PostResource::FOUNDED_ON)
                 .helper_text("Leave it empty to publish now."),))
+            .extra_footer_action::<SchedulePost>()
             .visible(|post| !post.published)
     }
 
