@@ -271,6 +271,50 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
 }
 
 #[laravel::test]
+async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let writer = create!(User::factory().author() { name: "Wren Writer" }).await?;
+    let departed = staff(Role::Contributor).await?;
+    let post = create!(Post::factory() { user: &writer }).await?;
+
+    // `before_delete` halts the delete that would take their post with them.
+    app.halogen()
+        .call_action::<StaffResource, DeleteAction>(writer.id, ())
+        .acting_as(&admin)
+        .from("/admin/staff")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(
+            Status::Danger,
+            "Wren Writer still writes 1 posts. Hand them over before deleting them.",
+        );
+    app.assert_database_has("users", json!({ "id": writer.id })).await;
+    app.assert_database_has("posts", json!({ "id": post.id })).await;
+
+    // A bulk delete skips them, and deletes the others.
+    app.halogen()
+        .call_bulk_action::<StaffResource, DeleteBulkAction>([writer.id, departed.id], ())
+        .acting_as(&admin)
+        .from("/admin/staff")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "Deleted 1, skipped 1.");
+    app.assert_database_has("users", json!({ "id": writer.id })).await;
+    app.assert_database_missing("users", json!({ "id": departed.id })).await;
+
+    Post::find_or_fail(post.id).await?.update().user_id(admin.id).await?;
+    app.halogen()
+        .call_action::<StaffResource, DeleteAction>(writer.id, ())
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/staff");
+    app.assert_database_missing("users", json!({ "id": writer.id })).await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn pages_receive_only_the_attributes_they_show(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
     let tess = create!(User::factory() { name: "Tess", email: "tess@example.com", api_token: "tok_secret" }).await?;

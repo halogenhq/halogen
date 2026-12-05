@@ -142,13 +142,13 @@ async fn posts_are_validated_before_anything_is_written(app: Application) -> lar
         .assert_redirect_back_with_errors(&["title"]);
 
     app.halogen()
-        .store_raw::<PostResource>(json!({ "user_id": "nope", "title": "Typed" }))
+        .store_raw::<PostResource>(json!({ "title": "Typed", "reading_time": "nope" }))
         .acting_as(&author)
         .await
         .assert_unprocessable()
-        .assert_invalid(&["user_id"]);
+        .assert_invalid(&["reading_time"]);
     app.halogen()
-        .store_raw::<PostResource>(json!({ "user_id": author.id, "title": "Typed", "published": "yes" }))
+        .store_raw::<PostResource>(json!({ "title": "Typed", "published": "yes" }))
         .acting_as(&author)
         .await
         .assert_unprocessable()
@@ -321,14 +321,23 @@ async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
 async fn a_new_post_belongs_to_the_staff_member_who_writes_it(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     let author = User::factory().author().create().await?;
-    for (user_id, title) in [(author.id, "Impersonated"), (424242, "Orphan")] {
+
+    // The create page has no author to choose, and the server ignores one that the input forges.
+    let page = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    assert_eq!(page.form_field("user_id")["hiddenOn"], json!(["create"]));
+    for (user_id, title) in [(editor.id, "Impersonated"), (424242, "Orphan")] {
         app.halogen()
             .store::<PostResource>(FormData::new().set(Post::user_id, user_id).set(Post::title, title))
-            .acting_as(&editor)
+            .acting_as(&author)
             .await
-            .assert_unprocessable()
-            .assert_invalid(&["user_id"]);
-        app.assert_database_missing("posts", json!({ "title": title })).await;
+            .assert_redirect_contains("/edit");
+        let post = Post::first_where(Post::title.eq(title)).await?.expect("created");
+        assert_eq!(post.user_id, author.id, "the writer who creates the post is its author");
     }
 
     let post = draft(&author, "Mine").await?;
@@ -359,18 +368,15 @@ async fn the_create_form_carries_its_defaults_and_client_hints(app: Application)
         .await
         .assert_halogen();
     page.component("Halogen/Resources/Create").resource::<PostResource>();
-    assert_eq!(page.form_field("user_id")["hiddenOn"], json!(["edit"]));
     assert_eq!(page.form_field("title")["maxLength"], 255);
     assert_eq!(page.form_field("title")["autofocus"], true);
     assert_eq!(page.form_field("stage")["default"], "draft");
     assert_eq!(page.form_field("published")["component"], "Toggle");
     assert_eq!(page.form_field("published")["default"], false);
 
-    // What the renderer submits: the select's value as text, the toggle's default, and null for
-    // empty nullable inputs.
+    // What the renderer submits: the toggle's default, and null for empty nullable inputs.
     app.halogen()
         .store_raw::<PostResource>(json!({
-            "user_id": editor.id.to_string(),
             "title": "From the form",
             "excerpt": null,
             "published": false,

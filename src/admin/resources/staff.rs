@@ -3,7 +3,7 @@ use halogen::action::{
 };
 use halogen::entries::TextEntry;
 use halogen::form::{
-    CheckboxList, FileUpload, FileVisibility, Form, Operation, Select, Tab, Tabs, TextInput, Textarea,
+    CheckboxList, FileUpload, FileVisibility, Form, Operation, Rule, Rules, Select, Tab, Tabs, TextInput, Textarea,
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{ImageColumn, Table, TernaryFilter, TextColumn};
@@ -43,6 +43,30 @@ const TIMEZONES: [(&str, &str); 6] = [
 impl StaffResource {
     fn query(query: Builder<User>, user: &User) -> Builder<User> {
         query.when(user.role.is_writer(), |query| query.filter(User::id.eq(user.id)))
+    }
+
+    /// A staff member's posts go with them, so their posts are handed over first. A bulk delete skips
+    /// whoever still has some.
+    async fn before_delete(member: &User, _user: &User) -> laravel::Result<()> {
+        let posts = Post::query().filter(Post::user_id.eq(member.id)).count().await?;
+        if posts > 0 {
+            return Err(laravel::abort_with(
+                409,
+                format!(
+                    "{} still writes {posts} posts. Hand them over before deleting them.",
+                    member.name
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Nobody changes their own role, so the magazine always keeps an admin.
+    fn rules(user: &User, member: Option<&User>) -> Rules<User> {
+        match member {
+            Some(member) if member.id == user.id => Rules::new().field(User::role, [Rule::one_of([member.role])]),
+            _ => Rules::new(),
+        }
     }
 
     /// A person's settings read down a list of tabs: who they are, how they log in, and the
