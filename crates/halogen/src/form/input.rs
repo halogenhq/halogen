@@ -16,6 +16,7 @@ use sqlx::types::Json;
 
 use super::fields::file_upload::{StoredFiles, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
+use super::fields::tree_select::nests_under;
 use super::{Form, Operation};
 use crate::Resource;
 use crate::http::handlers::passwords::CurrentPasswordCheck;
@@ -628,8 +629,9 @@ impl FormInput {
     /// Checks that each relationship field that the input writes chooses records that the field
     /// offers `user`: those of the related model's resource's query scope, as the field's
     /// `modify_query` narrows them, without the record being edited, whose route key is `except`, when
-    /// the field ignores it, and only for a user whom that resource allows to `view_any`, as its
-    /// options are. `related` holds the resources of the related models, by field. A field without a
+    /// the field ignores it, nor, in a tree, any record under it, and only for a user whom that
+    /// resource allows to `view_any`, as its options are. `related` holds the resources of the
+    /// related models, by field. A field without a
     /// resource in `related`, a null value, and on an update, the value that `record` already holds,
     /// aren't checked. A `#[belongs_to_many]` field's value is a list, whose keys that `record`
     /// doesn't link yet are checked with one query.
@@ -673,7 +675,8 @@ impl FormInput {
                                 .record_options_for(user, &options, std::slice::from_ref(value))
                                 .await?
                                 .iter()
-                                .all(Option::is_some))
+                                .all(Option::is_some)
+                            && !nests_under(*resource, &options, value).await?)
                 }
             };
             if !allowed {

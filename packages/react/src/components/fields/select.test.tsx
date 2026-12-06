@@ -5,6 +5,7 @@ import { http } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FieldValue, isPresented, type PresentedField } from '@/components/entries/field-value';
 import { SelectField } from '@/components/fields/select';
 import { nest, TreeSelectField } from '@/components/fields/tree-select';
 
@@ -191,5 +192,19 @@ describe('TreeSelectField', () => {
         expect(onChange).toHaveBeenLastCalledWith('4');
         fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
         expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it("shows the chosen record's label on a View page, rather than its key", () => {
+        const component = {
+            component: 'TreeSelect',
+            ...base,
+            name: 'parent_id',
+            label: 'Parent',
+            relationship: { titleAttribute: 'name', preload: true },
+        } as PresentedField;
+        expect(isPresented(component)).toBe(true);
+        render(<FieldValue component={component} value="2" optionLabel="Rust" />);
+        expect(screen.getByText('Rust')).toBeTruthy();
+        expect(screen.queryByText('2')).toBeNull();
     });
 });

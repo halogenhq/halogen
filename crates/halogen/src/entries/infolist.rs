@@ -212,7 +212,8 @@ impl<M: 'static> Infolist<M> {
     /// `visible` hide, and the suffix actions of the others, as `record` offers them to the user. An
     /// entry's [`suffix_action`](super::TextEntry::suffix_action) is the action of its name among
     /// `actions`, the places of the resource's record actions, such as its rows' and its View
-    /// page's header's, whichever has it first.
+    /// page's header's, whichever has it first. Its state carries `version`, the record's version
+    /// token, when the action requires it, as a row's and the header's do.
     ///
     /// # Errors
     ///
@@ -223,6 +224,7 @@ impl<M: 'static> Infolist<M> {
         user: &R::User,
         record: &M,
         actions: &[&Actions<R>],
+        version: Option<&Value>,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access_to(user, record).await?;
         let mut places = None;
@@ -235,7 +237,7 @@ impl<M: 'static> Infolist<M> {
                 Some(SuffixAction::Shown(action)) => *action,
                 Some(SuffixAction::Named(action)) => {
                     if places.is_none() {
-                        places = Some(resource_actions(user, record, actions).await?);
+                        places = Some(resource_actions(user, record, actions, version).await?);
                     }
                     let found = places.iter().flatten().find(|(schema, _)| schema.name == action);
                     let Some((schema, state)) = found else {
@@ -324,15 +326,20 @@ impl<M: 'static> Infolist<M> {
 }
 
 /// The record actions of `places`, by their schemas as `user` may see them, with their states on
-/// `record`: `None` for an action that the record hides from the user.
+/// `record`, which carry `version` for the actions that require it: `None` for an action that the
+/// record hides from the user.
 async fn resource_actions<R: ModelResource>(
     user: &R::User,
     record: &R::Model,
     places: &[&Actions<R>],
+    version: Option<&Value>,
 ) -> laravel::Result<Vec<(schema::Action, Option<schema::RecordActionState>)>> {
     let mut found = Vec::new();
     for place in places {
         let mut states = place.states(user, record).await?;
+        if let Some(version) = version {
+            place.with_version(&mut states, version);
+        }
         for item in place.to_schema_for(user).await? {
             for action in item.actions() {
                 found.push((action.clone(), states.remove(&action.name)));

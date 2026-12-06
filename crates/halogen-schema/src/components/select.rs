@@ -202,14 +202,27 @@ pub struct Relationship {
 pub struct OptionForm {
     /// The modal's heading, such as "Create tag".
     pub heading: String,
+    /// The related resource's slug, which the form's file fields upload for.
+    pub resource: String,
     /// The related resource's URL, under which the form's own relationship selects search.
     pub resource_url: String,
     /// The form.
     pub form: crate::Form,
-    /// The record that the form edits, by field, or none for a create.
+    /// The record that the form edits, by field, without the fields that the user may not see, or
+    /// none for a create.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(type = "Record<string, unknown>"))]
     pub record: Option<serde_json::Value>,
+    /// The route key of the record that the form edits, which its file fields upload for, or none
+    /// for a create.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_key: Option<String>,
+    /// The labels of the records that the edited record's relationship fields have chosen.
+    #[serde(default)]
+    pub option_labels: crate::props::OptionLabels,
+    /// The URLs of the files that the edited record's file fields hold.
+    #[serde(default)]
+    pub file_urls: crate::props::FileUrls,
 }
 
 #[cfg(test)]

@@ -27,9 +27,10 @@ type Props = {
 
 /**
  * The modal of a relationship select's option form: the related resource's form, which it loads from the select's
- * option-form endpoint, on a store of its own. A save goes to the same endpoint, which writes the record through the
- * related resource, and comes back to the page with its errors alone, in an error bag of their own, or with the saved
- * record's option, flashed as `option`, which `onSaved` receives as the modal closes.
+ * option-form endpoint, on a store of its own, with the labels of the record's choices and its files. Its file fields
+ * upload for the related resource and the edited record. A save goes to the same endpoint, which writes the record
+ * through the related resource, and comes back to the page with its errors alone, in an error bag of their own, or
+ * with the saved record's option, flashed as `option`, which `onSaved` receives as the modal closes.
  */
 export function OptionFormDialog({ url, title, onSaved, onClosed }: Props) {
     const t = useTranslator();
@@ -119,7 +120,14 @@ function OptionFormBody({
             }}
         >
             <FieldGroup className="min-h-0 flex-1 overflow-y-auto">
-                <FormRenderer store={store} resourceUrl={form.resourceUrl} columns={form.form.columns} />
+                <FormRenderer
+                    store={store}
+                    resourceUrl={form.resourceUrl}
+                    optionLabels={form.optionLabels}
+                    columns={form.form.columns}
+                    recordKey={form.recordKey ?? undefined}
+                    files={{ resource: form.resource, urls: form.fileUrls }}
+                />
             </FieldGroup>
             <DialogFooter>
                 <Button type="button" variant="outline" disabled={store.processing} onClick={onCancel}>

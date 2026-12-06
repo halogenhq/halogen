@@ -73,6 +73,9 @@ export function FieldValue({
         case 'ToggleButtons':
         case 'CheckboxList':
             return text({ list: Array.isArray(value) }, chosen(component, value, optionLabel));
+        // A tree's records come from the server, which names the chosen one.
+        case 'TreeSelect':
+            return text({}, chosen({}, value, optionLabel));
         case 'Toggle':
         case 'Checkbox':
             return text({});

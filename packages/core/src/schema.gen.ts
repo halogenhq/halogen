@@ -2790,6 +2790,10 @@ export type OptionForm = {
  */
 heading: string,
 /**
+ * The related resource's slug, which the form's file fields upload for.
+ */
+resource: string,
+/**
  * The related resource's URL, under which the form's own relationship selects search.
  */
 resourceUrl: string,
@@ -2798,9 +2802,23 @@ resourceUrl: string,
  */
 form: Form,
 /**
- * The record that the form edits, by field, or none for a create.
+ * The record that the form edits, by field, without the fields that the user may not see, or
+ * none for a create.
  */
-record?: Record<string, unknown>, };
+record?: Record<string, unknown>,
+/**
+ * The route key of the record that the form edits, which its file fields upload for, or none
+ * for a create.
+ */
+recordKey?: string | null,
+/**
+ * The labels of the records that the edited record's relationship fields have chosen.
+ */
+optionLabels: OptionLabels,
+/**
+ * The URLs of the files that the edited record's file fields hold.
+ */
+fileUrls: FileUrls, };
 
 /**
  * A choice of a record of a related model whose records nest, such as a category under its parent,

@@ -19,6 +19,8 @@ pub struct BoundColumns {
     /// The relationship filters, as in `SelectFilter::relationship(Post::user, User::name)`, one
     /// per relation, each keyed by its relation rather than by a column.
     pub filters: Vec<Relationship>,
+    /// Whether a `Select::tree(..)` chooses a parent, whose write checks the tree's records.
+    pub has_tree: bool,
 }
 
 /// A `belongs_to_many(Post::tags, Tag::name)` call.
@@ -199,6 +201,7 @@ impl<'a> Finder<'a> {
                 relationships: Vec::new(),
                 many: Vec::new(),
                 filters: Vec::new(),
+                has_tree: false,
             },
         }
     }
@@ -343,10 +346,16 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                 self.found.columns.push(column.clone());
             }
             // `Select::tree` chooses a related record as `Select::relationship` does.
-            let is_relationship = matches!(
+            let is_tree = matches!(
                 &*call.func,
-                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship" || name.ident == "tree")
+                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "tree")
             );
+            self.found.has_tree |= is_tree;
+            let is_relationship = is_tree
+                || matches!(
+                    &*call.func,
+                    Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship")
+                );
             if is_relationship
                 && let Some((related, title)) = related_column(call.args.iter().nth(1))
                 && !self

@@ -633,6 +633,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         columns,
         relationships,
         many,
+        has_tree,
         ..
     } = bound_columns(model, form);
     let relationship_keys: Vec<&Ident> = relationships.iter().map(|relationship| &relationship.key).collect();
@@ -1124,7 +1125,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let has_form_locked = function("form_locked").is_some();
     // A save that links records through a `#[belongs_to_many]` field, or writes those of a has-many
     // repeater, always runs in a transaction too, so that a sync or a related record that fails
-    // rolls the whole write back.
+    // rolls the whole write back. An update with a tree does as well, since the locks of its check
+    // that the record doesn't nest under itself last only until the transaction ends.
+    let update_transactions = match has_tree {
+        true => quote!({
+            let _ = #update_transactions;
+            true
+        }),
+        false => update_transactions,
+    };
     let (store_transactions, update_transactions) = if many.is_empty() && has_many.is_empty() {
         let update_transactions = match has_form_locked {
             true => quote!({
@@ -3364,6 +3373,45 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
+                fn route_key_of<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    key: &'a str,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::std::string::String>> {
+                    ::std::boxed::Box::pin(async move {
+                        type Key = <ResourceModel as ::laravel::model::Model>::Key;
+                        let ::core::result::Result::Ok(key) = ::halogen::macro_support::parse_key::<Key>(key) else {
+                            return ::core::result::Result::Ok(::core::option::Option::None);
+                        };
+                        match find_by_key(user, key, self.current_scope()).await? {
+                            ::core::option::Option::Some(record) => {
+                                ::core::result::Result::Ok(::core::option::Option::Some(route_key(&to_json(&record)?)?))
+                            }
+                            ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
+                        }
+                    })
+                }
+
+                fn tree_node<'a>(
+                    &'a self,
+                    parent: &'a str,
+                    key: &'a Value,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<(::std::string::String, Value)>> {
+                    ::std::boxed::Box::pin(async move {
+                        type Key = <ResourceModel as ::laravel::model::Model>::Key;
+                        let ::core::option::Option::Some(key) = ::halogen::macro_support::decode_key::<Key>(key) else {
+                            return ::core::result::Result::Ok(::core::option::Option::None);
+                        };
+                        match ResourceModel::query().lock_for_update().find(key).await? {
+                            ::core::option::Option::Some(record) => {
+                                let json = to_json(&record)?;
+                                ::core::result::Result::Ok(::core::option::Option::Some((route_key(&json)?, json[parent].clone())))
+                            }
+                            ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
+                        }
+                    })
+                }
+
                 fn can_view_any<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
@@ -4141,7 +4189,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             model: &ResourceModel,
             infolist: &::halogen::entries::Infolist<ResourceModel>,
         ) -> ::laravel::Result<::halogen::entries::InfolistAccess> {
-            infolist.access_on(user, model, &[&resource.record_actions, &resource.view_actions]).await
+            let version = current_version(resource, model)?;
+            infolist
+                .access_on(user, model, &[&resource.record_actions, &resource.view_actions], version.as_ref())
+                .await
         }
     };
     Mode {

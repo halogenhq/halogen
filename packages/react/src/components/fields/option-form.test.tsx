@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import type { OptionForm } from '@halogenhq/core';
+import { http } from '@inertiajs/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OptionFormDialog } from '@/components/fields/option-form';
+
+// The form renderer stands in as a record of what the modal gives it, which its file fields upload with.
+const rendered = vi.hoisted(() => vi.fn((_props: Record<string, unknown>) => null));
+vi.mock('@/components/form-renderer', () => ({ FormRenderer: rendered }));
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    rendered.mockClear();
+});
+
+const venue: OptionForm = {
+    heading: 'Edit venue',
+    resource: 'venues',
+    resourceUrl: '/admin/venues',
+    form: { columns: { sm: 2 }, components: [] },
+    record: { name: 'Toong Hub', photos: ['venues/hub.jpg'] },
+    recordKey: 'toong-hub',
+    optionLabels: { city_id: 'Hanoi' },
+    fileUrls: { photos: { 'venues/hub.jpg': '/storage/venues/hub.jpg' } },
+};
+
+describe('OptionFormDialog', () => {
+    it("gives the related resource's form what its uploads and choices need", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(venue) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        render(
+            <OptionFormDialog
+                url="/admin/meetups/fields/venue_id/option-form/7"
+                title="Venue"
+                onSaved={() => {}}
+                onClosed={() => {}}
+            />,
+        );
+        await waitFor(() => expect(rendered).toHaveBeenCalled());
+        expect(screen.getByRole('heading', { name: 'Edit venue' })).toBeTruthy();
+        expect(rendered.mock.lastCall?.[0]).toMatchObject({
+            resourceUrl: '/admin/venues',
+            recordKey: 'toong-hub',
+            optionLabels: { city_id: 'Hanoi' },
+            files: { resource: 'venues', urls: venue.fileUrls },
+        });
+    });
+});

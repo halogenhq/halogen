@@ -199,6 +199,18 @@ pub trait Resource<U>: Send + Sync {
     /// that isn't one of the model's is none.
     fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool>;
 
+    /// The route key of the record of `user`'s query scope whose key is `key`, the model's key as
+    /// text, as a relationship select holds it. None when no record of the scope has it, or the key
+    /// isn't one of the model's.
+    fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>>;
+
+    /// The record whose key is `key`, a JSON value of the model's key, in a tree whose records nest
+    /// under the one whose key their column `parent` holds: its route key and its parent's key, read
+    /// with the row locked until the write's transaction ends, so that no other save moves it while a
+    /// write checks the tree. Every record of the model counts, whatever the query scope. None when
+    /// no record has the key.
+    fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>>;
+
     /// Whether the policy's `view_any` lets `user` list the records.
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     /// Whether the policy's `create` lets `user` create a record.
@@ -535,6 +547,11 @@ impl RecordOptions {
     /// ignores it.
     pub fn except(&self) -> Option<&str> {
         self.except.as_deref().filter(|_| self.ignore_record)
+    }
+
+    /// In a tree, the related model's column that holds the key of the record each one sits under.
+    pub fn parent(&self) -> Option<&'static str> {
+        self.parent
     }
 
     /// The most records to read.

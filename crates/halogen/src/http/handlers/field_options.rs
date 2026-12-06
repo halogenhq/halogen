@@ -3,11 +3,11 @@ use laravel::prelude::*;
 use laravel::str::Str;
 use serde_json::{Map, Value};
 
-use super::resources::respond_with;
-use crate::form::OptionFormGrant;
+use super::resources::{hide_fields, option_labels, respond_with};
+use crate::form::{OptionFormGrant, file_urls};
 use crate::http::PanelUser;
-use crate::resource::{SavedRecord, Update};
-use crate::schema::{OptionForm, SelectOption};
+use crate::resource::{FormRecord, SavedRecord, Update};
+use crate::schema::{self, Operation, OptionForm, SelectOption};
 use crate::{Panel, Resource};
 
 /// The options of a select that loads them: `GET {panel}/{resource}/fields/{field}/options` answers
@@ -87,8 +87,9 @@ pub async fn create<U: PanelUser>(
             .trans("resources.pages.create.title", &[("label", &schema.model_label)])
             .upper_first(),
         resource_url: format!("{}/{}", panel.path, schema.slug),
+        resource: schema.slug,
         form,
-        record: None,
+        ..OptionForm::default()
     }))
 }
 
@@ -127,36 +128,54 @@ pub async fn store<U: PanelUser>(
 }
 
 /// The modal of a relationship select's edit option form: `GET {panel}/{resource}/fields/{field}/option-form/{key}`
-/// answers the edit form of the related model's resource for its record whose route key is `key`, as
-/// the user may see it, with the record (see
-/// [`Select::edit_option_form`](crate::form::Select::edit_option_form)). The user must see the
-/// select and be allowed to change it, and the related resource's policy must allow them to
-/// `view_any` and to `update` the record.
+/// answers the edit form of the related model's resource for its record whose key is `key`, as the
+/// select holds it, as the user may see it, with the record without the fields hidden from them, the
+/// labels of its relationship fields' choices, its files' URLs and its route key, which its file
+/// fields upload for (see [`Select::edit_option_form`](crate::form::Select::edit_option_form)). The
+/// user must see the select and be allowed to change it, and the related resource's policy must
+/// allow them to `view_any` and to `update` the record.
 pub async fn edit<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, field, key)): Params<(String, String, String)>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;
-    let record = related.edit_record(&user, &key).await?;
-    let (form, _) = match record.locked_form {
+    let key = route_key(related, &user, &key).await?;
+    let FormRecord {
+        mut record,
+        can_view,
+        locked_form,
+        ..
+    } = related.edit_record(&user, &key).await?;
+    let (form, access) = match locked_form {
         Some(locked) => locked,
         None => related.form_for(&user).await?,
     };
-    let schema = related.schema();
+    hide_fields(&access, &mut record);
+    let schema = schema::Resource {
+        form,
+        ..related.schema()
+    };
+    let labels = option_labels(&panel, &user, related, &schema, &record, Operation::Edit).await?;
+    let urls = file_urls(related.form_fields(), &record, can_view).await?;
     Ok(Json(OptionForm {
         heading: panel
             .trans("resources.pages.edit.title", &[("title", &schema.model_label)])
             .upper_first(),
         resource_url: format!("{}/{}", panel.path, schema.slug),
-        form,
-        record: Some(record.record),
+        resource: schema.slug,
+        form: schema.form,
+        record: Some(record),
+        record_key: Some(key),
+        option_labels: serde_json::from_value(Value::Object(labels))?,
+        file_urls: serde_json::from_value(Value::Object(urls))?,
     }))
 }
 
 /// Saves the edit option form: `PATCH {panel}/{resource}/fields/{field}/option-form/{key}` updates the
-/// record through the related model's resource, as its own edit page would, and goes back with the
-/// record's option flashed as `option`, which the select relabels.
+/// record whose key is `key`, as the select holds it, through the related model's resource, as its
+/// own edit page would, and goes back with the record's option flashed as `option`, which the select
+/// relabels.
 pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -164,6 +183,7 @@ pub async fn update<U: PanelUser>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;
+    let key = route_key(related, &user, &key).await?;
     let updated = related
         .update(
             &user,
@@ -208,6 +228,15 @@ async fn option_form<'p, U: PanelUser>(
         .related(user, &**resource, field)
         .await?
         .ok_or_else(|| laravel::abort(403))
+}
+
+/// The route key of the related record whose key is `key`, as a select holds it, which the related
+/// resource finds its records by. A key that no record of the user's scope has is a `404`.
+async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str) -> laravel::Result<String> {
+    related
+        .route_key_of(user, key)
+        .await?
+        .ok_or_else(|| laravel::abort(404))
 }
 
 /// The option of the record that an option form saved, labelled as the select `field` labels its

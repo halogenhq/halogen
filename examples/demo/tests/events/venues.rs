@@ -213,7 +213,8 @@ async fn the_list_and_the_view_page_show_the_location_with_host_components(app: 
         .await
         .assert_halogen();
     show.equals("record.location", &location);
-    let entry = show.prop("resource.infolist.components.6").expect("the location entry");
+    // The details are the community team's, so a viewer's map follows the photos.
+    let entry = show.prop("resource.infolist.components.5").expect("the location entry");
     assert_eq!(
         (&entry["component"], &entry["custom"], &entry["props"]),
         (&json!("LocationEntry"), &json!("entry"), &json!({ "zoom": 16 }))
@@ -310,7 +311,7 @@ async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app:
 
 #[laravel::test]
 async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Application) -> laravel::Result<()> {
-    let viewer = staff(Role::Viewer).await?;
+    let moderator = staff(Role::Moderator).await?;
     let loft = create!(Venue::factory() {
         name: "The Forge Loft",
         photos: Json(vec!["venues/hanoi-1.jpg".to_owned(), "venues/hanoi-2.jpg".to_owned()]),
@@ -322,7 +323,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
     let show = app
         .halogen()
         .show::<VenueResource>(loft.id)
-        .acting_as(&viewer)
+        .acting_as(&moderator)
         .await
         .assert_halogen();
     show.equals("resource.infolist.columns", json!({ "sm": 2 }))
@@ -351,6 +352,15 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
     );
     assert_eq!(meetups["children"][3]["numeric"], json!({ "currency": "VND" }));
     assert_eq!(meetups["children"][2]["format"], "time");
+
+    // The door code and the Wi-Fi stay with the community team: a board member reads the rest.
+    app.halogen()
+        .show::<VenueResource>(loft.id)
+        .acting_as(&staff(Role::Viewer).await?)
+        .await
+        .assert_halogen()
+        .missing("record.details")
+        .equals("record.meetups.0.values.title", "Rust night");
     Ok(())
 }
 
