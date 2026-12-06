@@ -658,8 +658,21 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
     assert_step(&step(update(""), &owner, "title").await, &["title"]);
     assert_step(&step(update("After"), &owner, "title").await, &[]);
 
+    // A row's Delete, which has no modal, is authorized and stops before it deletes.
+    let delete = posts
+        .call_action::<DeleteAction>(post.id, ())
+        .acting_as(&owner)
+        .header("accept", "application/json")
+        .header("precognition", "true")
+        .await;
+    assert_step(&delete, &[]);
+
     assert_eq!(Post::query().count().await?, 1, "a step creates nothing");
-    assert_eq!(Post::find_or_fail(post.id).await?.title, "Before", "nor saves");
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.title,
+        "Before",
+        "nor saves, nor deletes"
+    );
     events
         .assert_not_dispatched::<RecordCreated>()
         .assert_not_dispatched::<RecordUpdated>();
