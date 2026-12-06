@@ -17,7 +17,7 @@ async function hold(page: Page, url: string | RegExp) {
 
 test('a cold load of the posts list paints the shell before the bundle runs', async ({ page }) => {
     await logIn(page);
-    const release = await hold(page, /\/vendor\/halogen\/app\.js/);
+    const release = await hold(page, /\/vendor\/halogen-react\/app\.js/);
     await page.goto('/admin/posts', { waitUntil: 'commit' });
 
     const shell = page.locator('[data-halogen-shell="app"]');

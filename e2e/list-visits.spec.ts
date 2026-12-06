@@ -35,7 +35,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
         .first()
         .waitFor({ state: 'attached' });
     expect(scripts, 'the Newsroom icon loads as its own hashed chunk').toContainEqual(
-        expect.stringMatching(/^\/vendor\/halogen\/assets\/icons\/newspaper-[\w-]+\.js$/),
+        expect.stringMatching(/^\/vendor\/halogen-react\/assets\/icons\/newspaper-[\w-]+\.js$/),
     );
 
     // A search keystroke reloads only the records, their abilities, URLs and actions, the query, and the header

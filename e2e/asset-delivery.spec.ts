@@ -18,7 +18,7 @@ declare global {
 function bundle(page: Page): Response[] {
     const responses: Response[] = [];
     page.on('response', (response) => {
-        if (new URL(response.url()).pathname.startsWith('/vendor/halogen/')) responses.push(response);
+        if (new URL(response.url()).pathname.startsWith('/vendor/halogen-react/')) responses.push(response);
     });
     return responses;
 }
@@ -86,6 +86,8 @@ test("the host's asset module shares the panel's modules", async ({ page }) => {
         });
     });
     await logIn(page);
+    // The dashboard's components finish loading first, so that only the Calendar's document is counted.
+    await page.waitForLoadState('networkidle');
     const responses = bundle(page);
     await page.goto('/admin/calendar');
     await page.locator('[data-calendar]').waitFor();
@@ -94,7 +96,7 @@ test("the host's asset module shares the panel's modules", async ({ page }) => {
     // The entry and each module of the import map load once, at their content hashes, and no chunk imports one of
     // them, which would load a second instance of it at the URL without its hash.
     const scripts = responses.map((response) => new URL(response.url())).filter((url) => url.pathname.endsWith('.js'));
-    const entries = scripts.filter((url) => /^\/vendor\/halogen\/(app|runtime\/[\w-]+)\.js$/.test(url.pathname));
+    const entries = scripts.filter((url) => /^\/vendor\/halogen-react\/(app|runtime\/[\w-]+)\.js$/.test(url.pathname));
     expect(
         entries.map((url) => url.pathname).filter((path) => path.endsWith('/app.js')),
         'the page loads app.js once',
@@ -109,7 +111,12 @@ test("the host's asset module shares the panel's modules", async ({ page }) => {
     expect(
         entries.map((url) => url.pathname),
         "the Calendar's imports load the import map's modules",
-    ).toEqual(expect.arrayContaining(['/vendor/halogen/runtime/react.js', '/vendor/halogen/runtime/inertia-react.js']));
+    ).toEqual(
+        expect.arrayContaining([
+            '/vendor/halogen-react/runtime/react.js',
+            '/vendor/halogen-react/runtime/inertia-react.js',
+        ]),
+    );
     for (const url of new Set(scripts.map((url) => url.href))) {
         const path = new URL(url).pathname;
         expect(
@@ -118,11 +125,11 @@ test("the host's asset module shares the panel's modules", async ({ page }) => {
         ).not.toMatch(/["'](?:\.{1,2}\/)+(?:app|runtime\/[\w-]+)\.js["']/);
     }
 
-    // `react`, `@inertiajs/react` and `@halogenhq/react/registry` resolve to the panel's own instances: the React that
+    // `react`, `@inertiajs/react` and `@halogenhq/core/registry` resolve to the panel's own instances: the React that
     // the panel's one React DOM renders with, the router of its visits, and the registry where the asset module
     // registered the Calendar.
     const shared = await page.evaluate(async () => {
-        const specifiers = ['react', '@inertiajs/react', '@halogenhq/react/registry'];
+        const specifiers = ['react', '@inertiajs/react', '@halogenhq/core/registry'];
         const [react, inertia, registry] = await Promise.all(specifiers.map((specifier) => import(specifier)));
         const renderers = window.__REACT_DEVTOOLS_GLOBAL_HOOK__?.renderers ?? [];
         let registered = '';
