@@ -12,11 +12,13 @@
 
 ## Introduction
 
-An entry displays one value of a record and never writes it. Entries make up a resource's `infolist`, the read-only layout of its View page, and a [form](fields.md) can place some of them among its fields. Like a field, an entry is bound to a typed model column, such as `Post::title`, and its options compile only for the column types they suit: `date_time()` on a timestamp, `money("VND")` on a number. An entry formats its value the way a [column](columns.md) does, and its options carry the same names, so a value reads alike in the list and on the record's page.
+Entries are the read-only counterpart of fields: each one shows a single value of a record and never changes it. A resource's `infolist` is made of entries and lays out its View page, and a [form](fields.md) may set some of them among its fields.
+
+An entry is bound to a typed column of the model, such as `Post::title`, as a field is, so its options only compile on the column types they make sense for: `date_time()` on a timestamp, `money("VND")` on a number. Entries format values as [columns](columns.md) do and name their options the same way, so a value looks alike in the list and on the record's own page.
 
 ## The infolist
 
-A resource's [View page](resources.md#the-view-page) shows the resource's form read-only. A resource that declares `fn infolist` shows its entries there instead, and the page then receives only the values those entries display. The Forge's colleagues read a published post this way: its author and tags through their relations, its stage as a badge, and its dates in the panel's time zone:
+Without an infolist, a resource's [View page](resources.md#the-view-page) shows the resource's form, read-only. Declaring `fn infolist` replaces that form with the infolist's entries, and the page then receives only the values that those entries show. At The Forge, colleagues read a published post this way: the author and the tags come through their relations, the stage shows as a badge, and the dates read in the panel's time zone:
 
 ```rust
 # use app::*;
@@ -85,37 +87,39 @@ impl PostResource {
 # fn main() {}
 ```
 
-The infolist arranges its entries in a grid of two columns, as a form does; `infolist.columns(..)` sets another count, and `column_span_full()` lets an entry take a whole row. The stage's badge and the visibility's icon come from the enums: `Stage::options()` gives the labels of an enum that derives `halogen::HasOptions`, and `Stage::colors()` and `Visibility::icons()` the colors and icons of one that derives `HasColor` and `HasIcon` (see [Choices](fields.md#choices)). A value therefore looks the same in the form, in the list and on the View page.
+Like a form, an infolist places its entries in a grid of two columns. `infolist.columns(..)` changes that number, and `column_span_full()` gives an entry a row to itself.
+
+The stage's badge and the visibility's icon are taken from their enums. `Stage::options()` returns the labels of an enum that derives `halogen::HasOptions`, while `Stage::colors()` and `Visibility::icons()` return the colors and the icons of an enum that derives `HasColor` or `HasIcon` (see [Choices](fields.md#choices)). One enum thus decides how a value looks in the form, in the list and on the View page.
 
 ## Available entries
 
 | Entry | Shows | Options of its own |
 |---|---|---|
 | `TextEntry` | A column of any type | `badge`, `color`, `colors`, `labels`, `icon`, `prefix`, `suffix`, `limit`, `line_clamp`, `copyable`; on a number, `numeric` and `money`; on a `Timestamp`, `civil::Date` or `civil::DateTime`, `date`, `date_time`, `time` and `since`; on a list, `list`, `bulleted` and `limit_list` |
-| `TextEntry::relationship(Post::user, User::name)` | A column of the related record, or of each related record | Those of `TextEntry` |
-| `TextEntry::state("word_count", \|post: &Post\| ..)` | What a closure computes from the record | Those of `TextEntry` |
-| `IconEntry` | A column of any type, as an icon | `icons`, `colors`; on a `bool`, `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
-| `ImageEntry` | An image's URL or path, a list of them, or an `Option` of one | `alt` or `decorative`, one of which it requires; `circular`, `size`, `default_url`, `disk`, `visibility`; on a list, `stacked` and `limit` |
+| `TextEntry::relationship(Post::user, User::name)` | A column of the related record, or of each of the related records | Those of `TextEntry` |
+| `TextEntry::state("word_count", \|post: &Post\| ..)` | A value that a closure computes from the record | Those of `TextEntry` |
+| `IconEntry` | A column of any type, drawn as an icon | `icons`, `colors`; on a `bool`, `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
+| `ImageEntry` | The URL or path of an image, a list of them, or an `Option` of one | `alt` or `decorative`, one of which is required; `circular`, `size`, `default_url`, `disk`, `visibility`; on a list, `stacked` and `limit` |
 | `KeyValueEntry` | A `Json<BTreeMap<String, String>>` column | `key_label`, `value_label` |
-| `RepeatableEntry::relationship(Post::comments)` | The records of a relation that relates many | `schema`, `columns`, `grid`, `max_items_for_processing`, `without_max_items_for_processing` |
+| `RepeatableEntry::relationship(Post::comments)` | The records of a relation to many | `schema`, `columns`, `grid`, `max_items_for_processing`, `without_max_items_for_processing` |
 
-When none of these fits, a [custom entry](plugins.md#custom-fields-columns-and-entries) shows the value your own way. Its Rust type names it and types its props, and your asset module draws it, either as a component of the panel's [renderer](renderers.md), a React component with `halogen-react`, or as a framework-free custom element that every renderer hosts.
+A value that none of these shows the way you need is a [custom entry](plugins.md#custom-fields-columns-and-entries). Its Rust type names the component and types its props, and your asset module draws it, as a component of the panel's [renderer](renderers.md), which with `halogen-react` is a React component, or as a custom element, which needs no framework and runs under every renderer.
 
 ## Options of every entry
 
-These options apply to every kind of entry:
+Whatever its kind, an entry takes these options:
 
-- `label` replaces the entry's label, which is its name in sentence case unless set. It takes words, or a key of the application's [catalog](panel.md#languages) for a label in the user's language. `hidden_label()` hides the label from sight while screen readers still read it, and `inline_label()` puts it beside the value rather than above.
-- `placeholder` shows muted text when the record has no value, `helper_text` adds a line of help beneath the entry, and `tooltip` explains it on hover.
-- `alignment` aligns the value, and `column_span`, `column_span_full` and `column_start` place the entry in its grid.
-- `hidden_on` and `visible_on` take an entry off a page, and its value with it.
-- `url(|record| ..)` makes the value a link, and `open_url_in_new_tab()` opens that link in a new tab. A URL links only when it is relative or uses `http`, `https`, `mailto` or `tel`.
+- `label` replaces the label, which is otherwise the entry's name in sentence case. It takes plain words, or a key of the application's [catalog](panel.md#languages) for a label in the user's language. `hidden_label()` hides the label on screen but keeps it for screen readers, and `inline_label()` sets it beside the value instead of above it.
+- `placeholder` shows muted text where the record has no value, `helper_text` adds a line of help under the entry, and `tooltip` explains it on hover.
+- `alignment` aligns the value, while `column_span`, `column_span_full` and `column_start` position the entry in its grid.
+- `hidden_on` and `visible_on` remove an entry, and its value along with it, from the pages they name.
+- `url(|record| ..)` turns the value into a link, and `open_url_in_new_tab()` opens it in another tab. Only a relative URL, or one with the `http`, `https`, `mailto` or `tel` scheme, becomes a link.
 
 ## Text entries
 
-`TextEntry` formats its value as a [text column](columns.md#text-columns) does, with the same `badge`, `colors` and `labels`. A timestamp shows in the viewer's locale and the [panel's time zone](panel.md#time-zones), while a `civil::Date` or a `civil::DateTime`, a calendar date or a wall time without a zone, reads the same everywhere.
+A `TextEntry` formats its value as a [text column](columns.md#text-columns) does, with the same `badge`, `colors` and `labels`. A timestamp reads in the viewer's locale and in the [panel's time zone](panel.md#time-zones). A `civil::Date` or `civil::DateTime` holds a calendar date or a wall time with no zone attached, so it reads the same wherever the viewer is.
 
-`TextEntry::state` shows a value that a closure computes from the record, under a name of its own, such as a post's word count. A list shows its items separated by commas, `list()` puts one item on each line, and `bulleted()` marks each line with a bullet. A subscriber's page lists the newsletter editions they receive:
+`TextEntry::state` gives a name of its own to a value that a closure computes from the record, such as a post's word count. A list reads as its items separated by commas; `list()` gives each item a line of its own, and `bulleted()` starts each of those lines with a bullet. On a subscriber's page, the newsletter editions they receive are listed this way:
 
 ```rust
 # use app::*;
@@ -163,14 +167,14 @@ impl SubscriberResource {
 
 ## Relationships and lists
 
-Two entries reach through a model's relations:
+Two entries follow a model's relations:
 
-- `TextEntry::relationship(Post::user, User::name)` shows a column of the related record. Through a relation that relates many, as `TextEntry::relationship(Post::tags, Tag::handle)`, it shows that column of each related record as a list, which `limit_list` shortens.
-- `RepeatableEntry::relationship(Venue::meetups)` repeats the entries of its `schema` once for each related record. `columns(2)` arranges each item's entries in two columns, and `grid(2)` arranges the items themselves side by side; they stack otherwise. A repeatable entry processes at most 1,000 related records: with more, the View page fails with a `413` rather than show some of them. `max_items_for_processing` changes the limit, and `without_max_items_for_processing` removes it.
+- `TextEntry::relationship(Post::user, User::name)` shows a column of the related record. Through a relation to many records, as in `TextEntry::relationship(Post::tags, Tag::handle)`, it shows that column of every related record as a list, which `limit_list` can shorten.
+- `RepeatableEntry::relationship(Venue::meetups)` repeats the entries of its `schema` for each related record. `columns(2)` lays out the entries of each item in two columns, and `grid(2)` puts the items themselves side by side; without it they stack. A repeatable entry processes no more than 1,000 related records, and when there are more, the View page fails with a `413` rather than show only part of them. `max_items_for_processing` sets another limit, and `without_max_items_for_processing` lifts it.
 
-The View page loads each relation that its entries show with one query, through the resource of the related model, the same resource that a relationship select or filter takes its options from. An entry therefore shows only the related records within that resource's [`query` scope](resources.md#scoping-the-records), and none to a user whom that resource's policy doesn't allow to `view_any`; the entry then shows its placeholder. When the related model has no resource in the panel, the entry shows all of its records. The Forge's moderators have no staff list, so on a post's View page they see its tags and comments but not its author.
+The View page loads each relation that its entries show in one query, through the resource of the related model, which is also where a relationship select or filter takes its options from. A related record therefore shows only when it is within that resource's [`query` scope](resources.md#scoping-the-records), and only to a user whom that resource's policy allows to `view_any`; otherwise the entry shows its placeholder. A related model with no resource in the panel shows all of its records. The Forge's moderators have no staff list, for instance, so a post's View page shows them its tags and comments but not its author.
 
-A venue's page shows its details and lists the meetups it hosts:
+A venue's page sets out its details and the meetups it hosts:
 
 ```rust
 # use app::*;
@@ -228,17 +232,17 @@ impl VenueResource {
 # fn main() {}
 ```
 
-`KeyValueEntry` shows a JSON map of text as a two-column table of keys and values, headed "Key" and "Value" unless `key_label` and `value_label` say otherwise. It is the read-only counterpart of the [`KeyValue`](fields.md#lists-and-blocks) field.
+A `KeyValueEntry` shows a JSON map of text as a table of two columns, the keys and their values, headed "Key" and "Value" unless `key_label` and `value_label` give other headings. It is the read-only side of the [`KeyValue`](fields.md#lists-and-blocks) field.
 
 ## Icons, images and maps
 
-`IconEntry` and `ImageEntry` show a value as an [icon or image column](columns.md#icon-and-image-columns) does, with the same options, and an `ImageEntry` likewise requires `alt` or `decorative`. A file on a private disk shows through a signed URL that lasts 30 minutes.
+`IconEntry` and `ImageEntry` show a value the way an [icon or image column](columns.md#icon-and-image-columns) does and take the same options. An `ImageEntry`, too, requires either `alt` or `decorative`. A file on a private disk shows through a signed URL that expires after 30 minutes.
 
-Content that no entry covers is a [custom entry](plugins.md#custom-fields-columns-and-entries). The Forge shows a venue's place on a static map this way, with a React component of its own that `halogen-react` draws; the same entry written as a custom element would draw on any [renderer](renderers.md).
+Anything that no entry shows is a [custom entry](plugins.md#custom-fields-columns-and-entries). At The Forge, a venue's place on a static map is one: a React component of the application's own, which `halogen-react` draws. Written as a custom element instead, the same entry would draw under any [renderer](renderers.md).
 
 ## Sections and lazy loading
 
-An infolist arranges its entries with the layouts a form uses: `Section`, `Grid`, `Fieldset`, `Group` and `Tabs` (see [Layouts](fields.md#layouts)). `Section::lazy()` defers a section's entries: the page loads them when the section scrolls into view rather than with the record, so a post's comments don't slow down its page. A lazy section nested inside it defers its own entries in turn.
+An infolist groups its entries with the layouts of a form, `Section`, `Grid`, `Fieldset`, `Group` and `Tabs` (see [Layouts](fields.md#layouts)). `Section::lazy()` holds back a section's entries until the section scrolls into view, rather than loading them with the record, so a post's comments never slow down the post's page. A lazy section nested in another one holds back its own entries in the same way.
 
 ```rust
 # use app::*;
@@ -281,9 +285,11 @@ impl PostResource {
 
 ## Entries in forms
 
-A form can show read-only information beside its fields with these entries: a `TextEntry` or an `IconEntry` of a column, a `TextEntry::state` computed from the record, a `KeyValueEntry`, and a [custom entry](plugins.md#custom-fields-columns-and-entries). The form never validates or writes them, and each needs a name that no field of the form uses. The create page has no record yet, so `hidden_on(Operation::Create)` keeps them off it. Relationship, repeatable and image entries rely on what the View page loads with the record, so they belong to an infolist only, and a form that holds one doesn't compile.
+Some entries can also stand among a form's fields, to show read-only information next to them: a `TextEntry` or an `IconEntry` of a column, a `TextEntry::state` computed from the record, a `KeyValueEntry`, and a [custom entry](plugins.md#custom-fields-columns-and-entries). The form neither validates nor writes them, and each needs a name that no field of the form already uses. Since there is no record yet on the create page, `hidden_on(Operation::Create)` keeps them off it.
 
-A post's edit page shows when the post was created and how many words it has:
+Relationship, repeatable and image entries depend on what the View page loads along with the record, so they belong in an infolist only; a form that contains one fails to compile.
+
+On a post's edit page, the form shows when the post was created and how many words it holds:
 
 ```rust
 # use app::*;
