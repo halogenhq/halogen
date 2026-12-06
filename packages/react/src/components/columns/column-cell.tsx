@@ -1,5 +1,6 @@
 import type { BuiltinColumn, Column, CustomColumn, CustomColumnProps, ResourceRecord } from '@halogenhq/core';
 import type { ReactNode } from 'react';
+import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { TextColumnCell } from '@/components/columns/text-column';
@@ -14,7 +15,12 @@ export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRe
  */
 type AnyColumn = BuiltinColumn | Column;
 
-const builtins: Record<BuiltinColumn['component'], true> = { TextColumn: true, IconColumn: true, ImageColumn: true };
+const builtins: Record<BuiltinColumn['component'], true> = {
+    TextColumn: true,
+    IconColumn: true,
+    ImageColumn: true,
+    ColorColumn: true,
+};
 
 function isBuiltin(column: AnyColumn): column is BuiltinColumn {
     return Object.hasOwn(builtins, column.component);
@@ -46,8 +52,10 @@ export function ColumnCell({ column, link, ...cell }: ColumnCellProps<AnyColumn>
         case 'TextColumn':
             return <TextColumnCell column={column} link={link} {...cell} />;
         case 'IconColumn':
-            return whole(<IconColumnCell column={column} {...cell} />);
+            return whole(<IconColumnCell column={column} linked={!!link} {...cell} />);
         case 'ImageColumn':
             return whole(<ImageColumnCell column={column} {...cell} />);
+        case 'ColorColumn':
+            return whole(<ColorColumnCell column={column} {...cell} />);
     }
 }

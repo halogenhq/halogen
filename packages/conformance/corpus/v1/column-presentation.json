@@ -1,0 +1,398 @@
+{
+    "description": "Columns' Markdown, type, dates, lists and numbers, their cells' own states, icon lists, image stacks and ColorColumn.",
+    "cases": [
+        {
+            "name": "Markdown, cut words, type, a date on hover, bullets that expand, a separator, and divided and short numbers",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "size": "lg",
+                            "weight": "bold"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "slug",
+                            "label": "Slug",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "fontFamily": "mono"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "content",
+                            "label": "Content",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "wrap": true,
+                            "lineClamp": 2,
+                            "html": true
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "excerpt",
+                            "label": "Excerpt",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "words": 3
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "created_at",
+                            "label": "Created at",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "format": "since",
+                            "dateTooltip": "dateTime"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "published_at",
+                            "label": "Published at",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "format": "dateTime",
+                            "dateStyle": "long",
+                            "timezone": "America/New_York"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "tags",
+                            "label": "Tags",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "limitList": 1,
+                            "bulleted": true,
+                            "expandableLimitedList": true
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "keywords",
+                            "label": "Keywords",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "badge": true,
+                            "separator": ","
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "fee_cents",
+                            "label": "Fee",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "numeric": {
+                                "currency": "USD",
+                                "divideBy": 100
+                            }
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "views",
+                            "label": "Views",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "numeric": {
+                                "locale": "en-US",
+                                "compact": true
+                            }
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "slug": "rust-in-production",
+                    "content": "<strong>Fast</strong> builds ",
+                    "excerpt": "What a year of Rust services taught us.",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "keywords": "rust, ops",
+                    "fee_cents": 125050,
+                    "views": 1250000
+                }
+            ],
+            "expect": [
+                {
+                    "text": "Fast"
+                },
+                {
+                    "text": "What a year…"
+                },
+                {
+                    "text": "ops"
+                },
+                {
+                    "text": "$1,250.50"
+                },
+                {
+                    "text": "1.3M"
+                },
+                {
+                    "text": "rust"
+                }
+            ]
+        },
+        {
+            "name": "a tooltip, a color, an icon and a description that each row's closures give its cells",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "badge": true
+                        },
+                        {
+                            "component": "IconColumn",
+                            "name": "featured",
+                            "label": "Featured",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "boolean": true
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "featured": true,
+                    "$cells": {
+                        "status": {
+                            "color": "danger",
+                            "description": "Two seats left"
+                        },
+                        "featured": {
+                            "icon": "pin",
+                            "tooltip": "Pinned to the front page"
+                        }
+                    }
+                }
+            ],
+            "expect": [
+                {
+                    "text": "Two seats left"
+                },
+                {
+                    "text": "published"
+                },
+                {
+                    "role": "img",
+                    "name": {
+                        "message": "values.true"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "a list of icons, square stacked images with their rings, and a color that copies",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "IconColumn",
+                            "name": "channels",
+                            "label": "Channels",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "icons": [
+                                {
+                                    "value": "email",
+                                    "icon": "mail"
+                                },
+                                {
+                                    "value": "web",
+                                    "icon": "globe"
+                                }
+                            ],
+                            "size": "lg",
+                            "wrap": true
+                        },
+                        {
+                            "component": "ImageColumn",
+                            "name": "gallery",
+                            "label": "Gallery",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "decorative": true,
+                            "stacked": true,
+                            "limit": 2,
+                            "imageWidth": 32,
+                            "square": true,
+                            "ring": 3,
+                            "overlap": 12,
+                            "wrap": true
+                        },
+                        {
+                            "component": "ColorColumn",
+                            "name": "accent_color",
+                            "label": "Accent color",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "copyable": true
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "channels": [
+                        "email",
+                        "web"
+                    ],
+                    "gallery": [
+                        "/storage/a.jpg",
+                        "/storage/b.jpg",
+                        "/storage/c.jpg"
+                    ],
+                    "accent_color": "#2563eb"
+                }
+            ],
+            "expect": [
+                {
+                    "role": "img",
+                    "name": "email"
+                },
+                {
+                    "role": "img",
+                    "name": "web"
+                },
+                {
+                    "text": "#2563eb"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.copy",
+                        "replace": {
+                            "label": "Accent color"
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

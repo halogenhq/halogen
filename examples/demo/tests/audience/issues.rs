@@ -101,6 +101,10 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
     assert_eq!(create.form_field("track_opens")["component"], json!("ToggleButtons"));
     assert_eq!(create.form_field("track_opens")["default"], json!(false));
     assert_eq!(create.form_field("send_at")["timezone"], json!("Asia/Ho_Chi_Minh"));
+    // The list reads the send time in the zone that the form sets it in.
+    create
+        .equals("resource.table.columns.3.name", "send_at")
+        .equals("resource.table.columns.3.timezone", "Asia/Ho_Chi_Minh");
 
     // An issue keeps its number.
     let saved = create!(Issue::factory() { number: 7 }).await?;

@@ -142,6 +142,7 @@ mod tests {
             numeric: Some(NumberFormat {
                 decimal_places: None,
                 currency: Some("USD".into()),
+                ..NumberFormat::default()
             }),
             prefix: Some("~".into()),
             suffix: Some(" total".into()),

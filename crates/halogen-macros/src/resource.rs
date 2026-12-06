@@ -1989,6 +1989,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 };
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
                 ::halogen::macro_support::resolve_image_urls(table, &mut records, route_key, &can).await?;
+                table.render_values(&mut records);
                 ::core::result::Result::Ok(::halogen::macro_support::IndexRecords {
                     records,
                     can,

@@ -3,14 +3,14 @@ use halogen::form::{
     Callout, CheckboxList, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form, FormState, Group, Repeater,
     RichEditor, RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
-use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table, TextColumn};
+use halogen::table::{DateStyle, FilterValue, IconColumn, IconSize, QueryFilter, SortDirection, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::{Dates, Timestamp, ToSpan};
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
 use crate::admin::navigation::Desk;
-use crate::models::{AgendaItem, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
+use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
 /// Meetups run on Hanoi time, whatever the organiser's own zone.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
@@ -204,6 +204,11 @@ impl MeetupResource {
             ))
     }
 
+    /// The organisers' plan of the coming meetups. A meetup called off shows its date in red, with
+    /// the reason on hover; the room's capacity turns amber once sponsors hold half of it, and red
+    /// once they hold all of it, with how many seats they hold under it; and the audiences show as
+    /// icons, the topics as bullet points that open to the whole list, and the event page's
+    /// keywords as badges.
     fn table(table: Table<Meetup>) -> Table<Meetup> {
         table
             .columns((
@@ -227,12 +232,52 @@ impl MeetupResource {
                     .false_icon(Icon::MapPin)
                     .true_color(Color::Info)
                     .false_color(Color::Gray),
-                TextColumn::new(Meetup::starts_at).date_time().sortable(),
+                TextColumn::new(Meetup::starts_at)
+                    .date_time()
+                    .date_style(DateStyle::Full)
+                    .sortable()
+                    .color_using(|meetup: &Meetup| meetup.cancelled_at.map(|_| Color::Danger))
+                    .icon_using(|meetup: &Meetup| meetup.cancelled_at.map(|_| Icon::CalendarX))
+                    .tooltip_using(|meetup: &Meetup| meetup.cancellation_reason.clone()),
                 TextColumn::new(Meetup::ends_at).label("Ends").time().toggleable(),
-                TextColumn::new(Meetup::capacity).numeric(0).placeholder("Unlimited"),
+                TextColumn::new(Meetup::capacity)
+                    .numeric(0)
+                    .placeholder("Unlimited")
+                    .color_using(|meetup: &Meetup| {
+                        let capacity = meetup.capacity?;
+                        match meetup.reserved_seats {
+                            reserved if reserved >= capacity => Some(Color::Danger),
+                            reserved if reserved * 2 >= capacity => Some(Color::Warning),
+                            _ => None,
+                        }
+                    })
+                    .description_using(|meetup: &Meetup| {
+                        (meetup.capacity.is_some() && meetup.reserved_seats > 0)
+                            .then(|| format!("{} for sponsors", meetup.reserved_seats))
+                    }),
                 TextColumn::new(Meetup::price).money("VND").placeholder("Free"),
                 TextColumn::new(Meetup::languages).list().limit_list(2),
                 IconColumn::exists(Meetup::agenda_items).label("Agenda"),
+            ))
+            .columns((
+                IconColumn::list(Meetup::audiences)
+                    .icons([
+                        (Audience::Beginners, Icon::Sprout),
+                        (Audience::Experts, Icon::Award),
+                        (Audience::Students, Icon::GraduationCap),
+                        (Audience::Teams, Icon::Users),
+                    ])
+                    .size(IconSize::Small)
+                    .toggleable(),
+                TextColumn::new(Meetup::topics)
+                    .bulleted()
+                    .limit_list(2)
+                    .expandable_limited_list()
+                    .toggleable(),
+                TextColumn::new(Meetup::keywords)
+                    .separator(",")
+                    .badge()
+                    .toggleable_hidden_by_default(),
             ))
             .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
             .default_sort(Meetup::starts_at, SortDirection::Asc)

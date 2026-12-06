@@ -43,6 +43,9 @@ The first public release.
   - Columns: `TextColumn`, `BadgeColumn`, `BooleanColumn`, `DateColumn`.
   - Filters: `TernaryFilter`, `SelectFilter`, with static or relationship options.
   - Whitelisted search and sort, row selection, bulk delete with a policy check per record, a per-page selector, and cursor pagination.
+  - A wide table scrolls sideways under its pinned checkboxes, title column and row actions, with edge shadows, and its header stays in view under the top bar. `record_actions_position(RecordActionsPosition::BeforeColumns)` or `BeforeCells` moves the row actions to the start. A selected row is tinted, and the header checkbox shows a minus while some rows are selected.
+  - Column presentation: `TextColumn::markdown()` and `html()`, rendered and sanitized on the server; `words`, `size`, `weight` and `font_family`; `date_style`, `time_style`, `timezone` and the date, date-and-time, time and since tooltips; `bulleted`, `expandable_limited_list` and `separator`; `divide_by`, `locale` and `compact` numbers; `IconColumn::size`, `IconColumn::list` and `wrap`; `ImageColumn::square`, `image_width`, `image_height`, `image_size`, `ring`, `overlap` and `wrap`; and `ColorColumn`.
+  - `description_using`, `tooltip_using`, `color_using` and `icon_using` closures, run on the server for each row and returning typed colors and icons.
 - **Relation managers**
   - A manager's rows run the host's own actions, as `impl Action<PostsRelationManager> for Publish`, and `ViewAction` in a modal, and its toolbar runs `DetachBulkAction`, `DissociateBulkAction`, `DeleteBulkAction` and the host's bulk actions.
   - `add_with` sets a header action's modal, `slide_over()` and `modal_width`, and Attach's and Associate's picker: `preload()`, `search_columns`, `options_scope` and Attach's `allow_duplicates()`.
@@ -68,6 +71,7 @@ The first public release.
   - `TagsInput` is a multiple `Combobox` with chips and free values.
 - **A form's inputs without a column are typed extra inputs.** A resource declares them with `input = PostInput` on a `#[derive(halogen::Input)]` struct, a field binds to one as to a column, such as `TextInput::new(StaffInput::password_confirmation)`, a write hook receives the struct typed before the user, and a test sets one with `FormData::set`. They replace `TextInput::virtual_field` and `FormData::set_virtual`.
 - **`Select::default_for` is `default_with`,** which every field takes.
+- **`ImageColumn::size` is `image_height`,** Filament's name, beside `image_width` and `image_size`.
 - **A relation manager's actions take the lists that a resource's take.** Its `record_actions` is an `Actions<Self>` and its `toolbar_actions` a `BulkActions<Self>`, which replace `RecordActions`, and its `header_actions` stays a `HeaderActions<Self>`.
 - **Key bindings are written in UI SDK's shortcut syntax.** An action's `key_bindings` serialize as one space-separated string, such as `p mod+shift+p`, and the panel's boot check refuses a binding that UI SDK can't match: Alt with `,`, `.` or `/`, and Shift with `,` or `.`.
 - **The panel chooses its renderer, and the framework-free half of the frontend is `@halogenhq/core` (P63, D57).** React stays the only renderer, and the panel looks and behaves as it did; what a host writes changes as follows.

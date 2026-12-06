@@ -6651,7 +6651,11 @@ emptyStateIcon?: Icon | null,
 /**
  * How often the list reloads its records, in milliseconds.
  */
-pollingInterval?: number | null, };
+pollingInterval?: number | null,
+/**
+ * Where the row actions show, after the other columns without one.
+ */
+recordActionsPosition?: RecordActionsPosition | null, };
 
 /**
  * An import of a list's records from a CSV file, whose dialog maps the file's columns to the
@@ -6719,6 +6723,11 @@ export type TableDensity = "compact" | "comfortable";
  * Where a table's column manager opens.
  */
 export type ColumnManagerLayout = "dropdown" | "modal";
+
+/**
+ * Where a table's row actions show. They stay in view as the other columns scroll sideways.
+ */
+export type RecordActionsPosition = "afterColumns" | "beforeColumns" | "beforeCells";
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
@@ -6800,7 +6809,7 @@ headerTooltip?: string | null, } & ({ [key in string]: number | string | boolean
  * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
  * carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn;
+export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn | { "component": "ColorColumn" } & ColorColumn;
 
 /**
  * The props every built-in column has.
@@ -6872,6 +6881,28 @@ value: JsonValue,
  * The text shown for the value.
  */
 label: string, };
+
+/**
+ * What a column's closures, such as `tooltip_using`, give one record's cell. The list's row carries
+ * it under [`CELL_STATES`], and it wins over the column's own props.
+ */
+export type CellState = {
+/**
+ * The text shown on hover or focus of the cell.
+ */
+tooltip?: string | null,
+/**
+ * The color of the cell's value.
+ */
+color?: Color | null,
+/**
+ * The icon of the cell's value.
+ */
+icon?: Icon | null,
+/**
+ * The text shown, smaller, below the value.
+ */
+description?: string | null, };
 
 /**
  * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
@@ -6955,6 +6986,55 @@ limitList?: number | null,
  */
 tooltip?: string | null,
 /**
+ * Whether the value is HTML that the server rendered from Markdown or sanitized, which the cell
+ * shows as rich content.
+ */
+html?: boolean,
+/**
+ * How many words show before the text is cut, with the whole text on hover.
+ */
+words?: number | null,
+/**
+ * The size of the text. It defaults to small, the table's own.
+ */
+size?: TextSize | null,
+/**
+ * The weight of the text. It defaults to normal.
+ */
+weight?: FontWeight | null,
+/**
+ * The font of the text. It defaults to the panel's sans-serif.
+ */
+fontFamily?: FontFamily | null,
+/**
+ * How long the date of a `format` is written, medium without one, as in "Mar 4, 2026".
+ */
+dateStyle?: DateStyle | null,
+/**
+ * How long the time of a `format` is written, short without one, as in "2:30 PM".
+ */
+timeStyle?: DateStyle | null,
+/**
+ * The moment shown on hover or focus of a timestamp, in this format.
+ */
+dateTooltip?: DateFormat | null,
+/**
+ * The IANA time zone that a timestamp shows in, rather than the panel's.
+ */
+timezone?: string | null,
+/**
+ * Whether a list shows one item per line, each after a bullet.
+ */
+bulleted?: boolean,
+/**
+ * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
+ */
+expandableLimitedList?: boolean,
+/**
+ * The text that splits a text value into the items of a list, as in `","`.
+ */
+separator?: string | null,
+/**
  * The column the cell shows, which is also the record's key.
  */
 name: string,
@@ -7015,7 +7095,40 @@ decimalPlaces?: number | null,
 /**
  * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
  */
-currency?: string | null, };
+currency?: string | null,
+/**
+ * What the value is divided by before it shows, as `100` for an amount stored in cents.
+ */
+divideBy?: number | null,
+/**
+ * The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the viewer's.
+ */
+locale?: string | null,
+/**
+ * Whether the number shows in its short form, as in "1.2K" or "₫12M".
+ */
+compact?: boolean, };
+
+/**
+ * The size of a [`TextColumn`]'s text.
+ */
+export type TextSize = "xs" | "sm" | "md" | "lg";
+
+/**
+ * The weight of a [`TextColumn`]'s text.
+ */
+export type FontWeight = "thin" | "extralight" | "light" | "normal" | "medium" | "semibold" | "bold" | "extrabold" | "black";
+
+/**
+ * The font of a [`TextColumn`]'s text, one of the panel's three.
+ */
+export type FontFamily = "sans" | "serif" | "mono";
+
+/**
+ * How long a date or a time is written in the viewer's locale, as the `dateStyle` and `timeStyle`
+ * of the browser's `Intl.DateTimeFormat` write it.
+ */
+export type DateStyle = "short" | "medium" | "long" | "full";
 
 /**
  * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
@@ -7050,6 +7163,14 @@ icons?: Array<ValueIcon>,
  * The colors of the cells by their value, unless the column is `boolean`.
  */
 colors?: Array<ValueColor>,
+/**
+ * The size of each icon. It defaults to large.
+ */
+size?: IconSize | null,
+/**
+ * Whether the icons of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
 /**
  * The column the cell shows, which is also the record's key.
  */
@@ -7105,6 +7226,11 @@ value: JsonValue,
 icon: Icon, };
 
 /**
+ * The size of an [`IconColumn`]'s icons.
+ */
+export type IconSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
+
+/**
  * A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
  * Each image has `alt` as its text alternative, or is `decorative` and has none.
  */
@@ -7137,6 +7263,81 @@ stacked?: boolean,
  * How many images of a list show, followed by how many more there are.
  */
 limit?: number | null,
+/**
+ * The width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at its
+ * height.
+ */
+imageWidth?: number | null,
+/**
+ * Whether the images are cropped to squares.
+ */
+square?: boolean,
+/**
+ * The width of the ring around each stacked image, in CSS pixels. It defaults to 2.
+ */
+ring?: number | null,
+/**
+ * How far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.
+ */
+overlap?: number | null,
+/**
+ * Whether the images of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
+
+/**
+ * A column that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color. A
+ * list shows a swatch per color.
+ */
+export type ColorColumn = {
+/**
+ * Whether a button copies the color to the clipboard.
+ */
+copyable?: boolean,
+/**
+ * Whether the swatches of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
 /**
  * The column the cell shows, which is also the record's key.
  */

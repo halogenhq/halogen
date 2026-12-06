@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use halogen::action::{ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
-use halogen::table::{DateFilter, SelectFilter, SortDirection, Tab, Table, TableDensity, TextColumn};
+use halogen::table::{
+    DateFilter, RecordActionsPosition, SelectFilter, SortDirection, Tab, Table, TableDensity, TextColumn,
+};
 use halogen::{Badge, Color, HasOptions, Icon};
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
@@ -55,15 +57,17 @@ impl CommentResource {
 
     /// The queue, newest first, which picks up new comments while a moderator works through it.
     /// Moderators paste an exact spam phrase into the search, and moderate from the row's actions,
-    /// on comfortable rows that read the comment's two lines and take a tap on a phone.
+    /// which lead each row, on comfortable rows that read the comment's two lines, as the reader
+    /// formatted them, and take a tap on a phone. The reader's email under their name tells a
+    /// regular from a spammer who changes names, and the exact time of a comment shows on hover.
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
-                TextColumn::new(Comment::author_name).label("Author").searchable(),
-                TextColumn::new(Comment::body)
+                TextColumn::new(Comment::author_name)
+                    .label("Author")
                     .searchable()
-                    .line_clamp(2)
-                    .tooltip("Edit the comment to read all of it."),
+                    .description_using(|comment: &Comment| comment.author_email.clone()),
+                TextColumn::new(Comment::body).searchable().markdown().line_clamp(2),
                 TextColumn::new(Comment::status)
                     .badge()
                     .labels(CommentStatus::options())
@@ -75,8 +79,10 @@ impl CommentResource {
                 TextColumn::new(Comment::created_at)
                     .label("Received")
                     .since()
+                    .date_time_tooltip()
                     .sortable(),
             ))
+            .record_actions_position(RecordActionsPosition::BeforeColumns)
             .filters((
                 SelectFilter::relationship(Comment::post, Post::title)
                     .label("Post")
