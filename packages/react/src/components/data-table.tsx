@@ -88,7 +88,6 @@ import { isPanelUrl } from '@/components/actions/action-trigger';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { DataTableEmpty } from '@/components/data-table-empty';
 import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
-import { DataTableTabs } from '@/components/data-table-tabs';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { AliasedIcon } from '@/components/icon';
 import { TableFilters } from '@/components/filters/table-filters';
@@ -121,6 +120,10 @@ const DataTableCards = lazy(() =>
 const CardsSort = lazy(() => import('@/components/data-table-cards').then((module) => ({ default: module.CardsSort })));
 const RowExpansion = lazy(() =>
     import('@/components/data-table-row').then((module) => ({ default: module.RowExpansion })),
+);
+// A list's tabs load with the first list that has them.
+const DataTableTabs = lazy(() =>
+    import('@/components/data-table-tabs').then((module) => ({ default: module.DataTableTabs })),
 );
 // The modal of a table whose rows preview their record, which loads as a row first opens it.
 const ViewModal = lazy(() =>
@@ -1115,15 +1118,25 @@ export function DataTable({
     return (
         <div data-halogen-table="" className="flex flex-col gap-4">
             {tabs.length > 0 && tab !== undefined ? (
-                <DataTableTabs
-                    tabs={tabs}
-                    value={tab}
-                    counts={tabCounts ?? undefined}
-                    label={resource.navigationLabel}
-                    onChange={(name) => visit({ tab: name, page: undefined })}
+                // While the tabs load, the list shows below a row as tall as theirs.
+                <Suspense
+                    fallback={
+                        <div className="flex flex-col gap-4">
+                            <Skeleton className="h-9 w-64 max-w-full pointer-coarse:h-12" />
+                            {list}
+                        </div>
+                    }
                 >
-                    {list}
-                </DataTableTabs>
+                    <DataTableTabs
+                        tabs={tabs}
+                        value={tab}
+                        counts={tabCounts ?? undefined}
+                        label={resource.navigationLabel}
+                        onChange={(name) => visit({ tab: name, page: undefined })}
+                    >
+                        {list}
+                    </DataTableTabs>
+                </Suspense>
             ) : (
                 list
             )}
