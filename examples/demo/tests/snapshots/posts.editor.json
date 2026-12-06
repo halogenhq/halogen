@@ -420,11 +420,14 @@
     "components": [
       {
         "component": "TextEntry",
+        "weight": "semibold",
+        "name": "title",
+        "label": "Title",
+        "hiddenLabel": true,
         "columnSpan": {
           "default": "full"
         },
-        "name": "title",
-        "label": "Title"
+        "size": "lg"
       },
       {
         "component": "TextEntry",
@@ -475,12 +478,13 @@
       },
       {
         "component": "TextEntry",
-        "limitList": 5,
+        "expandableLimitedList": true,
         "name": "tags__handle",
         "label": "Tags",
         "placeholder": "No tags",
         "badge": true,
-        "prefix": "#"
+        "prefix": "#",
+        "limitList": 5
       },
       {
         "component": "IconEntry",
@@ -532,6 +536,16 @@
         }
       },
       {
+        "component": "TextEntry",
+        "html": true,
+        "name": "content",
+        "label": "Article",
+        "placeholder": "Not written yet",
+        "columnSpan": {
+          "default": "full"
+        }
+      },
+      {
         "component": "ImageEntry",
         "alt": "Cover",
         "name": "cover",
@@ -550,21 +564,28 @@
       },
       {
         "component": "TextEntry",
+        "fontFamily": "mono",
+        "name": "slug",
+        "label": "Slug",
+        "copyable": true
+      },
+      {
+        "component": "TextEntry",
         "copyable": true,
         "name": "canonical_url",
         "label": "Canonical URL",
-        "placeholder": "Written here",
-        "shouldOpenUrlInNewTab": true
+        "placeholder": "Written here"
       },
       {
         "component": "Section",
         "children": [
           {
             "component": "TextEntry",
-            "format": "dateTime",
+            "dateTooltip": "dateTime",
             "name": "published_at",
             "label": "Published at",
-            "placeholder": "Not published"
+            "placeholder": "Not published",
+            "format": "since"
           },
           {
             "component": "TextEntry",
