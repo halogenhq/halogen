@@ -1,0 +1,13 @@
+use {{ trait_path }};
+use serde::Serialize;
+
+/// What the `{{ name }}` widget shows, which a `Widget`'s `content` returns: its component receives it as
+/// `data`, and `cargo test` exports it to `resources/js/halogen/{{ kebab }}.gen.ts`.
+#[derive(Serialize, halogen::TS)]
+#[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/{{ kebab }}.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct {{ name }} {}
+
+impl {{ trait }} for {{ name }} {
+    const COMPONENT: &'static str = "{{ name }}";
+}

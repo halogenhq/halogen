@@ -98,6 +98,9 @@ pub(crate) struct PanelRenderer {
     /// Its npm package, which `make:halogen-theme` installs.
     #[cfg(feature = "generators")]
     pub(crate) package: &'static str,
+    /// Its stylesheet, which `make:halogen-theme` imports.
+    #[cfg(feature = "generators")]
+    pub(crate) stylesheet: &'static str,
     /// The file extension of its components, which the generators write them in.
     #[cfg(feature = "generators")]
     pub(crate) extension: &'static str,
@@ -119,6 +122,8 @@ impl PanelRenderer {
             path: R::PATH,
             #[cfg(feature = "generators")]
             package: R::PACKAGE,
+            #[cfg(feature = "generators")]
+            stylesheet: R::STYLESHEET,
             #[cfg(feature = "generators")]
             extension: R::EXTENSION,
             #[cfg(feature = "generators")]

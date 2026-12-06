@@ -1,0 +1,30 @@
+/**
+ * The value of the `{{ name }}` entry, a custom element that every renderer hosts under the entry's label. The panel sets
+ * the entry's schema and the record's value as its properties, again on each render, and the element renders the value
+ * into its light DOM, where the panel's theme styles it.
+ *
+ * @typedef {import('@halogenhq/core').HalogenEntryElement<import('{{ types }}').{{ props }}>} Entry
+ */
+class {{ name }} extends HTMLElement {
+    /** @type {Entry['value']} */
+    #value;
+
+    /** @param {Entry['value']} value */
+    set value(value) {
+        this.#value = value;
+        this.#render();
+    }
+
+    connectedCallback() {
+        this.#render();
+    }
+
+    #render() {
+        if (!this.isConnected) return;
+        const text = this.querySelector('p') ?? this.appendChild(document.createElement('p'));
+        text.className = 'text-sm';
+        text.textContent = String(this.#value ?? '');
+    }
+}
+
+customElements.define('{{ tag }}', {{ name }});

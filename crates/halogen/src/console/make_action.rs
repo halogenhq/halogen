@@ -22,7 +22,7 @@ pub async fn make_action(
     /// Run the action on the records selected in the resource's table.
     #[arg(long, requires = "resource")]
     bulk: bool,
-    /// The page whose header runs the action, such as `SettingsPage`.
+    /// The page whose header runs the action, a schema page or a custom page, such as `SettingsPage`.
     #[arg(long)]
     page: Option<String>,
     /// Give the action an input, which its modal asks for before it runs.
@@ -76,7 +76,8 @@ struct Names {
     owner: Named,
     /// The model, for a resource's action.
     model: Option<Named>,
-    policy: Named,
+    /// The policy whose method authorizes the action, which a custom page's action leaves to the page.
+    policy: Option<Named>,
     /// The policy's method that authorizes the action, such as `PostPolicy::update`.
     ability: String,
     user: Named,
@@ -115,6 +116,11 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
         ability,
         user,
     } = &names;
+    // A schema page's action checks the page's policy method, and a custom page's the page's `authorize`.
+    let authorize = match policy {
+        Some(_) => format!("Ability::check({ability}, Some(user), ()).await"),
+        None => format!("{}::authorize(user).await", owner.name),
+    };
 
     let input_type = match input {
         true => format!("{action}Input"),
@@ -137,7 +143,7 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
     };
 
     let mut uses = BTreeMap::new();
-    for named in [Some(owner), model.as_ref(), Some(policy), Some(user)]
+    for named in [Some(owner), model.as_ref(), policy.as_ref(), Some(user)]
         .into_iter()
         .flatten()
     {
@@ -161,7 +167,10 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
     for item in halogen {
         add(&mut uses, "halogen", item);
     }
-    add(&mut uses, "laravel::auth", "Ability");
+    match policy {
+        Some(_) => add(&mut uses, "laravel::auth", "Ability"),
+        None => add(&mut uses, "halogen::custom", "CustomPage"),
+    }
     add(&mut uses, "laravel::auth", "Access");
 
     let record = model.as_ref().map(|model| model.name.snake()).unwrap_or_default();
@@ -202,6 +211,7 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
         ("model", subject),
         ("user", &user.name),
         ("ability", ability),
+        ("authorize", &authorize),
         ("record", &record),
         ("records", &record.plural()),
         ("words", &words),
@@ -303,12 +313,13 @@ fn resource_names(base: &Path, krate: &Crate, resource: &str, flags: &Flags) -> 
             module: found.module,
         }),
         ability: format!("{}::update", policy.name),
-        policy,
+        policy: Some(policy),
         user: user(krate, declared),
     })
 }
 
-/// The names of an action in the header of `page`: the policy method of its `#[halogen::page(..)]`.
+/// The names of an action in the header of `page`: the policy method of its `#[halogen::page(..)]`,
+/// or a custom page's own `authorize`.
 fn page_names(krate: &Crate, page: &str) -> Result<Names, String> {
     let page = match page.studly() {
         studly if studly.ends_with("Page") => studly,
@@ -316,8 +327,23 @@ fn page_names(krate: &Crate, page: &str) -> Result<Names, String> {
     };
     let declared = krate
         .find(&page)
-        .filter(|declared| declared.arguments.contains_key("policy"))
-        .ok_or_else(|| format!("There's no `#[halogen::page] impl {page}` in the modules of src/lib.rs."))?;
+        .filter(|declared| declared.arguments.contains_key("policy") || declared.argument("impl") == Some("CustomPage"))
+        .ok_or_else(|| {
+            format!("There's no `#[halogen::page] impl {page}` or `impl CustomPage for {page}` in the modules of src/lib.rs.")
+        })?;
+    let owner = Named {
+        name: page.clone(),
+        module: declared.module.clone(),
+    };
+    if !declared.arguments.contains_key("policy") {
+        return Ok(Names {
+            owner,
+            model: None,
+            policy: None,
+            ability: String::new(),
+            user: user(krate, declared),
+        });
+    }
     // `AdminPolicy::view_panel`, or a longer path to the policy's type.
     let path: Vec<&str> = declared.arguments["policy"].split("::").collect();
     let [.., policy, method] = path.as_slice() else {
@@ -326,13 +352,10 @@ fn page_names(krate: &Crate, page: &str) -> Result<Names, String> {
         ));
     };
     Ok(Names {
-        owner: Named {
-            name: page.clone(),
-            module: declared.module.clone(),
-        },
+        owner,
         model: None,
         ability: format!("{policy}::{method}"),
-        policy: Named::new(krate, policy, "crate::policies"),
+        policy: Some(Named::new(krate, policy, "crate::policies")),
         user: user(krate, declared),
     })
 }
@@ -569,6 +592,59 @@ mod tests {
             "{test}"
         );
         assert!(!test.contains("Policy"), "{test}");
+    }
+
+    #[test]
+    fn a_custom_page_action_is_authorized_by_the_pages_own_authorize() {
+        let project = Scratch::new("custom-page");
+        project.write(
+            "src/admin/pages/mod.rs",
+            "mod calendar;\nmod settings;\n\npub use calendar::CalendarPage;\npub use settings::SettingsPage;\n",
+        );
+        project.write(
+            "src/admin/pages/calendar.rs",
+            "pub struct CalendarPage;\n\nimpl CustomPage for CalendarPage {\n    type User = crate::models::User;\n}\n",
+        );
+
+        make(
+            &project.0,
+            "ShareCalendar",
+            &Target::Page("CalendarPage".into()),
+            true,
+            &flags(),
+        )
+        .unwrap();
+
+        let action = project.read("src/admin/actions/share_calendar.rs");
+        assert!(
+            action.starts_with(
+                "use halogen::action::PageAction;\nuse halogen::custom::CustomPage;\nuse halogen::form::Textarea;\n\
+                 use halogen::{Action, ActionDefinition, ActionResult, Input};\nuse laravel::auth::Access;\n"
+            ),
+            "{action}"
+        );
+        assert!(action.contains("use crate::admin::pages::CalendarPage;"), "{action}");
+        assert!(
+            action.contains("impl PageAction<CalendarPage> for ShareCalendar {"),
+            "{action}"
+        );
+        assert!(
+            action.contains("        CalendarPage::authorize(user).await\n"),
+            "{action}"
+        );
+        assert!(!action.contains("Policy"), "{action}");
+        let test = project.read("tests/share_calendar_action.rs");
+        assert!(
+            test.contains(".call_page_action::<CalendarPage, ShareCalendar>(ShareCalendarInput { note: None })"),
+            "{test}"
+        );
+        assert!(test.contains(".page_url::<CalendarPage>()"), "{test}");
+
+        assert_eq!(
+            make(&project.0, "Nowhere", &Target::Page("Missing".into()), false, &flags()).unwrap_err(),
+            "There's no `#[halogen::page] impl MissingPage` or `impl CustomPage for MissingPage` in the modules of \
+             src/lib.rs."
+        );
     }
 
     #[test]

@@ -1,5 +1,5 @@
-//! Schema pages: the [`Page`] trait, which `#[halogen::page]` implements, and the registered pages
-//! that the panel routes to.
+//! Schema pages: the [`Page`] trait, which `#[halogen::page]` implements, the [`PanelPage`] that it
+//! shares with a custom page, and the registered pages that the panel routes to.
 
 use std::any::{Any, TypeId};
 use std::future::Future;
@@ -61,16 +61,10 @@ use crate::schema::{self, Icon, Version, Width};
     label = "no `impl halogen::Page` for this type",
     note = "add `#[halogen::page(slug = \"..\", policy = ..)]` to an `impl {Self}` block with `fn components`"
 )]
-pub trait Page: Send + Sync + 'static {
-    /// The panel's user model.
-    type User: PanelUser;
-
+pub trait Page: PanelPage {
     /// What the page's form holds: a struct that derives `halogen::Input`, or `()` for a page without
     /// fields.
     type Data: Input;
-
-    /// The page's path segment under the panel, such as `settings`.
-    const SLUG: &'static str;
 
     /// The page's heading and the title of its browser tab.
     const TITLE: &'static str;
@@ -143,6 +137,23 @@ pub trait Page: Send + Sync + 'static {
     }
 }
 
+/// A page of the panel, a schema [`Page`] or a [`CustomPage`](crate::custom::CustomPage): what the
+/// actions in its header ([`PageAction`](crate::action::PageAction)) know of it, so that an action is
+/// the same type whichever kind of page shows it. `#[halogen::page]` implements it for a schema page,
+/// and every custom page has it from its `CustomPage`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a page of the panel",
+    label = "no `impl halogen::Page` or `impl halogen::custom::CustomPage` for this type",
+    note = "add `#[halogen::page(..)]` to an `impl {Self}` block, or implement `halogen::custom::CustomPage`"
+)]
+pub trait PanelPage: Send + Sync + 'static {
+    /// The panel's user model.
+    type User: PanelUser;
+
+    /// The page's path segment under the panel, such as `settings`.
+    const SLUG: &'static str;
+}
+
 /// A page that [`Panel::page`](crate::Panel::page) registered, with its form built once and its type
 /// erased.
 pub(crate) trait AnyPage<U>: Send + Sync + 'static {
@@ -161,6 +172,12 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     /// Whether `user` may open the page.
     fn can_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
+
+    /// Whether `user` may open the page, with the denial's message.
+    fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
+
+    /// The actions in the page's header: the [`PageActions`] of the page's type.
+    fn header_actions(&self) -> &dyn Any;
 
     /// Adds the page's routes to the panel's group of logged-in users.
     fn routes(&self, route: &mut Router);
@@ -328,6 +345,14 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
 
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
         Box::pin(async move { Ok(P::authorize(user).await?.allowed()) })
+    }
+
+    fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
+        Box::pin(P::authorize(user))
+    }
+
+    fn header_actions(&self) -> &dyn Any {
+        &self.actions
     }
 
     fn routes(&self, route: &mut Router) {

@@ -11,7 +11,7 @@
  * Build it with `{{ build }}`, and again whenever Halogen or one of your components changes.
  */
 
-@import '@halogenhq/react/app.css';
+@import '{{ stylesheet }}';
 
 /* Your components, whose classes Tailwind compiles beside Halogen's. */
 @source '../../js/halogen';

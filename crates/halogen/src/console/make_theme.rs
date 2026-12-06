@@ -34,13 +34,16 @@ pub async fn make_theme(
     )
 }
 
-/// Writes the theme's entry under the project at `base`, from the `renderer`'s template, and loads
-/// the compiled theme in the panel unless it loads one already.
+/// Writes the theme's entry under the project at `base`, from the `renderer`'s template, which imports
+/// the renderer's stylesheet, and loads the compiled theme in the panel unless it loads one already.
 fn make(base: &Path, renderer: &PanelRenderer, force: bool) -> Result<Vec<Note>, String> {
     let project = Project { base };
     project.refuse_existing(ENTRY, force)?;
     let build = format!("npx @tailwindcss/cli -i {ENTRY} -o {OUTPUT} --minify");
-    let theme = render(&project.renderer_stub(renderer, "theme.css"), &[("build", &build)]);
+    let theme = render(
+        &project.renderer_stub(renderer, "theme.css"),
+        &[("stylesheet", renderer.stylesheet), ("build", &build)],
+    );
     project.write(ENTRY, &theme)?;
     let mut notes = vec![Note::Done(format!("Created {ENTRY}."))];
 

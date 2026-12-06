@@ -1,7 +1,7 @@
 //! The templates of the files that the `make:halogen-*` generators write, and `halogen:stubs`, which
 //! copies them into the application so that it can change what the generators write. Halogen's own
-//! templates write Rust; the renderer's write its components, its pages, the asset module's build
-//! and the theme ([`Renderer::STUBS`](crate::Renderer::STUBS)).
+//! templates write Rust and the custom elements that every renderer hosts; the renderer's write its
+//! components, its pages, the asset module's build and the theme ([`Renderer::STUBS`](crate::Renderer::STUBS)).
 
 use laravel::console::{Console, command};
 use laravel::prelude::Inject;
@@ -13,7 +13,7 @@ use crate::renderer::PanelRenderer;
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 21] = [
+const STUBS: [(&str, &str); 28] = [
     ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
     (
         "action.bulk.test.rs.stub",
@@ -27,6 +27,16 @@ const STUBS: [(&str, &str); 21] = [
     ("action.rs.stub", include_str!("stubs/action.rs.stub")),
     ("action.test.rs.stub", include_str!("stubs/action.test.rs.stub")),
     ("component.rs.stub", include_str!("stubs/component.rs.stub")),
+    (
+        "component.widget.rs.stub",
+        include_str!("stubs/component.widget.rs.stub"),
+    ),
+    ("element.column.js.stub", include_str!("stubs/element.column.js.stub")),
+    ("element.entry.js.stub", include_str!("stubs/element.entry.js.stub")),
+    ("element.field.js.stub", include_str!("stubs/element.field.js.stub")),
+    ("element.hook.js.stub", include_str!("stubs/element.hook.js.stub")),
+    ("element.page.js.stub", include_str!("stubs/element.page.js.stub")),
+    ("element.widget.js.stub", include_str!("stubs/element.widget.js.stub")),
     ("page.profile.rs.stub", include_str!("stubs/page.profile.rs.stub")),
     ("page.custom.rs.stub", include_str!("stubs/page.custom.rs.stub")),
     ("page.rs.stub", include_str!("stubs/page.rs.stub")),
@@ -146,7 +156,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 27 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 34 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         // The renderer's, by their contract's names, with a component's and a page's in its extension.
@@ -156,6 +166,8 @@ mod tests {
         );
         assert!(project.exists("stubs/halogen/page.custom.js.stub"));
         assert!(project.exists("stubs/halogen/theme.css.stub"));
+        // Halogen's custom elements, which every renderer hosts.
+        assert!(project.exists("stubs/halogen/element.field.js.stub"));
         fs::write(base.join("stubs/halogen/theme.css.stub"), "/* ours */\n").unwrap();
         assert_eq!(project.renderer_stub(&renderer, "theme.css"), "/* ours */\n");
         let copy = format!("{DIRECTORY}/page.rs.stub");

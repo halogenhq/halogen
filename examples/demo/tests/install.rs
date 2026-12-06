@@ -196,20 +196,28 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take,
 /// and what it writes.
-const GENERATORS: [&str; 14] = [
+const GENERATORS: [&str; 22] = [
     "make:halogen-resource --model User -G -F",
     "make:halogen-exporter --model User -G -F",
     "make:halogen-importer --model User -F",
     "make:halogen-relation-manager User posts --model User -F --path src/models/user.rs",
     "make:halogen-page Reports -F",
     "make:halogen-page Calendar --custom -F",
+    "make:halogen-page Agenda --custom --element -F",
     "make:halogen-widget UsersOverview -F",
     "make:halogen-component MapPicker -F",
+    "make:halogen-component Rating --element -F",
+    "make:halogen-component Location --column --element -F",
+    "make:halogen-component Byline --entry --element -F",
+    "make:halogen-component Readers --widget --element -F",
+    "make:halogen-component Announcement --hook --element -F",
     "make:halogen-action Verify --resource UserResource --input -F",
     "make:halogen-action VerifySelected --resource UserResource --bulk -F",
     "make:halogen-action Reindex --page Reports -F",
+    "make:halogen-action ShareCalendar --page Calendar -F",
     "make:halogen-plugin Redirects -F",
     "make:halogen-plugin LinkChecker --crate -F",
+    "make:halogen-plugin Notices --element -F",
     "make:halogen-theme -F",
 ];
 
@@ -323,6 +331,70 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
     assert!(theme.contains("@import '@halogenhq/react/app.css';"), "{theme}");
     assert!(theme.contains("@source '../../js/halogen';"), "{theme}");
     assert!(!theme.contains("@import 'tailwindcss"), "{theme}");
+
+    // The custom elements, which import no framework and need no build, registered in one module that every
+    // renderer hosts.
+    let elements = skeleton.read("public/halogen/elements.js");
+    assert!(
+        elements.contains("import { registerHalogenElement } from '@halogenhq/core/registry';"),
+        "{elements}"
+    );
+    for registration in [
+        "registerHalogenElement('Rating', 'app-rating', () => import('./components/rating.js'));",
+        "registerHalogenElement('Location', 'app-location', () => import('./components/location.js'));",
+        "registerHalogenElement('Byline', 'app-byline', () => import('./components/byline.js'));",
+        "registerHalogenElement('Readers', 'app-readers', () => import('./components/readers.js'));",
+        "registerHalogenElement('Announcement', 'app-announcement', () => import('./components/announcement.js'));",
+        "registerHalogenElement('Agenda', 'app-agenda-page', () => import('./pages/agenda.js'));",
+    ] {
+        assert!(elements.contains(registration), "{elements}");
+    }
+    for (file, contract, tag) in [
+        ("components/rating.js", "HalogenFieldElement", "app-rating"),
+        ("components/location.js", "HalogenColumnElement", "app-location"),
+        ("components/byline.js", "HalogenEntryElement", "app-byline"),
+        ("components/readers.js", "HalogenWidgetElement", "app-readers"),
+        ("components/announcement.js", "HalogenHookElement", "app-announcement"),
+        ("pages/agenda.js", "HalogenPageElement", "app-agenda-page"),
+    ] {
+        let element = skeleton.read(&format!("public/halogen/{file}"));
+        assert!(
+            element.contains(&format!("import('@halogenhq/core').{contract}<")),
+            "{element}"
+        );
+        assert!(
+            element.contains(&format!("customElements.define('{tag}', ")),
+            "{element}"
+        );
+        assert!(!element.contains("{{") && !element.contains("react"), "{element}");
+    }
+    // A custom page's header action, authorized by the page.
+    let action = skeleton.read("src/admin/actions/share_calendar.rs");
+    assert!(
+        action.contains("impl PageAction<CalendarPage> for ShareCalendar {"),
+        "{action}"
+    );
+    assert!(action.contains("CalendarPage::authorize(user).await"), "{action}");
+    // A plugin's module of custom elements, which it embeds, with its render hook's notice.
+    let plugin = skeleton.read("src/admin/plugins/notices.rs");
+    assert!(
+        plugin.contains(r#"AssetModule::embedded::<CustomElements>("notices", BUNDLE, "notices.js")"#),
+        "{plugin}"
+    );
+    let notice = skeleton.read("src/admin/plugins/notices/dist/notices-notice.js");
+    assert!(
+        notice.contains("customElements.define('notices-notice', NoticesNotice);"),
+        "{notice}"
+    );
+    // A plugin for the renderer embeds a module for it.
+    let redirects = skeleton.read("src/admin/plugins/redirects.rs");
+    assert!(
+        redirects.contains(
+            "panel.asset_module(AssetModule::embedded::<halogen_react::React>(\n            \"redirects\",\n            \
+             BUNDLE,\n            \"redirects.js\",\n        ))"
+        ),
+        "{redirects}"
+    );
 }
 
 #[laravel::test]
@@ -332,8 +404,9 @@ async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
     app.command("halogen:stubs")
         .await
         .assert_successful()
-        .assert_error_output_contains("Copied 27 templates to stubs/halogen.");
+        .assert_error_output_contains("Copied 34 templates to stubs/halogen.");
     assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
+    assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
     for stub in [
         "component.field.tsx.stub",
         "component.column.tsx.stub",

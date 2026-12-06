@@ -10,8 +10,9 @@ use super::project::{Flags, Note, Project, report};
 use super::stubs::render;
 use crate::renderer::PanelRenderer;
 
-/// Create a plugin of the panel, with the test that it conforms with the panel's renderer: in the
-/// application, or with `--crate`, as a library crate of its own under `packages/`.
+/// Create a plugin of the panel, with its asset module, for the panel's renderer or with `--element`
+/// as custom elements, and the test that it conforms with the panel's renderer: in the application,
+/// or with `--crate`, as a library crate of its own under `packages/`.
 #[command("make:halogen-plugin")]
 pub async fn make_plugin(
     renderer: Inject<PanelRenderer>,
@@ -20,44 +21,48 @@ pub async fn make_plugin(
     /// Make the plugin a library crate under `packages/`, for other applications to install.
     #[arg(long = "crate")]
     as_crate: bool,
+    /// Write the plugin's asset module as custom elements, which every renderer hosts, with a render
+    /// hook's notice, rather than for the panel's renderer.
+    #[arg(long)]
+    element: bool,
     #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
     let made = flags
         .without_model("make:halogen-plugin")
-        .and_then(|()| make(&base, &renderer, &name, as_crate, flags.force));
+        .and_then(|()| make(&base, &renderer, &name, as_crate, element, flags.force));
     report(console, made)
 }
 
 /// Writes the plugin under the project at `base`, in `src/admin/plugins/<name>.rs` or, `as_crate`, in
-/// `packages/<name>`, and `tests/<name>_plugin.rs`, which checks that it conforms with `renderer`.
+/// `packages/<name>`, with its asset module in the `dist` directory beside it, for `renderer` or, with
+/// `element`, as custom elements, and `tests/<name>_plugin.rs`, which checks that it conforms with
+/// `renderer`.
 pub(crate) fn make(
     base: &Path,
     renderer: &PanelRenderer,
     name: &str,
     as_crate: bool,
+    element: bool,
     force: bool,
 ) -> Result<Vec<Note>, String> {
     let plugin = name.studly();
-    let (snake, kebab) = (plugin.snake(), plugin.kebab());
+    let (snake, kebab, title) = (plugin.snake(), plugin.kebab(), plugin.headline());
     let project = Project { base };
     let krate = Crate::read(base);
     let user_module = krate.find("User").map_or("crate::models", |user| user.module.as_str());
     let test = format!("tests/{snake}_plugin.rs");
-    let values = [
-        ("plugin", plugin.as_str()),
-        ("title", &plugin.headline()),
-        ("id", &kebab),
-        ("snake", &snake),
-        ("env", &snake.to_uppercase()),
-        ("crate", &snake),
-        ("crate_name", &kebab),
-        ("user", "User"),
-        ("user_module", user_module),
-        ("halogen", env!("CARGO_PKG_VERSION")),
-        ("laravel", laravel::VERSION),
-    ];
+    // The directory that the plugin embeds, by the path that `laravel::embed!` takes, from the crate's root.
+    let (embedded, dist) = match as_crate {
+        false => (
+            format!("src/admin/plugins/{snake}/dist"),
+            format!("src/admin/plugins/{snake}/dist"),
+        ),
+        true => ("dist".to_owned(), format!("packages/{kebab}/dist")),
+    };
+    let module = format!("{dist}/{kebab}.js");
+    let notice = format!("{dist}/{kebab}-notice.js");
 
     let (written, path) = match as_crate {
         false => (
@@ -72,9 +77,76 @@ pub(crate) fn make(
             format!("{snake}::{plugin}"),
         ),
     };
-    for file in written.iter().chain([&test]) {
+    for file in written.iter().chain([&test, &module]).chain(element.then_some(&notice)) {
         project.refuse_existing(file, force)?;
     }
+
+    let renderer_name = renderer.path.rsplit("::").next().unwrap_or(renderer.path);
+    let (target, mut halogen) = match element {
+        true => (
+            "CustomElements",
+            vec!["AssetModule", "CustomElements", "HookComponent", "RenderHook"],
+        ),
+        false => (renderer.path, vec!["AssetModule"]),
+    };
+    halogen.extend(["Panel", "Plugin"]);
+    let mut uses = vec![format!("use halogen::{{{}}};", halogen.join(", "))];
+    match as_crate {
+        false => uses.push("use laravel::config::Section;".into()),
+        true => uses.extend([
+            "use laravel::auth::Authenticatable;".into(),
+            "use laravel::config::{Config, Env, Section};".into(),
+        ]),
+    }
+    uses.push("use laravel::embed::Embedded;".into());
+    if as_crate {
+        uses.push("use laravel::foundation::ServiceProvider;".into());
+    }
+    if element || as_crate {
+        uses.push("use serde::Serialize;".into());
+    }
+    let (register, components) = match element {
+        true => (
+            format!(
+                "\n            .render_hook::<{plugin}Notice>(RenderHook::SidebarNavEnd, {plugin}NoticeProps {{}})\n            \
+                 .asset_module(\n                AssetModule::embedded::<{target}>(\"{kebab}\", BUNDLE, \"{kebab}.js\")\n                    \
+                 .components([{plugin}Notice::COMPONENT]),\n            )"
+            ),
+            format!(
+                "\n/// What `{plugin}Notice` receives as `props`, which `cargo test` exports to\n/// \
+                 `resources/js/halogen/{kebab}-notice.gen.ts`.\n#[derive(Serialize, halogen::TS)]\n#[ts(crate = \
+                 \"halogen::ts_rs\", export, export_to = \"../resources/js/halogen/{kebab}-notice.gen.ts\")]\n#[serde(\
+                 rename_all = \"camelCase\")]\npub struct {plugin}NoticeProps {{}}\n\n/// The {title} plugin's notice at \
+                 the end of the sidebar's navigation, a custom element of the plugin's\n/// module, which every \
+                 renderer hosts.\npub struct {plugin}Notice;\n\nimpl HookComponent for {plugin}Notice {{\n    const \
+                 COMPONENT: &'static str = \"{plugin}Notice\";\n    type Props = {plugin}NoticeProps;\n}}\n"
+            ),
+        ),
+        false => (
+            format!(
+                "\n            .asset_module(AssetModule::embedded::<{target}>(\"{kebab}\", BUNDLE, \"{kebab}.js\"))"
+            ),
+            String::new(),
+        ),
+    };
+    let uses = uses.join("\n");
+    let values = [
+        ("plugin", plugin.as_str()),
+        ("title", &title),
+        ("id", &kebab),
+        ("snake", &snake),
+        ("env", &snake.to_uppercase()),
+        ("crate", &snake),
+        ("crate_name", &kebab),
+        ("user", "User"),
+        ("user_module", user_module),
+        ("halogen", env!("CARGO_PKG_VERSION")),
+        ("laravel", laravel::VERSION),
+        ("uses", &uses),
+        ("dist", &embedded),
+        ("register", &register),
+        ("components", &components),
+    ];
 
     let stubs: &[&str] = match as_crate {
         false => &["plugin.rs.stub"],
@@ -85,19 +157,22 @@ pub(crate) fn make(
         project.write(file, &render(&project.stub(stub), &values))?;
         notes.push(Note::Done(format!("Created {file}.")));
     }
+    write_module(&project, &module, &notice, &plugin, &title, &kebab, element, renderer)?;
+    notes.push(Note::Done(format!("Created {module}.")));
+    if element {
+        notes.push(Note::Done(format!("Created {notice}.")));
+    }
     let uses = format!(
         "use {}::User;\nuse {path};\nuse {};\nuse halogen::testing::assert_plugin_conforms;",
         user_module.replacen("crate", "app", 1),
         renderer.path,
     );
-    let renderer_name = renderer.path.rsplit("::").next().unwrap_or(renderer.path);
-    project.write(
-        &test,
-        &render(
-            &project.stub("plugin.test.rs.stub"),
-            &[&values[..], &[("uses", &uses), ("renderer", renderer_name)]].concat(),
-        ),
-    )?;
+    let values: Vec<_> = values
+        .into_iter()
+        .filter(|(key, _)| *key != "uses")
+        .chain([("uses", uses.as_str()), ("renderer", renderer_name)])
+        .collect();
+    project.write(&test, &render(&project.stub("plugin.test.rs.stub"), &values))?;
     notes.push(Note::Done(format!("Created {test}.")));
 
     let admin = "src/admin/mod.rs";
@@ -139,7 +214,71 @@ pub(crate) fn make(
             ));
         }
     }
+    if !element {
+        notes.push(Note::Warn(format!(
+            "Build the plugin's components for {renderer_name} into {dist}, register each in {module} with \
+             `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.components([..])`."
+        )));
+    }
     Ok(notes)
+}
+
+/// Writes the plugin's asset module at `module`, which registers nothing yet for the panel's
+/// `renderer`, or with `element`, registers the render hook's notice, the custom element at `notice`.
+#[expect(clippy::too_many_arguments, reason = "the plugin's names and files, each one value")]
+fn write_module(
+    project: &Project,
+    module: &str,
+    notice: &str,
+    plugin: &str,
+    title: &str,
+    kebab: &str,
+    element: bool,
+    renderer: &PanelRenderer,
+) -> Result<(), String> {
+    let header = format!(
+        "// The {title} plugin's asset module, which the plugin embeds with the files it imports, and which the panel \
+         serves\n// at `/vendor/{kebab}/`."
+    );
+    if !element {
+        let renderer_name = renderer.path.rsplit("::").next().unwrap_or(renderer.path);
+        return project.write(
+            module,
+            &format!(
+                "{header} Built for the panel's renderer, {renderer_name}, it registers each component that the \
+                 plugin renders\n// with `registerHalogenComponent` from `@halogenhq/core/registry`.\n"
+            ),
+        );
+    }
+    project.write(
+        module,
+        &format!(
+            "{header} A plain ES module that imports no framework, so that the plugin runs on\n// whatever renderer \
+             draws the panel, which loads each element's module the first time a page shows it.\nimport {{ \
+             registerHalogenElement }} from '@halogenhq/core/registry';\n\nregisterHalogenElement('{plugin}Notice', \
+             '{kebab}-notice', () => import('./{kebab}-notice.js'));\n"
+        ),
+    )?;
+    let types = match module.starts_with("packages/") {
+        true => format!("../resources/js/halogen/{kebab}-notice.gen"),
+        false => format!("../../../../../resources/js/halogen/{kebab}-notice.gen"),
+    };
+    let tag = format!("{kebab}-notice");
+    let name = format!("{plugin}Notice");
+    let props = format!("{plugin}NoticeProps");
+    project.write(
+        notice,
+        &render(
+            &project.stub("element.hook.js.stub"),
+            &[
+                ("name", &name),
+                ("tag", &tag),
+                ("types", &types),
+                ("props", &props),
+                ("title", title),
+            ],
+        ),
+    )
 }
 
 #[cfg(test)]
@@ -194,13 +333,27 @@ mod tests {
         let project = Scratch::new("app");
 
         let renderer = PanelRenderer::of::<Fixture>();
-        make(&project.0, &renderer, "redirects", false, false).unwrap();
+        make(&project.0, &renderer, "redirects", false, false, false).unwrap();
 
         let plugin = project.read("src/admin/plugins/redirects.rs");
         assert!(plugin.contains("use crate::models::User;"), "{plugin}");
         assert!(plugin.contains("pub struct RedirectsConfig {}"), "{plugin}");
         assert!(plugin.contains("impl Plugin<User> for Redirects {"), "{plugin}");
         assert!(plugin.contains(r#"const ID: &'static str = "redirects";"#), "{plugin}");
+        // Its asset module, for the panel's renderer, which it embeds.
+        assert!(
+            plugin.contains(r#"const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");"#),
+            "{plugin}"
+        );
+        assert!(
+            plugin.contains(
+                "        panel.asset_module(AssetModule::embedded::<support::renderer::Fixture>(\n            \
+                 \"redirects\",\n            BUNDLE,\n            \"redirects.js\",\n        ))\n"
+            ),
+            "{plugin}"
+        );
+        let module = project.read("src/admin/plugins/redirects/dist/redirects.js");
+        assert!(module.contains("Built for the panel's renderer, Fixture,"), "{module}");
         assert_eq!(
             project.read("src/admin/plugins/mod.rs"),
             "mod redirects;\n\npub use redirects::Redirects;\n"
@@ -220,7 +373,7 @@ mod tests {
              redirects_conforms() {\n    assert_plugin_conforms::<User, Redirects, Fixture>();\n}\n"
         );
         assert_eq!(
-            make(&project.0, &renderer, "Redirects", false, false).unwrap_err(),
+            make(&project.0, &renderer, "Redirects", false, false, false).unwrap_err(),
             "src/admin/plugins/redirects.rs already exists. Pass --force to overwrite it."
         );
     }
@@ -229,7 +382,15 @@ mod tests {
     fn a_plugin_crate_discovers_its_section_and_serves_any_panel() {
         let project = Scratch::new("crate");
 
-        let notes = make(&project.0, &PanelRenderer::of::<Fixture>(), "LinkChecker", true, false).unwrap();
+        let notes = make(
+            &project.0,
+            &PanelRenderer::of::<Fixture>(),
+            "LinkChecker",
+            true,
+            false,
+            false,
+        )
+        .unwrap();
 
         let manifest = project.read("packages/link-checker/Cargo.toml");
         assert!(manifest.contains("name = \"link-checker\""), "{manifest}");
@@ -253,7 +414,15 @@ mod tests {
             lib.contains("config.discover(env!(\"CARGO_CRATE_NAME\"), env);"),
             "{lib}"
         );
-        assert!(lib.contains("impl<U> Plugin<U> for LinkChecker {"), "{lib}");
+        assert!(
+            lib.contains("impl<U: Authenticatable + Serialize> Plugin<U> for LinkChecker {"),
+            "{lib}"
+        );
+        assert!(
+            lib.contains(r#"const BUNDLE: Embedded = laravel::embed!("dist");"#),
+            "{lib}"
+        );
+        assert!(project.0.join("packages/link-checker/dist/link-checker.js").exists());
         assert!(lib.contains(r#"const ID: &'static str = "link-checker";"#), "{lib}");
         let test = project.read("tests/link_checker_plugin.rs");
         assert!(test.contains("use link_checker::LinkChecker;"), "{test}");
@@ -263,5 +432,87 @@ mod tests {
             "Add the crate to the application".into(),
             "cargo add --path packages/link-checker".into()
         )));
+    }
+
+    #[test]
+    fn an_element_plugin_runs_on_every_renderer_with_its_notice() {
+        let project = Scratch::new("element");
+
+        let renderer = PanelRenderer::of::<Fixture>();
+        let notes = make(&project.0, &renderer, "LinkChecker", false, true, false).unwrap();
+
+        let plugin = project.read("src/admin/plugins/link_checker.rs");
+        assert!(
+            plugin.starts_with(
+                "use halogen::{AssetModule, CustomElements, HookComponent, Panel, Plugin, RenderHook};\nuse \
+                 laravel::config::Section;\nuse laravel::embed::Embedded;\nuse serde::Serialize;\n\nuse \
+                 crate::models::User;\n"
+            ),
+            "{plugin}"
+        );
+        assert!(
+            plugin.contains(".render_hook::<LinkCheckerNotice>(RenderHook::SidebarNavEnd, LinkCheckerNoticeProps {})"),
+            "{plugin}"
+        );
+        assert!(
+            plugin.contains(r#"AssetModule::embedded::<CustomElements>("link-checker", BUNDLE, "link-checker.js")"#),
+            "{plugin}"
+        );
+        assert!(
+            plugin.contains(".components([LinkCheckerNotice::COMPONENT])"),
+            "{plugin}"
+        );
+        assert!(
+            plugin.contains("impl HookComponent for LinkCheckerNotice {"),
+            "{plugin}"
+        );
+        assert!(
+            plugin.contains(r#"export_to = "../resources/js/halogen/link-checker-notice.gen.ts""#),
+            "{plugin}"
+        );
+        let dist = "src/admin/plugins/link_checker/dist";
+        let module = project.read(&format!("{dist}/link-checker.js"));
+        assert!(
+            module.ends_with(
+                "import { registerHalogenElement } from '@halogenhq/core/registry';\n\n\
+                 registerHalogenElement('LinkCheckerNotice', 'link-checker-notice', () => \
+                 import('./link-checker-notice.js'));\n"
+            ),
+            "{module}"
+        );
+        let notice = project.read(&format!("{dist}/link-checker-notice.js"));
+        assert!(
+            notice.contains("class LinkCheckerNotice extends HTMLElement {"),
+            "{notice}"
+        );
+        assert!(
+            notice.contains(
+                "HalogenHookElement<import('../../../../../resources/js/halogen/link-checker-notice.gen').\
+                 LinkCheckerNoticeProps>"
+            ),
+            "{notice}"
+        );
+        assert!(
+            notice.ends_with("customElements.define('link-checker-notice', LinkCheckerNotice);\n"),
+            "{notice}"
+        );
+        assert!(!notice.contains("{{"), "{notice}");
+        // It conforms on the panel's renderer, as on any.
+        assert!(
+            project
+                .read("tests/link_checker_plugin.rs")
+                .contains("assert_plugin_conforms::<User, LinkChecker, Fixture>();")
+        );
+        assert!(!notes.iter().any(|note| matches!(note, Note::Warn(_))), "{notes:?}");
+
+        let notes = make(&project.0, &renderer, "Shop", true, true, false).unwrap();
+        let lib = project.read("packages/shop/src/lib.rs");
+        assert!(lib.contains("impl HookComponent for ShopNotice {"), "{lib}");
+        assert!(
+            project
+                .read("packages/shop/dist/shop-notice.js")
+                .contains("import('../resources/js/halogen/shop-notice.gen').ShopNoticeProps")
+        );
+        assert!(notes.contains(&Note::Done("Created packages/shop/dist/shop-notice.js.".into())));
     }
 }

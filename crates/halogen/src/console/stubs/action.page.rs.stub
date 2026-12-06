@@ -12,7 +12,7 @@ impl PageAction<{{ page }}> for {{ action }} {
     }
 
     async fn authorize(user: &{{ user }}) -> laravel::Result<Access> {
-        Ability::check({{ ability }}, Some(user), ()).await
+        {{ authorize }}
     }
 
     async fn handle(_user: &{{ user }}, _input: {{ input_type }}) -> laravel::Result<ActionResult> {

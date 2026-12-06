@@ -1,5 +1,4 @@
-use halogen::{Panel, Plugin};
-use laravel::config::Section;
+{{ uses }}
 
 use {{ user_module }}::{{ user }};
 
@@ -7,6 +6,11 @@ use {{ user_module }}::{{ user }};
 /// `#[env(..)]` names, such as `#[env("{{ env }}_ENABLED", default = true)]`.
 #[derive(Clone, Section)]
 pub struct {{ plugin }}Config {}
+
+/// The plugin's asset module and the files it imports, which the plugin embeds as a plugin crate
+/// embeds its bundle, so that the application needs no copy of them in `public`. The panel serves
+/// them at `/vendor/{{ id }}/`.
+const BUNDLE: Embedded = laravel::embed!("{{ dist }}");
 
 /// What the {{ title }} plugin adds to a panel: resources, pages, navigation items, render hooks and
 /// asset modules, with the panel's own builder methods.
@@ -19,6 +23,7 @@ impl Plugin<{{ user }}> for {{ plugin }} {
     type Config = {{ plugin }}Config;
 
     fn register(&self, panel: Panel<{{ user }}>, _config: &{{ plugin }}Config) -> Panel<{{ user }}> {
-        panel
+        panel{{ register }}
     }
 }
+{{ components }}

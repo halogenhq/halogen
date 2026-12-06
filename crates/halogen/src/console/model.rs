@@ -149,7 +149,8 @@ pub struct Declared {
     /// Whether the struct is a `#[model]`.
     pub is_model: bool,
     /// The paths that the `#[halogen::resource(..)]` or `#[halogen::page(..)]` of a resource or a page
-    /// names, by argument, such as `model` → `Post` and `policy` → `AdminPolicy::view_panel`.
+    /// names, by argument, such as `model` → `Post` and `policy` → `AdminPolicy::view_panel`, and for
+    /// a custom page, `impl` → `CustomPage` and `user` → its `type User`.
     pub arguments: BTreeMap<String, String>,
 }
 
@@ -196,12 +197,18 @@ impl Crate {
         for module in &modules {
             for (name, is_model, arguments) in &module.structs {
                 let path = exported_from(&modules, &module.path, name);
-                structs.entry(name.clone()).or_insert_with(|| Declared {
+                let declared = structs.entry(name.clone()).or_insert_with(|| Declared {
                     file: module.file.clone(),
                     module: path,
                     is_model: *is_model,
-                    arguments: arguments.clone(),
+                    arguments: BTreeMap::new(),
                 });
+                for (argument, value) in arguments {
+                    declared
+                        .arguments
+                        .entry(argument.clone())
+                        .or_insert_with(|| value.clone());
+                }
             }
             for declared in &module.enums {
                 enums.entry(declared.name.clone()).or_insert_with(|| Enum {
@@ -331,7 +338,7 @@ fn module_items(base: &Path, file: &Path, children: &Path, path: &str, items: &[
                     .push((item.ident.to_string(), is_model(&item.attrs), BTreeMap::new()));
             }
             Item::Impl(item) => {
-                if let Some(declared) = declared_by_attribute(item) {
+                if let Some(declared) = declared_by_attribute(item).or_else(|| custom_page(item)) {
                     module.structs.push(declared);
                 }
             }
@@ -479,6 +486,29 @@ fn declared_by_attribute(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap
             _ => None,
         })
         .collect();
+    Some((name, false, arguments))
+}
+
+/// The custom page that `impl CustomPage for ReportsPage` declares, with its `type User`.
+fn custom_page(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap<String, String>)> {
+    let (_, implemented, _) = item.trait_.as_ref()?;
+    if implemented.segments.last()?.ident != "CustomPage" {
+        return None;
+    }
+    let Type::Path(ty) = &*item.self_ty else {
+        return None;
+    };
+    let name = ty.path.get_ident()?.to_string();
+    let mut arguments = BTreeMap::from([("impl".to_owned(), "CustomPage".to_owned())]);
+    for inner in &item.items {
+        if let syn::ImplItem::Type(assigned) = inner
+            && assigned.ident == "User"
+            && let Type::Path(user) = &assigned.ty
+        {
+            let segments: Vec<String> = user.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            arguments.insert("user".to_owned(), segments.join("::"));
+        }
+    }
     Some((name, false, arguments))
 }
 

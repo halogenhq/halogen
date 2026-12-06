@@ -229,11 +229,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
         pub struct #page;
 
-        impl ::halogen::Page for #page {
+        impl ::halogen::PanelPage for #page {
             type User = #user;
-            type Data = #data;
 
             const SLUG: &'static str = #slug;
+        }
+
+        impl ::halogen::Page for #page {
+            type Data = #data;
+
             const TITLE: &'static str = #title;
             const SHOULD_REGISTER_NAVIGATION: bool = #should_register_navigation;
             #navigation_label
@@ -318,6 +322,10 @@ mod tests {
         )
         .unwrap()
         .to_string();
+        assert!(
+            tokens.contains("impl :: halogen :: PanelPage for SettingsPage"),
+            "{tokens}"
+        );
         assert!(tokens.contains("impl :: halogen :: Page for SettingsPage"), "{tokens}");
         assert!(tokens.contains("type Data = Settings"), "{tokens}");
         assert!(tokens.contains("const HAS_SUBMIT : bool = true"), "{tokens}");

@@ -15,6 +15,7 @@ use laravel::rate_limit::Limit;
 use laravel::routing::Router;
 use serde::Serialize;
 
+use crate::action::PageActions;
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors, HostTheme};
 use crate::console::doctor::is_any_user;
@@ -30,7 +31,7 @@ use crate::http::handlers::password_resets;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
-use crate::page::{AnyPage, Page, Registered};
+use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::renderer::{PanelRenderer, Renderer};
 use crate::resource::{BoxAbility, Resource};
@@ -517,12 +518,14 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// renders, at its slug under the panel, with an item in the sidebar unless it opts out.
     ///
     /// The panel fails to boot when its title or component is empty, when its component is in
-    /// Halogen's own `Halogen/` namespace, and when its slug is a resource's or another page's, or
-    /// one of the panel's own paths, such as `login` or `verify-email`.
+    /// Halogen's own `Halogen/` namespace, when the label of a header action or its modal's fields is
+    /// empty, and when its slug is a resource's or another page's, or one of the panel's own paths,
+    /// such as `login` or `verify-email`.
     #[cfg(feature = "custom-components")]
     pub fn custom_page<P: CustomPage<User = U>>(mut self) -> Self {
-        self.checks.custom_page::<P>();
-        self.pages.push(Arc::new(RegisteredPage::<P>::new()));
+        let page = RegisteredPage::<P>::new();
+        self.checks.custom_page(&page);
+        self.pages.push(Arc::new(page));
         self
     }
 
@@ -849,6 +852,17 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .iter()
             .find(|page| page.page_type() == TypeId::of::<P>())
             .and_then(|page| page.as_any().downcast_ref())
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The registered page `P`, schema or custom, with the actions in its header.
+    pub(crate) fn find_page_actions<P: PanelPage<User = U>>(
+        &self,
+    ) -> laravel::Result<(&dyn AnyPage<U>, &PageActions<P>)> {
+        self.pages
+            .iter()
+            .find(|page| page.page_type() == TypeId::of::<P>())
+            .and_then(|page| Some((&**page, page.header_actions().downcast_ref()?)))
             .ok_or_else(|| laravel::abort(404))
     }
 

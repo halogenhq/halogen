@@ -1,24 +1,12 @@
-import type {
-    Action,
-    ActionsEndpoint,
-    FormEndpoint,
-    Operation,
-    Page,
-    SharedProps,
-    PagesShowProps,
-} from '@halogenhq/core';
+import type { ActionsEndpoint, FormEndpoint, Operation, SharedProps, PagesShowProps } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { ActionGroupMenu } from '@/components/actions/action-group-menu';
-import { useActionRunner } from '@/components/actions/action-runner';
-import { ActionTrigger } from '@/components/actions/action-trigger';
-import { useFoldedActions } from '@/components/actions/header-actions';
+import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { hasWizard } from '@/components/resource-form';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { UpdatePasswordForm } from '@/components/update-password-form';
-import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -76,44 +64,8 @@ export default function Show({ page, record, entryUrls, formActions, isProfile }
     );
 }
 
-/**
- * The actions in the page's header, which run at the page's URL on no record, as buttons that wrap, folded into a menu
- * on a phone, with the modal they open.
- */
-function HeaderActions({ page }: { page: Page }) {
-    const { panel } = usePage().props;
-    const url = `${panel.path}/${page.slug}`;
-    const runner = useActionRunner(page.slug, url);
-    const actions = (page.headerActions ?? []).filter((item): item is Action => !('group' in item));
-    const items = useFoldedActions(actions, () => true);
-    const states = Object.fromEntries(actions.map((action) => [action.name, {}]));
-    const endpoint = (action: Action) => `${url}/actions/${encodeURIComponent(action.name)}`;
-    const run = (action: Action, trigger: HTMLElement | null) => runner.run(action, endpoint(action), trigger);
-    const running = actions.find((action) => runner.running === endpoint(action))?.name;
-    useActionKeyBindings(actions, states, run, running);
-    return (
-        <div className="flex flex-wrap items-center gap-3">
-            {items.map((item, index) =>
-                'group' in item ? (
-                    <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />
-                ) : (
-                    <ActionTrigger
-                        key={item.name}
-                        action={item}
-                        state={{}}
-                        view="button"
-                        running={running === item.name}
-                        onRun={(trigger) => run(item, trigger)}
-                    />
-                ),
-            )}
-            {runner.modal}
-        </div>
-    );
-}
-
 Show.layout = (props: Props & SharedProps): LayoutProps => ({
     title: props.page.title,
-    actions: props.page.headerActions?.length ? <HeaderActions page={props.page} /> : undefined,
+    actions: props.page.headerActions?.length ? <PageHeaderActions actions={props.page.headerActions} /> : undefined,
     maxContentWidth: props.page.maxContentWidth,
 });

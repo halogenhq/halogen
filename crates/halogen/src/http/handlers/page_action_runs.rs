@@ -2,22 +2,22 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use crate::http::precognition::{self, Precognition};
-use crate::page::Page;
+use crate::page::PanelPage;
 use crate::schema::Status;
 use crate::{ActionResult, Notification, Panel};
 
-/// Runs an action in a schema page's header, `POST {panel}/{slug}/actions/{action}`, with the
-/// modal's input as the JSON body, under the page's policy and the action's `authorize`, then shows
-/// the action's toast and goes where it leads, or back (see [`respond`]).
-pub async fn store<P: Page>(
+/// Runs an action in the header of a page, schema or custom, `POST {panel}/{slug}/actions/{action}`,
+/// with the modal's input as the JSON body, under the page's policy and the action's `authorize`,
+/// then shows the action's toast and goes where it leads, or back (see [`respond`]).
+pub async fn store<P: PanelPage>(
     panel: Inject<Panel<P::User>>,
     Authenticated(user): Authenticated<P::User>,
     Params(action): Params<String>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let page = panel.find_page::<P>()?;
-    P::authorize(&user).await?.authorize()?;
-    respond(page.actions().run(&user, &action, input).await)
+    let (page, actions) = panel.find_page_actions::<P>()?;
+    page.authorize(&user).await?.authorize()?;
+    respond(actions.run(&user, &action, input).await)
 }
 
 /// The answer to a run of an action that runs on no record, a schema page's or a resource's: its
