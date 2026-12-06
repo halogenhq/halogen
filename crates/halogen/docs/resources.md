@@ -439,7 +439,8 @@ The Forge's staff form asks for a new password twice through `StaffInput::passwo
 Some records stop changing once they reach a certain state, while their users still need to open them. `form_locked(record, user)` returns the reason why the record's form is locked, or `None` while the form may change the record. As long as it gives a reason:
 
 - the edit page shows every field read-only, under a warning that gives the reason;
-- an update of the record answers `409` with the reason, after the policy and before anything is validated or written, so the user's toast says why.
+- the edit page offers no Save, binds no ⌘S or Ctrl+S, and never autosaves, since the form's schema says it is locked;
+- an update of the record answers `409` with the reason, after the policy and before anything is validated or written, so a request that saves anyway, such as one from a page opened before the lock, gets a toast that says why.
 
 The update asks again inside its transaction, on the record that it holds locked, so that a write that locks the form, such as an issue's send, can't slip in between the check and the save. A resource with `form_locked` therefore runs every update in a transaction. The Forge sends each issue of its newsletter once, and a sent issue stays as its readers received it:
 
