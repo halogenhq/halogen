@@ -21,7 +21,7 @@ test("the host's page, field, column, entry, icon and theme", async ({ page, run
     // The host page arrives by an Inertia visit: the document, its sidebar and React's tree stay.
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
     await expect(
-        sidebar.getByRole('link', { name: 'Dashboard' }).locator('svg[viewBox="0 0 28 32"]'),
+        sidebar.getByRole('link', { name: 'Dashboard' }).locator('svg path[d="M4.5 7.5h15v3H15V21H9V10.5H4.5z"]'),
         "the dashboard's item shows the icon that `Panel::icons` gives it, which the asset module draws",
     ).toHaveCount(1);
     await expect(
@@ -63,7 +63,7 @@ test("the host's page, field, column, entry, icon and theme", async ({ page, run
         [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
     );
     expect(stylesheets, "Halogen's fonts and the theme in place of Halogen's stylesheet").toEqual([
-        '/vendor/halogen/fonts.css',
+        '/vendor/halogen-react/fonts.css',
         '/build/halogen/theme.css',
     ]);
     await expect(calendar, "the theme's utility lays the grid out").toHaveCSS('table-layout', 'fixed');
