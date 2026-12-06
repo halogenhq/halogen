@@ -1,18 +1,35 @@
-import { createElement as h } from 'react';
-
 /**
- * The Redirects plugin's notice at the end of the sidebar's navigation: a renamed post keeps its old link. It hides
- * while the sidebar shows only icons.
+ * The Redirects plugin's notice at the end of the sidebar's navigation, a custom element that every renderer hosts: a
+ * renamed post keeps its old link. It hides while the sidebar shows only icons. The renderer sets its render hook's
+ * props as the `props` property, which renders it again, into its light DOM, where the panel's theme styles it.
  *
- * @param {import('@halogenhq/core').RenderHookProps<import('../../../../../resources/js/halogen/redirects-notice.gen').RedirectsNoticeProps>} props
+ * @typedef {import('../../../../../resources/js/halogen/redirects-notice.gen').RedirectsNoticeProps} RedirectsNoticeProps
  */
-export default function RedirectsNotice({ props }) {
-    return h(
-        'p',
-        {
-            className: 'px-4 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden',
-            'data-redirects-notice': '',
-        },
-        `Renamed posts keep their old ${props.postPath} links.`,
-    );
+class RedirectsNotice extends HTMLElement {
+    /** @type {RedirectsNoticeProps | undefined} */
+    #props;
+
+    /** @param {RedirectsNoticeProps} props */
+    set props(props) {
+        this.#props = props;
+        this.#render();
+    }
+
+    get props() {
+        return this.#props;
+    }
+
+    connectedCallback() {
+        this.#render();
+    }
+
+    #render() {
+        if (!this.isConnected || !this.#props) return;
+        const notice = this.querySelector('p') ?? this.appendChild(document.createElement('p'));
+        notice.className = 'px-4 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden';
+        notice.dataset.redirectsNotice = '';
+        notice.textContent = `Renamed posts keep their old ${this.#props.postPath} links.`;
+    }
 }
+
+customElements.define('redirects-notice', RedirectsNotice);
