@@ -10,7 +10,8 @@ pub mod resources;
 pub mod widgets;
 
 use halogen::{
-    Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor,
+    AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
+    ThemeColor,
 };
 use halogen_react::React;
 use laravel::http::StatusCode;
@@ -125,7 +126,7 @@ pub fn panel() -> Panel<User> {
         .profile::<profile::ProfilePage>()
         // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node,
         // and the theme that Tailwind compiles from its components' utilities, which the repository keeps built.
-        .asset_module("/build/halogen-extensions.js")
+        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))
         .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
