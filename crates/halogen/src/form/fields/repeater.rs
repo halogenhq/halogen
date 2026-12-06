@@ -530,7 +530,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::action::{InputField, decode_input};
+    use crate::action::InputField;
+    use crate::action::input::decode_input;
     use crate::form::{FormComponent, Select, TextInput, field};
     use crate::model_column::fixtures::Post;
 

@@ -1,6 +1,8 @@
 import { recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
+import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordView } from '@/components/record-view';
+import { formWidth } from '@/components/resource-form';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { Widgets } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
@@ -26,21 +28,21 @@ export default function View({
 }: Props) {
     const t = useTranslator();
     const view = (
-        <div className="max-w-2xl rounded-lg border bg-card p-6">
-            <RecordView
-                resource={resource}
-                record={record}
-                optionLabels={optionLabels ?? undefined}
-                fileUrls={fileUrls ?? undefined}
-                entryUrls={entryUrls}
-                lazyEntries={lazyEntries ?? undefined}
-            />
-        </div>
+        <RecordView
+            resource={resource}
+            record={record}
+            optionLabels={optionLabels ?? undefined}
+            fileUrls={fileUrls ?? undefined}
+            entryUrls={entryUrls}
+            lazyEntries={lazyEntries ?? undefined}
+        />
     );
     // The managers' tabs follow the record's own tab when the resource combines them.
     const combined = relationManagersCombined === true && relationManagers.length > 0;
     return (
-        <div className="flex flex-col gap-8">
+        // One column, the record's and its managers', whose edges they share: the content width, or a read-only
+        // form's own.
+        <div className={cn('flex flex-col gap-8', !resource.infolist && formWidth(resource.form))}>
             <Widgets widgets={headerWidgets} />
             {!combined && view}
             {relationManagers.length > 0 && (

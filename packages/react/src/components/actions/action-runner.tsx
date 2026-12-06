@@ -12,8 +12,11 @@ const ViewModal = lazy(() =>
     import('@/components/actions/view-modal').then((module) => ({ default: module.ViewModal })),
 );
 
-/** The records a bulk action runs on: the selected ones, or every one that the list's search and filters match. */
-export type Selection = { keys: string[] } | { all: true };
+/**
+ * The records a bulk action runs on: the selected ones, with their rows' versions for an action that requires them, or
+ * every one that the list's search and filters match.
+ */
+export type Selection = { keys: string[]; versions?: Record<string, number | string> } | { all: true };
 
 /** How a run goes beyond its action and endpoint. */
 export type RunOptions = {
@@ -25,6 +28,8 @@ export type RunOptions = {
     submit?: string;
     /** The title of the record the action runs on, which a modal without a heading of its own names. */
     record?: string;
+    /** The record's version as the page showed it, which the run of an action that requires one sends back. */
+    version?: number | string;
     /** What the run posts beside the modal's input, such as the selected records an action reads. */
     input?: Record<string, FormDataConvertible>;
     /** Runs once the action has run without failing. */
@@ -116,7 +121,7 @@ export function useActionRunner(slug: string, resourceUrl: string, deepLinks?: A
             setOpen(true);
             return;
         }
-        router.post(url, body(options.selection, options.input ?? {}), {
+        router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
@@ -157,6 +162,15 @@ function opensModal(action: Action) {
         action.extraFooterActions?.length ||
         action.hasRecordModal,
     );
+}
+
+/**
+ * The endpoint that a run posts to: `url`, with the record's `version` as the page showed it for an action that requires
+ * one, which the server compares with the record's before the action runs.
+ */
+export function runUrl(url: string, version: number | string | undefined) {
+    if (version === undefined) return url;
+    return `${url}${url.includes('?') ? '&' : '?'}${new URLSearchParams({ version: String(version) })}`;
 }
 
 /** The JSON that a run posts: a record action's input, or a bulk action's selection with its input. */

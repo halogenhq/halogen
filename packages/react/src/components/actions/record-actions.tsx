@@ -144,21 +144,33 @@ function trigger(
 }
 
 /**
- * How a record's actions run, with their shortcuts, which run on the row that holds the focus. An action that reads the
- * table's selection posts the selected records' keys in its input, and waits, disabled with a hint, until records are
- * selected.
+ * How a record's actions run (see `recordActionRun`), with their shortcuts, which run on the row that holds the focus.
  */
-function useRecordRun({
-    items,
-    states: given,
-    resource,
-    record,
-    recordUrl,
-    resourceUrl,
-    runner,
-    selected = [],
-}: Props) {
+function useRecordRun(props: Props) {
     const t = useTranslator();
+    const { states, url, run } = recordActionRun(props, t);
+    const actions = actionsOf(props.items);
+    const running = actions.find((action) => props.runner.running === url(action))?.name;
+    const element = useRef<HTMLDivElement>(null);
+    useActionKeyBindings(actions, states, run, running, element);
+    return { element, states, run, running };
+}
+
+/** What `recordActionRun` needs: the record's actions, what each is on it, and where and through what they run. */
+export type RecordRunProps = Pick<
+    Props,
+    'items' | 'states' | 'resource' | 'record' | 'recordUrl' | 'resourceUrl' | 'runner' | 'selected'
+>;
+
+/**
+ * How a record's actions run: what each is on the record, the URL that each runs at, and `run`. An action that reads
+ * the table's selection posts the selected records' keys in its input, and waits, disabled with a hint, until records
+ * are selected.
+ */
+export function recordActionRun(
+    { items, states: given, resource, record, recordUrl, resourceUrl, runner, selected = [] }: RecordRunProps,
+    t: Translator,
+) {
     const states = withSelection(given, actionsOf(items), selected, t);
     // An action that shows its page in a modal opens the page's URL; any other runs at its endpoint, the record's or,
     // for one that runs on no record, the resource's.
@@ -169,14 +181,10 @@ function useRecordRun({
         const denial = states[action.name]?.authorizationNotification;
         if (denial) return void toast({ status: 'danger', title: denial });
         const field = action.selectedRecordsField;
-        const options = wording(action, resource, record, t);
+        const options = { ...wording(action, resource, record, t), version: states[action.name]?.version };
         runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected } } : options);
     };
-    const actions = actionsOf(items);
-    const running = actions.find((action) => runner.running === url(action))?.name;
-    const element = useRef<HTMLDivElement>(null);
-    useActionKeyBindings(actions, states, run, running, element);
-    return { element, states, run, running };
+    return { states, url, run };
 }
 
 /** `states`, with each shown action that reads the selection disabled while nothing is selected. */

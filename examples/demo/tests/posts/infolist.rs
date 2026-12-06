@@ -1,14 +1,20 @@
-//! A post's View page: its infolist rather than the form, the lazy Activity section with the
-//! comments it repeats, and the licensed cover that shows by a signed URL.
+//! A post's View page: its infolist rather than the form, the article that the server sanitizes, the
+//! fee that only admins receive, the actions that follow the publishing date and the canonical URL,
+//! the lazy Activity section with the comments it repeats, and the licensed cover that shows by a
+//! signed URL.
 
+use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
-use app::models::{Comment, Post, Stage, Tag, User};
-use halogen::action::EditAction;
+use app::models::{Comment, Post, Role, Stage, Tag, User};
+use halogen::Status;
+use halogen::action::{ActionName, EditAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::Value;
+
+use crate::edit_of;
 
 #[laravel::test]
 async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application) -> laravel::Result<()> {
@@ -29,14 +35,14 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
         .assert_halogen();
     view.component("Halogen/Resources/View")
         .equals("resource.infolist.components.0.name", "title")
-        .equals("resource.infolist.components.11.lazy", "activity")
+        .equals("resource.infolist.components.13.lazy", "activity")
         .equals("record.id", post.id)
         .assert_infolist_entry_state("title", "Hello")
+        .assert_infolist_entry_state("content", "<p>One <em>two</em> three</p>")
         .assert_infolist_entry_exists("word_count")
-        .equals("entryUrls.canonical_url", "https://example.com/hello")
         .assert_header_action_visible::<EditAction>()
         // The record holds the infolist's entries alone: no form field, version or option label.
-        .missing("record.content")
+        .missing("record.user_id")
         .missing("record.version")
         .missing("optionLabels")
         // A lazy section's entries wait until it shows.
@@ -118,8 +124,12 @@ async fn the_view_page_shows_the_author_stage_dates_and_tags(app: Application) -
         .equals("resource.infolist.components.3.name", "tags__handle")
         .equals("resource.infolist.components.3.prefix", "#")
         .equals("resource.infolist.components.4.component", "IconEntry")
-        .equals("resource.infolist.components.10.children.0.format", "dateTime")
-        .equals("resource.infolist.components.10.children.1.format", "date")
+        .equals("resource.infolist.components.0.size", "lg")
+        .equals("resource.infolist.components.3.expandableLimitedList", true)
+        .equals("resource.infolist.components.10.fontFamily", "mono")
+        .equals("resource.infolist.components.12.children.0.format", "since")
+        .equals("resource.infolist.components.12.children.0.dateTooltip", "dateTime")
+        .equals("resource.infolist.components.12.children.1.format", "date")
         .equals("record.user__name", "Ann Editor")
         .equals("record.stage", "ready")
         .equals("record.tags__handle", json!(["rust"]))
@@ -164,11 +174,11 @@ async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> larav
         .await
         .assert_halogen();
     view.equals(
-        "resource.infolist.components.11.children.3.component",
+        "resource.infolist.components.13.children.3.component",
         "RepeatableEntry",
     )
-    .equals("resource.infolist.components.11.children.3.name", "comments")
-    .equals("resource.infolist.components.11.children.3.children.0.name", "body")
+    .equals("resource.infolist.components.13.children.3.name", "comments")
+    .equals("resource.infolist.components.13.children.3.children.0.name", "body")
     .missing("record.comments");
     view.reload_only(&["lazyEntries.activity"])
         .await
@@ -193,13 +203,184 @@ async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Re
         .acting_as(&editor)
         .await
         .assert_halogen();
-    view.equals("resource.infolist.components.7.component", "ImageEntry")
-        .equals("resource.infolist.components.7.alt", "Cover");
+    view.equals("resource.infolist.components.8.component", "ImageEntry")
+        .equals("resource.infolist.components.8.alt", "Cover");
     let url = view
         .prop("record.cover")
         .and_then(|url| url.as_str().map(str::to_owned))
         .expect("the cover's URL");
     assert!(url.contains("signature="), "{url}");
     app.get(&url).await.assert_ok();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory() {
+        user: &editor,
+        content: Some("<p>Read <strong>this</strong></p><script>alert(1)</script><img src=\"x\" onerror=\"alert(2)\">"),
+    })
+    .await?;
+
+    let view = app
+        .halogen()
+        .show::<PostResource>(post.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    view.equals("resource.infolist.components.7.name", "content")
+        .equals("resource.infolist.components.7.html", true);
+    let article = view
+        .prop("record.content")
+        .and_then(Value::as_str)
+        .expect("the article")
+        .to_owned();
+    assert!(article.contains("<strong>this</strong>"), "{article}");
+    assert!(
+        !article.contains("<script") && !article.contains("onerror") && !article.contains("alert"),
+        "{article}"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result<()> {
+    let writer = User::factory().role(Role::Author).create().await?;
+    let post = create!(Post::factory() { user: &writer, fee: Some(1_500_000) }).await?;
+    let admin = User::factory().role(Role::Admin).create().await?;
+    let editor = User::factory().role(Role::Editor).create().await?;
+
+    app.halogen()
+        .show::<PostResource>(post.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals("resource.infolist.components.12.name", "fee")
+        .equals("resource.infolist.components.12.numeric.currency", "VND")
+        .assert_infolist_entry_state("fee", 1_500_000);
+
+    let view = app
+        .halogen()
+        .show::<PostResource>(post.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    // Neither the entry nor its value reaches the editor, whose infolist goes on with Publishing.
+    view.missing("record.fee")
+        .equals("resource.infolist.components.12.component", "Section")
+        .equals("resource.infolist.components.12.heading", "Publishing");
+    let infolist = view.prop("resource.infolist.components").expect("the infolist");
+    let mut names = Vec::new();
+    collect_names(infolist, &mut names);
+    assert!(!names.contains(&"fee".to_owned()), "{names:?}");
+    Ok(())
+}
+
+/// The entry names of `components` and of the layouts inside them.
+fn collect_names(components: &Value, names: &mut Vec<String>) {
+    for component in components.as_array().into_iter().flatten() {
+        if let Some(name) = component["name"].as_str() {
+            names.push(name.to_owned());
+        }
+        collect_names(&component["children"], names);
+    }
+}
+
+#[laravel::test]
+async fn publish_and_the_original_follow_their_entries_as_the_post_offers_them(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let draft = create!(Post::factory() {
+        user: &editor,
+        published: false,
+        canonical_url: Some("https://example.com/original"),
+    })
+    .await?;
+
+    let view = app
+        .halogen()
+        .show::<PostResource>(draft.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    view.equals(
+        "resource.infolist.components.11.suffixAction.action.name",
+        "open-original",
+    )
+    .equals(
+        "resource.infolist.components.11.suffixAction.state.url",
+        "https://example.com/original",
+    )
+    .equals(
+        "resource.infolist.components.12.children.0.suffixAction.action.name",
+        Publish::NAME,
+    )
+    .has("resource.infolist.components.12.children.0.suffixAction.state");
+
+    // A published post offers no Publish, and a URL it may not open offers no original.
+    let published = create!(Post::factory() {
+        user: &editor,
+        published: true,
+        published_at: Some(laravel::now()),
+        canonical_url: Some("javascript:alert(1)"),
+    })
+    .await?;
+    app.halogen()
+        .show::<PostResource>(published.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .has("resource.infolist.components.11.suffixAction.action")
+        .missing("resource.infolist.components.11.suffixAction.state")
+        .missing("resource.infolist.components.12.children.0.suffixAction.state");
+    Ok(())
+}
+
+#[laravel::test]
+async fn publishing_from_the_view_page_writes_nothing_once_the_writer_changed_the_post(
+    app: Application,
+) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Reviewed" }).await?;
+
+    // The editor reads the post on its View page, whose Publish beside the date carries the version
+    // that the editor read, as the row's and the header's do.
+    let reviewed = app
+        .halogen()
+        .show::<PostResource>(post.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .prop("resource.infolist.components.12.children.0.suffixAction.state.version")
+        .cloned()
+        .expect("the suffix Publish carries the post's version");
+    assert_eq!(reviewed, json!(0), "the version is the save counter");
+
+    // The writer saves a change after the editor opened the post.
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            edit_of(&post).set(Post::title, "Rewritten").version(reviewed.clone()),
+        )
+        .acting_as(&author)
+        .from(&app.halogen().edit_url::<PostResource>(post.id))
+        .await
+        .assert_redirect();
+
+    // The browser sends the state it received, which the save has made stale.
+    app.halogen()
+        .versions([(post.id, reviewed)])
+        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+        .acting_as(&editor)
+        .from(&app.halogen().show_url::<PostResource>(post.id))
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_action_halted()
+        .assert_notified(Status::Danger, "The post changed since you opened it.");
+    assert!(!Post::find_or_fail(post.id).await?.published);
     Ok(())
 }

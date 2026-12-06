@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -9,7 +10,7 @@ use super::select::as_text;
 use crate::form::{Field, FormValue, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
-use crate::schema::{self, SelectOption};
+use crate::schema::{self, Breakpoints, GridDirection, SelectOption};
 
 /// A choice of one option among radio buttons, bound to a column of type `V` that a form can write
 /// (see [`FormValue`]) and that serializes. Unlike a [`Select`](super::select::Select), it shows
@@ -29,6 +30,9 @@ pub struct Radio<M, V> {
     descriptions: BTreeMap<String, String>,
     boolean: bool,
     inline: bool,
+    columns: Breakpoints<u8>,
+    grid_direction: Option<GridDirection>,
+    disabled: Option<Arc<DisabledFn>>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -53,6 +57,9 @@ impl<M, V: FormValue> Radio<M, V> {
             descriptions: BTreeMap::new(),
             boolean: false,
             inline: false,
+            columns: Breakpoints::default(),
+            grid_direction: None,
+            disabled: None,
             model: PhantomData,
         }
     }
@@ -91,13 +98,9 @@ impl<M, V: FormValue> Radio<M, V> {
                 self.options.iter().all(|option| option.value != value),
                 "the `{name}` radio has two options with the value `{value}`"
             );
-            self.options.push(SelectOption {
-                value,
-                label: label.into(),
-            });
+            self.options.push(SelectOption::new(value, label));
         }
-        let values = self.values();
-        self.field.rules_mut().one_of_options(values, false);
+        self.allow_options();
         self
     }
 
@@ -133,8 +136,7 @@ impl<M, V: FormValue> Radio<M, V> {
             "the options of the `{name}` radio are already set"
         );
         self.boolean = true;
-        let values = self.values();
-        self.field.rules_mut().one_of_options(values, false);
+        self.allow_options();
         self
     }
 
@@ -205,6 +207,48 @@ impl<M, V> Radio<M, V> {
         self
     }
 
+    /// Lays the options out in `columns` columns, as `columns(2)` from the `sm` breakpoint up, or
+    /// `Breakpoints { md: Some(3), .. }` for others. Below the first, the options stack.
+    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.columns = columns.into();
+        self
+    }
+
+    /// Fills the columns in `direction`: across, row by row, by default, or down with
+    /// `GridDirection::Column`.
+    pub fn grid_direction(mut self, direction: GridDirection) -> Self {
+        self.grid_direction = Some(direction);
+        self
+    }
+
+    /// Shows the options whose value `disabled` holds for, given as text, but lets no one choose
+    /// them, which the server refuses too, as in `disable_option_when(|value| value == "sent")`.
+    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        self.disabled = Some(Arc::new(disabled));
+        self.allow_options();
+        self
+    }
+
+    /// The values that `disable_option_when` disables.
+    fn disabled_values(&self) -> Vec<String> {
+        match &self.disabled {
+            Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Allows only the options that may be chosen: those set, or `true` and `false`, but the
+    /// disabled ones.
+    fn allow_options(&mut self) {
+        let disabled = self.disabled_values();
+        let values = self
+            .values()
+            .into_iter()
+            .filter(|value| !disabled.contains(value))
+            .collect();
+        self.field.rules_mut().one_of_options(values, false);
+    }
+
     /// The options' values, which a `boolean` radio without options has as `true` and `false`.
     fn values(&self) -> Vec<String> {
         if self.boolean && self.options.is_empty() {
@@ -221,11 +265,16 @@ impl<M, V> Radio<M, V> {
             descriptions: self.descriptions.clone(),
             boolean: self.boolean,
             inline: self.inline,
+            columns: self.columns,
+            grid_direction: self.grid_direction,
+            disabled_options: self.disabled_values(),
         }
     }
 }
 
 field!(Radio<V>);
+
+type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 /// An option's value as its text, and as the browser sends it: a string or a number as that text,
 /// and a boolean as itself.
@@ -473,6 +522,27 @@ mod tests {
         assert_eq!(
             errors(published(), json!("maybe")),
             ["The selected published is invalid."]
+        );
+    }
+
+    #[test]
+    fn a_disabled_option_shows_but_is_refused() {
+        let disabled = || priority().disable_option_when(|value| value == "3");
+        assert_eq!(schema(disabled())["disabledOptions"], json!(["3"]));
+        assert_eq!(errors(disabled(), json!(3)), ["The selected priority is invalid."]);
+        assert!(errors(disabled(), json!(2)).is_empty());
+        let before = Radio::new(PRIORITY)
+            .disable_option_when(|value| value == "1")
+            .options([(2, "Normal"), (1, "Low")]);
+        assert_eq!(errors(before, json!(1)).len(), 1);
+    }
+
+    #[test]
+    fn options_lay_out_in_columns() {
+        let laid_out = schema(priority().columns(3).grid_direction(GridDirection::Column));
+        assert_eq!(
+            (&laid_out["columns"], &laid_out["gridDirection"]),
+            (&json!({ "sm": 3 }), &json!("column"))
         );
     }
 }

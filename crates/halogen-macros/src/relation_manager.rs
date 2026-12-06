@@ -80,6 +80,7 @@ fn table_model(block: &ItemImpl, manager: &Ident) -> syn::Result<Path> {
 fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Args, Manager)> {
     let (mut relationship, mut user, mut version, mut foreign_key): (Option<Path>, _, Option<Path>, Option<Path>) =
         (None, None, None, None);
+    let mut input: Option<Path> = None;
     let (mut without_projection, mut without_version_check) = (false, false);
     let (mut icon, mut database_transactions) = (None, None);
     let mut strings: [(&str, Option<LitStr>); 3] =
@@ -98,6 +99,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             ("user", &mut user),
             ("version", &mut version),
             ("foreign_key", &mut foreign_key),
+            ("input", &mut input),
         ] {
             if meta.path.is_ident(name) {
                 return set(slot, &meta);
@@ -155,8 +157,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         }
         Err(meta.error(
             "unknown argument; expected `relationship`, `user`, `label`, `icon`, `model_label`, `plural_model_label`, \
-             `record_title_attribute`, `foreign_key`, `without_projection`, `database_transactions`, `version` or \
-             `without_version_check`",
+             `record_title_attribute`, `foreign_key`, `without_projection`, `database_transactions`, `version`, \
+             `without_version_check` or `input`",
         ))
     });
     parser.parse2(tokens)?;
@@ -265,7 +267,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         max_content_width: None,
         without_sticky_form_actions: false,
         autosave: None,
-        input: None,
+        input,
     };
     Ok((
         args,
@@ -634,9 +636,21 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 trace.write(run.run(user, &mut record)).await?;
             }
         },
+        title_option.clone(),
     );
     let items = quote! {
         type OwnerModel = #owner;
+
+        /// What `user` may see of an infolist on `model`. A relation manager has none, since its
+        /// modals show the related resource's.
+        async fn infolist_access(
+            _: &#resource,
+            user: &#user,
+            model: &ResourceModel,
+            infolist: &::halogen::entries::Infolist<ResourceModel>,
+        ) -> ::laravel::Result<::halogen::entries::InfolistAccess> {
+            infolist.access_to(user, model).await
+        }
 
         #owner_checks
 
@@ -929,6 +943,11 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 actions.retain(|name, _| !::halogen::relation_manager::needs_update(name));
                 allowed.retain(|name| !::halogen::relation_manager::needs_update(name));
             }
+            if resource.record_actions.requires_version() {
+                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
+                    resource.record_actions.with_version(&mut actions, version);
+                }
+            }
             states.insert(key.clone(), actions);
             if !allowed.is_empty() {
                 bulk.insert(key.clone(), allowed);
@@ -943,6 +962,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 action_states: ::std::collections::BTreeMap::new(),
                 can_view,
                 locked_form,
+                infolist,
             })
         },
         can_view: quote!(
@@ -1045,6 +1065,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 trace.authorize(action.authorize(user, &record)).await?;
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                if action.requires_version() {
+                    let current = current_version(self, &record)?;
+                    action.check_version(version, current.as_ref(), &self.labels.model_label).await?;
+                }
                 trace.write(run_record_action(scope, user, action, &mut record, input, &relationships)).await
             })
             .await

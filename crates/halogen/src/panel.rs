@@ -31,6 +31,7 @@ use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
 use crate::form::FormDefaults;
+use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::http::handlers::verification::Verification;
 use crate::http::handlers::{auth as login, password_resets};
 use crate::i18n::{self, Translator};
@@ -1040,6 +1041,7 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.instance(panel.clone());
         app.instance(PanelFiles::of(&panel));
         app.instance(PanelDoctor::of(&panel));
+        app.instance(CurrentPasswordCheck::<U>::new());
         if let Some(store) = &panel.database_notifications {
             store.register(app);
         }

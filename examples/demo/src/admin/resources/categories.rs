@@ -1,7 +1,7 @@
 use halogen::Icon;
 use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, ViewAction};
 use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{ColorColumn, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
 use crate::models::{Category, CategoryPolicy};
@@ -43,18 +43,26 @@ impl CategoryResource {
                 .not_one_of(["feed", "search", "admin"])
                 .unique()
                 .live_validation(),
-            Select::relationship(Category::parent_id, Category::name)
+            // Sections nest, so an editor picks the parent in the tree of the sections, which leaves out
+            // the category itself and those under it.
+            Select::tree(Category::parent_id, Category::name, Category::parent_id)
                 .label("Parent")
-                .ignore_record()
-                .preload(),
-            ColorPicker::new(Category::color).helper_text("The section's accent on the website."),
+                .ignore_record(),
+            // The website's theme holds a palette of accents, which a new section picks from.
+            ColorPicker::new(Category::color)
+                .swatches([
+                    "#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777",
+                ])
+                .helper_text("The section's accent on the website."),
         ))
     }
 
+    /// The section's accent shows as its swatch, and a designer copies it into the website's theme.
     fn table(table: Table<Category>) -> Table<Category> {
         table.columns((
             TextColumn::new(Category::name).sortable().searchable(),
             TextColumn::new(Category::slug),
+            ColorColumn::new(Category::color).label("Accent").copyable(),
             TextColumn::count(Category::posts).label("Posts").sortable(),
         ))
     }

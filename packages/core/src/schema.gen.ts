@@ -259,6 +259,10 @@ recordActions?: RecordActionStates | null,
  */
 bulkActions?: BulkActionNames | null,
 /**
+ * The version of each record that a bulk action requiring versions may select.
+ */
+recordVersions?: RecordVersions | null,
+/**
  * The table's search, sort, filters, tab and page.
  */
 query: TableQuery,
@@ -285,6 +289,11 @@ actionStates: { [key in string]: RecordActionState },
  * asks for when the modal opens.
  */
 actionModal?: ActionModal | null,
+/**
+ * The states of the table's expansion's entries on the record that the query string's `expand`
+ * names, which the page asks for as the record's row expands.
+ */
+expansion?: EntryStates | null,
 /**
  * The widgets above the table that the user may see, which read its query.
  */
@@ -517,6 +526,10 @@ recordActions: RecordActionStates,
  */
 bulkActions: BulkActionNames,
 /**
+ * The version of each record that a toolbar action requiring versions may select.
+ */
+recordVersions?: RecordVersions | null,
+/**
  * The table's search, sort, filters, tab and page.
  */
 query: TableQuery, };
@@ -587,6 +600,12 @@ export type RecordActionStates = { [key in string]: { [key in string]: RecordAct
  * record without any can't be selected.
  */
 export type BulkActionNames = { [key in string]: Array<string> };
+
+/**
+ * The version token (D24) of each record of a table's page that a bulk action requiring versions
+ * may select, by route key, which the action's run sends back for the selected records.
+ */
+export type RecordVersions = Record<string, number | string>;
 
 /**
  * The labels of the records that a record's relationship fields have chosen, by field, which the
@@ -1084,7 +1103,17 @@ conflict?: Conflict | null,
 /**
  * The URL that an action's run opens in a new tab, while the page stays.
  */
-openUrl?: string | null, };
+openUrl?: string | null,
+/**
+ * How a bulk action's run went on each selected record, beside its toast, for what reads a
+ * run's outcome rather than its words, such as the test kit's `assert_outcome`.
+ */
+bulkOutcome?: BulkOutcome | null,
+/**
+ * The option of the related record that a select's option form created or edited, which the
+ * select chooses or relabels.
+ */
+option?: SelectOption | null, };
 
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's
@@ -1406,6 +1435,21 @@ export type Form = {
  */
 columns: Breakpoints<number>,
 /**
+ * How wide the form is at most. Without it, the form fills the page's content width.
+ */
+maxWidth?: Width | null,
+/**
+ * Whether the form lists the headings of its sections that show above them, as links that
+ * jump to each one.
+ */
+tableOfContents?: boolean,
+/**
+ * Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's
+ * `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
+ * server refuses the save with a `409`.
+ */
+locked?: boolean,
+/**
  * The form's fields, entries and layouts, in order.
  */
 components: Array<Component>, };
@@ -1459,7 +1503,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry;
 
 /**
  * The props every built-in field has.
@@ -1853,7 +1897,13 @@ queued?: boolean,
  * The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
  * takes them: `mod+s`, or `p mod+shift+p`.
  */
-keyBindings?: string, };
+keyBindings?: string,
+/**
+ * Whether a run carries the version of the record as the page or the row showed it, which the
+ * server compares with the record's current one before the action runs: a record action's in
+ * its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
+ */
+requiresVersion?: boolean, };
 
 /**
  * What an action that runs in the browser alone does with the form's state.
@@ -1940,7 +1990,23 @@ revealable?: boolean,
  * What the browser may fill the input with, an `autocomplete` token such as `username` or
  * `current-password`. A password defaults to `new-password`.
  */
-autocomplete?: string | null,
+autocomplete?: Autocomplete | null,
+/**
+ * How a phone's keyboard capitalizes what is typed.
+ */
+autocapitalize?: Autocapitalize | null,
+/**
+ * Values that the browser suggests as the user types, from which they may still differ.
+ */
+datalist?: Array<string>,
+/**
+ * The mask that the input shows its value through, which the value itself doesn't hold.
+ */
+mask?: Mask | null,
+/**
+ * Whether a button beside the input copies its value to the clipboard.
+ */
+copyable?: boolean,
 /**
  * Whether the column takes `null`, which the renderer sends for an empty input.
  */
@@ -2153,6 +2219,35 @@ export type TextInputType = "email" | "number" | "password";
 export type InputMode = "decimal" | "numeric" | "tel" | "url";
 
 /**
+ * The mask that a text input shows its value through. The value that the form holds and sends is
+ * the unmasked one, which the server validates.
+ */
+export type Mask = { "pattern": string } | { "money": {
+/**
+ * The character between groups of three digits, such as `,`.
+ */
+thousands: string,
+/**
+ * The character before the decimals, such as `.`.
+ */
+decimal: string,
+/**
+ * How many digits may follow the decimal character. A whole sum has none.
+ */
+precision: number, } };
+
+/**
+ * A token of the HTML `autocomplete` attribute, which tells the browser what it may fill an input
+ * with (WHATWG HTML, Autofill).
+ */
+export type Autocomplete = "off" | "on" | "name" | "honorific-prefix" | "given-name" | "additional-name" | "family-name" | "honorific-suffix" | "nickname" | "email" | "username" | "new-password" | "current-password" | "one-time-code" | "organization-title" | "organization" | "street-address" | "address-line1" | "address-line2" | "address-line3" | "address-level4" | "address-level3" | "address-level2" | "address-level1" | "country" | "country-name" | "postal-code" | "cc-name" | "cc-number" | "cc-exp" | "cc-csc" | "transaction-currency" | "transaction-amount" | "language" | "bday" | "sex" | "tel" | "tel-national" | "url" | "photo";
+
+/**
+ * How a phone's keyboard capitalizes what is typed, the HTML `autocapitalize` attribute.
+ */
+export type Autocapitalize = "none" | "sentences" | "words" | "characters";
+
+/**
  * A multi-line text input.
  */
 export type Textarea = {
@@ -2176,6 +2271,14 @@ rows?: number | null,
  * Whether the input grows with its text.
  */
 autosize?: boolean,
+/**
+ * How many characters wide the input is. Without it, the input fills its column.
+ */
+cols?: number | null,
+/**
+ * Whether the input asks Grammarly's extension to leave it alone, as for code or a log.
+ */
+disableGrammarly?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -2379,6 +2482,80 @@ relationship?: Relationship | null,
  */
 optionsFrom?: OptionsFrom | null,
 /**
+ * Whether the server finds the options as the user types, from the field-options endpoint's
+ * `?search=`, rather than the select holding them.
+ */
+searchResults?: boolean,
+/**
+ * How long, in milliseconds, the user's typing pauses before a search goes to the server.
+ */
+searchDebounce?: number | null,
+/**
+ * The text shown while the first options load, in place of the catalog's.
+ */
+loadingMessage?: string | null,
+/**
+ * The text shown while a search runs, in place of the catalog's.
+ */
+searchingMessage?: string | null,
+/**
+ * The text shown when a search finds no option, in place of the catalog's.
+ */
+noSearchResultsMessage?: string | null,
+/**
+ * The text shown when there is no option to choose at all, in place of the catalog's.
+ */
+noOptionsMessage?: string | null,
+/**
+ * The text that invites the user to type, shown while the search is empty, in place of the
+ * catalog's.
+ */
+searchPrompt?: string | null,
+/**
+ * Whether the user can't go back to no choice once one is made, even on a nullable column.
+ */
+withoutSelectablePlaceholder?: boolean,
+/**
+ * The side that the list opens on. Without one, it opens below, or above where there is no room
+ * below.
+ */
+position?: SelectPosition | null,
+/**
+ * Whether an option's label that is wider than the list is cut short rather than wrapped.
+ */
+withoutOptionLabelWrapping?: boolean,
+/**
+ * Text shown before the select.
+ */
+prefix?: string | null,
+/**
+ * Text shown after the select.
+ */
+suffix?: string | null,
+/**
+ * An icon shown before the select, after the prefix.
+ */
+prefixIcon?: Icon | null,
+/**
+ * An icon shown after the select, before the suffix.
+ */
+suffixIcon?: Icon | null,
+/**
+ * Whether the user orders the chosen options of a multiple select, which the field writes in
+ * that order.
+ */
+reorderable?: boolean,
+/**
+ * Whether the user may create a related record in a modal, through the related resource's
+ * form, which the field's option-form endpoint serves and saves, and choose it.
+ */
+createOptionForm?: boolean,
+/**
+ * Whether the user may edit the chosen related record in a modal, through the related resource's
+ * form, which the field's option-form endpoint serves and saves.
+ */
+editOptionForm?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -2541,7 +2718,23 @@ value: string,
 /**
  * The option's text.
  */
-label: string, };
+label: string,
+/**
+ * A line under the label that says more of the option.
+ */
+description?: string | null,
+/**
+ * The icon before the label.
+ */
+icon?: Icon | null,
+/**
+ * The URL of the image before the label, such as a person's avatar.
+ */
+image?: string | null,
+/**
+ * The value of the option that this one sits under in a tree, or none at the tree's root.
+ */
+parent?: string | null, };
 
 /**
  * Options of a [`Select`] shown under a heading.
@@ -2582,29 +2775,68 @@ preload?: boolean,
 ignoreRecord?: boolean, };
 
 /**
- * An on/off switch.
+ * The side that the list of a [`Select`] opens on.
  */
-export type Toggle = {
+export type SelectPosition = "top" | "bottom";
+
 /**
- * The icon in the switch's thumb while it is on.
+ * The modal of a [`Select`]'s option form: the form of the related resource that creates a record
+ * to choose, or edits the chosen one, as the user may see it, which the field's option-form
+ * endpoint serves.
  */
-onIcon?: Icon | null,
+export type OptionForm = {
 /**
- * The icon in the switch's thumb while it is off.
+ * The modal's heading, such as "Create tag".
  */
-offIcon?: Icon | null,
+heading: string,
 /**
- * The switch's color while it is on. It defaults to `primary`.
+ * The related resource's slug, which the form's file fields upload for.
  */
-onColor?: Color | null,
+resource: string,
 /**
- * The switch's color while it is off. It defaults to `gray`.
+ * The related resource's URL, under which the form's own relationship selects search.
  */
-offColor?: Color | null,
+resourceUrl: string,
 /**
- * Whether the label sits beside the switch, rather than above it as other fields' labels do.
+ * The form.
  */
-inline?: boolean,
+form: Form,
+/**
+ * The record that the form edits, by field, without the fields that the user may not see, or
+ * none for a create.
+ */
+record?: Record<string, unknown>,
+/**
+ * The route key of the record that the form edits, which its file fields upload for, or none
+ * for a create.
+ */
+recordKey?: string | null,
+/**
+ * The labels of the records that the edited record's relationship fields have chosen.
+ */
+optionLabels: OptionLabels,
+/**
+ * The URLs of the files that the edited record's file fields hold.
+ */
+fileUrls: FileUrls, };
+
+/**
+ * A choice of a record of a related model whose records nest, such as a category under its parent,
+ * shown as a tree. The field-options endpoint serves every option with the `parent` it sits under.
+ */
+export type TreeSelect = {
+/**
+ * Whether the column takes `null`, which the renderer sends when the choice is cleared.
+ */
+nullable?: boolean,
+/**
+ * The relationship whose related records are the tree's items.
+ */
+relationship: Relationship,
+/**
+ * Whether every branch starts expanded, rather than only those above the chosen record.
+ */
+expanded?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -2758,8 +2990,190 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
- * A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
- * string, or without a time, a calendar date as `YYYY-MM-DD`.
+ * An on/off switch.
+ */
+export type Toggle = {
+/**
+ * The icon in the switch's thumb while it is on.
+ */
+onIcon?: Icon | null,
+/**
+ * The icon in the switch's thumb while it is off.
+ */
+offIcon?: Icon | null,
+/**
+ * The switch's color while it is on. It defaults to `primary`.
+ */
+onColor?: Color | null,
+/**
+ * The switch's color while it is off. It defaults to `gray`.
+ */
+offColor?: Color | null,
+/**
+ * Whether the label sits beside the switch, rather than above it as other fields' labels do.
+ */
+inline?: boolean,
+/**
+ * Whether the switch must be on, as Laravel's `accepted` rule checks, such as for agreeing to
+ * terms.
+ */
+accepted?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string,
+/**
+ * The label of the input.
+ */
+label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>,
+/**
+ * The pages that leave the field out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean,
+/**
+ * Text shown in the empty input.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the input.
+ */
+helperText?: string | null,
+/**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
+/**
+ * The icon beside the hint.
+ */
+hintIcon?: Icon | null,
+/**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
+
+/**
+ * A date and time input, which a date picker is too: a text input of the date with a calendar in a
+ * popup, and an input of the time, or with `native`, the browser's own input. The wire carries an
+ * instant as an RFC 3339 string, or without a time, a calendar date as `YYYY-MM-DD`.
  */
 export type DateTimePicker = {
 /**
@@ -2797,6 +3211,38 @@ prefixIcon?: Icon | null,
  * The icon after the input.
  */
 suffixIcon?: Icon | null,
+/**
+ * Whether the input is the browser's own date and time input rather than the calendar.
+ */
+native?: boolean,
+/**
+ * The day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday, or the locale's.
+ */
+firstDayOfWeek?: number | null,
+/**
+ * The dates that can't be picked, as `YYYY-MM-DD`.
+ */
+disabledDates?: Array<string>,
+/**
+ * The step of the hours: the time's hour is a multiple of it.
+ */
+hoursStep?: number | null,
+/**
+ * The step of the minutes: the time's minute is a multiple of it.
+ */
+minutesStep?: number | null,
+/**
+ * The step of the seconds: the time's second is a multiple of it.
+ */
+secondsStep?: number | null,
+/**
+ * Whether picking a date closes the calendar, which it does unless this is `false`.
+ */
+closeOnDateSelection?: boolean | null,
+/**
+ * The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.
+ */
+defaultFocusedDate?: string | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -3135,6 +3581,18 @@ boolean?: boolean,
  * Whether the options are laid out in a row rather than stacked.
  */
 inline?: boolean,
+/**
+ * How many columns the options are laid out in at each breakpoint. One below the first.
+ */
+columns?: Breakpoints<number>,
+/**
+ * The order the options fill the columns in. It defaults to across, row by row.
+ */
+gridDirection?: GridDirection | null,
+/**
+ * The values of the options that show but can't be chosen, which the server refuses too.
+ */
+disabledOptions?: Array<string>,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -3497,7 +3955,25 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
+
+/**
+ * An action that an entry shows beside its value, with what it is on the record that the page shows.
+ * The View page receives its state; anywhere else, it has none, and the action doesn't show.
+ */
+export type EntryAction = {
+/**
+ * The action, as the user may see it.
+ */
+action: Action,
+/**
+ * What the action is on the record. None when the record hides it.
+ */
+state?: RecordActionState | null, };
 
 /**
  * Read-only text under a label, which writes nothing. The record carries its value under its
@@ -3568,6 +4044,64 @@ bulleted?: boolean,
  */
 limitList?: number | null,
 /**
+ * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
+ */
+expandableLimitedList?: boolean,
+/**
+ * The text that splits a text value into the items of a list, as in `","`.
+ */
+separator?: string | null,
+/**
+ * Whether the value is HTML that the server rendered from Markdown or sanitized, which the entry
+ * shows as rich content.
+ */
+html?: boolean,
+/**
+ * How many words show before the text is cut, with the whole text on hover.
+ */
+words?: number | null,
+/**
+ * The size of the text. It defaults to small.
+ */
+size?: TextSize | null,
+/**
+ * The weight of the text. It defaults to normal.
+ */
+weight?: FontWeight | null,
+/**
+ * The font of the text. It defaults to the panel's sans-serif.
+ */
+fontFamily?: FontFamily | null,
+/**
+ * How long the date of a `format` is written, medium without one.
+ */
+dateStyle?: DateStyle | null,
+/**
+ * How long the time of a `format` is written, short without one.
+ */
+timeStyle?: DateStyle | null,
+/**
+ * The moment shown on hover or focus of a timestamp, in this format.
+ */
+dateTooltip?: DateFormat | null,
+/**
+ * The IANA time zone that a timestamp shows in, rather than the panel's.
+ */
+timezone?: string | null,
+/**
+ * The color of the icon. It defaults to the muted text's.
+ */
+iconColor?: Color | null,
+/**
+ * Where the icon sits: before the value by default, or after it.
+ */
+iconPosition?: IconPosition | null,
+/**
+ * `false` when the text stays on one line, cut at the entry's edge, rather than wrapping onto
+ * more.
+ */
+wrap?: boolean | null,
+/**
  * The key of the entry's value in the record.
  */
 name: string,
@@ -3614,7 +4148,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
@@ -3650,6 +4188,23 @@ icons?: Array<ValueIcon>,
  */
 colors?: Array<ValueColor>,
 /**
+ * The words of the values, which show beside their icons, or with `iconOnly`, on hover and
+ * focus of them. They also name the icons to assistive technology.
+ */
+labels?: Array<ValueLabel>,
+/**
+ * Whether an icon shows alone, with its value's label on hover and focus.
+ */
+iconOnly?: boolean,
+/**
+ * The size of the icons. It defaults to large.
+ */
+size?: IconSize | null,
+/**
+ * Whether the icons of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
  * The key of the entry's value in the record.
  */
 name: string,
@@ -3696,7 +4251,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * An entry that shows a JSON object of text as a table, one row per key.
@@ -3757,7 +4316,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * An entry that shows the image at its value's URL, or the images of a list of URLs, as an
@@ -3794,6 +4357,26 @@ stacked?: boolean,
  */
 limit?: number | null,
 /**
+ * The width of each image, in CSS pixels. It follows the image's own proportions by default.
+ */
+imageWidth?: number | null,
+/**
+ * Whether the images are cropped to squares.
+ */
+square?: boolean,
+/**
+ * The width of the ring that sets stacked images apart, in CSS pixels.
+ */
+ring?: number | null,
+/**
+ * How far each stacked image overlaps the one before it, in CSS pixels.
+ */
+overlap?: number | null,
+/**
+ * Whether the images of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
  * The key of the entry's value in the record.
  */
 name: string,
@@ -3840,12 +4423,17 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
- * An entry that repeats its `children`, entries and layouts of them, once for each record that a
- * relation relates. The record carries, under its `name`, the [`EntryStates`](super::EntryStates)
- * of the children for each related record, in order.
+ * An entry that repeats its `children`, entries and layouts of them, once for each item: each record
+ * that a relation relates, or each item of a list column. The record carries, under its `name`, the
+ * [`EntryStates`](super::EntryStates) of the children for each item, in order. With `table`, the
+ * items are the rows of a table, whose cells are the children.
  */
 export type RepeatableEntry = {
 /**
@@ -3861,6 +4449,15 @@ grid?: Breakpoints<number>,
  */
 children: Array<Component>,
 /**
+ * The columns of the table that the items are the rows of, one for each child in order.
+ * Without any, each item is a card of its own.
+ */
+table?: Array<RepeatableEntryColumn>,
+/**
+ * `false` when the items show without the card around each of them.
+ */
+contained?: boolean | null,
+/**
  * The key of the entry's value in the record.
  */
 name: string,
@@ -3907,11 +4504,172 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
+
+/**
+ * A column of a [`RepeatableEntry`]'s table, which heads the cells of one of its children.
+ */
+export type RepeatableEntryColumn = {
+/**
+ * The column's header.
+ */
+label: string,
+/**
+ * Whether the header is only read out to screen readers.
+ */
+hiddenHeaderLabel?: boolean,
+/**
+ * Whether a long header wraps onto more lines.
+ */
+wrapHeader?: boolean,
+/**
+ * How the header and its cells align. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's width, as a CSS length such as `12rem`.
+ */
+width?: string | null, };
+
+/**
+ * An entry that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color, as a
+ * [`ColorColumn`](super::ColorColumn) does. A list shows a swatch per color.
+ */
+export type ColorEntry = {
+/**
+ * Whether a button copies the color to the clipboard.
+ */
+copyable?: boolean,
+/**
+ * Whether the swatches of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string,
+/**
+ * The label, above the value or beside it.
+ */
+label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean,
+/**
+ * The pages that leave the entry out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the value.
+ */
+helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
+
+/**
+ * An entry that shows its value as code, highlighted in its `language`, in the panel's monospace
+ * font. A JSON value that isn't text shows indented.
+ */
+export type CodeEntry = {
+/**
+ * The language that the code is highlighted as, or none for plain text.
+ */
+language?: Language | null,
+/**
+ * Whether a button copies the code to the clipboard.
+ */
+copyable?: boolean,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string,
+/**
+ * The label, above the value or beside it.
+ */
+label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean,
+/**
+ * The pages that leave the entry out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the value.
+ */
+helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its
- * components are laid out like the form's.
+ * components are laid out in its own `columns`, or else like the form's.
  */
 export type Section = {
 /**
@@ -3923,6 +4681,28 @@ heading: string,
  */
 description?: string | null,
 /**
+ * The icon before the heading.
+ */
+icon?: Icon | null,
+/**
+ * The columns that the section lays its components out in. Without them, it lays them out in
+ * its form's or infolist's.
+ */
+columns?: Breakpoints<number>,
+/**
+ * Whether the heading and the description sit beside the components, from the `md`
+ * breakpoint up, rather than above them.
+ */
+aside?: boolean,
+/**
+ * Whether the section is drawn tighter, as one in a narrow column is.
+ */
+compact?: boolean,
+/**
+ * Whether the section is drawn with less weight than the others, on the inset surface.
+ */
+secondary?: boolean,
+/**
  * Whether the user can collapse the section.
  */
 collapsible?: boolean,
@@ -3930,6 +4710,11 @@ collapsible?: boolean,
  * Whether a collapsible section starts collapsed.
  */
 collapsed?: boolean,
+/**
+ * Whether the browser remembers that the user collapsed or expanded the section, for their next
+ * visit.
+ */
+persistCollapsed?: boolean,
 /**
  * How many of its parent's grid columns the section spans. It defaults to all of them.
  */
@@ -3944,9 +4729,18 @@ columnStart?: Breakpoints<number>,
  */
 lazy?: string | null,
 /**
- * The actions under a form section's components, which its edit page shows.
+ * The form actions in the section's header, beside its heading.
  */
-footerActions?: Array<SectionAction>,
+headerActions?: Array<FormAction>,
+/**
+ * The actions under a form section's components.
+ */
+footerActions?: Array<SectionFooterAction>,
+/**
+ * `false` when the section keeps the fixed width of an aside in its `Flex` row, rather than
+ * taking the room that the row leaves.
+ */
+grow?: boolean | null,
 /**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
  * otherwise, from the `sm` breakpoint up.
@@ -3955,12 +4749,30 @@ inlineLabel?: boolean,
 /**
  * The fields, entries and layouts inside the section.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
- * An action in a form section's footer.
+ * A built-in action in a form section's footer.
  */
 export type SectionAction = "saveSection";
+
+/**
+ * An action in a form section's footer: the built-in that saves the section alone, written as its
+ * name, or a form action.
+ */
+export type SectionFooterAction = SectionAction | FormAction;
 
 /**
  * Lays out components in as many columns as `columns` sets for the width of the screen, and in one
@@ -3988,7 +4800,19 @@ inlineLabel?: boolean,
 /**
  * The fields and layouts inside the grid.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A choice among options shown as buttons, each with its own color and icon. On a list column it
@@ -4025,6 +4849,37 @@ multiple?: boolean,
  * Whether the buttons are joined into one control rather than spaced apart.
  */
 grouped?: boolean,
+/**
+ * How many columns the buttons are laid out in at each breakpoint. Without any, they sit in a
+ * row that wraps.
+ */
+columns?: Breakpoints<number>,
+/**
+ * The order the buttons fill the columns in. It defaults to across, row by row.
+ */
+gridDirection?: GridDirection | null,
+/**
+ * The values of the options whose buttons show but can't be pressed, which the server refuses
+ * too.
+ */
+disabledOptions?: Array<string>,
+/**
+ * The tooltip of an option's button, keyed by the option's value.
+ */
+tooltips?: { [key in string]: string },
+/**
+ * The buttons' size. It defaults to a form control's, `md`.
+ */
+size?: ActionSize | null,
+/**
+ * Whether the buttons show their icons alone, each named by its label and explained by its
+ * tooltip.
+ */
+hiddenButtonLabels?: boolean,
+/**
+ * Whether the buttons stretch to fill the field's width.
+ */
+fullWidth?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -4192,6 +5047,30 @@ separator?: string | null,
  */
 suggestions?: Array<string>,
 /**
+ * Text shown before each tag in its chip, which the value doesn't hold.
+ */
+tagPrefix?: string | null,
+/**
+ * Text shown after each tag in its chip, which the value doesn't hold.
+ */
+tagSuffix?: string | null,
+/**
+ * The keys that add the tag typed so far, besides Enter.
+ */
+splitKeys?: Array<SplitKey>,
+/**
+ * The color of the tags' chips. It defaults to the neutral one.
+ */
+color?: Color | null,
+/**
+ * The fewest tags that may be added, when any is.
+ */
+minItems?: number | null,
+/**
+ * The most tags that may be added. The renderer stops taking more once they are.
+ */
+maxItems?: number | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -4342,6 +5221,11 @@ prefixActions?: Array<FormAction>,
  * The actions after the input, inside its box.
  */
 suffixActions?: Array<FormAction>, };
+
+/**
+ * A key that adds the tag typed so far, written as the `KeyboardEvent.key` it matches.
+ */
+export type SplitKey = "Tab" | " " | "," | ";";
 
 /**
  * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
@@ -4364,6 +5248,22 @@ keyPlaceholder?: string | null,
  */
 valuePlaceholder?: string | null,
 /**
+ * Whether the user may add rows.
+ */
+addable?: boolean,
+/**
+ * Whether the user may delete rows.
+ */
+deletable?: boolean,
+/**
+ * Whether the user may change the keys of the rows that are there.
+ */
+editableKeys?: boolean,
+/**
+ * Whether the user may change the values.
+ */
+editableValues?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -4516,13 +5416,27 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
- * A color input. The wire carries the color as hex text, such as `#f59e0b`.
+ * A color input. The wire carries the color as CSS text in the picker's `format`: hex by default,
+ * such as `#f59e0b`.
  */
 export type ColorPicker = {
 /**
- * Whether the column takes `null`, which an empty input then sends.
+ * Whether the column takes `null`, which an empty input then sends, and which a button clears
+ * the color to.
  */
 nullable?: boolean,
+/**
+ * How the color is written. It defaults to hex.
+ */
+format?: ColorFormat | null,
+/**
+ * Whether the color may be transparent, which a slider then sets.
+ */
+alpha?: boolean,
+/**
+ * Colors that the picker offers to choose at once, as CSS colors.
+ */
+swatches?: Array<string>,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -4676,14 +5590,37 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
- * A time of day input. The wire carries the time as `HH:MM:SS`, or `HH:MM` without seconds, which no
- * time zone shifts. An empty input sends `null`.
+ * How a color picker writes its color: as CSS text in one of these notations.
+ */
+export type ColorFormat = "hex" | "rgb" | "hsl" | "oklch";
+
+/**
+ * A time of day input: a time input of segments for the hours, the minutes and the seconds, a list
+ * of the times its steps allow, or with `native`, the browser's own input. The wire carries the time
+ * as `HH:MM:SS`, or `HH:MM` without seconds, which no time zone shifts. An empty input sends `null`.
  */
 export type TimePicker = {
 /**
  * Whether the input picks hours and minutes only, without seconds.
  */
 withoutSeconds?: boolean,
+/**
+ * Whether the input is the browser's own time input.
+ */
+native?: boolean,
+/**
+ * The earliest time the input accepts, as `HH:MM:SS`.
+ */
+minTime?: string | null,
+/**
+ * The latest time the input accepts, as `HH:MM:SS`.
+ */
+maxTime?: string | null,
+/**
+ * The step of the minutes: the time's minute is a multiple of it, and the input lists only the
+ * times it allows.
+ */
+minutesStep?: number | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -4851,9 +5788,33 @@ options?: Array<SelectOption>,
  */
 columns?: Breakpoints<number>,
 /**
+ * The order the options fill the columns in. It defaults to across, row by row.
+ */
+gridDirection?: GridDirection | null,
+/**
  * Whether the list offers to check or uncheck every option at once.
  */
 bulkToggleable?: boolean,
+/**
+ * Whether a search box above the options shows only those whose label holds what is typed.
+ */
+searchable?: boolean,
+/**
+ * The text shown under an option's label, keyed by the option's value.
+ */
+descriptions?: { [key in string]: string },
+/**
+ * The values of the options that show but can't be checked, which the server refuses too.
+ */
+disabledOptions?: Array<string>,
+/**
+ * The fewest options that may be checked, when any is.
+ */
+minItems?: number | null,
+/**
+ * The most options that may be checked. The renderer stops offering more once they are.
+ */
+maxItems?: number | null,
 /**
  * The relationship whose related records are the options, when the field edits one.
  */
@@ -5011,6 +5972,11 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
+ * The order in which a choice's options fill its columns.
+ */
+export type GridDirection = "row" | "column";
+
+/**
  * A labelled group of components in a border, laid out in its own columns.
  */
 export type Fieldset = {
@@ -5073,6 +6039,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
  */
 columnStart?: Breakpoints<number>,
 /**
+ * `false` when the group keeps the fixed width of an aside in its `Flex` row, rather than
+ * taking the room that the row leaves.
+ */
+grow?: boolean | null,
+/**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
  * otherwise, from the `sm` breakpoint up.
  */
@@ -5097,7 +6068,7 @@ hiddenWhen?: Expr | null, };
 /**
  * Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
  * it, and the conditions over the form's values that show or hide it. Its fields carry them too, so
- * that a field it hides submits nothing.
+ * that a field it hides submits nothing. A layout whose every component hides hides too.
  */
 export type Visibility = {
 /**
@@ -5114,7 +6085,8 @@ visibleWhen?: Expr | null,
 hiddenWhen?: Expr | null, };
 
 /**
- * A notice among a form's components, such as a warning about what saving does. It writes nothing.
+ * A notice among a form's components, such as a warning about what saving does, with actions of
+ * its own. It writes nothing.
  */
 export type Callout = {
 /**
@@ -5147,6 +6119,14 @@ columnSpan?: Breakpoints<ColumnSpan>,
  */
 columnStart?: Breakpoints<number>,
 /**
+ * The form actions under the description.
+ */
+footerActions?: Array<FormAction>,
+/**
+ * The form actions at the end of the heading's row, such as one that dismisses the notice.
+ */
+controlActions?: Array<FormAction>,
+/**
  * The pages that leave the layout out.
  */
 hiddenOn?: Array<Operation>,
@@ -5166,9 +6146,23 @@ hiddenWhen?: Expr | null, };
  */
 export type Tabs = {
 /**
- * Whether the tabs read down a list beside their content, rather than across above it.
+ * Whether the tabs read down a list beside their content, rather than across above it. Below
+ * the `md` breakpoint they read across, in a strip that scrolls.
  */
 vertical?: boolean,
+/**
+ * The `key` of the tab that opens when the URL names none. It defaults to the first.
+ */
+activeTab?: string | null,
+/**
+ * Whether the tabs and their content sit in a box of their own.
+ */
+contained?: boolean,
+/**
+ * Whether the browser remembers the tab that the user opened, which opens on their next visit
+ * when the URL names none.
+ */
+persistTab?: boolean,
 /**
  * How many of its parent's grid columns the tabs span. It defaults to all of them.
  */
@@ -5185,10 +6179,23 @@ inlineLabel?: boolean,
 /**
  * The tabs: `Tab` components.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
- * One tab of [`Tabs`], whose components are laid out like the form's.
+ * One tab of [`Tabs`], whose components are laid out in its own `columns`, or else like the
+ * form's.
  */
 export type Tab = {
 /**
@@ -5204,16 +6211,64 @@ label: string,
  */
 icon?: Icon | null,
 /**
+ * The badge after the tab's text.
+ */
+badge?: string | null,
+/**
+ * The field whose number of items the badge after the tab's text shows, as the user changes
+ * it.
+ */
+badgeCount?: string | null,
+/**
+ * The badge's color. It defaults to gray.
+ */
+badgeColor?: Color | null,
+/**
+ * The columns that the tab lays its components out in. Without them, it lays them out in its
+ * form's.
+ */
+columns?: Breakpoints<number>,
+/**
  * The fields, entries and layouts of the tab.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A form filled in one `Step` at a time. The server validates each step's fields before the next
  * one opens, over the Precognition protocol on the form's own route, and the form submits on the
- * last step. The page keeps the open step's `key` in the `step` query string.
+ * last step. The page keeps the open step's `key` in the `step` query string. On the View page,
+ * and wherever the form is disabled, every step can be opened.
  */
 export type Wizard = {
+/**
+ * The pages on which every step can be opened from the list of steps, without validating the
+ * steps before it.
+ */
+skippableOn?: Array<Operation>,
+/**
+ * The `key` of the step that opens when the URL names none. It defaults to the first.
+ */
+startStep?: string | null,
+/**
+ * The text of the button that submits the form on the last step, rather than the page's own.
+ */
+submitLabel?: string | null,
+/**
+ * The icon of a step that the user has completed. It defaults to a check.
+ */
+completedIcon?: Icon | null,
 /**
  * How many of its parent's grid columns the wizard spans. It defaults to all of them.
  */
@@ -5225,10 +6280,23 @@ columnStart?: Breakpoints<number>,
 /**
  * The steps: `Step` components.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
- * One step of a [`Wizard`], whose components are laid out like the form's.
+ * One step of a [`Wizard`], whose components are laid out in its own `columns`, or else like the
+ * form's. A step that its conditions hide is skipped.
  */
 export type Step = {
 /**
@@ -5248,9 +6316,26 @@ description?: string | null,
  */
 icon?: Icon | null,
 /**
+ * The columns that the step lays its components out in. Without them, it lays them out in its
+ * form's.
+ */
+columns?: Breakpoints<number>,
+/**
  * The fields and layouts of the step.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the
@@ -6250,6 +7335,650 @@ visibleWhen?: Expr | null,
 hiddenWhen?: Expr | null, };
 
 /**
+ * A range of dates, or of dates and times, that one calendar picks from its start to its end: one
+ * control over two fields, the two [`DateTimePicker`](super::DateTimePicker)s of its `children`, each
+ * of which writes its own column as a picker does. Its fields carry its conditions too, so that a
+ * range it hides submits neither of them.
+ */
+export type DateRangePicker = {
+/**
+ * The label of the range, which names its group of inputs.
+ */
+label: string,
+/**
+ * Text shown under the inputs.
+ */
+helperText?: string | null,
+/**
+ * How many of its parent's grid columns the range spans.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the range starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The picker of the start, then the picker of the end.
+ */
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * A slider over a number, or with `range`, over a pair of numbers from a low end to a high end,
+ * whose thumbs move from `minValue` to `maxValue` by `step`. The wire carries the number, or the pair
+ * as a JSON array.
+ */
+export type Slider = {
+/**
+ * The lowest value.
+ */
+minValue: number,
+/**
+ * The highest value.
+ */
+maxValue: number,
+/**
+ * The amount each move adds or takes away: the value is `minValue` plus a multiple of it.
+ */
+step?: number | null,
+/**
+ * Whether the value is a pair, a low end and a high end, each with a thumb of its own.
+ */
+range?: boolean,
+/**
+ * Whether the column takes `null`, which a slider never sends, so that an empty value shows the
+ * thumbs at the lowest value.
+ */
+nullable?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string,
+/**
+ * The label of the input.
+ */
+label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>,
+/**
+ * The pages that leave the field out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean,
+/**
+ * Text shown in the empty input.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the input.
+ */
+helperText?: string | null,
+/**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
+/**
+ * The icon beside the hint.
+ */
+hintIcon?: Icon | null,
+/**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
+
+/**
+ * An editor of code, which highlights its `language` and keeps the text as written. The wire carries
+ * the text, which the server parses into the column's JSON on a JSON column.
+ */
+export type CodeEditor = {
+/**
+ * The language that the editor highlights, or none for plain text.
+ */
+language?: Language | null,
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty editor.
+ */
+nullable?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string,
+/**
+ * The label of the input.
+ */
+label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>,
+/**
+ * The pages that leave the field out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean,
+/**
+ * Text shown in the empty input.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the input.
+ */
+helperText?: string | null,
+/**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
+/**
+ * The icon beside the hint.
+ */
+hintIcon?: Icon | null,
+/**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
+
+/**
+ * A language that a code editor highlights and checks.
+ */
+export type Language = "json";
+
+/**
+ * Lays out its components in a row from the breakpoint `from` up, and under one another below it.
+ * In the row, a component whose `grow` is `false` keeps the fixed width of an aside, and the others
+ * share the room that is left, as a main column and a sidebar do.
+ */
+export type Flex = {
+/**
+ * The breakpoint from which the components sit in a row. Without it, they always do.
+ */
+from?: Breakpoint | null,
+/**
+ * How many of its parent's grid columns the row spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the row starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The components of the row, in order.
+ */
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * Fields fused into one control under one label, such as a postal code and a city: they sit side
+ * by side in one box, in its `columns`, each named by its own label for assistive technology
+ * alone, and their errors show under the box together.
+ */
+export type FusedGroup = {
+/**
+ * The label of the fused fields.
+ */
+label: string,
+/**
+ * The columns that the fields share, at each breakpoint. Without them, the fields share one
+ * row.
+ */
+columns?: Breakpoints<number>,
+/**
+ * How many of its parent's grid columns the group spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the group starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The fused fields.
+ */
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * A placeholder among a form's or an infolist's components for something that has nothing to show
+ * yet, with an icon, a heading and a description. It writes nothing.
+ */
+export type EmptyState = {
+/**
+ * What has nothing to show, as in "No sponsors yet".
+ */
+heading: string,
+/**
+ * The text under the heading, such as what to do next.
+ */
+description?: string | null,
+/**
+ * The icon above the heading.
+ */
+icon?: Icon | null,
+/**
+ * How many of its parent's grid columns the placeholder spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the placeholder starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * A line of text among a form's components, which writes nothing.
+ */
+export type TextPrime = {
+/**
+ * The words.
+ */
+content: string,
+/**
+ * The text's color. It defaults to the muted text's.
+ */
+color?: Color | null,
+/**
+ * How many of its parent's grid columns the text spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the text starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * An icon among a form's components, which writes nothing. With a `label`, assistive technology
+ * reads it and a tooltip shows it; without one, it is decorative.
+ */
+export type IconPrime = {
+/**
+ * The icon.
+ */
+icon: Icon,
+/**
+ * The icon's color. It defaults to the muted text's.
+ */
+color?: Color | null,
+/**
+ * What the icon says, for assistive technology and in a tooltip.
+ */
+label?: string | null,
+/**
+ * How many of its parent's grid columns the icon spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the icon starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * An image among a form's components, which writes nothing: one with its text alternative, or a
+ * decorative one, which assistive technology skips.
+ */
+export type ImagePrime = {
+/**
+ * The image's URL.
+ */
+url: string,
+/**
+ * The image's text alternative. A decorative image has none.
+ */
+alt?: string | null,
+/**
+ * The image's width in CSS pixels. Without it, the image fills its column.
+ */
+imageWidth?: number | null,
+/**
+ * The image's height in CSS pixels. Without it, the image keeps its proportions.
+ */
+imageHeight?: number | null,
+/**
+ * How many of its parent's grid columns the image spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the image starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * A bulleted list of lines among a form's components, which writes nothing.
+ */
+export type UnorderedList = {
+/**
+ * The lines, in order.
+ */
+items: Array<string>,
+/**
+ * How many of its parent's grid columns the list spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the list starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
  * A form field that a component of the host's asset module renders, by the name it registers,
  * with the field's props and the host's own, typed by the field's `Props`.
  */
@@ -6481,7 +8210,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * A table column whose cells a component of the host's asset module renders, as [`CustomField`]
@@ -6539,7 +8272,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * The list page of a resource.
@@ -6651,7 +8396,74 @@ emptyStateIcon?: Icon | null,
 /**
  * How often the list reloads its records, in milliseconds.
  */
-pollingInterval?: number | null, };
+pollingInterval?: number | null,
+/**
+ * Where the row actions show, after the other columns without one.
+ */
+recordActionsPosition?: RecordActionsPosition | null,
+/**
+ * The heading above the table.
+ */
+heading?: string | null,
+/**
+ * The text under the table's heading.
+ */
+description?: string | null,
+/**
+ * Whether every other row is tinted, which helps the eye follow a wide row.
+ */
+striped?: boolean,
+/**
+ * Whether lines part the columns as they part the rows.
+ */
+columnBorders?: boolean,
+/**
+ * Whether a phone shows the table's rows as rows of cells, which scroll sideways, rather than
+ * as cards of label and value pairs.
+ */
+withoutStackedOnMobile?: boolean,
+/**
+ * How each record lays its columns out as a card, rather than as a row of cells, on every
+ * screen. The table then has no header, and sorts through a select.
+ */
+columnsLayout?: Array<ColumnLayout>,
+/**
+ * How many cards of the columns layout show side by side at each breakpoint, one without it.
+ */
+contentGrid?: Breakpoints<number> | null,
+/**
+ * The headings over groups of the columns.
+ */
+columnGroups?: Array<ColumnGroup>,
+/**
+ * Whether the table is read-only for the user: it offers no actions, and the server refuses
+ * a run of one.
+ */
+readOnly?: boolean,
+/**
+ * The names of the list page's header actions that the empty state offers.
+ */
+emptyStateActions?: Array<string>,
+/**
+ * A host's component in the place of the empty state.
+ */
+emptyStateComponent?: EmptyStateComponent | null,
+/**
+ * What a click on a row does: it opens the row's URL without one.
+ */
+recordClick?: RecordClick | null,
+/**
+ * Whether a row's URL opens in a new tab.
+ */
+openRecordUrlInNewTab?: boolean,
+/**
+ * What an expanded row shows of its record, whose entries load as the row expands.
+ */
+expansion?: Infolist | null,
+/**
+ * Whether expanding a row collapses the one expanded before.
+ */
+expandSingle?: boolean, };
 
 /**
  * An import of a list's records from a CSV file, whose dialog maps the file's columns to the
@@ -6719,6 +8531,94 @@ export type TableDensity = "compact" | "comfortable";
  * Where a table's column manager opens.
  */
 export type ColumnManagerLayout = "dropdown" | "modal";
+
+/**
+ * Where a table's row actions show. They stay in view as the other columns scroll sideways.
+ */
+export type RecordActionsPosition = "afterColumns" | "beforeColumns" | "beforeCells";
+
+/**
+ * A part of a table's columns layout, which lays each record out as a card of its columns rather
+ * than as a row of cells: a column, or a layout of parts, as Filament's `Split`, `Stack` and `Panel`.
+ */
+export type ColumnLayout = { "type": "column",
+/**
+ * The column's name, as the table's `columns` hold it.
+ */
+name: string, } | { "type": "split",
+/**
+ * The parts, in order.
+ */
+components: Array<ColumnLayout>,
+/**
+ * The breakpoint from which the parts sit side by side. Without one, they always do.
+ */
+from?: Breakpoint | null, } | { "type": "stack",
+/**
+ * The parts, in order.
+ */
+components: Array<ColumnLayout>,
+/**
+ * How the parts align across the stack. It defaults to the start.
+ */
+alignment?: Alignment | null, } | { "type": "panel",
+/**
+ * The parts, in order.
+ */
+components: Array<ColumnLayout>,
+/**
+ * Whether a button collapses and expands the panel.
+ */
+collapsible?: boolean,
+/**
+ * Whether a collapsible panel starts collapsed.
+ */
+collapsed?: boolean, };
+
+/**
+ * A heading over some of a table's columns, which shows above their own headers.
+ */
+export type ColumnGroup = {
+/**
+ * The heading's text.
+ */
+label: string,
+/**
+ * The names of the columns under the heading, in order.
+ */
+columns: Array<string>,
+/**
+ * How the heading aligns over its columns. It defaults to the center.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the heading wraps onto more lines rather than widen its columns.
+ */
+wrapHeader?: boolean, };
+
+/**
+ * Where a cell's content sits within the height of its row.
+ */
+export type VerticalAlignment = "start" | "center" | "end";
+
+/**
+ * What a click on a table's row does. A table whose rows do nothing is `without_record_url`.
+ */
+export type RecordClick = "page" | "select" | "expand" | "preview";
+
+/**
+ * A host's component in the place of a table's empty state, by the name that its asset module
+ * registers it under, as a render hook's component.
+ */
+export type EmptyStateComponent = {
+/**
+ * The name that the asset module registers the component under.
+ */
+component: string,
+/**
+ * What the component receives as `props`.
+ */
+props: JsonValue, };
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
@@ -6794,13 +8694,25 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
  * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
  * carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn;
+export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn | { "component": "ColorColumn" } & ColorColumn;
 
 /**
  * The props every built-in column has.
@@ -6845,7 +8757,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * The color of the cells whose value is `value`, the column's value as the record carries it.
@@ -6872,6 +8796,28 @@ value: JsonValue,
  * The text shown for the value.
  */
 label: string, };
+
+/**
+ * What a column's closures, such as `tooltip_using`, give one record's cell. The list's row carries
+ * it under [`CELL_STATES`], and it wins over the column's own props.
+ */
+export type CellState = {
+/**
+ * The text shown on hover or focus of the cell.
+ */
+tooltip?: string | null,
+/**
+ * The color of the cell's value.
+ */
+color?: Color | null,
+/**
+ * The icon of the cell's value.
+ */
+icon?: Icon | null,
+/**
+ * The text shown, smaller, below the value.
+ */
+description?: string | null, };
 
 /**
  * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
@@ -6955,6 +8901,63 @@ limitList?: number | null,
  */
 tooltip?: string | null,
 /**
+ * Whether the value is HTML that the server rendered from Markdown or sanitized, which the cell
+ * shows as rich content.
+ */
+html?: boolean,
+/**
+ * How many words show before the text is cut, with the whole text on hover.
+ */
+words?: number | null,
+/**
+ * The size of the text. It defaults to small, the table's own.
+ */
+size?: TextSize | null,
+/**
+ * The weight of the text. It defaults to normal.
+ */
+weight?: FontWeight | null,
+/**
+ * The font of the text. It defaults to the panel's sans-serif.
+ */
+fontFamily?: FontFamily | null,
+/**
+ * How long the date of a `format` is written, medium without one, as in "Mar 4, 2026".
+ */
+dateStyle?: DateStyle | null,
+/**
+ * How long the time of a `format` is written, short without one, as in "2:30 PM".
+ */
+timeStyle?: DateStyle | null,
+/**
+ * The moment shown on hover or focus of a timestamp, in this format.
+ */
+dateTooltip?: DateFormat | null,
+/**
+ * The IANA time zone that a timestamp shows in, rather than the panel's.
+ */
+timezone?: string | null,
+/**
+ * Whether a list shows one item per line, each after a bullet.
+ */
+bulleted?: boolean,
+/**
+ * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
+ */
+expandableLimitedList?: boolean,
+/**
+ * The text that splits a text value into the items of a list, as in `","`.
+ */
+separator?: string | null,
+/**
+ * The name of the record action that a click on the cell runs, when the record offers it.
+ */
+action?: string | null,
+/**
+ * Whether a click on the cell does nothing, rather than what a click on its row does.
+ */
+withoutClick?: boolean,
+/**
  * The column the cell shows, which is also the record's key.
  */
 name: string,
@@ -6993,7 +8996,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * How a [`TextColumn`] shows a timestamp or a date.
@@ -7015,7 +9030,40 @@ decimalPlaces?: number | null,
 /**
  * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
  */
-currency?: string | null, };
+currency?: string | null,
+/**
+ * What the value is divided by before it shows, as `100` for an amount stored in cents.
+ */
+divideBy?: number | null,
+/**
+ * The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the viewer's.
+ */
+locale?: string | null,
+/**
+ * Whether the number shows in its short form, as in "1.2K" or "₫12M".
+ */
+compact?: boolean, };
+
+/**
+ * The size of a [`TextColumn`]'s text.
+ */
+export type TextSize = "xs" | "sm" | "md" | "lg";
+
+/**
+ * The weight of a [`TextColumn`]'s text.
+ */
+export type FontWeight = "thin" | "extralight" | "light" | "normal" | "medium" | "semibold" | "bold" | "extrabold" | "black";
+
+/**
+ * The font of a [`TextColumn`]'s text, one of the panel's three.
+ */
+export type FontFamily = "sans" | "serif" | "mono";
+
+/**
+ * How long a date or a time is written in the viewer's locale, as the `dateStyle` and `timeStyle`
+ * of the browser's `Intl.DateTimeFormat` write it.
+ */
+export type DateStyle = "short" | "medium" | "long" | "full";
 
 /**
  * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
@@ -7051,6 +9099,14 @@ icons?: Array<ValueIcon>,
  */
 colors?: Array<ValueColor>,
 /**
+ * The size of each icon. It defaults to large.
+ */
+size?: IconSize | null,
+/**
+ * Whether the icons of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
  * The column the cell shows, which is also the record's key.
  */
 name: string,
@@ -7089,7 +9145,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * The icon of the cells whose value is `value`, the column's value as the record carries it.
@@ -7103,6 +9171,11 @@ value: JsonValue,
  * The icon shown for the value.
  */
 icon: Icon, };
+
+/**
+ * The size of an [`IconColumn`]'s icons.
+ */
+export type IconSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 
 /**
  * A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
@@ -7138,6 +9211,27 @@ stacked?: boolean,
  */
 limit?: number | null,
 /**
+ * The width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at its
+ * height.
+ */
+imageWidth?: number | null,
+/**
+ * Whether the images are cropped to squares.
+ */
+square?: boolean,
+/**
+ * The width of the ring around each stacked image, in CSS pixels. It defaults to 2.
+ */
+ring?: number | null,
+/**
+ * How far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.
+ */
+overlap?: number | null,
+/**
+ * Whether the images of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
  * The column the cell shows, which is also the record's key.
  */
 name: string,
@@ -7176,7 +9270,85 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
+ * A column that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color. A
+ * list shows a swatch per color.
+ */
+export type ColorColumn = {
+/**
+ * Whether a button copies the color to the clipboard.
+ */
+copyable?: boolean,
+/**
+ * Whether the swatches of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * A table filter, read from `filter[name]=value`. `component` names the renderer, for example
@@ -7374,7 +9546,13 @@ queued?: boolean,
  * The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
  * takes them: `mod+s`, or `p mod+shift+p`.
  */
-keyBindings?: string, };
+keyBindings?: string,
+/**
+ * Whether a run carries the version of the record as the page or the row showed it, which the
+ * server compares with the record's current one before the action runs: a record action's in
+ * its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
+ */
+requiresVersion?: boolean, };
 
 /**
  * How an action's trigger shows, as Filament's `button()`, `link()`, `iconButton()` and `badge()`
@@ -7526,7 +9704,48 @@ badge?: NavigationBadge | null,
  * The policy's denial, which the trigger shows as a danger toast instead of running the
  * action, for an action that the user may not run on the record.
  */
-authorizationNotification?: string | null, };
+authorizationNotification?: string | null,
+/**
+ * The record's version as the page or the row shows it, which the run of an action that
+ * requires one sends back as `?version=`: an integer, or text.
+ */
+version?: number | string, };
+
+/**
+ * How a bulk action's run went on each selected record, which the page receives in the run's
+ * flash as `bulkOutcome`, each selected route key once, in the order of the selection.
+ */
+export type BulkOutcome = {
+/**
+ * The outcome of each selected record.
+ */
+records: Array<RecordOutcome>, };
+
+/**
+ * How a bulk action's run went on one selected record.
+ */
+export type RecordOutcome = {
+/**
+ * The record's route key, as the selection sent it.
+ */
+key: string,
+/**
+ * The record's title, when the run found the record.
+ */
+title?: string | null,
+/**
+ * What the run did with the record.
+ */
+outcome: Outcome,
+/**
+ * Why the run rejected the record, failed on it or didn't attempt it, when it says.
+ */
+reason?: string | null, };
+
+/**
+ * What a bulk action's run did with one selected record.
+ */
+export type Outcome = "succeeded" | "rejected" | "failed" | "notAttempted";
 
 /**
  * The side of the page that a slide-over enters from: its start, the left in a left-to-right

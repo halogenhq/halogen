@@ -1,5 +1,5 @@
 use halogen::action::{FormAction, PageAction, PageActions};
-use halogen::form::{Form, FormState, Repeater, Section, Select, TextInput, Textarea, Toggle};
+use halogen::form::{CodeEditor, Form, FormState, Language, Repeater, Section, Select, TextInput, Toggle};
 use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input, Notification, Status};
 use laravel::auth::Access;
 use laravel::cache;
@@ -38,22 +38,27 @@ pub struct Settings {
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
-            Section::new("Publication").inline_label().schema((
-                TextInput::new(Settings::site_name).required().max_length(100),
-                TextInput::new(Settings::tagline).max_length(255),
-                TextInput::new(Settings::contact_email)
-                    .email()
-                    .required()
-                    .helper_text("Where readers write to, and the sender of the magazine's mail.")
-                    .hint_action::<SendTestEmail>(),
-                Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
-            )),
+            // A settings page reads down its headings, each beside the fields it describes.
+            Section::new("Publication")
+                .description("The magazine's name, and where readers write to.")
+                .aside()
+                .inline_label()
+                .schema((
+                    TextInput::new(Settings::site_name).required().max_length(100),
+                    TextInput::new(Settings::tagline).max_length(255),
+                    TextInput::new(Settings::contact_email)
+                        .email()
+                        .required()
+                        .helper_text("Where readers write to, and the sender of the magazine's mail.")
+                        .hint_action::<SendTestEmail>(),
+                    Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
+                )),
             Section::new("Search engines")
                 .description("The publisher's JSON-LD, which the website embeds in every page.")
-                .schema((Textarea::new(Settings::structured_data)
+                .aside()
+                .schema((CodeEditor::new(Settings::structured_data)
                     .label("Structured data")
-                    .json()
-                    .rows(6),)),
+                    .language(Language::Json),)),
         ))
     }
 

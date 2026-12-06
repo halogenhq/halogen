@@ -1,29 +1,63 @@
 use std::marker::PhantomData;
 
 use serde::Serialize;
+use sqlx::types::Json;
 
+use super::CellStates;
 use crate::model_column::{Boolean, HasRelation, ModelColumn, RelationSource, RelationValue};
-use crate::schema::{self, Color, Icon, ValueColor, ValueIcon};
+use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon};
 use crate::table::{Aggregated, Column, Stored, TableColumn, column};
 
 /// Shows a column's value as an icon. `V` is the column's value type: a `bool` column shows a check
 /// or a cross with [`boolean`](Self::boolean), and any other column the icon that
 /// [`icons`](Self::icons) names for its value.
 ///
-/// `S` is where the value comes from: [`Stored`], a model column, as in [`new`](IconColumn::new),
-/// or [`Aggregated`], whether a relation relates any record, as in [`exists`](IconColumn::exists),
-/// which the table can't sort by.
+/// `S` is where the value comes from: [`Stored`], a model column, as in [`new`](IconColumn::new);
+/// [`Listed`], the items of a model column's list, as in [`list`](IconColumn::list), whose type `V`
+/// then is; or [`Aggregated`], whether a relation relates any record, as in
+/// [`exists`](IconColumn::exists). The table can sort by a stored column alone.
 ///
 /// ```ignore
 /// IconColumn::new(Post::published).boolean()
 /// IconColumn::new(Post::status).icons([(Status::Draft, Icon::Pencil), (Status::Published, Icon::Check)])
+/// IconColumn::list(Meetup::audiences).icons([(Audience::Students, Icon::GraduationCap)]).size(IconSize::Small)
 /// IconColumn::exists(Meetup::agenda_items).label("Agenda")
 /// ```
 pub struct IconColumn<M, V, S = Stored> {
     column: Column,
     builtin: schema::IconColumn,
+    cells: CellStates<M>,
     model: PhantomData<fn() -> M>,
     value: PhantomData<fn() -> (V, S)>,
+}
+
+/// An [`IconColumn`] of a list, which shows an icon for each of its items: `V` is then the items'
+/// type, which [`icons`](IconColumn::icons) and [`colors`](IconColumn::colors) are keyed by.
+#[derive(Debug)]
+pub enum Listed {}
+
+/// A column type that holds a list, such as `Json<Vec<Audience>>`, whose items
+/// [`IconColumn::list`] shows an icon for each of.
+#[diagnostic::on_unimplemented(
+    message = "an icon list can't show a column of type `{Self}`",
+    label = "this column isn't a list",
+    note = "`IconColumn::list` takes a `Vec<T>` or `Json<Vec<T>>` column, or an `Option` of one; `IconColumn::new` shows a single value"
+)]
+pub trait ListItems {
+    /// The type of the list's items.
+    type Item;
+}
+
+impl<T> ListItems for Vec<T> {
+    type Item = T;
+}
+
+impl<T> ListItems for Json<Vec<T>> {
+    type Item = T;
+}
+
+impl<L: ListItems> ListItems for Option<L> {
+    type Item = L::Item;
 }
 
 impl<M, V> IconColumn<M, V> {
@@ -35,6 +69,25 @@ impl<M, V> IconColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
         self.column.set_sortable();
+        self
+    }
+}
+
+impl<M, V> IconColumn<M, V, Listed> {
+    /// A column that shows an icon for each item of the list that `column` holds, as in
+    /// `IconColumn::list(Meetup::audiences).icons([(Audience::Students, Icon::GraduationCap)])`,
+    /// whose icons and colors are keyed by the items. The table can't sort by it.
+    pub fn list<C>(column: C) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: ListItems<Item = V>,
+    {
+        Self::of(Column::new(column.name()))
+    }
+
+    /// Wraps the icons onto more lines, rather than keeping them on one.
+    pub fn wrap(mut self) -> Self {
+        self.builtin.wrap = true;
         self
     }
 }
@@ -58,9 +111,37 @@ impl<M, V, S> IconColumn<M, V, S> {
         Self {
             column,
             builtin: schema::IconColumn::default(),
+            cells: CellStates::default(),
             model: PhantomData,
             value: PhantomData,
         }
+    }
+
+    /// Sets the size of each icon, as in `IconSize::Small`. It is `IconSize::Large` by default.
+    pub fn size(mut self, size: IconSize) -> Self {
+        self.builtin.size = Some(size);
+        self
+    }
+
+    /// Shows the text that `tooltip` gives each record on hover or focus of its cell, or none for
+    /// `None`. The list runs it on the server, for each row.
+    pub fn tooltip_using<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+        self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
+        self
+    }
+
+    /// Colors each record's icons with the color that `color` gives it, in place of the colors by
+    /// value. The list runs it on the server, for each row.
+    pub fn color_using(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
+        self.cells.color = Some(Box::new(color));
+        self
+    }
+
+    /// Shows the icon that `icon` gives each record, in place of the icons by value. The list runs it
+    /// on the server, for each row.
+    pub fn icon_using(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self {
+        self.cells.icon = Some(Box::new(icon));
+        self
     }
 
     /// Shows `true` as a check in the success color and `false` as a cross in the danger color.
@@ -168,6 +249,10 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for IconColumn<M, V, S> 
     fn column_mut(&mut self) -> &mut Column {
         &mut self.column
     }
+
+    fn cell_state(&self, record: &M) -> Option<CellState> {
+        self.cells.of(record)
+    }
 }
 
 #[cfg(test)]
@@ -221,6 +306,34 @@ mod tests {
             json!([{ "value": "published", "icon": "check" }, { "value": "draft", "icon": "pencil-line" }])
         );
         assert_eq!(title["colors"], json!([{ "value": "published", "color": "success" }]));
+    }
+
+    #[test]
+    fn a_list_column_keys_its_icons_by_its_items() {
+        let tags = IconColumn::list(Post::TAGS)
+            .icons([("rust".to_owned(), Icon::Cog)])
+            .colors([("rust".to_owned(), Color::Warning)])
+            .size(IconSize::Small)
+            .wrap();
+        let tags = serde_json::to_value(tags.to_schema()).unwrap();
+        assert_eq!(tags["icons"], json!([{ "value": "rust", "icon": "cog" }]));
+        assert_eq!(tags["colors"], json!([{ "value": "rust", "color": "warning" }]));
+        assert_eq!((&tags["size"], &tags["wrap"]), (&json!("sm"), &json!(true)));
+        assert!(!tags["sortable"].as_bool().unwrap());
+    }
+
+    #[test]
+    fn closures_give_each_cell_its_own_icon_color_and_tooltip() {
+        let column = IconColumn::new(Post::PUBLISHED)
+            .boolean()
+            .icon_using(|_: &Post| Some(Icon::Eye))
+            .color_using(|_| None)
+            .tooltip_using(|_| "Live".to_owned());
+        assert_eq!(
+            serde_json::to_value(column.cell_state(&Post)).unwrap(),
+            json!({ "icon": "eye", "tooltip": "Live" })
+        );
+        assert_eq!(IconColumn::new(Post::PUBLISHED).cell_state(&Post), None);
     }
 
     #[test]

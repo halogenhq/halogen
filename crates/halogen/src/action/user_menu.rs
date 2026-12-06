@@ -96,6 +96,11 @@ impl<U: PanelUser> MenuAction<U> {
                 field.name(),
             );
         }
+        assert!(
+            !definition.requires_version,
+            "the action `{}` runs on no record, so it has no record's version to require",
+            A::NAME,
+        );
         Self {
             schema: definition.to_schema(A::NAME),
             visible: definition.visible,

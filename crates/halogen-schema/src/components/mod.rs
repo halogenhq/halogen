@@ -51,19 +51,29 @@ mod builder;
 mod callout;
 mod checkbox;
 mod checkbox_list;
+mod code_editor;
+mod code_entry;
+mod color_column;
+mod color_entry;
 mod color_picker;
 mod column;
 mod custom;
+mod date_range_picker;
 mod date_time_picker;
+mod empty_state;
 mod entry;
 mod field;
 mod fieldset;
 mod file_upload;
+mod flex;
+mod fused_group;
 mod grid;
 mod group;
 mod hidden;
+mod icon;
 mod icon_column;
 mod icon_entry;
+mod image;
 mod image_column;
 mod image_entry;
 pub(crate) mod key_binding;
@@ -77,8 +87,11 @@ mod repeater;
 mod rich_editor;
 mod section;
 mod select;
+mod slider;
+mod table;
 mod tabs;
 mod tags_input;
+mod text;
 mod text_column;
 mod text_entry;
 mod text_input;
@@ -86,6 +99,8 @@ mod textarea;
 mod time_picker;
 mod toggle;
 mod toggle_buttons;
+mod tree_select;
+mod unordered_list;
 mod widget;
 mod wizard;
 
@@ -95,19 +110,27 @@ pub use breakpoints::{Breakpoint, Breakpoints};
 pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
-pub use checkbox_list::CheckboxList;
-pub use color_picker::ColorPicker;
-pub use column::{ColumnBase, ValueColor, ValueLabel};
+pub use checkbox_list::{CheckboxList, GridDirection};
+pub use code_editor::{CodeEditor, Language};
+pub use code_entry::CodeEntry;
+pub use color_column::ColorColumn;
+pub use color_entry::ColorEntry;
+pub use color_picker::{ColorFormat, ColorPicker};
+pub use column::{CELL_STATES, CellState, ColumnBase, ValueColor, ValueLabel};
 pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
+pub use date_range_picker::DateRangePicker;
 pub use date_time_picker::DateTimePicker;
-pub use entry::{EntryBase, EntryStates};
+pub use empty_state::EmptyState;
+pub use entry::{EntryAction, EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
 pub use file_upload::FileUpload;
+pub use flex::Flex;
+pub use fused_group::FusedGroup;
 pub use grid::Grid;
 pub use group::{Group, Visibility};
 pub use hidden::Hidden;
-pub use icon_column::{IconColumn, ValueIcon};
+pub use icon_column::{IconColumn, IconSize, ValueIcon};
 pub use icon_entry::IconEntry;
 pub use image_column::ImageColumn;
 pub use image_entry::ImageEntry;
@@ -117,22 +140,33 @@ pub use key_value_entry::KeyValueEntry;
 pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
 pub use panel_user::PanelUser;
 pub use radio::Radio;
-pub use repeatable_entry::RepeatableEntry;
+pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
 pub use repeater::Repeater;
 pub use rich_editor::{RichEditor, RichEditorTool};
-pub use section::{Section, SectionAction};
-pub use select::{OptionGroup, OptionsFrom, Relationship, Select, SelectOption};
+pub use section::{Section, SectionAction, SectionFooterAction};
+pub use select::{OptionForm, OptionGroup, OptionsFrom, Relationship, Select, SelectOption, SelectPosition};
+pub use slider::Slider;
+pub use table::{ColumnGroup, ColumnLayout, EmptyStateComponent, RECORD_COLOR, RecordClick, VerticalAlignment};
 pub use tabs::{Tab, Tabs};
-pub use tags_input::TagsInput;
-pub use text_column::{DateFormat, NumberFormat, TextColumn};
+pub use tags_input::{SplitKey, TagsInput};
+pub use text_column::{DateFormat, DateStyle, FontFamily, FontWeight, NumberFormat, TextColumn, TextSize};
 pub use text_entry::TextEntry;
-pub use text_input::{InputMode, TextInput, TextInputType};
+pub use text_input::{Autocapitalize, Autocomplete, InputMode, Mask, TextInput, TextInputType};
 pub use textarea::Textarea;
 pub use time_picker::TimePicker;
 pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
+pub use tree_select::TreeSelect;
 pub use widget::{Chart, ChartDataset, ChartType, Dashboard, Stat, StatsOverview, Widget};
 pub use wizard::{Step, Wizard};
+
+/// The static content that a form shows among its components, which writes nothing: Filament's primes.
+pub mod prime {
+    pub use super::icon::Icon;
+    pub use super::image::Image;
+    pub use super::text::Text;
+    pub use super::unordered_list::UnorderedList;
+}
 
 #[cfg(test)]
 pub(crate) use entry::entry;
@@ -213,6 +247,32 @@ pub enum BuiltinComponent {
     Builder(Builder),
     /// An [`Actions`] row.
     Actions(Actions),
+    /// A [`DateRangePicker`].
+    DateRangePicker(DateRangePicker),
+    /// A [`Slider`].
+    Slider(Slider),
+    /// A [`CodeEditor`].
+    CodeEditor(CodeEditor),
+    /// A [`Flex`] row.
+    Flex(Flex),
+    /// A [`FusedGroup`].
+    FusedGroup(FusedGroup),
+    /// An [`EmptyState`].
+    EmptyState(EmptyState),
+    /// A [`prime::Text`].
+    Text(prime::Text),
+    /// A [`prime::Icon`].
+    Icon(prime::Icon),
+    /// A [`prime::Image`].
+    Image(prime::Image),
+    /// A [`prime::UnorderedList`].
+    UnorderedList(prime::UnorderedList),
+    /// A [`TreeSelect`].
+    TreeSelect(TreeSelect),
+    /// A [`ColorEntry`].
+    ColorEntry(ColorEntry),
+    /// A [`CodeEntry`].
+    CodeEntry(CodeEntry),
 }
 
 impl From<BuiltinComponent> for Component {
@@ -243,6 +303,8 @@ pub enum BuiltinColumn {
     IconColumn(IconColumn),
     /// An [`ImageColumn`].
     ImageColumn(ImageColumn),
+    /// A [`ColorColumn`].
+    ColorColumn(ColorColumn),
 }
 
 impl From<BuiltinColumn> for Column {

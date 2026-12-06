@@ -17,7 +17,7 @@ pub async fn store<P: PanelPage>(
 ) -> laravel::Result<Response> {
     let (page, actions) = panel.find_page_actions::<P>()?;
     page.authorize(&user).await?.authorize()?;
-    respond(actions.run(&user, &action, input).await)
+    respond(&*panel, actions.run(&user, &action, input).await)
 }
 
 /// The answer to a run of an action that runs on no record, a schema page's or a resource's: its
@@ -27,12 +27,15 @@ pub async fn store<P: PanelPage>(
 /// as a danger toast on the page. An unknown action stays a `404`, a denied one a `403`, invalid input
 /// a `422` with the fields' errors, and a run over the action's rate limit a `429`. A Precognition
 /// request (D29) validates the input and runs nothing, answering `204` when it is valid.
-pub(super) fn respond(ran: laravel::Result<ActionResult>) -> laravel::Result<Response> {
+pub(super) fn respond<U: crate::http::PanelUser>(
+    panel: &Panel<U>,
+    ran: laravel::Result<ActionResult>,
+) -> laravel::Result<Response> {
     if Precognition::current().is_some() {
         return precognition::respond(ran);
     }
     match ran {
-        Ok(result) => result.respond(None),
+        Ok(result) => result.respond(panel, None),
         Err(error)
             if error.status().is_client_error()
                 && ![

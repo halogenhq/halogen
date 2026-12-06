@@ -8,17 +8,20 @@ import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 
-type Row = { key: string; value: string };
+/** A pair as the field shows it: `stored` when the value held it, whose key `editableKeys: false` keeps. */
+type Row = { key: string; value: string; stored?: boolean };
 
 /**
  * A row per pair, with an input for its key and one for its value and a button that deletes it, under headings that
  * name the two columns, and a button that adds an empty row. The value is the JSON object of the rows that have a
  * key, the last one winning when two share it. A row being typed keeps its place while its key is empty or repeats
- * another.
+ * another. The field's locks leave out the add and delete buttons, and keep the stored keys or every value as they
+ * are.
  */
 export function KeyValueField(props: FieldProps<KeyValue>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { keyPlaceholder, valuePlaceholder, readOnly } = component;
+    const { addable = true, deletable = true, editableKeys = true, editableValues = true } = component;
     const t = useTranslator();
     const keyLabel = component.keyLabel ?? t('forms.fields.key_value.key');
     const valueLabel = component.valueLabel ?? t('forms.fields.key_value.value');
@@ -50,7 +53,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             value={row.key}
                             placeholder={keyPlaceholder ?? undefined}
                             disabled={disabled}
-                            readOnly={readOnly ?? undefined}
+                            readOnly={!!readOnly || (!editableKeys && !!row.stored) || undefined}
                             onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
                             onBlur={onBlur}
                             aria-label={`${keyLabel} ${index + 1}`}
@@ -61,14 +64,14 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             value={row.value}
                             placeholder={valuePlaceholder ?? undefined}
                             disabled={disabled}
-                            readOnly={readOnly ?? undefined}
+                            readOnly={!!readOnly || !editableValues || undefined}
                             onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
                             onBlur={onBlur}
                             aria-label={`${valueLabel} ${index + 1}`}
                             aria-invalid={!!error}
                             aria-describedby={ariaDescribedBy}
                         />
-                        {!locked && (
+                        {!locked && deletable && (
                             <Button
                                 type="button"
                                 variant="ghost"
@@ -81,7 +84,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                         )}
                     </div>
                 ))}
-                {!locked && (
+                {!locked && addable && (
                     <Button
                         type="button"
                         variant="outline"
@@ -112,7 +115,7 @@ function toObject(rows: Row[]): Record<string, string> {
 
 function toRows(value: FormDataConvertible): Row[] {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return [];
-    return Object.entries(value).map(([key, text]) => ({ key, value: text == null ? '' : String(text) }));
+    return Object.entries(value).map(([key, text]) => ({ key, value: text == null ? '' : String(text), stored: true }));
 }
 
 /**

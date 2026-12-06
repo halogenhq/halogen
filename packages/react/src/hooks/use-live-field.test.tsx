@@ -132,6 +132,20 @@ describe('a live field', () => {
         expect(post.mock.calls[0][1]).toMatchObject({ venue: 'Toong', capacity: 120 });
     });
 
+    it('saves once the reloads in flight have finished', () => {
+        const store = renderForm();
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const reload = (name: 'start' | 'finish') =>
+            act(() => {
+                document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'get' } } }));
+            });
+        reload('start');
+        act(() => store.current.submit('post', '/admin/meetups'));
+        expect(post, 'the save waits for the reload').not.toHaveBeenCalled();
+        reload('finish');
+        expect(post).toHaveBeenCalledOnce();
+    });
+
     it('waits for a save to finish before it sends a change', () => {
         renderForm();
         const fire = (name: 'start' | 'finish') =>
@@ -158,7 +172,7 @@ describe('a live field', () => {
         ]);
         fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });
         await answer(pending[0], { fields: { host_id: { options: [{ value: '7', label: 'Toong staff' }] } } });
-        fireEvent.click(screen.getByRole('combobox', { name: 'Host' }));
+        fireEvent.click(await screen.findByRole('combobox', { name: 'Host' }));
         expect(await screen.findByRole('option', { name: 'Toong staff' })).toBeTruthy();
         expect(pending, 'the select searches no records').toHaveLength(1);
     });

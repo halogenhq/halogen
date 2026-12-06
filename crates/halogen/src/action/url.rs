@@ -75,6 +75,27 @@ impl<M> UrlAction<M> {
         self.trigger.apply(&mut action, label.unwrap_or_default());
         action
     }
+
+    /// Whether the action has a URL to open.
+    pub(crate) fn has_url(&self) -> bool {
+        self.url.is_some()
+    }
+
+    /// The action as an entry shows it beside its value on `record`, with no state on a record that
+    /// hides it or gives it no URL that it may open. `None` for an action without a URL.
+    pub(crate) fn on_record(&self, record: &M) -> Option<schema::EntryAction> {
+        let url = self.url.as_deref()?;
+        let shown = self.visible.as_ref().is_none_or(|visible| visible(record));
+        Some(schema::EntryAction {
+            action: self.to_schema(),
+            state: safe_url(url, record)
+                .filter(|_| shown)
+                .map(|url| schema::RecordActionState {
+                    url: Some(url),
+                    ..schema::RecordActionState::default()
+                }),
+        })
+    }
 }
 
 /// The URL that `url` gives `record`, when it is one a URL action may open (`crate::url`).

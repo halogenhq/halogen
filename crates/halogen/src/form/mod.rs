@@ -20,7 +20,9 @@ pub(crate) use field::{OPERATIONS, derived, field, trimmed};
 pub use fields::builder::{Block, BlockList, Blocks, Builder};
 pub use fields::checkbox::Checkbox;
 pub use fields::checkbox_list::CheckboxList;
+pub use fields::code_editor::CodeEditor;
 pub use fields::color_picker::ColorPicker;
+pub use fields::date_range_picker::DateRangePicker;
 pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub(crate) use fields::file_upload::{
     FileRules, FileStorage, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, file_urls, is_older_than, keep_upload,
@@ -40,27 +42,33 @@ pub use fields::repeater_relationship::{Child, ChildPolicy, ChildWrite, ChildWri
 pub use fields::rich_editor::RichEditor;
 pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::select::{ParentValue, Parents, Select};
+pub use fields::slider::Slider;
 pub use fields::tags_input::TagsInput;
-pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
+pub use fields::text_input::{InputMask, Masked, Money, Pattern, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
 pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
-pub use fields::toggle_buttons::ToggleButtons;
+pub use fields::toggle_buttons::{Tipped, ToggleButtons, Untipped};
+pub use fields::tree_select::TreeSelect;
 pub use input::{FormData, FormValue, List};
 pub(crate) use input::{FormInput, save_alone, to_wire};
 pub use layouts::callout::Callout;
+pub use layouts::empty_state::EmptyState;
 pub use layouts::fieldset::Fieldset;
+pub use layouts::flex::Flex;
+pub use layouts::fused_group::FusedGroup;
 pub use layouts::grid::Grid;
 pub use layouts::group::Group;
-pub use layouts::section::Section;
+pub use layouts::prime;
+pub use layouts::section::{Section, SectionFooter};
 pub use layouts::tabs::{Tab, Tabs};
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, hide_within};
 pub(crate) use rules::attribute;
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
-pub(crate) use state::update_state;
 pub use state::{FormState, StateUpdated};
+pub(crate) use state::{hydrate_extra_inputs, update_state};
 pub use text::{Slot, Text};
 
 use std::any::Any;
@@ -70,8 +78,12 @@ use serde_json::{Map, Value};
 
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, entry_states};
+use crate::form::field::FieldAbility;
 use crate::schema::{self, Visibility};
-pub use crate::schema::{Breakpoints, ColumnSpan, Derive, MarkdownEditorTool, Operation, RichEditorTool};
+pub use crate::schema::{
+    ActionSize, Autocapitalize, Autocomplete, Breakpoint, Breakpoints, ColorFormat, ColumnSpan, Derive, GridDirection,
+    Language, MarkdownEditorTool, Operation, RichEditorTool, SplitKey, Width,
+};
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
 #[diagnostic::on_unimplemented(
@@ -107,6 +119,19 @@ pub trait FormComponent<M>: Send + Sync + 'static {
     fn form_actions(&self) -> Vec<&FormActionEntry> {
         Vec::new()
     }
+
+    /// The `visible_to` of each layout in the component, the component itself included, with the
+    /// fields that it hides from the users it denies.
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        Vec::new()
+    }
+}
+
+/// A layout's `visible_to`, with the fields that it hides from the users it denies, which
+/// [`FormComponent::restrictions`] gives.
+pub struct Restriction<'a> {
+    pub(crate) ability: &'a FieldAbility,
+    pub(crate) fields: Vec<&'a Field>,
 }
 
 impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
@@ -133,6 +158,10 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
     fn form_actions(&self) -> Vec<&FormActionEntry> {
         (**self).form_actions()
     }
+
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        (**self).restrictions()
+    }
 }
 
 /// The create and edit form of the model `M`.
@@ -145,6 +174,8 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 /// ```
 pub struct Form<M> {
     columns: Breakpoints<u8>,
+    max_width: Option<Width>,
+    table_of_contents: bool,
     components: Vec<Box<dyn FormComponent<M>>>,
     disabled_when: Option<schema::Expr>,
 }
@@ -154,9 +185,26 @@ impl<M: 'static> Form<M> {
     pub fn new() -> Self {
         Self {
             columns: 2.into(),
+            max_width: None,
+            table_of_contents: false,
             components: Vec::new(),
             disabled_when: None,
         }
+    }
+
+    /// Bounds the form's width, as in `max_width(Width::FourExtraLarge)` for a short form whose
+    /// fields would otherwise stretch across a wide screen. Without it, the form fills the page's
+    /// content width, as its relation managers do.
+    pub fn max_width(mut self, width: Width) -> Self {
+        self.max_width = Some(width);
+        self
+    }
+
+    /// Lists the headings of the form's sections that show above them, as links that jump to each
+    /// one, for a long form such as an article's.
+    pub fn table_of_contents(mut self) -> Self {
+        self.table_of_contents = true;
+        self
     }
 
     /// Disables the whole form while `condition` holds over the record that the edit page opens, as
@@ -254,7 +302,21 @@ impl<M: 'static> Form<M> {
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
         let user: &(dyn Any + Send + Sync) = user;
         let mut access = FieldAccess::default();
+        for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
+            if restriction.ability.allows(user).await? {
+                continue;
+            }
+            access.denied.push(restriction.ability.clone());
+            for field in restriction.fields {
+                if !access.hidden.contains(&field.name()) {
+                    access.hidden.push(field.name());
+                }
+            }
+        }
         for field in self.fields() {
+            if access.is_hidden(field.name()) {
+                continue;
+            }
             if !field.is_visible_to(user).await? {
                 access.hidden.push(field.name());
                 continue;
@@ -262,7 +324,7 @@ impl<M: 'static> Form<M> {
             if !field.is_editable_by(user).await? {
                 access.read_only.push(field.name());
             }
-            if let Some(default) = field.default_with(user)? {
+            if let Some(default) = field.hydrated_default(user)? {
                 access.defaults.insert(field.name(), default);
             }
         }
@@ -297,6 +359,9 @@ impl<M: 'static> Form<M> {
     pub fn to_schema_for(&self, access: &FieldAccess) -> schema::Form {
         schema::Form {
             columns: self.columns,
+            max_width: self.max_width,
+            table_of_contents: self.table_of_contents,
+            locked: false,
             components: self
                 .components
                 .iter()
@@ -314,17 +379,38 @@ impl<M: 'static> Form<M> {
 }
 
 /// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that
-/// `visible_to` hides from them, and those that `editable_by` keeps them from changing. The pages
-/// leave the hidden ones out, and show the others read-only. The server neither validates nor
-/// writes either. It also holds the values that `default_with` starts their create page with.
+/// `visible_to` hides from them, their own or a layout's, and those that `editable_by` keeps them
+/// from changing. The pages leave the hidden ones out, with the layouts whose `visible_to` denies
+/// the user, and show the others read-only. The server neither validates nor writes either. It also
+/// holds the values that `default_with` starts their create page with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FieldAccess {
     hidden: Vec<&'static str>,
     read_only: Vec<&'static str>,
     defaults: BTreeMap<&'static str, Value>,
+    /// The `visible_to` of the layouts that the user may not see.
+    denied: Vec<FieldAbility>,
+    /// The relationship selects whose option forms the user may open, with whether they may create
+    /// a related record and edit the chosen one, which the related model's resource allows.
+    option_forms: BTreeMap<&'static str, OptionFormGrant>,
+}
+
+/// What a relationship select's option forms let one user do, which the related model's resource
+/// decides.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OptionFormGrant {
+    /// Whether the user may create a related record from the select.
+    pub create: bool,
+    /// Whether the user may edit the chosen related record from the select.
+    pub edit: bool,
 }
 
 impl FieldAccess {
+    /// Whether the layout `visible_to` this ability is hidden from the user.
+    fn is_denied(&self, ability: &FieldAbility) -> bool {
+        self.denied.contains(ability)
+    }
+
     /// Whether the page leaves out the field `field`.
     pub fn is_hidden(&self, field: &str) -> bool {
         self.hidden.contains(&field)
@@ -344,6 +430,26 @@ impl FieldAccess {
     /// page with.
     pub fn default_of(&self, field: &str) -> Option<&Value> {
         self.defaults.get(field)
+    }
+
+    /// What the option forms of the relationship select `field` let the user do.
+    pub fn option_form(&self, field: &str) -> OptionFormGrant {
+        self.option_forms.get(field).copied().unwrap_or_default()
+    }
+
+    /// Lets the user open the option forms of the relationship select `field` as `grant` says.
+    pub(crate) fn grant_option_form(&mut self, field: &'static str, grant: OptionFormGrant) {
+        self.option_forms.insert(field, grant);
+    }
+
+    /// Marks the option forms that the user may open on the props of the field `field`.
+    pub(crate) fn show_option_forms(&self, field: &str, props: &mut Map<String, Value>) {
+        let grant = self.option_form(field);
+        for (key, granted) in [("createOptionForm", grant.create), ("editOptionForm", grant.edit)] {
+            if granted {
+                props.insert(key.into(), Value::Bool(true));
+            }
+        }
     }
 
     /// Starts the user's create page with `value` for the field `field`, which the create page's URL
@@ -769,6 +875,41 @@ mod tests {
         let title = form.fields().next().unwrap();
         assert_eq!(title.mutate_dehydrated_state(json!("Rust")).unwrap(), json!("Rust!"));
         assert_eq!(title.hydrate_state(json!(1)).unwrap_err().status(), 500);
+    }
+
+    #[test]
+    fn a_create_page_starts_with_its_defaults_hydrated() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE)
+                .default("draft")
+                .after_state_hydrated(|title: String| title.to_uppercase()),
+            TextInput::new(Post::BODY).default("as it is"),
+        ));
+        let access = ready(form.access(&())).unwrap();
+        assert_eq!(access.default_of("title"), Some(&json!("DRAFT")));
+        assert_eq!(access.default_of("body"), None);
+    }
+
+    #[test]
+    fn an_extra_inputs_value_is_hydrated_on_the_record_page() {
+        struct Note;
+        impl crate::ModelColumn<Post> for Note {
+            type Value = String;
+
+            fn name(&self) -> &'static str {
+                "note"
+            }
+
+            fn is_extra_input(&self) -> bool {
+                true
+            }
+        }
+        let form = Form::<Post>::new()
+            .components((TextInput::new(Note).after_state_hydrated(|note: String| note.to_uppercase()),));
+        let fields: Vec<&Field> = form.fields().collect();
+        let mut record = json!({ "note": "from the fill", "title": "kept" });
+        hydrate_extra_inputs(&fields, &mut record).unwrap();
+        assert_eq!(record, json!({ "note": "FROM THE FILL", "title": "kept" }));
     }
 
     #[test]

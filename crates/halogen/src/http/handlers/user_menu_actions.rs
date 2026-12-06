@@ -30,7 +30,7 @@ pub async fn store<U: PanelUser>(
         return precognition::respond(ran);
     }
     match ran {
-        Ok(result) => result.respond(None),
+        Ok(result) => result.respond(&*panel, None),
         Err(error)
             if error.status().is_client_error()
                 && ![

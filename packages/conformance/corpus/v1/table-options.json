@@ -1,0 +1,245 @@
+{
+    "description": "A table's heading, column groups, stripes, borders, record colors, column actions and expanding rows.",
+    "cases": [
+        {
+            "name": "a heading, a group over columns, stripes, borders, a tinted row and a value that runs an action",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "IconColumn",
+                            "name": "published",
+                            "label": "Published",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "boolean": true
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "action": "archive"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "archive",
+                            "label": "Archive",
+                            "icon": "archive",
+                            "color": "warning",
+                            "view": "iconButton",
+                            "tooltip": "Move to the archive",
+                            "requiresConfirmation": false
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "heading": "Moderation queue",
+                    "description": "What waits for an editor.",
+                    "striped": true,
+                    "columnBorders": true,
+                    "columnGroups": [
+                        {
+                            "label": "Publishing",
+                            "columns": [
+                                "published",
+                                "status"
+                            ],
+                            "wrapHeader": true
+                        }
+                    ]
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4,
+                    "$color": "danger"
+                }
+            ],
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Moderation queue"
+                },
+                {
+                    "text": "What waits for an editor."
+                },
+                {
+                    "role": "columnheader",
+                    "name": "Publishing"
+                },
+                {
+                    "role": "button",
+                    "name": "published: Archive"
+                }
+            ]
+        },
+        {
+            "name": "rows that expand",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "recordClick": "expand",
+                    "expansion": {
+                        "columns": {
+                            "sm": 2
+                        },
+                        "components": [
+                            {
+                                "component": "TextEntry",
+                                "label": "Excerpt",
+                                "name": "excerpt"
+                            }
+                        ]
+                    },
+                    "expandSingle": true
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Show more of Rust in production"
+                },
+                {
+                    "role": "button",
+                    "name": "Show more of Draft: async traits"
+                }
+            ]
+        }
+    ]
+}

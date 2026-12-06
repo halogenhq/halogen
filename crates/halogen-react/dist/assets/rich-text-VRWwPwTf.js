@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{n as t,t as n}from"./marked.esm-BfIXY3rJ.js";import{r}from"./icon-runtime-B1QTy6HN.js";var i=e(r(),1);function a({source:e,markdown:r,children:a}){return a((0,i.useMemo)(()=>t.sanitize(r?n.parse(e,{async:!1,gfm:!0}):e),[e,r]))}export{a as RichText};

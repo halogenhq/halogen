@@ -1,67 +1,180 @@
 use std::any::TypeId;
 
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
+use sqlx::types::Json;
 
 use super::relation::{RelatedRecords, related_records};
 use super::{Entry, EntryBase, EntryKind, EntryRelation, InfolistComponent, entry, entry_component, entry_states};
 use crate::form::IntoComponents;
-use crate::model_column::HasRelation;
+use crate::i18n::Label;
+use crate::model_column::{HasRelation, ModelColumn};
 use crate::resource::BoxFuture;
-use crate::schema::{self, Breakpoints, Operation};
+use crate::schema::{self, Alignment, Breakpoints, Operation};
 
 /// How many items a [`RepeatableEntry`] processes by default, as Filament's.
 pub const MAX_ITEMS_FOR_PROCESSING: usize = 1_000;
 
-/// Repeats entries, and layouts of them, once for each record that a relation relates, as in
-/// `RepeatableEntry::relationship(Post::comments)`. `N` is the related model, whose entries the
-/// [`schema`](Self::schema) holds. The View page loads the relation with the record.
+/// Repeats entries, and layouts of them, once for each item: each item of a list column, as in
+/// `RepeatableEntry::new(Meetup::speakers)`, or each record that a relation relates, as in
+/// `RepeatableEntry::relationship(Post::comments)`. `N` is the item's type, whose entries the
+/// [`schema`](Self::schema) holds.
 ///
 /// ```ignore
 /// RepeatableEntry::relationship(Post::comments)
 ///     .schema((TextEntry::new(Comment::body).column_span_full(), TextEntry::new(Comment::created_at).since()))
 ///     .columns(2)
+/// RepeatableEntry::new(Meetup::speakers)
+///     .schema((TextEntry::new(Speaker::name), TextEntry::new(Speaker::minutes).suffix(" min")))
+///     .table([TableColumn::new("Speaker"), TableColumn::new("Slot").alignment(Alignment::End)])
 /// ```
 ///
-/// The relation is a relation method of the model that relates many records, written as a path in
-/// the `infolist()` of a `#[halogen::resource]`, which names the entry after it. An entry of more
-/// than [`MAX_ITEMS_FOR_PROCESSING`] related records fails the View page with a `413` before it
-/// builds their items, rather than showing some of them: change the limit with
-/// [`max_items_for_processing`](Self::max_items_for_processing).
+/// Each item shows as a card, laid out in [`columns`](Self::columns), and the cards in a
+/// [`grid`](Self::grid). [`table`](Self::table) shows the items as the rows of a table instead, and
+/// [`without_container`](Self::without_container) drops the cards' borders.
+///
+/// A relationship's relation is a relation method of the model that relates many records, written as
+/// a path in the `infolist()` of a `#[halogen::resource]`, which names the entry after it, and the
+/// View page loads it with the record. An entry of more than [`MAX_ITEMS_FOR_PROCESSING`] items fails
+/// the View page with a `413` before it builds them, rather than showing some of them: change the
+/// limit with [`max_items_for_processing`](Self::max_items_for_processing).
 pub struct RepeatableEntry<M, N> {
     entry: EntryBase<M>,
-    relation: TypeId,
-    records: Option<RelatedRecords<M, N>>,
-    /// Serializes a related record, which its entries read their attributes from.
+    source: Source<M, N>,
+    /// Serializes an item, which its entries read their attributes from.
     serialize: fn(&N) -> serde_json::Result<Value>,
     components: Vec<Box<dyn InfolistComponent<N>>>,
     columns: Breakpoints<u8>,
     grid: Breakpoints<u8>,
+    table: Vec<TableColumn>,
+    contained: bool,
     max_items: Option<usize>,
 }
 
-impl<M, N: 'static> RepeatableEntry<M, N> {
+/// Where a [`RepeatableEntry`]'s items come from.
+enum Source<M, N> {
+    /// The records of the relation whose type this is, once the infolist binds it.
+    Relation(TypeId, Option<RelatedRecords<M, N>>),
+    /// The items of the list in the record's attribute of the entry's name.
+    Column(fn(Value) -> serde_json::Result<Vec<N>>),
+}
+
+/// A column type whose value is a list of items, which a [`RepeatableEntry`] repeats its entries for:
+/// a `Json<Vec<T>>`, or an `Option` of one.
+#[diagnostic::on_unimplemented(
+    message = "a repeatable entry can't repeat a column of type `{Self}`",
+    label = "this column isn't a JSON list of items",
+    note = "`RepeatableEntry::new` takes a `Json<Vec<T>>` column, or an `Option` of one, of a type `T` that derives `Deserialize` and `Serialize`; `RepeatableEntry::relationship` repeats a relation's records"
+)]
+pub trait EntryItems {
+    /// The type of an item.
+    type Item;
+}
+
+impl<T> EntryItems for Json<Vec<T>> {
+    type Item = T;
+}
+
+impl<T> EntryItems for Option<Json<Vec<T>>> {
+    type Item = T;
+}
+
+/// A column of a [`RepeatableEntry`]'s [`table`](RepeatableEntry::table), which heads the cells of the
+/// entry's component in the same place.
+#[derive(Debug, Clone)]
+pub struct TableColumn {
+    label: Label,
+    builtin: schema::RepeatableEntryColumn,
+}
+
+impl TableColumn {
+    /// A column headed `label`, as words or a key of the application's
+    /// [`Catalog`](crate::i18n::Catalog).
+    pub fn new(label: impl Into<Label>) -> Self {
+        Self {
+            label: label.into(),
+            builtin: schema::RepeatableEntryColumn::default(),
+        }
+    }
+
+    /// Hides the header, which screen readers still read out.
+    pub fn hidden_header_label(mut self) -> Self {
+        self.builtin.hidden_header_label = true;
+        self
+    }
+
+    /// Wraps a long header onto more lines.
+    pub fn wrap_header(mut self) -> Self {
+        self.builtin.wrap_header = true;
+        self
+    }
+
+    /// Aligns the header and its cells, as in `Alignment::End` for numbers.
+    pub fn alignment(mut self, alignment: Alignment) -> Self {
+        self.builtin.alignment = Some(alignment);
+        self
+    }
+
+    /// Sets the column's width, as a CSS length such as `"12rem"`.
+    pub fn width(mut self, width: impl Into<String>) -> Self {
+        self.builtin.width = Some(width.into());
+        self
+    }
+
+    fn to_schema(&self) -> schema::RepeatableEntryColumn {
+        schema::RepeatableEntryColumn {
+            label: self.label.text(),
+            ..self.builtin.clone()
+        }
+    }
+}
+
+impl<M, N: Serialize + 'static> RepeatableEntry<M, N> {
+    fn of(name: &'static str, source: Source<M, N>) -> Self {
+        Self {
+            entry: EntryBase::new(name),
+            source,
+            serialize: |item| serde_json::to_value(item),
+            components: Vec::new(),
+            columns: 1.into(),
+            grid: Breakpoints::default(),
+            table: Vec::new(),
+            contained: true,
+            max_items: Some(MAX_ITEMS_FOR_PROCESSING),
+        }
+    }
+
+    /// Repeats the [`schema`](Self::schema) for each item of the list in `column`, a `Json<Vec<T>>`
+    /// column whose items' fields its entries show, as in `TextEntry::new(Speaker::name)`.
+    pub fn new<C>(column: C) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: EntryItems<Item = N>,
+        N: DeserializeOwned,
+    {
+        Self::of(
+            column.name(),
+            Source::Column(|items| match items {
+                Value::Null => Ok(Vec::new()),
+                items => serde_json::from_value(items),
+            }),
+        )
+    }
+
     /// Repeats the [`schema`](Self::schema) for each record that `relation` relates to the record.
     pub fn relationship<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
         M: HasRelation<R, Related = N>,
-        N: Serialize,
     {
-        Self {
-            entry: EntryBase::new(""),
-            relation: TypeId::of::<R>(),
-            records: None,
-            serialize: |related| serde_json::to_value(related),
-            components: Vec::new(),
-            columns: 1.into(),
-            grid: Breakpoints::default(),
-            max_items: Some(MAX_ITEMS_FOR_PROCESSING),
-        }
+        Self::of("", Source::Relation(TypeId::of::<R>(), None))
     }
+}
 
+impl<M, N: 'static> RepeatableEntry<M, N> {
     /// Adds the components that each item shows after the ones the entry already has: entries of
-    /// the related model, and layouts of them. Pass a tuple to mix component types, or an array or
+    /// the item's type, and layouts of them. Pass a tuple to mix component types, or an array or
     /// `Vec` of one type.
     pub fn schema(mut self, components: impl IntoComponents<dyn InfolistComponent<N>>) -> Self {
         self.components.extend(components.into_components());
@@ -82,13 +195,38 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
         self
     }
 
-    /// Sets how many related records the entry processes, rather than [`MAX_ITEMS_FOR_PROCESSING`].
+    /// Shows the items as the rows of a table, whose `columns` head the [`schema`](Self::schema)'s
+    /// components in order, one column for each.
+    ///
+    /// # Panics
+    ///
+    /// When the schema doesn't hold one component for each column, so that the panel fails to boot.
+    /// Call it after [`schema`](Self::schema).
+    #[track_caller]
+    pub fn table(mut self, columns: impl IntoIterator<Item = TableColumn>) -> Self {
+        self.table = columns.into_iter().collect();
+        assert_eq!(
+            self.table.len(),
+            self.components.len(),
+            "the `{}` entry's table has a column for each component of its schema",
+            self.entry.name()
+        );
+        self
+    }
+
+    /// Shows the items without the card around each of them, as a plain list.
+    pub fn without_container(mut self) -> Self {
+        self.contained = false;
+        self
+    }
+
+    /// Sets how many items the entry processes, rather than [`MAX_ITEMS_FOR_PROCESSING`].
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
         self.max_items = Some(items);
         self
     }
 
-    /// Processes every related record, however many there are.
+    /// Processes every item, however many there are.
     pub fn without_max_items_for_processing(mut self) -> Self {
         self.max_items = None;
         self
@@ -101,6 +239,31 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
             .flat_map(|component| component.entries())
             .map(|shown| shown.entry)
             .collect()
+    }
+
+    /// The states of the items' entries, one [`EntryStates`](schema::EntryStates) per item.
+    fn states(&self, items: &[N]) -> laravel::Result<Value> {
+        if self.max_items.is_some_and(|max| items.len() > max) {
+            return Err(laravel::abort_with(
+                413,
+                format!(
+                    "The `{}` entry processes at most {} items.",
+                    self.entry.name(),
+                    self.max_items.unwrap_or_default()
+                ),
+            ));
+        }
+        let entries = self.item_entries();
+        let mut states = Vec::with_capacity(items.len());
+        for item in items {
+            let attributes = match (self.serialize)(item)? {
+                Value::Object(attributes) => attributes,
+                _ => Map::new(),
+            };
+            let item = entry_states(entries.iter().copied(), Operation::View, item, &attributes)?;
+            states.push(serde_json::to_value(item)?);
+        }
+        Ok(Value::Array(states))
     }
 }
 
@@ -119,35 +282,20 @@ impl<M: 'static, N: 'static> EntryKind<M> for RepeatableEntry<M, N> {
             columns: self.columns,
             grid: self.grid,
             children: self.components.iter().map(|component| component.to_schema()).collect(),
+            table: self.table.iter().map(TableColumn::to_schema).collect(),
+            contained: (!self.contained).then_some(false),
         }
         .into()
     }
 
-    /// The states of the items' entries, one [`EntryStates`](schema::EntryStates) per related
-    /// record.
-    fn state(&self, record: &M, _: &Map<String, Value>) -> laravel::Result<Value> {
-        let records = self.records.map_or(&[][..], |records| records(record));
-        if self.max_items.is_some_and(|max| records.len() > max) {
-            return Err(laravel::abort_with(
-                413,
-                format!(
-                    "The `{}` entry processes at most {} items.",
-                    self.entry.name(),
-                    self.max_items.unwrap_or_default()
-                ),
-            ));
+    fn state(&self, record: &M, attributes: &Map<String, Value>) -> laravel::Result<Value> {
+        match &self.source {
+            Source::Relation(_, records) => self.states(records.map_or(&[][..], |records| records(record))),
+            Source::Column(items) => {
+                let value = attributes.get(self.entry.name()).cloned().unwrap_or(Value::Null);
+                self.states(&items(value)?)
+            }
         }
-        let entries = self.item_entries();
-        let mut items = Vec::with_capacity(records.len());
-        for related in records {
-            let attributes = match (self.serialize)(related)? {
-                Value::Object(attributes) => attributes,
-                _ => Map::new(),
-            };
-            let states = entry_states(entries.iter().copied(), Operation::View, related, &attributes)?;
-            items.push(serde_json::to_value(states)?);
-        }
-        Ok(Value::Array(items))
     }
 
     fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
@@ -166,18 +314,23 @@ impl<M: 'static, N: 'static> EntryKind<M> for RepeatableEntry<M, N> {
     }
 
     fn relation(&self) -> Option<TypeId> {
-        Some(self.relation)
+        match self.source {
+            Source::Relation(relation, _) => Some(relation),
+            Source::Column(_) => None,
+        }
     }
 
     fn bind(&mut self, relations: &[EntryRelation<M>]) {
-        let Some((key, records)) = related_records(relations, self.relation) else {
-            panic!(
-                "an infolist can't name a repeatable entry: write its relation as a path, as in \
-                 `RepeatableEntry::relationship(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`"
-            );
-        };
-        self.entry.set_name(key);
-        self.records = Some(records);
+        if let Source::Relation(relation, records) = &mut self.source {
+            let Some((key, related)) = related_records(relations, *relation) else {
+                panic!(
+                    "an infolist can't name a repeatable entry: write its relation as a path, as in \
+                     `RepeatableEntry::relationship(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`"
+                );
+            };
+            self.entry.set_name(key);
+            *records = Some(related);
+        }
         for component in &mut self.components {
             component.bind_relations(&[]);
         }
@@ -186,7 +339,8 @@ impl<M: 'static, N: 'static> EntryKind<M> for RepeatableEntry<M, N> {
                 .iter()
                 .flat_map(|component| component.entries())
                 .all(|entry| entry.lazy.is_none()),
-            "the `{key}` entry's items load with the record, so they hold no lazy section"
+            "the `{}` entry's items load with the record, so they hold no lazy section",
+            self.entry.name()
         );
     }
 }
@@ -196,11 +350,14 @@ entry_component!([N] RepeatableEntry<M, N>);
 
 #[cfg(test)]
 mod tests {
+    use std::marker::PhantomData;
+
+    use serde::Deserialize;
     use serde_json::json;
 
     use super::*;
     use crate::entries::tests::ready;
-    use crate::entries::{Infolist, TextEntry};
+    use crate::entries::{Infolist, InfolistAccess, TextEntry};
     use crate::form::Section;
     use crate::model_column::fixtures::{Comment, Post};
 
@@ -218,6 +375,10 @@ mod tests {
         ))
     }
 
+    fn states(infolist: &Infolist<Post>, attributes: &Map<String, Value>) -> laravel::Result<schema::EntryStates> {
+        ready(infolist.entry_states(&Post, attributes, &InfolistAccess::default()))
+    }
+
     #[test]
     fn an_item_shows_its_entries_for_each_related_record() {
         let infolist = infolist(comments().columns(2).grid(3).label("Replies"));
@@ -233,8 +394,9 @@ mod tests {
         );
         assert_eq!(entry["children"][0]["name"], json!("votes"));
         assert_eq!(entry["children"][1]["component"], json!("Section"));
+        assert!(entry.get("table").is_none() && entry.get("contained").is_none());
 
-        let states = ready(infolist.entry_states(&Post, &Map::new())).unwrap();
+        let states = states(&infolist, &Map::new()).unwrap();
         let item = json!({ "values": { "votes": 2 }, "urls": { "votes": "/comments/1" } });
         assert_eq!(states.values["comments"], json!([item, item, item]));
     }
@@ -242,19 +404,92 @@ mod tests {
     #[test]
     fn an_entry_over_its_processing_limit_is_a_413() {
         let over = infolist(comments().max_items_for_processing(2));
-        let error = ready(over.entry_states(&Post, &Map::new())).expect_err("three comments are over the limit");
+        let error = states(&over, &Map::new()).expect_err("three comments are over the limit");
         assert_eq!(error.status().as_u16(), 413);
         let unlimited = infolist(
             comments()
                 .max_items_for_processing(2)
                 .without_max_items_for_processing(),
         );
-        assert!(ready(unlimited.entry_states(&Post, &Map::new())).is_ok());
+        assert!(states(&unlimited, &Map::new()).is_ok());
     }
 
     #[test]
     #[should_panic(expected = "can't name a repeatable entry")]
     fn a_repeatable_entry_needs_its_relation_named() {
         let _ = Infolist::new().components((comments(),));
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Speaker {
+        name: String,
+        minutes: u32,
+    }
+
+    /// A column of the model `M` whose values are `T`s.
+    struct Column<T, M>(&'static str, PhantomData<fn() -> (T, M)>);
+
+    impl<T, M> ModelColumn<M> for Column<T, M> {
+        type Value = T;
+
+        fn name(&self) -> &'static str {
+            self.0
+        }
+    }
+
+    impl Speaker {
+        const NAME: Column<String, Speaker> = Column("name", PhantomData);
+        const MINUTES: Column<u32, Speaker> = Column("minutes", PhantomData);
+    }
+
+    const SPEAKERS: Column<Option<Json<Vec<Speaker>>>, Post> = Column("speakers", PhantomData);
+
+    fn speakers() -> RepeatableEntry<Post, Speaker> {
+        RepeatableEntry::new(SPEAKERS).schema((TextEntry::new(Speaker::NAME), TextEntry::new(Speaker::MINUTES)))
+    }
+
+    #[test]
+    fn a_list_columns_items_are_the_rows_of_a_table() {
+        let infolist = Infolist::new().components((speakers()
+            .table([
+                TableColumn::new("Speaker").width("12rem"),
+                TableColumn::new("Slot").alignment(Alignment::End).hidden_header_label(),
+            ])
+            .without_container(),));
+        let schema = serde_json::to_value(infolist.to_schema()).unwrap();
+        let entry = &schema["components"][0];
+        assert_eq!(entry["name"], json!("speakers"));
+        assert_eq!(
+            entry["table"],
+            json!([
+                { "label": "Speaker", "width": "12rem" },
+                { "label": "Slot", "hiddenHeaderLabel": true, "alignment": "end" },
+            ])
+        );
+        assert_eq!(entry["contained"], json!(false));
+
+        let Value::Object(attributes) = json!({ "speakers": [{ "name": "Ann", "minutes": 20 }] }) else {
+            unreachable!()
+        };
+        let states = states(&infolist, &attributes).unwrap();
+        assert_eq!(
+            states.values["speakers"],
+            json!([{ "values": { "name": "Ann", "minutes": 20 }, "urls": {} }])
+        );
+        let none = states_of_null(&infolist);
+        assert_eq!(none.values["speakers"], json!([]));
+    }
+
+    fn states_of_null(infolist: &Infolist<Post>) -> schema::EntryStates {
+        let Value::Object(attributes) = json!({ "speakers": null }) else {
+            unreachable!()
+        };
+        states(infolist, &attributes).unwrap()
+    }
+
+    #[test]
+    #[should_panic(expected = "has a column for each component")]
+    fn a_table_heads_each_component() {
+        let _ = speakers().table([TableColumn::new("Speaker")]);
     }
 }

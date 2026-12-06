@@ -1,7 +1,8 @@
 import { recordTitle, recordUrl, translator, type SharedProps, type ResourcesEditProps } from '@halogenhq/core';
+import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
-import { ResourceForm } from '@/components/resource-form';
+import { formWidth, ResourceForm } from '@/components/resource-form';
 import { Widgets } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -34,7 +35,8 @@ export default function Edit({
     // The managers' tabs follow the form's own tab when the resource combines them.
     const combined = relationManagersCombined === true && relationManagers.length > 0;
     return (
-        <div className="flex flex-col gap-8">
+        // One column, the form's and its managers', whose edges they share.
+        <div className={cn('flex flex-col gap-8', formWidth(resource.form))}>
             <Widgets widgets={headerWidgets} />
             {!combined && form}
             {relationManagers.length > 0 && (

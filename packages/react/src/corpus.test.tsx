@@ -138,6 +138,7 @@ function FormPage({ scene }: { scene: FormScene }) {
             entryUrls={scene.props?.entryUrls}
             recordKey={operation === 'create' ? undefined : '1'}
             files={{ resource: 'posts' }}
+            tableOfContents={form.tableOfContents}
         />
     );
 }

@@ -1,11 +1,12 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use laravel::inertia;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::action::BulkOutcome;
+use crate::action::{BulkOutcome, BulkReason, Outcome, version_text};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
@@ -15,7 +16,8 @@ use crate::{ActionResult, Notification, Panel, Resource};
 
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
 /// table's search and filters in the query string match, as the "select all" banner offers, with
-/// the modal's `input`.
+/// the modal's `input`. `versions` holds the selected rows' versions as the list showed them, by
+/// route key, for an action that requires them.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
 pub struct BulkActionRun {
@@ -24,7 +26,19 @@ pub struct BulkActionRun {
     #[serde(default)]
     all: bool,
     #[serde(default)]
+    versions: BTreeMap<String, Value>,
+    #[serde(default)]
     pub(super) input: Map<String, Value>,
+}
+
+impl BulkActionRun {
+    /// The selected rows' versions, as text.
+    pub(super) fn versions(&self) -> BTreeMap<String, String> {
+        self.versions
+            .iter()
+            .map(|(key, version)| (key.clone(), version_text(version)))
+            .collect()
+    }
 }
 
 /// The route keys of the records of `resource` that `run` selects: its `keys`, or with `all`, those of
@@ -43,7 +57,7 @@ pub(super) async fn selected_keys<U: PanelUser>(
             .matching_keys(user, TableQuery::parse(query), max.saturating_add(1))
             .await?
     } else {
-        run.keys.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect()
+        distinct(&run.keys)
     };
     if keys.len() as u64 > max {
         Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
@@ -54,13 +68,21 @@ pub(super) async fn selected_keys<U: PanelUser>(
     Ok(Some(keys))
 }
 
+/// `keys` without repeats, in the order of the selection, which the run's outcome and its toast keep.
+fn distinct(keys: &[String]) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    keys.iter().filter(|key| seen.insert(key.as_str())).cloned().collect()
+}
+
 /// Runs a bulk action, `POST {panel}/{resource}/bulk-actions/{action}`, on the selected records,
-/// then goes back with a toast that sums up the run. The panel's middleware authenticates the
-/// request, and the resource authorizes each record, skipping those the action doesn't allow rather
-/// than failing the whole selection. A bulk collection action's own result, its toast and the page
-/// it leads to, stands in for the summary. A selection of more records than the table's
-/// `max_selectable_records` runs on none, and goes back with a danger toast (D12). An unknown
-/// action is a `404`, and invalid input a `422` with the fields' errors.
+/// then goes back with a toast that sums up the run, and the run's outcome on each selected record
+/// in the flash's `bulkOutcome`. The panel's middleware authenticates the request, and the resource
+/// authorizes each record, rejecting those the action doesn't allow rather than failing the whole
+/// selection. A bulk collection action's own result, its toast and the page it leads to, stands in
+/// for the summary. A selection of more records than the table's `max_selectable_records` runs on
+/// none, and goes back with a danger toast (D12), as does `all` for an action that requires the
+/// rows' versions, which only the rows on the page carry. An unknown action is a `404`, and invalid
+/// input a `422` with the fields' errors.
 ///
 /// A Precognition request (D29), from a wizard's "Next", validates the input once, whatever the
 /// selection, and runs nothing: it answers `204` when the input is valid.
@@ -71,40 +93,97 @@ pub async fn store<U: PanelUser>(
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
+    super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::Selection).await?;
     let table = resource.schema().table;
     let (run, request) = input.into_parts();
     let related = panel.related_resources(&**resource);
     if Precognition::current().is_some() {
         let validated = resource
-            .run_bulk_action(&user, &action, &[], run.input, &related, panel.database_transactions)
+            .run_bulk_action(
+                &user,
+                &action,
+                &[],
+                BTreeMap::new(),
+                run.input,
+                &related,
+                panel.database_transactions,
+            )
             .await;
         return precognition::respond(validated);
+    }
+    let Some(definition) = table
+        .toolbar_actions
+        .iter()
+        .flat_map(ActionItem::actions)
+        .find(|candidate| candidate.name == action)
+        .cloned()
+    else {
+        return Err(laravel::abort(404));
+    };
+    if refuses_all(&panel, &run, &definition)? {
+        return Ok(Redirect::back().into_response());
     }
     let query = request.uri().query().unwrap_or_default();
     let Some(keys) = selected_keys(&panel, &user, &**resource, &run, query).await? else {
         return Ok(Redirect::back().into_response());
     };
-    let mut outcome = resource
-        .run_bulk_action(&user, &action, &keys, run.input, &related, panel.database_transactions)
+    let versions = run.versions();
+    let outcome = resource
+        .run_bulk_action(
+            &user,
+            &action,
+            &keys,
+            versions,
+            run.input,
+            &related,
+            panel.database_transactions,
+        )
         .await?;
-    let label = table
-        .toolbar_actions
-        .iter()
-        .flat_map(ActionItem::actions)
-        .find_map(|candidate| (candidate.name == action).then(|| candidate.label.clone()))
-        .unwrap_or_default();
-    let result = outcome.result.take().unwrap_or_else(ActionResult::none);
-    result
-        .or_notify(|| summary(&panel, &action, &label, outcome))
-        .respond(request.header("referer"))
+    bulk_response(&panel, &action, &definition.label, outcome, request.header("referer"))
 }
 
-/// The toast of a run of the bulk action named `action`: how many records it ran on, and how many
-/// it skipped or failed on, or the action's own title for either, with the records that each
-/// [`Skip`](crate::Skip) and [`Fail`](crate::Fail) reason held back in its body. It is a success when
-/// it ran on every record, a warning when it ran on some, and a danger when it ran on none.
-pub(super) fn summary<U: PanelUser>(panel: &Panel<U>, action: &str, label: &str, outcome: BulkOutcome) -> Notification {
-    let (succeeded, unprocessed) = (outcome.succeeded, outcome.unprocessed());
+/// Refuses a run with `all` of an action that requires the rows' versions, `definition`, with a
+/// danger toast: the records that the selection matches beyond the page carry none.
+pub(super) fn refuses_all<U: PanelUser>(
+    panel: &Panel<U>,
+    run: &BulkActionRun,
+    definition: &crate::schema::Action,
+) -> laravel::Result<bool> {
+    if !(run.all && definition.requires_version) {
+        return Ok(false);
+    }
+    Notification::new(panel.trans("bulk_actions.requires_selection", &[]))
+        .status(Status::Danger)
+        .send()?;
+    Ok(true)
+}
+
+/// Goes back from a run of the bulk action named `action`, labelled `label`, with its toast, the
+/// action's own result or else the summary of `outcome`, and `outcome` itself in the flash.
+pub(super) fn bulk_response<U: PanelUser>(
+    panel: &Panel<U>,
+    action: &str,
+    label: &str,
+    mut outcome: BulkOutcome,
+    referer: Option<&str>,
+) -> laravel::Result<Response> {
+    // Flashing fails only without Inertia's middleware, where no page follows.
+    let _ = inertia::flash("bulkOutcome", outcome.to_schema());
+    let result = outcome.result.take().unwrap_or_else(ActionResult::none);
+    result
+        .or_notify(|| summary(panel, action, label, &outcome))
+        .respond(panel, referer)
+}
+
+/// How many titles the toast's body names in one of its groups, before "and 2 more".
+const NAMED_RECORDS: usize = 3;
+
+/// The toast of a run of the bulk action named `action`: how many records it ran on, and how many it
+/// didn't, or the action's own title for either, with the records that it rejected, failed on or
+/// didn't attempt in its body, grouped by reason and named by their titles. It is a success when it
+/// ran on every record, a warning when it ran on some, and a danger when it ran on none.
+fn summary<U: PanelUser>(panel: &Panel<U>, action: &str, label: &str, outcome: &BulkOutcome) -> Notification {
+    let (succeeded, unprocessed) = (outcome.succeeded(), outcome.unprocessed());
     let title = match unprocessed {
         0 => outcome.titles.success.as_ref(),
         _ => outcome.titles.failure.as_ref(),
@@ -128,19 +207,55 @@ pub(super) fn summary<U: PanelUser>(panel: &Panel<U>, action: &str, label: &str,
         _ => Status::Warning,
     };
     let reasons: Vec<String> = outcome
-        .reasons
+        .reasons()
         .iter()
-        .map(|held| {
-            let key = match held.failed {
-                true => "bulk_actions.failed_because",
-                false => "bulk_actions.skipped_because",
+        .map(|group| {
+            let records = records(panel, group);
+            let key = match (group.outcome, group.reason.is_some()) {
+                (Outcome::Failed, false) => "bulk_actions.failed",
+                (Outcome::Failed, true) => "bulk_actions.failed_because",
+                (Outcome::NotAttempted, false) => "bulk_actions.not_attempted",
+                (Outcome::NotAttempted, true) => "bulk_actions.not_attempted_because",
+                (_, false) => "bulk_actions.skipped",
+                (_, true) => "bulk_actions.skipped_because",
             };
-            panel.trans(key, &[("count", &held.count), ("reason", &held.reason)])
+            let reason = group.reason.as_deref().unwrap_or_default();
+            panel.trans(key, &[("records", &records), ("reason", &reason)])
         })
         .collect();
     let notification = Notification::new(message).status(status);
     match reasons.is_empty() {
         true => notification,
         false => notification.body(reasons.join(" ")),
+    }
+}
+
+/// The records of `group`, as its line of the toast names them: their titles, up to
+/// [`NAMED_RECORDS`] and how many more, or their count when the run didn't find each one's title.
+fn records<U: PanelUser>(panel: &Panel<U>, group: &BulkReason) -> String {
+    if group.titles.len() as u64 != group.count {
+        return group.count.to_string();
+    }
+    let named = group
+        .titles
+        .iter()
+        .take(NAMED_RECORDS)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    match group.titles.len().checked_sub(NAMED_RECORDS) {
+        Some(more) if more > 0 => panel.trans("bulk_actions.records_and_more", &[("records", &named), ("more", &more)]),
+        _ => named,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::distinct;
+
+    #[test]
+    fn a_selection_keeps_its_order_without_repeats() {
+        let keys = ["99", "100", "7", "99", "100"].map(String::from);
+        assert_eq!(distinct(&keys), ["99", "100", "7"]);
     }
 }

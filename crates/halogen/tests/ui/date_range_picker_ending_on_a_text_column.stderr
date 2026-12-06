@@ -1,0 +1,32 @@
+error[E0277]: a date component can't show a column of type `std::string::String`
+ --> tests/ui/date_range_picker_ending_on_a_text_column.rs:9:47
+  |
+9 |     let _ = Form::<Meetup>::new().components([DateRangePicker::new(Meetup::starts_at, Meetup::title)]);
+  |                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
+  |
+  = help: the trait `halogen::DateTime` is not implemented for `std::string::String`
+  = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
+help: the following other types implement trait `halogen::DateTime`
+ --> src/model_column.rs
+  |
+  | impl DateTime for Timestamp {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Timestamp`
+...
+  | impl DateTime for civil::Date {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::time::civil::Date`
+...
+  | impl DateTime for civil::DateTime {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::time::civil::DateTime`
+...
+  | impl<T: DateTime> DateTime for Option<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+note: required by a bound in `halogen::form::DateRangePicker::<M, S, E>::new`
+ --> src/form/fields/date_range_picker.rs
+  |
+  | impl<M, S, E> DateRangePicker<M, S, E>
+...
+  |     E: DateTime + FormValue,
+  |        ^^^^^^^^ required by this bound in `DateRangePicker::<M, S, E>::new`
+...
+  |     pub fn new<CS, CE>(start: CS, end: CE) -> Self
+  |

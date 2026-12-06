@@ -1,9 +1,10 @@
 use super::{
-    at_least_one, bind_children, children_entries, children_fields, children_schema, hide_children, infolist_entries,
-    infolist_schema,
+    Layout, LayoutChild, Shown, at_least_one, bind_children, children_actions, children_entries, children_fields,
+    children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
 };
+use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
-use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
+use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
 /// Lays out its components in columns: two from the `sm` breakpoint up unless set with
@@ -27,6 +28,7 @@ pub struct Grid<C: ?Sized> {
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
     inline_label: bool,
+    shown: Shown,
     components: Vec<Box<C>>,
 }
 
@@ -38,14 +40,9 @@ impl<C: ?Sized> Grid<C> {
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
             inline_label: false,
+            shown: Shown::default(),
             components: Vec::new(),
         }
-    }
-
-    /// Adds components after the ones the grid already has, as [`Form::components`](crate::form::Form::components) does.
-    pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
-        self.components.extend(components.into_components());
-        self
     }
 
     /// Sets the number of columns: a number from the `sm` breakpoint up, or [`Breakpoints`] of
@@ -81,20 +78,41 @@ impl<C: ?Sized> Grid<C> {
         self.column_start = start.into();
         self
     }
-}
 
-impl<C: ?Sized> Grid<C> {
     fn with_children(&self, children: Vec<schema::Component>) -> schema::Component {
         schema::Grid {
             columns: self.columns,
             column_span: self.column_span,
             column_start: self.column_start,
+            visibility: self.shown.visibility.clone(),
             inline_label: self.inline_label,
             children,
         }
         .into()
     }
 }
+
+impl<C: LayoutChild + ?Sized> Grid<C> {
+    /// Adds components after the ones the grid already has, as [`Form::components`](crate::form::Form::components) does.
+    pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
+        let mut components = components.into_components();
+        hide_children(&mut components, &self.shown.visibility);
+        self.components.extend(components);
+        self
+    }
+}
+
+impl<C: LayoutChild + ?Sized> Layout for Grid<C> {
+    fn shown(&mut self) -> &mut Shown {
+        &mut self.shown
+    }
+
+    fn hide_children(&mut self, layout: &Visibility) {
+        hide_children(&mut self.components, layout);
+    }
+}
+
+visibility!(Grid, "grid");
 
 impl<C: ?Sized> Default for Grid<C> {
     fn default() -> Self {
@@ -108,6 +126,9 @@ impl<M: 'static> FormComponent<M> for Grid<dyn FormComponent<M>> {
     }
 
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+        if self.shown.is_denied(access) {
+            return None;
+        }
         children_schema(&self.components, access).map(|children| self.with_children(children))
     }
 
@@ -116,15 +137,20 @@ impl<M: 'static> FormComponent<M> for Grid<dyn FormComponent<M>> {
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
-        hide_children(&mut self.components, layout);
+        self.hide(layout);
     }
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         children_entries(&self.components)
     }
 
-    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
-        super::children_actions(&self.components)
+    fn form_actions(&self) -> Vec<&FormActionEntry> {
+        children_actions(&self.components)
+    }
+
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        let own = self.shown.restriction(self.fields());
+        own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 }
 
@@ -134,7 +160,7 @@ impl<M: 'static> InfolistComponent<M> for Grid<dyn InfolistComponent<M>> {
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
-        hide_children(&mut self.components, layout);
+        self.hide(layout);
     }
 
     fn bind_relations(&mut self, relations: &[EntryRelation<M>]) {
@@ -152,7 +178,7 @@ mod tests {
 
     use super::*;
     use crate::form::layouts::section::Section;
-    use crate::form::{Form, Operation, TextInput, Textarea, Toggle};
+    use crate::form::{Form, Operation, TextInput, Textarea, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     type PostGrid = Grid<dyn FormComponent<Post>>;
@@ -214,5 +240,22 @@ mod tests {
         });
         assert_eq!(schema(numbers)["columnSpan"], json!({ "md": 2 }));
         assert_eq!(schema(Grid::new().column_start(2))["columnStart"], json!({ "sm": 2 }));
+    }
+
+    #[test]
+    fn a_grid_hides_its_fields_with_it() {
+        let form = Form::<Post>::new().components((
+            Toggle::new(Post::PUBLISHED),
+            Grid::new()
+                .hidden_when(field(Post::PUBLISHED).is_true())
+                .schema((TextInput::new(Post::TITLE),)),
+        ));
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        let grid = &schema["components"][1];
+        assert_eq!(grid["hiddenWhen"], json!({ "op": "isTrue", "field": "published" }));
+        assert_eq!(
+            grid["children"][0]["hiddenWhen"],
+            json!({ "op": "isTrue", "field": "published" })
+        );
     }
 }

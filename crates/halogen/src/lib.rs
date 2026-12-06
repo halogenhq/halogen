@@ -60,8 +60,8 @@ pub use halogen_schema::{
 };
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
-    Boolean, DateTime, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent, Searchable, Ternary,
-    Text, TextInputValue, TextList, TextMap, Time,
+    Boolean, Code, DateTime, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent, Searchable,
+    SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};

@@ -1,8 +1,11 @@
-use std::any::TypeId;
+use std::any::{Any, TypeId};
+use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::{Entry, EntryRelation, entry_states, resolve_states};
+use super::{Entry, EntryRelation, SuffixAction, entry_states, resolve_states};
+use crate::ModelResource;
+use crate::action::Actions;
 use crate::form::{IntoComponents, LayoutChild, tuples};
 use crate::schema::{self, Breakpoints, Operation, Visibility};
 
@@ -66,17 +69,20 @@ impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
 }
 
 /// What the View page of the model `M` shows of a record: entries, laid out in sections, grids,
-/// groups, fieldsets and tabs. Without one, the View page shows the form, read-only.
+/// groups, fieldsets and tabs. Without one, the View page shows each field of the form read-only.
 ///
 /// ```ignore
 /// Infolist::new().components((
 ///     TextEntry::new(Post::title),
+///     TextEntry::new(Post::fee).money("VND").visible_to(PostPolicy::view_fee),
 ///     Section::new("Activity").lazy().schema((TextEntry::state("comments", |post: &Post| post.comment_count()),)),
 /// ))
 /// ```
 ///
 /// The page receives the states of its entries with the record, except a lazy section's, which it
-/// loads once the section shows (see [`Section::lazy`](crate::form::Section::lazy)).
+/// loads once the section shows (see [`Section::lazy`](crate::form::Section::lazy)). An entry that
+/// its `visible_to` or `visible` hides from the user or the record is left out of both the page's
+/// infolist and its states (see [`InfolistAccess`]).
 ///
 /// A relationship entry, as in `TextEntry::relationship(Post::user, User::name)`, shows a relation
 /// that the page loads with the record. Its relation's name comes from its path in the `infolist()`
@@ -85,6 +91,22 @@ pub struct Infolist<M> {
     columns: Breakpoints<u8>,
     relations: Vec<EntryRelation<M>>,
     components: Vec<Box<dyn InfolistComponent<M>>>,
+}
+
+/// What one user may see of an infolist, on one record or on every record, as
+/// [`Infolist::access`] and [`Infolist::access_on`] find it: the entries that their `visible_to`
+/// and `visible` hide, and on a record, its entries' suffix actions with their states.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InfolistAccess {
+    hidden: Vec<&'static str>,
+    actions: BTreeMap<&'static str, schema::EntryAction>,
+}
+
+impl InfolistAccess {
+    /// Whether the page leaves out the entry named `entry`, with its value.
+    pub fn is_hidden(&self, entry: &str) -> bool {
+        self.hidden.contains(&entry)
+    }
 }
 
 impl<M: 'static> Infolist<M> {
@@ -127,7 +149,7 @@ impl<M: 'static> Infolist<M> {
         self
     }
 
-    /// The infolist's schema.
+    /// The infolist's schema, with every entry.
     pub fn to_schema(&self) -> schema::Infolist {
         schema::Infolist {
             columns: self.columns,
@@ -135,9 +157,113 @@ impl<M: 'static> Infolist<M> {
         }
     }
 
+    /// The infolist as one user may see it, by their `access`: without the entries that it hides,
+    /// and without a layout that it empties, with the suffix actions of the others.
+    pub fn to_schema_for(&self, access: &InfolistAccess) -> schema::Infolist {
+        let components = self.to_schema().components.into_iter().filter_map(|component| {
+            let mut props = component.props;
+            shown(&mut props, access).then_some(schema::Component {
+                component: component.component,
+                props,
+            })
+        });
+        schema::Infolist {
+            columns: self.columns,
+            components: components.collect(),
+        }
+    }
+
+    /// What `user` may see of the infolist on every record, as the pages without a record receive
+    /// it: the entries that their `visible_to` hides. A `visible` closure needs a record, so this
+    /// leaves its entry in.
+    ///
+    /// # Errors
+    ///
+    /// When a policy method fails, or checks another user type than the panel's.
+    pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<InfolistAccess> {
+        let user: &(dyn Any + Send + Sync) = user;
+        let mut access = InfolistAccess::default();
+        for shown in self.all_entries() {
+            if !shown.entry.is_visible_to(user).await? {
+                access.hidden.push(shown.entry.name());
+            }
+        }
+        Ok(access)
+    }
+
+    /// What `user` may see of the infolist on `record`: the entries that their `visible_to` or
+    /// `visible` hide, without the suffix actions of the others, as an action's modal and a lazy
+    /// section receive it.
+    ///
+    /// # Errors
+    ///
+    /// When a policy method fails, or checks another user type than the panel's.
+    pub async fn access_to<U: Send + Sync + 'static>(&self, user: &U, record: &M) -> laravel::Result<InfolistAccess> {
+        let mut access = self.access(user).await?;
+        for shown in self.all_entries() {
+            if !access.is_hidden(shown.entry.name()) && !shown.entry.is_visible_on(record) {
+                access.hidden.push(shown.entry.name());
+            }
+        }
+        Ok(access)
+    }
+
+    /// What `user` may see of the infolist on `record`: the entries that their `visible_to` or
+    /// `visible` hide, and the suffix actions of the others, as `record` offers them to the user. An
+    /// entry's [`suffix_action`](super::TextEntry::suffix_action) is the action of its name among
+    /// `actions`, the places of the resource's record actions, such as its rows' and its View
+    /// page's header's, whichever has it first. Its state carries `version`, the record's version
+    /// token, when the action requires it, as a row's and the header's do.
+    ///
+    /// # Errors
+    ///
+    /// When a policy method or an action's `authorize` fails, and a `500` when no place of
+    /// `actions` has a suffix action.
+    pub async fn access_on<R: ModelResource<Model = M>>(
+        &self,
+        user: &R::User,
+        record: &M,
+        actions: &[&Actions<R>],
+        version: Option<&Value>,
+    ) -> laravel::Result<InfolistAccess> {
+        let mut access = self.access_to(user, record).await?;
+        let mut places = None;
+        for shown in self.all_entries() {
+            let name = shown.entry.name();
+            if access.is_hidden(name) {
+                continue;
+            }
+            let action = match shown.entry.suffix_action(record) {
+                Some(SuffixAction::Shown(action)) => *action,
+                Some(SuffixAction::Named(action)) => {
+                    if places.is_none() {
+                        places = Some(resource_actions(user, record, actions, version).await?);
+                    }
+                    let found = places.iter().flatten().find(|(schema, _)| schema.name == action);
+                    let Some((schema, state)) = found else {
+                        return Err(laravel::abort_with(
+                            500,
+                            format!(
+                                "the `{name}` entry's suffix action `{action}` isn't one of the resource's record \
+                                 actions: add it to `record_actions` or `view_header_actions`"
+                            ),
+                        ));
+                    };
+                    schema::EntryAction {
+                        action: schema.clone(),
+                        state: state.clone(),
+                    }
+                }
+                None => continue,
+            };
+            access.actions.insert(name, action);
+        }
+        Ok(access)
+    }
+
     /// What the View page receives with `record`: the states of the entries it shows outside lazy
-    /// sections. `attributes` is the record as its model serializes it, and `record` holds the
-    /// relations that the relationship entries show.
+    /// sections, without those that `access` hides. `attributes` is the record as its model
+    /// serializes it, and `record` holds the relations that the relationship entries show.
     ///
     /// # Errors
     ///
@@ -147,12 +273,13 @@ impl<M: 'static> Infolist<M> {
         &self,
         record: &M,
         attributes: &Map<String, Value>,
+        access: &InfolistAccess,
     ) -> laravel::Result<schema::EntryStates> {
-        self.states_of(None, record, attributes).await
+        self.states_of(None, record, attributes, access).await
     }
 
     /// The states of the entries of the lazy section whose key is `section`, which the View page
-    /// loads once the section shows.
+    /// loads once the section shows, without those that `access` hides.
     ///
     /// # Errors
     ///
@@ -162,8 +289,9 @@ impl<M: 'static> Infolist<M> {
         section: &str,
         record: &M,
         attributes: &Map<String, Value>,
+        access: &InfolistAccess,
     ) -> laravel::Result<schema::EntryStates> {
-        self.states_of(Some(section), record, attributes).await
+        self.states_of(Some(section), record, attributes, access).await
     }
 
     /// Whether an entry shows `relation`, a relation method of the model, among those that the View
@@ -171,10 +299,12 @@ impl<M: 'static> Infolist<M> {
     /// loads the relation for them.
     pub fn shows_relation<R: 'static>(&self, _relation: R, section: Option<&str>) -> bool {
         let relation = Some(TypeId::of::<R>());
-        self.components
-            .iter()
-            .flat_map(|component| component.entries())
+        self.all_entries()
             .any(|shown| shown.lazy == section && shown.entry.relation() == relation)
+    }
+
+    fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_, M>> {
+        self.components.iter().flat_map(|component| component.entries())
     }
 
     async fn states_of(
@@ -182,16 +312,63 @@ impl<M: 'static> Infolist<M> {
         lazy: Option<&str>,
         record: &M,
         attributes: &Map<String, Value>,
+        access: &InfolistAccess,
     ) -> laravel::Result<schema::EntryStates> {
-        let entries = self.components.iter().flat_map(|component| component.entries());
-        let entries: Vec<_> = entries
-            .filter(|shown| shown.lazy == lazy)
+        let entries: Vec<_> = self
+            .all_entries()
+            .filter(|shown| shown.lazy == lazy && !access.is_hidden(shown.entry.name()))
             .map(|shown| shown.entry)
             .collect();
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes)?;
         resolve_states(entries, &mut states).await?;
         Ok(states)
     }
+}
+
+/// The record actions of `places`, by their schemas as `user` may see them, with their states on
+/// `record`, which carry `version` for the actions that require it: `None` for an action that the
+/// record hides from the user.
+async fn resource_actions<R: ModelResource>(
+    user: &R::User,
+    record: &R::Model,
+    places: &[&Actions<R>],
+    version: Option<&Value>,
+) -> laravel::Result<Vec<(schema::Action, Option<schema::RecordActionState>)>> {
+    let mut found = Vec::new();
+    for place in places {
+        let mut states = place.states(user, record).await?;
+        if let Some(version) = version {
+            place.with_version(&mut states, version);
+        }
+        for item in place.to_schema_for(user).await? {
+            for action in item.actions() {
+                found.push((action.clone(), states.remove(&action.name)));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Whether the component whose `props` these are shows by `access`: an entry that it doesn't hide,
+/// given its suffix action, or a layout that keeps a component. The layout keeps only the components
+/// that show. A repeatable entry's children are its items' entries, which `access` doesn't name.
+fn shown(props: &mut Map<String, Value>, access: &InfolistAccess) -> bool {
+    if let Some(Value::String(name)) = props.get("name") {
+        if access.is_hidden(name) {
+            return false;
+        }
+        if let Some(action) = access.actions.get(name.as_str()) {
+            let action = serde_json::to_value(action).unwrap_or(Value::Null);
+            props.insert("suffixAction".into(), action);
+        }
+        return true;
+    }
+    let Some(Value::Array(children)) = props.get_mut("children") else {
+        return true;
+    };
+    let had = !children.is_empty();
+    children.retain_mut(|child| child.as_object_mut().is_none_or(|props| shown(props, access)));
+    !had || !children.is_empty()
 }
 
 impl<M: 'static> Default for Infolist<M> {
@@ -265,9 +442,13 @@ mod tests {
         ))
     }
 
+    fn everything() -> InfolistAccess {
+        InfolistAccess::default()
+    }
+
     #[test]
     fn the_page_receives_the_states_it_shows_outside_lazy_sections() {
-        let states = ready(infolist().entry_states(&Post, &attributes())).unwrap();
+        let states = ready(infolist().entry_states(&Post, &attributes(), &everything())).unwrap();
         assert_eq!(
             Value::Object(states.values),
             json!({ "title": "Hello", "views": 7, "tabbed": "yes" }),
@@ -279,14 +460,14 @@ mod tests {
     #[test]
     fn a_lazy_section_loads_its_own_entries_but_not_a_nested_lazy_sections() {
         let infolist = infolist();
-        let activity = ready(infolist.lazy_entry_states("activity", &Post, &attributes())).unwrap();
+        let activity = ready(infolist.lazy_entry_states("activity", &Post, &attributes(), &everything())).unwrap();
         assert_eq!(
             Value::Object(activity.values),
             json!({ "created_at": "2026-12-02T10:00:00Z", "words": 3 })
         );
-        let deeper = ready(infolist.lazy_entry_states("deeper", &Post, &attributes())).unwrap();
+        let deeper = ready(infolist.lazy_entry_states("deeper", &Post, &attributes(), &everything())).unwrap();
         assert_eq!(Value::Object(deeper.values), json!({ "deep": true }));
-        let missing = ready(infolist.lazy_entry_states("missing", &Post, &attributes())).unwrap();
+        let missing = ready(infolist.lazy_entry_states("missing", &Post, &attributes(), &everything())).unwrap();
         assert!(missing.values.is_empty());
     }
 
@@ -309,5 +490,27 @@ mod tests {
         assert_eq!(activity["children"][1]["component"], json!("Fieldset"));
         assert_eq!(activity["children"][2]["lazy"], json!("deeper"));
         assert_eq!(components[5]["children"][0]["children"][0]["name"], json!("tabbed"));
+    }
+
+    #[test]
+    fn a_hidden_entry_leaves_the_schema_and_the_states_with_a_layout_it_empties() {
+        let infolist = infolist();
+        let access = InfolistAccess {
+            hidden: vec!["views", "title", "tabbed"],
+            ..InfolistAccess::default()
+        };
+        let states = ready(infolist.entry_states(&Post, &attributes(), &access)).unwrap();
+        assert!(states.values.is_empty() && states.urls.is_empty());
+        let schema = serde_json::to_value(infolist.to_schema_for(&access)).unwrap();
+        let components = schema["components"].as_array().unwrap();
+        assert_eq!(
+            components
+                .iter()
+                .map(|component| component["component"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ["TextEntry", "Group", "Section"],
+            "the grid and the tabs empty out, and the group's entry stays for its page"
+        );
+        assert_eq!(components[0]["name"], json!("secret"));
     }
 }

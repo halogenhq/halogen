@@ -93,10 +93,7 @@ impl<M> FormState<M> {
                         format!("an option of the `{name}` select must serialize to a string or a number"),
                     )
                 })?;
-                Ok(SelectOption {
-                    value,
-                    label: label.into(),
-                })
+                Ok(SelectOption::new(value, label))
             })
             .collect::<laravel::Result<_>>()?;
         self.field(name).options = Some(options);
@@ -299,6 +296,25 @@ pub(crate) async fn update_state(
     let mut state = reach.state(input);
     (hook.0)(&mut state, user).await?;
     Ok(reach.patch(state))
+}
+
+/// Runs the `after_state_hydrated` and `format_state` hooks of each extra input of `fields` on its
+/// value in `record`, which the resource's `mutate_before_fill` sets after the record's own
+/// columns were hydrated.
+///
+/// # Errors
+///
+/// A `500` when a hook can't read its field's value.
+pub(crate) fn hydrate_extra_inputs(fields: &[&Field], record: &mut Value) -> laravel::Result<()> {
+    let Value::Object(values) = record else {
+        return Ok(());
+    };
+    for field in fields.iter().filter(|field| field.is_extra_input()) {
+        if let Some(value) = values.get_mut(field.name()) {
+            *value = field.hydrate_state(value.take())?;
+        }
+    }
+    Ok(())
 }
 
 /// Why nothing would run the `after_state_updated` of the fields of `form`, `owner`'s, such as

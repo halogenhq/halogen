@@ -3,6 +3,7 @@ import {
     failed,
     isBuiltin,
     isLayout,
+    MAX_WIDTHS,
     recordKey,
     recordUrl,
     rememberDraft,
@@ -11,6 +12,7 @@ import {
     type ActionsEndpoint,
     type AnyComponent,
     type FileUrls,
+    type Form,
     type FormEndpoint,
     type LiveEndpoint,
     type OptionLabels,
@@ -19,6 +21,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
 import { HistoryIcon, WifiOffIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
@@ -52,7 +55,8 @@ const ANOTHER = 'another';
  * fields have uploaded their files. An edit that another save overtook asks which values to keep where both changed a
  * field, in a dialog that opens in the top layer from inside the form and holds no form of its own. A form with a wizard
  * shows its buttons in the wizard, and its submit buttons on the last step only. Any other keeps them in a bar at the bottom of the window,
- * unless its resource opts out, and ⌘S or Ctrl+S saves it.
+ * unless its resource opts out, and ⌘S or Ctrl+S saves it. A locked form, whose record the server refuses to save,
+ * shows no save button, binds no shortcut and never autosaves.
  *
  * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's
  * delay, as one save of every change since the last, version-guarded as a save is and quiet unless it fails: the bar
@@ -110,6 +114,7 @@ function DraftedForm({
     const submitter = useRef<HTMLElement | null>(null);
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
+    const locked = !!resource.form.locked;
     const [autosave, setAutosave] = useState<AutosaveStatus | null>(null);
 
     // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again. A visit
@@ -128,7 +133,7 @@ function DraftedForm({
     useEffect(() => {
         latest.current = store;
     });
-    const delay = record ? (resource.autosave ?? undefined) : undefined;
+    const delay = record && !locked ? (resource.autosave ?? undefined) : undefined;
     useEffect(() => {
         if (delay === undefined) return;
         const timer = setTimeout(() => {
@@ -141,7 +146,7 @@ function DraftedForm({
     }, [delay, store.values]);
 
     useKeyBindings(
-        wizard
+        wizard || locked
             ? []
             : [
                   {
@@ -164,23 +169,25 @@ function DraftedForm({
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = store.processing && autosave !== 'saving';
     const another = sending && submitter.current?.getAttribute('name') === ANOTHER;
-    const submit = (
-        <>
-            <SubmitButton ref={save} pending={sending && !another} disabled={store.processing || store.uploading}>
-                {t(record ? 'resources.form.save' : 'resources.form.create')}
-            </SubmitButton>
-            {!record && resource.table.createAnother && (
-                <SubmitButton
-                    name={ANOTHER}
-                    variant="outline"
-                    pending={another}
-                    disabled={store.processing || store.uploading}
-                >
-                    {t('resources.form.create_another')}
+    // A wizard may name the save button itself.
+    const submit = (label?: string) =>
+        !locked && (
+            <>
+                <SubmitButton ref={save} pending={sending && !another} disabled={store.processing || store.uploading}>
+                    {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
-            )}
-        </>
-    );
+                {!record && resource.table.createAnother && (
+                    <SubmitButton
+                        name={ANOTHER}
+                        variant="outline"
+                        pending={another}
+                        disabled={store.processing || store.uploading}
+                    >
+                        {t('resources.form.create_another')}
+                    </SubmitButton>
+                )}
+            </>
+        );
     const cancel = (
         <Button variant="outline" render={<Link href={base} />}>
             {t('actions.cancel')}
@@ -193,6 +200,7 @@ function DraftedForm({
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
+                if (locked) return;
                 submitter.current = (event.nativeEvent as SubmitEvent).submitter;
                 setOffline(false);
                 setAutosave(null);
@@ -214,7 +222,7 @@ function DraftedForm({
                     store.submit(endpoint.method, endpoint.url, { invalidateCacheTags, onNetworkError });
                 }
             }}
-            className="max-w-2xl rounded-lg border bg-card p-6"
+            className={formWidth(resource.form)}
         >
             <FieldGroup>
                 {offline && (
@@ -258,6 +266,8 @@ function DraftedForm({
                         columns={resource.form.columns}
                         recordKey={record ? recordKey(resource, record) : undefined}
                         files={{ resource: resource.slug, urls: fileUrls }}
+                        tableOfContents={resource.form.tableOfContents}
+                        fillsPage
                     />
                 </WizardActions>
                 {!wizard && (
@@ -266,7 +276,7 @@ function DraftedForm({
                         isDirty={store.isDirty}
                         autosave={autosave}
                     >
-                        {submit}
+                        {submit()}
                         {cancel}
                     </FormActionsBar>
                 )}
@@ -280,6 +290,15 @@ function DraftedForm({
             )}
         </form>
     );
+}
+
+/**
+ * The width of a page's form: the page's content width, which it shares with the relation managers under it, or the
+ * narrower `maxWidth` that the form sets. The form draws no card around its components, so that its sections are the
+ * cards.
+ */
+export function formWidth(form: Form) {
+    return cn('w-full min-w-0', form.maxWidth && MAX_WIDTHS[form.maxWidth]);
 }
 
 /** Whether a wizard is among `components`, inside layouts or not, which then shows the form's buttons. */

@@ -216,7 +216,10 @@ impl FormActionEntry {
         assert_not_builtin::<A>(A::NAME);
         let definition = A::definition(ActionDefinition::new());
         assert!(
-            definition.form.is_none() && definition.fill.is_none() && definition.footers.is_empty(),
+            definition.form.is_none()
+                && definition.fill.is_none()
+                && definition.footers.is_empty()
+                && !definition.requires_version,
             "the form action `{}` has no modal of its own: it runs on the form's state, with a confirmation at most",
             A::NAME,
         );
@@ -436,7 +439,8 @@ impl<'a> FormActions<'a> {
         }
         super::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}")).await?;
         let mut state = self.reach.state(input);
-        let (notification, redirect) = (server.handle)(&mut state, erased).await?.into_visit()?;
+        let panel = laravel::resolve::<crate::Panel<U>>().await?;
+        let (notification, redirect) = (server.handle)(&mut state, erased).await?.into_visit(&*panel)?;
         Ok(FormActionResult {
             patch: self.reach.patch(state),
             notification: notification.map(Into::into),

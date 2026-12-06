@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
@@ -8,7 +9,9 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::{FormData, ImportMapping, TestFormAction, TestFormState};
-use crate::action::{Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction};
+use crate::action::{
+    Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
+};
 use crate::form::relation_name;
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
@@ -29,6 +32,9 @@ pub struct TestPanel<'a, U, T = ()> {
     app: &'a Application,
     path: String,
     query: String,
+    /// The records' versions as the page showed them, by route key, which the runs of actions that
+    /// require them send.
+    versions: BTreeMap<String, String>,
     types: PhantomData<fn() -> (U, T)>,
 }
 
@@ -54,6 +60,7 @@ impl<'a, U> TestPanel<'a, U> {
             app,
             path: "/admin".to_owned(),
             query: String::new(),
+            versions: BTreeMap::new(),
             types: PhantomData,
         }
     }
@@ -147,6 +154,21 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.query(filter_pairs(name, value))
     }
 
+    /// Sends the records' versions as the page or the list showed them, by route key, with the runs
+    /// of the actions that [require them](crate::ActionDefinition::requires_version): a record
+    /// action's run sends its record's, and a bulk action's those of its selected records. A
+    /// version is the `version` of the record's action state, or the edit page's `record.version`:
+    /// `versions([(post.id, page.prop("record.version").cloned().unwrap())])`. A run without one
+    /// isn't checked, as a save without its version isn't.
+    pub fn versions<K: Display>(mut self, versions: impl IntoIterator<Item = (K, Value)>) -> Self {
+        self.versions.extend(
+            versions
+                .into_iter()
+                .map(|(key, version)| (key.to_string(), version_text(&version))),
+        );
+        self
+    }
+
     /// The query string that the requests carry, without its `?`.
     pub(super) fn query_string(&self) -> &str {
         &self.query
@@ -157,6 +179,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             app: self.app,
             path: self.path,
             query: self.query,
+            versions: self.versions,
             types: PhantomData,
         }
     }
@@ -322,6 +345,52 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
     }
 
+    /// Fetches the create option form of the relationship select on `field`: the form of the related
+    /// model's resource, as the select's modal shows it to the user.
+    #[track_caller]
+    pub fn option_form<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
+        self.app.get(self.url::<R>(&format!("/fields/{field}/option-form")))
+    }
+
+    /// Creates a record of the related model `N` from the create option form of the relationship
+    /// select on `field`, as its modal saves it: `create_option::<PostResource, Tag>("tags",
+    /// FormData::new().set(Tag::name, "Kotlin"))`. It goes back with the new record's option flashed
+    /// as `option`.
+    #[track_caller]
+    pub fn create_option<R: Resource<U> + Default, N>(&self, field: &str, input: FormData<N>) -> TestRequest {
+        self.app
+            .post(self.url::<R>(&format!("/fields/{field}/option-form")))
+            .json(input.into_values())
+    }
+
+    /// Fetches the edit option form of the relationship select on `field` for the related record
+    /// whose route key is `key`.
+    #[track_caller]
+    pub fn edit_option_form<R: Resource<U> + Default>(&self, field: &str, key: impl Display) -> TestRequest {
+        self.app.get(self.url::<R>(&format!(
+            "/fields/{field}/option-form/{}",
+            key_segment(&key.to_string())
+        )))
+    }
+
+    /// Updates the related record of `N` whose route key is `key` from the edit option form of the
+    /// relationship select on `field`, as its modal saves it, which goes back with the record's
+    /// option flashed as `option`.
+    #[track_caller]
+    pub fn update_option<R: Resource<U> + Default, N>(
+        &self,
+        field: &str,
+        key: impl Display,
+        input: FormData<N>,
+    ) -> TestRequest {
+        self.app
+            .patch(self.url::<R>(&format!(
+                "/fields/{field}/option-form/{}",
+                key_segment(&key.to_string())
+            )))
+            .json(input.into_values())
+    }
+
     /// Fetches the options of the relationship filter named `filter`, filtered by the
     /// [`search`](Self::search), or the options of the related records whose keys
     /// `query([("values[]", key)])` names.
@@ -340,10 +409,16 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         R: Resource<U> + ModelResource + Default,
         A: Action<R>,
     {
-        let path = format!("/actions/{}", A::NAME);
-        self.app
-            .post(self.record_url::<R>(key, &path))
-            .json(input_map(A::NAME, input))
+        let key = key.to_string();
+        let mut url = self.record_url::<R>(&key, &format!("/actions/{}", A::NAME));
+        if let Some(version) = self.versions.get(&key) {
+            let pair = form_urlencoded::Serializer::new(String::new())
+                .append_pair("version", version)
+                .finish();
+            url.push(if url.contains('?') { '&' } else { '?' });
+            url.push_str(&pair);
+        }
+        self.app.post(url).json(input_map(A::NAME, input))
     }
 
     /// Runs the resource action `A`, which runs on no record, with the `input` its modal collects, as
@@ -370,7 +445,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         A: BulkAction<R>,
     {
         let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
-        self.bulk_action::<R, A>(json!({ "keys": keys, "input": input_map(A::NAME, input) }))
+        self.bulk_action::<R, A>(self.selection(keys, input_map(A::NAME, input)))
     }
 
     /// Runs the bulk collection action `A` on the records whose route keys are `keys`, with the
@@ -387,7 +462,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         A: BulkCollectionAction<R>,
     {
         let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
-        self.bulk_action::<R, A>(json!({ "keys": keys, "input": input_map(A::NAME, input) }))
+        self.bulk_action::<R, A>(self.selection(keys, input_map(A::NAME, input)))
     }
 
     /// Runs the bulk action `A` on every record that the list matches with the
@@ -465,6 +540,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let url = format!("{}/form-actions/{}", self.page_url::<P>(), A::NAME);
         TestFormAction::new(self.app.post(url), input)
+    }
+
+    /// The body of a bulk action's run on the selected `keys`, with their [`versions`](Self::versions).
+    fn selection(&self, keys: Vec<String>, input: Map<String, Value>) -> Value {
+        let versions: BTreeMap<&String, &String> = keys
+            .iter()
+            .filter_map(|key| self.versions.get(key).map(|version| (key, version)))
+            .collect();
+        json!({ "keys": keys, "versions": versions, "input": input })
     }
 
     #[track_caller]

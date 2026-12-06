@@ -114,9 +114,14 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     ///
     /// # Panics
     ///
-    /// When the modal can't be submitted (see [`check_modal`]).
+    /// When the modal can't be submitted (see [`check_modal`]), or the definition requires a record's
+    /// version, which an action on no record has none of.
     pub(super) fn defined<I: Input>(name: &str, mut definition: ActionDefinition<(), I>) -> (Self, Option<Form<I>>) {
         check_modal(name, definition.form.as_ref());
+        assert!(
+            !definition.requires_version,
+            "the action `{name}` runs on no record, so it has no record's version to require",
+        );
         let action = Self {
             schema: definition.to_schema(name),
             visible: definition.visible.take(),

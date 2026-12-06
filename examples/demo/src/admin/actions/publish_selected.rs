@@ -5,9 +5,12 @@ use laravel::time::Timestamp;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
-/// Publishes the selected posts at once, at most ten times a minute. A post that is already
-/// published, or that the user may not publish, is skipped, and so is one that its review hasn't
-/// made ready, which the toast counts: "3 skipped: not ready".
+/// Publishes the selected posts at once, at most ten times a minute, as the editor saw them in the
+/// list: the toast names the posts that it published, rejected and failed on. A post that is
+/// already published, or that the user may not publish, is rejected, and so is one that its review
+/// hasn't made ready ("Draft skipped: not ready.") and one that its writer changed since the editor
+/// selected it ("changed since you selected it"). Each row carries its version, so the action runs
+/// on the rows that the editor chose, never on every post that the search matches.
 #[derive(Action)]
 pub struct PublishSelected;
 
@@ -22,6 +25,7 @@ impl BulkAction<PostResource> for PublishSelected {
             .deselect_records_after_completion()
             .rate_limit(10)
             .visible(|post| !post.published)
+            .requires_version()
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {

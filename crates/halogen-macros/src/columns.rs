@@ -19,6 +19,8 @@ pub struct BoundColumns {
     /// The relationship filters, as in `SelectFilter::relationship(Post::user, User::name)`, one
     /// per relation, each keyed by its relation rather than by a column.
     pub filters: Vec<Relationship>,
+    /// Whether a `Select::tree(..)` chooses a parent, whose write checks the tree's records.
+    pub has_tree: bool,
 }
 
 /// A `belongs_to_many(Post::tags, Tag::name)` call.
@@ -199,6 +201,7 @@ impl<'a> Finder<'a> {
                 relationships: Vec::new(),
                 many: Vec::new(),
                 filters: Vec::new(),
+                has_tree: false,
             },
         }
     }
@@ -283,6 +286,17 @@ fn is_entry(call: &ExprCall) -> bool {
     )
 }
 
+/// Whether `call` builds a date range, as `DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)` does.
+fn is_date_range(call: &ExprCall) -> bool {
+    let Expr::Path(function) = &*call.func else {
+        return false;
+    };
+    matches!(
+        function.path.segments.iter().collect::<Vec<_>>()[..],
+        [.., component, constructor] if component.ident == "DateRangePicker" && constructor.ident == "new"
+    )
+}
+
 impl<'ast> Visit<'ast> for Finder<'_> {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
         // An entry holds no field, so its arguments, such as a state's closure, bind no column, and a
@@ -331,10 +345,17 @@ impl<'ast> Visit<'ast> for Finder<'_> {
             if !self.found.columns.contains(column) {
                 self.found.columns.push(column.clone());
             }
-            let is_relationship = matches!(
+            // `Select::tree` chooses a related record as `Select::relationship` does.
+            let is_tree = matches!(
                 &*call.func,
-                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship")
+                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "tree")
             );
+            self.found.has_tree |= is_tree;
+            let is_relationship = is_tree
+                || matches!(
+                    &*call.func,
+                    Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship")
+                );
             if is_relationship
                 && let Some((related, title)) = related_column(call.args.iter().nth(1))
                 && !self
@@ -349,6 +370,13 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                     title,
                 });
             }
+        }
+        // A date range writes its end to the column of its second argument.
+        if is_date_range(call)
+            && let Some(end) = self.column(call.args.iter().nth(1))
+            && !self.found.columns.contains(end)
+        {
+            self.found.columns.push(end.clone());
         }
         visit::visit_expr_call(self, call);
     }
@@ -391,7 +419,8 @@ struct Shown<'a> {
 
 impl<'ast> Visit<'ast> for Shown<'_> {
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-        if call.method == "columns" {
+        // A columns layout and a column group add their columns as `columns` does.
+        if call.method == "columns" || call.method == "columns_layout" || call.method == "column_group" {
             let mut finder = Finder::new(self.model);
             let mut relations = Relations {
                 finder: Finder::new(self.model),

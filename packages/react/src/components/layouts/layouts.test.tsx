@@ -41,7 +41,7 @@ type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate'>>;
 function Form({ schema, overrides }: { schema: AnyComponent[]; overrides: Overrides }) {
     const store = { ...useFormStore(schema, 'create'), ...overrides };
     return (
-        <WizardActions value={{ submit: <button type="submit">Create</button>, cancel: null }}>
+        <WizardActions value={{ submit: (label) => <button type="submit">{label ?? 'Create'}</button>, cancel: null }}>
             <form>
                 <FormRenderer store={store} resourceUrl="/admin/comments" />
             </form>
@@ -62,9 +62,9 @@ afterEach(() => {
 });
 
 describe('TabsLayout', () => {
-    it('opens a tab, which the URL then names, and keeps every tab mounted', () => {
+    it('opens a tab, which the URL then names, and keeps every tab mounted', async () => {
         render(<Form schema={tabs} overrides={{}} />);
-        expect(screen.getByRole('tab', { name: 'Profile' }).getAttribute('aria-selected')).toBe('true');
+        expect((await screen.findByRole('tab', { name: 'Profile' })).getAttribute('aria-selected')).toBe('true');
         expect(screen.getByLabelText('Recovery code').closest('[hidden]')).not.toBeNull();
 
         fireEvent.click(screen.getByRole('tab', { name: 'Recovery' }));
@@ -72,52 +72,117 @@ describe('TabsLayout', () => {
         expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?tab=recovery', preserveState: true }));
     });
 
-    it('opens the tab that the URL names', () => {
+    it('opens the tab that the URL names', async () => {
         window.history.replaceState(null, '', '/?tab=recovery');
         render(<Form schema={tabs} overrides={{}} />);
-        expect(screen.getByRole('tab', { name: 'Recovery' }).getAttribute('aria-selected')).toBe('true');
+        expect((await screen.findByRole('tab', { name: 'Recovery' })).getAttribute('aria-selected')).toBe('true');
         expect(replace).not.toHaveBeenCalled();
     });
 
-    it('marks an inactive tab whose fields have errors with their count, named apart from its label', () => {
+    it('marks an inactive tab whose fields have errors with their count, named apart from its label', async () => {
         render(<Form schema={tabs} overrides={{ errors: { recovery_code: 'Too long.', hint: 'Too short.' } }} />);
-        const recovery = screen.getByRole('tab', { name: 'Recovery, 2 errors' });
+        const recovery = await screen.findByRole('tab', { name: 'Recovery, 2 errors' });
         expect(recovery.getAttribute('aria-selected')).toBe('false');
         expect(recovery.textContent).toBe('Recovery2');
         expect(screen.getByRole('tab', { name: 'Profile' }).textContent).toBe('Profile');
     });
 
-    it("opens the tab of the first control that fails the browser's validation", () => {
+    it("opens the tab of the first control that fails the browser's validation", async () => {
         render(<Form schema={tabs} overrides={{}} />);
-        fireEvent(screen.getByLabelText('Hint'), new Event('invalid', { bubbles: false }));
+        fireEvent(await screen.findByLabelText('Hint'), new Event('invalid', { bubbles: false }));
         expect(screen.getByRole('tab', { name: 'Recovery' }).getAttribute('aria-selected')).toBe('true');
     });
 
     it("follows WAI-ARIA's tabs pattern, with every tab's panel and keys", async () => {
         render(<Form schema={tabs} overrides={{}} />);
+        const tablist = await screen.findByRole('tablist');
         await act(async () => {
-            await checkPattern(screen.getByRole('tablist').parentElement!, 'tabs');
+            await checkPattern(tablist.parentElement!, 'tabs');
         });
     });
 
     it('keeps the first tab open while the browser reports the later invalid controls', async () => {
         render(<Form schema={tabs} overrides={{}} />);
-        fireEvent(screen.getByLabelText('Name'), new Event('invalid', { bubbles: false }));
+        fireEvent(await screen.findByLabelText('Name'), new Event('invalid', { bubbles: false }));
         // The browser runs microtasks between its reports of one validation.
         await Promise.resolve();
         fireEvent(screen.getByLabelText('Hint'), new Event('invalid', { bubbles: false }));
         expect(screen.getByRole('tab', { name: 'Profile' }).getAttribute('aria-selected')).toBe('true');
     });
+
+    it('lists vertical tabs as vertical, which ArrowDown and ArrowUp move between', async () => {
+        render(<Form schema={[{ ...tabs[0], vertical: true }]} overrides={{}} />);
+        expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).toBe('vertical');
+        const profile = screen.getByRole('tab', { name: 'Profile' });
+        const recovery = screen.getByRole('tab', { name: 'Recovery' });
+        act(() => profile.focus());
+        fireEvent.keyDown(profile, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(recovery);
+        fireEvent.keyDown(recovery, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(recovery);
+        fireEvent.keyDown(recovery, { key: 'ArrowUp' });
+        expect(document.activeElement).toBe(profile);
+    });
+
+    it('lists vertical tabs in a horizontal strip below the md breakpoint', async () => {
+        vi.spyOn(window, 'matchMedia').mockImplementation(
+            (query) =>
+                ({
+                    matches: query.includes('48rem'),
+                    media: query,
+                    addEventListener: () => {},
+                    removeEventListener: () => {},
+                }) as unknown as MediaQueryList,
+        );
+        render(<Form schema={[{ ...tabs[0], vertical: true }]} overrides={{}} />);
+        expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).not.toBe('vertical');
+        const profile = screen.getByRole('tab', { name: 'Profile' });
+        act(() => profile.focus());
+        fireEvent.keyDown(profile, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Recovery' }));
+    });
+
+    it('opens its active tab, and shows a badge or the count of a relationship field beside a label', async () => {
+        const [profile, recovery] = (tabs[0] as { children: AnyComponent[] }).children;
+        const schema = [
+            {
+                component: 'Tabs',
+                activeTab: 'recovery',
+                children: [
+                    { ...profile, badge: 'New' },
+                    { ...recovery, badgeCount: 'beats' },
+                ],
+            },
+            { component: 'Hidden', name: 'beats', default: [1, 2, 3] },
+        ] as AnyComponent[];
+        render(<Form schema={schema} overrides={{}} />);
+        expect(await screen.findByRole('tab', { name: 'Profile New' })).not.toBeNull();
+        expect(screen.getByRole('tab', { name: 'Recovery 3' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('leaves out a tab whose every field its conditions hide', async () => {
+        const [profile, recovery] = (tabs[0] as { children: AnyComponent[] }).children;
+        const schema = [
+            {
+                component: 'Tabs',
+                children: [profile, { ...recovery, visibleWhen: { op: 'filled', field: 'name' } }],
+            },
+        ] as AnyComponent[];
+        render(<Form schema={schema} overrides={{}} />);
+        expect(screen.queryByRole('tab', { name: 'Recovery' })).toBeNull();
+        fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Ada' } });
+        expect(screen.getByRole('tab', { name: 'Recovery' })).not.toBeNull();
+    });
 });
 
 describe('WizardLayout', () => {
-    it("opens the next step once the server finds the step's fields valid, and submits on the last", () => {
+    it("opens the next step once the server finds the step's fields valid, and submits on the last", async () => {
         const validate = vi.fn<NonNullable<FormStore['validate']>>();
         render(<Form schema={wizard} overrides={{ validate }} />);
         expect(screen.queryByLabelText('Body')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
         expect(validate).toHaveBeenCalledTimes(1);
         expect(validate.mock.calls[0][0]).toEqual(['post_id']);
         expect(screen.queryByLabelText('Body')).toBeNull();
@@ -129,25 +194,51 @@ describe('WizardLayout', () => {
         expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?step=comment' }));
 
         fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-        expect(screen.getByLabelText('Post')).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
         const steps = within(screen.getByRole('navigation', { name: 'Steps' }));
         fireEvent.click(steps.getByRole('button', { name: /Comment/ }));
         expect(screen.getByLabelText('Body')).not.toBeNull();
     });
 
-    it("doesn't open a step that the user hasn't reached", () => {
+    it("doesn't open a step that the user hasn't reached", async () => {
         render(<Form schema={wizard} overrides={{ validate: vi.fn() }} />);
-        const steps = within(screen.getByRole('navigation', { name: 'Steps' }));
+        const steps = within(await screen.findByRole('navigation', { name: 'Steps' }));
         expect(steps.getByRole('button', { name: /Post/ }).getAttribute('aria-current')).toBe('step');
         expect(steps.getByRole('button', { name: /Comment/ })).toHaveProperty('disabled', true);
     });
 
-    it('opens the first step with errors when a save fails on other steps only', () => {
+    it('opens the first step with errors when a save fails on other steps only', async () => {
         window.history.replaceState(null, '', '/?step=comment');
         const { rerender } = render(<Form schema={wizard} overrides={{ processing: true }} />);
-        expect(screen.getByLabelText('Body')).not.toBeNull();
+        expect(await screen.findByLabelText('Body')).not.toBeNull();
         rerender(<Form schema={wizard} overrides={{ processing: false, errors: { post_id: 'Required.' } }} />);
-        expect(screen.getByLabelText('Post')).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
         expect(screen.getByRole('navigation', { name: 'Steps' }).textContent).toContain('1 error');
+    });
+
+    it('starts on its start step, says which step of how many is open, and names its submit button', async () => {
+        render(<Form schema={[{ ...wizard[0], startStep: 'comment', submitLabel: 'Post it' }]} overrides={{}} />);
+        expect(await screen.findByLabelText('Body')).not.toBeNull();
+        expect(screen.getByRole('navigation', { name: 'Steps' }).textContent).toContain('Step 2 of 2');
+        expect(screen.getByRole('button', { name: 'Post it' }).getAttribute('type')).toBe('submit');
+    });
+
+    it('opens any step from the row on the pages where it is skippable', async () => {
+        render(<Form schema={[{ ...wizard[0], skippableOn: ['create'] }]} overrides={{ validate: vi.fn() }} />);
+        const steps = within(await screen.findByRole('navigation', { name: 'Steps' }));
+        fireEvent.click(steps.getByRole('button', { name: /Comment/ }));
+        expect(screen.getByLabelText('Body')).not.toBeNull();
+    });
+
+    it('shows every step under one another on the View page', async () => {
+        function View() {
+            const store = useFormStore(wizard, 'view', { post_id: '1', body: 'Hi' });
+            return <FormRenderer store={store} resourceUrl="/admin/comments" />;
+        }
+        render(<View />);
+        expect(screen.queryByRole('navigation', { name: 'Steps' })).toBeNull();
+        expect(await screen.findByRole('region', { name: 'Post' })).not.toBeNull();
+        expect(await screen.findByRole('textbox', { name: 'Post' })).not.toBeNull();
+        expect(screen.getByLabelText('Body')).not.toBeNull();
     });
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { http, HttpNetworkError } from '@inertiajs/core';
 import { describe, expect, it } from 'vitest';
-import { isWriting } from './writes';
+import { afterWrites, isRequesting, isWriting } from './writes';
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
@@ -18,5 +19,38 @@ describe('isWriting', () => {
         fire('finish', 'post');
         fire('finish', 'get');
         expect(isWriting()).toBe(false);
+    });
+});
+
+describe('isRequesting', () => {
+    it('holds while any visit or request of the http client is in flight', async () => {
+        expect(isRequesting()).toBe(false);
+        fire('start', 'get');
+        expect(isRequesting(), 'a visit counts as it starts, before its request goes out').toBe(true);
+        await http.processRequest({ method: 'get', url: '/admin' });
+        fire('finish', 'get');
+        expect(isRequesting(), 'its request still runs').toBe(true);
+        await http.processResponse({ status: 200, data: '{}', headers: {} });
+        expect(isRequesting()).toBe(false);
+        await http.processRequest({ method: 'post', url: '/admin/posts/form-state' });
+        expect(isRequesting()).toBe(true);
+        await http.processError(new HttpNetworkError('Network error', '/admin/posts/form-state'));
+        expect(isRequesting()).toBe(false);
+    });
+});
+
+describe('afterWrites', () => {
+    it('resolves at once without a write, and otherwise once the last write finishes', async () => {
+        await expect(afterWrites()).resolves.toBeUndefined();
+        fire('start', 'post');
+        fire('start', 'put');
+        let resolved = false;
+        const waiting = afterWrites().then(() => (resolved = true));
+        fire('finish', 'post');
+        await Promise.resolve();
+        expect(resolved).toBe(false);
+        fire('finish', 'put');
+        await waiting;
+        expect(resolved).toBe(true);
     });
 });

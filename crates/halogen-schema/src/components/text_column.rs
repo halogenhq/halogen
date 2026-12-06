@@ -73,9 +73,124 @@ pub struct TextColumn {
     /// Text shown on hover or focus of a cell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
+    /// Whether the value is HTML that the server rendered from Markdown or sanitized, which the cell
+    /// shows as rich content.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub html: bool,
+    /// How many words show before the text is cut, with the whole text on hover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<u32>,
+    /// The size of the text. It defaults to small, the table's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<TextSize>,
+    /// The weight of the text. It defaults to normal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<FontWeight>,
+    /// The font of the text. It defaults to the panel's sans-serif.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_family: Option<FontFamily>,
+    /// How long the date of a `format` is written, medium without one, as in "Mar 4, 2026".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date_style: Option<DateStyle>,
+    /// How long the time of a `format` is written, short without one, as in "2:30 PM".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_style: Option<DateStyle>,
+    /// The moment shown on hover or focus of a timestamp, in this format.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date_tooltip: Option<DateFormat>,
+    /// The IANA time zone that a timestamp shows in, rather than the panel's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timezone: Option<String>,
+    /// Whether a list shows one item per line, each after a bullet.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub bulleted: bool,
+    /// Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub expandable_limited_list: bool,
+    /// The text that splits a text value into the items of a list, as in `","`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub separator: Option<String>,
+    /// The name of the record action that a click on the cell runs, when the record offers it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    /// Whether a click on the cell does nothing, rather than what a click on its row does.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_click: bool,
 }
 
 builtin_column!(TextColumn);
+
+/// The size of a [`TextColumn`]'s text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub enum TextSize {
+    /// Extra small, as a caption.
+    #[serde(rename = "xs")]
+    ExtraSmall,
+    /// Small, the table's own.
+    #[serde(rename = "sm")]
+    Small,
+    /// Medium, as body text.
+    #[serde(rename = "md")]
+    Medium,
+    /// Large, as a heading.
+    #[serde(rename = "lg")]
+    Large,
+}
+
+/// The weight of a [`TextColumn`]'s text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum FontWeight {
+    /// 100.
+    Thin,
+    /// 200.
+    ExtraLight,
+    /// 300.
+    Light,
+    /// 400, the default.
+    Normal,
+    /// 500.
+    Medium,
+    /// 600.
+    SemiBold,
+    /// 700.
+    Bold,
+    /// 800.
+    ExtraBold,
+    /// 900.
+    Black,
+}
+
+/// The font of a [`TextColumn`]'s text, one of the panel's three.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum FontFamily {
+    /// The panel's sans-serif, the default.
+    Sans,
+    /// The panel's serif.
+    Serif,
+    /// The panel's monospace, as for codes and paths.
+    Mono,
+}
+
+/// How long a date or a time is written in the viewer's locale, as the `dateStyle` and `timeStyle`
+/// of the browser's `Intl.DateTimeFormat` write it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum DateStyle {
+    /// As in "3/4/26" and "2:30 PM".
+    Short,
+    /// As in "Mar 4, 2026" and "2:30:00 PM".
+    Medium,
+    /// As in "March 4, 2026" and "2:30:00 PM GMT+7".
+    Long,
+    /// As in "Wednesday, March 4, 2026" and "2:30:00 PM Indochina Time".
+    Full,
+}
 
 /// How a [`TextColumn`] shows a timestamp or a date.
 ///
@@ -110,6 +225,15 @@ pub struct NumberFormat {
     /// The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
+    /// What the value is divided by before it shows, as `100` for an amount stored in cents.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub divide_by: Option<u32>,
+    /// The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the viewer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+    /// Whether the number shows in its short form, as in "1.2K" or "₫12M".
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub compact: bool,
 }
 
 #[cfg(test)]
@@ -163,6 +287,7 @@ mod tests {
             numeric: Some(NumberFormat {
                 decimal_places: Some(2),
                 currency: Some("EUR".into()),
+                ..NumberFormat::default()
             }),
             labels: vec![ValueLabel {
                 value: json!(0),
@@ -177,5 +302,53 @@ mod tests {
         assert_eq!(price["labels"], json!([{ "value": 0, "label": "Free" }]));
         assert_eq!((&price["default"], &price["lineClamp"]), (&json!(0), &json!(2)));
         assert_eq!(price["limitList"], json!(3));
+    }
+
+    #[test]
+    fn presentation_round_trips() {
+        let excerpt = round_trip(BuiltinColumn::TextColumn(TextColumn {
+            column: column("excerpt"),
+            html: true,
+            words: Some(12),
+            size: Some(TextSize::ExtraSmall),
+            weight: Some(FontWeight::SemiBold),
+            font_family: Some(FontFamily::Mono),
+            date_style: Some(DateStyle::Long),
+            time_style: Some(DateStyle::Short),
+            date_tooltip: Some(DateFormat::Since),
+            timezone: Some("Asia/Ho_Chi_Minh".into()),
+            bulleted: true,
+            expandable_limited_list: true,
+            separator: Some(",".into()),
+            numeric: Some(NumberFormat {
+                divide_by: Some(100),
+                locale: Some("vi-VN".into()),
+                compact: true,
+                ..NumberFormat::default()
+            }),
+            ..TextColumn::default()
+        }));
+        assert_eq!((&excerpt["html"], &excerpt["words"]), (&json!(true), &json!(12)));
+        assert_eq!(
+            [&excerpt["size"], &excerpt["weight"], &excerpt["fontFamily"]],
+            [&json!("xs"), &json!("semibold"), &json!("mono")]
+        );
+        assert_eq!(
+            [&excerpt["dateStyle"], &excerpt["timeStyle"], &excerpt["dateTooltip"]],
+            [&json!("long"), &json!("short"), &json!("since")]
+        );
+        assert_eq!(excerpt["timezone"], json!("Asia/Ho_Chi_Minh"));
+        assert_eq!(
+            [
+                &excerpt["bulleted"],
+                &excerpt["expandableLimitedList"],
+                &excerpt["separator"]
+            ],
+            [&json!(true), &json!(true), &json!(",")]
+        );
+        assert_eq!(
+            excerpt["numeric"],
+            json!({ "divideBy": 100, "locale": "vi-VN", "compact": true })
+        );
     }
 }

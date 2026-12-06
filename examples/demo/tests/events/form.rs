@@ -2,18 +2,20 @@
 //! out, the conditions between its logistics, and the stream key that never goes back to the
 //! browser.
 
+use app::admin::actions::TestStream;
 use app::admin::resources::MeetupResource;
 use app::models::{Audience, Level, Meetup, MeetupKind, Role, Venue};
 use halogen::Status;
 use halogen::events::{FieldChange, MASKED, RecordUpdated};
 use halogen::testing::prelude::*;
 use laravel::event;
+use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::support::staff;
-use crate::{STARTS_AT, input, meetup, saved};
+use crate::{STARTS_AT, error_names, input, meetup, saved};
 
 #[laravel::test]
 async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application) -> laravel::Result<()> {
@@ -45,11 +47,12 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     let starts = create.form_field("starts_at");
     assert_eq!(starts["component"], "DateTimePicker");
     assert_eq!(
-        (&starts["timezone"], &starts["withoutSeconds"], &starts["prefixIcon"]),
-        (&json!("Asia/Ho_Chi_Minh"), &json!(true), &json!("clock"))
+        (&starts["timezone"], &starts["withoutSeconds"], &starts["minutesStep"]),
+        (&json!("Asia/Ho_Chi_Minh"), &json!(true), &json!(15))
     );
     let online = create.form_field("online");
-    assert_eq!((&online["inline"], &online["default"]), (&json!(false), &json!(false)));
+    // A lone switch keeps its label beside it.
+    assert_eq!((online.get("inline"), &online["default"]), (None, &json!(false)));
     let languages = create.form_field("languages");
     assert_eq!(
         (&languages["multiple"], &languages["searchable"], &languages["default"]),
@@ -66,10 +69,20 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
         (&audiences["columns"], &audiences["bulkToggleable"]),
         (&json!({ "sm": 2 }), &json!(true))
     );
+    assert_eq!(audiences["descriptions"]["students"], "At university or a bootcamp.");
     assert_eq!(create.form_field("paid")["boolean"], true);
     let topics = create.form_field("topics");
     assert_eq!(topics["component"], "TagsInput");
     assert_eq!(topics["suggestions"][0], "rust");
+    assert_eq!(
+        (
+            &topics["tagPrefix"],
+            &topics["splitKeys"],
+            &topics["color"],
+            &topics["maxItems"]
+        ),
+        (&json!("#"), &json!([" ", ","]), &json!("info"), &json!(6))
+    );
     assert_eq!(create.form_field("keywords")["separator"], ",");
     let slides = create.form_field("slides");
     assert_eq!(
@@ -99,7 +112,14 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
         price["disabledWhen"],
         json!({ "op": "not", "expr": { "op": "isTrue", "field": "paid" } })
     );
-    assert_eq!((&price["suffix"], &price["step"]), (&json!("₫"), &json!(10_000)));
+    // The price reads grouped by thousands, as 150,000 ₫.
+    assert_eq!(
+        (&price["suffix"], &price["mask"]),
+        (
+            &json!("₫"),
+            &json!({ "money": { "thousands": ",", "decimal": ".", "precision": 0 } })
+        )
+    );
 
     let components = create.prop("resource.form.components").expect("the form's components");
     let layouts: Vec<_> = components
@@ -112,16 +132,51 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     assert_eq!(layouts, ["Group", "Group", "Fieldset"]);
     let times = &components[3];
     assert_eq!(times["columns"], json!({ "sm": 2 }));
+    let when = &times["children"][0];
+    assert_eq!(
+        (&when["component"], &when["label"]),
+        (&json!("DateRangePicker"), &json!("When"))
+    );
+    assert_eq!(&when["children"][1], create.form_field("ends_at"));
     let stream = &components[6];
     assert_eq!(stream["visibleWhen"], json!({ "op": "isTrue", "field": "online" }));
     assert_eq!(stream["children"][0]["component"], "Callout");
     assert_eq!(stream["children"][0]["status"], "info");
+    assert_eq!(stream["children"][0]["footerActions"][0]["name"], "test-stream");
     assert_eq!(stream["children"][1]["visibleWhen"], stream["visibleWhen"]);
     let discovery = &components[13];
     assert_eq!(
         (&discovery["label"], &discovery["contained"]),
         (&json!("Discovery"), &json!(false))
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let stream = || {
+        FormData::new()
+            .set(Meetup::online, true)
+            .set(Meetup::stream_url, "https://live.theforge.example/rust")
+    };
+
+    let http = client::fake().with("live.theforge.example/*", client::sequence().push(200).push(503));
+    for status in ["success", "warning"] {
+        app.halogen()
+            .call_form_action::<MeetupResource, TestStream>(stream())
+            .acting_as(&moderator)
+            .await
+            .assert_json_path("notification.status", status);
+    }
+    http.assert_sent(|request| request.url() == "https://live.theforge.example/rust");
+
+    app.halogen()
+        .call_form_action::<MeetupResource, TestStream>(FormData::new().set(Meetup::online, true))
+        .acting_as(&moderator)
+        .await
+        .assert_status(422);
+    http.assert_sent_count(2);
     Ok(())
 }
 
@@ -182,15 +237,12 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
         .equals("record.starts_at", STARTS_AT);
 
     app.halogen()
-        .update_raw::<MeetupResource>(
-            written.id,
-            input("RustConf Hanoi", json!({ "keywords": [], "ends_at": null })),
-        )
+        .update_raw::<MeetupResource>(written.id, input("RustConf Hanoi", json!({ "keywords": [] })))
         .acting_as(&moderator)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/edit", written.id));
     let cleared = Meetup::find_or_fail(written.id).await?;
-    assert_eq!((cleared.keywords, cleared.ends_at), (None, None));
+    assert_eq!(cleared.keywords, None);
     assert_eq!(
         cleared.topics.0,
         ["rust", "async"],
@@ -209,7 +261,6 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         (json!({ "kind": null }), "kind"),
         (json!({ "level": "masterclass" }), "level"),
         (json!({ "topics": "rust" }), "topics"),
-        (json!({ "topics": [1] }), "topics"),
         (json!({ "languages": [] }), "languages"),
         (json!({ "languages": ["vi", "en", "fr", "ja"] }), "languages"),
         (json!({ "languages": ["tlh"] }), "languages"),
@@ -217,6 +268,8 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         (json!({ "starts_at": "next Tuesday" }), "starts_at"),
         (json!({ "starts_at": null }), "starts_at"),
         (json!({ "ends_at": "2027-03-04T10:00:00Z" }), "ends_at"),
+        (json!({ "ends_at": null }), "ends_at"),
+        (json!({ "starts_at": "2027-03-04T11:10:00Z" }), "starts_at"),
         (
             json!({ "registration_closes_at": "2027-03-04T12:00:00Z" }),
             "registration_closes_at",
@@ -252,6 +305,31 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         .await
         .assert_unprocessable()
         .assert_invalid(&["starts_at"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_meetup_has_a_few_topics_of_one_word_each(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let saved = meetup("Rust Hanoi").await?;
+    let edit = app.halogen().edit_url::<MeetupResource>(saved.id);
+    let update = |topics: serde_json::Value| {
+        app.halogen()
+            .update_raw::<MeetupResource>(saved.id, input("Rust Hanoi", json!({ "topics": topics })))
+            .acting_as(&moderator)
+            .submitted_from(&edit)
+    };
+
+    for topics in [json!(["rust", "two words"]), json!(["rust", 1])] {
+        update(topics).await.assert_redirect_back_with_errors(&["topics.1"]);
+    }
+    update(json!(["a", "b", "c", "d", "e", "f", "g"]))
+        .await
+        .assert_redirect_back_with_errors(&["topics"]);
+    assert_eq!(Meetup::find_or_fail(saved.id).await?.topics.0, saved.topics.0);
+
+    update(json!(["rust", "async-io"])).await.assert_redirect_to(&edit);
+    assert_eq!(Meetup::find_or_fail(saved.id).await?.topics.0, ["rust", "async-io"]);
     Ok(())
 }
 
@@ -494,5 +572,42 @@ async fn the_community_team_organises_meetups_and_everyone_reads_them(app: Appli
             .assert_notified(Status::Danger, "The community team organises meetups.");
     }
     assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Rust Hanoi");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let off_step = app
+        .halogen()
+        .store_raw::<MeetupResource>(input("Rust Hanoi", json!({ "starts_at": "2027-03-04T11:20:00Z" })))
+        .acting_as(&moderator)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(error_names(&off_step), ["starts_at"]);
+    assert_eq!(
+        off_step.json()["errors"]["starts_at"][0],
+        "The starts at field's minutes must be a multiple of 15."
+    );
+
+    // Hanoi is seven hours ahead of UTC, so its quarter hours are UTC's too.
+    app.halogen()
+        .store_raw::<MeetupResource>(input(
+            "Rust Hanoi",
+            json!({ "starts_at": "2027-03-04T18:45:00+07:00", "ends_at": "2027-03-04T11:45:00Z" }),
+        ))
+        .acting_as(&moderator)
+        .await
+        .assert_redirect_contains("/edit");
+    let written = saved("Rust Hanoi").await?;
+    assert_eq!(Some(written.starts_at), written.ends_at);
+
+    let before = app
+        .halogen()
+        .store_raw::<MeetupResource>(input("Go Saigon", json!({ "ends_at": "2027-03-04T10:45:00Z" })))
+        .acting_as(&moderator)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(error_names(&before), ["ends_at"]);
     Ok(())
 }

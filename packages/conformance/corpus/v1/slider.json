@@ -1,0 +1,58 @@
+{
+    "description": "Slider.",
+    "cases": [
+        {
+            "name": "a number in steps between bounds, and a range with a thumb for each end",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Slider",
+                        "nullable": true,
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "required": false,
+                        "minValue": 1.0,
+                        "maxValue": 60.0,
+                        "step": 1.0
+                    },
+                    {
+                        "component": "Slider",
+                        "nullable": true,
+                        "name": "fee_range",
+                        "label": "Fee range",
+                        "required": false,
+                        "minValue": 0.0,
+                        "maxValue": 500.0,
+                        "step": 25.0,
+                        "range": true
+                    }
+                ]
+            },
+            "record": {
+                "reading_time": 12,
+                "fee_range": [
+                    100.0,
+                    250.0
+                ]
+            },
+            "expect": [
+                {
+                    "role": "slider",
+                    "name": "Reading time"
+                },
+                {
+                    "role": "slider",
+                    "name": "Low end of Fee range"
+                },
+                {
+                    "role": "slider",
+                    "name": "High end of Fee range"
+                }
+            ]
+        }
+    ]
+}

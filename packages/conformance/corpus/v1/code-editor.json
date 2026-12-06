@@ -1,0 +1,45 @@
+{
+    "description": "CodeEditor.",
+    "cases": [
+        {
+            "name": "JSON with its lines numbered, and plain text",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "CodeEditor",
+                        "nullable": true,
+                        "name": "schema_markup",
+                        "label": "Schema markup",
+                        "required": false,
+                        "language": "json"
+                    },
+                    {
+                        "component": "CodeEditor",
+                        "nullable": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {
+                "schema_markup": "\"{\\n    \\\"@type\\\": \\\"Article\\\"\\n}\"",
+                "keywords": "rust, admin"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Schema markup"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                }
+            ]
+        }
+    ]
+}

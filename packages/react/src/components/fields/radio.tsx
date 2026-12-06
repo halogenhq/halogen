@@ -1,18 +1,20 @@
 import { descriptionId, errorId, type FieldProps, type Radio } from '@halogenhq/core';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { ChoiceGrid, gridColumns } from '@/components/fields/grid';
 import { toKey } from '@/components/fields/select';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useTranslator } from '@/lib/i18n';
 
 /**
- * Radio buttons under the field's label, stacked or, when `inline`, in a row, each with its option's description
- * under its label. The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select with
- * no choice has. A `boolean` radio without options offers `true` and `false` in the locale's words.
+ * Radio buttons under the field's label, stacked, in a row when `inline`, or in the field's `columns`, filled across
+ * or, with the `column` direction, down, each with its option's description under its label. A disabled option shows
+ * but can't be checked. The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select
+ * with no choice has. A `boolean` radio without options offers `true` and `false` in the locale's words.
  */
 export function RadioField(props: FieldProps<Radio>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, inline, boolean } = component;
+    const { name, required, inline, boolean, columns, gridDirection } = component;
     const t = useTranslator();
     const options =
         component.options ??
@@ -23,6 +25,29 @@ export function RadioField(props: FieldProps<Radio>) {
               ]
             : []);
     const descriptions = component.descriptions ?? {};
+    const disabledOptions = component.disabledOptions ?? [];
+
+    const items = options.map((option, index) => {
+        const optionId = `${id}-${index}`;
+        const description = descriptions[option.value];
+        return (
+            <Field key={option.value} orientation="horizontal" className="w-auto">
+                <RadioGroupItem
+                    id={optionId}
+                    value={option.value}
+                    disabled={disabledOptions.includes(option.value) || undefined}
+                    aria-invalid={!!error}
+                    aria-describedby={description ? descriptionId(optionId) : undefined}
+                />
+                <FieldContent>
+                    <FieldLabel htmlFor={optionId} className="font-normal">
+                        {option.label}
+                    </FieldLabel>
+                    {description && <FieldDescription id={descriptionId(optionId)}>{description}</FieldDescription>}
+                </FieldContent>
+            </Field>
+        );
+    });
 
     return (
         <FieldSet data-invalid={!!error}>
@@ -40,28 +65,13 @@ export function RadioField(props: FieldProps<Radio>) {
                 aria-describedby={ariaDescribedBy}
                 className={inline ? 'flex flex-wrap gap-x-6 gap-y-3' : undefined}
             >
-                {options.map((option, index) => {
-                    const optionId = `${id}-${index}`;
-                    const description = descriptions[option.value];
-                    return (
-                        <Field key={option.value} orientation="horizontal" className="w-auto">
-                            <RadioGroupItem
-                                id={optionId}
-                                value={option.value}
-                                aria-invalid={!!error}
-                                aria-describedby={description ? descriptionId(optionId) : undefined}
-                            />
-                            <FieldContent>
-                                <FieldLabel htmlFor={optionId} className="font-normal">
-                                    {option.label}
-                                </FieldLabel>
-                                {description && (
-                                    <FieldDescription id={descriptionId(optionId)}>{description}</FieldDescription>
-                                )}
-                            </FieldContent>
-                        </Field>
-                    );
-                })}
+                {columns && !inline ? (
+                    <ChoiceGrid columns={gridColumns(columns)} direction={gridDirection} className="gap-3">
+                        {items}
+                    </ChoiceGrid>
+                ) : (
+                    items
+                )}
             </RadioGroup>
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>

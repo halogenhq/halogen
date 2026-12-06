@@ -84,6 +84,11 @@ impl BootChecks {
             &schema.table,
             &resource.page_headers(),
         ));
+        self.problems.extend(crate::table::action_problems(
+            name,
+            &schema.table,
+            &resource.page_headers(),
+        ));
         self.problems.extend(crate::action::form_action::problems::<U>(
             &format!("{name}'s form"),
             &resource.form_actions(),

@@ -30,10 +30,12 @@ use laravel::auth::Authenticatable;
 use serde_json::{Map, Value};
 
 use crate::events::PANEL;
-use crate::form::{FieldAccess, Form, FormData, FormValue, Operation};
+use crate::form::{FieldAccess, Form, FormData, FormValue, Operation, OptionFormGrant};
+use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
 use crate::schema;
+use crate::{Panel, Resource};
 
 /// The panel and the actor of a write by `user`, which the write events that the generated code
 /// dispatches carry.
@@ -68,7 +70,10 @@ pub async fn locked_form<M: 'static, U: Send + Sync + 'static>(
     }
     let mut access = form.access(user).await?;
     access.lock_others(form, &[]);
-    let mut locked = form.to_schema_for(&access);
+    let mut locked = schema::Form {
+        locked: true,
+        ..form.to_schema_for(&access)
+    };
     if let Some(reason) = reason {
         let notice = schema::Callout {
             heading: reason,
@@ -96,16 +101,31 @@ pub fn form_values<M>(data: FormData<M>) -> Map<String, Value> {
     data.into_values()
 }
 
-/// The create page's form as `user` may see it, starting with the values of `fill`, by field, which
-/// its URL's `fill[..]` sets: each value that `decode` reads as its column's, for a field that a
-/// create writes and that the user may see and change. Any other value is left out.
-pub async fn fill_form<M: 'static, U: Send + Sync + 'static>(
+/// The form of `resource` as `user` may see it, with the option forms of its relationship selects
+/// that the related models' resources let them open.
+pub async fn form_for<M: 'static, U: PanelUser>(
+    resource: &dyn Resource<U>,
+    form: &Form<M>,
+    user: &U,
+) -> laravel::Result<(schema::Form, FieldAccess)> {
+    let mut access = form.access(user).await?;
+    grant_option_forms(resource, form, user, &mut access).await?;
+    Ok((form.to_schema_for(&access), access))
+}
+
+/// The create page's form of `resource` as `user` may see it, as [`form_for`] gives it, starting
+/// with the values of `fill`, by field, which its URL's `fill[..]` sets: each value that `decode`
+/// reads as its column's, for a field that a create writes and that the user may see and change.
+/// Any other value is left out.
+pub async fn fill_form<M: 'static, U: PanelUser>(
+    resource: &dyn Resource<U>,
     form: &Form<M>,
     user: &U,
     fill: Map<String, Value>,
     decode: fn(&str, Value) -> Option<Value>,
 ) -> laravel::Result<(schema::Form, FieldAccess)> {
     let mut access = form.access(user).await?;
+    grant_option_forms(resource, form, user, &mut access).await?;
     for (name, value) in fill {
         let mut fields = form.fields().filter(|field| field.name() == name).peekable();
         let Some(column) = fields.peek().map(|field| field.name()) else {
@@ -122,6 +142,37 @@ pub async fn fill_form<M: 'static, U: Send + Sync + 'static>(
         }
     }
     Ok((form.to_schema_for(&access), access))
+}
+
+/// Grants `user` the option forms of the relationship selects of `form` that they may change, as
+/// the panel's resource of each related model allows: creating a record under its `create`, and
+/// editing the chosen one, which its `update` decides per record. A user whom the related resource
+/// doesn't allow to `view_any` gets neither, as the select offers them no record.
+async fn grant_option_forms<M: 'static, U: PanelUser>(
+    resource: &dyn Resource<U>,
+    form: &Form<M>,
+    user: &U,
+    access: &mut FieldAccess,
+) -> laravel::Result<()> {
+    let fields: Vec<_> = form
+        .fields()
+        .filter(|field| !access.is_locked(field.name()))
+        .filter_map(|field| Some((field.name(), field.relationship()?)))
+        .filter(|(_, options)| options.has_create_option_form() || options.has_edit_option_form())
+        .collect();
+    if fields.is_empty() {
+        return Ok(());
+    }
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    for (field, options) in fields {
+        let Some(related) = panel.related(user, resource, field).await? else {
+            continue;
+        };
+        let create = options.has_create_option_form() && related.can_create(user).await?;
+        let edit = options.has_edit_option_form();
+        access.grant_option_form(field, OptionFormGrant { create, edit });
+    }
+    Ok(())
 }
 
 /// `value`, as a query string sends it, as the JSON of a value of the column, when it is one.

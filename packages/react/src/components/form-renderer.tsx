@@ -11,6 +11,7 @@ import {
     isDisabled,
     isEntry,
     isLayout,
+    isPresented,
     shownComponents,
     shownFields,
     type AnyComponent,
@@ -20,48 +21,39 @@ import {
     type ContentComponent,
     type CustomField,
     type CustomFieldProps,
+    type DateRangePicker,
     type FieldBase,
     type FieldComponent,
     type FieldState,
     type FileUrls,
+    type Flex,
     type FormField,
     type FormStore,
     type LayoutComponent,
     type Operation,
     type OptionLabels,
-    type Step,
     type Tab,
 } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';
-import { lazy, Suspense, useEffect, useRef } from 'react';
-import { EntryView } from '@/components/entries/entry';
-import * as builder from '@/components/fields/builder';
+import { lazy, Suspense, useEffect, useRef, type ComponentType } from 'react';
 import * as checkbox from '@/components/fields/checkbox';
-import * as checkboxList from '@/components/fields/checkbox-list';
-import * as colorPicker from '@/components/fields/color-picker';
-import * as dateTimePicker from '@/components/fields/date-time-picker';
 import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
-import * as fileUpload from '@/components/fields/file-upload';
 import * as grid from '@/components/fields/grid';
-import * as keyValue from '@/components/fields/key-value';
-import * as radio from '@/components/fields/radio';
-import * as repeater from '@/components/fields/repeater';
 import * as section from '@/components/fields/section';
-import * as select from '@/components/fields/select';
-import * as tagsInput from '@/components/fields/tags-input';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
-import * as timePicker from '@/components/fields/time-picker';
 import * as toggle from '@/components/fields/toggle';
-import * as toggleButtons from '@/components/fields/toggle-buttons';
 import { HostComponent, UnknownComponent } from '@/components/host-component';
 import * as callout from '@/components/layouts/callout';
+import * as content from '@/components/layouts/content';
 import * as fieldset from '@/components/layouts/fieldset';
-import * as tabs from '@/components/layouts/tabs';
-import * as wizard from '@/components/layouts/wizard';
-import { Field, FieldError } from '@/components/ui/field';
+import * as flex from '@/components/layouts/flex';
+import * as fusedGroup from '@/components/layouts/fused-group';
+import { TableOfContents } from '@/components/layouts/table-of-contents';
+import { Field, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useLiveField } from '@/hooks/use-live-field';
 import { useTranslator } from '@/lib/i18n';
@@ -83,10 +75,14 @@ type Props = {
      * holds. A form without it, such as an action's, can't upload.
      */
     files?: { resource: string; urls?: FileUrls };
+    /** Whether the form lists its sections above its components, with a link to each (`Form::table_of_contents`). */
+    tableOfContents?: boolean;
+    /** Whether the form is a page's, whose sections then reach the screen's edges below the `sm` breakpoint. */
+    fillsPage?: boolean;
 };
 
 /** What every component of the form renders with, inside layouts or not: its columns at each breakpoint. */
-type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files'>> & {
+type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files' | 'tableOfContents' | 'fillsPage'>> & {
     columns: grid.Responsive<number>;
     recordKey?: string;
     files?: Props['files'];
@@ -94,31 +90,104 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files'>> & {
     idPrefix?: string;
     /** Whether a layout around the components puts their fields' labels beside their inputs. */
     inlineLabel?: boolean;
+    /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
+    nested?: boolean;
+    /** Whether a section among the components reaches the screen's edges below `sm`. */
+    fillsPage?: boolean;
+    /** Whether the fields are fused into one control, where each one's label is for screen readers alone. */
+    fused?: boolean;
 };
 
 const formColumns: Breakpoints<number> = { sm: 2 };
 
 const settled: FieldState = { hidden: false, required: false, disabled: false };
 
-// Loaded on first use, since TipTap and ProseMirror bring their weight to its chunk.
-const RichEditorField = lazy(() =>
-    import('@/components/fields/rich-editor').then((module) => ({ default: module.RichEditorField })),
-);
-// Loaded on first use, with marked and DOMPurify for its preview.
-const MarkdownEditorField = lazy(() =>
-    import('@/components/fields/markdown-editor').then((module) => ({ default: module.MarkdownEditorField })),
-);
+// A text input, a textarea, a checkbox and a toggle, the light layouts and the content render with the form. Every
+// other control, the tabs and the wizard load on first use, each from a chunk of its own, as do the entries and the
+// View page's values, so that a form loads only what its schema draws: the login form, a text input and a checkbox,
+// loads none of them. `preload` starts every chunk that a form draws as it mounts, nested ones included, so that a
+// field inside a lazy layout doesn't wait for the layout's chunk first.
+const chunks = {
+    Select: () => import('@/components/fields/select'),
+    TreeSelect: () => import('@/components/fields/tree-select'),
+    DateTimePicker: () => import('@/components/fields/date-time-picker'),
+    DateRangePicker: () => import('@/components/fields/date-range-picker'),
+    TimePicker: () => import('@/components/fields/time-picker'),
+    CheckboxList: () => import('@/components/fields/checkbox-list'),
+    Radio: () => import('@/components/fields/radio'),
+    ToggleButtons: () => import('@/components/fields/toggle-buttons'),
+    TagsInput: () => import('@/components/fields/tags-input'),
+    KeyValue: () => import('@/components/fields/key-value'),
+    ColorPicker: () => import('@/components/fields/color-picker'),
+    Slider: () => import('@/components/fields/slider'),
+    FileUpload: () => import('@/components/fields/file-upload'),
+    Repeater: () => import('@/components/fields/repeater'),
+    Builder: () => import('@/components/fields/builder'),
+    // TipTap and ProseMirror, marked and DOMPurify, and CodeMirror bring their weight to these.
+    RichEditor: () => import('@/components/fields/rich-editor'),
+    MarkdownEditor: () => import('@/components/fields/markdown-editor'),
+    CodeEditor: () => import('@/components/fields/code-editor'),
+    Tabs: () => import('@/components/layouts/tabs'),
+    Wizard: () => import('@/components/layouts/wizard'),
+} satisfies Partial<Record<BuiltinComponent['component'], () => Promise<unknown>>>;
+const entryChunk = () => import('@/components/entries/entry');
+const valueChunk = () => import('@/components/entries/field-value');
+
+/** The component that `load`'s module exports as `name`, loaded on first use. */
+function lazyExport<M extends Record<K, ComponentType<any>>, K extends keyof M>(load: () => Promise<M>, name: K) {
+    return lazy(() => load().then((module) => ({ default: module[name] })));
+}
+
+const SelectField = lazyExport(chunks.Select, 'SelectField');
+const TreeSelectField = lazyExport(chunks.TreeSelect, 'TreeSelectField');
+const DateTimePickerField = lazyExport(chunks.DateTimePicker, 'DateTimePickerField');
+const DateRangePickerField = lazyExport(chunks.DateRangePicker, 'DateRangePickerField');
+const TimePickerField = lazyExport(chunks.TimePicker, 'TimePickerField');
+const CheckboxListField = lazyExport(chunks.CheckboxList, 'CheckboxListField');
+const RadioField = lazyExport(chunks.Radio, 'RadioField');
+const ToggleButtonsField = lazyExport(chunks.ToggleButtons, 'ToggleButtonsField');
+const TagsInputField = lazyExport(chunks.TagsInput, 'TagsInputField');
+const KeyValueField = lazyExport(chunks.KeyValue, 'KeyValueField');
+const ColorPickerField = lazyExport(chunks.ColorPicker, 'ColorPickerField');
+const SliderField = lazyExport(chunks.Slider, 'SliderField');
+const FileUploadField = lazyExport(chunks.FileUpload, 'FileUploadField');
+const RepeaterField = lazyExport(chunks.Repeater, 'RepeaterField');
+const BuilderField = lazyExport(chunks.Builder, 'BuilderField');
+const RichEditorField = lazyExport(chunks.RichEditor, 'RichEditorField');
+const MarkdownEditorField = lazyExport(chunks.MarkdownEditor, 'MarkdownEditorField');
+const CodeEditorField = lazyExport(chunks.CodeEditor, 'CodeEditorField');
+const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
+const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
+const EntryView = lazyExport(entryChunk, 'EntryView');
+const FieldValue = lazyExport(valueChunk, 'FieldValue');
+
+/**
+ * Starts loading the chunk of each component among `components` and their children that renders from a chunk of its
+ * own: on a View page, a field that shows its value loads the values' chunk rather than its control's.
+ */
+function preload(components: AnyComponent[], operation: Operation) {
+    for (const component of components) {
+        if (!isBuiltin(component)) continue;
+        if (isEntry(component)) void entryChunk();
+        else if (operation === 'view' && !isLayout(component) && !isContent(component) && isPresented(component))
+            void valueChunk();
+        else if (Object.hasOwn(chunks, component.component)) void chunks[component.component as keyof typeof chunks]();
+        if ('children' in component) preload(component.children, operation);
+        if (component.component === 'Builder') for (const block of component.blocks) preload(block.children, operation);
+    }
+}
 
 /**
  * Renders the store's form. Each field shows its value in the store and writes it back, and the store evaluates the
  * fields' `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen` as the user edits it, without a request. A
  * conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
- * validate it. Layouts nest components in their `children`, whose fields the form submits as its own. Entries show
- * the record's value under their name, and submit nothing. The host's fields and entries render the components that its
- * asset modules register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails
- * validation focuses the first invalid field. A live field sends the form's state to the server as it changes, and
- * shows what its `after_state_updated` answers: the values it set, and the options of a select it replaced. A field's
- * actions and a row of actions run on the store's state (see `FormStore.runAction`).
+ * validate it. Layouts nest components in their `children`, whose fields the form submits as its own, and a layout
+ * hides while its conditions hide it or every one of its components hides. Entries show the record's value under
+ * their name, and submit nothing. The host's fields and entries render the components that its asset modules
+ * register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails validation
+ * focuses the first invalid field. A live field sends the form's state to the server as it changes, and shows what its
+ * `after_state_updated` answers: the values it set, and the options of a select it replaced. A field's actions, a row
+ * of actions, and a section's and a callout's actions run on the store's state (see `FormStore.runAction`).
  */
 export function FormRenderer({
     store,
@@ -128,8 +197,10 @@ export function FormRenderer({
     columns = formColumns,
     recordKey,
     files,
+    tableOfContents,
+    fillsPage,
 }: Props) {
-    const context = {
+    const context: Context = {
         store,
         resourceUrl,
         optionLabels,
@@ -137,39 +208,57 @@ export function FormRenderer({
         columns: grid.gridColumns(columns),
         recordKey,
         files,
+        fillsPage,
     };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
+    useEffect(() => preload(store.components, store.operation), [store.components, store.operation]);
+    const form = (
+        <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
+            <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+        </grid.GridLayout>
+    );
     return (
         <FormActionsProvider value={store}>
-            <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
-                <Items components={store.components} columns={context.columns} fallback="full" context={context} />
-            </grid.GridLayout>
+            {tableOfContents ? (
+                <div className="flex flex-col gap-6">
+                    <TableOfContents headings={sectionHeadings(store.components, context)} />
+                    {form}
+                </div>
+            ) : (
+                form
+            )}
         </FormActionsProvider>
     );
 }
 
 /**
  * The components of a grid of `columns` columns at each breakpoint. Each spans its `columnSpan`, or else `fallback`,
- * from its `columnStart`.
+ * from its `columnStart`. In the row of a `flex`, each takes its place in the row instead.
  */
 function Items({
     components,
     columns,
     fallback,
     context,
+    flex: row,
 }: {
     components: AnyComponent[];
     columns: grid.Responsive<number>;
     fallback: ColumnSpan;
     context: Context;
+    flex?: Flex;
 }) {
     const { operation, states } = context.store;
+    const place = (component: AnyComponent) =>
+        row
+            ? { className: flex.flexItem(row, component as { grow?: boolean | null }), style: undefined }
+            : grid.gridItem(columns, isBuiltin(component) ? placement(component) : component, fallback);
     return shownComponents(components, operation).map((component, index) => {
         if (isCustomField(component)) {
             const state = states.get(component.name) ?? settled;
-            const span = grid.gridItem(columns, component, fallback);
+            const span = place(component);
             return (
                 <div
                     key={component.name}
@@ -178,7 +267,7 @@ function Items({
                     style={span.style}
                 >
                     <HostField
-                        component={onPage(component, operation, state.required)}
+                        component={inGroup(onPage(component, operation, state.required), context)}
                         state={state}
                         context={context}
                     />
@@ -186,14 +275,16 @@ function Items({
             );
         }
         if (isCustomEntry(component)) {
-            const span = grid.gridItem(columns, component, fallback);
+            const span = place(component);
             return (
                 <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
-                    <EntryView
-                        component={component}
-                        value={context.store.record?.[component.name]}
-                        url={context.entryUrls[component.name]}
-                    />
+                    <Suspense fallback={<Skeleton className="h-(--control-h)" />}>
+                        <EntryView
+                            component={component}
+                            value={context.store.record?.[component.name]}
+                            url={context.entryUrls[component.name]}
+                        />
+                    </Suspense>
                 </div>
             );
         }
@@ -204,13 +295,14 @@ function Items({
                 </div>
             );
         }
-        const span = grid.gridItem(columns, placement(component), fallback);
-        // A layout or a callout that its conditions hide stays mounted, as its fields, which carry the conditions too.
+        const span = place(component);
+        // A layout or a content component that its conditions hide stays mounted, as its fields, which carry the
+        // conditions too.
         if (isLayout(component)) {
             return (
                 <div
                     key={`layout-${index}`}
-                    hidden={isHiddenByConditions(component, context.store.submitted)}
+                    hidden={isHidden(component, context)}
                     className={cn('min-w-0', span.className)}
                     style={span.style}
                 >
@@ -233,22 +325,20 @@ function Items({
                     className={cn('min-w-0', span.className)}
                     style={span.style}
                 >
-                    {component.component === 'Callout' ? (
-                        <callout.CalloutView component={component} />
-                    ) : (
-                        <ActionsRow component={component} />
-                    )}
+                    <Content component={component} />
                 </div>
             );
         }
         if (isEntry(component)) {
             return (
                 <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
-                    <EntryView
-                        component={component}
-                        value={context.store.record?.[component.name]}
-                        url={context.entryUrls[component.name]}
-                    />
+                    <Suspense fallback={<Skeleton className="h-(--control-h)" />}>
+                        <EntryView
+                            component={component}
+                            value={context.store.record?.[component.name]}
+                            url={context.entryUrls[component.name]}
+                        />
+                    </Suspense>
                 </div>
             );
         }
@@ -263,7 +353,7 @@ function Items({
                 style={span.style}
             >
                 <BuiltinField
-                    component={onPage(component, operation, state.required)}
+                    component={inGroup(onPage(component, operation, state.required), context)}
                     state={state}
                     context={context}
                 />
@@ -273,16 +363,38 @@ function Items({
 }
 
 /**
- * A section's, a tab's and a wizard step's components are laid out in the form's columns, and those of a grid, a group
- * or a fieldset in its own, taking one column each by default. A group has no chrome.
+ * A section's, a tab's and a wizard step's components are laid out in the form's columns unless they set their own,
+ * and those of a grid, a group, a fieldset or fused fields in their own, taking one column each by default. A flex
+ * puts its components in a row, a group has no chrome, and a section inside a card is drawn flat.
  */
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
     const { operation, errors } = context.store;
-    const formColumns = (children: AnyComponent[]) => (
-        <grid.GridLayout columns={context.columns}>
-            <Items components={children} columns={context.columns} fallback="full" context={context} />
-        </grid.GridLayout>
-    );
+    const laidOut = (
+        children: AnyComponent[],
+        own: Breakpoints<number> | undefined,
+        context: Context,
+        className?: string,
+    ) => {
+        const columns = own && Object.keys(own).length > 0 ? grid.gridColumns(own) : context.columns;
+        return (
+            <grid.GridLayout columns={columns} className={className}>
+                <Items
+                    components={children}
+                    columns={columns}
+                    fallback={columns === context.columns ? 'full' : 1}
+                    context={context}
+                />
+            </grid.GridLayout>
+        );
+    };
+    const ownColumns = (children: AnyComponent[], columns: Breakpoints<number> | undefined, inner = context) => {
+        const all = grid.gridColumns(columns ?? {});
+        return (
+            <grid.GridLayout columns={all}>
+                <Items components={children} columns={all} fallback={1} context={inner} />
+            </grid.GridLayout>
+        );
+    };
     const invalidFields = (children: AnyComponent[]) =>
         shownFields(children, operation).filter(({ name }) => hasError(errors, name)).length;
     switch (component.component) {
@@ -295,63 +407,160 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                     invalid={invalidFields(component.children) > 0}
                     onSave={saveAlone && (() => saveAlone(fields))}
                     saving={processing || uploading}
+                    nested={context.nested}
+                    fillsPage={context.fillsPage}
                 >
-                    {formColumns(component.children)}
+                    {laidOut(component.children, component.columns, { ...context, nested: true, fillsPage: false })}
                 </section.SectionLayout>
             );
         }
         case 'Grid':
-        case 'Group': {
-            const columns = grid.gridColumns(component.columns ?? {});
+        case 'Group':
+            return ownColumns(component.children, component.columns);
+        case 'Flex':
             return (
-                <grid.GridLayout columns={columns}>
-                    <Items components={component.children} columns={columns} fallback={1} context={context} />
-                </grid.GridLayout>
+                <flex.FlexLayout component={component}>
+                    <Items
+                        components={component.children}
+                        columns={context.columns}
+                        fallback="full"
+                        context={context}
+                        flex={component}
+                    />
+                </flex.FlexLayout>
             );
-        }
-        case 'Fieldset': {
-            const columns = grid.gridColumns(component.columns);
+        case 'Fieldset':
             return (
                 <fieldset.FieldsetLayout component={component}>
-                    <grid.GridLayout columns={columns}>
-                        <Items components={component.children} columns={columns} fallback={1} context={context} />
-                    </grid.GridLayout>
+                    {ownColumns(component.children, component.columns, { ...context, fillsPage: false })}
                 </fieldset.FieldsetLayout>
             );
-        }
-        case 'Tabs':
+        case 'FusedGroup': {
+            const fused = { ...context, fused: true, fillsPage: false };
             return (
-                <tabs.TabsLayout
+                <fusedGroup.FusedGroupLayout
                     component={component}
-                    tabs={component.children
-                        .filter((child): child is BuiltinComponent & Tab => child.component === 'Tab')
-                        .map((tab) => ({ tab, errors: invalidFields(tab.children) }))}
-                    renderTab={(tab) => formColumns(tab.children)}
-                />
+                    errors={shownFields(component.children, operation).flatMap(({ name }) =>
+                        hasError(errors, name) ? [errors[name]] : [],
+                    )}
+                >
+                    {ownColumns(component.children, component.columns ?? { default: component.children.length }, fused)}
+                </fusedGroup.FusedGroupLayout>
             );
+        }
+        case 'Tabs': {
+            const contained = component.contained ?? true;
+            const inner = contained ? { ...context, nested: true, fillsPage: false } : context;
+            return (
+                <Suspense fallback={<LayoutPlaceholder />}>
+                    <TabsLayout
+                        component={component}
+                        tabs={shownComponents(component.children as AnyComponent[], operation)
+                            .filter(
+                                (child): child is Extract<BuiltinComponent, { component: 'Tab' }> =>
+                                    child.component === 'Tab',
+                            )
+                            .filter((tab) => !isHidden(tab, context))
+                            .map((tab) => ({
+                                tab,
+                                errors: invalidFields(tab.children),
+                                count: badgeCount(tab, context),
+                            }))}
+                        renderTab={(tab) => laidOut(tab.children, tab.columns, inner)}
+                    />
+                </Suspense>
+            );
+        }
         case 'Wizard':
             return (
-                <wizard.WizardLayout
-                    steps={component.children
-                        .filter((child): child is BuiltinComponent & Step => child.component === 'Step')
-                        .map((step) => ({
-                            step,
-                            fields: shownFields(step.children, operation).map(({ name }) => name),
-                            errors: invalidFields(step.children),
-                        }))}
-                    renderStep={(step) => formColumns(step.children)}
-                    validate={context.store.validate}
-                    validating={context.store.validating}
-                    processing={context.store.processing}
-                />
+                <Suspense fallback={<LayoutPlaceholder />}>
+                    <WizardLayout
+                        component={component}
+                        operation={operation}
+                        steps={shownComponents(component.children as AnyComponent[], operation)
+                            .filter(
+                                (child): child is Extract<BuiltinComponent, { component: 'Step' }> =>
+                                    child.component === 'Step',
+                            )
+                            .filter((step) => !isHidden(step, context))
+                            .map((step) => ({
+                                step,
+                                fields: shownFields(step.children, operation).map(({ name }) => name),
+                                errors: invalidFields(step.children),
+                            }))}
+                        renderStep={(step) => laidOut(step.children, step.columns, context)}
+                        validate={context.store.validate}
+                        validating={context.store.validating}
+                        processing={context.store.processing}
+                    />
+                </Suspense>
             );
+        case 'DateRangePicker':
+            return <RangeField component={component} context={context} />;
         // Only tabs and a wizard hold a tab and a step, so one anywhere else shows its components as they are.
         case 'Tab':
         case 'Step':
-            return formColumns(component.children);
+            return laidOut(component.children, component.columns, context);
         default:
             return unreachable(component);
     }
+}
+
+/** A content component: a callout, a row of actions, a placeholder, or a prime. */
+function Content({ component }: { component: ContentComponent }) {
+    switch (component.component) {
+        case 'Callout':
+            return <callout.CalloutView component={component} />;
+        case 'Actions':
+            return <ActionsRow actions={component.actions} />;
+        case 'EmptyState':
+            return <content.EmptyStateView component={component} />;
+        case 'Text':
+            return <content.TextView component={component} />;
+        case 'Icon':
+            return <content.IconView component={component} />;
+        case 'Image':
+            return <content.ImageView component={component} />;
+        case 'UnorderedList':
+            return <content.UnorderedListView component={component} />;
+        default:
+            return unreachable(component);
+    }
+}
+
+/**
+ * A date range: the pickers of its two ends, which its `children` hold, each a field of the store that writes its own
+ * column and shows its own error.
+ */
+function RangeField({ component, context }: { component: DateRangePicker; context: Context }) {
+    const [start, end] = component.children.filter(
+        (child): child is PickerComponent => isBuiltin(child) && child.component === 'DateTimePicker',
+    );
+    const startEnd = useRangeEnd(start, context);
+    const endEnd = useRangeEnd(end, context);
+    return (
+        <Suspense
+            fallback={
+                <FieldSet className="gap-2">
+                    <FieldLegend variant="label">{component.label}</FieldLegend>
+                    <ControlPlaceholder />
+                </FieldSet>
+            }
+        >
+            <DateRangePickerField component={component} start={startEnd} end={endEnd} />
+        </Suspense>
+    );
+}
+
+type PickerComponent = Extract<BuiltinComponent, { component: 'DateTimePicker' }>;
+
+/** The props of a range's end: its picker as the page shows it, with what writes its column. */
+function useRangeEnd(component: PickerComponent, context: Context) {
+    const { operation, states } = context.store;
+    const state = states.get(component.name) ?? settled;
+    const live = useLiveField(context.store, component);
+    const onPageComponent = onPage(component, operation, state.required);
+    return { component: onPageComponent, ...controlProps(onPageComponent, state, context, false, live) };
 }
 
 /** Where a built-in sits in its parent's grid. A tab and a step have no place of their own. */
@@ -359,18 +568,83 @@ function placement(component: BuiltinComponent) {
     return component.component === 'Tab' || component.component === 'Step' ? {} : component;
 }
 
-function BuiltinField({
-    component,
-    state,
-    context,
-}: {
+/**
+ * Whether the page hides `component` now: a field that its state hides, a layout or a content component that its
+ * conditions hide, and a layout every one of whose components hides, so that no empty layout shows.
+ */
+function isHidden(component: AnyComponent, context: Context): boolean {
+    const { states, submitted, operation } = context.store;
+    if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
+    if (!isBuiltin(component) || isEntry(component)) return false;
+    if (isContent(component)) return isHiddenByConditions(component, submitted);
+    if (isLayout(component)) {
+        if (isHiddenByConditions(component, submitted)) return true;
+        const children = shownComponents(component.children, operation);
+        return component.children.length > 0 && children.every((child) => isHidden(child, context));
+    }
+    if (component.component === 'Hidden') return true;
+    return states.get(component.name)?.hidden ?? false;
+}
+
+/** The headings of the sections that show, in the form's order, inside layouts or not. */
+function sectionHeadings(components: AnyComponent[], context: Context): string[] {
+    return shownComponents(components, context.store.operation).flatMap((component) => {
+        if (!isBuiltin(component) || !isLayout(component) || isHidden(component, context)) return [];
+        const inner = sectionHeadings(component.children, context);
+        return component.component === 'Section' ? [component.heading, ...inner] : inner;
+    });
+}
+
+/** How many items the relationship field that a tab's `badgeCount` names holds now, as the user picks them. */
+function badgeCount(tab: Tab, context: Context) {
+    if (!tab.badgeCount) return undefined;
+    const value = context.store.values[tab.badgeCount];
+    return Array.isArray(value) ? value.length : 0;
+}
+
+/** The field as a group around it shows it: fused fields keep their labels for screen readers alone. */
+function inGroup<C extends FormField>(component: C, context: Context): C {
+    return context.fused ? { ...component, hiddenLabel: true } : component;
+}
+
+type BuiltinFieldProps = {
     component: Exclude<FieldComponent, { component: 'Hidden' }>;
     state: FieldState;
     context: Context;
-}) {
+};
+
+/** A built-in field, which holds its place with its label while its control's chunk loads. */
+function BuiltinField(props: BuiltinFieldProps) {
+    const { component, context } = props;
+    const id = (context.idPrefix ?? '') + component.name;
+    const editor =
+        context.store.operation !== 'view' &&
+        (component.component === 'RichEditor' ||
+            component.component === 'MarkdownEditor' ||
+            component.component === 'CodeEditor');
+    return (
+        <Suspense
+            fallback={
+                editor ? (
+                    <EditorPlaceholder component={component} id={id} />
+                ) : (
+                    <FieldPlaceholder component={component} id={id} />
+                )
+            }
+        >
+            <Control {...props} />
+        </Suspense>
+    );
+}
+
+function Control({ component, state, context }: BuiltinFieldProps) {
     const { store, resourceUrl, optionLabels, recordKey, files } = context;
     const { name } = component;
     const live = useLiveField(store, component);
+    // A View page without an infolist shows each field's value as an entry would, with no control.
+    if (store.operation === 'view' && isPresented(component)) {
+        return <FieldValue component={component} value={store.values[name]} optionLabel={optionLabels[name]} />;
+    }
     // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
     const props = controlProps(component, state, context, !showsReadOnly(component), live);
     switch (component.component) {
@@ -382,7 +656,7 @@ function BuiltinField({
             // Options that a live field's hook set replace the select's own, including those it would search or load.
             const options = store.patches[name]?.options;
             return (
-                <select.SelectField
+                <SelectField
                     component={
                         options
                             ? { ...component, options, optionGroups: [], relationship: null, optionsFrom: null }
@@ -400,29 +674,43 @@ function BuiltinField({
                 />
             );
         }
+        case 'TreeSelect':
+            return (
+                <TreeSelectField
+                    component={component}
+                    {...props}
+                    optionsUrl={resourceUrl}
+                    optionLabel={typeof optionLabels[name] === 'string' ? optionLabels[name] : undefined}
+                    recordKey={recordKey}
+                />
+            );
         case 'Toggle':
             return <toggle.ToggleField component={component} {...props} />;
         case 'DateTimePicker':
-            return <dateTimePicker.DateTimePickerField component={component} {...props} />;
+            return <DateTimePickerField component={component} {...props} />;
         case 'Checkbox':
             return <checkbox.CheckboxField component={component} {...props} />;
         case 'CheckboxList':
-            return <checkboxList.CheckboxListField component={component} {...props} optionsUrl={resourceUrl} />;
+            return <CheckboxListField component={component} {...props} optionsUrl={resourceUrl} />;
         case 'Radio':
-            return <radio.RadioField component={component} {...props} />;
+            return <RadioField component={component} {...props} />;
         case 'ToggleButtons':
-            return <toggleButtons.ToggleButtonsField component={component} {...props} />;
+            return <ToggleButtonsField component={component} {...props} />;
         case 'TagsInput':
-            return <tagsInput.TagsInputField component={component} {...props} />;
+            return <TagsInputField component={component} {...props} />;
         case 'KeyValue':
-            return <keyValue.KeyValueField component={component} {...props} />;
+            return <KeyValueField component={component} {...props} />;
         case 'ColorPicker':
-            return <colorPicker.ColorPickerField component={component} {...props} />;
+            return <ColorPickerField component={component} {...props} />;
         case 'TimePicker':
-            return <timePicker.TimePickerField component={component} {...props} />;
+            return <TimePickerField component={component} {...props} />;
+        case 'Slider':
+            return <SliderField component={component} {...props} />;
+        case 'CodeEditor':
+            return <CodeEditorField component={component} {...props} />;
         case 'FileUpload':
             return (
-                <fileUpload.FileUploadField
+                <FileUploadField
                     component={component}
                     {...props}
                     resource={files?.resource}
@@ -433,27 +721,21 @@ function BuiltinField({
             );
         case 'RichEditor':
             return (
-                <Suspense fallback={<EditorPlaceholder component={component} id={props.id} />}>
-                    <RichEditorField
-                        component={component}
-                        {...props}
-                        resource={files?.resource}
-                        record={recordKey}
-                        urls={files?.urls?.[name]}
-                        trackUpload={store.trackUpload}
-                    />
-                </Suspense>
+                <RichEditorField
+                    component={component}
+                    {...props}
+                    resource={files?.resource}
+                    record={recordKey}
+                    urls={files?.urls?.[name]}
+                    trackUpload={store.trackUpload}
+                />
             );
         case 'MarkdownEditor':
-            return (
-                <Suspense fallback={<EditorPlaceholder component={component} id={props.id} />}>
-                    <MarkdownEditorField component={component} {...props} />
-                </Suspense>
-            );
+            return <MarkdownEditorField component={component} {...props} />;
         case 'Repeater': {
             const columns = grid.gridColumns(component.columns);
             return (
-                <repeater.RepeaterField
+                <RepeaterField
                     component={component}
                     {...props}
                     store={store}
@@ -463,7 +745,14 @@ function BuiltinField({
                                 components={component.children}
                                 columns={columns}
                                 fallback={1}
-                                context={{ ...context, store: item, idPrefix }}
+                                context={{
+                                    ...context,
+                                    store: item,
+                                    idPrefix,
+                                    nested: true,
+                                    fillsPage: false,
+                                    fused: false,
+                                }}
                             />
                         </grid.GridLayout>
                     )}
@@ -472,7 +761,7 @@ function BuiltinField({
         }
         case 'Builder':
             return (
-                <builder.BuilderField
+                <BuilderField
                     component={component}
                     {...props}
                     store={store}
@@ -484,7 +773,14 @@ function BuiltinField({
                                     components={block.children}
                                     columns={columns}
                                     fallback={1}
-                                    context={{ ...context, store: item, idPrefix }}
+                                    context={{
+                                        ...context,
+                                        store: item,
+                                        idPrefix,
+                                        nested: true,
+                                        fillsPage: false,
+                                        fused: false,
+                                    }}
                                 />
                             </grid.GridLayout>
                         );
@@ -581,6 +877,8 @@ function showsReadOnly(component: FieldComponent) {
         case 'FileUpload':
         case 'RichEditor':
         case 'MarkdownEditor':
+        case 'CodeEditor':
+        case 'Slider':
             return true;
         default:
             return false;
@@ -606,9 +904,34 @@ function onPage<C extends FormField>(component: C, operation: Operation, require
     return required === component.required ? component : { ...component, required };
 }
 
-/** Holds a host's control's place while its chunk loads. */
+/** Holds a control's place while its chunk loads, as tall as a text input. */
 function ControlPlaceholder() {
-    return <div aria-hidden="true" className="h-9 animate-pulse rounded-md border border-input-border bg-muted/40" />;
+    return (
+        <div
+            aria-hidden="true"
+            className="h-(--control-h) animate-pulse rounded-lg border border-input-border bg-muted/40 motion-reduce:animate-none"
+        />
+    );
+}
+
+/** Holds a built-in field's place while its control's chunk loads: its label, and a control's box. */
+function FieldPlaceholder({ component, id }: { component: FieldBase; id: string }) {
+    return (
+        <Field>
+            <FieldHeading component={component} id={id} />
+            <ControlPlaceholder />
+        </Field>
+    );
+}
+
+/** Holds the place of tabs or a wizard while its chunk loads: the row of its tabs or steps, and a box below. */
+function LayoutPlaceholder() {
+    return (
+        <div aria-hidden="true" className="flex flex-col gap-4">
+            <Skeleton className="h-(--control-h)" />
+            <Skeleton className="min-h-40" />
+        </div>
+    );
 }
 
 /**

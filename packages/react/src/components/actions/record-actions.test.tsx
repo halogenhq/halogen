@@ -18,6 +18,7 @@ vi.mock('@/lib/toast', async (original) => ({
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.mocked(toast).mockClear();
 });
 
 const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false };
@@ -197,6 +198,17 @@ describe('RecordActions', () => {
         expect(post).not.toHaveBeenCalled();
         fireEvent.click(submit);
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/publish', {}, expect.anything());
+    });
+
+    it('sends the version the row showed with an action that requires it, after its confirmation', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([{ ...publish, requiresVersion: true }], { publish: { version: 3 } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+        });
+        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/publish?version=3', {}, expect.anything());
     });
 
     it('opens a slide-over with the modal heading, description, fields and submit label', async () => {
@@ -596,8 +608,8 @@ describe('Deep links', () => {
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         try {
             renderAt('/admin/posts?action=publish&record=12', [publish]);
-            await act(async () => {});
-            expect(toast).toHaveBeenCalledWith(expect.objectContaining({ status: 'danger' }));
+            // The modal's chunk loads first, then asks the page, so the refusal comes once both have settled.
+            await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ status: 'danger' })));
             expect(screen.queryByRole('alertdialog')).toBeNull();
         } finally {
             restore();

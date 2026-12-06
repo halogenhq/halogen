@@ -1,10 +1,13 @@
 use halogen::action::{self, EditAction};
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
-use halogen::form::{Actions, Fieldset, FileUpload, FileVisibility, Form, KeyValue, TextInput, ToggleButtons};
+use halogen::form::{
+    Actions, Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FusedGroup, KeyValue, TextInput,
+    ToggleButtons,
+};
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
-use halogen::table::{ImageColumn, Table, TextColumn};
+use halogen::table::{Breakpoint, Breakpoints, FontWeight, ImageColumn, Panel, Split, Stack, Table, TextColumn};
 use halogen::widgets::Widgets;
 use halogen::{HasIcon, HasOptions, Icon};
 
@@ -36,9 +39,19 @@ impl VenueResource {
                     .required()
                     .max_length(255)
                     .column_span_full(),
-                TextInput::new(Venue::city).required().max_length(100),
-                // Vietnamese postcodes are six digits.
-                TextInput::new(Venue::postal_code).integer().length(6),
+                // Read together on an envelope, so they share one control: the postcode, then the city.
+                FusedGroup::new("Postal code and city").columns(3).schema((
+                    // Vietnamese postcodes are six digits.
+                    TextInput::new(Venue::postal_code).integer().length(6),
+                    // The cities that already host meetups come first, written as the website writes them.
+                    TextInput::new(Venue::city)
+                        .required()
+                        .max_length(100)
+                        .datalist(["Hà Nội", "Hồ Chí Minh City", "Đà Nẵng", "Singapore", "Bangkok"])
+                        .autocapitalize(Autocapitalize::Words)
+                        .autocomplete(Autocomplete::AddressLevel2)
+                        .column_span(2),
+                )),
                 // The Forge runs meetups in three countries.
                 TextInput::new(Venue::country_code)
                     .label("Country")
@@ -50,17 +63,23 @@ impl VenueResource {
                 // Fills the map's pin below from the address, which organisers then adjust by hand.
                 Actions::new().add::<LocateOnMap>(),
             )),
-            TextInput::new(Venue::phone).tel().max_length(30),
+            // Organisers paste the venue's number into their phones on the night.
+            TextInput::new(Venue::phone).tel().max_length(30).copyable(),
             TextInput::new(Venue::website)
                 .url()
                 .prefix_icon(Icon::Globe)
                 .max_length(255),
+            // The organisers know the amenities by their icons, and each one names itself on hover.
             ToggleButtons::new(Venue::amenities)
                 .options(Amenity::options())
                 .icons(Amenity::icons())
+                .tooltips(Amenity::options())
+                .hidden_button_labels()
                 .multiple()
                 .column_span_full(),
+            // The door code and the Wi-Fi are the community team's, who open the venue on the night.
             KeyValue::new(Venue::details)
+                .visible_to(VenuePolicy::view_details)
                 .key_label("Detail")
                 .value_label("Value")
                 .key_placeholder("Door code")
@@ -105,6 +124,7 @@ impl VenueResource {
                 .placeholder("No photos")
                 .column_span_full(),
             KeyValueEntry::new(Venue::details)
+                .visible_to(VenuePolicy::view_details)
                 .key_label("Detail")
                 .value_label("Value")
                 .column_span_full(),
@@ -132,18 +152,33 @@ impl VenueResource {
     }
 
     fn table(table: Table<Venue>) -> Table<Venue> {
-        table.columns((
-            ImageColumn::new(Venue::photos)
-                .decorative()
-                .disk("public")
-                .visibility(FileVisibility::Public)
-                .stacked()
-                .limit(3),
-            TextColumn::new(Venue::name).sortable().searchable(),
-            TextColumn::new(Venue::city).sortable().searchable(),
-            TextColumn::new(Venue::capacity).numeric(0).sortable(),
-            LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),
-        ))
+        table
+            .columns_layout((
+                ImageColumn::new(Venue::photos)
+                    .decorative()
+                    .disk("public")
+                    .visibility(FileVisibility::Public)
+                    .stacked()
+                    .limit(3),
+                Split::new((
+                    Stack::new((
+                        TextColumn::new(Venue::name)
+                            .weight(FontWeight::SemiBold)
+                            .sortable()
+                            .searchable(),
+                        TextColumn::new(Venue::city).sortable().searchable(),
+                    )),
+                    TextColumn::new(Venue::capacity).numeric(0).suffix(" seats").sortable(),
+                ))
+                .from(Breakpoint::Sm),
+                Panel::new((LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),))
+                    .collapsed(),
+            ))
+            .content_grid(Breakpoints {
+                md: Some(2),
+                xl: Some(3),
+                ..Breakpoints::default()
+            })
     }
 
     /// An organiser reading about a venue plans the next night there.

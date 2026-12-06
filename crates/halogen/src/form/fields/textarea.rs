@@ -10,6 +10,8 @@ pub struct Textarea<M> {
     field: Field,
     rows: Option<u32>,
     autosize: bool,
+    cols: Option<u32>,
+    disable_grammarly: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -26,6 +28,8 @@ impl<M> Textarea<M> {
             field,
             rows: None,
             autosize: false,
+            cols: None,
+            disable_grammarly: false,
             model: PhantomData,
         }
     }
@@ -64,6 +68,19 @@ impl<M> Textarea<M> {
         self
     }
 
+    /// Makes the input `cols` characters wide, rather than as wide as its column.
+    pub fn cols(mut self, cols: u32) -> Self {
+        self.cols = Some(cols);
+        self
+    }
+
+    /// Asks Grammarly's browser extension to leave the input alone, as for code or a log, whose
+    /// text it would mark up.
+    pub fn disable_grammarly(mut self) -> Self {
+        self.disable_grammarly = true;
+        self
+    }
+
     fn to_builtin(&self) -> schema::Textarea {
         let rules = self.field.field_rules();
         schema::Textarea {
@@ -73,6 +90,8 @@ impl<M> Textarea<M> {
             min_length: rules.min_length_hint(),
             rows: self.rows,
             autosize: self.autosize,
+            cols: self.cols,
+            disable_grammarly: self.disable_grammarly,
         }
     }
 }
@@ -124,5 +143,15 @@ mod tests {
         assert_eq!((&body["rows"], &body["autosize"]), (&json!(6), &json!(true)));
         let plain = serde_json::to_value(FormComponent::<Post>::to_schema(&Textarea::new(Post::BODY))).unwrap();
         assert_eq!((plain.get("rows"), plain.get("autosize")), (None, None));
+        assert_eq!((plain.get("cols"), plain.get("disableGrammarly")), (None, None));
+    }
+
+    #[test]
+    fn a_textarea_sends_its_width_and_whether_grammarly_reads_it() {
+        let log = serde_json::to_value(FormComponent::<Post>::to_schema(
+            &Textarea::new(Post::BODY).cols(60).disable_grammarly(),
+        ))
+        .unwrap();
+        assert_eq!((&log["cols"], &log["disableGrammarly"]), (&json!(60), &json!(true)));
     }
 }

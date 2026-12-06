@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 
+use super::checkbox::consent;
 use crate::form::{Field, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon};
@@ -13,6 +14,8 @@ pub struct Toggle<M> {
     on_color: Option<Color>,
     off_color: Option<Color>,
     inline: bool,
+    accepted: bool,
+    declined: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -32,6 +35,8 @@ impl<M> Toggle<M> {
             on_color: None,
             off_color: None,
             inline: true,
+            accepted: false,
+            declined: false,
             model: PhantomData,
         }
     }
@@ -94,11 +99,13 @@ impl<M> Toggle<M> {
             on_color: self.on_color,
             off_color: self.off_color,
             inline: self.inline,
+            accepted: self.accepted,
         }
     }
 }
 
 field!(Toggle);
+consent!(Toggle, "toggle");
 
 #[cfg(test)]
 mod tests {
@@ -139,5 +146,26 @@ mod tests {
             (&schema["onColor"], &schema["offColor"], &schema["inline"]),
             (&json!("success"), &json!("danger"), &json!(false))
         );
+    }
+
+    #[test]
+    fn an_accepted_toggle_must_be_on_and_a_declined_one_off() {
+        let rules = |toggle: Toggle<Post>| -> Vec<String> {
+            toggle.field.rules().iter().map(|rule| format!("{rule:?}")).collect()
+        };
+        let terms = Toggle::new(Post::PUBLISHED).accepted().accepted();
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&terms)).unwrap();
+        assert_eq!(schema["accepted"], json!(true));
+        assert_eq!(rules(terms), [format!("{:?}", laravel::validation::Rule::accepted())]);
+        assert_eq!(
+            rules(Toggle::new(Post::PUBLISHED).declined()),
+            [format!("{:?}", laravel::validation::Rule::declined())]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `published` toggle can't be both accepted and declined")]
+    fn a_toggle_cant_be_both_accepted_and_declined() {
+        let _ = Toggle::new(Post::PUBLISHED).declined().accepted();
     }
 }

@@ -8,10 +8,11 @@ use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use crate::support::staff;
-use crate::{error_names, input, saved};
+use crate::{ENDS_AT, STARTS_AT, error_names, input, saved};
 
 fn speaker(name: &str) -> Speaker {
     Speaker {
@@ -80,7 +81,8 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
         .store::<MeetupResource>(
             FormData::new()
                 .set(Meetup::title, "Rust Hanoi")
-                .set(Meetup::starts_at, laravel::now().timestamp())
+                .set(Meetup::starts_at, STARTS_AT.parse::<Timestamp>()?)
+                .set(Meetup::ends_at, Some(ENDS_AT.parse::<Timestamp>()?))
                 .set(Meetup::speakers, Json(vec![keynote.clone(), speaker("Grace")])),
         )
         .acting_as(&moderator)
@@ -220,5 +222,36 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
         .acting_as(&moderator)
         .await
         .assert_status(413);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let keynote = Speaker {
+        keynote: true,
+        email: Some("linh@example.com".into()),
+        ..speaker("Linh")
+    };
+    let meetup = create!(Meetup::factory() { speakers: Json(vec![keynote, speaker("Grace")]) }).await?;
+
+    let view = app
+        .halogen()
+        .show::<MeetupResource>(meetup.id)
+        .acting_as(&moderator)
+        .await
+        .assert_halogen();
+    view.component("Halogen/Resources/View")
+        .equals("resource.infolist.components.9.component", "RepeatableEntry")
+        .equals("resource.infolist.components.9.name", "speakers")
+        .equals("resource.infolist.components.9.table.0.label", "Speaker")
+        .equals("resource.infolist.components.9.table.3.hiddenHeaderLabel", true)
+        .equals("resource.infolist.components.9.children.3.iconOnly", true)
+        .equals("record.speakers.0.values.name", "Linh")
+        .equals("record.speakers.0.values.keynote", true)
+        .equals("record.speakers.1.values.name", "Grace")
+        .equals("record.speakers.1.values.minutes", 30)
+        // A row holds what its cells show, never the speaker's email.
+        .missing("record.speakers.0.values.email");
     Ok(())
 }

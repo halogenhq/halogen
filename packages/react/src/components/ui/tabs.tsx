@@ -19,7 +19,7 @@ const tabsListVariants = cva(
         variants: {
             variant: {
                 default:
-                    'gap-5 border-b border-border group-data-horizontal/tabs:h-9 group-data-vertical/tabs:items-stretch group-data-vertical/tabs:gap-0.5 group-data-vertical/tabs:border-b-0',
+                    'gap-5 border-b border-border group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-12 group-data-vertical/tabs:items-stretch group-data-vertical/tabs:gap-0.5 group-data-vertical/tabs:border-b-0',
             },
         },
         defaultVariants: {

@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, records, test, toast } from './support';
+import { columnHeaders, expect, logIn, records, test, toast } from './support';
 
 /** The posts table, apart from the header widget's table of values. */
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
@@ -13,7 +13,7 @@ const rows = (page: Page) => records(table(page));
 
 /** The index of the column headed `header` among a row's cells, since the selection column comes and goes. */
 async function column(page: Page, header: string) {
-    const headers = await table(page).getByRole('columnheader').allInnerTexts();
+    const headers = await columnHeaders(table(page)).allInnerTexts();
     return headers.findIndex((text) => text.trim() === header);
 }
 
@@ -75,7 +75,10 @@ test('the posts table', async ({ page, browser, run }) => {
     // follows the measured load, which grew with UI SDK's kernel, which the login form's input and checkbox read (P58
     // T58.4: 149.8 KB before the switch, 162.7 KB after), and with the renderer contract's entries of core and of
     // Inertia's core, which load with the shell (P63 T63.4: 167.9 KB), and with the login form, which the page builds
-    // from its typed schema and draws through the form renderer and its fields (P14 T14.7: 297.3 KB).
+    // from its typed schema and draws through the form renderer and its fields (P14 T14.7: 297.3 KB). The form renderer
+    // loads each control and layout beyond the basic ones from a chunk of its own, so the login form loads its text
+    // inputs and checkbox alone (P6, P28, P29, P48: about 372 KB with the wave's controls in the first load, 225.8 KB
+    // after the split).
     await page.goto('/admin/login');
     await page.getByLabel('Email address').waitFor();
     let initial = 0;
@@ -88,7 +91,7 @@ test('the posts table', async ({ page, browser, run }) => {
         [...scripts].some((url) => new URL(url).pathname === '/build/halogen-extensions.js'),
         "the first load includes the demo's asset module",
     ).toBe(true);
-    expect(initial, 'the first load needs under 300 KB of gzipped JavaScript').toBeLessThan(300 * 1024);
+    expect(initial, 'the first load needs under 240 KB of gzipped JavaScript').toBeLessThan(240 * 1024);
     await logIn(page);
 
     // The sidebar stays mounted across visits.
@@ -188,21 +191,15 @@ test('the posts table', async ({ page, browser, run }) => {
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // A viewer reads the posts but may neither edit, delete nor publish one: the rows offer only the link to where
-    // a syndicated post first ran, and Feature, whose toast says that an editor features posts.
+    // A viewer reads the posts, and the table is read-only for them (`read_only_when(PostPolicy::read_only)`): no
+    // selection, no row actions and no column actions.
     const viewer = await browser.newPage();
     await logIn(viewer, 'viewer@example.com');
     await viewer.goto('/admin/posts');
     await rows(viewer).first().waitFor();
     await expect(viewer.getByRole('checkbox'), "a viewer's rows have no checkbox").toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
-    await viewer.getByRole('button', { name: 'Open actions' }).first().click();
-    await viewer.getByRole('menuitem').first().waitFor();
-    for (const item of await viewer.getByRole('menuitem').allTextContents()) {
-        expect(['Open original', 'Feature', 'Unfeature'], "a viewer's menu offers no edit, delete or publish").toContain(
-            item,
-        );
-    }
+    await expect(viewer.getByRole('button', { name: 'Open actions' }), 'and no row actions').toHaveCount(0);
     await viewer.context().close();
 
     // Bulk delete of selected rows.
@@ -226,8 +223,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await rows(page).first().waitFor();
     // The columns' headers, apart from the selection's.
     const headers = () =>
-        table(page)
-            .getByRole('columnheader')
+        columnHeaders(table(page))
             .filter({ hasNot: page.getByRole('checkbox') });
     // The height that the density gives a row, which a title and its excerpt can outgrow.
     const rowHeight = () =>
@@ -293,5 +289,13 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await page.getByRole('button', { name: 'Columns' }).click();
     await manager.getByRole('button', { name: 'Reset layout' }).click();
     await manager.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(headers().first(), 'Reset returns to the columns as the resource declares them').toHaveText('ID');
+    await expect(manager, 'Apply closes the manager').toHaveCount(0);
+    // The resource's own layout pins the title, the row's link, ahead of the rest.
+    const declared = await layout();
+    expect(declared.labels.slice(0, 2), 'Reset keeps the title first, as the table pins it').toEqual(['Title', 'ID']);
+    expect(declared.labels, 'Reset shows the slug again').toContain('Slug');
+    expect(declared.labels.indexOf('Author'), 'Reset puts the author back ahead of the category').toBe(
+        declared.labels.indexOf('Category') - 1,
+    );
+    expect(declared.rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
 });

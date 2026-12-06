@@ -1,13 +1,18 @@
 //! The queue: its tabs and their counts, newest first, the exact-phrase search, the post and date
-//! filters, its empty state and polling, and the pending count in the sidebar.
+//! filters, its empty state and polling, its rows' Markdown and reader's email, and the pending
+//! count in the sidebar, its rows that select on a click and expand to the whole comment, the spam
+//! tinted, and the status that approves on a click.
 
+use app::admin::actions::Approve;
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role, User};
+use halogen::action::ActionName;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::tz::TimeZone;
+use serde_json::Value;
 
 use crate::support::{Queries, draft, names, pending_comment, staff};
 
@@ -226,6 +231,37 @@ async fn rows_link_nowhere_since_moderation_happens_in_their_actions(app: Applic
 }
 
 #[laravel::test]
+async fn a_comment_reads_as_its_reader_formatted_it_and_its_scripts_never_reach_the_page(
+    app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    create!(Comment::factory() {
+        post: &post,
+        status: CommentStatus::Pending,
+        author_email: "ada@example.com",
+        body: "**Great** read, try `cargo fix`\n\n<script>steal()</script><img src=x onerror=\"steal()\">",
+    })
+    .await?;
+
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals(
+            "records.data.0.body",
+            "<p><strong>Great</strong> read, try <code>cargo fix</code></p>\n<img src=\"x\">",
+        )
+        .equals(
+            "records.data.0.$cells.author_name",
+            json!({ "description": "ada@example.com" }),
+        )
+        .equals("resource.table.recordActionsPosition", "beforeColumns");
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::Result<()> {
     let viewer = staff(Role::Viewer).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
@@ -280,5 +316,66 @@ async fn the_tab_badges_count_the_comments_without_listing_them(app: Application
         .equals("tabCounts", json!({ "pending": 1, "spam": 1 }));
     // One count for each of the Pending and Spam badges, and no page of their comments.
     assert_eq!((counts.count(), reads.count()), (2, 2));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let comment =
+        create!(Comment::factory() { post: &post, status: CommentStatus::Pending, body: "All of it." }).await?;
+
+    let page = app
+        .halogen()
+        .query([("expand", comment.id)])
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("resource.table.recordClick", "select")
+        .equals("resource.table.expandSingle", true)
+        .equals("resource.table.expansion.components.0.name", "body")
+        .equals(&format!("recordUrls.{}", comment.id), json!(null))
+        // The expansion loads as its row expands, and never with the list.
+        .missing("expansion")
+        .clone();
+    page.reload_only(&["expansion"])
+        .await
+        .equals("expansion.values.body", "All of it.");
+    Ok(())
+}
+
+#[laravel::test]
+async fn spam_is_tinted_and_a_click_on_the_status_approves(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
+    let pending = pending_comment(&post).await?;
+
+    let page = app
+        .halogen()
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .clone();
+    let status = page
+        .prop("resource.table.columns")
+        .and_then(Value::as_array)
+        .and_then(|columns| columns.iter().find(|column| column["name"] == "status"))
+        .expect("the status column");
+    assert_eq!(status["action"], Approve::NAME);
+    page.assert_record_action_visible::<Approve>(pending.id)
+        .missing("records.data.0.$color");
+
+    app.halogen()
+        .query([("tab", "spam")])
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.id", spam.id)
+        .equals("records.data.0.$color", "danger");
     Ok(())
 }

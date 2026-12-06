@@ -3,11 +3,11 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, is_false};
-use crate::Component;
+use super::{Breakpoints, ColumnSpan, FormAction, Visibility, is_false};
+use crate::{Component, Icon};
 
 /// A titled group of components, which the user can collapse when it is `collapsible`. Its
-/// components are laid out like the form's.
+/// components are laid out in its own `columns`, or else like the form's.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -17,12 +17,33 @@ pub struct Section {
     /// The text under the heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The icon before the heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// The columns that the section lays its components out in. Without them, it lays them out in
+    /// its form's or infolist's.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub columns: Breakpoints<u8>,
+    /// Whether the heading and the description sit beside the components, from the `md`
+    /// breakpoint up, rather than above them.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub aside: bool,
+    /// Whether the section is drawn tighter, as one in a narrow column is.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub compact: bool,
+    /// Whether the section is drawn with less weight than the others, on the inset surface.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub secondary: bool,
     /// Whether the user can collapse the section.
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsible: bool,
     /// Whether a collapsible section starts collapsed.
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsed: bool,
+    /// Whether the browser remembers that the user collapsed or expanded the section, for their next
+    /// visit.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub persist_collapsed: bool,
     /// How many of its parent's grid columns the section spans. It defaults to all of them.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_span: Breakpoints<ColumnSpan>,
@@ -33,9 +54,19 @@ pub struct Section {
     /// `lazyEntries.<key>` once the section becomes visible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lazy: Option<String>,
-    /// The actions under a form section's components, which its edit page shows.
+    /// The form actions in the section's header, beside its heading.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub footer_actions: Vec<SectionAction>,
+    pub header_actions: Vec<FormAction>,
+    /// The actions under a form section's components.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub footer_actions: Vec<SectionFooterAction>,
+    /// When the section is hidden.
+    #[serde(flatten)]
+    pub visibility: Visibility,
+    /// `false` when the section keeps the fixed width of an aside in its `Flex` row, rather than
+    /// taking the room that the row leaves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grow: Option<bool>,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
     /// otherwise, from the `sm` breakpoint up.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -46,7 +77,19 @@ pub struct Section {
 
 builtin!(Section);
 
-/// An action in a form section's footer.
+/// An action in a form section's footer: the built-in that saves the section alone, written as its
+/// name, or a form action.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(untagged)]
+pub enum SectionFooterAction {
+    /// A built-in action.
+    Builtin(SectionAction),
+    /// A form action, which runs as a row of actions' does.
+    Form(Box<FormAction>),
+}
+
+/// A built-in action in a form section's footer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -62,7 +105,7 @@ mod tests {
     use super::*;
     use crate::components::field::field;
     use crate::tests::round_trip;
-    use crate::{BuiltinComponent, TextInput, Toggle};
+    use crate::{Action, BuiltinComponent, Expr, Operation, TextInput, Toggle};
 
     #[test]
     fn round_trips_with_its_children() {
@@ -124,5 +167,51 @@ mod tests {
             lazy,
             json!({ "component": "Section", "heading": "Activity", "lazy": "activity", "children": [] })
         );
+    }
+
+    #[test]
+    fn round_trips_with_its_options_and_actions() {
+        let publish = FormAction {
+            action: Action {
+                name: "publish-now".into(),
+                label: "Publish now".into(),
+                ..Action::default()
+            },
+            transform: None,
+        };
+        let section = round_trip(BuiltinComponent::Section(Section {
+            heading: "Publishing".into(),
+            icon: Some(Icon::Eye),
+            columns: 2.into(),
+            aside: true,
+            compact: true,
+            secondary: true,
+            persist_collapsed: true,
+            header_actions: vec![publish.clone()],
+            footer_actions: vec![
+                SectionFooterAction::Builtin(SectionAction::SaveSection),
+                SectionFooterAction::Form(Box::new(publish)),
+            ],
+            visibility: Visibility {
+                hidden_on: vec![Operation::Create],
+                visible_when: Some(Expr::IsTrue {
+                    field: "published".into(),
+                }),
+                hidden_when: None,
+            },
+            grow: Some(false),
+            ..Section::default()
+        }));
+        assert_eq!(section["icon"], json!("eye"));
+        assert_eq!(section["columns"], json!({ "sm": 2 }));
+        for flag in ["aside", "compact", "secondary", "persistCollapsed"] {
+            assert_eq!(section[flag], json!(true), "{flag}");
+        }
+        assert_eq!(section["headerActions"][0]["name"], json!("publish-now"));
+        assert_eq!(section["footerActions"][0], json!("saveSection"));
+        assert_eq!(section["footerActions"][1]["label"], json!("Publish now"));
+        assert_eq!(section["hiddenOn"], json!(["create"]));
+        assert_eq!(section["visibleWhen"], json!({ "op": "isTrue", "field": "published" }));
+        assert_eq!(section["grow"], json!(false));
     }
 }

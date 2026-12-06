@@ -1,0 +1,101 @@
+{
+    "description": "DateTimePicker's and DatePicker's calendar, steps and native input.",
+    "cases": [
+        {
+            "name": "a calendar on Monday with unavailable dates and an open month, and a time in 15-minute steps",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "DateTimePicker",
+                        "minutesStep": 15,
+                        "name": "published_at",
+                        "label": "Published at",
+                        "required": false,
+                        "withoutSeconds": true,
+                        "timezone": "Europe/Paris",
+                        "prefixIcon": "calendar"
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "defaultFocusedDate": "2026-12-01",
+                        "name": "embargo_on",
+                        "label": "Embargo on",
+                        "required": false,
+                        "withoutTime": true,
+                        "firstDayOfWeek": 1,
+                        "disabledDates": [
+                            "2026-12-25"
+                        ],
+                        "closeOnDateSelection": false
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "native": true,
+                        "name": "created_at",
+                        "label": "Created at",
+                        "required": false,
+                        "disabled": true
+                    }
+                ]
+            },
+            "record": {
+                "published_at": "2026-11-02T09:30:00Z",
+                "embargo_on": null,
+                "created_at": "2026-10-30T12:00:00Z"
+            },
+            "expect": [
+                {
+                    "label": "Published at"
+                },
+                {
+                    "role": "button",
+                    "name": "Choose a date for Published at"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Time of Published at"
+                },
+                {
+                    "label": "Embargo on"
+                },
+                {
+                    "label": "Created at"
+                }
+            ]
+        },
+        {
+            "name": "a time in seconds, typed part by part",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "DateTimePicker",
+                        "withoutTimezone": true,
+                        "name": "launch_party_at",
+                        "label": "Launch party at",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {
+                "launch_party_at": "2026-11-02T19:30:00"
+            },
+            "expect": [
+                {
+                    "label": "Launch party at"
+                },
+                {
+                    "role": "group",
+                    "name": "Time of Launch party at"
+                }
+            ]
+        }
+    ]
+}

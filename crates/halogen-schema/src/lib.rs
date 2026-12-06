@@ -52,8 +52,8 @@ mod typescript;
 mod width;
 
 pub use action::{
-    Action, ActionGroup, ActionItem, ActionModal, ActionSize, ActionView, BuiltinActionName, DropdownPlacement,
-    IconPosition, RecordActionState, SlideOverPosition,
+    Action, ActionGroup, ActionItem, ActionModal, ActionSize, ActionView, BuiltinActionName, BulkOutcome,
+    DropdownPlacement, IconPosition, Outcome, RecordActionState, RecordOutcome, SlideOverPosition,
 };
 pub use color::Color;
 pub use components::*;
@@ -322,6 +322,18 @@ pub struct Form {
     /// The columns that the form lays its components out in. Each spans all of them unless it sets
     /// its `columnSpan`.
     pub columns: Breakpoints<u8>,
+    /// How wide the form is at most. Without it, the form fills the page's content width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_width: Option<Width>,
+    /// Whether the form lists the headings of its sections that show above them, as links that
+    /// jump to each one.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub table_of_contents: bool,
+    /// Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's
+    /// `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
+    /// server refuses the save with a `409`.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub locked: bool,
     /// The form's fields, entries and layouts, in order.
     pub components: Vec<Component>,
 }
@@ -482,6 +494,57 @@ pub struct Table {
     /// How often the list reloads its records, in milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
+    /// Where the row actions show, after the other columns without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_actions_position: Option<RecordActionsPosition>,
+    /// The heading above the table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
+    /// The text under the table's heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Whether every other row is tinted, which helps the eye follow a wide row.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub striped: bool,
+    /// Whether lines part the columns as they part the rows.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub column_borders: bool,
+    /// Whether a phone shows the table's rows as rows of cells, which scroll sideways, rather than
+    /// as cards of label and value pairs.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_stacked_on_mobile: bool,
+    /// How each record lays its columns out as a card, rather than as a row of cells, on every
+    /// screen. The table then has no header, and sorts through a select.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub columns_layout: Vec<ColumnLayout>,
+    /// How many cards of the columns layout show side by side at each breakpoint, one without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_grid: Option<Breakpoints<u8>>,
+    /// The headings over groups of the columns.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub column_groups: Vec<ColumnGroup>,
+    /// Whether the table is read-only for the user: it offers no actions, and the server refuses
+    /// a run of one.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub read_only: bool,
+    /// The names of the list page's header actions that the empty state offers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub empty_state_actions: Vec<String>,
+    /// A host's component in the place of the empty state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_state_component: Option<EmptyStateComponent>,
+    /// What a click on a row does: it opens the row's URL without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_click: Option<RecordClick>,
+    /// Whether a row's URL opens in a new tab.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub open_record_url_in_new_tab: bool,
+    /// What an expanded row shows of its record, whose entries load as the row expands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expansion: Option<Infolist>,
+    /// Whether expanding a row collapses the one expanded before.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub expand_single: bool,
 }
 
 /// An import of a list's records from a CSV file, whose dialog maps the file's columns to the
@@ -560,6 +623,19 @@ pub enum ColumnManagerLayout {
     Modal,
 }
 
+/// Where a table's row actions show. They stay in view as the other columns scroll sideways.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum RecordActionsPosition {
+    /// In a column after every other, the default.
+    AfterColumns,
+    /// In a column after the selection's checkboxes and before the others.
+    BeforeColumns,
+    /// In a column before every other, the selection's checkboxes included.
+    BeforeCells,
+}
+
 /// The column a table is sorted by when its query asks for no sort, and the direction.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
@@ -616,6 +692,15 @@ pub struct Column {
     /// Text shown on hover or focus of the header.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header_tooltip: Option<String>,
+    /// Whether the header wraps onto more lines rather than widen the column.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub wrap_header: bool,
+    /// Where the cells' content sits within the height of their rows. It defaults to the middle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vertical_alignment: Option<VerticalAlignment>,
+    /// Whether the column takes the width that the others leave, in the table and in a split.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub grow: bool,
     /// The renderer's own props, by their camelCase names.
     #[serde(flatten)]
     pub props: Map<String, Value>,
@@ -670,6 +755,9 @@ mod tests {
             record_title_attribute: Some("name".into()),
             form: Form {
                 columns: 2.into(),
+                max_width: None,
+                table_of_contents: false,
+                locked: false,
                 components: vec![Component {
                     component: "TextInput".into(),
                     props: props(json!({
@@ -752,6 +840,11 @@ mod tests {
                 empty_state_description: None,
                 empty_state_icon: Some(Icon::Users),
                 polling_interval: Some(5000),
+                record_actions_position: Some(RecordActionsPosition::BeforeCells),
+                heading: Some("Members".into()),
+                record_click: Some(RecordClick::Select),
+                expand_single: true,
+                ..Table::default()
             },
             max_content_width: Some(Width::Full),
             form_actions_are_sticky: true,

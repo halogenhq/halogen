@@ -32,8 +32,11 @@ const repeater = {
     ],
 };
 
-/** Renders the form over its store with `errors` as the server's, and keeps the latest store in `store.current`. */
-function renderForm(
+/**
+ * Renders the form over its store with `errors` as the server's once the field's chunk has loaded, and keeps the latest
+ * store in `store.current`.
+ */
+async function renderForm(
     record?: ResourceRecord,
     errors: Record<string, string> = {},
     schema: Record<string, unknown> = repeater,
@@ -45,6 +48,7 @@ function renderForm(
         return <FormRenderer store={{ ...form, errors: { ...form.errors, ...errors } }} resourceUrl="/admin/teams" />;
     }
     render(<Form />);
+    await screen.findAllByRole('group', { name: 'Members' });
     return store as { current: FormStore };
 }
 
@@ -52,8 +56,8 @@ const ada = { name: 'Ada', lead: true, email: 'ada@example.com' };
 const grace = { name: 'Grace', lead: false, email: '' };
 
 describe('RepeaterField', () => {
-    it('adds an item of its fields defaults, up to its max items', () => {
-        const store = renderForm();
+    it('adds an item of its fields defaults, up to its max items', async () => {
+        const store = await renderForm();
         const add = screen.getByRole('button', { name: 'Add to Members' });
         fireEvent.click(add);
         expect(store.current.values.members).toEqual([{ name: 'New member', lead: false, email: '' }]);
@@ -63,8 +67,8 @@ describe('RepeaterField', () => {
         expect(screen.queryByRole('button', { name: 'Add to Members' })).toBeNull();
     });
 
-    it('writes each item through its own fields, whose ids and conditions are the items', () => {
-        const store = renderForm({ members: [ada, grace] });
+    it('writes each item through its own fields, whose ids and conditions are the items', async () => {
+        const store = await renderForm({ members: [ada, grace] });
         const name = document.getElementById('members.1.name') as HTMLInputElement;
         expect(name.value).toBe('Grace');
         fireEvent.change(name, { target: { value: 'Grace Hopper' } });
@@ -73,8 +77,8 @@ describe('RepeaterField', () => {
         expect(document.getElementById('members.1.email')?.closest('[hidden]')).not.toBeNull();
     });
 
-    it('moves, clones and deletes items', () => {
-        const store = renderForm({ members: [ada, grace] });
+    it('moves, clones and deletes items', async () => {
+        const store = await renderForm({ members: [ada, grace] });
         fireEvent.click(screen.getByRole('button', { name: 'Move Grace up' }));
         expect(store.current.values.members).toEqual([grace, ada]);
         expect((document.getElementById('members.0.name') as HTMLInputElement).value).toBe('Grace');
@@ -85,8 +89,8 @@ describe('RepeaterField', () => {
         expect(store.current.values.members).toEqual([grace, ada]);
     });
 
-    it('shows an error under the field of the item it names, and expands that item', () => {
-        renderForm(
+    it('shows an error under the field of the item it names, and expands that item', async () => {
+        await renderForm(
             { members: [ada, grace] },
             { 'members.1.name': 'The name field is required.' },
             {
@@ -108,13 +112,13 @@ describe('RepeaterField', () => {
         expect(document.getElementById('members.0.name')?.getAttribute('aria-invalid')).not.toBe('true');
     });
 
-    it('names an item by its position while its label field is empty', () => {
-        renderForm({ members: [{ ...grace, name: '' }] });
+    it('names an item by its position while its label field is empty', async () => {
+        await renderForm({ members: [{ ...grace, name: '' }] });
         expect(screen.getByRole('group', { name: 'Item 1' })).toBeDefined();
     });
 
-    it("shows an entry's value from its item", () => {
-        renderForm(
+    it("shows an entry's value from its item", async () => {
+        await renderForm(
             { members: [{ ...ada, joined: '2026' }] },
             {},
             {
@@ -122,11 +126,11 @@ describe('RepeaterField', () => {
                 children: [...repeater.children, { component: 'TextEntry', name: 'joined', label: 'Joined' }],
             },
         );
-        expect(screen.getByRole('group', { name: 'Joined' }).textContent).toContain('2026');
+        expect((await screen.findByRole('group', { name: 'Joined' })).textContent).toContain('2026');
     });
 
-    it("derives an item's value from another of its fields, until the user edits it", () => {
-        const store = renderForm(
+    it("derives an item's value from another of its fields, until the user edits it", async () => {
+        const store = await renderForm(
             undefined,
             {},
             {
@@ -152,7 +156,7 @@ describe('RepeaterField', () => {
         expect(store.current.values.members).toEqual([{ name: 'Ada King', handle: 'ada' }]);
     });
 
-    it("validates an item's fields under their paths", () => {
+    it("validates an item's fields under their paths", async () => {
         const validate = vi.fn();
         const parent = { operation: 'create', errors: {}, validate } as unknown as FormStore;
         const t = ((key: string) => key) as Translator;
@@ -162,14 +166,15 @@ describe('RepeaterField', () => {
         expect(validate).toHaveBeenCalledWith(['members.1.name', 'members.1.email'], onValid);
     });
 
-    it('locks its items on the View page', () => {
+    it('locks its items on the View page', async () => {
         const store: { current?: FormStore } = {};
         function Form() {
             store.current = useFormStore([repeater] as AnyComponent[], 'view', { members: [ada] });
             return <FormRenderer store={store.current} resourceUrl="/admin/teams" />;
         }
         render(<Form />);
-        expect(document.getElementById('members.0.name')).toHaveProperty('disabled', true);
+        const [name] = await screen.findAllByRole('textbox', { name: 'Name' });
+        expect(name?.getAttribute('aria-readonly')).toBe('true');
         expect(screen.queryByRole('button', { name: 'Add to Members' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Delete Ada' })).toBeNull();
     });

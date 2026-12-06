@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/react';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
-import { hasWizard } from '@/components/resource-form';
+import { formWidth, hasWizard } from '@/components/resource-form';
 import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';
 import { UpdatePasswordForm } from '@/components/update-password-form';
@@ -31,7 +31,8 @@ export default function Show({ page, record, entryUrls, formActions, isProfile }
     useUnsavedChanges(!!endpoint && store.isDirty);
     if (page.form.components.length === 0) return null;
 
-    const submit = endpoint && <SubmitButton pending={store.processing}>{t('resources.form.save')}</SubmitButton>;
+    const submit = (label?: string) =>
+        endpoint && <SubmitButton pending={store.processing}>{label ?? t('resources.form.save')}</SubmitButton>;
 
     const form = (
         <form
@@ -40,13 +41,20 @@ export default function Show({ page, record, entryUrls, formActions, isProfile }
                 event.preventDefault();
                 if (endpoint) store.submit(endpoint.method, endpoint.url, { preserveScroll: true });
             }}
-            className="max-w-2xl rounded-lg border bg-card p-6"
+            className={formWidth(page.form)}
         >
             <FieldGroup>
                 <WizardActions value={{ submit, cancel: null }}>
-                    <FormRenderer store={store} resourceUrl={url} entryUrls={entryUrls} columns={page.form.columns} />
+                    <FormRenderer
+                        store={store}
+                        resourceUrl={url}
+                        entryUrls={entryUrls}
+                        columns={page.form.columns}
+                        tableOfContents={page.form.tableOfContents}
+                        fillsPage
+                    />
                 </WizardActions>
-                {submit && !hasWizard(page.form.components) && <div className="flex gap-2">{submit}</div>}
+                {endpoint && !hasWizard(page.form.components) && <div className="flex gap-2">{submit()}</div>}
             </FieldGroup>
         </form>
     );

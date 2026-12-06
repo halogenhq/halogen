@@ -37,9 +37,39 @@ pub struct IconColumn {
     /// The colors of the cells by their value, unless the column is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ValueColor>,
+    /// The size of each icon. It defaults to large.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<IconSize>,
+    /// Whether the icons of a list wrap onto more lines, rather than staying on one.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub wrap: bool,
 }
 
 builtin_column!(IconColumn);
+
+/// The size of an [`IconColumn`]'s icons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub enum IconSize {
+    /// 12 pixels.
+    #[serde(rename = "xs")]
+    ExtraSmall,
+    /// 16 pixels.
+    #[serde(rename = "sm")]
+    Small,
+    /// 18 pixels.
+    #[serde(rename = "md")]
+    Medium,
+    /// 20 pixels, the default.
+    #[serde(rename = "lg")]
+    Large,
+    /// 24 pixels.
+    #[serde(rename = "xl")]
+    ExtraLarge,
+    /// 32 pixels.
+    #[serde(rename = "2xl")]
+    TwoExtraLarge,
+}
 
 /// The icon of the cells whose value is `value`, the column's value as the record carries it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -87,5 +117,13 @@ mod tests {
         }));
         assert!(status.get("boolean").is_none());
         assert_eq!(status["icons"], json!([{ "value": "draft", "icon": "pencil" }]));
+
+        let audiences = round_trip(BuiltinColumn::IconColumn(IconColumn {
+            column: column("audiences"),
+            size: Some(IconSize::TwoExtraLarge),
+            wrap: true,
+            ..IconColumn::default()
+        }));
+        assert_eq!((&audiences["size"], &audiences["wrap"]), (&json!("2xl"), &json!(true)));
     }
 }

@@ -4,13 +4,15 @@ mod column;
 pub(crate) mod columns;
 mod filter;
 pub(crate) mod filters;
+mod layout;
 mod pagination;
 pub(crate) mod search;
 mod tab;
 
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
-pub use columns::icon_column::IconColumn;
+pub use columns::color_column::{ColorColumn, Colors};
+pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
 pub(crate) use filter::filter;
@@ -20,11 +22,15 @@ pub use filters::query_filter::QueryFilter;
 pub(crate) use filters::select_filter::option_text;
 pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
+pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
 pub use tab::Tab;
 
 pub use crate::model_column::{RelationKey, RelationValue};
-pub use crate::schema::{Alignment, Breakpoint, ColumnManagerLayout, FiltersLayout, TableDensity};
+pub use crate::schema::{
+    Alignment, Breakpoint, Breakpoints, ColumnManagerLayout, DateStyle, FiltersLayout, FontFamily, FontWeight,
+    IconSize, RecordActionsPosition, RecordClick, TableDensity, TextSize, VerticalAlignment,
+};
 
 /// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
 /// [`TableQuery`] holds it among its filters, so that a table's constraints read it as they read
@@ -38,15 +44,20 @@ pub const MAX_SEARCH_LENGTH: usize = 1000;
 /// can't expand into an unbounded number of conditions.
 pub const MAX_SEARCH_TERMS: usize = 50;
 
+use std::any::Any;
 use std::borrow::Borrow;
 use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Map, Value};
 
+use crate::action::ActionName;
+use crate::entries::{Infolist, InfolistAccess};
 use crate::form::{OPTIONS_LIMIT, tuples};
-use crate::resource::TableQuery;
-use crate::schema::Icon;
+#[cfg(feature = "custom-components")]
+use crate::render_hook::HookComponent;
+use crate::resource::{BoxAbility, PageHeaders, TableQuery};
+use crate::schema::{ActionItem, Color, ColumnLayout, EntryStates, Icon};
 use crate::url::is_safe_url;
 use crate::{IntoModelColumns, ModelColumn, schema};
 use pagination::Pagination;
@@ -73,6 +84,15 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     fn state(&self, _record: &M) -> Option<Value> {
         None
     }
+
+    /// What the column's closures, such as `tooltip_using`, give the cell of `record`.
+    fn cell_state(&self, _record: &M) -> Option<schema::CellState> {
+        None
+    }
+
+    /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
+    /// column's text as sanitized HTML.
+    fn render_value(&self, _value: &mut Value) {}
 }
 
 /// A filter of a `Table<M>`.
@@ -108,6 +128,14 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
 
     fn state(&self, record: &M) -> Option<Value> {
         (**self).state(record)
+    }
+
+    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+        (**self).cell_state(record)
+    }
+
+    fn render_value(&self, value: &mut Value) {
+        (**self).render_value(value);
     }
 }
 
@@ -173,6 +201,23 @@ pub struct Table<M> {
     density: Option<TableDensity>,
     column_manager_layout: Option<ColumnManagerLayout>,
     column_manager_columns: Option<u8>,
+    record_actions_position: Option<RecordActionsPosition>,
+    /// The columns layout, whose columns are among `columns`.
+    layout: Vec<ColumnLayout>,
+    content_grid: Option<Breakpoints<u8>>,
+    column_groups: Vec<schema::ColumnGroup>,
+    heading: Option<String>,
+    description: Option<String>,
+    striped: bool,
+    column_borders: bool,
+    without_stacked_on_mobile: bool,
+    read_only: ReadOnly,
+    record_click: Option<RecordClick>,
+    open_record_url_in_new_tab: bool,
+    record_color: Option<ArcRecordColor<M>>,
+    expansion: Option<Arc<Infolist<M>>>,
+    expansion_access: Option<InfolistAccess>,
+    expand_single: bool,
 }
 
 /// What a list says when it has no records at all.
@@ -181,6 +226,23 @@ struct EmptyState {
     heading: Option<String>,
     description: Option<String>,
     icon: Option<Icon>,
+    /// The names of the list page's header actions that it offers.
+    actions: Vec<&'static str>,
+    component: Option<schema::EmptyStateComponent>,
+}
+
+type ArcRecordColor<M> = Arc<dyn Fn(&M) -> Option<Color> + Send + Sync>;
+
+/// Whether a table is read-only for a user.
+#[derive(Clone)]
+enum ReadOnly {
+    /// For no one, as by default.
+    Never,
+    /// For the users whom the `BoxAbility<U>` allows, which `Table::visible_to` checks against the
+    /// panel's user type. Until it does, the table is read-only.
+    When(Arc<dyn Any + Send + Sync>),
+    /// As `visible_to` found for its user.
+    Checked(bool),
 }
 
 /// The direction of a sort.
@@ -245,6 +307,22 @@ impl<M: 'static> Table<M> {
             density: None,
             column_manager_layout: None,
             column_manager_columns: None,
+            record_actions_position: None,
+            layout: Vec::new(),
+            content_grid: None,
+            column_groups: Vec::new(),
+            heading: None,
+            description: None,
+            striped: false,
+            column_borders: false,
+            without_stacked_on_mobile: false,
+            read_only: ReadOnly::Never,
+            record_click: None,
+            open_record_url_in_new_tab: false,
+            record_color: None,
+            expansion: None,
+            expansion_access: None,
+            expand_single: false,
         }
     }
 
@@ -266,17 +344,221 @@ impl<M: 'static> Table<M> {
     /// `#[halogen::resource]`'s, or its `table()` doesn't write the relation as a path.
     #[track_caller]
     pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
-        for mut column in columns.into_columns() {
-            column.column_mut().name_relation(&self.relation_keys);
-            let base = column.column();
-            if base.is_hidden() || base.has_visibility_check() {
-                self.withheld.push(base.name());
-            }
-            if !base.is_hidden() {
-                self.columns.push(Arc::from(column));
+        for column in columns.into_columns() {
+            self.add_column(column);
+        }
+        self
+    }
+
+    /// Adds `column` after the table's other columns, and gives its name, or `None` when it is
+    /// [`hidden`](TextColumn::hidden).
+    #[track_caller]
+    fn add_column(&mut self, mut column: Box<dyn TableColumn<M>>) -> Option<String> {
+        column.column_mut().name_relation(&self.relation_keys);
+        let base = column.column();
+        let name = base.name();
+        if base.is_hidden() || base.has_visibility_check() {
+            self.withheld.push(name);
+        }
+        if base.is_hidden() {
+            return None;
+        }
+        self.columns.push(Arc::from(column));
+        Some(name.to_owned())
+    }
+
+    /// Lays each record out as a card of its columns, as `layout` places them, rather than as a row
+    /// of cells, on every screen, and adds the columns after the table's other columns. `layout` is
+    /// a tuple of up to 32 columns, [`Split`]s, [`Stack`]s and [`Panel`]s, one above the other:
+    ///
+    /// ```ignore
+    /// table.columns_layout((
+    ///     Split::new((
+    ///         ImageColumn::new(Venue::photos).decorative(),
+    ///         Stack::new((TextColumn::new(Venue::name).weight(FontWeight::SemiBold), TextColumn::new(Venue::city))),
+    ///     ))
+    ///     .from(Breakpoint::Md),
+    ///     Panel::new((TextColumn::new(Venue::capacity).numeric(0),)).collapsible(),
+    /// ))
+    /// ```
+    ///
+    /// The cards have no header, so the list sorts through a select of its sortable columns, and
+    /// [`content_grid`](Self::content_grid) sets them side by side.
+    ///
+    /// # Panics
+    ///
+    /// When a relation column's relation has no name, as [`columns`](Self::columns) does.
+    #[track_caller]
+    pub fn columns_layout(mut self, layout: impl IntoLayoutComponents<M>) -> Self {
+        for part in layout.into_parts() {
+            if let Some(part) = part.into_layout(&mut |column| self.add_column(column)) {
+                self.layout.push(part);
             }
         }
         self
+    }
+
+    /// Sets the cards of the [`columns_layout`](Self::columns_layout) side by side, `columns` of
+    /// them from each breakpoint up, as in `Breakpoints { md: Some(2), xl: Some(3), ..Breakpoints::default() }`.
+    /// One card fills each line without it.
+    pub fn content_grid(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.content_grid = Some(columns.into());
+        self
+    }
+
+    /// Adds the columns of `group` after the table's other columns, under its heading.
+    ///
+    /// # Panics
+    ///
+    /// When a relation column's relation has no name, as [`columns`](Self::columns) does.
+    #[track_caller]
+    pub fn column_group(mut self, mut group: ColumnGroup<M>) -> Self {
+        let names = std::mem::take(&mut group.columns)
+            .into_iter()
+            .filter_map(|column| self.add_column(column))
+            .collect();
+        self.column_groups.push(group.to_schema(names));
+        self
+    }
+
+    /// Sets the heading above the table. A dashboard's table widget heads its table with the
+    /// widget's own heading.
+    pub fn heading(mut self, heading: impl Into<String>) -> Self {
+        self.heading = Some(heading.into());
+        self
+    }
+
+    /// Sets the text under the table's [`heading`](Self::heading).
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Tints every other row, which helps the eye follow a row across a wide table.
+    pub fn striped(mut self) -> Self {
+        self.striped = true;
+        self
+    }
+
+    /// Parts the columns with lines, as the rows are.
+    pub fn column_borders(mut self) -> Self {
+        self.column_borders = true;
+        self
+    }
+
+    /// Shows the table's rows as rows of cells on phones too, which scroll sideways. By default a
+    /// phone shows each row as a card of label and value pairs, with the row's actions and a select
+    /// that sorts the list, since every list is one that someone works through on a phone.
+    pub fn without_stacked_on_mobile(mut self) -> Self {
+        self.without_stacked_on_mobile = true;
+        self
+    }
+
+    /// Makes the table read-only for the users whom `ability` allows, a policy method that takes no
+    /// record, as in `PostPolicy::read_only`: it offers them no record or toolbar action, no column
+    /// action and no selection, and the panel refuses their run of one of its actions with a `403`,
+    /// unless the record's View or edit page offers that action too. It is checked on each request.
+    pub fn read_only_when<U, F, K>(mut self, ability: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: laravel::auth::Ability<U, (), K> + 'static,
+        K: 'static,
+    {
+        self.read_only = ReadOnly::When(Arc::new(BoxAbility::new(ability)));
+        self
+    }
+
+    /// Whether the table is read-only for the user that [`visible_to`](Self::visible_to) checked it
+    /// for. A table with a `read_only_when` that no user check has run on is read-only.
+    pub fn is_read_only(&self) -> bool {
+        match self.read_only {
+            ReadOnly::Never => false,
+            ReadOnly::When(_) => true,
+            ReadOnly::Checked(read_only) => read_only,
+        }
+    }
+
+    /// Offers the list page's header action `A`, such as an import, in the empty state of a list
+    /// without records, where the user may run it. `A` must be one of the resource's
+    /// `index_header_actions`, which the panel checks as it boots.
+    pub fn empty_state_action<A: ActionName>(mut self) -> Self {
+        self.empty_state.actions.push(A::NAME);
+        self
+    }
+
+    /// Shows the host's component `C` in the place of the empty state, with `props`, as a render
+    /// hook's component, which its asset module registers as either kind of component.
+    ///
+    /// # Panics
+    ///
+    /// When `props` don't serialize to JSON.
+    #[cfg(feature = "custom-components")]
+    #[track_caller]
+    pub fn empty_state<C: HookComponent>(mut self, props: C::Props) -> Self {
+        let props = serde_json::to_value(props)
+            .unwrap_or_else(|error| panic!("the props of `{}` must serialize to JSON: {error}", C::COMPONENT));
+        self.empty_state.component = Some(schema::EmptyStateComponent {
+            component: C::COMPONENT.to_owned(),
+            props,
+        });
+        self
+    }
+
+    /// Sets what a click on a row does: it opens the row's URL by default (`RecordClick::Page`),
+    /// selects the row (`RecordClick::Select`), expands it to the table's [`expand`](Self::expand)
+    /// (`RecordClick::Expand`), or opens the record's View page in a modal (`RecordClick::Preview`).
+    /// A row whose click does anything but open its URL isn't a link.
+    pub fn record_click(mut self, click: RecordClick) -> Self {
+        self.record_click = Some(click);
+        self
+    }
+
+    /// Opens each row's URL in a new tab, for a table whose rows lead outside the panel.
+    pub fn open_record_url_in_new_tab(mut self) -> Self {
+        self.open_record_url_in_new_tab = true;
+        self
+    }
+
+    /// Tints the row of each record in the color that `color` gives it, or leaves it as it is for
+    /// `None`, as spam comments show in danger. The color is one of the design system's, so that the
+    /// tint holds its contrast in both themes.
+    pub fn record_color(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
+        self.record_color = Some(Arc::new(color));
+        self
+    }
+
+    /// Lets each row expand to `infolist`, whose entries the page loads for the record as its row
+    /// expands, as a comment's full body under its two-line excerpt. A button at the row's start
+    /// expands and collapses it, and so does a click on the row with `RecordClick::Expand`. Its
+    /// entries show the record's own columns.
+    pub fn expand(mut self, infolist: Infolist<M>) -> Self {
+        self.expansion = Some(Arc::new(infolist));
+        self
+    }
+
+    /// Collapses the expanded row as another expands, so that one row at a time shows its
+    /// [`expand`](Self::expand).
+    pub fn expand_single(mut self) -> Self {
+        self.expand_single = true;
+        self
+    }
+
+    /// The states of the [`expand`](Self::expand)'s entries on `record`, whose attributes are
+    /// `attributes`, without those that the entries' `visible_to` or `visible` hide from `user`, or
+    /// `None` for a table that doesn't expand.
+    pub async fn expansion_states<U: Send + Sync + 'static>(
+        &self,
+        user: &U,
+        record: &M,
+        attributes: &Map<String, Value>,
+    ) -> laravel::Result<Option<EntryStates>> {
+        match &self.expansion {
+            Some(infolist) => {
+                let access = infolist.access_to(user, record).await?;
+                Ok(Some(infolist.entry_states(record, attributes, &access).await?))
+            }
+            None => Ok(None),
+        }
     }
 
     /// Adds filters after the ones the table already has. Pass a tuple of up to 32 to mix filter
@@ -360,27 +642,29 @@ impl<M: 'static> Table<M> {
                 withheld.push(column.column().name());
             }
         }
+        let read_only = match &self.read_only {
+            ReadOnly::When(ability) => {
+                let ability = ability.downcast_ref::<BoxAbility<U>>().unwrap_or_else(|| {
+                    panic!(
+                        "the table's `read_only_when` checks another user than the panel's `{}`",
+                        std::any::type_name::<U>()
+                    )
+                });
+                ReadOnly::Checked(ability.check(user).await?.allowed())
+            }
+            checked => checked.clone(),
+        };
+        let expansion_access = match (&self.expansion, &self.expansion_access) {
+            (Some(infolist), None) => Some(infolist.access(user).await?),
+            (_, checked) => checked.clone(),
+        };
         Ok(Self {
             columns,
             withheld,
             visibility_checked: true,
-            relation_keys: self.relation_keys.clone(),
-            searched_columns: self.searched_columns.clone(),
-            split_search_terms: self.split_search_terms,
-            filters: self.filters.clone(),
-            filters_layout: self.filters_layout,
-            tabs: self.tabs.clone(),
-            pagination: self.pagination.clone(),
-            default_sort: self.default_sort,
-            record_url: self.record_url.clone(),
-            create_another: self.create_another,
-            empty_state: self.empty_state.clone(),
-            poll: self.poll,
-            selectable: self.selectable,
-            without_query_persistence: self.without_query_persistence,
-            density: self.density,
-            column_manager_layout: self.column_manager_layout,
-            column_manager_columns: self.column_manager_columns,
+            read_only,
+            expansion_access,
+            ..self.clone()
         })
     }
 
@@ -433,6 +717,9 @@ impl<M: 'static> Table<M> {
 
     /// Where the row of `record` leads.
     pub fn record_url_of(&self, record: &M) -> RecordUrl {
+        if self.record_click.is_some_and(|click| click != RecordClick::Page) {
+            return RecordUrl::Disabled;
+        }
         match &self.record_url {
             RowLink::Page => RecordUrl::Page,
             RowLink::Custom(url) => match url(record) {
@@ -484,6 +771,15 @@ impl<M: 'static> Table<M> {
             "a column manager lists its columns in 1 to 4 columns"
         );
         self.column_manager_columns = Some(columns);
+        self
+    }
+
+    /// Moves the row actions between the selection's checkboxes and the other columns, with
+    /// `RecordActionsPosition::BeforeColumns`, or before every column, the checkboxes included, with
+    /// `RecordActionsPosition::BeforeCells`. They come after the other columns by default, and stay
+    /// in view wherever they are as the other columns scroll sideways.
+    pub fn record_actions_position(mut self, position: RecordActionsPosition) -> Self {
+        self.record_actions_position = Some(position);
         self
     }
 
@@ -639,11 +935,46 @@ impl<M: 'static> Table<M> {
     }
 
     /// The values that the table's computed columns compute from `record`, by column name, which
-    /// its row carries beside the record's attributes.
+    /// its row carries beside the record's attributes, and under [`CELL_STATES`](schema::CELL_STATES)
+    /// what the columns' closures, such as `tooltip_using`, give its cells, by column name.
     pub fn computed_states(&self, record: &M) -> Map<String, Value> {
-        self.shown_columns()
+        let mut states: Map<String, Value> = self
+            .shown_columns()
             .filter_map(|column| Some((column.column().name().to_owned(), column.state(record)?)))
-            .collect()
+            .collect();
+        let cells: Map<String, Value> = self
+            .shown_columns()
+            .filter_map(|column| {
+                let state = column.cell_state(record)?;
+                Some((column.column().name().to_owned(), serde_json::to_value(state).ok()?))
+            })
+            .collect();
+        if !cells.is_empty() {
+            states.insert(schema::CELL_STATES.into(), Value::Object(cells));
+        }
+        if let Some(color) = self.record_color.as_ref().and_then(|color| color(record)) {
+            states.insert(
+                schema::RECORD_COLOR.into(),
+                serde_json::to_value(color).unwrap_or(Value::Null),
+            );
+        }
+        states
+    }
+
+    /// Renders the values of `records`, the list's paginator, as the columns show them: the text of
+    /// a [`markdown`](TextColumn::markdown) or [`html`](TextColumn::html) column becomes HTML that
+    /// the rich editor's allow-list sanitized, so that no page receives the text as written.
+    pub fn render_values(&self, records: &mut Value) {
+        let Some(rows) = records.get_mut("data").and_then(Value::as_array_mut) else {
+            return;
+        };
+        for row in rows {
+            for column in self.shown_columns() {
+                if let Some(value) = row.get_mut(column.column().name()) {
+                    column.render_value(value);
+                }
+            }
+        }
     }
 
     /// The constraints that the `filter[..]` values of a query string ask for, and those of the tab
@@ -753,6 +1084,7 @@ impl<M: 'static> Table<M> {
             density: self.density,
             column_manager_layout: self.column_manager_layout,
             column_manager_columns: self.column_manager_columns,
+            record_actions_position: self.record_actions_position,
             tabs: self.tabs.iter().map(Tab::to_schema).collect(),
             filters_layout: self.filters_layout,
             empty_state_heading: self.empty_state.heading.clone(),
@@ -761,7 +1093,119 @@ impl<M: 'static> Table<M> {
             polling_interval: self
                 .poll
                 .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
+            heading: self.heading.clone(),
+            description: self.description.clone(),
+            striped: self.striped,
+            column_borders: self.column_borders,
+            without_stacked_on_mobile: self.without_stacked_on_mobile,
+            columns_layout: layout::shown_layout(&self.layout, &|name| self.is_shown(name)),
+            content_grid: self.content_grid,
+            column_groups: self
+                .column_groups
+                .iter()
+                .map(|group| schema::ColumnGroup {
+                    columns: group
+                        .columns
+                        .iter()
+                        .filter(|name| self.is_shown(name))
+                        .cloned()
+                        .collect(),
+                    ..group.clone()
+                })
+                .filter(|group| !group.columns.is_empty())
+                .collect(),
+            read_only: self.is_read_only(),
+            empty_state_actions: self.empty_state.actions.iter().map(|&name| name.to_owned()).collect(),
+            empty_state_component: self.empty_state.component.clone(),
+            record_click: self.record_click,
+            open_record_url_in_new_tab: self.open_record_url_in_new_tab,
+            expansion: self.expansion.as_ref().map(|infolist| match &self.expansion_access {
+                Some(access) => infolist.to_schema_for(access),
+                None => infolist.to_schema(),
+            }),
+            expand_single: self.expand_single,
             ..schema::Table::default()
+        }
+    }
+
+    /// Whether the table shows a column named `name`.
+    fn is_shown(&self, name: &str) -> bool {
+        self.iter_columns().any(|column| column.name() == name)
+    }
+}
+
+/// What the table of `owner`, a resource, whose schema is `table`, names that the resource
+/// lacks: a column's `action` that isn't among its record actions, and an empty state's action
+/// that isn't among the list page's header actions, `headers.index`. The panel fails to boot on
+/// them.
+pub(crate) fn action_problems(owner: &str, table: &schema::Table, headers: &PageHeaders) -> Vec<String> {
+    let has = |items: &[ActionItem], name: &str| {
+        items
+            .iter()
+            .flat_map(ActionItem::actions)
+            .any(|action| action.name == name)
+    };
+    let mut problems = Vec::new();
+    for column in &table.columns {
+        if let Some(Value::String(action)) = column.props.get("action")
+            && !has(&table.record_actions, action)
+        {
+            problems.push(format!(
+                "{owner}'s `{}` column runs `{action}` on a click, which isn't among its `record_actions`",
+                column.name
+            ));
+        }
+    }
+    for action in &table.empty_state_actions {
+        if !has(&headers.index, action) {
+            problems.push(format!(
+                "{owner}'s table offers `{action}` in its empty state, which isn't among its \
+                 `index_header_actions`"
+            ));
+        }
+    }
+    problems
+}
+
+impl<M> Clone for Table<M> {
+    fn clone(&self) -> Self {
+        Self {
+            columns: self.columns.clone(),
+            withheld: self.withheld.clone(),
+            visibility_checked: self.visibility_checked,
+            relation_keys: self.relation_keys.clone(),
+            searched_columns: self.searched_columns.clone(),
+            split_search_terms: self.split_search_terms,
+            filters: self.filters.clone(),
+            filters_layout: self.filters_layout,
+            tabs: self.tabs.clone(),
+            pagination: self.pagination.clone(),
+            default_sort: self.default_sort,
+            record_url: self.record_url.clone(),
+            create_another: self.create_another,
+            empty_state: self.empty_state.clone(),
+            poll: self.poll,
+            selectable: self.selectable,
+            without_query_persistence: self.without_query_persistence,
+            density: self.density,
+            column_manager_layout: self.column_manager_layout,
+            column_manager_columns: self.column_manager_columns,
+            record_actions_position: self.record_actions_position,
+            layout: self.layout.clone(),
+            content_grid: self.content_grid,
+            column_groups: self.column_groups.clone(),
+            heading: self.heading.clone(),
+            description: self.description.clone(),
+            striped: self.striped,
+            column_borders: self.column_borders,
+            without_stacked_on_mobile: self.without_stacked_on_mobile,
+            read_only: self.read_only.clone(),
+            record_click: self.record_click,
+            open_record_url_in_new_tab: self.open_record_url_in_new_tab,
+            record_color: self.record_color.clone(),
+            expansion: self.expansion.clone(),
+            expansion_access: self.expansion_access.clone(),
+            expand_single: self.expand_single,
         }
     }
 }
@@ -1063,10 +1507,7 @@ mod tests {
     }
 
     fn option(value: &str, label: &str) -> schema::SelectOption {
-        schema::SelectOption {
-            value: value.into(),
-            label: label.into(),
-        }
+        schema::SelectOption::new(value, label)
     }
 
     #[test]
@@ -1258,6 +1699,32 @@ mod tests {
     }
 
     #[test]
+    fn rows_carry_their_cells_states_and_rendered_values() {
+        let table = Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::TITLE).tooltip_using(|_: &Post| Some("Pinned".to_owned())),
+                TextColumn::new(Post::BODY).markdown(),
+                IconColumn::new(Post::PUBLISHED).boolean().color_using(|_: &Post| None),
+            ))
+            .record_actions_position(RecordActionsPosition::BeforeCells);
+        assert_eq!(
+            table.computed_states(&Post),
+            Map::from_iter([(
+                schema::CELL_STATES.to_owned(),
+                json!({ "title": { "tooltip": "Pinned" } })
+            )])
+        );
+        assert_eq!(
+            serde_json::to_value(table.to_schema()).unwrap()["recordActionsPosition"],
+            json!("beforeCells")
+        );
+
+        let mut records = json!({ "data": [{ "title": "*Hi*", "body": "*Hi*" }], "total": 1 });
+        table.render_values(&mut records);
+        assert_eq!(records["data"][0], json!({ "title": "*Hi*", "body": "<em>Hi</em>" }));
+    }
+
+    #[test]
     #[should_panic(expected = "checks another user")]
     fn visibility_is_checked_for_the_panels_user_type() {
         let _ = ready(rated().visible_to(&"guest"));
@@ -1422,5 +1889,150 @@ mod tests {
         table.fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
         assert!(!schema.filters[0].props.contains_key("options"));
         assert_eq!(schema.filters[1].props["options"], json!({ "7": "Ann" }));
+    }
+
+    #[test]
+    fn a_columns_layout_adds_its_columns_and_lays_the_cards_out() {
+        let table = Table::<Post>::new()
+            .columns_layout((
+                Split::new((
+                    Stack::new((TextColumn::new(Post::TITLE), TextColumn::new(Post::BODY))).alignment(Alignment::End),
+                    TextColumn::new(Post::VIEWS).grow(),
+                ))
+                .from(Breakpoint::Md),
+                Panel::new((TextColumn::new(Post::CREATED_AT).date_time(),)).collapsed(),
+            ))
+            .content_grid(Breakpoints {
+                md: Some(2),
+                ..Breakpoints::default()
+            });
+        let schema = serde_json::to_value(table.to_schema()).unwrap();
+        assert_eq!(
+            names(&table.to_schema().columns),
+            [json!("title"), json!("body"), json!("views"), json!("created_at")]
+        );
+        assert_eq!(schema["columns"][2]["grow"], json!(true));
+        assert_eq!(
+            schema["columnsLayout"],
+            json!([
+                {
+                    "type": "split",
+                    "from": "md",
+                    "components": [
+                        {
+                            "type": "stack",
+                            "alignment": "end",
+                            "components": [{ "type": "column", "name": "title" }, { "type": "column", "name": "body" }],
+                        },
+                        { "type": "column", "name": "views" },
+                    ],
+                },
+                {
+                    "type": "panel",
+                    "collapsible": true,
+                    "collapsed": true,
+                    "components": [{ "type": "column", "name": "created_at" }],
+                },
+            ])
+        );
+        assert_eq!(schema["contentGrid"], json!({ "md": 2 }));
+    }
+
+    #[test]
+    fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
+        let table = Table::<Post>::new()
+            .columns_layout((
+                Stack::new((TextColumn::new(Post::TITLE),)),
+                Panel::new((TextColumn::new(Post::RATING).visible_when(view_rating),)),
+            ))
+            .column_group(
+                ColumnGroup::new("Scores", (TextColumn::new(Post::VIEWS).visible_when(view_rating),))
+                    .alignment(Alignment::Start)
+                    .wrap_header(),
+            );
+        let editor = ready(table.visible_to(&Viewer { is_admin: true })).unwrap().to_schema();
+        assert_eq!(editor.columns_layout.len(), 2);
+        assert_eq!(
+            serde_json::to_value(&editor.column_groups).unwrap(),
+            json!([{ "label": "Scores", "columns": ["views"], "alignment": "start", "wrapHeader": true }])
+        );
+        let reader = ready(table.visible_to(&Viewer { is_admin: false }))
+            .unwrap()
+            .to_schema();
+        assert_eq!(
+            reader.columns_layout,
+            [ColumnLayout::Stack {
+                components: vec![ColumnLayout::Column { name: "title".into() }],
+                alignment: None,
+            }]
+        );
+        assert!(reader.column_groups.is_empty());
+    }
+
+    #[test]
+    fn a_table_is_read_only_for_the_users_its_ability_allows() {
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE),))
+            .read_only_when(|viewer: &Viewer| !viewer.is_admin);
+        assert!(table.is_read_only(), "unchecked, a table that may be read-only is");
+        let reader = ready(table.visible_to(&Viewer { is_admin: false })).unwrap();
+        assert!(reader.is_read_only());
+        assert!(reader.to_schema().read_only);
+        let admin = ready(table.visible_to(&Viewer { is_admin: true })).unwrap();
+        assert!(!admin.is_read_only());
+        assert!(!Table::<Post>::new().is_read_only());
+    }
+
+    #[test]
+    fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE),))
+            .record_click(RecordClick::Select)
+            .record_color(|_: &Post| Some(Color::Danger))
+            .open_record_url_in_new_tab()
+            .striped()
+            .column_borders()
+            .heading("Posts")
+            .description("Every post")
+            .without_stacked_on_mobile();
+        assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled);
+        assert_eq!(table.computed_states(&Post)[schema::RECORD_COLOR], json!("danger"));
+        let schema = serde_json::to_value(table.to_schema()).unwrap();
+        for (key, value) in [
+            ("recordClick", json!("select")),
+            ("openRecordUrlInNewTab", json!(true)),
+            ("striped", json!(true)),
+            ("columnBorders", json!(true)),
+            ("heading", json!("Posts")),
+            ("description", json!("Every post")),
+            ("withoutStackedOnMobile", json!(true)),
+        ] {
+            assert_eq!(schema[key], value, "{key}");
+        }
+        let page = Table::<Post>::new().record_click(RecordClick::Page);
+        assert_eq!(page.record_url_of(&Post), RecordUrl::Page);
+    }
+
+    #[test]
+    fn a_column_action_and_an_empty_state_action_must_be_the_resources_own() {
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE).action::<Publish>(),))
+            .empty_state_action::<Publish>()
+            .to_schema();
+        assert_eq!(table.columns[0].props["action"], json!("publish"));
+        let problems = action_problems("PostResource", &table, &PageHeaders::default());
+        assert_eq!(
+            problems,
+            [
+                "PostResource's `title` column runs `publish` on a click, which isn't among its `record_actions`",
+                "PostResource's table offers `publish` in its empty state, which isn't among its `index_header_actions`",
+            ]
+        );
+    }
+
+    struct Publish;
+
+    impl ActionName for Publish {
+        const NAME: &'static str = "publish";
     }
 }

@@ -20,23 +20,29 @@ use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, DetachAction,
     DissociateAction, EditAction, FormAction, SaveSectionAction, UrlAction, ViewAction,
 };
-use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
+use halogen::entries::{
+    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TableColumn,
+    TextEntry,
+};
 use halogen::form::FormState;
+use halogen::form::{Autocapitalize, ColorFormat, GridDirection, Money, Pattern, SplitKey};
 use halogen::form::{
-    Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid,
-    Group, Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor,
-    RichEditorTool, Section, Select, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle,
-    ToggleButtons, Wizard, field,
+    Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
+    Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
+    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorTool, Section, Select, Slider, Slot, Step,
+    Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field, prime,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
+    SelectPosition,
 };
 use halogen::table::{
-    ColumnManagerLayout, DateFilter, IconColumn, ImageColumn, QueryFilter, RelationKey, RelationValue, SelectFilter,
-    Table, TableDensity, TernaryFilter, TextColumn,
+    ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FontFamily, FontWeight, IconColumn, IconSize,
+    ImageColumn, Panel, QueryFilter, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectFilter,
+    Split, Stack, Table, TableDensity, TernaryFilter, TextColumn, TextSize,
 };
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status,
@@ -44,7 +50,7 @@ use halogen::{
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
-use laravel::time::{Timestamp, civil};
+use laravel::time::{Timestamp, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::types::Json;
@@ -104,6 +110,8 @@ support::model!(Post {
     newsletter_at: Option<civil::Time>,
     sponsored: bool,
     launch_party_at: Option<civil::DateTime>,
+    fee_range: Option<Json<[f64; 2]>>,
+    schema_markup: Option<Json<Value>>,
 });
 
 support::model!(Staff {
@@ -118,7 +126,12 @@ support::model!(Staff {
 
 support::model!(Comment { id: i64, body: String });
 
-support::model!(Meetup { id: i64, title: String });
+support::model!(Meetup {
+    id: i64,
+    title: String,
+    starts_at: Timestamp,
+    ends_at: Timestamp
+});
 
 support::model!(Talk {
     id: i64,
@@ -948,6 +961,121 @@ fn color_picker() -> Vec<Value> {
     )]
 }
 
+fn text_details() -> Vec<Value> {
+    let money = Money {
+        thousands: ',',
+        decimal: '.',
+        precision: 2,
+    };
+    vec![
+        form(
+            "a money mask, a pattern mask, suggestions, a copy button and a capitalized name",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                TextInput::new(Post::fee).mask(money).prefix("$"),
+                TextInput::new(Post::slug).mask(Pattern::new("99-aaaa")),
+                TextInput::new(Post::category)
+                    .datalist(["Rust", "Laravel"])
+                    .autocapitalize(Autocapitalize::Words),
+                TextInput::new(Post::title).copyable(),
+            )),
+            json!({ "fee": 1250.5, "slug": "12-rust", "category": "Rust", "title": "Typed forms" }),
+            vec![
+                role("textbox", "Fee"),
+                role("textbox", "Slug"),
+                role("combobox", "Category"),
+                role("button", "Copy Title"),
+            ],
+        ),
+        form(
+            "an accepted toggle, and a narrow textarea that Grammarly leaves alone",
+            Operation::Create,
+            Form::<Post>::new().components((
+                Toggle::new(Post::sponsored).accepted(),
+                Textarea::new(Post::excerpt).cols(40).disable_grammarly(),
+            )),
+            json!({}),
+            vec![role("switch", "Sponsored"), role("textbox", "Excerpt")],
+        ),
+        form(
+            "an empty color with swatches, and a color in oklch with transparency",
+            Operation::Create,
+            Form::<Post>::new().components((
+                ColorPicker::new(Post::accent_color).swatches(["#ef4444", "#f59e0b"]),
+                ColorPicker::new(Post::content).format(ColorFormat::Oklch).alpha(),
+            )),
+            json!({}),
+            vec![
+                role("textbox", "Accent color"),
+                role_named("button", "forms.fields.color.pick"),
+            ],
+        ),
+    ]
+}
+
+fn choice_details() -> Vec<Value> {
+    vec![
+        form(
+            "checkboxes searched, described, bounded and filled down columns, with one disabled",
+            Operation::Create,
+            Form::<Post>::new().components((CheckboxList::new(Post::channels)
+                .options([("web", "Website"), ("newsletter", "Newsletter"), ("print", "Print")])
+                .descriptions([("print", "The quarterly issue.")])
+                .disable_option_when(|value| value == "print")
+                .searchable()
+                .columns(2)
+                .grid_direction(GridDirection::Column)
+                .max_items(2),)),
+            json!({}),
+            vec![
+                role("checkbox", "Website"),
+                text("The quarterly issue."),
+                role("searchbox", "Search Channels"),
+            ],
+        ),
+        form(
+            "radios in columns with one disabled, and icon buttons explained by tooltips",
+            Operation::Create,
+            Form::<Post>::new().components((
+                Radio::new(Post::status)
+                    .options([("draft", "Draft"), ("published", "Published"), ("sent", "Sent")])
+                    .disable_option_when(|value| value == "sent")
+                    .columns(3),
+                ToggleButtons::new(Post::channels)
+                    .options([("web", "Website"), ("newsletter", "Newsletter")])
+                    .icons([("web", Icon::Globe), ("newsletter", Icon::Mail)])
+                    .tooltips([("web", "On the website"), ("newsletter", "In the newsletter")])
+                    .hidden_button_labels()
+                    .size(ActionSize::Small)
+                    .full_width(),
+            )),
+            json!({}),
+            vec![
+                role("radio", "Sent"),
+                role("button", "Website"),
+                role("button", "Newsletter"),
+            ],
+        ),
+        form(
+            "pairs whose keys are fixed, and tags with a prefix, split keys, a color and a limit",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                KeyValue::new(Post::sources)
+                    .without_adding()
+                    .without_deleting()
+                    .without_editing_keys(),
+                TagsInput::new(Post::tags)
+                    .tag_prefix("#")
+                    .split_keys([SplitKey::Comma, SplitKey::Space])
+                    .color(Color::Info)
+                    .max_items(3),
+            )),
+            json!({ "sources": { "Docs": "https://laravel.com" }, "tags": ["rust"] }),
+            vec![role("textbox", "Key 1"), role("combobox", "Tags"), text("#rust")],
+        ),
+    ]
+}
+
 fn time_picker() -> Vec<Value> {
     vec![form(
         "a time without seconds",
@@ -955,6 +1083,107 @@ fn time_picker() -> Vec<Value> {
         Form::<Post>::new().components((TimePicker::new(Post::newsletter_at).without_seconds(),)),
         json!({ "newsletter_at": "08:30:00" }),
         vec![label("Newsletter at")],
+    )]
+}
+
+fn date_time_picker_calendar() -> Vec<Value> {
+    vec![
+        form(
+            "a calendar on Monday with unavailable dates and an open month, and a time in 15-minute steps",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                DateTimePicker::new(Post::published_at)
+                    .timezone("Europe/Paris")
+                    .minutes_step(15)
+                    .prefix_icon(Icon::Calendar),
+                DatePicker::new(Post::embargo_on)
+                    .first_day_of_week(Weekday::Monday)
+                    .disabled_dates([civil::date(2026, 12, 25)])
+                    .default_focused_date(civil::date(2026, 12, 1))
+                    .close_on_date_selection(false),
+                DateTimePicker::new(Post::created_at).native().disabled(),
+            )),
+            json!({ "published_at": "2026-11-02T09:30:00Z", "embargo_on": null, "created_at": "2026-10-30T12:00:00Z" }),
+            vec![
+                label("Published at"),
+                role("button", "Choose a date for Published at"),
+                role("combobox", "Time of Published at"),
+                label("Embargo on"),
+                label("Created at"),
+            ],
+        ),
+        form(
+            "a time in seconds, typed part by part",
+            Operation::Edit,
+            Form::<Post>::new().components((DateTimePicker::new(Post::launch_party_at),)),
+            json!({ "launch_party_at": "2026-11-02T19:30:00" }),
+            vec![label("Launch party at"), role("group", "Time of Launch party at")],
+        ),
+    ]
+}
+
+fn time_picker_steps() -> Vec<Value> {
+    vec![form(
+        "a time listed in 30-minute steps between bounds",
+        Operation::Edit,
+        Form::<Post>::new().components((TimePicker::new(Post::newsletter_at)
+            .minutes_step(30)
+            .min_time(civil::time(7, 0, 0, 0))
+            .max_time(civil::time(10, 0, 0, 0)),)),
+        json!({ "newsletter_at": "08:30:00" }),
+        vec![role("combobox", "Newsletter at")],
+    )]
+}
+
+fn date_range_picker() -> Vec<Value> {
+    vec![form(
+        "a range from a start to an end in one calendar, in 15-minute steps",
+        Operation::Edit,
+        Form::<Meetup>::new().components((DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+            .label("When")
+            .helper_text("Venues book their rooms by the quarter hour.")
+            .timezone("Asia/Ho_Chi_Minh")
+            .minutes_step(15),)),
+        json!({ "starts_at": "2027-03-04T11:00:00Z", "ends_at": "2027-03-04T14:00:00Z" }),
+        vec![
+            role("group", "When"),
+            label("Starts at"),
+            label("Ends at"),
+            role("button", "Choose a date for When"),
+            role("combobox", "Time of Starts at"),
+            role("combobox", "Time of Ends at"),
+            text("Venues book their rooms by the quarter hour."),
+        ],
+    )]
+}
+
+fn slider() -> Vec<Value> {
+    vec![form(
+        "a number in steps between bounds, and a range with a thumb for each end",
+        Operation::Edit,
+        Form::<Post>::new().components((
+            Slider::new(Post::reading_time).min_value(1).max_value(60).step(1),
+            Slider::new(Post::fee_range).max_value(500.0).step(25.0),
+        )),
+        json!({ "reading_time": 12, "fee_range": [100.0, 250.0] }),
+        vec![
+            role("slider", "Reading time"),
+            role("slider", "Low end of Fee range"),
+            role("slider", "High end of Fee range"),
+        ],
+    )]
+}
+
+fn code_editor() -> Vec<Value> {
+    vec![form(
+        "JSON with its lines numbered, and plain text",
+        Operation::Edit,
+        Form::<Post>::new().components((
+            CodeEditor::new(Post::schema_markup).language(Language::Json),
+            CodeEditor::new(Post::keywords),
+        )),
+        json!({ "schema_markup": "{\n    \"@type\": \"Article\"\n}", "keywords": "rust, admin" }),
+        vec![role("textbox", "Schema markup"), role("textbox", "Keywords")],
     )]
 }
 
@@ -1444,6 +1673,162 @@ fn layouts() -> Vec<Value> {
     ]
 }
 
+fn layout_options() -> Vec<Value> {
+    vec![
+        with_props(
+            form(
+                "a main column beside an aside in a Flex row, with fused fields and a section's header action",
+                Operation::Edit,
+                Form::<Post>::new().components((Flex::new().from(Breakpoint::Lg).schema((
+                    Group::new().schema((
+                        TextInput::new(Post::title),
+                        FusedGroup::new("Slug and keywords").columns(3).schema((
+                            TextInput::new(Post::slug),
+                            TextInput::new(Post::keywords).column_span(2),
+                        )),
+                    )),
+                    Group::new().without_grow().schema((
+                        Section::new("Publishing")
+                            .icon(Icon::Eye)
+                            .compact()
+                            .header_actions(halogen::form::Actions::new().add::<CheckLinks>())
+                            .schema((Toggle::new(Post::published),)),
+                        Section::new("Search engines")
+                            .secondary()
+                            .persist_collapsed()
+                            .schema((TextInput::new(Post::excerpt),)),
+                    )),
+                )),)),
+                json!({ "title": "Rust in production", "slug": "rust", "keywords": "rust", "published": true }),
+                vec![
+                    role("textbox", "Title"),
+                    role("group", "Slug and keywords"),
+                    role("textbox", "Slug"),
+                    role("heading", "Publishing"),
+                    role("button", "Check links"),
+                    role("button", "Search engines"),
+                ],
+            ),
+            json!({ "formActions": { "check-links": {} } }),
+        ),
+        form(
+            "a section beside its heading, with columns of its own",
+            Operation::Create,
+            Form::<Post>::new().components((Section::new("Money")
+                .description("What the post costs.")
+                .aside()
+                .columns(2)
+                .schema((
+                    TextInput::new(Post::fee).numeric(),
+                    TextInput::new(Post::reading_time).numeric(),
+                )),)),
+            json!({}),
+            vec![role("heading", "Money"), text("What the post costs."), label("Fee")],
+        ),
+        with_props(
+            form(
+                "content among a form's components: a placeholder, text, an icon, an image, a list and a callout's \
+                 actions",
+                Operation::Create,
+                Form::<Post>::new().components((
+                    EmptyState::new("No sources yet")
+                        .description("Sources show here once the post cites some.")
+                        .icon(Icon::Inbox),
+                    prime::Text::new("Readers see a post once it is published.").color(Color::Warning),
+                    prime::Icon::new(Icon::Lock).label("Locked"),
+                    prime::Image::new("/storage/covers/rust.jpg", "The cover").width(320),
+                    prime::Image::decorative("/storage/rule.png"),
+                    prime::UnorderedList::new(["Pick the date", "Check the cover"]),
+                    Callout::new("Links")
+                        .description("Check them before publishing.")
+                        .status(Status::Info)
+                        .control_actions(halogen::form::Actions::new().add::<ShortenTitle>())
+                        .footer_actions(halogen::form::Actions::new().add::<CheckLinks>()),
+                )),
+                json!({}),
+                vec![
+                    text("No sources yet"),
+                    text("Sources show here once the post cites some."),
+                    text("Readers see a post once it is published."),
+                    role("img", "Locked"),
+                    role("img", "The cover"),
+                    text("Pick the date"),
+                    role("button", "Shorten"),
+                    role("button", "Check links"),
+                ],
+            ),
+            json!({ "formActions": { "shorten-title": {}, "check-links": {} } }),
+        ),
+        form(
+            "tabs with badges and their own columns, which start on their second tab without a container",
+            Operation::Create,
+            Form::<Post>::new().components((Tabs::new()
+                .active_tab(2)
+                .without_container()
+                .persist_tab()
+                .tab(
+                    Tab::new("Content")
+                        .badge("New")
+                        .badge_color(Color::Success)
+                        .columns(2)
+                        .schema((TextInput::new(Post::title), TextInput::new(Post::slug))),
+                )
+                .tab(
+                    Tab::new("Credits")
+                        .badge_count(author)
+                        .schema((TextInput::new(Post::keywords),)),
+                ),)),
+            json!({}),
+            vec![
+                role("tab", "Content New"),
+                role("tab", "Credits 0"),
+                role("textbox", "Keywords"),
+            ],
+        ),
+        form(
+            "a wizard whose steps the user may skip to, on its second step",
+            Operation::Create,
+            Form::<Post>::new().components((Wizard::new()
+                .skippable()
+                .start_on_step(2)
+                .submit_label("Publish")
+                .completed_icon(Icon::Check)
+                .step(
+                    Step::new("Draft")
+                        .columns(2)
+                        .schema((TextInput::new(Post::title), TextInput::new(Post::slug))),
+                )
+                .step(Step::new("Schedule").schema((Toggle::new(Post::published),)))
+                .step(Step::new("Promote").schema((Toggle::new(Post::featured),))),)),
+            json!({}),
+            vec![
+                text("Draft"),
+                text("Promote"),
+                role("switch", "Published"),
+                role_named("button", "forms.wizard.next"),
+            ],
+        ),
+        form(
+            "a form with a table of contents, at its own width",
+            Operation::Create,
+            Form::<Post>::new()
+                .max_width(Width::FourExtraLarge)
+                .table_of_contents()
+                .components((
+                    Section::new("Content").schema((TextInput::new(Post::title),)),
+                    Section::new("Publishing").schema((Toggle::new(Post::published),)),
+                )),
+            json!({}),
+            vec![
+                role_named("navigation", "forms.table_of_contents"),
+                role("link", "Content"),
+                role("link", "Publishing"),
+                role("heading", "Content"),
+            ],
+        ),
+    ]
+}
+
 fn text_entry() -> Vec<Value> {
     vec![
         with_props(
@@ -1622,6 +2007,126 @@ fn repeatable_entry() -> Vec<Value> {
         ] }),
         vec![text("Agenda"), text("Rust in production"), text("Grace Hopper")],
     )]
+}
+
+fn entry_presentation() -> Vec<Value> {
+    vec![
+        infolist(
+            "rendered rich text, a headline, a monospace slug with an icon after it, a cut excerpt, split keywords, an \
+             expandable list and dates in a zone",
+            Infolist::<Post>::new().components((
+                TextEntry::new(Post::content).html().column_span_full(),
+                TextEntry::new(Post::title)
+                    .size(TextSize::Large)
+                    .weight(FontWeight::SemiBold),
+                TextEntry::new(Post::slug)
+                    .font_family(FontFamily::Mono)
+                    .icon(Icon::Link)
+                    .icon_color(Color::Primary)
+                    .icon_position(IconPosition::After)
+                    .without_wrap(),
+                TextEntry::new(Post::excerpt).words(4),
+                TextEntry::new(Post::keywords).separator(",").badge(),
+                TextEntry::new(Post::tags)
+                    .badge()
+                    .limit_list(1)
+                    .expandable_limited_list(),
+                TextEntry::new(Post::published_at)
+                    .since()
+                    .date_time_tooltip()
+                    .timezone("Asia/Ho_Chi_Minh"),
+                TextEntry::new(Post::created_at)
+                    .date_time()
+                    .date_style(DateStyle::Long)
+                    .time_style(DateStyle::Short),
+            )),
+            json!({
+                "content": "<p>A <strong>year</strong> of Rust services.</p>",
+                "title": "Rust in production",
+                "slug": "rust-in-production",
+                "excerpt": "What a year of Rust services taught us.",
+                "keywords": "rust,ops",
+                "tags": ["rust", "ops", "async"],
+                "published_at": "2026-11-02T09:30:00Z",
+                "created_at": "2026-10-30T12:00:00Z",
+            }),
+            vec![
+                text("year"),
+                text("Rust in production"),
+                text("rust-in-production"),
+                text("ops"),
+                text("Published at"),
+            ],
+        ),
+        infolist(
+            "a color with its copy button, and code",
+            Infolist::<Post>::new().components((
+                ColorEntry::new(Post::accent_color).copyable(),
+                CodeEntry::new(Post::schema_markup).language(Language::Json),
+            )),
+            json!({
+                "accent_color": "#2563eb",
+                "schema_markup": { "@type": "Article", "headline": "Rust in production" },
+            }),
+            vec![
+                text("#2563eb"),
+                json!({ "role": "button", "name": { "message": "table.copy", "replace": { "label": "Accent color" } } }),
+                text("Schema markup"),
+            ],
+        ),
+        infolist(
+            "icons named by their values' labels, beside them or alone",
+            Infolist::<Post>::new().components((
+                IconEntry::new(Post::status)
+                    .icons([
+                        ("draft".to_owned(), Icon::Pencil),
+                        ("published".to_owned(), Icon::Check),
+                    ])
+                    .labels([("draft".to_owned(), "Draft"), ("published".to_owned(), "Published")])
+                    .size(IconSize::Medium),
+                IconEntry::new(Post::featured)
+                    .boolean()
+                    .labels([(true, "Featured"), (false, "Not featured")])
+                    .icon_only(),
+            )),
+            json!({ "status": "published", "featured": true }),
+            vec![text("Published"), role("img", "Featured")],
+        ),
+        infolist(
+            "square images, stacked with a ring and an overlap, that wrap",
+            Infolist::<Post>::new().components((ImageEntry::new(Post::gallery)
+                .decorative()
+                .square()
+                .image_width(64)
+                .size(64)
+                .stacked()
+                .ring(4)
+                .overlap(12)
+                .wrap(),)),
+            json!({ "gallery": ["/storage/a.jpg", "/storage/b.jpg", "/storage/c.jpg"] }),
+            vec![text("Gallery")],
+        ),
+        infolist(
+            "a list column's items as the rows of a table, without a container",
+            Infolist::<Post>::new().components((RepeatableEntry::new(Post::credits)
+                .schema((TextEntry::new(Credit::name), TextEntry::new(Credit::role)))
+                .table([
+                    TableColumn::new("Name").width("12rem"),
+                    TableColumn::new("Role").alignment(Alignment::End),
+                ])
+                .without_container(),)),
+            json!({ "credits": [
+                { "values": { "name": "Ada Lovelace", "role": "Editing" }, "urls": {} },
+                { "values": { "name": "Grace Hopper", "role": "Photography" }, "urls": {} },
+            ] }),
+            vec![
+                role("columnheader", "Name"),
+                role("columnheader", "Role"),
+                text("Ada Lovelace"),
+                text("Photography"),
+            ],
+        ),
+    ]
 }
 
 fn infolist_layouts() -> Vec<Value> {
@@ -1834,7 +2339,7 @@ fn image_column() -> Vec<Value> {
         Table::<Post>::new()
             .columns((
                 TextColumn::new(Post::title),
-                ImageColumn::new(Post::cover).alt("Cover").circular().size(40),
+                ImageColumn::new(Post::cover).alt("Cover").circular().image_height(40),
                 ImageColumn::new(Post::gallery).decorative().stacked().limit(2),
             ))
             .to_schema(),
@@ -1847,6 +2352,133 @@ fn image_column() -> Vec<Value> {
             role("columnheader", "Gallery"),
         ],
     )]
+}
+
+fn column_presentation() -> Vec<Value> {
+    let rendered = |table: Table<Post>, records: Value| {
+        let mut page = json!({ "data": records });
+        table.render_values(&mut page);
+        list("", table.to_schema(), page["data"].take(), vec![])
+    };
+    let named = |mut case: Value, name: &str, expect: Vec<Value>| {
+        case["name"] = json!(name);
+        case["expect"] = Value::Array(expect);
+        case
+    };
+    vec![
+        named(
+            rendered(
+                Table::<Post>::new().columns((
+                    TextColumn::new(Post::title)
+                        .weight(FontWeight::Bold)
+                        .size(TextSize::Large),
+                    TextColumn::new(Post::slug).font_family(FontFamily::Mono),
+                    TextColumn::new(Post::content).markdown().line_clamp(2),
+                    TextColumn::new(Post::excerpt).words(3),
+                    TextColumn::new(Post::created_at).since().date_time_tooltip(),
+                    TextColumn::new(Post::published_at)
+                        .date_time()
+                        .date_style(DateStyle::Long)
+                        .timezone("America/New_York"),
+                    TextColumn::new(Post::tags)
+                        .bulleted()
+                        .limit_list(1)
+                        .expandable_limited_list(),
+                    TextColumn::new(Post::keywords).separator(",").badge(),
+                    TextColumn::computed("fee_cents", |_: &Post| 125_050)
+                        .label("Fee")
+                        .money("USD")
+                        .divide_by(100),
+                    TextColumn::computed("views", |_: &Post| 1_250_000)
+                        .label("Views")
+                        .compact()
+                        .locale("en-US"),
+                )),
+                json!([{
+                    "id": 1,
+                    "title": "Rust in production",
+                    "slug": "rust-in-production",
+                    "content": "**Fast** builds <script>alert(1)</script>",
+                    "excerpt": "What a year of Rust services taught us.",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "tags": ["rust", "ops"],
+                    "keywords": "rust, ops",
+                    "fee_cents": 125_050,
+                    "views": 1_250_000,
+                }]),
+            ),
+            "Markdown, cut words, type, a date on hover, bullets that expand, a separator, and divided and short numbers",
+            vec![
+                text("Fast"),
+                text("What a year…"),
+                text("ops"),
+                text("$1,250.50"),
+                text("1.3M"),
+                text("rust"),
+            ],
+        ),
+        named(
+            rendered(
+                Table::<Post>::new().columns((
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::status).badge(),
+                    IconColumn::new(Post::featured).boolean(),
+                )),
+                json!([{
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "featured": true,
+                    schema::CELL_STATES: {
+                        "status": { "color": "danger", "description": "Two seats left" },
+                        "featured": { "icon": "pin", "tooltip": "Pinned to the front page" },
+                    },
+                }]),
+            ),
+            "a tooltip, a color, an icon and a description that each row's closures give its cells",
+            vec![
+                text("Two seats left"),
+                text("published"),
+                role_named("img", "values.true"),
+            ],
+        ),
+        named(
+            rendered(
+                Table::<Post>::new().columns((
+                    TextColumn::new(Post::title),
+                    IconColumn::list(Post::channels)
+                        .icons([("email".to_owned(), Icon::Mail), ("web".to_owned(), Icon::Globe)])
+                        .size(IconSize::Large)
+                        .wrap(),
+                    ImageColumn::new(Post::gallery)
+                        .decorative()
+                        .square()
+                        .image_width(32)
+                        .stacked()
+                        .ring(3)
+                        .overlap(12)
+                        .limit(2)
+                        .wrap(),
+                    ColorColumn::new(Post::accent_color).copyable(),
+                )),
+                json!([{
+                    "id": 1,
+                    "title": "Rust in production",
+                    "channels": ["email", "web"],
+                    "gallery": ["/storage/a.jpg", "/storage/b.jpg", "/storage/c.jpg"],
+                    "accent_color": "#2563eb",
+                }]),
+            ),
+            "a list of icons, square stacked images with their rings, and a color that copies",
+            vec![
+                role("img", "email"),
+                role("img", "web"),
+                text("#2563eb"),
+                json!({ "role": "button", "name": { "message": "table.copy", "replace": { "label": "Accent color" } } }),
+            ],
+        ),
+    ]
 }
 
 fn filters() -> Vec<Value> {
@@ -2219,6 +2851,138 @@ fn table_layout() -> Vec<Value> {
     ]
 }
 
+fn table_chrome() -> Vec<Value> {
+    let table = |position: RecordActionsPosition| {
+        let mut table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::title), TextColumn::new(Post::status)))
+            .record_actions_position(position)
+            .to_schema();
+        table.record_actions = Actions::<Posts>::new().add::<EditAction>().to_schema();
+        table.toolbar_actions = BulkActions::<Posts>::new().add::<DeleteBulkAction>().to_schema();
+        table
+    };
+    vec![
+        clicking(
+            list(
+                "row actions before the checkboxes, with a row selected",
+                table(RecordActionsPosition::BeforeCells),
+                posts(),
+                vec![
+                    role_named("button", "table.selection.delete"),
+                    role_named("button", "table.actions.open"),
+                    role("columnheader", "Title"),
+                ],
+            ),
+            role_named("checkbox", "table.selection.select_row"),
+        ),
+        list(
+            "row actions between the checkboxes and the columns",
+            table(RecordActionsPosition::BeforeColumns),
+            posts(),
+            vec![
+                role_named("checkbox", "table.selection.select_page"),
+                role_named("button", "table.actions.open"),
+                role("columnheader", "Status"),
+            ],
+        ),
+    ]
+}
+
+fn table_cards() -> Vec<Value> {
+    let cards = || {
+        Table::<Post>::new()
+            .columns_layout((
+                Split::new((
+                    Stack::new((TextColumn::new(Post::title).sortable(), TextColumn::new(Post::status))),
+                    TextColumn::new(Post::reading_time).suffix(" min").grow(),
+                ))
+                .from(Breakpoint::Md),
+                Panel::new((TextColumn::new(Post::excerpt),)).collapsed(),
+            ))
+            .content_grid(Breakpoints {
+                md: Some(2),
+                ..Breakpoints::default()
+            })
+            .to_schema()
+    };
+    vec![
+        list(
+            "a columns layout in a grid of cards, with a collapsed panel",
+            cards(),
+            posts(),
+            vec![
+                role("list", "Posts"),
+                text("Rust in production"),
+                role_named("button", "table.panel.show"),
+                role_named("combobox", "table.sort.label"),
+            ],
+        ),
+        clicking(
+            list(
+                "a card's panel, expanded",
+                cards(),
+                json!([posts()[0].clone()]),
+                vec![
+                    role_named("button", "table.panel.hide"),
+                    text("What a year of Rust services taught us."),
+                ],
+            ),
+            role_named("button", "table.panel.show"),
+        ),
+    ]
+}
+
+fn table_options() -> Vec<Value> {
+    let mut grouped = Table::<Post>::new()
+        .columns((TextColumn::new(Post::title),))
+        .column_group(
+            ColumnGroup::new(
+                "Publishing",
+                (
+                    IconColumn::new(Post::published).boolean(),
+                    TextColumn::new(Post::status).action::<Archive>(),
+                ),
+            )
+            .wrap_header(),
+        )
+        .heading("Moderation queue")
+        .description("What waits for an editor.")
+        .striped()
+        .column_borders()
+        .to_schema();
+    grouped.record_actions = Actions::<Posts>::new().add::<Archive>().to_schema();
+    let mut colored = posts();
+    colored[1]["$color"] = json!("danger");
+    let expanding = Table::<Post>::new()
+        .columns((TextColumn::new(Post::title),))
+        .record_click(RecordClick::Expand)
+        .expand(Infolist::new().components((TextEntry::new(Post::excerpt).label("Excerpt"),)))
+        .expand_single()
+        .to_schema();
+    vec![
+        list(
+            "a heading, a group over columns, stripes, borders, a tinted row and a value that runs an action",
+            grouped,
+            colored,
+            vec![
+                role("heading", "Moderation queue"),
+                text("What waits for an editor."),
+                role("columnheader", "Publishing"),
+                role("button", "published: Archive"),
+            ],
+        ),
+        list(
+            "rows that expand",
+            expanding,
+            posts(),
+            vec![
+                role("button", "Show more of Rust in production"),
+                role("button", "Show more of Draft: async traits"),
+            ],
+        ),
+    ]
+}
+
 fn relation_manager_actions() -> Vec<Value> {
     let table = |header: HeaderActions<Posts>, rows: Actions<Posts>| {
         let mut table = Table::<Post>::new()
@@ -2256,6 +3020,68 @@ fn relation_manager_actions() -> Vec<Value> {
             ],
         ),
     ]
+}
+
+fn select_choices() -> Vec<Value> {
+    vec![
+        form(
+            "options with descriptions and icons, its own messages, affixes and a list above it",
+            Operation::Create,
+            Form::<Post>::new().components((Select::new(Post::status)
+                .options([("draft", "Draft"), ("published", "Published")])
+                .descriptions([("draft", "Only the staff can read it.")])
+                .icons([("published", Icon::Globe)])
+                .searchable()
+                .search_prompt("Type a status")
+                .no_search_results_message("No such status.")
+                .position(SelectPosition::Top)
+                .without_option_label_wrapping()
+                .prefix("Now")
+                .suffix_icon(Icon::Info),)),
+            json!({}),
+            vec![role("combobox", "Status"), text("Now")],
+        ),
+        form(
+            "a reorderable multiple select, on the edit page",
+            Operation::Edit,
+            Form::<Post>::new().components((Select::new(Post::tags)
+                .options([("rust", "Rust"), ("ops", "Operations")])
+                .multiple()
+                .reorderable(),)),
+            json!({ "tags": ["rust", "ops"] }),
+            vec![role("combobox", "Tags"), role("button", "Move Rust down")],
+        ),
+        with_props(
+            form(
+                "a relationship with its avatars and the option forms its user may open, on the edit page",
+                Operation::Edit,
+                Form::<Post>::new().components((Select::relationship(Post::author_id, Staff::name)
+                    .label("Author")
+                    .option_image(|_: &Staff| Some("/storage/avatars/ada.png".to_owned()))
+                    .search_debounce(Duration::from_millis(500))
+                    .create_option_form()
+                    .edit_option_form(),)),
+                json!({ "author_id": 3 }),
+                vec![role("combobox", "Author")],
+            ),
+            json!({ "optionLabels": { "author_id": "Ada Lovelace" } }),
+        ),
+    ]
+}
+
+fn tree_select() -> Vec<Value> {
+    vec![with_props(
+        form(
+            "a tree of related records, on the edit page",
+            Operation::Edit,
+            Form::<Post>::new().components((Select::tree(Post::author_id, Staff::name, Staff::id)
+                .label("Mentor")
+                .expanded(),)),
+            json!({ "author_id": 3 }),
+            vec![role("button", "Mentor"), text("Ada Lovelace")],
+        ),
+        json!({ "optionLabels": { "author_id": "Ada Lovelace" } }),
+    )]
 }
 
 /// The corpus, by file: what each covers, and its cases.
@@ -2298,7 +3124,30 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("tags-input", "TagsInput.", tags_input()),
         ("key-value", "KeyValue.", key_value()),
         ("color-picker", "ColorPicker.", color_picker()),
+        (
+            "text-details",
+            "TextInput's masks, suggestions and copy button, an accepted Toggle, Textarea's width and ColorPicker's swatches, format and transparency.",
+            text_details(),
+        ),
+        (
+            "choice-details",
+            "CheckboxList's search, descriptions, disabled options and grid; Radio's columns; ToggleButtons' tooltips, size and width; KeyValue's locks; TagsInput's affixes, split keys, color and counts.",
+            choice_details(),
+        ),
         ("time-picker", "TimePicker.", time_picker()),
+        (
+            "date-time-picker-calendar",
+            "DateTimePicker's and DatePicker's calendar, steps and native input.",
+            date_time_picker_calendar(),
+        ),
+        (
+            "time-picker-steps",
+            "TimePicker's steps and bounds.",
+            time_picker_steps(),
+        ),
+        ("date-range-picker", "DateRangePicker.", date_range_picker()),
+        ("slider", "Slider.", slider()),
+        ("code-editor", "CodeEditor.", code_editor()),
         ("file-upload", "FileUpload.", file_upload()),
         ("rich-editor", "RichEditor.", rich_editor()),
         ("markdown-editor", "MarkdownEditor.", markdown_editor()),
@@ -2308,6 +3157,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "form-layouts",
             "A form's Section, Grid, Group, Fieldset, Callout, Tabs and Tab, Wizard and Step, and an entry in a form.",
             layouts(),
+        ),
+        (
+            "layout-options",
+            "Flex, FusedGroup, EmptyState and the primes, and the options of Section, Tabs, Wizard, Callout and Form.",
+            layout_options(),
         ),
         (
             "section-actions",
@@ -2335,6 +3189,12 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("key-value-entry", "KeyValueEntry.", key_value_entry()),
         ("repeatable-entry", "RepeatableEntry.", repeatable_entry()),
         ("infolist-layouts", "An infolist's layouts.", infolist_layouts()),
+        (
+            "entry-presentation",
+            "TextEntry's rich text, sizes, fonts, cuts, lists and dates, ColorEntry, CodeEntry, IconEntry's labels, \
+             ImageEntry's shapes and RepeatableEntry's table.",
+            entry_presentation(),
+        ),
         ("text-column", "TextColumn.", text_column()),
         ("icon-column", "IconColumn.", icon_column()),
         (
@@ -2343,6 +3203,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             column_details(),
         ),
         ("image-column", "ImageColumn.", image_column()),
+        (
+            "column-presentation",
+            "Columns' Markdown, type, dates, lists and numbers, their cells' own states, icon lists, image stacks and ColorColumn.",
+            column_presentation(),
+        ),
         (
             "filters",
             "TernaryFilter, SelectFilter, DateFilter and QueryFilter.",
@@ -2374,9 +3239,34 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             table_layout(),
         ),
         (
+            "table-chrome",
+            "A table's row actions before its checkboxes or between them and its columns, with a row selected.",
+            table_chrome(),
+        ),
+        (
+            "table-cards",
+            "A table's columns layout of splits, stacks and a collapsible panel, in a grid of cards.",
+            table_cards(),
+        ),
+        (
+            "table-options",
+            "A table's heading, column groups, stripes, borders, record colors, column actions and expanding rows.",
+            table_options(),
+        ),
+        (
             "relation-manager-actions",
             "A relation manager's built-in create, attach, associate, edit, delete, detach and dissociate.",
             relation_manager_actions(),
+        ),
+        (
+            "select-choices",
+            "Select: rich options, messages, affixes, position, reordering and option forms.",
+            select_choices(),
+        ),
+        (
+            "tree-select",
+            "Select::tree, a related record chosen in a tree.",
+            tree_select(),
         ),
     ]
 }

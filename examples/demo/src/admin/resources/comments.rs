@@ -1,8 +1,12 @@
 use std::time::Duration;
 
 use halogen::action::{ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
-use halogen::table::{DateFilter, SelectFilter, SortDirection, Tab, Table, TableDensity, TextColumn};
+use halogen::table::{
+    DateFilter, RecordActionsPosition, RecordClick, SelectFilter, SortDirection, Tab, Table, TableDensity, TextColumn,
+    VerticalAlignment,
+};
 use halogen::{Badge, Color, HasOptions, Icon};
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
@@ -55,15 +59,25 @@ impl CommentResource {
 
     /// The queue, newest first, which picks up new comments while a moderator works through it.
     /// Moderators paste an exact spam phrase into the search, and moderate from the row's actions,
-    /// on comfortable rows that read the comment's two lines and take a tap on a phone.
+    /// which lead each row, on comfortable rows that read the comment's two lines, as the reader
+    /// formatted them, and take a tap on a phone, where each comment is a card. A click on a row
+    /// selects it for the bulk actions, its chevron opens the whole comment under it, and a click
+    /// on a pending comment's status approves it. Spam reads in danger, wherever it shows. The
+    /// reader's email under their name tells a regular from a spammer who changes names, and the
+    /// exact time of a comment shows on hover. The comment takes the room that the other columns
+    /// leave, and its status and time stay level with its first line.
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
-                TextColumn::new(Comment::author_name).label("Author").searchable(),
+                TextColumn::new(Comment::author_name)
+                    .label("Author")
+                    .searchable()
+                    .description_using(|comment: &Comment| comment.author_email.clone()),
                 TextColumn::new(Comment::body)
                     .searchable()
+                    .markdown()
                     .line_clamp(2)
-                    .tooltip("Edit the comment to read all of it."),
+                    .grow(),
                 TextColumn::new(Comment::status)
                     .badge()
                     .labels(CommentStatus::options())
@@ -71,12 +85,17 @@ impl CommentResource {
                         (CommentStatus::Approved, Color::Success),
                         (CommentStatus::Spam, Color::Danger),
                     ])
-                    .width("8rem"),
+                    .action::<Approve>()
+                    .width("8rem")
+                    .vertical_alignment(VerticalAlignment::Start),
                 TextColumn::new(Comment::created_at)
                     .label("Received")
                     .since()
-                    .sortable(),
+                    .date_time_tooltip()
+                    .sortable()
+                    .vertical_alignment(VerticalAlignment::Start),
             ))
+            .record_actions_position(RecordActionsPosition::BeforeColumns)
             .filters((
                 SelectFilter::relationship(Comment::post, Post::title)
                     .label("Post")
@@ -103,7 +122,10 @@ impl CommentResource {
             .poll(Duration::from_secs(30))
             .split_search_terms(false)
             .max_selectable_records(500)
-            .without_record_url()
+            .record_click(RecordClick::Select)
+            .record_color(|comment: &Comment| (comment.status == CommentStatus::Spam).then_some(Color::Danger))
+            .expand(Infolist::new().components((TextEntry::new(Comment::body).label("Comment"),)))
+            .expand_single()
             .density(TableDensity::Comfortable)
     }
 

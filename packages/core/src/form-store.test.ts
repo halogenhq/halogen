@@ -63,6 +63,20 @@ describe('initialValue', () => {
         ['no file', field('FileUpload'), '', null],
         ['files', field('FileUpload', { multiple: true }), ['a.png'], ['a.png']],
         ['no files', field('FileUpload', { multiple: true }), null, []],
+        ['a slider', field('Slider', { minValue: 0, maxValue: 100 }), 40, 40],
+        ['a decimal slider', field('Slider', { minValue: 0, maxValue: 100 }), '12.50', 12.5],
+        ['no slider value, at the lowest', field('Slider', { minValue: 10, maxValue: 100 }), null, 10],
+        [
+            'no slider value of a nullable column',
+            field('Slider', { minValue: 0, maxValue: 9, nullable: true }),
+            '',
+            null,
+        ],
+        ['a range', field('Slider', { minValue: 0, maxValue: 100, range: true }), [20, '80'], [20, 80]],
+        ['no range, from end to end', field('Slider', { minValue: 0, maxValue: 100, range: true }), [5], [0, 100]],
+        ['code', field('CodeEditor'), '{"a": 1}', '{"a": 1}'],
+        ['no code', field('CodeEditor'), null, ''],
+        ['no code of a nullable column', field('CodeEditor', { nullable: true }), '', null],
     ])('starts %s', (_name, component, value, expected) => {
         expect(initialValue(component, value)).toEqual(expected);
     });

@@ -87,6 +87,19 @@ export const records = (table: Locator) =>
         .getByRole('row')
         .filter({ has: table.page().getByRole('cell').nth(1) });
 
+/**
+ * The headers of `table`'s columns, in its head's last row, which sits under the row that heads its groups of columns.
+ */
+export const columnHeaders = (table: Locator) =>
+    table.getByRole('rowgroup').first().getByRole('row').last().getByRole('columnheader');
+
+/**
+ * The cards of the list named `name`, which shows its records as cards below `sm`, and at every width when its table
+ * has a columns layout.
+ */
+export const cards = (page: Page, name: string) =>
+    page.getByRole('list', { name, exact: true }).getByRole('listitem');
+
 /** Runs axe against WCAG 2.2 A and AA on `name`, and expects nothing serious or critical. */
 export async function audit(page: Page, name: string) {
     await page.waitForLoadState('networkidle');

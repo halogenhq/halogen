@@ -7,7 +7,7 @@
 use app::admin::actions::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, MeetupPolicy, Role, Speaker, User};
-use halogen::action::{ActionName, BulkActions, ReplicateAction, Skip};
+use halogen::action::{ActionName, BulkActions, RecordOutcome, ReplicateAction, Skip};
 use halogen::events::RecordCreated;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -228,7 +228,8 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
     let full = create!(Meetup::factory() { title: "Rust Saigon", speakers: Json(lineup.clone()) }).await?;
     let index = app.halogen().index_url::<MeetupResource>();
 
-    // Saigon's lineup is full, so Hanoi, which ran first, rolls back too.
+    // Saigon's lineup is full, so Hanoi, which ran first, rolls back too, and counts as not
+    // attempted rather than failed.
     let refused = app
         .halogen()
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, full.id], with_extra_fields())
@@ -236,17 +237,31 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
         .from(&index)
         .await;
     refused.assert_redirect_to(&index);
-    app.halogen()
+    let page = app
+        .halogen()
         .index::<MeetupResource>()
         .acting_as(&moderator)
         .with_cookies_from(&refused)
-        .await
-        .assert_halogen()
-        .assert_notification(
-            Notification::new("Not every meetup got the speakers")
-                .body("2 failed: Rust Saigon's lineup is full.")
-                .status(Status::Danger),
-        );
+        .await;
+    let page = page.assert_halogen();
+    page.assert_notification(
+        Notification::new("Not every meetup got the speakers")
+            .body("Rust Hanoi not attempted: Rust Saigon's lineup is full. Rust Saigon failed: Rust Saigon's lineup is full.")
+            .status(Status::Danger),
+    )
+    .assert_outcome(hanoi.id, Outcome::NotAttempted)
+    .assert_outcome(full.id, Outcome::Failed);
+    let keys: Vec<String> = page
+        .bulk_outcome()
+        .records
+        .into_iter()
+        .map(|record| record.key)
+        .collect();
+    assert_eq!(
+        keys,
+        [hanoi.id.to_string(), full.id.to_string()],
+        "each selected meetup, once"
+    );
     assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
     assert_eq!(Meetup::find_or_fail(full.id).await?.speakers.0, lineup);
     Ok(())
@@ -272,12 +287,17 @@ async fn a_tour_rolls_back_without_the_panels_transactions(_app: Application) ->
             &moderator,
             AddSpeakersToSelected::NAME,
             &[hanoi.id.to_string(), full.id.to_string()],
+            Default::default(),
             input_of(adding(vec![speaker("Linh", 30, None)])),
             &[],
             false,
         )
         .await?;
-    assert_eq!((outcome.total, outcome.succeeded, outcome.failed), (2, 0, 2));
+    assert_eq!((outcome.total(), outcome.succeeded(), outcome.failed()), (2, 0, 1));
+    assert!(matches!(
+        outcome.outcome(&hanoi.id.to_string()),
+        Some(RecordOutcome::NotAttempted(_))
+    ));
     assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
     assert_eq!(Meetup::find_or_fail(full.id).await?.speakers.0, lineup);
     Ok(())
@@ -297,12 +317,13 @@ async fn a_skip_after_a_write_rolls_back_its_meetup_without_the_panels_transacti
             &moderator,
             AddThenSkipFull::NAME,
             &[hanoi.id.to_string(), full.id.to_string()],
+            Default::default(),
             serde_json::Map::new(),
             &[],
             false,
         )
         .await?;
-    assert_eq!((outcome.total, outcome.succeeded, outcome.failed), (2, 1, 0));
+    assert_eq!((outcome.total(), outcome.succeeded(), outcome.failed()), (2, 1, 0));
     assert_eq!(
         Meetup::find_or_fail(hanoi.id).await?.speakers.0,
         [speaker("Linh", 30, None)]

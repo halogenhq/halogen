@@ -1,0 +1,16 @@
+error[E0599]: no method named `hidden_button_labels` found for struct `halogen::form::ToggleButtons<Venue, String>` in the current scope
+  --> tests/ui/hidden_button_labels_without_tooltips.rs:18:14
+   |
+15 |         ToggleButtons::new(Venue::access)
+   |         --------------------------------- method `hidden_button_labels` is available on `halogen::form::ToggleButtons<Venue, String>`
+16 |             .options([("open", "Open")])
+   |              --------------------------- method `hidden_button_labels` is available on `halogen::form::ToggleButtons<Venue, String>`
+17 |             .icons([("open", Icon::Check)])
+18 |             .hidden_button_labels(),
+   |              ^^^^^^^^^^^^^^^^^^^^ private field, not a method
+   |
+help: there is a method `hidden_label` with a similar name
+   |
+18 -             .hidden_button_labels(),
+18 +             .hidden_label(),
+   |

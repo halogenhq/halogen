@@ -3,7 +3,9 @@
 pub(super) mod builder;
 pub(super) mod checkbox;
 pub(super) mod checkbox_list;
+pub(super) mod code_editor;
 pub(super) mod color_picker;
+pub(super) mod date_range_picker;
 pub(super) mod date_time_picker;
 pub(super) mod file_upload;
 pub(super) mod hidden;
@@ -13,14 +15,16 @@ pub(super) mod radio;
 pub(crate) mod relation;
 pub(super) mod repeater;
 pub(super) mod repeater_relationship;
-pub(super) mod rich_editor;
+pub(crate) mod rich_editor;
 pub(super) mod select;
+pub(super) mod slider;
 pub(super) mod tags_input;
 pub(super) mod text_input;
 pub(super) mod textarea;
 pub(super) mod time_picker;
 pub(super) mod toggle;
 pub(super) mod toggle_buttons;
+pub(super) mod tree_select;
 
 /// Gives a field whose input has a box, as a text input's has, the actions before and after its
 /// input, as [`field!`](super::field::field) gives every field its hint's.

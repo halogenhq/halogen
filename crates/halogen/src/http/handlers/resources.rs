@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs};
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls, save_alone};
+use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, save_alone};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
@@ -28,7 +28,11 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage,
 /// with what the user may do to each, its header's actions with what each is for the user, its
 /// widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
 /// only when the visit asks for its prop, so that a partial reload, such as the bell's or a widget's,
-/// lists no records.
+/// lists no records. The states of the table's expansion on the record that the query string's
+/// `expand` names load as an optional prop, which a row asks for as it expands.
+///
+/// A table that is read-only for the user lists its records without their record actions, bulk
+/// actions and versions, so that no row offers an action or a selection.
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -60,7 +64,9 @@ pub async fn index<U: PanelUser>(
     let widgets = resource_props(&panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(&panel, &user, &resource, &schema);
     let action_modal = action_runs::modal_prop(&panel, &user, &resource, query_string);
+    let expansion = expansion_prop(&user, &resource, query_string);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
+    let read_only = schema.table.read_only;
     let page = (&resource, &user, &query);
     let props = props! {
             resource => schema_prop,
@@ -68,8 +74,18 @@ pub async fn index<U: PanelUser>(
             records => records_prop(page, |page| page.records.clone()),
             can => records_prop(page, |page| page.can.clone()),
             recordUrls => records_prop(page, |page| page.record_urls.clone()),
-            recordActions => records_prop(page, |page| page.record_actions.clone()),
-            bulkActions => records_prop(page, |page| page.bulk_actions.clone()),
+            recordActions => match read_only {
+                true => inertia::null(),
+                false => records_prop(page, |page| page.record_actions.clone()),
+            },
+            bulkActions => match read_only {
+                true => inertia::null(),
+                false => records_prop(page, |page| page.bulk_actions.clone()),
+            },
+            recordVersions => match read_only {
+                true => inertia::null(),
+                false => records_prop(page, |page| page.record_versions.clone()),
+            },
             query => inertia::lazy({
                 let query = query.clone();
                 async move || query
@@ -79,6 +95,7 @@ pub async fn index<U: PanelUser>(
             headerActions => header_actions,
             actionStates => action_states,
             actionModal => action_modal,
+            expansion => expansion,
     };
     let props = props.into_iter().chain(widgets).collect::<Props>();
     Ok(inertia::render(PageComponent::ResourcesIndex, props).without_ssr())
@@ -106,6 +123,23 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
 ) -> Prop {
     let page = records(resource, user, query);
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
+}
+
+/// The states of the table's expansion's entries on the record that the query string's `expand`
+/// names, as an optional prop, which a row asks for as it expands. A request without a record, or
+/// for a table that doesn't expand, is a `404`.
+fn expansion_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, query: &str) -> Prop {
+    let key = form_urlencoded::parse(query.as_bytes())
+        .find(|(name, _)| name == "expand")
+        .map(|(_, key)| key.into_owned());
+    let (user, resource) = (user.clone(), Arc::clone(resource));
+    inertia::optional(async move || {
+        let key = key.ok_or_else(|| laravel::abort(404))?;
+        resource
+            .expansion(&user, &key)
+            .await?
+            .ok_or_else(|| laravel::abort(404))
+    })
 }
 
 /// The props of the header of the list or the create page, `page`: its actions, and what each is for
@@ -268,11 +302,17 @@ async fn record_page<U: PanelUser>(
         action_states,
         can_view,
         locked_form,
+        infolist,
     } = record;
-    let (schema, access, schema_prop) = match locked_form.filter(|_| operation == Operation::Edit) {
-        Some(locked) => once_schema(with_form(&**resource, user, locked).await?)?,
-        None => page_schema(user, resource).await?,
+    hydrate_extra_inputs(&resource.form_fields(), &mut record)?;
+    let (mut visible, access) = match locked_form.filter(|_| operation == Operation::Edit) {
+        Some(locked) => with_form(&**resource, user, locked).await?,
+        None => visible_schema(&**resource, user).await?,
     };
+    if infolist.is_some() {
+        visible.infolist = infolist;
+    }
+    let (schema, access, schema_prop) = once_schema((visible, access))?;
     let mut props = Props::new();
     match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
         Some(infolist) => {
@@ -369,17 +409,76 @@ pub(crate) async fn visible_schema<U: PanelUser>(
     with_form(resource, user, resource.form_for(user).await?).await
 }
 
-/// The resource's schema as [`visible_schema`] gives it, with `form` as the user may see it.
+/// The resource's schema as [`visible_schema`] gives it, with `form` as the user may see it. A
+/// table that is read-only for the user offers no action, in its rows, its toolbar, its header or its
+/// columns.
 async fn with_form<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     (form, access): (schema::Form, FieldAccess),
 ) -> laravel::Result<(schema::Resource, FieldAccess)> {
-    let schema = schema::Resource {
+    let mut schema = schema::Resource {
         form,
         ..resource.index_schema(user, &[]).await?
     };
+    if schema.table.read_only {
+        without_actions(&mut schema.table);
+    }
     Ok((schema, access))
+}
+
+/// `table` without its actions: those of its rows, its toolbar, its header, its columns and its
+/// empty state.
+fn without_actions(table: &mut schema::Table) {
+    table.record_actions.clear();
+    table.toolbar_actions.clear();
+    table.header_actions.clear();
+    table.empty_state_actions.clear();
+    for column in &mut table.columns {
+        column.props.remove("action");
+    }
+}
+
+/// What an action that a request runs works on, which tells the pages besides the table that may
+/// offer it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Run {
+    /// One record, as a row's action or the record pages' header actions do.
+    Record,
+    /// No record, as a toolbar's action or a page's header actions do.
+    NoRecord,
+    /// The selected records, as a bulk action does.
+    Selection,
+}
+
+/// Refuses with a `403` a run of `action`, which works on `run`, when the table of `resource` is
+/// read-only for `user` and no page besides the table offers the action: the record pages' headers
+/// for a record's action, and every page's header for one that runs on no record.
+pub(super) async fn refuse_read_only<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    action: &str,
+    run: Run,
+) -> laravel::Result<()> {
+    if !resource.is_table_read_only(user).await? {
+        return Ok(());
+    }
+    let first = action.split('.').next().unwrap_or_default();
+    let headers = resource.page_headers();
+    let pages = match run {
+        Run::Record => vec![&headers.edit, &headers.view],
+        Run::NoRecord => vec![&headers.index, &headers.create, &headers.edit, &headers.view],
+        Run::Selection => Vec::new(),
+    };
+    let offered = pages
+        .into_iter()
+        .flatten()
+        .flat_map(schema::ActionItem::actions)
+        .any(|action| action.name == first);
+    match offered {
+        true => Ok(()),
+        false => Err(laravel::abort(403)),
+    }
 }
 
 /// The resource's [`visible_schema`] for `user`, with what they may do with its fields, and the
@@ -695,6 +794,7 @@ mod tests {
     fn a_saved_record_goes_to_the_panels_page_or_the_next_one_the_user_may_open() {
         let saved = |can: &[&'static str]| SavedRecord {
             key: "a b".into(),
+            model_key: Value::from(1),
             can: can.to_vec(),
             title: None,
             redirect: None,

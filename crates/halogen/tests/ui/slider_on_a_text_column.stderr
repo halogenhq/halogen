@@ -1,0 +1,26 @@
+error[E0277]: a slider can't write a column of type `String`
+ --> tests/ui/slider_on_a_text_column.rs:8:45
+  |
+8 |     let _ = Form::<Post>::new().components([Slider::new(Post::title)]);
+  |                                             ^^^^^^^^^^^^^^^^^^^^^^^^ this column is neither a number nor a pair of numbers
+  |
+  = help: the trait `SliderValue` is not implemented for `String`
+  = note: `Slider` takes an integer, `f32`, `f64` or `Decimal` column, a `Json<[T; 2]>` of one for a range, or an `Option` of either
+  = help: the following other types implement trait `SliderValue`:
+            Option<f32>
+            Option<f64>
+            Option<i16>
+            Option<i32>
+            Option<i64>
+            Option<i8>
+            Option<laravel::numeric::Decimal>
+            Option<sqlx_core::types::json::Json<[f32; 2]>>
+          and $N others
+note: required by a bound in `halogen::form::Slider::<M, V>::new`
+ --> src/form/fields/slider.rs
+  |
+  | impl<M, V: SliderValue> Slider<M, V> {
+  |            ^^^^^^^^^^^ required by this bound in `Slider::<M, V>::new`
+  |     /// A slider that writes `column`, labelled from the column's name unless `label` sets another.
+  |     pub fn new<C>(column: C) -> Self
+  |

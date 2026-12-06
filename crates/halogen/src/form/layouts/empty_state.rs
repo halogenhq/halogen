@@ -1,0 +1,91 @@
+use std::marker::PhantomData;
+
+use super::content;
+use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
+
+/// A placeholder among a form's components for something that has nothing to show yet, with an
+/// icon, a heading and a description. It writes nothing.
+///
+/// ```ignore
+/// EmptyState::new("No sponsor yet")
+///     .description("A sponsor block appears here once the issue has one.")
+///     .icon(Icon::Megaphone)
+///     .visible_when(field(Issue::sponsor_id).blank())
+/// ```
+pub struct EmptyState<M> {
+    heading: String,
+    description: Option<String>,
+    icon: Option<Icon>,
+    column_span: Breakpoints<ColumnSpan>,
+    column_start: Breakpoints<u8>,
+    visibility: Visibility,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> EmptyState<M> {
+    /// A placeholder headed `heading`, which says what has nothing to show.
+    pub fn new(heading: impl Into<String>) -> Self {
+        Self {
+            heading: heading.into(),
+            description: None,
+            icon: None,
+            column_span: Breakpoints::default(),
+            column_start: Breakpoints::default(),
+            visibility: Visibility::default(),
+            model: PhantomData,
+        }
+    }
+
+    /// Shows `description` under the heading, such as what to do next.
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Shows `icon` above the heading.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    fn to_builtin(&self) -> schema::EmptyState {
+        schema::EmptyState {
+            heading: self.heading.clone(),
+            description: self.description.clone(),
+            icon: self.icon,
+            column_span: self.column_span,
+            column_start: self.column_start,
+            visibility: self.visibility.clone(),
+        }
+    }
+}
+
+content!(EmptyState, "placeholder");
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::form::{FormComponent, Operation};
+    use crate::model_column::fixtures::Post;
+
+    #[test]
+    fn an_empty_state_writes_nothing() {
+        let empty = EmptyState::<Post>::new("No comments yet")
+            .description("Comments show here once readers write some.")
+            .icon(Icon::Inbox)
+            .hidden_on(Operation::Create);
+        assert!(FormComponent::<Post>::fields(&empty).is_empty());
+        assert_eq!(
+            serde_json::to_value(FormComponent::<Post>::to_schema(&empty)).unwrap(),
+            json!({
+                "component": "EmptyState",
+                "heading": "No comments yet",
+                "description": "Comments show here once readers write some.",
+                "icon": "inbox",
+                "hiddenOn": ["create"],
+            })
+        );
+    }
+}

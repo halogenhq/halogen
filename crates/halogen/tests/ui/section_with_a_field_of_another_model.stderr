@@ -23,8 +23,8 @@ help: the trait `FormComponent<Post>` is not implemented for `halogen::form::Tex
 note: required by a bound in `halogen::form::Section::<C>::schema`
   --> src/form/layouts/section.rs
    |
-   | impl<C: ?Sized> Section<C> {
-...
+   | impl<C: LayoutChild + ?Sized> Section<C> {
+   |     /// Adds components after the ones the section already has, as [`Form::components`](crate::form::Form::components) does.
    |     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
    |                                              ^^^^^^^^^^^^^^^^^ required by this bound in `Section::<C>::schema`
    = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)

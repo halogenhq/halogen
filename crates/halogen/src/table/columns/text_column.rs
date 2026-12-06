@@ -3,9 +3,19 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::form::List;
-use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, RelationSource, RelationValue, Searchable};
-use crate::schema::{self, Alignment, Color, DateFormat, Icon, ValueColor, ValueLabel};
+use laravel::time::tz::TimeZone;
+
+use super::CellStates;
+use crate::action::ActionName;
+use crate::form::fields::rich_editor::sanitize_html;
+use crate::form::{self, List};
+use crate::model_column::{
+    DateTime, HasRelation, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
+};
+use crate::schema::{
+    self, Alignment, CellState, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize, ValueColor,
+    ValueLabel,
+};
 use crate::table::{Collation, Column, TableColumn, column};
 
 /// Shows a column's value as text, or as a badge. `V` is the column's value type, which decides
@@ -43,8 +53,17 @@ pub struct TextColumn<M, V, S = Stored> {
     column: Column,
     builtin: schema::TextColumn,
     state: Option<State<M>>,
+    cells: CellStates<M>,
+    rendering: Option<Rendering>,
     model: PhantomData<fn() -> M>,
     value: PhantomData<fn() -> (V, S)>,
+}
+
+/// How the server renders a column's text before the row carries it.
+#[derive(Debug, Clone, Copy)]
+enum Rendering {
+    Markdown,
+    Html,
 }
 
 /// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of a model column.
@@ -258,6 +277,8 @@ impl<M, V, S> TextColumn<M, V, S> {
             column,
             builtin: schema::TextColumn::default(),
             state,
+            cells: CellStates::default(),
+            rendering: None,
             model: PhantomData,
             value: PhantomData,
         }
@@ -475,9 +496,275 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
+    /// Runs the record action `A` on the record when its cell is clicked, as a moderator approves a
+    /// comment by clicking its status, where the record offers `A` to the user. A cell of a record
+    /// that doesn't offer it does what a click on its row does. `A` must be one of the resource's
+    /// `record_actions`, which the panel checks as it boots.
+    pub fn action<A: ActionName>(mut self) -> Self {
+        self.builtin.action = Some(A::NAME.to_owned());
+        self
+    }
+
+    /// Leaves a click on the cell alone, rather than doing what a click on its row does, for a cell
+    /// whose text the user selects or copies.
+    pub fn without_click(mut self) -> Self {
+        self.builtin.without_click = true;
+        self
+    }
+
     /// Shows `tooltip` on hover or focus of each cell.
     pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
         self.builtin.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// Shows the text that `tooltip` gives each record on hover or focus of its cell, or none for
+    /// `None`, in place of [`tooltip`](Self::tooltip)'s, as in
+    /// `tooltip_using(|comment: &Comment| Some(comment.author_email.clone()))`. The list runs it on
+    /// the server, for each row.
+    pub fn tooltip_using<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+        self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
+        self
+    }
+
+    /// Colors each record's value with the color that `color` gives it, in place of
+    /// [`colors`](Self::colors) and [`color`](Self::color), as in
+    /// `color_using(|meetup: &Meetup| meetup.is_full().then_some(Color::Danger))`. The list runs it on
+    /// the server, for each row.
+    pub fn color_using(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
+        self.cells.color = Some(Box::new(color));
+        self
+    }
+
+    /// Shows the icon that `icon` gives each record before its value, in place of
+    /// [`icon`](Self::icon)'s, as in `icon_using(|post: &Post| post.featured.then_some(Icon::Pin))`.
+    /// The list runs it on the server, for each row.
+    pub fn icon_using(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self {
+        self.cells.icon = Some(Box::new(icon));
+        self
+    }
+
+    /// Shows the text that `description` gives each record below its value, smaller and muted, in
+    /// place of [`description`](Self::description)'s column. The list runs it on the server, for
+    /// each row.
+    pub fn description_using<R: Into<Option<String>>>(
+        mut self,
+        description: impl Fn(&M) -> R + Send + Sync + 'static,
+    ) -> Self {
+        self.cells.description = Some(Box::new(move |record| description(record).into()));
+        self
+    }
+
+    /// Renders the text as Markdown: the server turns it into HTML and sanitizes it with the rich
+    /// editor's allow-list before any page receives it, so a `<script>` in it never runs.
+    pub fn markdown(mut self) -> Self
+    where
+        V: Text,
+    {
+        self.rendering = Some(Rendering::Markdown);
+        self.builtin.html = true;
+        self
+    }
+
+    /// Renders the text as HTML, which the server sanitizes with the rich editor's allow-list before
+    /// any page receives it.
+    pub fn html(mut self) -> Self
+    where
+        V: Text,
+    {
+        self.rendering = Some(Rendering::Html);
+        self.builtin.html = true;
+        self
+    }
+
+    /// Cuts the text after `words` words and shows the rest on hover.
+    pub fn words(mut self, words: u32) -> Self {
+        self.builtin.words = Some(words);
+        self
+    }
+
+    /// Sets the size of the text, as in `TextSize::Large`. It is the table's own small size by
+    /// default.
+    pub fn size(mut self, size: TextSize) -> Self {
+        self.builtin.size = Some(size);
+        self
+    }
+
+    /// Sets the weight of the text, as in `FontWeight::Bold`.
+    pub fn weight(mut self, weight: FontWeight) -> Self {
+        self.builtin.weight = Some(weight);
+        self
+    }
+
+    /// Sets the font of the text to one of the panel's three, as in `FontFamily::Mono` for codes
+    /// and paths.
+    pub fn font_family(mut self, family: FontFamily) -> Self {
+        self.builtin.font_family = Some(family);
+        self
+    }
+
+    /// Writes the date of [`date`](Self::date) or [`date_time`](Self::date_time) at another length,
+    /// as in `DateStyle::Long` for "March 4, 2026". It is `DateStyle::Medium` by default.
+    pub fn date_style(mut self, style: DateStyle) -> Self
+    where
+        V: DateTime,
+    {
+        self.builtin.date_style = Some(style);
+        self
+    }
+
+    /// Writes the time of [`time`](Self::time) or [`date_time`](Self::date_time) at another length,
+    /// as in `DateStyle::Medium` for "2:30:00 PM". It is `DateStyle::Short` by default.
+    pub fn time_style(mut self, style: DateStyle) -> Self
+    where
+        V: DateTime,
+    {
+        self.builtin.time_style = Some(style);
+        self
+    }
+
+    /// Shows the date on hover or focus of the value, as in "Mar 4, 2026", such as under a
+    /// [`since`](Self::since).
+    pub fn date_tooltip(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.tooltip_format(DateFormat::DateOnly)
+    }
+
+    /// Shows the date and the time on hover or focus of the value, as in "Mar 4, 2026, 2:30 PM",
+    /// such as under a [`since`](Self::since).
+    pub fn date_time_tooltip(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.tooltip_format(DateFormat::DateAndTime)
+    }
+
+    /// Shows the time on hover or focus of the value, as in "2:30 PM".
+    pub fn time_tooltip(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.tooltip_format(DateFormat::TimeOnly)
+    }
+
+    /// Shows how long ago the moment was on hover or focus of the value, as in "3 days ago", such as
+    /// under a [`date_time`](Self::date_time).
+    pub fn since_tooltip(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.tooltip_format(DateFormat::Since)
+    }
+
+    fn tooltip_format(mut self, format: DateFormat) -> Self {
+        self.builtin.date_tooltip = Some(format);
+        self
+    }
+
+    /// Shows a timestamp in the IANA time zone `zone`, such as `"America/New_York"`, rather than in
+    /// the panel's (see `Panel::timezone`).
+    ///
+    /// # Panics
+    ///
+    /// When `zone` isn't a time zone of the IANA database, or the column holds a calendar date or a
+    /// wall time, which no time zone shifts, so that the panel fails to boot.
+    #[track_caller]
+    pub fn timezone(mut self, zone: &str) -> Self
+    where
+        V: DateTime,
+    {
+        assert!(
+            !V::WITHOUT_TIMEZONE,
+            "the `{}` column holds a date or a wall time, which no time zone shifts, so it takes no `timezone`",
+            self.column.name(),
+        );
+        if let Err(error) = TimeZone::get(zone) {
+            panic!("`{zone}` isn't a time zone: {error}");
+        }
+        self.builtin.timezone = Some(zone.to_owned());
+        self
+    }
+
+    /// Shows a list's items one per line, each after a bullet.
+    pub fn bulleted(mut self) -> Self
+    where
+        V: List,
+    {
+        self.builtin.bulleted = true;
+        self
+    }
+
+    /// Offers to show the items of a list that [`limit_list`](Self::limit_list) cuts, and to hide
+    /// them again, with a button under the list.
+    pub fn expandable_limited_list(mut self) -> Self
+    where
+        V: List,
+    {
+        self.builtin.expandable_limited_list = true;
+        self
+    }
+
+    /// Splits the text at each `separator` into the items of a list, as in `separator(",")` for a
+    /// column of comma-separated keywords, which the list's modifiers then show.
+    pub fn separator(mut self, separator: impl Into<String>) -> Self
+    where
+        V: Text,
+    {
+        self.builtin.separator = Some(separator.into());
+        self
+    }
+
+    /// Divides the number by `divisor` before it shows, as `divide_by(100)` for an amount of
+    /// [`money`](Self::money) stored in cents.
+    ///
+    /// # Panics
+    ///
+    /// When `divisor` is 0, so that the panel fails to boot.
+    #[track_caller]
+    pub fn divide_by(mut self, divisor: u32) -> Self
+    where
+        V: Numeric,
+    {
+        assert!(divisor > 0, "the `{}` column can't divide by 0", self.column.name());
+        self.builtin.numeric.get_or_insert_default().divide_by = Some(divisor);
+        self
+    }
+
+    /// Writes the number in the BCP 47 locale `locale`, such as `"vi-VN"`, rather than in the
+    /// viewer's, as for an amount that its readers know in one country's form.
+    ///
+    /// # Panics
+    ///
+    /// When `locale` isn't a language tag, such as `"vi"` or `"vi-VN"`, so that the panel fails to
+    /// boot.
+    #[track_caller]
+    pub fn locale(mut self, locale: &str) -> Self
+    where
+        V: Numeric,
+    {
+        let mut subtags = locale.split('-');
+        let language = subtags.next().unwrap_or_default();
+        assert!(
+            (2..=3).contains(&language.len())
+                && language.bytes().all(|byte| byte.is_ascii_alphabetic())
+                && subtags
+                    .all(|tag| (1..=8).contains(&tag.len()) && tag.bytes().all(|byte| byte.is_ascii_alphanumeric())),
+            "the locale of the `{}` column is a language tag, such as \"vi-VN\", not {locale:?}",
+            self.column.name(),
+        );
+        self.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
+        self
+    }
+
+    /// Shows the number in its short form, as in "1.2K" or "₫12M", for a number whose size reads
+    /// better than its digits.
+    pub fn compact(mut self) -> Self
+    where
+        V: Numeric,
+    {
+        self.builtin.numeric.get_or_insert_default().compact = true;
         self
     }
 
@@ -510,6 +797,19 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
 
     fn state(&self, record: &M) -> Option<Value> {
         self.state.as_ref().map(|state| state(record))
+    }
+
+    fn cell_state(&self, record: &M) -> Option<CellState> {
+        self.cells.of(record)
+    }
+
+    fn render_value(&self, value: &mut Value) {
+        let Value::String(text) = value else { return };
+        match self.rendering {
+            Some(Rendering::Markdown) => *text = form::Text::markdown(&*text).html().unwrap_or_default(),
+            Some(Rendering::Html) => *text = sanitize_html(text),
+            None => {}
+        }
     }
 }
 
@@ -781,5 +1081,125 @@ mod tests {
         assert!(TextColumn::computed("headline", |_: &Post| 1).column().is_computed());
         assert!(!TextColumn::new(Post::TITLE).column().is_computed());
         assert!(!TextColumn::count(Post::comments).column().is_computed());
+    }
+
+    #[test]
+    fn presentation_is_props() {
+        let title = schema(
+            TextColumn::new(Post::TITLE)
+                .size(TextSize::Large)
+                .weight(FontWeight::Bold)
+                .font_family(FontFamily::Mono)
+                .words(12),
+        );
+        assert_eq!(
+            [&title["size"], &title["weight"], &title["fontFamily"], &title["words"]],
+            [&json!("lg"), &json!("bold"), &json!("mono"), &json!(12)]
+        );
+
+        let created = schema(
+            TextColumn::new(Post::CREATED_AT)
+                .date_time()
+                .date_style(DateStyle::Long)
+                .time_style(DateStyle::Medium)
+                .since_tooltip()
+                .timezone("America/New_York"),
+        );
+        assert_eq!(
+            [&created["dateStyle"], &created["timeStyle"], &created["dateTooltip"]],
+            [&json!("long"), &json!("medium"), &json!("since")]
+        );
+        assert_eq!(created["timezone"], json!("America/New_York"));
+
+        let tags = schema(
+            TextColumn::new(Post::TAGS)
+                .bulleted()
+                .limit_list(2)
+                .expandable_limited_list(),
+        );
+        assert_eq!(
+            (&tags["bulleted"], &tags["expandableLimitedList"]),
+            (&json!(true), &json!(true))
+        );
+        assert_eq!(
+            schema(TextColumn::new(Post::TITLE).separator(","))["separator"],
+            json!(",")
+        );
+    }
+
+    #[test]
+    fn numbers_divide_and_take_a_locale_and_a_short_form() {
+        let price = schema(
+            TextColumn::new(Post::PRICE)
+                .money("USD")
+                .divide_by(100)
+                .locale("en-US")
+                .compact(),
+        );
+        assert_eq!(
+            price["numeric"],
+            json!({ "currency": "USD", "divideBy": 100, "locale": "en-US", "compact": true })
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "can't divide by 0")]
+    fn a_number_never_divides_by_zero() {
+        let _ = TextColumn::new(Post::PRICE).divide_by(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "is a language tag")]
+    fn a_locale_is_a_language_tag() {
+        let _ = TextColumn::new(Post::PRICE).locale("vi_VN");
+    }
+
+    #[test]
+    #[should_panic(expected = "isn't a time zone")]
+    fn a_time_zone_is_one_of_the_iana_database() {
+        let _ = TextColumn::new(Post::CREATED_AT).timezone("Mars/Olympus_Mons");
+    }
+
+    #[test]
+    #[should_panic(expected = "no time zone shifts")]
+    fn a_calendar_date_takes_no_time_zone() {
+        let _ = TextColumn::new(Post::EXPIRES_ON).timezone("Asia/Ho_Chi_Minh");
+    }
+
+    #[test]
+    fn markdown_and_html_render_sanitized_on_the_server() {
+        let markdown = TextColumn::new(Post::BODY).markdown();
+        assert_eq!(schema(TextColumn::new(Post::BODY).markdown())["html"], json!(true));
+        let mut value = json!("**Bold** <script>alert(1)</script>");
+        markdown.render_value(&mut value);
+        assert_eq!(value, json!("<strong>Bold</strong> "));
+
+        let html = TextColumn::new(Post::BODY).html();
+        let mut value = json!("<p onclick=\"steal()\">Hi</p><script>alert(1)</script>");
+        html.render_value(&mut value);
+        assert_eq!(value, json!("<p>Hi</p>"));
+
+        let mut value = json!("**Bold**");
+        TextColumn::new(Post::BODY).render_value(&mut value);
+        assert_eq!(value, json!("**Bold**"));
+    }
+
+    #[test]
+    fn closures_give_each_cell_its_own_state() {
+        let column = TextColumn::new(Post::TITLE)
+            .tooltip_using(|_: &Post| Some("Pinned".to_owned()))
+            .color_using(|_: &Post| Some(Color::Warning))
+            .icon_using(|_: &Post| None)
+            .description_using(|_: &Post| "Read 3 times".to_owned());
+        assert_eq!(
+            serde_json::to_value(column.cell_state(&Post)).unwrap(),
+            json!({ "tooltip": "Pinned", "color": "warning", "description": "Read 3 times" })
+        );
+        assert!(
+            TextColumn::new(Post::TITLE)
+                .icon_using(|_: &Post| None)
+                .cell_state(&Post)
+                .is_none()
+        );
     }
 }

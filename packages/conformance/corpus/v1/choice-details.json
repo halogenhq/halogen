@@ -1,0 +1,200 @@
+{
+    "description": "CheckboxList's search, descriptions, disabled options and grid; Radio's columns; ToggleButtons' tooltips, size and width; KeyValue's locks; TagsInput's affixes, split keys, color and counts.",
+    "cases": [
+        {
+            "name": "checkboxes searched, described, bounded and filled down columns, with one disabled",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "CheckboxList",
+                        "maxItems": 2,
+                        "name": "channels",
+                        "label": "Channels",
+                        "required": false,
+                        "default": [],
+                        "options": [
+                            {
+                                "value": "web",
+                                "label": "Website"
+                            },
+                            {
+                                "value": "newsletter",
+                                "label": "Newsletter"
+                            },
+                            {
+                                "value": "print",
+                                "label": "Print"
+                            }
+                        ],
+                        "columns": {
+                            "sm": 2
+                        },
+                        "gridDirection": "column",
+                        "searchable": true,
+                        "descriptions": {
+                            "print": "The quarterly issue."
+                        },
+                        "disabledOptions": [
+                            "print"
+                        ]
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "checkbox",
+                    "name": "Website"
+                },
+                {
+                    "text": "The quarterly issue."
+                },
+                {
+                    "role": "searchbox",
+                    "name": "Search Channels"
+                }
+            ]
+        },
+        {
+            "name": "radios in columns with one disabled, and icon buttons explained by tooltips",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Radio",
+                        "disabledOptions": [
+                            "sent"
+                        ],
+                        "name": "status",
+                        "label": "Status",
+                        "required": false,
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            },
+                            {
+                                "value": "sent",
+                                "label": "Sent"
+                            }
+                        ],
+                        "columns": {
+                            "sm": 3
+                        }
+                    },
+                    {
+                        "component": "ToggleButtons",
+                        "fullWidth": true,
+                        "name": "channels",
+                        "label": "Channels",
+                        "required": false,
+                        "default": [],
+                        "options": [
+                            {
+                                "value": "web",
+                                "label": "Website"
+                            },
+                            {
+                                "value": "newsletter",
+                                "label": "Newsletter"
+                            }
+                        ],
+                        "icons": {
+                            "newsletter": "mail",
+                            "web": "globe"
+                        },
+                        "multiple": true,
+                        "tooltips": {
+                            "newsletter": "In the newsletter",
+                            "web": "On the website"
+                        },
+                        "size": "sm",
+                        "hiddenButtonLabels": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "radio",
+                    "name": "Sent"
+                },
+                {
+                    "role": "button",
+                    "name": "Website"
+                },
+                {
+                    "role": "button",
+                    "name": "Newsletter"
+                }
+            ]
+        },
+        {
+            "name": "pairs whose keys are fixed, and tags with a prefix, split keys, a color and a limit",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "KeyValue",
+                        "editableKeys": false,
+                        "name": "sources",
+                        "label": "Sources",
+                        "required": false,
+                        "default": {},
+                        "addable": false,
+                        "deletable": false
+                    },
+                    {
+                        "component": "TagsInput",
+                        "maxItems": 3,
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": [],
+                        "tagPrefix": "#",
+                        "splitKeys": [
+                            ",",
+                            " "
+                        ],
+                        "color": "info"
+                    }
+                ]
+            },
+            "record": {
+                "sources": {
+                    "Docs": "https://laravel.com"
+                },
+                "tags": [
+                    "rust"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Key 1"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Tags"
+                },
+                {
+                    "text": "#rust"
+                }
+            ]
+        }
+    ]
+}

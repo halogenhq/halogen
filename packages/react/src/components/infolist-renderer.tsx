@@ -11,16 +11,16 @@ import {
     type Infolist,
     type LayoutComponent,
     type ResourceRecord,
-    type Tab,
 } from '@halogenhq/core';
 import { WhenVisible } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
-import { EntryView } from '@/components/entries/entry';
+import { EntryView, type RenderSuffixAction } from '@/components/entries/entry';
 import * as grid from '@/components/fields/grid';
 import { UnknownComponent } from '@/components/host-component';
 import { SectionLayout } from '@/components/fields/section';
 import { FieldsetLayout } from '@/components/layouts/fieldset';
+import { FlexLayout, flexItem } from '@/components/layouts/flex';
 import { TabsLayout } from '@/components/layouts/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
@@ -34,6 +34,8 @@ type Props = {
     entryUrls: Record<string, string>;
     /** The states of the entries of each lazy section that has loaded, by the section's key. */
     lazyEntries?: Record<string, EntryStates>;
+    /** Renders an entry's suffix action on the record, which only a record's View page runs. */
+    renderSuffixAction?: RenderSuffixAction;
 };
 
 /** What every component of the infolist renders with: the entries' values and URLs, and the infolist's columns. */
@@ -42,16 +44,18 @@ type Context = {
     urls: Record<string, string>;
     lazyEntries: Record<string, EntryStates>;
     columns: grid.Responsive<number>;
+    renderSuffixAction?: RenderSuffixAction;
 };
 
 /**
  * Renders a resource's infolist on the View page: its entries, each with its value in the record, inside the same
  * sections, grids, groups, fieldsets and tabs as a form's. A lazy section shows placeholders until its entries' states
- * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33).
+ * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33). An entry's
+ * suffix action follows its value as `renderSuffixAction` draws it.
  */
-export function InfolistRenderer({ infolist, record, entryUrls, lazyEntries = {} }: Props) {
+export function InfolistRenderer({ infolist, record, entryUrls, lazyEntries = {}, renderSuffixAction }: Props) {
     const columns = grid.gridColumns(infolist.columns);
-    const context = { values: record, urls: entryUrls, lazyEntries, columns };
+    const context = { values: record, urls: entryUrls, lazyEntries, columns, renderSuffixAction };
     return (
         <grid.GridLayout columns={columns}>
             <Items components={infolist.components} columns={columns} fallback="full" context={context} />
@@ -109,13 +113,19 @@ function Items({
                         component={component}
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
+                        renderSuffixAction={context.renderSuffixAction}
                         renderSchema={(children, columns, states) => (
                             <grid.GridLayout columns={columns}>
                                 <Items
                                     components={children}
                                     columns={columns}
                                     fallback={1}
-                                    context={{ ...context, values: states.values, urls: states.urls }}
+                                    context={{
+                                        ...context,
+                                        values: states.values,
+                                        urls: states.urls,
+                                        renderSuffixAction: undefined,
+                                    }}
                                 />
                             </grid.GridLayout>
                         )}
@@ -158,6 +168,19 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         case 'Grid':
         case 'Group':
             return ownColumns(component.children, grid.gridColumns(component.columns ?? {}));
+        case 'Flex':
+            return (
+                <FlexLayout component={component}>
+                    {component.children.map((child, index) => (
+                        <div key={index} className={flexItem(component, child as { grow?: boolean | null })}>
+                            {ownColumns([child], grid.gridColumns({}))}
+                        </div>
+                    ))}
+                </FlexLayout>
+            );
+        // An infolist holds no fields, so fused ones show only what else the group holds.
+        case 'FusedGroup':
+            return ownColumns(component.children, grid.gridColumns(component.columns ?? {}));
         case 'Fieldset':
             return (
                 <FieldsetLayout component={component}>
@@ -168,16 +191,21 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
             return (
                 <TabsLayout
                     component={component}
-                    tabs={component.children
-                        .filter((child): child is BuiltinComponent & Tab => child.component === 'Tab')
+                    tabs={(component.children as AnyComponent[])
+                        .filter(
+                            (child): child is Extract<BuiltinComponent, { component: 'Tab' }> =>
+                                child.component === 'Tab',
+                        )
                         .map((tab) => ({ tab, errors: 0 }))}
                     renderTab={(tab) => infolistColumns(tab.children, context)}
                 />
             );
-        // An infolist has no wizard, so one shows its steps' components as they are.
+        // An infolist has no wizard and no fields, so one shows its steps' components as they are, and a date range
+        // shows nothing, as its pickers do.
         case 'Wizard':
         case 'Tab':
         case 'Step':
+        case 'DateRangePicker':
             return infolistColumns(component.children, context);
         default:
             return unreachable(component);

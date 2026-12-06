@@ -1,21 +1,31 @@
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::time::civil;
+use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
-use crate::form::{Field, FormDefaults, field};
+use super::date_time_picker::{OnSteps, Steps, Unit};
+use crate::form::{Field, FormDefaults, RuleKind, field};
 use crate::model_column::{ModelColumn, Time};
 use crate::schema;
 
-/// A time of day input, bound to a `civil::Time` column or an `Option` of one. The browser sends the
-/// time as `HH:MM:SS`, or `HH:MM` without seconds, which no time zone shifts. An empty input sends
-/// `null`.
+/// A time of day input, bound to a `civil::Time` column or an `Option` of one: segments for the
+/// hours, the minutes and the seconds that the keyboard types and steps, or with a
+/// [`minutes_step`](Self::minutes_step), a list of the times it allows, or with
+/// [`native`](Self::native), the browser's own input. The browser sends the time as `HH:MM:SS`, or
+/// `HH:MM` without seconds, which no time zone shifts. An empty input sends `null`.
 ///
 /// ```ignore
-/// TimePicker::new(Meetup::starts_at).without_seconds().default(civil::time(18, 30, 0, 0))
+/// TimePicker::new(AgendaItem::starts_at).minutes_step(5).min_time(civil::time(8, 0, 0, 0))
 /// ```
 pub struct TimePicker<M> {
     field: Field,
     seconds: Option<bool>,
+    native: bool,
+    min_time: Option<civil::Time>,
+    max_time: Option<civil::Time>,
+    /// The steps of the time, which the steps' rule shares.
+    steps: Arc<Steps>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -29,6 +39,10 @@ impl<M> TimePicker<M> {
         Self {
             field: Field::of(&column, <C::Value as Time>::NULLABLE),
             seconds: None,
+            native: false,
+            min_time: None,
+            max_time: None,
+            steps: Arc::default(),
             model: PhantomData,
         }
     }
@@ -67,35 +81,199 @@ impl<M> TimePicker<M> {
         self
     }
 
+    /// Shows the browser's own time input, which the browser draws and words in its own way. It
+    /// takes the bounds, but not the steps' list, which the server still checks.
+    pub fn native(mut self) -> Self {
+        self.native = true;
+        self
+    }
+
+    /// Rejects times before `time`. The input offers none of them either. Each call adds a bound,
+    /// so the latest of them holds.
+    pub fn min_time(mut self, time: civil::Time) -> Self {
+        self.min_time = self.min_time.max(Some(time));
+        let rule = TimeBound(Limit::Min(time));
+        self.field.rules_mut().add(RuleKind::MinTime, Rule::custom(rule));
+        self
+    }
+
+    /// Rejects times after `time`, as [`min_time`](Self::min_time) rejects times before it. Each
+    /// call adds a bound, so the earliest of them holds.
+    pub fn max_time(mut self, time: civil::Time) -> Self {
+        self.max_time = Some(self.max_time.map_or(time, |max| max.min(time)));
+        let rule = TimeBound(Limit::Max(time));
+        self.field.rules_mut().add(RuleKind::MaxTime, Rule::custom(rule));
+        self
+    }
+
+    /// Lets the time's minute be a multiple of `step` only, such as every five minutes with `5`.
+    /// The input then lists the times that the step allows, in whole minutes, and the server rejects
+    /// any other.
+    ///
+    /// # Panics
+    ///
+    /// When `step` isn't from 1 to 59, so that the panel fails to boot.
+    #[track_caller]
+    pub fn minutes_step(mut self, step: u8) -> Self {
+        self.steps.set(Unit::Minutes, &self.field, step);
+        if Arc::strong_count(&self.steps) == 1 {
+            let rule = OnSteps {
+                steps: Arc::clone(&self.steps),
+                zone: None,
+            };
+            self.field.rules_mut().add(RuleKind::MultipleOf, Rule::custom(rule));
+        }
+        self
+    }
+
     fn to_builtin(&self) -> schema::TimePicker {
+        let seconds = self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds());
         schema::TimePicker {
             field: self.field.base(),
-            without_seconds: !self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds()),
+            without_seconds: !self.steps.shows_seconds(seconds),
+            native: self.native,
+            min_time: self.min_time.map(|time| time.to_string()),
+            max_time: self.max_time.map(|time| time.to_string()),
+            minutes_step: self.steps.get(Unit::Minutes),
         }
     }
 }
 
 field!(TimePicker);
 
+#[derive(Debug, Clone, Copy)]
+enum Limit {
+    Min(civil::Time),
+    Max(civil::Time),
+}
+
+/// The earliest or latest time a picker accepts. Input that is no time is left for the column to
+/// reject.
+#[derive(Debug, Clone, Copy)]
+struct TimeBound(Limit);
+
+impl ValidationRule for TimeBound {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let Some(time) = field.value.and_then(|value| match value {
+            InputValue::String(text) => text.parse::<civil::Time>().ok(),
+            _ => None,
+        }) else {
+            return Ok(());
+        };
+        match self.0 {
+            Limit::Min(min) if time < min => Err(field.reject(
+                Message::new("The :attribute field must be a time after or equal to :time.")
+                    .with("time", min.to_string()),
+            )),
+            Limit::Max(max) if time > max => Err(field.reject(
+                Message::new("The :attribute field must be a time before or equal to :time.")
+                    .with("time", max.to_string()),
+            )),
+            _ => Ok(()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use laravel::validation::ValidationError;
+    use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::{FormComponent, FormValue};
+    use crate::form::{Form, FormComponent, FormValue, Operation};
     use crate::model_column::fixtures::Post;
+
+    fn schema(picker: &TimePicker<Post>) -> Value {
+        serde_json::to_value(FormComponent::<Post>::to_schema(picker)).unwrap()
+    }
+
+    /// The errors of `value` for the `starts_at` field, validated without waiting.
+    fn errors(form: &Form<Post>, value: Value) -> Vec<String> {
+        let Value::Object(input) = json!({ "starts_at": value }) else {
+            unreachable!()
+        };
+        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let mut validation = pin!(rules.validate(&input));
+        let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
+            panic!("validation waited");
+        };
+        match result {
+            Ok(_) => Vec::new(),
+            Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
+            Err(error) => panic!("validation failed to run: {error:?}"),
+        }
+    }
 
     #[test]
     fn a_time_picker_starts_with_a_time_its_column_takes() {
         let picker = TimePicker::new(Post::STARTS_AT)
             .default(civil::time(18, 30, 0, 0))
             .without_seconds();
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap();
+        let schema = schema(&picker);
         assert_eq!(schema["component"], json!("TimePicker"));
         assert_eq!(schema["default"], json!("18:30:00"));
         assert_eq!(schema["withoutSeconds"], json!(true));
         assert!(civil::Time::decode(schema["default"].clone()).is_some());
         assert!(!picker.field.is_nullable());
         assert!(TimePicker::<Post>::new(Post::ENDS_AT).field.is_nullable());
+    }
+
+    #[test]
+    fn a_minutes_step_lists_whole_minutes_and_rejects_the_times_between() {
+        let picker = TimePicker::new(Post::STARTS_AT).seconds().minutes_step(5).native();
+        let picked = schema(&picker);
+        assert_eq!(
+            (&picked["minutesStep"], &picked["withoutSeconds"]),
+            (&json!(5), &json!(true))
+        );
+        assert_eq!(picked["native"], json!(true));
+
+        let form = Form::<Post>::new().components((picker.label("Slot"),));
+        for valid in ["18:35", "18:35:00", "00:00:00"] {
+            assert_eq!(errors(&form, json!(valid)), Vec::<String>::new(), "{valid}");
+        }
+        assert_eq!(
+            errors(&form, json!("18:37")),
+            ["The slot field's minutes must be a multiple of 5."]
+        );
+        assert_eq!(
+            errors(&form, json!("18:35:10")),
+            ["The slot field must be a time in whole minutes."]
+        );
+    }
+
+    #[test]
+    fn the_bounds_hint_the_strictest_times_and_reject_the_others() {
+        let picker = TimePicker::new(Post::STARTS_AT)
+            .min_time(civil::time(8, 0, 0, 0))
+            .min_time(civil::time(7, 0, 0, 0))
+            .max_time(civil::time(18, 0, 0, 0));
+        let bounded = schema(&picker);
+        assert_eq!(
+            (&bounded["minTime"], &bounded["maxTime"]),
+            (&json!("08:00:00"), &json!("18:00:00"))
+        );
+
+        let form = Form::<Post>::new().components((picker.label("Slot"),));
+        for valid in ["08:00", "12:30:15", "18:00:00"] {
+            assert_eq!(errors(&form, json!(valid)), Vec::<String>::new(), "{valid}");
+        }
+        assert_eq!(
+            errors(&form, json!("07:59")),
+            ["The slot field must be a time after or equal to 08:00:00."]
+        );
+        assert_eq!(
+            errors(&form, json!("18:00:01")),
+            ["The slot field must be a time before or equal to 18:00:00."]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `starts_at` picker's minutes step is 60, which isn't from 1 to 59")]
+    fn a_step_is_less_than_its_unit() {
+        let _ = TimePicker::<Post>::new(Post::STARTS_AT).minutes_step(60);
     }
 }

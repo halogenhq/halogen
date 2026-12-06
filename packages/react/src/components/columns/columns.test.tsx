@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import type { ImageColumn, ResourceRecord, TextColumn } from '@halogenhq/core';
-import { cleanup, render, screen } from '@testing-library/react';
+import { CELL_STATES, type ImageColumn, type ResourceRecord, type TextColumn } from '@halogenhq/core';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ColorColumnCell } from '@/components/columns/color-column';
+import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { TextColumnCell } from '@/components/columns/text-column';
 
@@ -58,6 +60,76 @@ describe('TextColumnCell', () => {
     it('shows the record’s description below the value', () => {
         expect(text({ description: 'slug' }, 'Hello', { slug: 'hello' })).toBe('Hellohello');
     });
+
+    it('takes the tooltip, color, icon and description that the row carries for the cell', async () => {
+        const record = {
+            [CELL_STATES]: {
+                value: { tooltip: 'ada@example.com', color: 'danger', icon: 'pin', description: 'Two left' },
+            },
+        };
+        const { container } = render(
+            <TextColumnCell column={{ ...base, color: 'gray' }} value="Ada" record={record} />,
+        );
+        const button = screen.getByRole('button', { name: 'Ada' });
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('ada@example.com');
+        expect(button.querySelector('.text-danger-text')).not.toBeNull();
+        await waitFor(() => expect(container.querySelector('.lucide-pin')).not.toBeNull());
+        expect(screen.getByText('Two left').classList).toContain('text-muted-foreground');
+    });
+
+    it('renders the HTML that the server sanitized, as prose', () => {
+        const { container } = render(
+            <TextColumnCell column={{ ...base, html: true }} value="<strong>Fast</strong> builds" record={{}} />,
+        );
+        expect(container.querySelector('strong')?.textContent).toBe('Fast');
+    });
+
+    it('cuts the text after its words, with the whole text on hover', () => {
+        render(<TextColumnCell column={{ ...base, words: 3 }} value="What a year of Rust" record={{}} />);
+        expect(screen.getByTitle('What a year of Rust').textContent).toBe('What a year…');
+    });
+
+    it('splits text at its separator, and lists items as bullet points', () => {
+        render(<TextColumnCell column={{ ...base, separator: ',', bulleted: true }} value="rust, ops" record={{}} />);
+        expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['rust', 'ops']);
+    });
+
+    it('offers to show the items that the list cuts, and to hide them again', () => {
+        const column = { ...base, limitList: 1, expandableLimitedList: true };
+        const { container } = render(<TextColumnCell column={column} value={['rust', 'ops', 'async']} record={{}} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
+        expect(container.textContent).toBe('rust, ops, asyncShow less');
+        fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+        expect(screen.getByRole('button', { name: 'Show 2 more' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('sets the size, weight and font of the text', () => {
+        const { container } = render(
+            <TextColumnCell
+                column={{ ...base, size: 'lg', weight: 'bold', fontFamily: 'mono' }}
+                value="slug"
+                record={{}}
+            />,
+        );
+        expect(container.querySelector('.text-lg.font-bold.font-mono')).not.toBeNull();
+    });
+
+    it('shows a moment’s date on hover, in the column’s own time zone', () => {
+        render(
+            <TextColumnCell
+                column={{ ...base, format: 'since', dateTooltip: 'dateTime', timezone: 'America/New_York' }}
+                value="2026-03-04T20:00:00Z"
+                record={{}}
+            />,
+        );
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe(
+            new Date('2026-03-04T20:00:00Z').toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'America/New_York',
+            }),
+        );
+    });
 });
 
 describe('a date and time column in the panel’s zone', () => {
@@ -106,5 +178,48 @@ describe('ImageColumnCell', () => {
     it('shows the default image for a missing value', () => {
         const cover = image({ decorative: true, defaultUrl: '/default.png' }, null);
         expect(cover.querySelector('img')?.getAttribute('src')).toBe('/default.png');
+    });
+
+    it('sizes, overlaps and rings the stacked images of a list', () => {
+        const photos = image(
+            { decorative: true, stacked: true, size: 32, imageWidth: 48, overlap: 12, ring: 3, wrap: true },
+            ['/a.png', '/b.png'],
+        );
+        const [first, second] = photos.querySelectorAll('img');
+        expect([first.style.width, first.style.height]).toEqual(['48px', '32px']);
+        expect([first.style.marginInlineStart, second.style.marginInlineStart]).toEqual(['0px', '-12px']);
+        expect(second.style.boxShadow).toBe('0 0 0 3px var(--color-background)');
+        expect(photos.querySelector('.flex-wrap')).not.toBeNull();
+    });
+});
+
+describe('IconColumnCell', () => {
+    const icons = { ...base, icons: [{ value: 'students', icon: 'graduation-cap' as const }] };
+
+    it('shows an icon for each item of a list, at its size', async () => {
+        const { container } = render(
+            <IconColumnCell column={{ ...icons, size: 'lg', wrap: true }} value={['students']} record={{}} />,
+        );
+        expect((await screen.findByRole('img', { name: 'students' })).classList).toContain('size-6');
+        expect(container.querySelector('.flex-wrap')).not.toBeNull();
+    });
+
+    it('takes the icon, color and tooltip that the row carries for the cell', async () => {
+        const record = { [CELL_STATES]: { value: { icon: 'eye', color: 'warning', tooltip: 'Half full' } } };
+        render(<IconColumnCell column={icons} value="students" record={record} />);
+        const icon = await screen.findByRole('img', { name: 'students' });
+        expect([...icon.classList]).toEqual(expect.arrayContaining(['lucide-eye', 'text-warning-text']));
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Half full');
+    });
+});
+
+describe('ColorColumnCell', () => {
+    it('shows each color as a swatch named by its text, with a copy button', () => {
+        const { container } = render(
+            <ColorColumnCell column={{ ...base, copyable: true }} value="#2563eb" record={{}} />,
+        );
+        expect(container.textContent).toBe('#2563eb');
+        expect(container.querySelector<HTMLElement>('[aria-hidden]')?.style.backgroundColor).toBe('rgb(37, 99, 235)');
+        expect(screen.getByRole('button', { name: 'Copy Value' })).toBeTruthy();
     });
 });

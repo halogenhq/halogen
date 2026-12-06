@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, records, test } from './support';
+import { cards, expect, logIn, records, test } from './support';
 
 // The panel's CSP would refuse the style element that applies `visual.css`; `csp.spec.ts` covers the policy.
 test.use({ timezoneId: 'UTC', locale: 'en-US', reducedMotion: 'reduce', bypassCSP: true });
@@ -51,9 +51,10 @@ async function settle(page: Page) {
     await page.evaluate(() => window.scrollTo(0, 0));
 }
 
-/** The row of the first seeded post that is still a draft, which offers Publish. */
+/** The row, or on a phone the card, of the first seeded post that is still a draft, which offers Publish. */
 const draft = (page: Page) =>
     records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .or(cards(page, 'Posts'))
         .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
         .first();
 

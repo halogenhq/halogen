@@ -139,28 +139,37 @@ impl StaffResource {
                                 .label("Confirm password")
                                 .password(),
                         )),
-                    // Admins rotate a departing writer's token and hand a new colleague theirs.
-                    TextInput::new(User::api_token)
-                        .label("API token")
+                    // Admins rotate a departing writer's token and hand a new colleague theirs. Anyone
+                    // else gets neither the section nor its field, and the server ignores a token they
+                    // send.
+                    Section::new("API access")
+                        .description("The magazine's API reads the token.")
+                        .icon(Icon::Lock)
                         .visible_to(UserPolicy::manage_api_tokens)
-                        .min_length(32)
-                        .max_length(255)
-                        .helper_text("The magazine's API reads it. A regenerated token takes effect once saved.")
-                        .suffix_action::<RegenerateApiToken>()
-                        .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),
+                        .schema((TextInput::new(User::api_token)
+                            .label("API token")
+                            .min_length(32)
+                            .max_length(255)
+                            .helper_text("A regenerated token takes effect once saved.")
+                            .suffix_action::<RegenerateApiToken>()
+                            .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
                 )),
             )
             .tab(
+                // The count follows the boxes as they are ticked.
                 Tab::new("Beats")
                     .icon(Icon::Folder)
+                    .badge_count(User::categories)
                     .schema((CheckboxList::belongs_to_many(User::categories, Category::name)
                         .label("Beats")
                         .helper_text("The sections they cover.")
+                        .searchable()
                         .columns(2),)),
             ),))
     }
 
-    /// Each member's portrait, role and output. Only admins see what the magazine paid them.
+    /// Each member's portrait, role and output, with lines between the figures that are read
+    /// across. Only admins see what the magazine paid them.
     fn table(table: Table<User>) -> Table<User> {
         table
             .columns((
@@ -169,7 +178,7 @@ impl StaffResource {
                     .decorative()
                     .disk("public")
                     .circular()
-                    .size(32)
+                    .image_size(32)
                     .default_url("/avatars/default.svg"),
                 TextColumn::new(User::name).sortable().searchable(),
                 TextColumn::new(User::email).sortable().searchable().toggleable(),
@@ -182,10 +191,12 @@ impl StaffResource {
                     .visible_when(PostPolicy::view_fee),
                 TextColumn::avg(User::posts, Post::reading_time)
                     .label("Average reading time")
+                    .wrap_header()
                     .numeric(1)
                     .suffix(" min")
                     .toggleable(),
             ))
+            .column_borders()
             .filters([TernaryFilter::new(User::email_verified_at)
                 .name("verified")
                 .label("Email verified")])

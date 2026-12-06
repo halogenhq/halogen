@@ -11,6 +11,15 @@ import { expect, logIn, test, toast } from './support';
 const published = (page: Page) => page.getByRole('main').getByRole('switch');
 const publishedAt = (page: Page) => page.getByLabel('Published at', { exact: true });
 
+/**
+ * Types a date into `published_at`'s date input, which commits it, at midnight until a time is picked, as the focus
+ * leaves it. Enter would also submit the form.
+ */
+async function pickPublishedAt(page: Page, date: string) {
+    await publishedAt(page).fill(date);
+    await publishedAt(page).blur();
+}
+
 /** Opens the create page, which leaves the author to the server, and fills in the title. */
 async function startPost(page: Page, title: string) {
     await page.goto('/admin/posts/create');
@@ -60,7 +69,7 @@ test('the post form shows, hides and submits its fields by their conditions', as
     requests = null;
 
     // A field hidden after it was filled submits nothing.
-    await publishedAt(page).fill('2026-12-02T10:30');
+    await pickPublishedAt(page, '2026-12-02');
     await published(page).click();
     await publishedAt(page).waitFor({ state: 'hidden' });
     const draft = await submit(page);
@@ -96,7 +105,7 @@ test('the post form shows, hides and submits its fields by their conditions', as
     // A shown field submits its value.
     await startPost(page, `Reactive post ${run}`);
     await published(page).click();
-    await publishedAt(page).fill('2026-12-02T10:30');
+    await pickPublishedAt(page, '2026-12-02');
     const live = await submit(page);
     expect(live.published, 'a shown published_at submits its value').toBe(true);
     expect(live.published_at, 'a shown published_at submits its instant').toMatch(/Z$/);

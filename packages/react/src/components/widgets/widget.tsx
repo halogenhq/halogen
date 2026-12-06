@@ -56,8 +56,9 @@ export function Widgets({ widgets, columns = defaultColumns }: { widgets: Widget
 
 function WidgetCard({ widget }: { widget: Widget }) {
     const prop = widgetProp(widget.name);
-    // A stats overview is a row of cards of its own, without one around them.
-    const framed = widget.component !== 'StatsOverviewWidget';
+    // A stats overview is a row of cards of its own, without one around them, and a table is framed as a table,
+    // whose own heading is the widget's.
+    const framed = widget.component !== 'StatsOverviewWidget' && widget.component !== 'TableWidget';
     const body = (
         <>
             {widget.pollingInterval != null && <Poll prop={prop} interval={widget.pollingInterval} />}
@@ -69,7 +70,7 @@ function WidgetCard({ widget }: { widget: Widget }) {
     if (!framed) {
         return (
             <section aria-label={widget.heading ?? undefined} className="flex flex-col gap-3">
-                {widget.heading && (
+                {widget.heading && widget.component !== 'TableWidget' && (
                     <div>
                         <h2 className="font-medium">{widget.heading}</h2>
                         {widget.description && <p className="text-sm text-muted-foreground">{widget.description}</p>}
@@ -154,7 +155,15 @@ function Content({ widget, prop }: { widget: Widget; prop: string }): ReactNode 
                 </Suspense>
             );
         case 'TableWidget':
-            return <TableWidget data={data as RelationManagerTable} name={widget.name} prop={prop} />;
+            return (
+                <TableWidget
+                    data={data as RelationManagerTable}
+                    name={widget.name}
+                    prop={prop}
+                    heading={widget.heading}
+                    description={widget.description}
+                />
+            );
         default:
             return (
                 <HostComponent

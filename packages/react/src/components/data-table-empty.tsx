@@ -1,6 +1,8 @@
-import type { Resource } from '@halogenhq/core';
+import type { RenderHookProps, Resource } from '@halogenhq/core';
 import { InboxIcon, PlusIcon, SearchXIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { CreateLink } from '@/components/create-link';
+import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
@@ -14,17 +16,25 @@ type Props = {
     narrowed: boolean;
     /** The create page's URL, when the user may create a record. */
     createUrl: string | null;
+    /** The list page's header actions that the table's empty state offers, which the user may run. */
+    actions?: ReactNode;
     onReset: () => void;
 };
 
 /**
- * What a list without rows shows: the table's empty state, with its heading, description and icon, and the create
- * action, or when a search or filter narrows the list, that nothing matches, with a Reset.
+ * What a list without rows shows: the table's empty state, with its heading, description and icon, the create action
+ * and the actions that the table names, or the host's component in their place; or, when a search or filter narrows
+ * the list, that nothing matches, with a Reset.
  */
-export function DataTableEmpty({ resource, narrowed, createUrl, onReset }: Props) {
+export function DataTableEmpty({ resource, narrowed, createUrl, actions, onReset }: Props) {
     const t = useTranslator();
     const table = resource.table;
     const label = resource.pluralModelLabel;
+    const component = table.emptyStateComponent;
+
+    if (!narrowed && component) {
+        return <HostComponent<RenderHookProps> name={component.component} props={{ props: component.props }} />;
+    }
 
     return (
         <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
@@ -52,11 +62,16 @@ export function DataTableEmpty({ resource, narrowed, createUrl, onReset }: Props
                     {t('table.filters.reset')}
                 </Button>
             ) : (
-                createUrl && (
-                    <Button className="mt-2" render={<CreateLink href={createUrl} />}>
-                        <PlusIcon />
-                        {t('resources.actions.new', { label: resource.modelLabel })}
-                    </Button>
+                (createUrl || actions) && (
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+                        {actions}
+                        {createUrl && (
+                            <Button render={<CreateLink href={createUrl} />}>
+                                <PlusIcon />
+                                {t('resources.actions.new', { label: resource.modelLabel })}
+                            </Button>
+                        )}
+                    </div>
                 )
             )}
         </div>

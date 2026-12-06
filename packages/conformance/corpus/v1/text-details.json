@@ -1,0 +1,169 @@
+{
+    "description": "TextInput's masks, suggestions and copy button, an accepted Toggle, Textarea's width and ColorPicker's swatches, format and transparency.",
+    "cases": [
+        {
+            "name": "a money mask, a pattern mask, suggestions, a copy button and a capitalized name",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "prefix": "$",
+                        "name": "fee",
+                        "label": "Fee",
+                        "required": false,
+                        "type": "number",
+                        "mask": {
+                            "money": {
+                                "thousands": ",",
+                                "decimal": ".",
+                                "precision": 2
+                            }
+                        },
+                        "nullable": true,
+                        "inputMode": "decimal"
+                    },
+                    {
+                        "component": "TextInput",
+                        "pattern": "^[0-9][0-9]\\u{2d}[A-Za-z][A-Za-z][A-Za-z][A-Za-z]$",
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false,
+                        "mask": {
+                            "pattern": "99-aaaa"
+                        }
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "category",
+                        "label": "Category",
+                        "required": false,
+                        "autocapitalize": "words",
+                        "datalist": [
+                            "Rust",
+                            "Laravel"
+                        ]
+                    },
+                    {
+                        "component": "TextInput",
+                        "copyable": true,
+                        "name": "title",
+                        "label": "Title",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {
+                "fee": 1250.5,
+                "slug": "12-rust",
+                "category": "Rust",
+                "title": "Typed forms"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Fee"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Category"
+                },
+                {
+                    "role": "button",
+                    "name": "Copy Title"
+                }
+            ]
+        },
+        {
+            "name": "an accepted toggle, and a narrow textarea that Grammarly leaves alone",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Toggle",
+                        "accepted": true,
+                        "name": "sponsored",
+                        "label": "Sponsored",
+                        "required": false,
+                        "default": false
+                    },
+                    {
+                        "component": "Textarea",
+                        "disableGrammarly": true,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "required": false,
+                        "nullable": true,
+                        "cols": 40
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "switch",
+                    "name": "Sponsored"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Excerpt"
+                }
+            ]
+        },
+        {
+            "name": "an empty color with swatches, and a color in oklch with transparency",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "ColorPicker",
+                        "swatches": [
+                            "#ef4444",
+                            "#f59e0b"
+                        ],
+                        "name": "accent_color",
+                        "label": "Accent color",
+                        "required": false,
+                        "nullable": true
+                    },
+                    {
+                        "component": "ColorPicker",
+                        "alpha": true,
+                        "name": "content",
+                        "label": "Content",
+                        "required": false,
+                        "nullable": true,
+                        "format": "oklch"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Accent color"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.color.pick"
+                    }
+                }
+            ]
+        }
+    ]
+}

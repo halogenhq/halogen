@@ -1,0 +1,439 @@
+use std::cmp::Ordering;
+
+use laravel::time::{Timestamp, Weekday, civil};
+use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
+
+use super::date_time_picker::{Date, DateTimePicker};
+use crate::form::{Condition, Field, FieldAccess, FormComponent, FormValue, Operation, RuleKind, hide_within};
+use crate::i18n::Label;
+use crate::model_column::{DateTime, ModelColumn};
+use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
+
+/// Calls a picker's modifier on both ends of `$range`.
+macro_rules! both {
+    ($range:ident, $($call:tt)+) => {{
+        let mut range = $range;
+        range.start = range.start.$($call)+;
+        range.end = range.end.$($call)+;
+        range
+    }};
+}
+
+/// A range of dates, or of dates and times, from a start to an end, that one calendar picks:
+/// `DateRangePicker::new(start, end)` writes the two columns, each as a
+/// [`DateTimePicker`] writes its own, and requires the end to be on or after the start.
+///
+/// The calendar picks the range's first day, then its last, and with a time, each end has a time
+/// input of its own. The range is whole or empty: it writes both ends or, on two nullable columns,
+/// neither, and a start that the model requires makes the range required. Its modifiers apply to both
+/// ends, which take their labels from their columns.
+///
+/// ```ignore
+/// DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+///     .label("When")
+///     .timezone("Asia/Ho_Chi_Minh")
+///     .minutes_step(15)
+/// ```
+pub struct DateRangePicker<M, S, E> {
+    label: Option<Label>,
+    helper_text: Option<String>,
+    column_span: Breakpoints<ColumnSpan>,
+    column_start: Breakpoints<u8>,
+    visibility: Visibility,
+    start: DateTimePicker<M, S>,
+    end: DateTimePicker<M, E>,
+}
+
+impl<M, S, E> DateRangePicker<M, S, E>
+where
+    S: DateTime + FormValue,
+    E: DateTime + FormValue,
+{
+    /// A range that writes its first moment to `start` and its last to `end`, labelled from the
+    /// start's column unless `label` sets another.
+    ///
+    /// # Panics
+    ///
+    /// When the columns hold different kinds of dates, such as an instant and a calendar date, so
+    /// that the panel fails to boot.
+    #[track_caller]
+    pub fn new<CS, CE>(start: CS, end: CE) -> Self
+    where
+        CS: ModelColumn<M, Value = S>,
+        CE: ModelColumn<M, Value = E>,
+    {
+        let (start, mut end) = (DateTimePicker::new(start), DateTimePicker::new(end));
+        let (first, last) = (start.field.name(), end.field.name());
+        assert!(
+            S::WITHOUT_TIME == E::WITHOUT_TIME && S::WITHOUT_TIMEZONE == E::WITHOUT_TIMEZONE,
+            "the `{first}` and `{last}` columns of a range hold different kinds of dates"
+        );
+        let rule = EndsFromStart { start: first };
+        end.field.rules_mut().add(RuleKind::AfterOrEqual, Rule::custom(rule));
+        let mut range = Self {
+            label: None,
+            helper_text: None,
+            column_span: Breakpoints::default(),
+            column_start: Breakpoints::default(),
+            visibility: Visibility::default(),
+            start,
+            end,
+        };
+        if <S as DateTime>::NULLABLE {
+            range
+                .start
+                .field
+                .rules_mut()
+                .add(RuleKind::Required, Rule::required_with([last]));
+            range
+                .end
+                .field
+                .rules_mut()
+                .add(RuleKind::Required, Rule::required_with([first]));
+        } else {
+            range = range.required();
+        }
+        range
+    }
+}
+
+impl<M, S, E> DateRangePicker<M, S, E> {
+    /// Sets the label of the range, which names its inputs together, as words or a key of the
+    /// application's [`Catalog`](crate::i18n::Catalog).
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Shows a hint below the range's inputs.
+    pub fn helper_text(mut self, text: impl Into<String>) -> Self {
+        self.helper_text = Some(text.into());
+        self
+    }
+
+    /// Requires both ends on both pages.
+    pub fn required(self) -> Self {
+        both!(self, required())
+    }
+
+    /// Picks dates only, as [`DateTimePicker::without_time`] does for each end.
+    pub fn without_time(self) -> Self {
+        both!(self, without_time())
+    }
+
+    /// Picks hours and minutes only.
+    pub fn without_seconds(self) -> Self {
+        both!(self, without_seconds())
+    }
+
+    /// Picks the seconds too, even when the panel's [`FormDefaults`](crate::form::FormDefaults)
+    /// leave them out.
+    pub fn seconds(self) -> Self {
+        both!(self, seconds())
+    }
+
+    /// Shows the instants in the IANA time zone `zone`, as [`DateTimePicker::timezone`] does.
+    ///
+    /// # Panics
+    ///
+    /// As [`DateTimePicker::timezone`] does, so that the panel fails to boot.
+    #[track_caller]
+    pub fn timezone(self, zone: &str) -> Self {
+        both!(self, timezone(zone))
+    }
+
+    /// Rejects dates before `date` at either end.
+    pub fn min_date(self, date: civil::Date) -> Self {
+        both!(self, min_date(date))
+    }
+
+    /// Rejects dates after `date` at either end.
+    pub fn max_date(self, date: civil::Date) -> Self {
+        both!(self, max_date(date))
+    }
+
+    /// Requires a start after `date`, as [`DateTimePicker::after_date`] does.
+    pub fn after_date(mut self, date: Date) -> Self {
+        self.start = self.start.after_date(date);
+        self
+    }
+
+    /// Rejects `dates` at either end, which the calendar won't pick, as
+    /// [`DateTimePicker::disabled_dates`] does.
+    pub fn disabled_dates(self, dates: impl IntoIterator<Item = civil::Date>) -> Self {
+        let dates: Vec<_> = dates.into_iter().collect();
+        both!(self, disabled_dates(dates.iter().copied()))
+    }
+
+    /// Starts the calendar's weeks on `day`.
+    pub fn first_day_of_week(self, day: Weekday) -> Self {
+        both!(self, first_day_of_week(day))
+    }
+
+    /// Opens the calendar on `date` while the range is empty.
+    pub fn default_focused_date(self, date: civil::Date) -> Self {
+        both!(self, default_focused_date(date))
+    }
+
+    /// Lets each end's hour be a multiple of `step` only, as [`DateTimePicker::hours_step`] does.
+    ///
+    /// # Panics
+    ///
+    /// When `step` isn't from 1 to 23, so that the panel fails to boot.
+    #[track_caller]
+    pub fn hours_step(self, step: u8) -> Self {
+        both!(self, hours_step(step))
+    }
+
+    /// Lets each end's minute be a multiple of `step` only, as [`DateTimePicker::minutes_step`]
+    /// does.
+    ///
+    /// # Panics
+    ///
+    /// When `step` isn't from 1 to 59, so that the panel fails to boot.
+    #[track_caller]
+    pub fn minutes_step(self, step: u8) -> Self {
+        both!(self, minutes_step(step))
+    }
+
+    /// Lets each end's second be a multiple of `step` only, as [`DateTimePicker::seconds_step`]
+    /// does.
+    ///
+    /// # Panics
+    ///
+    /// When `step` isn't from 1 to 59, so that the panel fails to boot.
+    #[track_caller]
+    pub fn seconds_step(self, step: u8) -> Self {
+        both!(self, seconds_step(step))
+    }
+
+    /// Sets how many of its grid's columns the range spans: a number from the `sm` breakpoint up,
+    /// or [`Breakpoints`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+        self.column_span = span.into();
+        self
+    }
+
+    /// Spans every column of its grid, on every screen.
+    pub fn column_span_full(mut self) -> Self {
+        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self
+    }
+
+    /// Starts the range at a column of its grid.
+    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+        self.column_start = start.into();
+        self
+    }
+
+    /// Hides the range, and both its ends, on the create, edit or View page.
+    pub fn hidden_on(self, operation: Operation) -> Self {
+        self.hide(Visibility {
+            hidden_on: vec![operation],
+            ..Visibility::default()
+        })
+    }
+
+    /// Shows the range only while `condition` holds over the form's live values. A range it hides
+    /// submits neither end.
+    pub fn visible_when(self, condition: Condition<M>) -> Self {
+        self.hide(Visibility {
+            visible_when: Some(condition.into()),
+            ..Visibility::default()
+        })
+    }
+
+    /// Hides the range while `condition` holds, as [`visible_when`](Self::visible_when) shows it.
+    pub fn hidden_when(self, condition: Condition<M>) -> Self {
+        self.hide(Visibility {
+            hidden_when: Some(condition.into()),
+            ..Visibility::default()
+        })
+    }
+
+    fn hide(mut self, layout: Visibility) -> Self {
+        self.add_visibility(&layout);
+        self
+    }
+
+    /// Hides the range and both its ends wherever `layout` hides.
+    fn add_visibility(&mut self, layout: &Visibility) {
+        let visibility = &mut self.visibility;
+        hide_within(
+            &mut visibility.hidden_on,
+            &mut visibility.visible_when,
+            &mut visibility.hidden_when,
+            layout,
+        );
+        self.start.field.hide_with(layout);
+        self.end.field.hide_with(layout);
+    }
+
+    fn to_builtin(&self, start: schema::Component, end: schema::Component) -> schema::DateRangePicker {
+        schema::DateRangePicker {
+            label: self
+                .label
+                .as_ref()
+                .map_or_else(|| self.start.field.label(), Label::text),
+            helper_text: self.helper_text.clone(),
+            column_span: self.column_span,
+            column_start: self.column_start,
+            visibility: self.visibility.clone(),
+            children: vec![start, end],
+        }
+    }
+}
+
+impl<M: 'static, S: 'static, E: 'static> FormComponent<M> for DateRangePicker<M, S, E> {
+    fn to_schema(&self) -> schema::Component {
+        let (start, end) = (self.start.to_builtin().into(), self.end.to_builtin().into());
+        self.to_builtin(start, end).into()
+    }
+
+    /// The range as one user sees it, which shows only while they see both its ends.
+    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+        let start = FormComponent::<M>::to_schema_for(&self.start, access)?;
+        let end = FormComponent::<M>::to_schema_for(&self.end, access)?;
+        Some(self.to_builtin(start, end).into())
+    }
+
+    fn fields(&self) -> Vec<&Field> {
+        vec![&self.start.field, &self.end.field]
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        self.add_visibility(layout);
+    }
+}
+
+/// A moment that a range's end holds, as its picker sends it: both ends hold the same kind.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Moment {
+    Instant(Timestamp),
+    WallTime(civil::DateTime),
+    Day(civil::Date),
+}
+
+impl Moment {
+    fn of(value: Option<&InputValue>) -> Option<Self> {
+        let text = value?.as_str()?;
+        text.parse()
+            .map(Self::Instant)
+            .or_else(|_| text.parse().map(Self::WallTime))
+            .or_else(|_| text.parse().map(Self::Day))
+            .ok()
+    }
+
+    fn compare(self, other: Self) -> Option<Ordering> {
+        match (self, other) {
+            (Self::Instant(one), Self::Instant(other)) => Some(one.cmp(&other)),
+            (Self::WallTime(one), Self::WallTime(other)) => Some(one.cmp(&other)),
+            (Self::Day(one), Self::Day(other)) => Some(one.cmp(&other)),
+            _ => None,
+        }
+    }
+}
+
+/// The end of a range, which is on or after its start. An end or a start that is no date is left for
+/// its own field to reject, so that a start that isn't one names only the start.
+#[derive(Debug, Clone, Copy)]
+struct EndsFromStart {
+    start: &'static str,
+}
+
+impl ValidationRule for EndsFromStart {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let (Some(end), Some(start)) = (Moment::of(field.value), Moment::of(field.get(self.start))) else {
+            return Ok(());
+        };
+        match end.compare(start) {
+            Some(Ordering::Less) => Err(field.reject(
+                Message::new("The :attribute field must be a date after or equal to :date.")
+                    .with("date", field.other_label(self.start)),
+            )),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use laravel::validation::ValidationError;
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::form::Form;
+    use crate::model_column::fixtures::Post;
+
+    /// The errors of `input`, validated without waiting.
+    fn errors(form: &Form<Post>, input: Value) -> Vec<String> {
+        let Value::Object(input) = input else { unreachable!() };
+        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let mut validation = pin!(rules.validate(&input));
+        let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
+            panic!("validation waited");
+        };
+        match result {
+            Ok(_) => Vec::new(),
+            Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
+            Err(error) => panic!("validation failed to run: {error:?}"),
+        }
+    }
+
+    fn schema<S: 'static, E: 'static>(range: &DateRangePicker<Post, S, E>) -> Value {
+        serde_json::to_value(FormComponent::<Post>::to_schema(range)).unwrap()
+    }
+
+    #[test]
+    fn a_range_holds_a_picker_for_each_end() {
+        let range = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT).minutes_step(15);
+        let picked = schema(&range);
+        assert_eq!(
+            (&picked["component"], &picked["label"]),
+            (&json!("DateRangePicker"), &json!("Published at"))
+        );
+        let [start, end] = [&picked["children"][0], &picked["children"][1]];
+        assert_eq!(
+            (&start["name"], &end["name"]),
+            (&json!("published_at"), &json!("created_at"))
+        );
+        assert_eq!((&start["minutesStep"], &end["minutesStep"]), (&json!(15), &json!(15)));
+        assert_eq!(FormComponent::<Post>::fields(&range).len(), 2);
+        let labelled = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT).label("Run");
+        assert_eq!(schema(&labelled)["label"], json!("Run"));
+    }
+
+    #[test]
+    fn a_range_ends_on_or_after_its_start_and_is_whole_or_empty() {
+        let form = Form::<Post>::new().components((DateRangePicker::new(Post::PUBLISHED_AT, Post::PUBLISHED_UNTIL),));
+        let start = "2026-12-06T10:00:00Z";
+        assert_eq!(
+            errors(&form, json!({ "published_at": start, "published_until": start })),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            errors(&form, json!({ "published_at": null, "published_until": null })),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            errors(
+                &form,
+                json!({ "published_at": start, "published_until": "2026-12-06T09:59:00Z" })
+            ),
+            ["The published until field must be a date after or equal to published at."]
+        );
+        assert_eq!(
+            errors(&form, json!({ "published_at": start, "published_until": null })),
+            ["The published until field is required when published at is present."]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `published_at` and `expires_on` columns of a range hold different kinds of dates")]
+    fn both_ends_hold_one_kind_of_date() {
+        let _ = DateRangePicker::new(Post::PUBLISHED_AT, Post::EXPIRES_ON);
+    }
+}

@@ -1,6 +1,8 @@
-import type { AnyComponent, EntryStates, RepeatableEntry } from '@halogenhq/core';
+import type { Alignment, AnyComponent, EntryStates, RepeatableEntry } from '@halogenhq/core';
+import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import * as grid from '@/components/fields/grid';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 /** Renders the components of a schema in a grid of `columns` columns, with the values and URLs of `states`. */
 export type RenderSchema = (
@@ -9,9 +11,12 @@ export type RenderSchema = (
     states: EntryStates,
 ) => ReactNode;
 
+const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
+
 /**
- * One card per related record, each showing the entry's `children` with that record's values in `columns` columns.
- * The cards stack, or lie in a grid of `grid` columns. Without a record it shows its `placeholder`.
+ * One card per item, each showing the entry's `children` with that item's values in `columns` columns. The cards
+ * stack, or lie in a grid of `grid` columns, and lose their border when `contained` is `false`. With `table`, the items
+ * are the rows of a table whose columns head the children, one cell each. Without an item it shows its `placeholder`.
  */
 export function RepeatableEntryContent({
     component,
@@ -24,11 +29,63 @@ export function RepeatableEntryContent({
 }) {
     const items = Array.isArray(value) ? value.filter(isEntryStates) : [];
     if (!items.length) return <p className="text-sm text-muted-foreground">{component.placeholder ?? '—'}</p>;
+    const contained = component.contained !== false;
+    const table = component.table ?? [];
+    if (table.length) {
+        return (
+            <div className={cn('min-w-0 overflow-x-auto', contained && 'rounded-lg border')}>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            {table.map((column, index) => (
+                                <TableHead
+                                    key={index}
+                                    className={cn(
+                                        column.alignment && ALIGNMENTS[column.alignment],
+                                        column.wrapHeader && 'whitespace-normal',
+                                    )}
+                                    style={column.width ? { width: column.width } : undefined}
+                                >
+                                    <span className={cn(column.hiddenHeaderLabel && 'sr-only')}>{column.label}</span>
+                                </TableHead>
+                            ))}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {items.map((item, row) => (
+                            <TableRow key={row}>
+                                {table.map((column, index) => {
+                                    const child = component.children[index];
+                                    return (
+                                        <TableCell
+                                            key={index}
+                                            className={cn(
+                                                'whitespace-normal',
+                                                column.alignment && ALIGNMENTS[column.alignment],
+                                            )}
+                                        >
+                                            {/* The column's header names the cell, so the entry's own label is only read out. */}
+                                            {child &&
+                                                renderSchema(
+                                                    [{ ...child, hiddenLabel: true } as AnyComponent],
+                                                    grid.gridColumns({}),
+                                                    item,
+                                                )}
+                                        </TableCell>
+                                    );
+                                })}
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+        );
+    }
     const columns = grid.gridColumns(component.columns);
     return (
         <grid.GridLayout columns={grid.gridColumns(component.grid ?? {})} className="gap-3">
             {items.map((item, index) => (
-                <div key={index} className="min-w-0 rounded-lg border p-4">
+                <div key={index} className={cn('min-w-0', contained && 'rounded-lg border p-4')}>
                     {renderSchema(component.children, columns, item)}
                 </div>
             ))}
