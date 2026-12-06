@@ -46,6 +46,15 @@ test('the drawer fills a phone and breaks a long title', async ({ browser, run }
     const drawer = page.getByRole('dialog', { name: BELL, exact: true });
     const body = drawer.getByText(title, { exact: true });
     await body.waitFor();
+    // The drawer slides in from the side, so it is measured once it has come to rest.
+    await drawer.evaluate((element) =>
+        Promise.all(
+            element
+                .getAnimations({ subtree: true })
+                .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                .map((animation) => animation.finished),
+        ),
+    );
 
     const sheet = await drawer.boundingBox();
     expect(sheet?.width, 'the drawer fills the width of the phone').toBeCloseTo(PHONE.width, 0);
