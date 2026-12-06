@@ -5,8 +5,8 @@
 // at once. The seed dates its records from the day of the run, so whatever shows a date or follows the calendar is
 // masked: every `<time>`, which `visual.css` holds at one width, a chart's dates, the audience's monthly growth and
 // this month's writer fees; the daily and weekly charts count back from the day of the run and stay. The screenshots
-// come first in the run, on the seed as it is. `npx playwright test --project=visual --update-snapshots` writes new
-// baselines.
+// come first in the run, on the seed as it is. Each renderer has its own baselines, under its project's name, and
+// `npx playwright test --project=react visual --update-snapshots` writes React's again.
 import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
