@@ -6,6 +6,7 @@ import {
     initialValue,
     initialValues,
     isLocked,
+    isRequesting,
     keepEdits,
     keepLater,
     mergeConflict,
@@ -34,7 +35,7 @@ import { http, router, useForm } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { useIsWriting } from '@/lib/writes';
+import { useIsRequesting, useIsWriting } from '@/lib/writes';
 
 type Submission = {
     method: 'post' | 'patch';
@@ -82,6 +83,7 @@ export function useFormStore(
     } = useMemo(() => resolveForm(fields, data, operation, patches), [fields, data, operation, patches]);
     const t = useTranslator();
     const writing = useIsWriting();
+    const requesting = useIsRequesting();
     // The live field whose change goes to the server once the store shows the value it changed to and no save runs.
     const [changed, setChanged] = useState<{ name: string } | null>(null);
     // The live field whose change waits for the user to stop typing or to leave it.
@@ -265,9 +267,10 @@ export function useFormStore(
         const { method, url, options, wrap, only, keep } = submission;
         if (uploads > 0) return;
         // A live change that waits, or one that waits for its answer, goes first, and so does a field's validation as
-        // the user left it, as the two requests would race for the session: the save follows once the form shows the
-        // answers.
-        if (flushState() || changed || asking > 0 || validating) {
+        // the user left it and any other request in flight, such as the badges that the page reloads as a save lands
+        // back on it, as the two requests would race for the session (see `isRequesting`): the save follows once the
+        // form shows the answers and the requests have finished.
+        if (flushState() || changed || asking > 0 || validating || isRequesting()) {
             setResubmit(submission);
             return;
         }
@@ -323,10 +326,10 @@ export function useFormStore(
     };
     const submit: FormStore['submit'] = (method, url, options, wrap) => send({ method, url, options, wrap });
 
-    // A save that waits goes once the save it merged has finished, or the live changes and validations before it were
-    // answered, and the form shows the values they left.
+    // A save that waits goes once the save it merged has finished, or the live changes, validations and other requests
+    // before it were answered, and the form shows the values they left.
     useEffect(() => {
-        if (resubmit && !processing && !changed && asking === 0 && !validating) {
+        if (resubmit && !processing && !changed && asking === 0 && !validating && !requesting) {
             setResubmit(null);
             send(resubmit);
         }

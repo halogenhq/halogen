@@ -7,7 +7,7 @@ description: Works on Halogen's frontend — the framework-free @halogenhq/core 
 
 Halogen's frontend is divided by whether code knows a UI framework (D57):
 
-- **`@halogenhq/core`** (`packages/core`) knows none. It holds the schema's and the pages' types that Rust generates, the rules that every renderer runs (conditions, form values, drafts, uploads, writes in flight, the toasts' queue and placement, the translator, dates and numbers), the registry of the host's components, the custom elements' contract, and Precision's tokens and CSS.
+- **`@halogenhq/core`** (`packages/core`) knows none. It holds the schema's and the pages' types that Rust generates, the rules that every renderer runs (conditions, form values, drafts, uploads, the requests and writes in flight, the toasts' queue and placement, the translator, dates and numbers), the registry of the host's components, the custom elements' contract, and Precision's tokens and CSS.
 - **A renderer** draws the schema with one framework. v1 ships one, React: `@halogenhq/react` (`packages/react`), whose bundle the `halogen-react` crate embeds from `crates/halogen-react/dist`. It holds the pages, layouts, components and hooks, and thin bindings of core's stores.
 - **`@halogenhq/conformance`** (`packages/conformance`) holds the framework-free suites that decide when a renderer is complete: the schema corpus and the custom elements' cases, which each renderer runs through a mount of its own.
 
@@ -61,8 +61,8 @@ src/form-store.ts    a form's rules: JSON values, value decoding, multipart whil
 src/expr.ts          conditions, tested against `crates/halogen-schema/fixtures/{expr,field-state}-cases.json`
 src/i18n.ts          the translator, `MessageKey`, and CLDR plurals
 src/format.ts        `formatDate` and `formatNumber`
-src/writes.ts, remember.ts, upload.ts, toast.ts   the writes in flight, drafts, uploads, and the toasts' queue and
-                     placement with the drawer's opener, on `@inertiajs/core`'s `router` and `http`
+src/writes.ts, remember.ts, upload.ts, toast.ts   the requests and writes in flight, drafts, uploads, and the toasts'
+                     queue and placement with the drawer's opener, on `@inertiajs/core`'s `router` and `http`
 src/cache-tags.ts, csp.ts, derive.ts, errors.ts, login.ts, member.ts, prose.ts, record.ts, table-layout.ts, url.ts,
 user-storage.ts, width.ts
 css/tokens.css, preset.css, fonts.css   Precision (see Styling)
@@ -127,9 +127,9 @@ src/components/        kebab-case: fields/, layouts/, columns/, filters/, entrie
                        command-palette.tsx, shortcut-sheet.tsx, and ui/ (shadcn's ui-sdk files)
 src/hooks/             use-*.ts: use-live-field, use-key-bindings, use-row-navigation, use-list-announcement, …
 src/lib/               the bindings of core: form-store (useFormStore), i18n (useTranslator), format (useTimeZone),
-                       toast (toasts with React nodes), writes (useIsWriting), registry (hostComponent), and pages.ts;
-                       clipboard (copyText, which toasts whether it copied); and code-highlight, the code's colors
-                       that the code editor and the code entry share
+                       toast (toasts with React nodes), writes (useIsWriting, useIsRequesting), registry
+                       (hostComponent), and pages.ts; clipboard (copyText, which toasts whether it copied); and
+                       code-highlight, the code's colors that the code editor and the code entry share
 src/types/index.ts     LayoutProps, core's layout props with React nodes for the header's actions
 src/corpus.test.tsx    the binding of @halogenhq/conformance: the mount of each scene, and both suites
 ```
@@ -186,7 +186,7 @@ These are shadcn's rules for the ui-sdk base (`skills/shadcn/rules/ui-sdk.md` on
 
 - **Cache tags.** Every prefetched link into a resource gets `cacheTags={linkCacheTags(panel.path, url)}`, and every write to a resource `invalidateCacheTags: resourceCacheTag(slug)` (core's `cache-tags.ts`). A visit flushes only the URL it lands on, so a write without tags leaves the sidebar's prefetched list stale.
 - **Requests that aren't visits,** such as a select's options or a live field's state, use Inertia's `http` client and never `fetch`, because the client sends the XSRF token and runs the app's request handlers. Server options of a select or a filter load through UI SDK's `useAsyncOptions` on top of that client.
-- **Writes and reloads.** A background reload (a lazy prop, a poll) never runs during a save: check core's `isWriting()` or the renderer's `useIsWriting()`. laravel-rust saves the whole session at the end of each request, so the two requests would race for the save's flashed toasts.
+- **Writes and other requests.** laravel-rust saves the whole session at the end of each request, so two requests that overlap race for a save's flashed toasts and errors (U19). The panel keeps them apart both ways. A background request (a lazy prop, a poll, a field's options) never starts during a save: it checks core's `isWriting()` or the renderer's `useIsWriting()`, or waits for `afterWrites()`. A save never starts while another request is in flight, such as the badges that each page reloads as it lands, which a save that another overtook would otherwise race as it sends itself again: the form store holds it back until core's `isRequesting()` turns false, which counts the router's visits from their `start` to their `finish` and the `http` client's requests through its handlers.
 - **Titles.** A page's title is `` `${title} · ${panel.brandName}` ``, as the server's head template writes it.
 - **Dates and times.** Dates and numbers go through `formatDate` and `formatNumber`. A moment shows in the panel's time zone, `panel.timezone`, never the browser's: `useTimeZone()` reads it, and `formatDate` takes it as `timeZone`. A calendar date or a wall time belongs to no zone, so it shows the day and time it names.
 

@@ -132,6 +132,20 @@ describe('a live field', () => {
         expect(post.mock.calls[0][1]).toMatchObject({ venue: 'Toong', capacity: 120 });
     });
 
+    it('saves once the reloads in flight have finished', () => {
+        const store = renderForm();
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const reload = (name: 'start' | 'finish') =>
+            act(() => {
+                document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'get' } } }));
+            });
+        reload('start');
+        act(() => store.current.submit('post', '/admin/meetups'));
+        expect(post, 'the save waits for the reload').not.toHaveBeenCalled();
+        reload('finish');
+        expect(post).toHaveBeenCalledOnce();
+    });
+
     it('waits for a save to finish before it sends a change', () => {
         renderForm();
         const fire = (name: 'start' | 'finish') =>
