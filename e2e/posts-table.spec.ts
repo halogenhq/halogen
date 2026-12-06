@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, records, test, toast } from './support';
+import { columnHeaders, expect, logIn, records, test, toast } from './support';
 
 /** The posts table, apart from the header widget's table of values. */
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
@@ -13,7 +13,7 @@ const rows = (page: Page) => records(table(page));
 
 /** The index of the column headed `header` among a row's cells, since the selection column comes and goes. */
 async function column(page: Page, header: string) {
-    const headers = await table(page).getByRole('columnheader').allInnerTexts();
+    const headers = await columnHeaders(table(page)).allInnerTexts();
     return headers.findIndex((text) => text.trim() === header);
 }
 
@@ -226,8 +226,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await rows(page).first().waitFor();
     // The columns' headers, apart from the selection's.
     const headers = () =>
-        table(page)
-            .getByRole('columnheader')
+        columnHeaders(table(page))
             .filter({ hasNot: page.getByRole('checkbox') });
     // The height that the density gives a row, which a title and its excerpt can outgrow.
     const rowHeight = () =>
@@ -293,5 +292,13 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await page.getByRole('button', { name: 'Columns' }).click();
     await manager.getByRole('button', { name: 'Reset layout' }).click();
     await manager.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(headers().first(), 'Reset returns to the columns as the resource declares them').toHaveText('ID');
+    await expect(manager, 'Apply closes the manager').toHaveCount(0);
+    // The resource's own layout pins the title, the row's link, ahead of the rest.
+    const declared = await layout();
+    expect(declared.labels.slice(0, 2), 'Reset keeps the title first, as the table pins it').toEqual(['Title', 'ID']);
+    expect(declared.labels, 'Reset shows the slug again').toContain('Slug');
+    expect(declared.labels.indexOf('Author'), 'Reset puts the author back ahead of the category').toBe(
+        declared.labels.indexOf('Category') - 1,
+    );
+    expect(declared.rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
 });

@@ -38,8 +38,8 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
             expect.stringMatching(new RegExp(`^/vendor/halogen-${renderer}/assets/icons/newspaper-[\\w-]+\\.js$`)),
         );
 
-    // A search keystroke reloads only the records, their abilities, URLs and actions, the query, and the header
-    // widget, which follows the list's search.
+    // A search keystroke reloads only the records, their abilities, URLs, actions and versions, the query, and the
+    // header widget, which follows the list's search.
     await page.goto('/admin/posts');
     await page.getByLabel('Search').waitFor();
     const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
@@ -48,7 +48,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     const headers = request.headers();
     expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
     expect(headers['x-inertia-partial-data'], 'the search asks for the table and the widget alone').toBe(
-        'records,can,recordUrls,recordActions,bulkActions,query,widget:posts-per-week',
+        'records,can,recordUrls,recordActions,bulkActions,recordVersions,query,widget:posts-per-week',
     );
     const { props } = await (await request.response())!.json();
     expect(Object.keys(props), 'the search response holds the records and the query').toEqual(

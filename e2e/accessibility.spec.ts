@@ -9,11 +9,12 @@
 // slide nor zoom and nothing moves on the dashboard. It creates three categories named for the run, and deletes them.
 import type { Locator, Page } from '@playwright/test';
 
-import { audit, expect, logIn, navigation, records, test } from './support';
+import { audit, cards, expect, logIn, navigation, records, test } from './support';
 
-/** The href of the first record's first link in `resource`'s table, which leads to the record's edit page. */
+/** The href of the first record's first link in `resource`'s table or cards, which leads to the record's edit page. */
 const editLink = async (page: Page, resource: string) =>
     (await records(page.getByRole('table', { name: resource, exact: true }))
+        .or(cards(page, resource))
         .first()
         .getByRole('link')
         .first()
@@ -427,15 +428,16 @@ async function faintFocusRings(page: Page, stops = 40) {
 }
 
 /**
- * Walks the views that hold every kind of control: the dashboard, the posts' list with its pagination, a row's
- * actions menu and the Publish dialog, the post form with its toggle, radios and toggle buttons, the Staff form's tabs and
+ * Walks the views that hold every kind of control: the dashboard, the posts' list with its pagination, a row's or,
+ * on a phone, a card's actions menu and the Publish dialog, the post form with its toggle, radios and toggle buttons, the Staff form's tabs and
  * its Role select's options, and the Settings page. `check` measures each view.
  */
 async function walkControls(page: Page, check: (view: string) => Promise<void>) {
     await page.goto('/admin');
     await check('the dashboard');
     await page.goto('/admin/posts');
-    const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
+    // A phone shows the posts as cards.
+    const posts = records(page.getByRole('table', { name: 'Posts', exact: true })).or(cards(page, 'Posts'));
     await posts.first().waitFor();
     await check("the posts' list");
     const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
