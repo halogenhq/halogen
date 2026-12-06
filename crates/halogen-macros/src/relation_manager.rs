@@ -80,6 +80,7 @@ fn table_model(block: &ItemImpl, manager: &Ident) -> syn::Result<Path> {
 fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Args, Manager)> {
     let (mut relationship, mut user, mut version, mut foreign_key): (Option<Path>, _, Option<Path>, Option<Path>) =
         (None, None, None, None);
+    let mut input: Option<Path> = None;
     let (mut without_projection, mut without_version_check) = (false, false);
     let (mut icon, mut database_transactions) = (None, None);
     let mut strings: [(&str, Option<LitStr>); 3] =
@@ -98,6 +99,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             ("user", &mut user),
             ("version", &mut version),
             ("foreign_key", &mut foreign_key),
+            ("input", &mut input),
         ] {
             if meta.path.is_ident(name) {
                 return set(slot, &meta);
@@ -155,8 +157,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         }
         Err(meta.error(
             "unknown argument; expected `relationship`, `user`, `label`, `icon`, `model_label`, `plural_model_label`, \
-             `record_title_attribute`, `foreign_key`, `without_projection`, `database_transactions`, `version` or \
-             `without_version_check`",
+             `record_title_attribute`, `foreign_key`, `without_projection`, `database_transactions`, `version`, \
+             `without_version_check` or `input`",
         ))
     });
     parser.parse2(tokens)?;
@@ -265,7 +267,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         max_content_width: None,
         without_sticky_form_actions: false,
         autosave: None,
-        input: None,
+        input,
     };
     Ok((
         args,

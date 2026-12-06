@@ -2,6 +2,7 @@ import {
     recordKey,
     recordUrl,
     type Action,
+    type Form,
     type OptionLabels,
     type RelationManagerTable as Table,
     type Resource,
@@ -38,7 +39,14 @@ type Props = {
  * The manager's create, edit or View modal: a create, or an edit or a view of a record with the labels of its
  * relationships, opened by `action`, whose slide-over and width it takes.
  */
-type Opened = { action?: Action; record?: ResourceRecord; optionLabels?: OptionLabels; readOnly?: boolean };
+type Opened = {
+    action?: Action;
+    record?: ResourceRecord;
+    optionLabels?: OptionLabels;
+    readOnly?: boolean;
+    /** The read-only form of a record that the manager's `form_locked` locks. */
+    lockedForm?: Form;
+};
 
 /**
  * A relation manager's table: the owner's related records in a data table whose state lives under the relation's
@@ -143,6 +151,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                     prop={prop}
                     action={opened.action}
                     readOnly={opened.readOnly}
+                    lockedForm={opened.lockedForm}
                     onClosed={() => setOpened(null)}
                 />
             )}

@@ -23,7 +23,7 @@ use crate::http::precognition::{self, Precognition};
 use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
-use crate::resource::{IndexRecords, RecordPage, SavedRecord, TableQuery, Update};
+use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQuery, Update};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::{Notification, Panel, Resource};
@@ -359,7 +359,9 @@ fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
 /// modal with `?operation=view`: its fields' values, with its version, and the labels of its
 /// relationship selects' records, as JSON. The rows must offer `EditAction` or `ViewAction`, whose
 /// abilities, the related policy's `update` and `view`, the record must allow. The View modal opens
-/// from the View page too, so it binds the manager as that page does.
+/// from the View page too, so it binds the manager as that page does. A record whose form the
+/// manager's `form_locked` locks comes with its `lockedForm`: every field read-only, under the
+/// reason, which the modal shows in place of the manager's form.
 pub async fn edit<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -379,19 +381,27 @@ pub async fn edit<U: PanelUser>(
     if !offers(&manager.table_actions_for(&user).await?.record_actions, action.as_str()) {
         return Err(laravel::abort(403));
     }
-    let (mut record, operation) = match viewing {
+    let (mut record, operation, locked) = match viewing {
         true => (
             manager.view_record(&user, &related_key, &[]).await?.record,
             Operation::View,
+            None,
         ),
-        false => (manager.edit_record(&user, &related_key).await?.record, Operation::Edit),
+        false => {
+            let FormRecord {
+                record, locked_form, ..
+            } = manager.edit_record(&user, &related_key).await?;
+            (record, Operation::Edit, locked_form)
+        }
     };
     let (schema, access) = form_schema(&*manager, &user).await?;
     hide_fields(&access, &mut record);
     let option_labels = option_labels(&panel, &user, &*manager, &schema, &record, operation).await?;
-    Ok(Json(
-        serde_json::json!({ "record": record, "optionLabels": option_labels }),
-    ))
+    let mut modal = serde_json::json!({ "record": record, "optionLabels": option_labels });
+    if let Some((form, _)) = locked {
+        modal["lockedForm"] = serde_json::to_value(form)?;
+    }
+    Ok(Json(modal))
 }
 
 /// Updates a related record from the manager's edit modal, `PATCH .../relations/{relation}/{related}`,

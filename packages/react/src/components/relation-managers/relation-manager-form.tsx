@@ -4,6 +4,7 @@ import {
     recordUrl,
     resourceCacheTag,
     type Action,
+    type Form,
     type FormEndpoint,
     type OptionLabels,
     type Resource,
@@ -39,6 +40,11 @@ type Props = {
     action?: Action;
     /** Whether the modal shows the record without saving it, as `ViewAction` opens it. */
     readOnly?: boolean;
+    /**
+     * The form of a record that the manager's `form_locked` locks: every field read-only, under the reason, which the
+     * edit modal shows in place of the manager's form, without saving.
+     */
+    lockedForm?: Form;
     /** Runs once the modal has closed and its animation has ended. */
     onClosed: () => void;
 };
@@ -49,7 +55,7 @@ type Props = {
  * manager's table alone. The modal stays open with the fields' errors when the save fails, and a save that another
  * overtook asks which values to keep, as the edit page does. A create offers "Create & create another" unless the
  * manager's table turns it off, which starts the form over, blank, once the record is saved. The View modal shows the
- * form read-only.
+ * form read-only, and so does the edit modal of a locked record, with the reason above its fields.
  */
 export function RelationManagerForm({ action, readOnly = false, onClosed, ...props }: Props) {
     const { resource, record } = props;
@@ -72,7 +78,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
         <ManagerForm
             key={round}
             {...props}
-            readOnly={readOnly}
+            readOnly={readOnly || props.lockedForm !== undefined}
             className={className}
             footer={footer}
             onBusy={setBusy}
@@ -135,6 +141,7 @@ function ManagerForm({
     optionLabels,
     prop,
     readOnly,
+    lockedForm,
     className,
     footer,
     onBusy,
@@ -146,7 +153,8 @@ function ManagerForm({
         ? { method: 'patch', url: recordUrl(managerUrl, resource, record) }
         : { method: 'post', url: managerUrl };
     const operation = readOnly ? 'view' : record ? 'edit' : 'create';
-    const store = useFormStore(resource.form.components, operation, record, readOnly ? undefined : endpoint);
+    const form = lockedForm ?? resource.form;
+    const store = useFormStore(form.components, operation, record, readOnly ? undefined : endpoint);
     useEffect(() => onBusy(store.processing), [store.processing]);
     const another = !record && !readOnly && resource.table.createAnother === true;
 
@@ -192,7 +200,7 @@ function ManagerForm({
                     store={store}
                     resourceUrl={managerUrl}
                     optionLabels={optionLabels}
-                    columns={resource.form.columns}
+                    columns={form.columns}
                 />
             </FieldGroup>
             {footer(buttons)}
