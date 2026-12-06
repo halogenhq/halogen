@@ -25,7 +25,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await expect(html, 'and dir="ltr"').toHaveAttribute('dir', 'ltr');
     await page.getByText('Đăng nhập vào tài khoản của bạn').waitFor();
     await page.getByLabel('Địa chỉ email').fill('editor@example.com');
-    await page.getByLabel('Mật khẩu').fill('password');
+    await page.getByLabel('Mật khẩu', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Đăng nhập' }).click();
     await page.waitForURL('/admin');
     await expect(
@@ -55,7 +55,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     const admin = await browser.newPage();
     await admin.goto('/admin/login');
     await admin.getByLabel('Địa chỉ email').fill('test@example.com');
-    await admin.getByLabel('Mật khẩu').fill('password');
+    await admin.getByLabel('Mật khẩu', { exact: true }).fill('password');
     await admin.getByRole('button', { name: 'Đăng nhập' }).click();
     await admin.getByRole('heading', { name: 'Dashboard' }).waitFor();
     await expect(admin.getByRole('document'), "the admin's English beats the Vietnamese browser").toHaveAttribute(

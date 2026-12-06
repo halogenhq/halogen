@@ -1,14 +1,27 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{
-    Builder, Callout, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step, TextInput,
-    Textarea, ToggleButtons, Wizard, field,
+    Builder, Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step,
+    TextInput, Textarea, ToggleButtons, Wizard, field,
 };
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
+use laravel::time::tz::TimeZone;
+use laravel::time::{Timestamp, Weekday};
 
 use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
 use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock, User};
+
+/// The time zone that the newsletter goes out in.
+const SEND_ZONE: &str = "Asia/Ho_Chi_Minh";
+
+/// 08:00 on the Monday after today, in the newsletter's time zone.
+fn next_monday_morning() -> Option<Timestamp> {
+    let zone = TimeZone::get(SEND_ZONE).ok()?;
+    let today = laravel::now().timestamp().to_zoned_datetime(zone.clone()).date();
+    let monday = today.nth_weekday(1, Weekday::Monday).ok()?;
+    Some(monday.at(8, 0, 0, 0).to_zoned_datetime(zone).ok()?.timestamp())
+}
 
 /// The newsletter's issues, which the editors compose step by step.
 #[halogen::resource(
@@ -96,22 +109,21 @@ impl IssueResource {
                             .options([(IssueStatus::Draft, "Draft"), (IssueStatus::Scheduled, "Scheduled")])
                             .required()
                             .default(IssueStatus::Draft),
+                        // The newsletter goes out on Monday mornings.
                         DateTimePicker::new(Issue::send_at)
                             .label("Send at")
-                            .timezone("Asia/Ho_Chi_Minh")
-                            .without_seconds()
+                            .timezone(SEND_ZONE)
+                            .default_with(|_: &User| next_monday_morning())
+                            .after_date(Date::Now)
                             .visible_when(field(Issue::status).eq("scheduled"))
                             .required_when(field(Issue::status).eq("scheduled")),
                     )),
             ),))
     }
 
-    /// The readers already have a sent issue, so it no longer changes.
-    fn before_save(issue: &Issue, _user: &User) -> laravel::Result<()> {
-        if issue.status == IssueStatus::Sent {
-            return Err(laravel::abort_with(409, "A sent issue can't change."));
-        }
-        Ok(())
+    /// The readers already have a sent issue, so its form no longer changes it.
+    fn form_locked(issue: &Issue, _user: &User) -> Option<String> {
+        (issue.status == IssueStatus::Sent).then(|| "This issue has been sent, so it can't change.".to_owned())
     }
 
     fn table(table: Table<Issue>) -> Table<Issue> {

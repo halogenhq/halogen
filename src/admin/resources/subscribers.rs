@@ -1,12 +1,13 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::{Infolist, TextEntry};
 use halogen::export::{ExportAction, ExportFormat};
-use halogen::form::{CheckboxList, Form, Hidden, Radio, Select, TextInput};
+use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::widgets::Widgets;
-use halogen::{Color, HasOptions, Icon, ResourcePage};
+use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
 use laravel::mail::{self, Message};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::admin::actions::{EmailSelectedSubscribers, UnsubscribeSelected};
@@ -18,11 +19,21 @@ use crate::models::{EDITIONS, Subscriber, SubscriberPolicy, SubscriberStatus, Us
 /// The languages the newsletter is written in.
 const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
 
+/// What the create form asks besides the reader's columns.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct SubscriberInput {
+    /// Whether a reader whom the team adds gets the email that confirms their address. A reader who
+    /// already confirmed by phone or at a meetup doesn't need it.
+    #[serde(default)]
+    pub send_confirmation: bool,
+}
+
 /// The newsletter's readers, whom the community team looks up for support. Its writes skip the
 /// panel's transaction: `after_create` mails the double opt-in, which must not wait on one.
 #[halogen::resource(
     model = Subscriber,
     policy = SubscriberPolicy,
+    input = SubscriberInput,
     view = true,
     database_transactions = false,
     navigation_icon = Icon::Mail,
@@ -33,7 +44,8 @@ const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
         form.columns(2).components((
-            // Addresses are stored lowercased, so that a reader can't subscribe twice in two cases.
+            // Addresses are stored lowercased, so that a reader can't subscribe twice in two cases. The
+            // field trims them, as every text field does.
             TextInput::new(Subscriber::email)
                 .email()
                 .required()
@@ -42,7 +54,7 @@ impl SubscriberResource {
                 .placeholder("reader@example.com")
                 .suffix_icon(Icon::Mail)
                 .dehydrate_state(|email| match email {
-                    Value::String(email) => Value::String(email.trim().to_lowercase()),
+                    Value::String(email) => Value::String(email.to_lowercase()),
                     other => other,
                 })
                 .column_span_full(),
@@ -63,12 +75,21 @@ impl SubscriberResource {
                 .columns(2)
                 .column_span_full(),
             Hidden::new(Subscriber::source).default("panel"),
+            Toggle::new(SubscriberInput::send_confirmation)
+                .label("Send confirmation email")
+                .helper_text("Mails the link that confirms the address, as the website does.")
+                .default(true)
+                .visible_on(Operation::Create)
+                .visible_when(field(Subscriber::status).eq("pending"))
+                .column_span_full(),
         ))
     }
 
-    /// Mails a reader whom the team adds the link that confirms their address, as the website does.
-    async fn after_create(subscriber: &Subscriber, _user: &User) -> laravel::Result<()> {
-        if subscriber.status != SubscriberStatus::Pending {
+    /// Mails a pending reader whom the team adds the link that confirms their address, as the
+    /// website does, unless the team turned the email off, and tells the team beside the create's own
+    /// toast.
+    async fn after_create(subscriber: &Subscriber, input: &SubscriberInput, _user: &User) -> laravel::Result<()> {
+        if subscriber.status != SubscriberStatus::Pending || !input.send_confirmation {
             return Ok(());
         }
         let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
@@ -78,7 +99,12 @@ impl SubscriberResource {
                 "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}",
                 subscriber.first_name
             ));
-        mail::to(&subscriber.email).queue(message).await
+        mail::to(&subscriber.email).queue(message).await?;
+        Notification::new("Confirmation email sent")
+            .markdown_body(&format!("The link in it confirms **{}**.", subscriber.email))
+            .status(Status::Info)
+            .color(Color::Info)
+            .send()
     }
 
     /// The team adds readers one after another from support requests, so a create returns to the list.

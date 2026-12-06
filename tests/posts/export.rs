@@ -311,8 +311,8 @@ async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Applicatio
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .flash("toast.title", "Export started")
-        .flash("toast.status", "info");
+        .flash("toasts.0.title", "Export started")
+        .flash("toasts.0.status", "info");
     // A job for each 500 posts.
     queue.assert_export_queued::<PostResource, _>(101);
     Ok(())
@@ -335,12 +335,12 @@ async fn without_database_notifications_a_list_above_the_row_cap_opens_again_wit
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .flash("toast.title", "Too many rows to export")
+        .flash("toasts.0.title", "Too many rows to export")
         .flash(
-            "toast.body",
+            "toasts.0.body",
             "The list has 50001 rows, and an export holds at most 50000. Narrow it with the search or the filters.",
         )
-        .flash("toast.status", "danger");
+        .flash("toasts.0.status", "danger");
     queue.assert_nothing_batched();
     Ok(())
 }
@@ -460,6 +460,6 @@ async fn an_editor_starts_at_most_ten_exports_a_minute(app: Application) -> lara
     let throttled = export().await;
     throttled.assert_status(429).assert_header_present("retry-after");
     let page = throttled.assert_halogen();
-    assert_eq!(page.page().flash["toast"]["title"], "Too many attempts");
+    assert_eq!(page.page().flash["toasts"][0]["title"], "Too many attempts");
     Ok(())
 }

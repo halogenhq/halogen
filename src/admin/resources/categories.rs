@@ -41,7 +41,8 @@ impl CategoryResource {
                 .max_length(255)
                 .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
                 .not_one_of(["feed", "search", "admin"])
-                .unique(),
+                .unique()
+                .live_validation(),
             Select::relationship(Category::parent_id, Category::name)
                 .label("Parent")
                 .ignore_record()

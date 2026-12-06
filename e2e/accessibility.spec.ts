@@ -89,7 +89,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
 }
 
-test('the focus follows visits, saves, dialogs and deletes', async ({ page, run }) => {
+test('the focus follows visits, saves, dialogs and deletes', async ({ page, errors, run }) => {
+    // The taken slug checks itself as the user leaves it, and the server answers 422.
+    errors.allow(/status of 422/);
     await logIn(page);
 
     // The skip link is the first stop, and leads past the sidebar to the page's heading.

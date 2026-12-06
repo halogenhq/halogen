@@ -8,11 +8,13 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::SchedulePost;
+use crate::admin::relation_managers::PostsRelationManager;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
-/// Publishes a post, at once or at the time its modal sets. When an editor publishes a contributor's
-/// post, its author finds it in their notifications. Its modal offers to schedule the post instead
+/// Publishes a post, at once or at the time its modal sets, from the posts list and from a writer's
+/// posts on their staff record. When an editor publishes a contributor's post, its author finds it in
+/// their notifications. On the posts list, its modal offers to schedule the post instead
 /// ([`SchedulePost`]), which plans it into the editorial calendar without publishing it.
 #[derive(Action)]
 pub struct Publish;
@@ -23,10 +25,9 @@ pub struct PublishInput {
     pub published_at: Option<Timestamp>,
 }
 
-impl Action<PostResource> for Publish {
-    type Input = PublishInput;
-
-    fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
+impl Publish {
+    /// The modal and the posts that it shows on, wherever a post's row offers it.
+    fn shown(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
         definition
             .icon(Icon::Send)
             .color(Color::Success)
@@ -36,16 +37,10 @@ impl Action<PostResource> for Publish {
                 .label("Publish at")
                 .min_date(PostResource::FOUNDED_ON)
                 .helper_text("Leave it empty to publish now."),))
-            .extra_footer_action::<SchedulePost>()
             .visible(|post| !post.published)
-            .key_bindings([KeyBinding::new(Key::P).alt().shift()])
     }
 
-    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
-        Ok(PostPolicy::publish(user, post))
-    }
-
-    async fn handle(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
+    async fn publish(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
         let published_at = input.published_at.unwrap_or_else(Timestamp::now);
         post.update()
             .stage(Stage::Ready)
@@ -69,5 +64,39 @@ impl Action<PostResource> for Publish {
                 .persistent()
                 .actions([NotificationAction::new("View post").url(url)]),
         ))
+    }
+}
+
+impl Action<PostResource> for Publish {
+    type Input = PublishInput;
+
+    fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
+        Self::shown(definition)
+            .extra_footer_action::<SchedulePost>()
+            .key_bindings([KeyBinding::new(Key::P).alt().shift()])
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::publish(user, post))
+    }
+
+    async fn handle(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
+        Self::publish(post, user, input).await
+    }
+}
+
+impl Action<PostsRelationManager> for Publish {
+    type Input = PublishInput;
+
+    fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
+        Self::shown(definition)
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::publish(user, post))
+    }
+
+    async fn handle(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
+        Self::publish(post, user, input).await
     }
 }

@@ -5,7 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use app::admin::actions::{LocateOnMap, NOMINATIM, ScheduleMeetup, ScheduleMeetupInput};
+use app::admin::actions::{
+    CancelMeetup, CancelMeetupInput, LocateOnMap, NOMINATIM, ScheduleMeetup, ScheduleMeetupInput,
+};
 use app::admin::relation_managers::MeetupsRelationManager;
 use app::admin::resources::{MeetupResource, VenueResource};
 use app::models::{Amenity, Meetup, MeetupKind, Role, User, Venue};
@@ -511,5 +513,71 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
         .expect("booked");
     assert_eq!(booked.venue_id, Some(loft.id));
     assert_eq!(Meetup::find_or_fail(elsewhere.id).await?.venue_id, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_community_team_cancels_a_meetup_from_its_venue_in_a_slide_over(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let author = staff(Role::Author).await?;
+    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
+    let coming = create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
+    let held = create!(Meetup::factory() {
+        title: "Last month's",
+        venue: &loft,
+        starts_at: laravel::now().minus(1.week()).timestamp(),
+    })
+    .await?;
+    let meetups = app
+        .halogen::<User>()
+        .relation_manager::<VenueResource, MeetupsRelationManager>(loft.id);
+
+    // The row's Cancel meetup opens a slide-over, on the meetups that haven't started.
+    let page = meetups.page().acting_as(&moderator).await.assert_halogen();
+    let cancel = page
+        .prop(&format!("{}.resource.table.recordActions.1", meetups.prop()))
+        .expect("the row's Cancel meetup");
+    assert_eq!(
+        (&cancel["name"], &cancel["label"], &cancel["slideOver"]),
+        (&json!("cancel-meetup"), &json!("Cancel meetup"), &json!(true))
+    );
+    let states = page
+        .prop(&format!("{}.recordActions", meetups.prop()))
+        .expect("the rows' actions");
+    assert!(states[coming.id.to_string()].get("cancel-meetup").is_some(), "{states}");
+    assert!(states[held.id.to_string()].get("cancel-meetup").is_none(), "{states}");
+
+    let reason = || CancelMeetupInput {
+        reason: "The loft floods.".to_owned(),
+    };
+    meetups
+        .call_action::<CancelMeetup>(coming.id, CancelMeetupInput { reason: String::new() })
+        .acting_as(&moderator)
+        .await
+        .assert_status(422);
+    // Only the community team organises meetups, and it doesn't cancel one that has happened.
+    meetups
+        .call_action::<CancelMeetup>(coming.id, reason())
+        .acting_as(&author)
+        .await
+        .assert_status(403);
+    meetups
+        .call_action::<CancelMeetup>(held.id, reason())
+        .acting_as(&moderator)
+        .await
+        .assert_status(403);
+    assert!(Meetup::find_or_fail(held.id).await?.cancelled_at.is_none());
+
+    meetups
+        .call_action::<CancelMeetup>(coming.id, reason())
+        .acting_as(&moderator)
+        .from(&meetups.page_url())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Meetup cancelled.");
+    let cancelled = Meetup::find_or_fail(coming.id).await?;
+    assert!(cancelled.cancelled_at.is_some());
+    assert_eq!(cancelled.cancellation_reason.as_deref(), Some("The loft floods."));
     Ok(())
 }

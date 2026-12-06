@@ -12,7 +12,7 @@ const editPath = /^\/admin\/posts\/\d+\/edit$/;
 const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
 const posts = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
 const comments = (page: Page) => records(page.getByRole('table', { name: 'Comments', exact: true }));
-/** The first cell link of the row of the post whose slug is `slug`, the one that takes the focus. */
+/** The link of the row of the post whose slug is `slug`, in its title cell. */
 const rowLink = (page: Page, slug: string) =>
     records(posts(page))
         .filter({ has: page.getByRole('cell', { name: slug, exact: true }) })
@@ -38,7 +38,7 @@ function prefetchOfAnEditPage(page: Page, timeout = 2000) {
 /** Logs in on the login page that the browser is on, without waiting for where it leads. */
 async function submitLogin(page: Page) {
     await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
+    await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Log in' }).click();
 }
 

@@ -55,6 +55,21 @@ async fn the_title_is_required_and_at_most_255_characters(app: Application) -> l
         .await
         .assert_redirect_contains("/edit");
     assert!(Post::first_where(Post::title.eq("x".repeat(255))).await?.is_some());
+
+    // The title is trimmed before it is validated, so whitespace alone is no title, and the spaces
+    // around one aren't stored.
+    app.halogen()
+        .store::<PostResource>(new_post(&author, " \t "))
+        .acting_as(&author)
+        .submitted_from("/admin/posts/create")
+        .await
+        .assert_redirect_back_with_errors(&["title"]);
+    app.halogen()
+        .store::<PostResource>(new_post(&author, "  Rust at the edge "))
+        .acting_as(&author)
+        .await
+        .assert_redirect_contains("/edit");
+    assert!(Post::first_where(Post::title.eq("Rust at the edge")).await?.is_some());
     Ok(())
 }
 
@@ -70,6 +85,11 @@ async fn the_excerpt_is_a_nullable_textarea_that_a_ready_post_needs(app: Applica
     assert_eq!(excerpt["columnSpan"], json!({ "default": "full" }));
     assert_eq!(excerpt["rows"], 3);
     assert_eq!(excerpt["autosize"], true);
+    assert_eq!(
+        excerpt["belowContent"],
+        json!([{ "type": "characterCount" }]),
+        "it counts toward its 500"
+    );
     assert_eq!(
         excerpt["requiredWhen"],
         json!({ "op": "eq", "field": "stage", "value": "ready" })
@@ -695,8 +715,12 @@ async fn the_seo_title_follows_the_title_and_the_canonical_url_is_set_on_import(
         .assert_halogen();
     let canonical = edit.form_field("canonical_url");
     assert_eq!(
-        (&canonical["hint"], &canonical["hintIcon"]),
-        (&json!("Set on import"), &json!("lock"))
+        (&canonical["hintHtml"], &canonical["hintColor"], &canonical["hintIcon"]),
+        (&json!("Set on <strong>import</strong>"), &json!("info"), &json!("lock"))
+    );
+    assert_eq!(
+        canonical["hintIconTooltip"],
+        "An imported post points search engines at the address where it first ran."
     );
     edit.assert_form_field_disabled("canonical_url")
         .equals("record.canonical_url", "https://old.test/a");

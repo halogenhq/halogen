@@ -504,7 +504,7 @@ async fn a_save_conflicts_with_a_record_that_changed_since_the_page_opened(app: 
         .assert_halogen()
         .flash("conflict.version", &current)
         .flash("conflict.theirs.agenda_items.1.minutes", 120)
-        .missing_flash("toast");
+        .missing_flash("toasts");
     assert_eq!(
         agenda(&saved).await?,
         ordered(&[("Doors open", 15), ("Talks", 120)]),

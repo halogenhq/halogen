@@ -30,7 +30,14 @@ async function save(page: Page) {
 /** Saves a form that another save overtook: it lands back, merges, and saves again without asking. */
 async function saveMerging(page: Page) {
     const saves: Record<string, unknown>[] = [];
-    page.on('request', (request) => request.method() === 'PATCH' && saves.push(JSON.parse(request.postData() ?? '{}')));
+    // The email checks itself as the user leaves it, through a Precognition request that saves nothing.
+    page.on(
+        'request',
+        (request) =>
+            request.method() === 'PATCH' &&
+            !request.headers()['precognition'] &&
+            saves.push(JSON.parse(request.postData() ?? '{}')),
+    );
     await save(page);
     await page.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
     await saved(page).waitFor();

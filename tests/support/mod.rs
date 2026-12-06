@@ -92,3 +92,9 @@ pub fn names(sql: &str, identifier: &str) -> bool {
     sql.split(|character: char| !character.is_alphanumeric() && character != '_')
         .any(|word| word == identifier)
 }
+
+/// Fails the bell's store from now on, as a release that dropped the notifications table would:
+/// each of its queries fails.
+pub async fn fail_notifications_store() -> laravel::Result<()> {
+    laravel::db::default_connection()?.schema().drop("notifications").await
+}

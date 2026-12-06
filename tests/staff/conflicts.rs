@@ -45,7 +45,7 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
         .assert_halogen();
     page.component("Halogen/Resources/Edit")
         .flash("conflict.theirs.name", "Tessa")
-        .missing_flash("toast");
+        .missing_flash("toasts");
     let mut theirs: Vec<&String> = page.page().flash["conflict"]["theirs"]
         .as_object()
         .expect("their values")
