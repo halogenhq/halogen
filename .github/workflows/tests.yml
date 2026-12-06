@@ -70,6 +70,12 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         if: matrix.laravel == 'latest'
+      # halogen-schema checks its icons against the lucide-static release that the root workspace installs.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
       - run: cargo test --workspace --exclude halogen-demo
       - name: Run the demo host's feature tests against Postgres
         run: cargo test -p halogen-demo
@@ -160,9 +166,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: packages/react/.node-version
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: examples/demo/e2e/package-lock.json
       - run: rustup default stable
       - name: Run the demo host's feature tests
         run: cargo test -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
@@ -172,8 +177,9 @@ jobs:
       - name: Give the demo its .env and an APP_KEY
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
         working-directory: examples/demo
+      # The E2E is a workspace of the root, which installs it from the root lock file.
       - run: npm ci
-        working-directory: examples/demo/e2e
+        working-directory: .
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: examples/demo/e2e
       - name: Run the E2E smoke
@@ -223,10 +229,11 @@ jobs:
           path: skeleton
       - run: rustup default stable
       - run: cargo add halogen --path ../halogen/crates/halogen
-      - name: Register HalogenServiceProvider in src/app.rs
+      - run: cargo add halogen-react --path ../halogen/crates/halogen-react
+      - name: Register HalogenServiceProvider with the React renderer in src/app.rs
         run: |
-          perl -0pi -e 's/\n        \}\)\n\}\n/\n        })\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider);\n        })\n}\n/' src/app.rs
-          grep -q 'halogen::HalogenServiceProvider' src/app.rs
+          perl -0pi -e 's/\n        \}\)\n\}\n/\n        })\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })\n}\n/' src/app.rs
+          grep -q 'halogen::HalogenServiceProvider::<halogen_react::React>::new()' src/app.rs
       - run: cp .env.example .env && cargo run -- key:generate
       - run: cargo run -- halogen:install
       - run: cargo run -- make:halogen-resource User --generate
@@ -288,16 +295,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: packages/react/.node-version
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: examples/demo/e2e/package-lock.json
       - run: rustup default stable
       - run: cargo build -p halogen-demo --locked
       - name: Give the demo its .env and an APP_KEY
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
         working-directory: examples/demo
+      # The E2E is a workspace of the root, which installs it from the root lock file.
       - run: npm ci
-      - run: npm audit
+        working-directory: .
       - run: npm run types:check
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npx playwright test

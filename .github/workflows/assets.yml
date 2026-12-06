@@ -18,33 +18,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: packages/react/.node-version
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: packages/react/package-lock.json
+      # One install of every workspace (packages/*, the demo and its E2E) from the root lock file.
       - run: npm ci
-        working-directory: packages/react
       - run: npm audit
-        working-directory: packages/react
       - run: npm run check
-        working-directory: packages/react
       - run: npm run types:check
-        working-directory: packages/react
-      # Vitest renders the schema corpus of every supported version (D31), which the rust job checks is frozen.
+      # Core's Vitest runs without a UI framework; the React renderer's renders the schema corpus of every supported
+      # version (D31), which the rust job checks is frozen.
       - run: npm test
-        working-directory: packages/react
       - run: npm run build
-        working-directory: packages/react
-      - name: Check that dist matches the source
+      - name: Check that the React renderer's dist matches the source
         run: |
-          if [ -n "$(git status --porcelain -- crates/halogen/dist)" ]; then
-            git status --porcelain -- crates/halogen/dist
-            echo "::error::crates/halogen/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
+          if [ -n "$(git status --porcelain -- crates/halogen-react/dist)" ]; then
+            git status --porcelain -- crates/halogen-react/dist
+            echo "::error::crates/halogen-react/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
             exit 1
           fi
-      # The demo's theme compiles Halogen's stylesheet with the demo's components, so it changes with packages/react,
-      # and is committed, as the crate's dist is.
-      - run: npm ci
-        working-directory: examples/demo
+      # The demo's theme compiles the React renderer's stylesheet with the demo's components, so it changes with
+      # packages/react and packages/core, and is committed, as the renderer's dist is.
       - run: npm run build:theme
         working-directory: examples/demo
       - name: Check that the demo's theme matches the source
