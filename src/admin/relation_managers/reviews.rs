@@ -34,7 +34,10 @@ impl ReviewsRelationManager {
     }
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-        actions.add::<AssociateAction>()
+        // A published post awaits no review.
+        actions.add_with::<AssociateAction>(|associate| {
+            associate.options_scope(|query, _: &User| query.filter(Post::published.eq(false)))
+        })
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
