@@ -1,12 +1,12 @@
 //! Categories: found by their slug, which follows the name and keeps clear of the website's reserved
-//! paths, a name unique among the top-level sections, the parent, the accent color, the View modal
-//! and the posts count. The editors keep them.
+//! paths, a name unique among the top-level sections, the parent, which never nests a section under
+//! one of its own, the accent color, the View modal and the posts count. The editors keep them.
 
 use app::admin::resources::CategoryResource;
 use app::models::{Category, Post, Role};
-use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
+use halogen::{Resource, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -251,6 +251,66 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
             { "value": releases.id.to_string(), "label": "Releases", "parent": news.id.to_string() },
         ])
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let releases = create!(Category::factory() { name: "Releases", slug: "releases", parent_id: news.id }).await?;
+    let archive = create!(Category::factory() { name: "Archive", slug: "archive", parent_id: releases.id }).await?;
+    let reviews = create!(Category::factory() { name: "Reviews", slug: "reviews" }).await?;
+
+    // The tree leaves them out in the browser, and the server refuses a crafted write that names a
+    // section under the category, however deep, since it would close a loop out of the tree.
+    for below in [releases.id, archive.id] {
+        app.halogen()
+            .update::<CategoryResource>("news", section("News", "news").set(Category::parent_id, Some(below)))
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["parent_id"]);
+    }
+    assert_eq!(Category::find_or_fail(news.id).await?.parent_id, None);
+
+    // A section moves under any other, and one that sits under it moves out from under it.
+    app.halogen()
+        .update::<CategoryResource>(
+            "news",
+            section("News", "news").set(Category::parent_id, Some(reviews.id)),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/news/edit");
+    app.halogen()
+        .update::<CategoryResource>(
+            "archive",
+            section("Archive", "archive").set(Category::parent_id, Some(news.id)),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/archive/edit");
+    assert_eq!(Category::find_or_fail(news.id).await?.parent_id, Some(reviews.id));
+    assert_eq!(Category::find_or_fail(archive.id).await?.parent_id, Some(news.id));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_select_finds_a_category_by_its_key_and_its_pages_by_its_slug(_app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let categories = CategoryResource::new();
+
+    // A relationship select holds a category's key, which an option form's URL carries, and the
+    // resource finds the category's pages by its slug.
+    assert_eq!(
+        categories.route_key_of(&editor, &news.id.to_string()).await?.as_deref(),
+        Some("news")
+    );
+    assert_eq!(categories.route_key_of(&editor, "424242").await?, None);
+    assert_eq!(categories.route_key_of(&editor, "news").await?, None);
     Ok(())
 }
 

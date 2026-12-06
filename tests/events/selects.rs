@@ -1,9 +1,13 @@
 //! The meetup form's selects: a venue booked, or its details fixed, from the meetup without leaving
-//! it, and the languages in the order the meetup speaks them.
+//! it, with the door code kept from those who don't open the venue, and the languages in the order
+//! the meetup speaks them.
+
+use std::collections::BTreeMap;
 
 use app::admin::resources::MeetupResource;
 use app::models::{Role, Venue};
 use halogen::testing::prelude::*;
+use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -69,6 +73,49 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
         .flash("option.value", booked.id.to_string())
         .flash("option.label", "Toong Hoàn Kiếm (Hanoi)");
     assert_eq!(Venue::find_or_fail(booked.id).await?.city, "Hanoi");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let moderator = staff(Role::Moderator).await?;
+    let loft = create!(Venue::factory() {
+        name: "The Forge Loft",
+        photos: Json(vec!["venues/hanoi-1.jpg".to_owned()]),
+        details: Json(BTreeMap::from([("Door code".to_owned(), "2468#".to_owned())])),
+    })
+    .await?;
+
+    // An editor may fix the venue, but its modal carries neither the details' field nor their values.
+    let modal = app
+        .halogen()
+        .edit_option_form::<MeetupResource>("venue_id", loft.id)
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(modal["record"]["name"], "The Forge Loft");
+    assert_eq!(modal["record"].get("details"), None);
+    assert!(!modal["form"].to_string().contains("\"details\""));
+    // Its photos upload for the venue it edits.
+    assert_eq!(
+        (&modal["resource"], &modal["recordKey"]),
+        (&json!("venues"), &json!(loft.id.to_string()))
+    );
+    let photo = modal["fileUrls"]["photos"]["venues/hanoi-1.jpg"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(photo.ends_with("/venues/hanoi-1.jpg"), "{photo}");
+
+    let modal = app
+        .halogen()
+        .edit_option_form::<MeetupResource>("venue_id", loft.id)
+        .acting_as(&moderator)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(modal["record"]["details"], json!({ "Door code": "2468#" }));
     Ok(())
 }
 

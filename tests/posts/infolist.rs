@@ -3,15 +3,18 @@
 //! the lazy Activity section with the comments it repeats, and the licensed cover that shows by a
 //! signed URL.
 
-use app::admin::actions::Publish;
+use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
 use app::models::{Comment, Post, Role, Stage, Tag, User};
+use halogen::Status;
 use halogen::action::{ActionName, EditAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::Value;
+
+use crate::edit_of;
 
 #[laravel::test]
 async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application) -> laravel::Result<()> {
@@ -332,5 +335,52 @@ async fn publish_and_the_original_follow_their_entries_as_the_post_offers_them(
         .has("resource.infolist.components.11.suffixAction.action")
         .missing("resource.infolist.components.11.suffixAction.state")
         .missing("resource.infolist.components.12.children.0.suffixAction.state");
+    Ok(())
+}
+
+#[laravel::test]
+async fn publishing_from_the_view_page_writes_nothing_once_the_writer_changed_the_post(
+    app: Application,
+) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Reviewed" }).await?;
+
+    // The editor reads the post on its View page, whose Publish beside the date carries the version
+    // that the editor read, as the row's and the header's do.
+    let reviewed = app
+        .halogen()
+        .show::<PostResource>(post.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .prop("resource.infolist.components.12.children.0.suffixAction.state.version")
+        .cloned()
+        .expect("the suffix Publish carries the post's version");
+    assert_eq!(reviewed, json!(0), "the version is the save counter");
+
+    // The writer saves a change after the editor opened the post.
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            edit_of(&post).set(Post::title, "Rewritten").version(reviewed.clone()),
+        )
+        .acting_as(&author)
+        .from(&app.halogen().edit_url::<PostResource>(post.id))
+        .await
+        .assert_redirect();
+
+    // The browser sends the state it received, which the save has made stale.
+    app.halogen()
+        .versions([(post.id, reviewed)])
+        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+        .acting_as(&editor)
+        .from(&app.halogen().show_url::<PostResource>(post.id))
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_action_halted()
+        .assert_notified(Status::Danger, "The post changed since you opened it.");
+    assert!(!Post::find_or_fail(post.id).await?.published);
     Ok(())
 }
