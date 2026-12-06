@@ -348,7 +348,10 @@ pub trait Resource<U>: Send + Sync {
     /// action that [requires the version](crate::action::ActionDefinition::requires_version),
     /// `version` is the record's version as the page or the row showed it: a record whose version
     /// differs is a `409` before the action runs, and a run without one isn't checked.
-    #[expect(clippy::too_many_arguments, reason = "the run's record, action, input and version, its relations' resources and its transaction")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the run's record, action, input and version, its relations' resources and its transaction"
+    )]
     fn run_action<'a>(
         &'a self,
         user: &'a U,
@@ -406,7 +409,10 @@ pub trait Resource<U>: Send + Sync {
     /// records whose run fails failed, rather than failing the run. For an action that requires
     /// versions, `versions` holds the rows' versions as the list showed them, by route key, and a
     /// record whose version differs is rejected as changed since the user selected it.
-    #[expect(clippy::too_many_arguments, reason = "the run's action, selection, versions and input, its relations' resources and its transaction")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the run's action, selection, versions and input, its relations' resources and its transaction"
+    )]
     fn run_bulk_action<'a>(
         &'a self,
         user: &'a U,
