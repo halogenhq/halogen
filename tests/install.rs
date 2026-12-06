@@ -325,11 +325,12 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
     );
     assert!(extensions.contains("registerHalogenPage('Calendar', () => import('./halogen/pages/calendar'));"));
     assert!(!extensions.contains("react"), "{extensions}");
-    // One compile of the renderer's stylesheet and the host's sources, with no second `tailwindcss` import,
-    // whose utilities would come after Halogen's and beat its variants.
+    // One compile of the renderer's stylesheet and the host's sources, its components and custom elements, with no
+    // second `tailwindcss` import, whose utilities would come after Halogen's and beat its variants.
     let theme = skeleton.read("resources/css/halogen/theme.css");
     assert!(theme.contains("@import '@halogenhq/react/app.css';"), "{theme}");
     assert!(theme.contains("@source '../../js/halogen';"), "{theme}");
+    assert!(theme.contains("@source '../../../public/halogen';"), "{theme}");
     assert!(!theme.contains("@import 'tailwindcss"), "{theme}");
 
     // The custom elements, which import no framework and need no build, registered in one module that every
