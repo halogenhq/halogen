@@ -9,7 +9,7 @@ use super::resources::respond;
 use super::{form_action_runs, verification};
 use crate::http::precognition::{self, Precognition};
 use crate::page::{Page, Registered};
-use crate::schema::{self, Status};
+use crate::schema::{self, PageComponent, Status};
 use crate::{ActionResult, Notification, Panel};
 
 /// A schema page, `GET {panel}/{slug}`, under the page's policy: its form as the user may see it, the
@@ -53,7 +53,7 @@ pub async fn show<P: Page>(
         ..page.schema()
     };
     Ok(inertia::render(
-        "Halogen/Pages/Show",
+        PageComponent::PagesShow,
         props! {
             page => schema,
             record => record,

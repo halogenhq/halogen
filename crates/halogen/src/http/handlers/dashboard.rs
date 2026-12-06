@@ -3,6 +3,7 @@ use laravel::prelude::*;
 
 use crate::Panel;
 use crate::http::PanelUser;
+use crate::schema::PageComponent;
 
 /// The panel's home page, `GET {panel}`: its dashboard's widgets that the user may see, with the
 /// dashboard's filters that the query string sets, validated. A panel without a dashboard links to
@@ -20,5 +21,5 @@ pub async fn show<U: PanelUser>(
         }
         None => Props::new(),
     };
-    Ok(inertia::render("Halogen/Dashboard", props).without_ssr())
+    Ok(inertia::render(PageComponent::Dashboard, props).without_ssr())
 }

@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
 use crate::http::{PanelUser, throttle};
+use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
 
 /// Link requests from one IP address, as in Filament's `RequestPasswordReset`.
@@ -44,7 +45,7 @@ pub struct ResetPassword {
 
 /// The form that asks for the login of the account to reset, `GET {panel}/forgot-password`.
 pub async fn show_forgot_password<U: PanelUser>() -> Page {
-    inertia::render("Halogen/Auth/RequestPasswordReset", props! {}).without_ssr()
+    inertia::render(PageComponent::AuthRequestPasswordReset, props! {}).without_ssr()
 }
 
 /// Emails a link to the panel's reset page to the user who logs in as the login given, when the
@@ -111,7 +112,7 @@ pub async fn show_reset_password<U: PanelUser>(
         None => false,
     };
     Ok(inertia::render(
-        "Halogen/Auth/ResetPassword",
+        PageComponent::AuthResetPassword,
         props! { token, login, isExpired => !is_valid },
     )
     .without_ssr())
