@@ -368,8 +368,7 @@ impl ActionResult {
     /// Reports a run that did part of its work: the steps in `completed` finished and those in
     /// `incomplete` didn't, for an action that does useful work before a later step fails, such as an
     /// issue emailed to its readers whose post to a partner's feed failed. The panel shows it as a
-    /// warning toast that lists both, never as a success, with the result's own toast's title when it
-    /// has one, which [`notify`](Self::notify) or a constructor sets.
+    /// warning toast titled "Done in part" that lists both, never as a success.
     pub fn partial(
         completed: impl IntoIterator<Item = impl Into<ActionStep>>,
         incomplete: impl IntoIterator<Item = impl Into<ActionStep>>,
@@ -540,8 +539,8 @@ impl ActionResult {
 }
 
 impl ActionResult {
-    /// The run's toast: its own, or for a run that did part of its work, a warning with its own
-    /// title, or the panel's, whose body lists the steps that finished and those that didn't.
+    /// The run's toast: its own, or for a run that did part of its work, a warning whose body lists the
+    /// steps that finished and those that didn't, titled by the panel or by a bulk run's summary.
     fn toast(&self, panel: &dyn Translate) -> Option<Notification> {
         let Some(partial) = &self.partial else {
             return self.notification.clone();
