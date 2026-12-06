@@ -46,7 +46,7 @@ describe('RelationManagerForm', () => {
         expect(screen.getByRole('button', { name: 'Save changes' })).toBeDefined();
     });
 
-    it('shows a locked record read-only, under the reason, with nothing to save', () => {
+    it('shows a locked record read-only, under the reason, with nothing to save', async () => {
         open({
             components: [
                 { component: 'Callout', heading: 'The post is published.', status: 'warning' },
@@ -54,7 +54,7 @@ describe('RelationManagerForm', () => {
             ] as AnyComponent[],
         } as Form);
         expect(screen.getByRole('note').textContent).toContain('The post is published.');
-        const field = screen.getByRole('textbox', { name: 'Title' });
+        const field = await screen.findByRole('textbox', { name: 'Title' });
         expect(field.getAttribute('aria-readonly')).toBe('true');
         const form = within(field.closest('form')!);
         expect(form.queryByRole('button', { name: 'Save changes' })).toBeNull();

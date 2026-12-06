@@ -54,9 +54,9 @@ function renderForm(
 }
 
 describe('FormRenderer', () => {
-    it('shows and requires a field while its condition holds, from the store alone', () => {
+    it('shows and requires a field while its condition holds, from the store alone', async () => {
         const store = renderForm();
-        const publishedAt = screen.getByLabelText('Published at');
+        const publishedAt = await screen.findByLabelText('Published at');
         expect(publishedAt.closest('[hidden]')).not.toBeNull();
         expect(publishedAt).toHaveProperty('disabled', true);
 
@@ -70,10 +70,10 @@ describe('FormRenderer', () => {
         expect(publishedAt.closest('[hidden]')).not.toBeNull();
     });
 
-    it('submits nothing for a hidden field that was filled', () => {
+    it('submits nothing for a hidden field that was filled', async () => {
         const store = renderForm();
         fireEvent.click(screen.getByRole('switch'));
-        fireEvent.change(screen.getByLabelText('Published at'), { target: { value: '2026-12-02T10:30:15' } });
+        fireEvent.change(await screen.findByLabelText('Published at'), { target: { value: '2026-12-02T10:30:15' } });
         fireEvent.click(screen.getByRole('switch'));
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello' } });
         const { values } = resolveForm(store.current.fields, store.current.values, 'create');
@@ -178,13 +178,13 @@ describe('FormRenderer', () => {
         expect(derived.current.values.slug).toBe('old-news');
     });
 
-    it("shows an entry's value from the record, which the form never submits", () => {
+    it("shows an entry's value from the record, which the form never submits", async () => {
         const schema = [
             ...components,
             { component: 'TextEntry', name: 'word_count', label: 'Words', hiddenOn: ['create'] },
         ] as AnyComponent[];
         const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
-        expect(screen.getByRole('group', { name: 'Words' }).textContent).toContain('3');
+        expect((await screen.findByRole('group', { name: 'Words' })).textContent).toContain('3');
         expect(store.current.values).not.toHaveProperty('word_count');
         cleanup();
         renderForm(undefined, schema);

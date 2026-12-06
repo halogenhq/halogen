@@ -2,9 +2,9 @@ import type {
     CodeEntry,
     ColorEntry,
     EntryComponent,
-    FieldComponent,
     KeyValueEntry,
     OptionLabel,
+    PresentedField,
     SelectOption,
     TextEntry,
 } from '@halogenhq/core';
@@ -15,34 +15,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 // Loaded on the first View page that shows Markdown or rich text, since it brings marked and DOMPurify.
 const RichText = lazy(() => import('@/components/entries/rich-text').then((module) => ({ default: module.RichText })));
-
-/** The fields that a View page can show as read-only values; the others show their disabled control. */
-export type PresentedField = Exclude<
-    FieldComponent,
-    { component: 'Hidden' | 'FileUpload' | 'Repeater' | 'Builder' | 'Slider' }
->;
-
-/**
- * Whether the View page shows the field as its read-only value, as `FieldValue` does. A field with affix actions, such
- * as a copy button, keeps its read-only control, which holds them.
- */
-export function isPresented(component: FieldComponent): component is PresentedField {
-    if ('suffixActions' in component && component.suffixActions?.length) return false;
-    if ('prefixActions' in component && component.prefixActions?.length) return false;
-    switch (component.component) {
-        case 'Hidden':
-        case 'FileUpload':
-        case 'Repeater':
-        case 'Builder':
-        case 'Slider':
-            return false;
-        // A rich editor's JSON document has no HTML to show, so it keeps its editor.
-        case 'RichEditor':
-            return !component.json;
-        default:
-            return true;
-    }
-}
 
 /**
  * A field of a View page without an infolist, as an entry shows it: its value as text, the label of the option it

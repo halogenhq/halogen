@@ -50,8 +50,11 @@ const builder = {
     ],
 };
 
-/** Renders the form over its store with `errors` as the server's, and keeps the latest store in `store.current`. */
-function renderForm(record?: ResourceRecord, errors: Record<string, string> = {}) {
+/**
+ * Renders the form over its store with `errors` as the server's once the field's chunk has loaded, and keeps the latest
+ * store in `store.current`.
+ */
+async function renderForm(record?: ResourceRecord, errors: Record<string, string> = {}) {
     const store: { current?: FormStore } = {};
     function Form() {
         const form = useFormStore([builder] as AnyComponent[], record ? 'edit' : 'create', record);
@@ -59,6 +62,7 @@ function renderForm(record?: ResourceRecord, errors: Record<string, string> = {}
         return <FormRenderer store={{ ...form, errors: { ...form.errors, ...errors } }} resourceUrl="/admin/pages" />;
     }
     render(<Form />);
+    await screen.findAllByRole('group', { name: 'Content' });
     return store as { current: FormStore };
 }
 
@@ -67,15 +71,17 @@ const gap = { type: 'spacer', data: { height: 24 } };
 
 describe('BuilderField', () => {
     it('adds a block of the type picked from its menu, with its fields defaults', async () => {
-        const store = renderForm();
+        const store = await renderForm();
         fireEvent.click(screen.getByRole('button', { name: 'Add to Content' }));
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Spacer' }));
         expect(store.current.values.content).toEqual([{ type: 'spacer', data: { height: 16 } }]);
         expect(screen.getByRole('group', { name: 'Spacer 1' })).toBeDefined();
     });
 
-    it('writes each block through the fields of its type, whose ids and conditions are the blocks', () => {
-        const store = renderForm({ content: [intro, { type: 'heading', data: { content: 'Usage', level: 'h3' } }] });
+    it('writes each block through the fields of its type, whose ids and conditions are the blocks', async () => {
+        const store = await renderForm({
+            content: [intro, { type: 'heading', data: { content: 'Usage', level: 'h3' } }],
+        });
         expect(store.current.values.content).toEqual([
             intro,
             { type: 'heading', data: { content: 'Usage', level: 'h3', anchor: '' } },
@@ -91,8 +97,8 @@ describe('BuilderField', () => {
         expect(document.getElementById('content.1.data.anchor')?.closest('[hidden]')).not.toBeNull();
     });
 
-    it('moves, clones and deletes blocks, up to its max items', () => {
-        const store = renderForm({ content: [intro, gap] });
+    it('moves, clones and deletes blocks, up to its max items', async () => {
+        const store = await renderForm({ content: [intro, gap] });
         fireEvent.click(screen.getByRole('button', { name: 'Move Spacer 2 up' }));
         expect(store.current.values.content).toEqual([gap, intro]);
         fireEvent.click(screen.getByRole('button', { name: 'Clone Heading 2' }));
@@ -102,8 +108,8 @@ describe('BuilderField', () => {
         expect(store.current.values.content).toEqual([intro, intro]);
     });
 
-    it('shows an error under the field of the block it names, and one of a block of no declared type on it', () => {
-        renderForm(
+    it('shows an error under the field of the block it names, and one of a block of no declared type on it', async () => {
+        await renderForm(
             { content: [intro, gap, { type: 'quote', data: {} }] },
             { 'content.1.data.height': 'The height field is required.', 'content.2': 'Item 3 is invalid.' },
         );
