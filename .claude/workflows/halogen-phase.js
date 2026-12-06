@@ -196,7 +196,7 @@ You are in a fresh git worktree. Run: git switch ${branch}
 Merge these lane branches with --no-ff, in order. Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outsideOwned.join('; ') || 'none'}): ${r.notes}`).join('\n')}
 Rebuild crates/halogen-react/dist and the demo's theme if packages/core or packages/react changed, then run the full checks once: ${FULL_CHECKS}
-${lastWave ? 'If the phase changed packages/core, packages/react or crates/halogen/src/http, run the full E2E (every renderer's scenario and visual projects) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
+${lastWave ? 'If the phase changed packages/core, packages/react or crates/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
 Fix integration breakage only. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
   )
