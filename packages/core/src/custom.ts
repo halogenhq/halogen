@@ -1,4 +1,4 @@
-import type { CustomColumn, CustomEntry, CustomField, ResourceRecord, Widget, Width } from './schema.gen';
+import type { ActionItem, CustomColumn, CustomEntry, CustomField, ResourceRecord, Widget, Width } from './schema.gen';
 import type { FieldProps } from './types';
 
 // What the host's own components receive from the server's `CustomField`, `CustomColumn`, `CustomEntry`,
@@ -30,5 +30,13 @@ export type CustomWidgetProps<P = unknown> = { widget: Widget; data: P };
 /** What a host's render hook component receives from its `HookComponent`: its `Props`. */
 export type RenderHookProps<P = unknown> = { props: P };
 
-/** What a host's page component receives from its `CustomPage`: the page's title, its content's width and its `Props`. */
-export type CustomPageProps<P = unknown> = { title: string; maxContentWidth?: Width | null; props: P };
+/**
+ * What a host's page component receives from its `CustomPage`: the page's title, its content's width, the actions in its
+ * header that the user may see, which the panel's layout draws, and its `Props`.
+ */
+export type CustomPageProps<P = unknown> = {
+    title: string;
+    maxContentWidth?: Width | null;
+    headerActions: ActionItem[];
+    props: P;
+};
