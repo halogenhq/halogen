@@ -73,7 +73,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
         .flash("conflict.version", &current)
         .flash("conflict.theirs.title", "Theirs")
         .flash("conflict.theirs.excerpt", "Original")
-        .missing_flash("toast");
+        .missing_flash("toasts");
     let reloaded = Post::find_or_fail(post.id).await?;
     assert_eq!(
         (
@@ -342,7 +342,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
         .await
         .assert_halogen()
         .flash("conflict.theirs.title", "Theirs")
-        .missing_flash("toast");
+        .missing_flash("toasts");
     assert_eq!(Post::find_or_fail(post.id).await?.excerpt.as_deref(), Some("Half"));
     Ok(())
 }

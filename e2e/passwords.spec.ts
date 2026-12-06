@@ -68,7 +68,7 @@ test("the staff form's password and its confirmation", async ({ page, browser, r
     const staff = await browser.newPage();
     await staff.goto('/admin/login');
     await staff.getByLabel('Email address').fill(`password-${run}@example.com`);
-    await staff.getByLabel('Password').fill('second-password');
+    await staff.getByLabel('Password', { exact: true }).fill('second-password');
     await staff.getByRole('button', { name: 'Log in' }).click();
     await staff.waitForURL('/admin/verify-email');
 });

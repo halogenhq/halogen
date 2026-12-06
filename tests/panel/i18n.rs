@@ -132,9 +132,9 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .flash("toast.title", "Đã bắt đầu nhập")
+        .flash("toasts.0.title", "Đã bắt đầu nhập")
         .flash(
-            "toast.body",
+            "toasts.0.body",
             "Đang nhập 1 dòng. Bạn sẽ nhận được thông báo khi hoàn tất.",
         );
     // Vietnamese has no plural, so one row reads as any other count does.

@@ -38,7 +38,7 @@ function prefetchOfAnEditPage(page: Page, timeout = 2000) {
 /** Logs in on the login page that the browser is on, without waiting for where it leads. */
 async function submitLogin(page: Page) {
     await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
+    await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Log in' }).click();
 }
 

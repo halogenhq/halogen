@@ -183,6 +183,13 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
                 .actions([
                     NotificationAction::new("View").url(url::to(&app.halogen().show_url::<SubscriberResource>(mai.id)))
                 ]),
+        )
+        // The hook's toast shows beside the create's.
+        .assert_notification(
+            Notification::new("Confirmation email sent")
+                .markdown_body("The link in it confirms **mai.pham@example.com**.")
+                .status(halogen::Status::Info)
+                .color(halogen::Color::Info),
         );
     app.assert_database_has(
         "subscribers",

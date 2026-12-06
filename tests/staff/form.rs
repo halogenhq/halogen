@@ -554,7 +554,7 @@ async fn the_password_section_saves_alone(app: Application) -> laravel::Result<(
         .await
         .assert_halogen()
         .flash("conflict.version", json!(saved.updated_at))
-        .missing_flash("toast");
+        .missing_flash("toasts");
     let kept = User::find_or_fail(tess.id).await?;
     assert!(laravel::hash::check("correct horse", kept.password.as_ref()).await);
     Ok(())

@@ -43,12 +43,12 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
         .follow_redirects()
         .await
         .assert_halogen()
-        .flash("toast.title", "Import started")
+        .flash("toasts.0.title", "Import started")
         .flash(
-            "toast.body",
+            "toasts.0.body",
             "2 rows are being imported. You'll get a notification once they're done.",
         )
-        .flash("toast.status", "info");
+        .flash("toasts.0.status", "info");
 
     let [post] = <[Post; 1]>::try_from(syndicated("https://partner.example/async-traits").await?).expect("one post");
     assert_eq!(post.title, "Async traits land");
