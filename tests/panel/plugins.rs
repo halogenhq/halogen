@@ -14,6 +14,7 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Widget, Widgets};
 use halogen::{AssetModule, Panel, Plugin};
+use halogen_react::React;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -22,7 +23,7 @@ use crate::support::staff;
 
 #[test]
 fn the_redirects_plugin_conforms() {
-    assert_plugin_conforms::<User, Redirects>();
+    assert_plugin_conforms::<User, Redirects, React>();
 }
 
 #[test]
@@ -110,7 +111,7 @@ impl Plugin<User> for Meetups {
         panel
             .dashboard::<AdminDashboard>()
             .resource::<MeetupCategoryResource>()
-            .asset_module(AssetModule::new("/build/meetups.js"))
+            .asset_module(AssetModule::new::<React>("/build/meetups.js"))
     }
 }
 
@@ -124,7 +125,7 @@ fn a_widget_that_no_module_of_the_plugin_lists_fails_the_boot_naming_it() {
         assert!(
             report.contains(&format!(
                 "- the `meetups` plugin's {owner} renders the component `NextMeetup`, which none of the plugin's \
-                 asset modules lists"
+                 asset modules for the renderer `react` or for custom elements lists"
             )),
             "{report}"
         );

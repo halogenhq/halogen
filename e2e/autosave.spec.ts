@@ -3,11 +3,10 @@
 // writer stops typing, quietly, and says that it saved. It creates a post named for the run.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, test, toast } from './support';
 
 const status = (page: Page) =>
     page.getByRole('status').filter({ hasText: /^(Unsaved changes|Saving…|Saved|Not saved)$/ });
-const toast = (page: Page, text: string) => page.locator('[data-slot="toast"]').filter({ hasText: text });
 
 test('a post saves on its own, and on mod+S, from a bar that stays in view', async ({ page, run }) => {
     await logIn(page);

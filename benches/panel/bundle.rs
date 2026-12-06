@@ -1,14 +1,13 @@
-//! The JavaScript a first visit to each page loads before it renders: the embedded bundle's entry, the page's own
-//! chunk and every module they import statically, as the browser fetches them. Modules that a page imports on demand
-//! (a modal, a chart, an icon that the schema names) come later, so they aren't counted.
+//! The JavaScript a first visit to each page loads before it renders: the renderer's entry, the page's own chunk and
+//! every chunk they import statically, as the browser fetches them, which the renderer's Vite manifest lists. Chunks
+//! that a page imports on demand (a modal, a chart, an icon that the schema names) come later, so they aren't counted.
 
-use std::collections::BTreeSet;
-use std::fs;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
-use std::path::{Path, PathBuf};
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use halogen::Renderer;
 use serde::{Deserialize, Serialize};
 
 /// The panel's pages, by the Inertia component that renders them.
@@ -30,27 +29,38 @@ pub struct Page {
     pub gzip_bytes: usize,
 }
 
-/// The initial JavaScript of each page of the bundle in `dist`.
-pub fn pages(dist: &Path) -> laravel::Result<Vec<Page>> {
-    let entry = fs::canonicalize(dist.join("app.js"))?;
-    let shell = graph([entry]);
+/// A chunk of Vite's manifest: its file, and the manifest's keys of the chunks it imports statically.
+#[derive(Deserialize)]
+struct Chunk {
+    file: String,
+    #[serde(default)]
+    imports: Vec<String>,
+}
+
+/// The initial JavaScript of each page of the renderer `R`'s bundle.
+pub fn pages<R: Renderer>() -> laravel::Result<Vec<Page>> {
+    let manifest: BTreeMap<String, Chunk> = serde_json::from_slice(file::<R>("manifest.json")?)?;
+    let entry = manifest
+        .iter()
+        .find_map(|(key, chunk)| (chunk.file == "app.js").then_some(key.as_str()))
+        .ok_or_else(|| laravel::Error::msg("the manifest has no app.js"))?;
     PAGES
         .iter()
         .map(|page| {
-            let chunk = shell
-                .iter()
-                .find_map(|module| page_chunk(module, page))
-                .ok_or_else(|| laravel::Error::msg(format!("the bundle in {} has no page {page}", dist.display())))?;
-            let modules = graph(shell.iter().cloned().chain([chunk]));
+            let key = format!("src/pages/{page}.tsx");
+            if !manifest.contains_key(&key) {
+                return Err(laravel::Error::msg(format!("the bundle has no page {page}")));
+            }
             let (mut bytes, mut gzip_bytes) = (0, 0);
-            for module in &modules {
-                let source = fs::read(module)?;
+            let files = graph(&manifest, [entry, key.as_str()]);
+            for path in &files {
+                let source = file::<R>(path)?;
                 bytes += source.len();
-                gzip_bytes += gzip_len(&source);
+                gzip_bytes += gzip_len(source);
             }
             Ok(Page {
                 page: (*page).to_owned(),
-                files: modules.len(),
+                files: files.len(),
                 bytes,
                 gzip_bytes,
             })
@@ -65,44 +75,25 @@ pub fn gzip_len(bytes: &[u8]) -> usize {
     encoder.finish().expect("compressing into memory").len()
 }
 
-/// The modules `roots` import statically, themselves included.
-fn graph(roots: impl IntoIterator<Item = PathBuf>) -> BTreeSet<PathBuf> {
-    let mut modules = BTreeSet::new();
-    let mut pending: Vec<PathBuf> = roots.into_iter().collect();
-    while let Some(module) = pending.pop() {
-        if !modules.insert(module.clone()) {
+/// The files of the manifest's chunks `roots` and of the chunks they import statically, themselves included.
+fn graph<'a>(manifest: &'a BTreeMap<String, Chunk>, roots: impl IntoIterator<Item = &'a str>) -> BTreeSet<&'a str> {
+    let (mut keys, mut files) = (BTreeSet::new(), BTreeSet::new());
+    let mut pending: Vec<&str> = roots.into_iter().collect();
+    while let Some(key) = pending.pop() {
+        if !keys.insert(key) {
             continue;
         }
-        let source = fs::read_to_string(&module).unwrap_or_default();
-        pending.extend(
-            static_imports(&source)
-                .filter_map(|specifier| fs::canonicalize(module.with_file_name("").join(specifier)).ok()),
-        );
+        if let Some(chunk) = manifest.get(key) {
+            files.insert(chunk.file.as_str());
+            pending.extend(chunk.imports.iter().map(String::as_str));
+        }
     }
-    modules
+    files
 }
 
-/// The relative modules that `source` imports statically: `import"./a.js"`, `import{b}from"./b.js"` and
-/// `export*from"./c.js"`. A dynamic `import("./d.js")` has a parenthesis where these have a quote.
-fn static_imports(source: &str) -> impl Iterator<Item = &str> {
-    ["from", "import"].into_iter().flat_map(move |keyword| {
-        source.match_indices(keyword).filter_map(move |(at, _)| {
-            let rest = source[at + keyword.len()..].trim_start();
-            let quote = rest.chars().next().filter(|quote| matches!(quote, '"' | '\'' | '`'))?;
-            let specifier = &rest[1..rest[1..].find(quote)? + 1];
-            ((specifier.starts_with("./") || specifier.starts_with("../")) && specifier.ends_with(".js"))
-                .then_some(specifier)
-        })
-    })
-}
-
-/// The chunk of `page` that `module`'s page map loads, as `"./pages/Dashboard.tsx":()=>…import("./Dashboard-….js")`.
-fn page_chunk(module: &Path, page: &str) -> Option<PathBuf> {
-    let source = fs::read_to_string(module).ok()?;
-    let key = format!("./pages/{page}.tsx\"");
-    let rest = &source[source.find(&key)? + key.len()..];
-    let rest = &rest[rest.find("import(")? + "import(".len()..];
-    let quote = rest.chars().next()?;
-    let specifier = &rest[1..rest[1..].find(quote)? + 1];
-    fs::canonicalize(module.with_file_name("").join(specifier)).ok()
+/// The bundle's file at `path`, as the renderer embeds it.
+fn file<R: Renderer>(path: &str) -> laravel::Result<&'static [u8]> {
+    R::ASSETS
+        .get(path)
+        .ok_or_else(|| laravel::Error::msg(format!("the bundle has no {path}")))
 }

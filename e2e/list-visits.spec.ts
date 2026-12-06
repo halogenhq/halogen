@@ -4,10 +4,11 @@
 // email addresses. It creates a draft named for the run.
 import type { Page, Request } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, navigation, test, toast } from './support';
 
-const sidebarLink = (page: Page, name: string) =>
-    page.locator('[data-slot="sidebar"]').getByRole('link', { name, exact: true });
+/** The sidebar's link to `name`, in the navigation that `label` names in the user's language. */
+const sidebarLink = (page: Page, name: string, label?: string) =>
+    navigation(page, label).getByRole('link', { name, exact: true });
 const isInertia = (request: Request) => !!request.headers()['x-inertia'];
 const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
 
@@ -17,7 +18,11 @@ async function total(page: Page) {
     return Number(summary.match(/of (\d+)/)![1]);
 }
 
-test('the posts list reloads only what changes, and a save invalidates its prefetch', async ({ page, run }) => {
+test('the posts list reloads only what changes, and a save invalidates its prefetch', async ({
+    page,
+    run,
+    renderer,
+}) => {
     const scripts: string[] = [];
     page.on(
         'request',
@@ -26,17 +31,12 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     await logIn(page);
 
     // The sidebar's icons come from their own chunks, not from the layout's: the Newsroom's shows instead of its
-    // items' own, in the label's first svg, ahead of its chevron.
-    await page
-        .locator('[data-sidebar="group-label"]', { hasText: 'Newsroom' })
-        .locator('svg')
-        .first()
-        .locator('path')
-        .first()
-        .waitFor({ state: 'attached' });
-    expect(scripts, 'the Newsroom icon loads as its own hashed chunk').toContainEqual(
-        expect.stringMatching(/^\/vendor\/halogen\/assets\/icons\/newspaper-[\w-]+\.js$/),
-    );
+    // items' own.
+    await expect
+        .poll(() => scripts, 'the Newsroom icon loads as its own hashed chunk')
+        .toContainEqual(
+            expect.stringMatching(new RegExp(`^/vendor/halogen-${renderer}/assets/icons/newspaper-[\\w-]+\\.js$`)),
+        );
 
     // A search keystroke reloads only the records, their abilities, URLs and actions, the query, and the header
     // widget, which follows the list's search.
@@ -71,7 +71,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
 
     await page.getByLabel('Title', { exact: true }).fill(`Fresh from the cache ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
+    await toast(page, 'Post created').waitFor();
     // A create lands on the new post's edit page.
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
 
@@ -111,10 +111,10 @@ test("a list returns to the user's last search, which a logout forgets for the n
         await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('halogen:list:'))),
         'the logout forgets the lists of the last user',
     ).toEqual([]);
-    await logIn(page, 'editor@example.com');
-    await sidebarLink(page, 'Posts').click();
-    await page.waitForURL('/admin/posts');
     // The editor works in Vietnamese.
+    await logIn(page, 'editor@example.com');
+    await sidebarLink(page, 'Posts', 'Điều hướng').click();
+    await page.waitForURL('/admin/posts');
     await expect(
         page.getByLabel('Tìm kiếm', { exact: true }),
         "the next user of the browser sees none of the last one's searches",

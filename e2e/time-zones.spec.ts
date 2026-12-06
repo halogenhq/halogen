@@ -4,7 +4,7 @@
 // reads the same times in Berlin time. It changes nothing.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, records, test } from './support';
 
 test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
 
@@ -14,17 +14,19 @@ test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
  */
 async function moments(page: Page, zone: string) {
     await page.goto('/admin/meetups');
-    const times = page.locator('[data-halogen-table] tbody time[datetime*="T"]');
+    const times = records(page.getByRole('table', { name: 'Meetups', exact: true })).getByRole('time');
     await expect(times.first()).toBeVisible();
     return times.evaluateAll(
         (elements, zone) =>
-            elements.map((element) => {
-                const at = new Date(element.getAttribute('datetime') ?? '');
-                const format = (timeZone: string) =>
-                    at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone });
-                const shown = element.getAttribute('title') ?? element.textContent;
-                return { shown, expected: format(zone), browser: format('America/New_York') };
-            }),
+            elements
+                .filter((element) => element.getAttribute('datetime')?.includes('T'))
+                .map((element) => {
+                    const at = new Date(element.getAttribute('datetime') ?? '');
+                    const format = (timeZone: string) =>
+                        at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone });
+                    const shown = element.getAttribute('title') ?? element.textContent;
+                    return { shown, expected: format(zone), browser: format('America/New_York') };
+                }),
         zone,
     );
 }

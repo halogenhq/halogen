@@ -9,8 +9,8 @@
 //! The bench empties the database `DATABASE_URL` names with `migrate:fresh --seed`, so the name must contain `bench`.
 //! It then grows the subscribers, the posts and the comments to each scale of `BENCH_ROWS` in turn, and at each
 //! measures the cases of `cases.rs`: each request's latency (p50 and p99), its queries, its payload and the heap it
-//! takes. It also measures the initial JavaScript of each page of the embedded bundle. Build it with the engine's
-//! feature, as `--no-default-features --features mysql` for MySQL and MariaDB.
+//! takes. It also measures the initial JavaScript of each page of the renderer's embedded bundle. Build it with the
+//! engine's feature, as `--no-default-features --features mysql` for MySQL and MariaDB.
 //!
 //! | Variable | Default | |
 //! |---|---|---|
@@ -37,6 +37,7 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
+use halogen_react::React;
 use laravel::testing::prelude::*;
 
 use crate::report::Report;
@@ -112,11 +113,10 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
             eprintln!("Seeded {rows} rows in {seed_seconds:.0} s, measuring…");
             scales.push(cases::run(&app, &settings, rows, seed_seconds).await?);
         }
-        let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/halogen/dist");
         let report = Report {
             engine: settings.engine.clone(),
             scales,
-            bundle: bundle::pages(&dist)?,
+            bundle: bundle::pages::<React>()?,
         };
 
         report.write(&settings.out)?;

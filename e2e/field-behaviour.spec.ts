@@ -1,7 +1,7 @@
 // Field behaviour: a category's slug follows its name until the user edits the slug, on the create page and on the
 // edit page, and the Post form shows its canonical URL disabled, with a hint, and never submits it. It creates two
 // categories named for the run, and saves a seeded syndicated post unchanged.
-import { expect, logIn, test } from './support';
+import { expect, logIn, records, test } from './support';
 
 test("a category's slug follows its name, and a disabled field submits nothing", async ({ page, run }) => {
     const name = page.getByLabel('Name', { exact: true });
@@ -36,7 +36,11 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     // A disabled field shows its hint, and the form never submits it: a syndicated post's canonical URL, which
     // only the posts import sets, in the collapsed "Search engines" section.
     await page.goto('/admin/posts?search=accessible-forms-in-practice');
-    const edit = await page.locator('tbody a[href$="/edit"]').first().getAttribute('href');
+    const edit = await records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .getByRole('link')
+        .first()
+        .getAttribute('href');
     await page.goto(edit!);
     await page.getByRole('button', { name: 'Search engines' }).click();
     const canonical = page.getByLabel('Canonical URL', { exact: true });

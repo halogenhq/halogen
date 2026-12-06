@@ -44,7 +44,7 @@ test("the staff form's password and its confirmation", async ({ page, browser, r
     await type(page, 'short');
     await password(page).evaluate((input) => input.removeAttribute('minlength'));
     await save(page);
-    await page.locator('#password-error').waitFor();
+    await expect(password(page), 'the server marks the password invalid').toHaveAttribute('aria-invalid', 'true');
     await expect(password(page), 'a server error keeps the typed password').toHaveValue('short');
     await expect(confirmation(page), 'and its confirmation').toHaveValue('short');
 

@@ -27,12 +27,9 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     // Tabs: the open tab follows the URL, and a field that fails to save marks its tab.
     await page.goto('/admin/staff/create');
     await expect(
-        page
-            .locator('[data-orientation="vertical"]')
-            .filter({ has: tab(page, 'Profile') })
-            .first(),
+        page.getByRole('tablist').filter({ has: tab(page, 'Profile') }),
         "a person's settings read down a vertical list of tabs",
-    ).toBeVisible();
+    ).toHaveAttribute('aria-orientation', 'vertical');
     await expect(tab(page, 'Profile'), 'the first tab opens').toHaveAttribute('aria-selected', 'true');
     await tab(page, 'Beats').click();
     await page.waitForURL('/admin/staff/create?tab=beats');
