@@ -18,7 +18,10 @@ function day(days: number) {
 /** Waits until the widgets have loaded, and none shows its skeleton. */
 async function loaded(page: Page, region: string) {
     await page.getByRole('region', { name: region }).waitFor();
-    await page.locator('section [role=status]').first().waitFor({ state: 'detached' });
+    await page
+        .getByRole('status', { name: /^Loading / })
+        .first()
+        .waitFor({ state: 'detached' });
 }
 
 test("the dashboard's widgets and filters", async ({ page, browser }) => {
@@ -27,14 +30,11 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await expect(page.getByText('New each day over 30 days'), 'the audience figures show with the page').toHaveCount(1);
     const subscribers = page.getByRole('region', { name: 'New subscribers' });
     await expect(
-        subscribers.locator('[data-slot=chart] svg').first(),
+        subscribers.getByRole('img', { includeHidden: true }),
         "the new subscribers' chart draws once its data loads",
     ).toBeVisible();
-    await expect(page.locator('section [role=status]'), 'no widget still shows its skeleton').toHaveCount(0);
-    await expect(
-        subscribers.locator('[aria-hidden=true] [data-slot=chart]'),
-        'the drawing is hidden from assistive technology',
-    ).toHaveCount(1);
+    await expect(page.getByRole('status', { name: /^Loading / }), 'no widget still shows its skeleton').toHaveCount(0);
+    await expect(subscribers.getByRole('img'), 'the drawing is hidden from assistive technology').toHaveCount(0);
     await subscribers.getByText('Show the data').click();
     await expect(
         subscribers.getByRole('table').getByRole('row'),
@@ -69,13 +69,15 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     ).toHaveAttribute('href', /#map=\d+\/[\d.]+\/[\d.]+$/);
     const fees = page.getByRole('region', { name: 'Writer fees this month' });
     await expect(fees, 'an admin sees the writer fees').toHaveCount(1);
-    await expect(fees.locator('dd').first(), 'the writer fees show in dong, even when none').toContainText('₫');
+    await expect(fees.getByRole('definition').first(), 'the writer fees show in dong, even when none').toContainText(
+        '₫',
+    );
     await audit(page, 'the dashboard');
 
     // axe opens a page of its own in the context, which a context of `browser.newPage()` refuses.
     const dark = await (await browser.newContext({ colorScheme: 'dark' })).newPage();
     await logIn(dark);
-    await dark.getByRole('region', { name: 'New subscribers' }).locator('[data-slot=chart] svg').first().waitFor();
+    await dark.getByRole('region', { name: 'New subscribers' }).getByRole('img', { includeHidden: true }).waitFor();
     await loaded(dark, 'New subscribers');
     await audit(dark, 'the dashboard in dark mode');
 
@@ -105,7 +107,7 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
 
     // The posts' weekly chart counts what the list shows, so the "My posts" toggle reloads it with the records.
     await page.goto('/admin/posts');
-    await page.getByRole('region', { name: 'Published per week' }).locator('[data-slot=chart] svg').first().waitFor();
+    await page.getByRole('region', { name: 'Published per week' }).getByRole('img', { includeHidden: true }).waitFor();
     const reload = page.waitForRequest(
         (request) => request.headers()['x-inertia-partial-data']?.includes('widget:posts-per-week') ?? false,
     );

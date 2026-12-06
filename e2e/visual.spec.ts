@@ -5,13 +5,13 @@
 // at once. The seed dates its records from the day of the run, so whatever shows a date or follows the calendar is
 // masked: every `<time>`, which `visual.css` holds at one width, a chart's dates, the audience's monthly growth and
 // this month's writer fees; the daily and weekly charts count back from the day of the run and stay. The screenshots
-// come first in the run, on the seed as it is. `npx playwright test --project=visual --update-snapshots` writes new
-// baselines.
+// come first in the run, on the seed as it is. Each renderer has its own baselines, under its project's name, and
+// `npx playwright test --project=react visual --update-snapshots` writes React's again.
 import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, records, test } from './support';
 
 // The panel's CSP would refuse the style element that applies `visual.css`; `csp.spec.ts` covers the policy.
 test.use({ timezoneId: 'UTC', locale: 'en-US', reducedMotion: 'reduce', bypassCSP: true });
@@ -23,15 +23,17 @@ const VIEWPORTS = [
 ];
 
 /** The widget headed `heading` in `root`. */
-const widget = (root: Page | Locator, heading: string) =>
-    root.getByRole('heading', { name: heading, exact: true }).locator('xpath=ancestor::section[1]');
+const widget = (root: Page | Locator, heading: string) => root.getByRole('region', { name: heading, exact: true });
 
 /** What shows the day of the run, or follows the calendar, in `root`. */
 const dated = (root: Page | Locator): Locator[] => [
-    root.locator('time'),
+    root.getByRole('time', { includeHidden: true }),
+    // A chart's dates, which its drawing, hidden from assistive technology, writes along its axis: Recharts names the
+    // group of the axis's labels by its class, and no role reaches it.
+    // eslint-disable-next-line playwright/no-raw-locators
     root.locator('.recharts-xAxis-tick-labels'),
-    widget(root, 'Audience growth').locator('[data-slot=chart]'),
-    widget(root, 'Writer fees this month').locator('dd'),
+    widget(root, 'Audience growth').getByRole('img', { includeHidden: true }),
+    widget(root, 'Writer fees this month').getByRole('definition'),
 ];
 
 /**
@@ -40,20 +42,21 @@ const dated = (root: Page | Locator): Locator[] => [
  */
 async function settle(page: Page) {
     await page.waitForLoadState('networkidle');
+    // What still loads shows a skeleton: a part that is busy, or a widget's status that says it loads.
     await page.evaluate(async () => {
-        for (const skeleton of document.querySelectorAll('[data-slot=skeleton]')) {
-            skeleton.scrollIntoView({ block: 'center' });
+        for (const part of document.querySelectorAll('[aria-busy="true"], [role="status"][aria-label^="Loading "]')) {
+            part.scrollIntoView({ block: 'center' });
             for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
         }
     });
-    await expect(page.locator('[data-slot=skeleton]')).toHaveCount(0);
+    await expect(page.getByRole('status', { name: /^Loading / })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('[aria-busy="true"]').length)).toBe(0);
     await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 /** The row of the first seeded post that is still a draft, which offers Publish. */
 const draft = (page: Page) =>
-    page
-        .locator('tbody tr[data-record-row]')
+    records(page.getByRole('table', { name: 'Posts', exact: true }))
         .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
         .first();
 

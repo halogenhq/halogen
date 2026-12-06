@@ -3,7 +3,7 @@
 // which value to keep where both changed a field. It creates a staff member whose email is unique to the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, test, toast } from './support';
 
 /** A logged-in session of its own, with its own cookies. */
 async function session(browser: Browser) {
@@ -15,7 +15,7 @@ async function session(browser: Browser) {
 const name = (page: Page) => page.getByLabel('Name', { exact: true });
 const email = (page: Page) => page.getByLabel('Email', { exact: true });
 /** The toast of a save that went through. */
-const saved = (page: Page) => page.locator('[data-slot="toast"]').filter({ hasText: 'Staff member saved' }).first();
+const saved = (page: Page) => toast(page, 'Staff member saved').first();
 
 /** Saves the page's edit form and waits for the edit page it lands back on. */
 async function save(page: Page) {

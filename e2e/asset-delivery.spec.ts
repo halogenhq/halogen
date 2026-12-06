@@ -1,8 +1,8 @@
-// How the panel's bundle reaches the browser on the posts list and the post form: every script and the stylesheet
+// How the renderer's bundle reaches the browser on the posts list and the post form: every script and the stylesheet
 // arrive compressed and `immutable`, the icons included, and a reload asks the server for none of them again. Then the
 // Calendar, the demo's asset module's page: the entry and each shared module load once, at their content hashes, no
-// chunk imports them, and the module's imports resolve to the panel's own React, Inertia router and registry. It
-// changes nothing on the server.
+// chunk imports them, and the module's registry is the panel's own. On React, the module's imports resolve to the
+// panel's own React and Inertia router. It changes nothing on the server.
 import type { Page, Response } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -11,14 +11,15 @@ import { expect, logIn, test } from './support';
 declare global {
     interface Window {
         __REACT_DEVTOOLS_GLOBAL_HOOK__?: { renderers: { currentDispatcherRef: unknown }[] };
+        e2eDocument?: string;
     }
 }
 
-/** The responses of the panel's bundle, from now on. */
-function bundle(page: Page): Response[] {
+/** The responses of the bundle of `renderer`, from now on. */
+function bundle(page: Page, renderer: string): Response[] {
     const responses: Response[] = [];
     page.on('response', (response) => {
-        if (new URL(response.url()).pathname.startsWith('/vendor/halogen-react/')) responses.push(response);
+        if (new URL(response.url()).pathname.startsWith(`/vendor/halogen-${renderer}/`)) responses.push(response);
     });
     return responses;
 }
@@ -33,14 +34,33 @@ async function expectCompressedAndImmutable(responses: Response[]): Promise<void
     }
 }
 
-test("the bundle's delivery", async ({ page }) => {
+/**
+ * Opens the Calendar once the dashboard's components have loaded, so that only the Calendar's document counts, and
+ * returns the scripts of the bundle of `renderer` that it loads: the entry, the shared modules of the import map and
+ * the chunks.
+ */
+async function calendarScripts(page: Page, renderer: string): Promise<URL[]> {
     await logIn(page);
-    const responses = bundle(page);
+    await page.waitForLoadState('networkidle');
+    const responses = bundle(page, renderer);
+    await page.goto('/admin/calendar');
+    await page.getByRole('table', { name: /^Posts and meetups in / }).waitFor();
+    await page.waitForLoadState('networkidle');
+    return responses.map((response) => new URL(response.url())).filter((url) => url.pathname.endsWith('.js'));
+}
+
+/** The entry and the shared modules of the import map among `scripts`. */
+const entries = (scripts: URL[], renderer: string) =>
+    scripts.filter((url) => new RegExp(`^/vendor/halogen-${renderer}/(app|runtime/[\\w-]+)\\.js$`).test(url.pathname));
+
+test("the bundle's delivery", async ({ page, renderer }) => {
+    await logIn(page);
+    const responses = bundle(page, renderer);
 
     // The search field, the column and filter menus, the sidebar's toggle and the user menu show their icons, each a
     // chunk named by its content hash.
     await page.goto('/admin/posts');
-    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     const icons = responses
         .map((response) => new URL(response.url()).pathname)
@@ -61,7 +81,7 @@ test("the bundle's delivery", async ({ page }) => {
     await page.waitForLoadState('networkidle');
     responses.length = 0;
     await page.reload();
-    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(
         responses.filter((response) => response.status() === 304).map((response) => response.url()),
@@ -69,7 +89,48 @@ test("the bundle's delivery", async ({ page }) => {
     ).toEqual([]);
 });
 
-test("the host's asset module shares the panel's modules", async ({ page }) => {
+test("the host's asset module shares the panel's modules and registry", async ({ page, renderer }) => {
+    const scripts = await calendarScripts(page, renderer);
+
+    // The entry and each module of the import map load once, at their content hashes, and no chunk imports one of
+    // them, which would load a second instance of it at the URL without its hash.
+    const shared = entries(scripts, renderer);
+    expect(
+        shared.map((url) => url.pathname).filter((path) => path.endsWith('/app.js')),
+        'the page loads app.js once',
+    ).toHaveLength(1);
+    for (const url of shared) {
+        expect(url.searchParams.get('id'), `${url.pathname} loads at its content hash`).toMatch(/^\w+$/);
+        expect(
+            shared.filter((other) => other.pathname === url.pathname),
+            `${url.pathname} loads once`,
+        ).toHaveLength(1);
+    }
+    for (const url of new Set(scripts.map((url) => url.href))) {
+        const path = new URL(url).pathname;
+        expect(
+            await (await page.request.get(url)).text(),
+            `${path} imports neither the entry nor a shared module`,
+        ).not.toMatch(/["'](?:\.{1,2}\/)+(?:app|runtime\/[\w-]+)\.js["']/);
+    }
+
+    // `@halogenhq/core/registry` resolves to the registry where the asset module registered the Calendar.
+    const registered = await page.evaluate(async () => {
+        const specifier = '@halogenhq/core/registry';
+        const registry = await import(specifier);
+        try {
+            registry.registerHalogenPage('Calendar', () => Promise.resolve({ default: () => null }));
+            return '';
+        } catch (error) {
+            return String(error);
+        }
+    });
+    expect(registered, "the host's registry is the one where the asset module registered").toContain(
+        'registered already',
+    );
+});
+
+test("the host's asset module shares the panel's React and router", { tag: '@react' }, async ({ page, renderer }) => {
     await page.addInitScript(() => {
         const renderers: { currentDispatcherRef: unknown }[] = [];
         Object.assign(window, {
@@ -85,78 +146,38 @@ test("the host's asset module shares the panel's modules", async ({ page }) => {
             },
         });
     });
-    await logIn(page);
-    // The dashboard's components finish loading first, so that only the Calendar's document is counted.
-    await page.waitForLoadState('networkidle');
-    const responses = bundle(page);
-    await page.goto('/admin/calendar');
-    await page.locator('[data-calendar]').waitFor();
-    await page.waitForLoadState('networkidle');
-
-    // The entry and each module of the import map load once, at their content hashes, and no chunk imports one of
-    // them, which would load a second instance of it at the URL without its hash.
-    const scripts = responses.map((response) => new URL(response.url())).filter((url) => url.pathname.endsWith('.js'));
-    const entries = scripts.filter((url) => /^\/vendor\/halogen-react\/(app|runtime\/[\w-]+)\.js$/.test(url.pathname));
+    const scripts = await calendarScripts(page, renderer);
     expect(
-        entries.map((url) => url.pathname).filter((path) => path.endsWith('/app.js')),
-        'the page loads app.js once',
-    ).toHaveLength(1);
-    for (const url of entries) {
-        expect(url.searchParams.get('id'), `${url.pathname} loads at its content hash`).toMatch(/^\w+$/);
-        expect(
-            entries.filter((other) => other.pathname === url.pathname),
-            `${url.pathname} loads once`,
-        ).toHaveLength(1);
-    }
-    expect(
-        entries.map((url) => url.pathname),
+        entries(scripts, renderer).map((url) => url.pathname),
         "the Calendar's imports load the import map's modules",
     ).toEqual(
         expect.arrayContaining([
-            '/vendor/halogen-react/runtime/react.js',
-            '/vendor/halogen-react/runtime/inertia-react.js',
+            `/vendor/halogen-${renderer}/runtime/react.js`,
+            `/vendor/halogen-${renderer}/runtime/inertia-react.js`,
         ]),
     );
-    for (const url of new Set(scripts.map((url) => url.href))) {
-        const path = new URL(url).pathname;
-        expect(
-            await (await page.request.get(url)).text(),
-            `${path} imports neither the entry nor a shared module`,
-        ).not.toMatch(/["'](?:\.{1,2}\/)+(?:app|runtime\/[\w-]+)\.js["']/);
-    }
 
-    // `react`, `@inertiajs/react` and `@halogenhq/core/registry` resolve to the panel's own instances: the React that
-    // the panel's one React DOM renders with, the router of its visits, and the registry where the asset module
-    // registered the Calendar.
+    // `react` and `@inertiajs/react` resolve to the panel's own instances: the React that the panel's one React DOM
+    // renders with, and the router of its visits.
     const shared = await page.evaluate(async () => {
-        const specifiers = ['react', '@inertiajs/react', '@halogenhq/core/registry'];
-        const [react, inertia, registry] = await Promise.all(specifiers.map((specifier) => import(specifier)));
+        const specifiers = ['react', '@inertiajs/react'];
+        const [react, inertia] = await Promise.all(specifiers.map((specifier) => import(specifier)));
         const renderers = window.__REACT_DEVTOOLS_GLOBAL_HOOK__?.renderers ?? [];
-        let registered = '';
-        try {
-            registry.registerHalogenPage('Calendar', () => Promise.resolve({ default: () => null }));
-        } catch (error) {
-            registered = String(error);
-        }
-        document.body.dataset.e2eDocument = 'kept';
+        window.e2eDocument = 'kept';
         inertia.router.visit('/admin/posts');
         return {
             renderers: renderers.length,
             react:
                 renderers[0]?.currentDispatcherRef ===
                 react.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE,
-            registered,
         };
     });
     expect(shared.renderers, 'one React DOM renders the panel').toBe(1);
     expect(shared.react, "the host's React is the one the panel renders with").toBe(true);
-    expect(shared.registered, "the host's registry is the one where the asset module registered").toContain(
-        'registered already',
-    );
     await page.waitForURL('/admin/posts');
-    await expect(page.getByRole('table')).toBeVisible();
-    await expect(
-        page.locator('body[data-e2e-document="kept"]'),
+    await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
+    expect(
+        await page.evaluate(() => window.e2eDocument),
         "the host's router makes the panel's visit, with no document swap",
-    ).toHaveCount(1);
+    ).toBe('kept');
 });
