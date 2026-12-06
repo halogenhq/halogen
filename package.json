@@ -14,5 +14,8 @@
     },
     "engines": {
         "node": ">=24"
+    },
+    "devDependencies": {
+        "lucide-static": "1.85.0"
     }
 }
