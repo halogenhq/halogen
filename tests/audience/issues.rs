@@ -502,6 +502,26 @@ async fn a_new_issue_is_scheduled_for_next_monday_morning_in_hanoi(app: Applicat
 }
 
 #[laravel::test]
+async fn an_issue_is_scheduled_for_a_time_to_come(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    // Monday, 10:00 in Hanoi: this morning's issue time has passed, and next Monday's is to come.
+    app.travel_to("2026-12-07T03:00:00Z".parse::<Timestamp>().expect("an instant"));
+    let schedule = |send_at: &str| {
+        let input = json!({ "number": 1, "subject": "Rust", "status": "scheduled", "send_at": send_at });
+        step(app.halogen().store_raw::<IssueResource>(input), &editor, "send_at")
+    };
+
+    let response = schedule("2026-12-07T01:00:00Z").await;
+    assert_invalid(&response, &["send_at"]);
+    assert_eq!(
+        response.json()["errors"]["send_at"],
+        json!(["The send at field must be a date after now."])
+    );
+    assert_valid(&schedule("2026-12-14T01:00:00Z").await);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let mail = mail::fake();

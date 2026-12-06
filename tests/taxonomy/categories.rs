@@ -112,6 +112,46 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
 }
 
 #[laravel::test]
+async fn a_taken_slug_shows_as_the_editor_leaves_it(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    create!(Category::factory() { name: "News", slug: "news" }).await?;
+
+    let create = app
+        .halogen()
+        .create::<CategoryResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(create.form_field("slug")["liveValidation"], true);
+    assert_eq!(create.form_field("name").get("liveValidation"), None);
+
+    // The browser asks about the slug alone, over Precognition, before the name is even typed.
+    let validate = |slug: &str| {
+        app.halogen()
+            .store::<CategoryResource>(section("", slug))
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .header("precognition", "true")
+            .header("precognition-validate-only", "slug")
+    };
+    validate("news")
+        .await
+        .assert_status(422)
+        .assert_json_path("errors.slug.0", "The slug has already been taken.")
+        .assert_json_missing_path("errors.name");
+    validate("guides")
+        .await
+        .assert_no_content()
+        .assert_header("precognition-success", "true");
+    assert_eq!(
+        Category::query().count().await?,
+        1,
+        "a Precognition request writes nothing"
+    );
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_name_is_unique_among_the_top_level_categories(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let news = create!(Category::factory() { name: "News", slug: "news" }).await?;

@@ -86,6 +86,11 @@ async fn the_excerpt_is_a_nullable_textarea_that_a_ready_post_needs(app: Applica
     assert_eq!(excerpt["rows"], 3);
     assert_eq!(excerpt["autosize"], true);
     assert_eq!(
+        excerpt["belowContent"],
+        json!([{ "type": "characterCount" }]),
+        "it counts toward its 500"
+    );
+    assert_eq!(
         excerpt["requiredWhen"],
         json!({ "op": "eq", "field": "stage", "value": "ready" })
     );
@@ -710,8 +715,12 @@ async fn the_seo_title_follows_the_title_and_the_canonical_url_is_set_on_import(
         .assert_halogen();
     let canonical = edit.form_field("canonical_url");
     assert_eq!(
-        (&canonical["hint"], &canonical["hintIcon"]),
-        (&json!("Set on import"), &json!("lock"))
+        (&canonical["hintHtml"], &canonical["hintColor"], &canonical["hintIcon"]),
+        (&json!("Set on <strong>import</strong>"), &json!("info"), &json!("lock"))
+    );
+    assert_eq!(
+        canonical["hintIconTooltip"],
+        "An imported post points search engines at the address where it first ran."
     );
     edit.assert_form_field_disabled("canonical_url")
         .equals("record.canonical_url", "https://old.test/a");

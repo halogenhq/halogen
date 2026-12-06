@@ -7,7 +7,6 @@ use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table,
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::{Dates, Timestamp, ToSpan};
-use laravel::validation::Rule;
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
 use crate::admin::navigation::Desk;
@@ -96,7 +95,7 @@ impl MeetupResource {
                         TextInput::new(Meetup::stream_url)
                             .label("Stream URL")
                             .url()
-                            .rule(Rule::starts_with(["https://"]))
+                            .starts_with(["https://"])
                             .validation_attribute("stream address")
                             .required(),
                     )),
@@ -177,7 +176,7 @@ impl MeetupResource {
                             Toggle::new(Speaker::keynote),
                             TextInput::new(Speaker::email)
                                 .email()
-                                .required_when(field(Speaker::keynote).is_true()),
+                                .required_if_accepted(Speaker::keynote),
                         ))
                     })
                     .item_label(Speaker::name)

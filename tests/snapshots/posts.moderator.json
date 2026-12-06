@@ -141,6 +141,11 @@
         "label": "Excerpt",
         "required": false,
         "helperText": "The teaser under the headline, which a post needs before it's ready.",
+        "belowContent": [
+          {
+            "type": "characterCount"
+          }
+        ],
         "columnSpan": {
           "default": "full"
         },
@@ -340,8 +345,10 @@
             "label": "Canonical URL",
             "required": false,
             "disabled": true,
-            "hint": "Set on import",
+            "hintHtml": "Set on <strong>import</strong>",
+            "hintColor": "info",
             "hintIcon": "lock",
+            "hintIconTooltip": "An imported post points search engines at the address where it first ran.",
             "nullable": true
           }
         ],
