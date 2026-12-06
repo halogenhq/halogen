@@ -105,7 +105,7 @@
                 "../../crates/halogen-react/dist/assets/data-table-????????.js"
             ],
             "gzip": true,
-            "limit": "25 kB"
+            "limit": "30 kB"
         },
         {
             "name": "The posts list's whole first load: the shell, the layout, the page, and every chunk and icon they import",

@@ -20,6 +20,7 @@
 **Design notes**
 - **Why cards by default:** Filament 6 made `stackedOnMobile()` opt-in. Every Halogen resource is a list someone triages on a phone (moderators, editors), and the audit measured a 1,274 px table in a 340 px box, so Halogen turns it on and lets a resource opt out.
 - **Typed closures, not classes:** `record_color` and the `*_using` closures return typed colors and icons, so the design system and the CSP stay in control (Filament's `recordClasses` takes raw classes).
+- **Budget:** the posts list's page and table rise from 25 kB to 30 kB gzipped, measured at 29.2 kB once T48.1–T48.4 landed. The table's own chunk carries the sticky header, the pinned columns, the column groups, the cells' presentation, the row clicks and tints and the expansion toggles that every list draws; the cards, their sort and a row's expansion load apart from it, as `React.lazy` chunks.
 
 **Acceptance**
 - After scrolling the Subscribers list, its header is still in view, and on a 390 px phone the Posts row actions are reachable without a sideways scroll (E2E).
