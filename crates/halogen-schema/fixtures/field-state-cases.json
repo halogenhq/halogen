@@ -1,5 +1,5 @@
 {
-    "description": "Cases that every resolver of a form's field conditions must agree on: the Rust one in halogen (FieldStates::resolve) and the TypeScript one in packages/react/src/lib/expr.ts (resolveFields). Each case resolves the conditions of `fields`, in form order, over the submitted `values`. A field that a condition hides or disables submits nothing, and reads as null. When the conditions settle, `excluded` names the hidden or disabled fields and `required` those whose requiredWhen holds; when they never settle, `unsettled` names the fields whose state the last round changed.",
+    "description": "Cases that every resolver of a form's field conditions must agree on: the Rust one in halogen (FieldStates::resolve) and the TypeScript one in @halogenhq/core (resolveFields in packages/core/src/expr.ts). Each case resolves the conditions of `fields`, in form order, over the submitted `values`. A field that a condition hides or disables submits nothing, and reads as null. When the conditions settle, `excluded` names the hidden or disabled fields and `required` those whose requiredWhen holds; when they never settle, `unsettled` names the fields whose state the last round changed.",
     "cases": [
         {
             "name": "a field without conditions stays as it is",
