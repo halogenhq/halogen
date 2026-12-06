@@ -273,12 +273,12 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
         .chain(["not-a-key".to_owned()])
         .collect();
     let outcome = PostResource::new()
-        .run_bulk_action(&editor, "delete", &keys, Map::new(), &[], true)
+        .run_bulk_action(&editor, "delete", &keys, Default::default(), Map::new(), &[], true)
         .await?;
     assert_eq!(
-        (outcome.total, outcome.succeeded, outcome.failed),
+        (outcome.total(), outcome.succeeded(), outcome.failed()),
         (5, 2, 0),
-        "the published post and the bad keys are skipped"
+        "the published post and the bad keys are rejected"
     );
     events.assert_dispatched_times::<Deleted<Post>>(2);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
