@@ -5,7 +5,7 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use super::{Alignment, Breakpoint, is_false};
-use crate::Color;
+use crate::{Color, Icon};
 
 /// The props every built-in column has.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -37,6 +37,37 @@ pub struct ColumnBase {
     /// Text shown on hover or focus of the header.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header_tooltip: Option<String>,
+}
+
+/// The key under which a list's row carries its cells' [`CellState`]s, by column name. No model
+/// column can be named so.
+pub const CELL_STATES: &str = "$cells";
+
+/// What a column's closures, such as `tooltip_using`, give one record's cell. The list's row carries
+/// it under [`CELL_STATES`], and it wins over the column's own props.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct CellState {
+    /// The text shown on hover or focus of the cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
+    /// The color of the cell's value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// The icon of the cell's value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// The text shown, smaller, below the value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+impl CellState {
+    /// Whether no closure gave the cell anything.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// The color of the cells whose value is `value`, the column's value as the record carries it.

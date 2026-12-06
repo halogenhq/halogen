@@ -10,7 +10,8 @@ mod tab;
 
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
-pub use columns::icon_column::IconColumn;
+pub use columns::color_column::{ColorColumn, Colors};
+pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
 pub(crate) use filter::filter;
@@ -25,7 +26,8 @@ pub use tab::Tab;
 
 pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::schema::{
-    Alignment, Breakpoint, ColumnManagerLayout, FiltersLayout, RecordActionsPosition, TableDensity,
+    Alignment, Breakpoint, ColumnManagerLayout, DateStyle, FiltersLayout, FontFamily, FontWeight, IconSize,
+    RecordActionsPosition, TableDensity, TextSize,
 };
 
 /// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
@@ -75,6 +77,15 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     fn state(&self, _record: &M) -> Option<Value> {
         None
     }
+
+    /// What the column's closures, such as `tooltip_using`, give the cell of `record`.
+    fn cell_state(&self, _record: &M) -> Option<schema::CellState> {
+        None
+    }
+
+    /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
+    /// column's text as sanitized HTML.
+    fn render_value(&self, _value: &mut Value) {}
 }
 
 /// A filter of a `Table<M>`.
@@ -110,6 +121,14 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
 
     fn state(&self, record: &M) -> Option<Value> {
         (**self).state(record)
+    }
+
+    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+        (**self).cell_state(record)
+    }
+
+    fn render_value(&self, value: &mut Value) {
+        (**self).render_value(value);
     }
 }
 
@@ -653,11 +672,40 @@ impl<M: 'static> Table<M> {
     }
 
     /// The values that the table's computed columns compute from `record`, by column name, which
-    /// its row carries beside the record's attributes.
+    /// its row carries beside the record's attributes, and under [`CELL_STATES`](schema::CELL_STATES)
+    /// what the columns' closures, such as `tooltip_using`, give its cells, by column name.
     pub fn computed_states(&self, record: &M) -> Map<String, Value> {
-        self.shown_columns()
+        let mut states: Map<String, Value> = self
+            .shown_columns()
             .filter_map(|column| Some((column.column().name().to_owned(), column.state(record)?)))
-            .collect()
+            .collect();
+        let cells: Map<String, Value> = self
+            .shown_columns()
+            .filter_map(|column| {
+                let state = column.cell_state(record)?;
+                Some((column.column().name().to_owned(), serde_json::to_value(state).ok()?))
+            })
+            .collect();
+        if !cells.is_empty() {
+            states.insert(schema::CELL_STATES.into(), Value::Object(cells));
+        }
+        states
+    }
+
+    /// Renders the values of `records`, the list's paginator, as the columns show them: the text of
+    /// a [`markdown`](TextColumn::markdown) or [`html`](TextColumn::html) column becomes HTML that
+    /// the rich editor's allow-list sanitized, so that no page receives the text as written.
+    pub fn render_values(&self, records: &mut Value) {
+        let Some(rows) = records.get_mut("data").and_then(Value::as_array_mut) else {
+            return;
+        };
+        for row in rows {
+            for column in self.shown_columns() {
+                if let Some(value) = row.get_mut(column.column().name()) {
+                    column.render_value(value);
+                }
+            }
+        }
     }
 
     /// The constraints that the `filter[..]` values of a query string ask for, and those of the tab
@@ -1270,6 +1318,32 @@ mod tests {
         assert_eq!(table.sort_columns("title"), None);
         let admin = ready(table.visible_to(&Viewer { is_admin: true })).unwrap();
         assert_eq!(admin.computed_states(&Post)["score"], json!(3));
+    }
+
+    #[test]
+    fn rows_carry_their_cells_states_and_rendered_values() {
+        let table = Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::TITLE).tooltip_using(|_: &Post| Some("Pinned".to_owned())),
+                TextColumn::new(Post::BODY).markdown(),
+                IconColumn::new(Post::PUBLISHED).boolean().color_using(|_: &Post| None),
+            ))
+            .record_actions_position(RecordActionsPosition::BeforeCells);
+        assert_eq!(
+            table.computed_states(&Post),
+            Map::from_iter([(
+                schema::CELL_STATES.to_owned(),
+                json!({ "title": { "tooltip": "Pinned" } })
+            )])
+        );
+        assert_eq!(
+            serde_json::to_value(table.to_schema()).unwrap()["recordActionsPosition"],
+            json!("beforeCells")
+        );
+
+        let mut records = json!({ "data": [{ "title": "*Hi*", "body": "*Hi*" }], "total": 1 });
+        table.render_values(&mut records);
+        assert_eq!(records["data"][0], json!({ "title": "*Hi*", "body": "<em>Hi</em>" }));
     }
 
     #[test]

@@ -35,8 +35,9 @@ use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
 };
 use halogen::table::{
-    ColumnManagerLayout, DateFilter, IconColumn, ImageColumn, QueryFilter, RecordActionsPosition, RelationKey,
-    RelationValue, SelectFilter, Table, TableDensity, TernaryFilter, TextColumn,
+    ColorColumn, ColumnManagerLayout, DateFilter, DateStyle, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn,
+    QueryFilter, RecordActionsPosition, RelationKey, RelationValue, SelectFilter, Table, TableDensity, TernaryFilter,
+    TextColumn, TextSize,
 };
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status,
@@ -1834,7 +1835,7 @@ fn image_column() -> Vec<Value> {
         Table::<Post>::new()
             .columns((
                 TextColumn::new(Post::title),
-                ImageColumn::new(Post::cover).alt("Cover").circular().size(40),
+                ImageColumn::new(Post::cover).alt("Cover").circular().image_height(40),
                 ImageColumn::new(Post::gallery).decorative().stacked().limit(2),
             ))
             .to_schema(),
@@ -1847,6 +1848,133 @@ fn image_column() -> Vec<Value> {
             role("columnheader", "Gallery"),
         ],
     )]
+}
+
+fn column_presentation() -> Vec<Value> {
+    let rendered = |table: Table<Post>, records: Value| {
+        let mut page = json!({ "data": records });
+        table.render_values(&mut page);
+        list("", table.to_schema(), page["data"].take(), vec![])
+    };
+    let named = |mut case: Value, name: &str, expect: Vec<Value>| {
+        case["name"] = json!(name);
+        case["expect"] = Value::Array(expect);
+        case
+    };
+    vec![
+        named(
+            rendered(
+                Table::<Post>::new().columns((
+                    TextColumn::new(Post::title)
+                        .weight(FontWeight::Bold)
+                        .size(TextSize::Large),
+                    TextColumn::new(Post::slug).font_family(FontFamily::Mono),
+                    TextColumn::new(Post::content).markdown().line_clamp(2),
+                    TextColumn::new(Post::excerpt).words(3),
+                    TextColumn::new(Post::created_at).since().date_time_tooltip(),
+                    TextColumn::new(Post::published_at)
+                        .date_time()
+                        .date_style(DateStyle::Long)
+                        .timezone("America/New_York"),
+                    TextColumn::new(Post::tags)
+                        .bulleted()
+                        .limit_list(1)
+                        .expandable_limited_list(),
+                    TextColumn::new(Post::keywords).separator(",").badge(),
+                    TextColumn::computed("fee_cents", |_: &Post| 125_050)
+                        .label("Fee")
+                        .money("USD")
+                        .divide_by(100),
+                    TextColumn::computed("views", |_: &Post| 1_250_000)
+                        .label("Views")
+                        .compact()
+                        .locale("en-US"),
+                )),
+                json!([{
+                    "id": 1,
+                    "title": "Rust in production",
+                    "slug": "rust-in-production",
+                    "content": "**Fast** builds <script>alert(1)</script>",
+                    "excerpt": "What a year of Rust services taught us.",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "tags": ["rust", "ops"],
+                    "keywords": "rust, ops",
+                    "fee_cents": 125_050,
+                    "views": 1_250_000,
+                }]),
+            ),
+            "Markdown, cut words, type, a date on hover, bullets that expand, a separator, and divided and short numbers",
+            vec![
+                text("Fast"),
+                text("What a year…"),
+                text("ops"),
+                text("$1,250.50"),
+                text("1.3M"),
+                text("rust"),
+            ],
+        ),
+        named(
+            rendered(
+                Table::<Post>::new().columns((
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::status).badge(),
+                    IconColumn::new(Post::featured).boolean(),
+                )),
+                json!([{
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "featured": true,
+                    schema::CELL_STATES: {
+                        "status": { "color": "danger", "description": "Two seats left" },
+                        "featured": { "icon": "pin", "tooltip": "Pinned to the front page" },
+                    },
+                }]),
+            ),
+            "a tooltip, a color, an icon and a description that each row's closures give its cells",
+            vec![
+                text("Two seats left"),
+                text("published"),
+                role_named("img", "values.true"),
+            ],
+        ),
+        named(
+            rendered(
+                Table::<Post>::new().columns((
+                    TextColumn::new(Post::title),
+                    IconColumn::list(Post::channels)
+                        .icons([("email".to_owned(), Icon::Mail), ("web".to_owned(), Icon::Globe)])
+                        .size(IconSize::Large)
+                        .wrap(),
+                    ImageColumn::new(Post::gallery)
+                        .decorative()
+                        .square()
+                        .image_width(32)
+                        .stacked()
+                        .ring(3)
+                        .overlap(12)
+                        .limit(2)
+                        .wrap(),
+                    ColorColumn::new(Post::accent_color).copyable(),
+                )),
+                json!([{
+                    "id": 1,
+                    "title": "Rust in production",
+                    "channels": ["email", "web"],
+                    "gallery": ["/storage/a.jpg", "/storage/b.jpg", "/storage/c.jpg"],
+                    "accent_color": "#2563eb",
+                }]),
+            ),
+            "a list of icons, square stacked images with their rings, and a color that copies",
+            vec![
+                role("img", "email"),
+                role("img", "web"),
+                text("#2563eb"),
+                json!({ "role": "button", "name": { "message": "table.copy", "replace": { "label": "Accent color" } } }),
+            ],
+        ),
+    ]
 }
 
 fn filters() -> Vec<Value> {
@@ -2380,6 +2508,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             column_details(),
         ),
         ("image-column", "ImageColumn.", image_column()),
+        (
+            "column-presentation",
+            "Columns' Markdown, type, dates, lists and numbers, their cells' own states, icon lists, image stacks and ColorColumn.",
+            column_presentation(),
+        ),
         (
             "filters",
             "TernaryFilter, SelectFilter, DateFilter and QueryFilter.",

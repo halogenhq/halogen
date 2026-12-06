@@ -1081,10 +1081,10 @@ function ariaSort(direction: false | 'asc' | 'desc') {
 
 /**
  * Whether a cell may be a link: one with its own button, such as a copyable text's or the trigger of a text's tooltip,
- * can't hold one.
+ * can't hold one, nor can rendered HTML, whose own links a link can't hold.
  */
 function isLinkable(column: Column) {
-    return column.copyable !== true && !column.tooltip;
+    return column.copyable !== true && !column.tooltip && column.html !== true;
 }
 
 /**

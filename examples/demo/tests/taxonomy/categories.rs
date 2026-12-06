@@ -264,9 +264,11 @@ async fn the_accent_is_a_hex_color(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn a_category_shows_in_a_modal_from_its_row_with_its_posts_count(app: Application) -> laravel::Result<()> {
+async fn a_category_shows_in_a_modal_from_its_row_with_its_accent_and_posts_count(
+    app: Application,
+) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news", color: Some("#2563eb".to_owned()) }).await?;
     let author = staff(Role::Author).await?;
     for title in ["One", "Two"] {
         create!(Post::factory() { user: &author, title: title, category_id: news.id }).await?;
@@ -284,7 +286,10 @@ async fn a_category_shows_in_a_modal_from_its_row_with_its_posts_count(app: Appl
             "recordActions.news.view",
             json!({ "url": "http://localhost/admin/categories/news" }),
         )
-        .equals("resource.table.columns.2.name", "posts_count")
+        .equals("resource.table.columns.2.component", "ColorColumn")
+        .equals("resource.table.columns.2.copyable", true)
+        .equals("records.data.0.color", "#2563eb")
+        .equals("resource.table.columns.3.name", "posts_count")
         .equals("records.data.0.posts_count", 2);
     Ok(())
 }

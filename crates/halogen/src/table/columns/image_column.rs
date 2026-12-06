@@ -18,9 +18,10 @@ use crate::table::{Column, Table, TableColumn, column, option_text};
 /// says they need none (D37).
 ///
 /// ```ignore
-/// ImageColumn::new(User::avatar).alt("Avatar").circular().size(32)
+/// ImageColumn::new(User::avatar).alt("Avatar").circular().image_size(32)
+/// ImageColumn::new(Post::cover).alt("Cover").image_width(48).image_height(32)
 /// ImageColumn::new(Post::cover).decorative().default_url("/images/cover.png")
-/// ImageColumn::new(Team::avatars).alt("Member").circular().stacked().limit(3)
+/// ImageColumn::new(Team::avatars).alt("Member").circular().stacked().ring(3).overlap(12).limit(3)
 /// ImageColumn::new(Post::cover).alt("Cover").disk("local")
 /// ```
 pub struct ImageColumn<M, V, A = Undescribed> {
@@ -90,10 +91,28 @@ impl<M, V, A> ImageColumn<M, V, A> {
         self
     }
 
+    /// Crops the images to squares.
+    pub fn square(mut self) -> Self {
+        self.builtin.square = true;
+        self
+    }
+
     /// Sets the height of each image, in CSS pixels. It defaults to 40.
-    pub fn size(mut self, pixels: u16) -> Self {
+    pub fn image_height(mut self, pixels: u16) -> Self {
         self.builtin.size = Some(pixels);
         self
+    }
+
+    /// Sets the width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at
+    /// its height.
+    pub fn image_width(mut self, pixels: u16) -> Self {
+        self.builtin.image_width = Some(pixels);
+        self
+    }
+
+    /// Sets both the height and the width of each image, in CSS pixels.
+    pub fn image_size(self, pixels: u16) -> Self {
+        self.image_height(pixels).image_width(pixels)
     }
 
     /// Reads the images from the disk named `disk`: the column holds their paths, which the list
@@ -133,6 +152,39 @@ impl<M, V, A> ImageColumn<M, V, A> {
         V: List,
     {
         self.builtin.limit = Some(images);
+        self
+    }
+
+    /// Sets the width of the ring that sets each stacked image apart from the one it overlaps, in CSS
+    /// pixels, from 0 to 8. It defaults to 2.
+    ///
+    /// # Panics
+    ///
+    /// When `pixels` is over 8.
+    pub fn ring(mut self, pixels: u8) -> Self
+    where
+        V: List,
+    {
+        assert!(pixels <= 8, "a stacked image's ring is at most 8 pixels wide");
+        self.builtin.ring = Some(pixels);
+        self
+    }
+
+    /// Sets how far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.
+    pub fn overlap(mut self, pixels: u8) -> Self
+    where
+        V: List,
+    {
+        self.builtin.overlap = Some(pixels);
+        self
+    }
+
+    /// Wraps the images of a list onto more lines, rather than keeping them on one.
+    pub fn wrap(mut self) -> Self
+    where
+        V: List,
+    {
+        self.builtin.wrap = true;
         self
     }
 }
@@ -213,10 +265,10 @@ mod tests {
 
     #[test]
     fn an_image_is_described_or_decorative() {
-        let cover = schema(ImageColumn::new(Post::BODY).alt("Cover").circular().size(48));
+        let cover = schema(ImageColumn::new(Post::BODY).alt("Cover").circular().image_size(48));
         assert_eq!(cover["component"], json!("ImageColumn"));
         assert_eq!((&cover["alt"], &cover["circular"]), (&json!("Cover"), &json!(true)));
-        assert_eq!(cover["size"], json!(48));
+        assert_eq!((&cover["size"], &cover["imageWidth"]), (&json!(48), &json!(48)));
         assert!(cover.get("decorative").is_none());
 
         let cover = schema(ImageColumn::new(Post::TITLE).default_url("/cover.png").decorative());
@@ -230,5 +282,25 @@ mod tests {
         let tags = schema(ImageColumn::new(Post::TAGS).alt("Tag").stacked().limit(3).sortable());
         assert_eq!((&tags["stacked"], &tags["limit"]), (&json!(true), &json!(3)));
         assert_eq!(tags["sortable"], json!(true));
+
+        let tags = schema(
+            ImageColumn::new(Post::TAGS)
+                .decorative()
+                .square()
+                .stacked()
+                .ring(3)
+                .overlap(12)
+                .wrap(),
+        );
+        assert_eq!(
+            [&tags["square"], &tags["ring"], &tags["overlap"], &tags["wrap"]],
+            [&json!(true), &json!(3), &json!(12), &json!(true)]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "at most 8 pixels")]
+    fn a_ring_is_at_most_eight_pixels_wide() {
+        let _ = ImageColumn::new(Post::TAGS).decorative().stacked().ring(9);
     }
 }

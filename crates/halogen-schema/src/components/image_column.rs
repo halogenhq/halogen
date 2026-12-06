@@ -35,6 +35,22 @@ pub struct ImageColumn {
     /// How many images of a list show, followed by how many more there are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    /// The width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at its
+    /// height.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_width: Option<u16>,
+    /// Whether the images are cropped to squares.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub square: bool,
+    /// The width of the ring around each stacked image, in CSS pixels. It defaults to 2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ring: Option<u8>,
+    /// How far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlap: Option<u8>,
+    /// Whether the images of a list wrap onto more lines, rather than staying on one.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub wrap: bool,
 }
 
 builtin_column!(ImageColumn);
@@ -79,5 +95,21 @@ mod tests {
         }));
         assert_eq!(cover["decorative"], json!(true));
         assert!(cover.get("alt").is_none());
+
+        let photos = round_trip(BuiltinColumn::ImageColumn(ImageColumn {
+            column: column("photos"),
+            decorative: true,
+            image_width: Some(48),
+            square: true,
+            ring: Some(3),
+            overlap: Some(12),
+            wrap: true,
+            ..ImageColumn::default()
+        }));
+        assert_eq!((&photos["imageWidth"], &photos["square"]), (&json!(48), &json!(true)));
+        assert_eq!(
+            [&photos["ring"], &photos["overlap"], &photos["wrap"]],
+            [&json!(3), &json!(12), &json!(true)]
+        );
     }
 }

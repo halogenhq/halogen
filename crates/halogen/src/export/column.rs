@@ -200,7 +200,7 @@ impl Format {
         match serde_json::to_value(column).and_then(serde_json::from_value::<BuiltinColumn>) {
             Ok(BuiltinColumn::TextColumn(text)) => Some(Self::Text(Box::new(text))),
             Ok(BuiltinColumn::ImageColumn(_)) => None,
-            Ok(BuiltinColumn::IconColumn(_)) | Err(_) => Some(Self::Raw),
+            Ok(BuiltinColumn::IconColumn(_) | BuiltinColumn::ColorColumn(_)) | Err(_) => Some(Self::Raw),
         }
     }
 
@@ -236,6 +236,19 @@ impl Format {
     }
 
     fn item(column: &schema::TextColumn, value: &Value, zone: &TimeZone) -> String {
+        let divided = column
+            .numeric
+            .as_ref()
+            .and_then(|numeric| numeric.divide_by)
+            .and_then(|by| {
+                let amount = match value {
+                    Value::Number(number) => number.as_f64(),
+                    Value::String(text) => text.parse::<f64>().ok(),
+                    _ => None,
+                }?;
+                serde_json::Number::from_f64(amount / f64::from(by)).map(Value::Number)
+            });
+        let value = divided.as_ref().unwrap_or(value);
         let instant = || match value {
             Value::String(text) if column.format.is_some() => text.parse::<Timestamp>().ok(),
             _ => None,

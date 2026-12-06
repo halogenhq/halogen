@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatNumber } from './format';
+import { formatDate, formatNumber, limitWords, splitList } from './format';
 
 const number = (value: number, options: Intl.NumberFormatOptions) =>
     new Intl.NumberFormat(undefined, options).format(value);
@@ -30,6 +30,26 @@ describe('formatNumber', () => {
         expect(formatNumber('12345678901234567.89', { decimalPlaces: 2 })).not.toBe(
             number(Number('12345678901234567.89'), options),
         );
+    });
+
+    it('divides an amount, exactly when it is a decimal’s text and the divisor a power of ten', () => {
+        const money = { style: 'currency', currency: 'USD' } as const;
+        expect(formatNumber(125050, { currency: 'USD', divideBy: 100 })).toBe(number(1250.5, money));
+        expect(formatNumber('12345678901234567', { currency: 'USD', divideBy: 100 })).toBe(
+            new Intl.NumberFormat(undefined, money).format('123456789012345.67'),
+        );
+        expect(formatNumber('-5', { decimalPlaces: 3, divideBy: 1000 })).toBe(
+            number(-0.005, { minimumFractionDigits: 3, maximumFractionDigits: 3 }),
+        );
+        expect(formatNumber(10, { divideBy: 4 })).toBe(number(2.5, {}));
+    });
+
+    it('writes a number in its own locale and in its short form', () => {
+        expect(formatNumber(1250000, { currency: 'VND', locale: 'vi-VN' })).toBe(
+            new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(1250000),
+        );
+        expect(formatNumber(1250000, { compact: true })).toBe(number(1250000, { notation: 'compact' }));
+        expect(formatNumber(1250000, { compact: true, locale: 'en-US' })).toBe('1.3M');
     });
 
     it('formats nothing that isn’t a number', () => {
@@ -77,7 +97,40 @@ describe('formatDate', () => {
         );
     });
 
+    it('writes the date and the time at the lengths it is given', () => {
+        const date = formatDate('dateTime', '2026-03-04T20:00:00Z', {
+            timeZone: 'UTC',
+            dateStyle: 'long',
+            timeStyle: 'medium',
+        });
+        expect(date?.text).toBe(
+            new Date('2026-03-04T20:00:00Z').toLocaleString(undefined, {
+                dateStyle: 'long',
+                timeStyle: 'medium',
+                timeZone: 'UTC',
+            }),
+        );
+        expect(formatDate('time', '2026-03-04T20:00:00Z', { timeZone: 'UTC', timeStyle: 'full' })?.text).toBe(
+            new Date('2026-03-04T20:00:00Z').toLocaleString(undefined, { timeStyle: 'full', timeZone: 'UTC' }),
+        );
+    });
+
     it('formats nothing that isn’t a date', () => {
         expect(formatDate('dateTime', 'soon')).toBeNull();
+    });
+});
+
+describe('limitWords', () => {
+    it('keeps the first words, and cuts the rest with an ellipsis', () => {
+        expect(limitWords('What a year of Rust services taught us.', 3)).toEqual({ text: 'What a year…', cut: true });
+        expect(limitWords('Rust, in production.', 2)).toEqual({ text: 'Rust, in…', cut: true });
+        expect(limitWords('Two words', 2)).toEqual({ text: 'Two words', cut: false });
+    });
+});
+
+describe('splitList', () => {
+    it('splits text into its items, without spaces and empty items', () => {
+        expect(splitList('rust, ops,, async ', ',')).toEqual(['rust', 'ops', 'async']);
+        expect(splitList('', ',')).toEqual([]);
     });
 });

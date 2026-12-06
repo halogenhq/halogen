@@ -1,6 +1,19 @@
-import { formatDate, formatNumber, type TextColumn, type Translator } from '@halogenhq/core';
+import {
+    cellState,
+    formatDate,
+    formatNumber,
+    limitWords,
+    proseClass,
+    splitList,
+    type FontFamily,
+    type FontWeight,
+    type TextColumn,
+    type TextSize,
+    type Translator,
+} from '@halogenhq/core';
+import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
 import { badgeColor, forValue, textColor } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
@@ -12,63 +25,155 @@ import { useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
+const SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
+
+const WEIGHTS: Record<FontWeight, string> = {
+    thin: 'font-thin',
+    extralight: 'font-extralight',
+    light: 'font-light',
+    normal: 'font-normal',
+    medium: 'font-medium',
+    semibold: 'font-semibold',
+    bold: 'font-bold',
+    extrabold: 'font-extrabold',
+    black: 'font-black',
+};
+
+const FONTS: Record<FontFamily, string> = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' };
+
 /**
  * The value as text: its `labels[value]`, a boolean as yes or no in the viewer's language, a number or an amount of
- * money with `numeric`, or a timestamp in the viewer's locale and the panel's time zone with `format`, between `prefix`
- * and `suffix`. A list shows its items separated by commas, or one per line with `list`, the first `limitList` of them.
- * A `badge` shows each in a badge, and `colors[value]` or `color` (gray by default) colors it. `limit` cuts the text
- * with the whole text on hover, and `wrap` and `lineClamp` let it run onto more lines. A missing value shows `default`
- * as any other, or else the `placeholder`. `icon` leads the value, the record's `description` attribute follows it,
- * `tooltip` shows on hover or focus of a button around the value, which keeps the cell from holding its row's link, and
- * `copyable` adds a copy button. `link` wraps the value, or the placeholder, in the row's link, which the value names.
+ * money with `numeric`, or a timestamp with `format` in the viewer's locale and at the lengths of `dateStyle` and
+ * `timeStyle`, in the column's `timezone` or else the panel's, between `prefix` and `suffix`; or, with `html`, the
+ * sanitized HTML that the server rendered. Text with a `separator` splits into a list's items. A list shows its items
+ * separated by commas, one per line with `list`, or as bullet points with `bulleted`, the first `limitList` of them,
+ * which `expandableLimitedList` offers to show all of. A `badge` shows each in a badge, and `colors[value]` or `color`
+ * (gray by default) colors it. `words` and `limit` cut the text with the whole text on hover, and `wrap` and
+ * `lineClamp` let it run onto more lines. `size`, `weight` and `fontFamily` set its type. A missing value shows
+ * `default` as any other, or else the `placeholder`. `icon` leads the value, the record's `description` attribute
+ * follows it, `tooltip`, or the date of `dateTooltip`, shows on hover or focus of the value, and `copyable` adds a copy
+ * button. What the record's row carries for the cell (`cellState`) gives it a tooltip, a color, an icon or a
+ * description of its own. `link` wraps the value, or the placeholder, in the row's link, which the value names.
  */
 export function TextColumnCell({
     column,
     value,
     record,
-    link = (content) => content,
+    link,
 }: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper }) {
     const t = useTranslator();
+    const timeZone = useTimeZone();
+    const [expanded, setExpanded] = useState(false);
+    const wrap = link ?? ((content: ReactNode) => content);
     const state = isBlank(value) ? column.default : value;
-    if (isBlank(state)) return link(<Placeholder text={column.placeholder} />);
-    const items = Array.isArray(state) ? state : [state];
-    const shown = column.limitList ? items.slice(0, column.limitList) : items;
-    const more = items.length - shown.length;
-    const description = column.description ? record[column.description] : undefined;
+    if (isBlank(state)) return wrap(<Placeholder text={column.placeholder} />);
+    const own = cellState(record, column.name);
+    const items =
+        typeof state === 'string' && column.separator
+            ? splitList(state, column.separator)
+            : Array.isArray(state)
+              ? state
+              : [state];
+    const limited = column.limitList && !expanded ? items.slice(0, column.limitList) : items;
+    const hidden = column.limitList ? items.length - column.limitList : 0;
+    const descriptionValue = own?.description ?? (column.description ? record[column.description] : undefined);
+    const icon = own?.icon ?? column.icon;
+    const format: TextFormat = own?.color ? { ...column, colors: [], color: own.color } : column;
+    const dateTooltip =
+        column.dateTooltip && typeof state === 'string'
+            ? formatDate(column.dateTooltip, state, {
+                  timeZone: column.timezone ?? timeZone,
+                  dateStyle: column.dateStyle ?? undefined,
+                  timeStyle: column.timeStyle ?? undefined,
+              })?.text
+            : undefined;
+    const tooltip = own?.tooltip ?? column.tooltip ?? dateTooltip;
     const clamp: CSSProperties | undefined = column.lineClamp
         ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: column.lineClamp, overflow: 'hidden' }
         : undefined;
-
-    // Wrapped text flows as lines, which `lineClamp` counts, rather than as a row of boxes.
-    const layout = column.list
-        ? 'flex flex-col items-start gap-1'
-        : column.wrap
-          ? 'block whitespace-normal break-words'
-          : 'inline-flex flex-wrap items-center gap-1';
-    let content: ReactNode = (
-        <span className={layout} style={column.wrap ? clamp : undefined}>
-            {shown.map((item, index) => (
-                <TextItem key={index} format={column} item={item} last={column.list || index === shown.length - 1} />
-            ))}
-            {more > 0 && <span className="text-muted-foreground">{t('table.list.more', { count: more })}</span>}
-        </span>
+    const type = cn(
+        column.size && SIZES[column.size],
+        column.weight && WEIGHTS[column.weight],
+        column.fontFamily && FONTS[column.fontFamily],
     );
-    if (column.tooltip) {
+    const more = hidden > 0 && !column.expandableLimitedList && (
+        <span className="text-muted-foreground">{t('table.list.more', { count: hidden })}</span>
+    );
+
+    let content: ReactNode;
+    if (column.html) {
+        // The server rendered the Markdown, or took the HTML, and sanitized it with the rich editor's allow-list.
+        content = (
+            <div
+                className={cn(proseClass, 'whitespace-normal', type)}
+                style={clamp}
+                dangerouslySetInnerHTML={{ __html: String(state) }}
+            />
+        );
+    } else if (column.bulleted) {
+        content = (
+            <ul className={cn('flex list-disc flex-col gap-1 ps-5 marker:text-muted-foreground', type)}>
+                {limited.map((item, index) => (
+                    <li key={index}>
+                        <TextItem format={format} item={item} last />
+                    </li>
+                ))}
+                {more && <li className="list-none">{more}</li>}
+            </ul>
+        );
+    } else {
+        // Wrapped text flows as lines, which `lineClamp` counts, rather than as a row of boxes.
+        const layout = column.list
+            ? 'flex flex-col items-start gap-1'
+            : column.wrap
+              ? 'block whitespace-normal break-words'
+              : 'inline-flex flex-wrap items-center gap-1';
+        content = (
+            <span className={cn(layout, type)} style={column.wrap ? clamp : undefined}>
+                {limited.map((item, index) => (
+                    <TextItem
+                        key={index}
+                        format={format}
+                        item={item}
+                        last={column.list || index === limited.length - 1}
+                    />
+                ))}
+                {more}
+            </span>
+        );
+    }
+    if (tooltip) {
+        // Inside the row's link, the value itself shows the tooltip, since a link holds no button.
         content = (
             <Tooltip>
-                <TooltipTrigger className="cursor-default text-start">{content}</TooltipTrigger>
-                <TooltipContent>{column.tooltip}</TooltipContent>
+                <TooltipTrigger className="cursor-default text-start" render={link ? <span /> : undefined}>
+                    {content}
+                </TooltipTrigger>
+                <TooltipContent>{tooltip}</TooltipContent>
             </Tooltip>
         );
     }
 
     return (
         <span className="inline-flex items-center gap-1.5">
-            {column.icon && <Icon name={column.icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
-            <span className="inline-flex flex-col">
-                {link(content)}
-                {!isBlank(description) && (
-                    <span className="text-xs whitespace-normal text-muted-foreground">{valueText(description)}</span>
+            {icon && <Icon name={icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+            <span className="inline-flex flex-col items-start">
+                {wrap(content)}
+                {!isBlank(descriptionValue) && (
+                    <span className="text-xs whitespace-normal text-muted-foreground">
+                        {valueText(descriptionValue)}
+                    </span>
+                )}
+                {hidden > 0 && column.expandableLimitedList && (
+                    <Button
+                        variant="link"
+                        size="xs"
+                        className="h-auto px-0"
+                        aria-expanded={expanded}
+                        onClick={() => setExpanded(!expanded)}
+                    >
+                        {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
+                    </Button>
                 )}
             </span>
             {column.copyable && (
@@ -88,7 +193,19 @@ export function TextColumnCell({
 /** How a text column or a text entry shows each of its values. */
 export type TextFormat = Pick<
     TextColumn,
-    'badge' | 'color' | 'colors' | 'labels' | 'format' | 'numeric' | 'prefix' | 'suffix' | 'limit'
+    | 'badge'
+    | 'color'
+    | 'colors'
+    | 'labels'
+    | 'format'
+    | 'numeric'
+    | 'prefix'
+    | 'suffix'
+    | 'limit'
+    | 'words'
+    | 'timezone'
+    | 'dateStyle'
+    | 'timeStyle'
 >;
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
@@ -101,7 +218,7 @@ export function TextItem({ format, item, last }: ItemProps) {
     const content = (
         <>
             {format.prefix}
-            {formatted(format, item, timeZone, t)}
+            {formatted(format, item, format.timezone ?? timeZone, t)}
             {format.suffix}
         </>
     );
@@ -114,14 +231,21 @@ export function TextItem({ format, item, last }: ItemProps) {
     );
 }
 
-/** The value as its label, yes or no, number, date in `timeZone` or text, which `limit` cuts. */
+/** The value as its label, yes or no, number, date in `timeZone` or text, which `words` and `limit` cut. */
 function formatted(options: TextFormat, item: unknown, timeZone: string, t: Translator): ReactNode {
     const label = forValue(options.labels, item)?.label;
-    if (label !== undefined) return <Cut text={label} limit={options.limit} />;
+    if (label !== undefined) return <Cut text={label} options={options} />;
     if (typeof item === 'boolean') return t(item ? 'values.true' : 'values.false');
     const number = options.numeric && formatNumber(item, options.numeric);
     if (number) return number;
-    const date = options.format && typeof item === 'string' ? formatDate(options.format, item, { timeZone }) : null;
+    const date =
+        options.format && typeof item === 'string'
+            ? formatDate(options.format, item, {
+                  timeZone,
+                  dateStyle: options.dateStyle ?? undefined,
+                  timeStyle: options.timeStyle ?? undefined,
+              })
+            : null;
     if (date) {
         return (
             <time dateTime={date.machine} title={options.format === 'dateTime' ? undefined : date.full}>
@@ -129,7 +253,7 @@ function formatted(options: TextFormat, item: unknown, timeZone: string, t: Tran
             </time>
         );
     }
-    return <Cut text={valueText(item)} limit={options.limit} />;
+    return <Cut text={valueText(item)} options={options} />;
 }
 
 /** A value as text, or as JSON when it is an object. */
@@ -137,10 +261,13 @@ export function valueText(value: unknown) {
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
-function Cut({ text, limit }: { text: string; limit?: number | null }) {
-    const characters = Array.from(text);
-    if (!limit || characters.length <= limit) return text;
-    return <span title={text}>{`${characters.slice(0, limit).join('').trimEnd()}…`}</span>;
+/** The text cut after `words` words and then `limit` characters, with the whole text on hover. */
+function Cut({ text, options: { words, limit } }: { text: string; options: TextFormat }) {
+    const kept = words ? limitWords(text, words).text : text;
+    const characters = Array.from(kept);
+    const cut = limit && characters.length > limit ? `${characters.slice(0, limit).join('').trimEnd()}…` : kept;
+    if (cut === text) return text;
+    return <span title={text}>{cut}</span>;
 }
 
 /** Copies `text` to the clipboard, and says whether it did. */

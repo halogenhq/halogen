@@ -51,6 +51,7 @@ mod builder;
 mod callout;
 mod checkbox;
 mod checkbox_list;
+mod color_column;
 mod color_picker;
 mod column;
 mod custom;
@@ -96,8 +97,9 @@ pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
 pub use checkbox_list::CheckboxList;
+pub use color_column::ColorColumn;
 pub use color_picker::ColorPicker;
-pub use column::{ColumnBase, ValueColor, ValueLabel};
+pub use column::{CELL_STATES, CellState, ColumnBase, ValueColor, ValueLabel};
 pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
 pub use date_time_picker::DateTimePicker;
 pub use entry::{EntryBase, EntryStates};
@@ -107,7 +109,7 @@ pub use file_upload::FileUpload;
 pub use grid::Grid;
 pub use group::{Group, Visibility};
 pub use hidden::Hidden;
-pub use icon_column::{IconColumn, ValueIcon};
+pub use icon_column::{IconColumn, IconSize, ValueIcon};
 pub use icon_entry::IconEntry;
 pub use image_column::ImageColumn;
 pub use image_entry::ImageEntry;
@@ -124,7 +126,7 @@ pub use section::{Section, SectionAction};
 pub use select::{OptionGroup, OptionsFrom, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::TagsInput;
-pub use text_column::{DateFormat, NumberFormat, TextColumn};
+pub use text_column::{DateFormat, DateStyle, FontFamily, FontWeight, NumberFormat, TextColumn, TextSize};
 pub use text_entry::TextEntry;
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
@@ -243,6 +245,8 @@ pub enum BuiltinColumn {
     IconColumn(IconColumn),
     /// An [`ImageColumn`].
     ImageColumn(ImageColumn),
+    /// A [`ColorColumn`].
+    ColorColumn(ColorColumn),
 }
 
 impl From<BuiltinColumn> for Column {

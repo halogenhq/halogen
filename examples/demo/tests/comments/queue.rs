@@ -1,5 +1,6 @@
 //! The queue: its tabs and their counts, newest first, the exact-phrase search, the post and date
-//! filters, its empty state and polling, and the pending count in the sidebar.
+//! filters, its empty state and polling, its rows' Markdown and reader's email, and the pending
+//! count in the sidebar.
 
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role, User};
@@ -222,6 +223,37 @@ async fn rows_link_nowhere_since_moderation_happens_in_their_actions(app: Applic
         .assert_halogen()
         .equals(&format!("recordUrls.{}", comment.id), serde_json::Value::Null)
         .equals(&format!("can.{}", comment.id), json!(["view", "update", "delete"]));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_comment_reads_as_its_reader_formatted_it_and_its_scripts_never_reach_the_page(
+    app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    create!(Comment::factory() {
+        post: &post,
+        status: CommentStatus::Pending,
+        author_email: "ada@example.com",
+        body: "**Great** read, try `cargo fix`\n\n<script>steal()</script><img src=x onerror=\"steal()\">",
+    })
+    .await?;
+
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals(
+            "records.data.0.body",
+            "<p><strong>Great</strong> read, try <code>cargo fix</code></p>\n<img src=\"x\">",
+        )
+        .equals(
+            "records.data.0.$cells.author_name",
+            json!({ "description": "ada@example.com" }),
+        )
+        .equals("resource.table.recordActionsPosition", "beforeColumns");
     Ok(())
 }
 

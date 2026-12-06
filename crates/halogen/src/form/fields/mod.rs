@@ -13,7 +13,7 @@ pub(super) mod radio;
 pub(crate) mod relation;
 pub(super) mod repeater;
 pub(super) mod repeater_relationship;
-pub(super) mod rich_editor;
+pub(crate) mod rich_editor;
 pub(super) mod select;
 pub(super) mod tags_input;
 pub(super) mod text_input;
