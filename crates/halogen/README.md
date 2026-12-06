@@ -2,7 +2,7 @@
 
 Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA".
 
-You declare resources in Rust with fluent builders bound to your models' typed columns. The builders produce a versioned JSON schema that travels to the browser as Inertia props, and a renderer draws it there. This crate describes and serves the panel and names no frontend framework; its renderer is [`halogen-react`](https://crates.io/crates/halogen-react), which embeds the prebuilt React bundle, and the panel chooses it with `.renderer::<React>()`. Your application needs no Node and no frontend code for the panel.
+You declare a panel's resources in Rust, with fluent builders bound to your models' typed columns. The builders produce a versioned JSON schema, which reaches the browser as Inertia props, and the panel's renderer draws it there. This crate describes the panel and serves it, and names no frontend framework. The renderer comes from its own crate: [`halogen-react`](https://crates.io/crates/halogen-react) embeds the prebuilt React bundle, and the panel chooses it with `.renderer::<React>()`. Your application needs no Node and no frontend code for the panel.
 
 ```rust
 # use app::*;
@@ -40,15 +40,24 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Halogen has typed fields, layouts and conditions; tables with search, sorting, filters, tabs and pagination; typed actions, View pages, relation managers, imports and exports; a dashboard of widgets, schema and custom pages, database notifications and auth pages; plugins, with components written for the panel's renderer or as custom elements that every renderer hosts; generators; test helpers; and `halogen:doctor`, which checks your tables and the panel's defaults before a release. Your policies authorize all of it.
+## Features
+
+- Typed form fields, layouts and conditions.
+- Tables with search, sorting, filters, tabs and pagination.
+- Typed actions, View pages, relation managers, imports and exports.
+- A dashboard of widgets, schema and custom pages, database notifications and the auth pages.
+- Plugins, whose components are written for the panel's renderer or as custom elements that every renderer hosts.
+- Generators, test helpers, and `halogen:doctor`, which checks your tables and the panel's defaults before a release.
+
+Your policies authorize all of it.
 
 ## Documentation
 
-The documentation ships inside this crate, in its `docs/` directory, so the copy in your Cargo registry matches the version you compile against. Start with [Installation](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/installation.md), or read [the guide's index](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/README.md).
+The documentation ships inside this crate, in its `docs/` directory, so the copy in your Cargo registry matches the version you compile against. Start with [Installation](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/installation.md), or browse [the guide's index](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/README.md).
 
 ## Versioning
 
-Halogen follows Semantic Versioning, so before 1.0 a minor release may break your code. This crate, `halogen-react` and Halogen's other crates and npm packages share one version, and the panel refuses to boot with a renderer built for another schema version. It depends on `laravel-rust` with a caret requirement from 0.2.0, and its schema carries a version of its own, `v`, which changes only when the schema's shape breaks. The [version support policy](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/version-support.md) has the details.
+Halogen follows Semantic Versioning, so before 1.0 a minor release may break your code. This crate, `halogen-react`, and Halogen's other crates and npm packages share one version. The panel refuses to boot with a renderer built for another schema version than its own. The schema carries a version of its own, `v`, which changes only when the schema's shape breaks. Halogen requires `laravel-rust` with a caret requirement from 0.2.0. The [version support policy](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/version-support.md) has the details.
 
 ## License
 
