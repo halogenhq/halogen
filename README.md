@@ -606,10 +606,17 @@ The lists sort, filter and count in the database, and each place below has the i
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
 | A has-many manager, the default `CreateAction`, `EditAction` and `DeleteAction`, `icon` | Staff → Posts | A writer's body of work; a post created here is theirs. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| A host's action in a manager's rows, `impl Action<PostsRelationManager> for Publish` | Staff → Posts | An editor publishes a writer's draft from the writer's record, under `Publish`'s own rule. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| A manager's `badge(owner)`, loaded after the page, and `is_visible(owner)` | Staff → Posts (the writer's count of posts) and Staff → Reviews (the drafts awaiting review, with a tooltip); no Posts tab on a moderator's or a viewer's record | An editor sees at a glance how much a colleague writes and has left to review, and a staff member who writes nothing has no posts to show. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
 | `foreign_key`, `label`, `AssociateAction`, `DissociateAction` | Staff → Reviews (`reviewed_posts`) | An editor hands out reviews and takes them back. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
-| A belongs-to-many manager, `CreateAction`, `AttachAction`, `EditAction`, `DetachAction` | Post → Tags | | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| `AssociateAction`'s `options_scope` | Staff → Reviews | A published post awaits no review, so the picker offers drafts alone. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| `ViewAction` in a manager's rows, which the View page keeps alone | Staff → Reviews | A reviewer reads a draft's title and excerpt from their own record, without leaving it. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| A belongs-to-many manager, `CreateAction`, `AttachAction`, `EditAction`, `DetachAction` | Post → Tags | A post's tags are shared with other posts, so its edit page links and unlinks them rather than deleting them. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| `AttachAction`'s `preload` and `search_columns`, `toolbar_actions` with `DetachBulkAction` | Post → Tags | Editors know a tag by its handle as often as by its name, and retag a post several tags at a time. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| A lone manager shown as a section under its heading | Post → Tags, Venue → Meetups | A post's tags and a venue's meetups are the only related records on their pages. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
 | `RelationManager::eager` | Venue → Meetups | A venue's page is mostly about the meetups held there. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
-| Read-only managers on the View page | Staff, Venues | | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| A host's action in a slide-over, in a manager's rows | Venue → Meetups (`CancelMeetup`) | The community team calls a meetup off from its venue when the venue falls through, with the reason the registrants read. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| Read-only managers on the View page | Staff, Venues | Viewers read a colleague's work and a venue's meetups without changing them. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
 
 ### Pages, extensions and events
 
@@ -672,6 +679,7 @@ Each `halogen::testing` helper is used by the feature tests of the area that own
 | `index`, `create`, `store`, `edit`, `update`, `autosave`, `show`, `*_url`, `prop`, `query`, `FormData::{set, set_relationship, version}` | `tests/posts` (with the post's quiet autosave under its version), `tests/staff`, and the CRUD of every area | [Testing](../../crates/halogen/docs/testing.md#writing-records) |
 | `FormData::set` on an extra input, `store_raw`, `update_raw` | `tests/staff` (the password's confirmation) and `tests/audience` (the confirmation email); `tests/posts`, `tests/comments` and the other areas (malformed and forged payloads) | [Testing](../../crates/halogen/docs/testing.md#form-input) |
 | `submit`, `reload` | `submit` in `tests/pages` (Settings) and `tests/panel` (the profile); `reload` in `tests/staff` (a relation manager's table, reloaded alone) | [Testing](../../crates/halogen/docs/testing.md#schema-pages) |
+| A `TestRelationManager`'s `view`, `call_action` with a host's action, `call_bulk_action` and `linkable` | `tests/staff` (Publish, the View modal, the reviews' picker and the tabs' badges), `tests/posts` (retagging several tags at once, the picker by handle), `tests/events` (cancelling a meetup from its venue) | [Testing](../../crates/halogen/docs/testing.md#relation-managers) |
 | `assert_notification` | `tests/audience` (a reader added by the team) and `tests/posts` (a live post's save) | [Testing](../../crates/halogen/docs/testing.md#notifications-and-denied-writes) |
 | `search`, `sort`, `sort_relationship`, `filter`, `filter_relationship`, `options` | `tests/posts`, `tests/staff`, `tests/audience`, `tests/comments` | [Testing](../../crates/halogen/docs/testing.md#visiting-pages) |
 | `filter_named`, `sort_computed` | `tests/posts` and `tests/events` (the "My posts" and "Upcoming" query filters), `tests/staff` (the renamed `verified` filter), `tests/audience` (the subscriber's computed name) | [Testing](../../crates/halogen/docs/testing.md#visiting-pages) |
@@ -721,7 +729,9 @@ Each phase in the table below lands its feature at the place that its row gives,
 - the Settings page's refused save, asserted by its fields' typed errors in `tests/pages/settings.rs` (P10 T10.7);
 - the post's Author select named by its relation, `Post::user`, rather than by its key (P52 T52.2, U42);
 - the Posts and Subscribers searches folded for case and accents on SQLite (P45 T45.3, U23);
-- the Issue story block that fills its title, summary and URL from the post it chooses (P32 T32.4's relationship select in a block, and P7 T7.6's live fields in items).
+- the Issue story block that fills its title, summary and URL from the post it chooses (P32 T32.4's relationship select in a block, and P7 T7.6's live fields in items);
+- Staff → Beats over `category_user`, with each beat's "lead editor" and "since" on the join row, set as a beat is attached, edited and shown in the manager's table, and the beats' picker as a table (P9 T9.5's pivots and `pick_from_table`);
+- "New post" rather than "New" on the Staff → Posts manager's create button (P9 T9.4, which the frozen schema corpus v1's `relation-manager-actions` case holds at `actions.create`).
 
 | Phase | Place in the domain |
 |---|---|
@@ -784,6 +794,7 @@ The domain has no honest place for any of these features. Each one is settled, w
 - **Builds without the default Cargo features:** `xlsx`, `custom-components` and `generators`. The Forge writes workbooks, renders its own components and is generated from the stubs, so it needs all three; CI's `--no-default-features` clippy of the crate covers the build without them, and [Installation](../../crates/halogen/docs/installation.md#cargo-features) documents them.
 - **The `APP_DEBUG` detail of a save's server error:** a save in The Forge fails with a server error only in an outage or a race that no seeded scenario provokes. A unit test in `errors.rs` covers the detail, and [Panel](../../crates/halogen/docs/panel.md#errors-and-breadcrumbs) documents it.
 - **The version hash fallback:** every model in the app has `updated_at`, as a real app's models do; P22's unit test covers the fallback.
+- **Relation manager knobs beside the placed ones:** `RelationGroup` and `combine_with_form_tabs()` (the Staff record's two managers read best as two tabs under the form, and no other record has more than one), `allow_duplicates()` (no join table of the magazine holds a pair twice), a header action's `slide_over()` and `modal_width` (beside the meetup's slide-over in the rows), and `DissociateBulkAction` (beside `DetachBulkAction`). Crate unit tests (`relation_manager.rs`) and Vitest cover them, and [Resources](../../crates/halogen/docs/resources.md#relation-managers) documents them.
 - **The macro's `user` argument, and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the app has a single user model, and its managers inherit their resources' settings. Crate tests cover them, and [Resources](../../crates/halogen/docs/resources.md#defining-a-resource) documents them.
 - **Tenant billing hooks,** which P16 T16.8 adds (D44): `Panel::tenant_billing_provider`, `requires_tenant_subscription` and the resource argument of the same name. The Forge and The Anvil belong to one publisher, which doesn't bill itself, so P16 tests the hooks in the crate, with a provider fixture.
 - **Right-to-left layouts,** which P35 T35.7 adds: The Forge publishes in English and Vietnamese, both written left to right, so a right-to-left catalog would exist only to show the feature. The renderer's Vitest tests render the shell, a list, a form, a modal and a menu under `dir="rtl"`.

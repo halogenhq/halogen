@@ -1,6 +1,7 @@
 mod add_comment;
 mod add_speakers;
 mod approve;
+mod cancel_meetup;
 mod change_author;
 mod clear_my_drafts;
 mod copy_category;
@@ -23,6 +24,7 @@ mod unsubscribe_selected;
 pub use add_comment::add_comment;
 pub use add_speakers::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 pub use approve::{Approve, ApproveSelected};
+pub use cancel_meetup::{CancelMeetup, CancelMeetupInput};
 pub use change_author::{ChangeAuthor, ChangeAuthorInput};
 pub use clear_my_drafts::ClearMyDrafts;
 pub use copy_category::{CopyCategoryInput, CopyCategoryToSelected};
