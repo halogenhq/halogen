@@ -27,6 +27,14 @@ describe('TextColumnCell', () => {
         expect(text({ labels: [{ value: 'review', label: 'In review' }] }, 'draft')).toBe('draft');
     });
 
+    it('shows a boolean as yes or no, unless a label names it', () => {
+        expect(text({}, true)).toBe('Yes');
+        cleanup();
+        expect(text({}, false)).toBe('No');
+        cleanup();
+        expect(text({ labels: [{ value: true, label: 'Has an agenda' }] }, true)).toBe('Has an agenda');
+    });
+
     it('shows the default, or else the placeholder, for a missing value', () => {
         expect(text({ default: 'draft', labels: [{ value: 'draft', label: 'Draft' }] }, null)).toBe('Draft');
         cleanup();

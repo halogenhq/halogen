@@ -570,6 +570,10 @@ impl RecordOptions {
         self.ignore_record
     }
 
+    pub(crate) fn set_title(&mut self, title: &'static str) {
+        self.title = title;
+    }
+
     pub(crate) fn set_search(&mut self, search: Option<&str>) {
         self.search = search.map(Into::into);
     }
@@ -741,6 +745,9 @@ pub struct FormRecord {
     /// Whether the policy lets the user `view` the record, which the previews of its private files
     /// require.
     pub can_view: bool,
+    /// The edit page's form with every field read-only, and what the user may do with its fields,
+    /// when the resource's `form_locked` or the form's `disabled_when` locks the record's form.
+    pub locked_form: Option<(schema::Form, FieldAccess)>,
 }
 
 /// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.

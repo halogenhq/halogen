@@ -4,7 +4,7 @@ import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { hasWizard } from '@/components/resource-form';
-import { Button } from '@/components/ui/button';
+import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';
 import { UpdatePasswordForm } from '@/components/update-password-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -31,14 +31,11 @@ export default function Show({ page, record, entryUrls, formActions, isProfile }
     useUnsavedChanges(!!endpoint && store.isDirty);
     if (page.form.components.length === 0) return null;
 
-    const submit = endpoint && (
-        <Button type="submit" disabled={store.processing}>
-            {t('resources.form.save')}
-        </Button>
-    );
+    const submit = endpoint && <SubmitButton pending={store.processing}>{t('resources.form.save')}</SubmitButton>;
 
     const form = (
         <form
+            noValidate
             onSubmit={(event) => {
                 event.preventDefault();
                 if (endpoint) store.submit(endpoint.method, endpoint.url, { preserveScroll: true });

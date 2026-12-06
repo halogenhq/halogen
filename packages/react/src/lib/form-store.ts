@@ -72,6 +72,7 @@ export function useFormStore(
     // `FormDataConvertible`, so the form's own type stays loose and the store types its values.
     const form = useForm<Record<string, any>>(draft ? { ...initial, ...draft } : initial);
     const precognitive = endpoint && form.withPrecognition(endpoint.method, endpoint.url);
+    const validating = precognitive?.validating ?? false;
     const { data, errors, isDirty, processing, setData, transform } = form;
     const [patches, setPatches] = useState<Record<string, FieldPatch>>({});
     const {
@@ -190,7 +191,7 @@ export function useFormStore(
 
     const setValue: FormStore['setValue'] = (name, value) => {
         following.current.delete(name);
-        const derived = derivedValues(fields, following.current, name, value);
+        const derived = derivedValues(fields, following.current, name, { ...data, [name]: value });
         const edit = ++edits.current.count;
         for (const edited of [name, ...Object.keys(derived)]) edits.current.last.set(edited, edit);
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
@@ -215,7 +216,7 @@ export function useFormStore(
         switch (transform.type) {
             case 'set': {
                 const field = fields.find((candidate) => candidate.name === transform.field);
-                const value = field && initialValue(field, derive(transform.using, data[transform.from]));
+                const value = field && initialValue(field, derive(transform.using, data[transform.from], data));
                 if (value !== undefined && !isFieldLocked(transform.field)) setValue(transform.field, value);
                 return;
             }
@@ -263,9 +264,10 @@ export function useFormStore(
     const send = (submission: Submission) => {
         const { method, url, options, wrap, only, keep } = submission;
         if (uploads > 0) return;
-        // A live change that waits, or one that waits for its answer, goes first, as the two requests would race for
-        // the session: the save follows once the form shows the answers.
-        if (flushState() || changed || asking > 0) {
+        // A live change that waits, or one that waits for its answer, goes first, and so does a field's validation as
+        // the user left it, as the two requests would race for the session: the save follows once the form shows the
+        // answers.
+        if (flushState() || changed || asking > 0 || validating) {
             setResubmit(submission);
             return;
         }
@@ -321,14 +323,21 @@ export function useFormStore(
     };
     const submit: FormStore['submit'] = (method, url, options, wrap) => send({ method, url, options, wrap });
 
-    // A save that waits goes once the save it merged has finished, or the live changes before it were answered, and the
-    // form shows the values they left.
+    // A save that waits goes once the save it merged has finished, or the live changes and validations before it were
+    // answered, and the form shows the values they left.
     useEffect(() => {
-        if (resubmit && !processing && !changed && asking === 0) {
+        if (resubmit && !processing && !changed && asking === 0 && !validating) {
             setResubmit(null);
             send(resubmit);
         }
     });
+
+    // A Precognition request validates the values that the save would send.
+    const sendAsSaved = () =>
+        transform((values: FormStoreValues) => {
+            const resolved = resolveForm(fields, values, operation, patches).values;
+            return endpoint?.wrap?.(resolved) ?? resolved;
+        });
 
     return {
         components,
@@ -395,10 +404,7 @@ export function useFormStore(
         validate:
             precognitive &&
             ((only, onValid) => {
-                transform((values: FormStoreValues) => {
-                    const resolved = resolveForm(fields, values, operation, patches).values;
-                    return endpoint?.wrap?.(resolved) ?? resolved;
-                });
+                sendAsSaved();
                 precognitive.validate({
                     only,
                     onPrecognitionSuccess: () => onValid(),
@@ -406,7 +412,20 @@ export function useFormStore(
                         void toast({ status: 'danger', title: (response.data as { message: string }).message }),
                 });
             }),
-        validating: precognitive?.validating ?? false,
+        // Inertia's validator holds its requests back as the user moves on, and sends only a value that changed since the
+        // server last saw it. An action's modal wraps its input beside the records it runs on, under other names than
+        // its fields', so its fields wait for the run.
+        validateField:
+            precognitive && !endpoint?.wrap
+                ? (name) => {
+                      sendAsSaved();
+                      precognitive.validate(name, {
+                          onForbidden: (response) =>
+                              void toast({ status: 'danger', title: (response.data as { message: string }).message }),
+                      });
+                  }
+                : undefined,
+        validating,
         actionState,
         runAction,
         runningAction,

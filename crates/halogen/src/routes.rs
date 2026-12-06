@@ -54,6 +54,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let pages = panel.pages.clone();
     let (password_reset, verification, has_profile) =
         (panel.password_reset, panel.verification, panel.profile.is_some());
+    let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
     let verified = RequireVerifiedEmail(panel.clone());
 
@@ -83,12 +84,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             // The browser fetches the manifest without the user's cookies.
             route.get("/manifest.webmanifest", manifest::show::<U>);
             route.middleware(guest).group(|route| {
-                if login {
-                    route.get("/login", auth::show_login::<U>);
-                    route.post("/login", auth::login::<U>);
-                }
-                if let Some(password_reset) = password_reset {
-                    password_reset(route);
+                for routes in [login, password_reset].into_iter().flatten() {
+                    routes(route, &slugs);
                 }
             });
 
@@ -168,10 +165,18 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                         relation_managers::update::<U>,
                     )
                     .middleware(HandlePrecognitiveRequests);
-                route.post(
-                    "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
-                    relation_managers::actions::store::<U>,
-                );
+                route
+                    .post(
+                        "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
+                        relation_managers::actions::store::<U>,
+                    )
+                    .middleware(HandlePrecognitiveRequests);
+                route
+                    .post(
+                        "/{resource}/{key}/relations/{relation}/bulk-actions/{action}",
+                        relation_managers::bulk_actions::store::<U>,
+                    )
+                    .middleware(HandlePrecognitiveRequests);
                 route.post(
                     "/{resource}/{key}/relations/{relation}/actions/{action}",
                     relation_managers::links::store::<U>,

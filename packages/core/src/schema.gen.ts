@@ -37,7 +37,8 @@ auth: Auth,
 navigationBadges?: { [key in string]: NavigationBadge } | null,
 /**
  * How many of the user's notifications are unread, which every page of a panel that keeps them
- * carries.
+ * carries: `null` when the store failed to count them, which the server reported, and which
+ * hides the bell.
  */
 unreadDatabaseNotificationsCount?: number | null,
 /**
@@ -87,20 +88,50 @@ export type RelationManagerProp = `relationManager:${string}`;
  */
 export type AuthLoginProps = {
 /**
- * Whether the panel lets users reset a forgotten password.
+ * The login form: the panel's login page's, its login, password and "Remember me" unless the page
+ * sets others.
  */
-canResetPassword: boolean, };
+form: Form,
+/**
+ * Where the form posts.
+ */
+url: string,
+/**
+ * The page that asks for a link to reset a forgotten password, when the panel has one.
+ */
+requestPasswordResetUrl?: string | null, };
 
 /**
  * The props of the page that asks for the login of the account whose password to reset,
- * `Halogen/Auth/RequestPasswordReset`: the shared ones alone.
+ * `Halogen/Auth/RequestPasswordReset`.
  */
-export type AuthRequestPasswordResetProps = {  };
+export type AuthRequestPasswordResetProps = {
+/**
+ * The form, which asks for the login unless the page sets other fields.
+ */
+form: Form,
+/**
+ * Where the form posts.
+ */
+url: string,
+/**
+ * The login page, which the page links back to.
+ */
+loginUrl: string, };
 
 /**
  * The props of the page that sets a new password, `Halogen/Auth/ResetPassword`.
  */
 export type AuthResetPasswordProps = {
+/**
+ * The form: the login, read-only, the new password and its confirmation, unless the page sets
+ * other fields.
+ */
+form: Form,
+/**
+ * Where the form posts, with the token.
+ */
+url: string,
 /**
  * The token of the link that opened the page.
  */
@@ -112,7 +143,11 @@ login: string,
 /**
  * Whether the link no longer works: it was used, replaced or is over an hour old.
  */
-isExpired: boolean, };
+isExpired: boolean,
+/**
+ * The page that asks for a new link, which an expired link's page offers.
+ */
+requestPasswordResetUrl: string, };
 
 /**
  * The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.
@@ -329,6 +364,14 @@ canView: boolean,
  */
 relationManagers: Array<RelationManagerTab>,
 /**
+ * The badges of the managers' tabs, by relation, which the page loads after it shows.
+ */
+relationManagerBadges?: { [key in string]: NavigationBadge } | null,
+/**
+ * Whether the managers' tabs follow a first tab of the record's own, in one row.
+ */
+relationManagersCombined?: boolean,
+/**
  * What the modal of the record action that the URL names shows, which the page asks for when
  * the modal opens.
  */
@@ -390,6 +433,14 @@ canView: boolean,
  */
 relationManagers: Array<RelationManagerTab>,
 /**
+ * The badges of the managers' tabs, by relation, which the page loads after it shows.
+ */
+relationManagerBadges?: { [key in string]: NavigationBadge } | null,
+/**
+ * Whether the managers' tabs follow a first tab of the record's own, in one row.
+ */
+relationManagersCombined?: boolean,
+/**
  * What the modal of the record action that the URL names shows, which the page asks for when
  * the modal opens.
  */
@@ -429,7 +480,11 @@ label: string,
 /**
  * The icon before the tab's text.
  */
-icon?: Icon | null, };
+icon?: Icon | null,
+/**
+ * A group's managers, one under the other in its tab.
+ */
+managers?: Array<RelationManagerTab>, };
 
 /**
  * A relation manager's table, the page's prop `relationManager:{relation}`: the manager's
@@ -457,6 +512,10 @@ can: RecordAbilities,
  * What each record action is on each record of the page.
  */
 recordActions: RecordActionStates,
+/**
+ * The toolbar actions that each record of the page allows, which make it selectable.
+ */
+bulkActions: BulkActionNames,
 /**
  * The table's search, sort, filters, tab and page.
  */
@@ -663,7 +722,16 @@ errorNotifications?: { [key in number]: ErrorNotification },
 /**
  * Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
  */
-withoutErrorNotifications?: boolean, };
+withoutErrorNotifications?: boolean,
+/**
+ * Where the toasts show, the bottom end of the page unless set.
+ */
+notificationsPosition?: NotificationsPosition,
+/**
+ * Whether the password inputs of the panel's own forms leave out the button that shows what the
+ * user typed.
+ */
+withoutRevealablePasswords?: boolean, };
 
 /**
  * How the panel shows the users' notifications.
@@ -672,7 +740,22 @@ export type DatabaseNotifications = {
 /**
  * How often the bell reloads the unread count, in milliseconds, or never without one.
  */
-pollingInterval?: number | null, };
+pollingInterval?: number | null,
+/**
+ * Where the bell sits, in the header unless set.
+ */
+position?: DatabaseNotificationsPosition, };
+
+/**
+ * Where the bell that opens the users' notifications sits: in the header, or in the sidebar.
+ */
+export type DatabaseNotificationsPosition = "topbar" | "sidebar";
+
+/**
+ * Where the toasts show: on the top or the bottom edge of the page, at its start, its center or its
+ * end, which follow the writing direction.
+ */
+export type NotificationsPosition = "top-start" | "top-center" | "top-end" | "bottom-start" | "bottom-center" | "bottom-end";
 
 /**
  * The wording of the toast of a failed request.
@@ -926,9 +1009,17 @@ title: string,
  */
 body?: string | null,
 /**
+ * The body as HTML, which the server rendered from Markdown and sanitized, instead of `body`.
+ */
+bodyHtml?: string | null,
+/**
  * How the notification shows: its color and icon.
  */
 status: Status,
+/**
+ * The color that tints the notification's background, which has none unless set.
+ */
+color?: Color | null,
 /**
  * The icon beside the title, instead of the status's.
  */
@@ -982,9 +1073,10 @@ createdAt: string, };
  */
 export type Flash = {
 /**
- * The toast to show, such as "Saved.".
+ * The toasts to show, in the order the request sent them, such as a save's "Created." and the
+ * toast of the resource's `after_create` hook beside it.
  */
-toast?: Notification | null,
+toasts?: Array<Notification>,
 /**
  * The save that another save overtook, which the form merges.
  */
@@ -1386,6 +1478,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -1393,6 +1489,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -1416,17 +1517,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -1469,6 +1600,11 @@ deriveFrom?: DeriveFrom | null,
  */
 live?: LiveField | null,
 /**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
  * The actions beside the hint, at the end of the label's row.
  */
 hintActions?: Array<FormAction>,
@@ -1498,7 +1634,7 @@ using: Derive, };
 /**
  * How a field's value follows another's, in the browser.
  */
-export type Derive = "slug" | "copy" | "lowercase";
+export type Derive = "slug" | "copy" | "lowercase" | "uppercase" | "trim" | { "template": string };
 
 /**
  * When a live field sends the form's state: as its value changes, unless it waits for the user to
@@ -1513,6 +1649,27 @@ onBlur?: boolean,
  * How many milliseconds it waits after the last change.
  */
 debounce?: number | null, };
+
+/**
+ * What a field shows in one of its slots: after its label, or under its input.
+ */
+export type FieldSlot = { "type": "text",
+/**
+ * The text.
+ */
+text?: string | null,
+/**
+ * HTML in place of `text`, which the server rendered from Markdown and sanitized.
+ */
+html?: string | null,
+/**
+ * The icon before the text.
+ */
+icon?: Icon | null,
+/**
+ * The color of the text and its icon.
+ */
+color?: Color | null, } | { "type": "characterCount" };
 
 /**
  * An action that a form shows beside a field or among its components. Without a `transform`, it runs
@@ -1593,6 +1750,15 @@ shouldMarkAsRead?: boolean,
  * Whether a notification's action marks the notification as unread.
  */
 shouldMarkAsUnread?: boolean,
+/**
+ * The endpoint that a notification's action posts to, which runs a record action there under its
+ * authorization and rate limit, instead of opening a URL.
+ */
+runUrl?: string | null,
+/**
+ * Whether a notification's action closes the toast once the user picks it.
+ */
+shouldClose?: boolean,
 /**
  * The modal's heading, which defaults to the action's label, followed by the record's title for a
  * record action, as `Publish “Hello”`.
@@ -1771,6 +1937,11 @@ type?: TextInputType | null,
  */
 revealable?: boolean,
 /**
+ * What the browser may fill the input with, an `autocomplete` token such as `username` or
+ * `current-password`. A password defaults to `new-password`.
+ */
+autocomplete?: string | null,
+/**
  * Whether the column takes `null`, which the renderer sends for an empty input.
  */
 nullable?: boolean,
@@ -1832,6 +2003,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -1839,6 +2014,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -1862,17 +2042,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -1914,6 +2124,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -1974,6 +2189,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -1981,6 +2200,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2004,17 +2228,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -2056,6 +2310,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -2132,6 +2391,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -2139,6 +2402,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2162,17 +2430,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -2214,6 +2512,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -2315,6 +2618,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -2322,6 +2629,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2345,17 +2657,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -2397,6 +2739,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -2463,6 +2810,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -2470,6 +2821,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2493,17 +2849,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -2545,6 +2931,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -2579,6 +2970,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -2586,6 +2981,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2609,17 +3009,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -2661,6 +3091,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -2713,6 +3148,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -2720,6 +3159,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2743,17 +3187,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -2795,6 +3269,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -2827,6 +3306,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -2834,6 +3317,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2857,17 +3345,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -2909,6 +3427,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -3425,6 +3948,11 @@ lazy?: string | null,
  */
 footerActions?: Array<SectionAction>,
 /**
+ * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+ * otherwise, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
  * The fields, entries and layouts inside the section.
  */
 children: Array<Component>, };
@@ -3452,6 +3980,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
  * The column of its parent's grid that the grid starts at.
  */
 columnStart?: Breakpoints<number>,
+/**
+ * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+ * otherwise, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
 /**
  * The fields and layouts inside the grid.
  */
@@ -3505,6 +4038,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -3512,6 +4049,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -3535,17 +4077,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -3587,6 +4159,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -3627,6 +4204,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -3634,6 +4215,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -3657,17 +4243,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -3709,6 +4325,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -3755,6 +4376,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -3762,6 +4387,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -3785,17 +4415,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -3837,6 +4497,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -3871,6 +4536,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -3878,6 +4547,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -3901,17 +4575,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -3953,6 +4657,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -3988,6 +4697,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -3995,6 +4708,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4018,17 +4736,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -4070,6 +4818,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -4118,6 +4871,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -4125,6 +4882,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4148,17 +4910,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -4201,6 +4993,11 @@ deriveFrom?: DeriveFrom | null,
  */
 live?: LiveField | null,
 /**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
  * The actions beside the hint, at the end of the label's row.
  */
 hintActions?: Array<FormAction>,
@@ -4238,6 +5035,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
  */
 columnStart?: Breakpoints<number>,
 /**
+ * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+ * otherwise, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
  * The fields and layouts inside the fieldset.
  */
 children: Array<Component>,
@@ -4270,6 +5072,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
  * The column of its parent's grid that the group starts at.
  */
 columnStart?: Breakpoints<number>,
+/**
+ * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+ * otherwise, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
 /**
  * The fields and layouts inside the group.
  */
@@ -4370,6 +5177,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
  * The column of its parent's grid that the tabs start at.
  */
 columnStart?: Breakpoints<number>,
+/**
+ * Whether the fields inside put their labels beside their inputs, unless a nested layout says
+ * otherwise, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
 /**
  * The tabs: `Tab` components.
  */
@@ -4480,6 +5292,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -4487,6 +5303,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4510,17 +5331,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -4562,6 +5413,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -4615,6 +5471,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -4622,6 +5482,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4645,17 +5510,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -4697,6 +5592,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -4749,6 +5649,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -4756,6 +5660,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4779,17 +5688,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -4831,6 +5770,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -4916,6 +5860,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -4923,6 +5871,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4946,17 +5899,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -4998,6 +5981,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -5070,6 +6058,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -5077,6 +6069,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -5100,17 +6097,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -5152,6 +6179,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -5247,6 +6279,10 @@ label: string,
  */
 required: boolean,
 /**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
 requiredOn?: Array<Operation>,
@@ -5254,6 +6290,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -5277,17 +6318,47 @@ placeholder?: string | null,
  */
 helperText?: string | null,
 /**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
  * A short note beside the label.
  */
 hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
 /**
  * The icon beside the hint.
  */
 hintIcon?: Icon | null,
 /**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
  * Whether the label is only read out to screen readers.
  */
 hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
 /**
  * Whether the page focuses the field when it opens.
  */
@@ -5329,6 +6400,11 @@ deriveFrom?: DeriveFrom | null,
  * answers with what it changed in the form.
  */
 live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
 /**
  * The actions beside the hint, at the end of the label's row.
  */
@@ -6195,6 +7271,15 @@ shouldMarkAsRead?: boolean,
  * Whether a notification's action marks the notification as unread.
  */
 shouldMarkAsUnread?: boolean,
+/**
+ * The endpoint that a notification's action posts to, which runs a record action there under its
+ * authorization and rate limit, instead of opening a URL.
+ */
+runUrl?: string | null,
+/**
+ * Whether a notification's action closes the toast once the user picks it.
+ */
+shouldClose?: boolean,
 /**
  * The modal's heading, which defaults to the action's label, followed by the record's title for a
  * record action, as `Publish “Hello”`.

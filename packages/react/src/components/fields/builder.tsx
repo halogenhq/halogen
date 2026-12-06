@@ -1,5 +1,4 @@
 import {
-    descriptionId,
     errorId,
     initialValues,
     shownFields,
@@ -11,7 +10,7 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
     insert,
     ItemButton,
@@ -30,7 +29,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
+import { FieldError, FieldSet } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
 /** A block of the list: its type's name, and the values of that type's fields. */
@@ -51,7 +50,7 @@ type Props = FieldProps<Builder> & {
  */
 export function BuilderField(props: Props) {
     const { component, value, onChange, id, error, disabled, store, renderBlock } = props;
-    const { label, helperText, maxItems, addActionLabel, blocks } = component;
+    const { label, maxItems, addActionLabel, blocks } = component;
     const t = useTranslator();
     const items = Array.isArray(value) ? (value as Block[]) : [];
     const [keys, setKeys, initial] = useItemKeys(items.length);
@@ -188,7 +187,7 @@ export function BuilderField(props: Props) {
                         </DropdownMenu>
                     ))}
             </div>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );

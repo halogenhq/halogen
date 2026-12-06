@@ -25,12 +25,12 @@ use halogen::form::FormState;
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid,
     Group, Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor,
-    RichEditorTool, Section, Select, Step, Tab, Tabs, TagsInput, TextInput, Textarea, TimePicker, Toggle,
+    RichEditorTool, Section, Select, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle,
     ToggleButtons, Wizard, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
-use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions, RecordActions};
+use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
 };
@@ -1151,6 +1151,105 @@ form_action!(CheckLinks, |definition| definition
     .requires_confirmation());
 form_action!(ShortenTitle, |definition| definition.label("Shorten").link());
 
+fn field_state() -> Vec<Value> {
+    vec![
+        form(
+            "fields that derive their value in uppercase, trimmed or from a template over other fields",
+            Operation::Create,
+            Form::<Post>::new().components((
+                TextInput::new(Post::title),
+                TextInput::new(Post::category),
+                TextInput::new(Post::slug).derive_from(Post::title, Derive::Uppercase),
+                TextInput::new(Post::excerpt).derive_from(Post::title, Derive::Trim),
+                TextInput::new(Post::keywords).derive_from_template((Post::title, Post::category), "{} | {}"),
+            )),
+            json!({}),
+            vec![
+                role("textbox", "Title"),
+                role("textbox", "Category"),
+                role("textbox", "Slug"),
+                role("textbox", "Excerpt"),
+                role("textbox", "Keywords"),
+            ],
+        ),
+        form(
+            "a field that keeps its value while a condition hides it",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                Toggle::new(Post::published),
+                TextInput::new(Post::slug)
+                    .visible_when(field(Post::published).is_true())
+                    .dehydrated_when_hidden(),
+            )),
+            json!({ "published": false, "slug": "hello" }),
+            vec![role("switch", "Published")],
+        ),
+    ]
+}
+
+fn field_presentation() -> Vec<Value> {
+    vec![
+        form(
+            "a required field's mark, its Markdown hint in a color with a tooltip on its icon, and its Markdown helper \
+             text",
+            Operation::Create,
+            Form::<Post>::new().components((TextInput::new(Post::title)
+                .required()
+                .hint(Text::markdown("Starts with `https://`"))
+                .hint_color(Color::Warning)
+                .hint_icon(Icon::Info)
+                .hint_icon_tooltip("Readers follow this link from feeds.")
+                .helper_text(Text::markdown("Read [the style guide](https://theforge.test/style)."))
+                .live_validation(),)),
+            json!({}),
+            vec![
+                role("textbox", "Title"),
+                text("*"),
+                text("required"),
+                text("https://"),
+                role("link", "the style guide"),
+            ],
+        ),
+        form(
+            "a required field without its mark, a slot after a label and a character count under an input",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                TextInput::new(Post::slug)
+                    .required()
+                    .without_required_mark()
+                    .after_label(Slot::text("Public").with_icon(Icon::Globe).color(Color::Info)),
+                TextInput::new(Post::excerpt)
+                    .max_length(160)
+                    .below_content(Slot::character_count()),
+            )),
+            json!({ "slug": "rust-in-production", "excerpt": "What a year of Rust services taught us." }),
+            vec![
+                role("textbox", "Slug"),
+                text("Public"),
+                role("textbox", "Excerpt"),
+                text("39 / 160"),
+            ],
+        ),
+        form(
+            "a section whose fields' labels sit beside their inputs, and a field whose label does",
+            Operation::Create,
+            Form::<Staff>::new().components((
+                Section::new("Contact")
+                    .inline_label()
+                    .schema((TextInput::new(Staff::email).email(), TextInput::new(Staff::phone).tel())),
+                TextInput::new(Staff::website).url().inline_label(),
+            )),
+            json!({}),
+            vec![
+                role("heading", "Contact"),
+                role("textbox", "Email"),
+                role("textbox", "Phone"),
+                role("textbox", "Website"),
+            ],
+        ),
+    ]
+}
+
 fn form_actions() -> Vec<Value> {
     vec![with_props(
         form(
@@ -1688,6 +1787,47 @@ fn icon_column() -> Vec<Value> {
     )]
 }
 
+fn column_details() -> Vec<Value> {
+    vec![
+        list(
+            "an exists icon, a boolean as yes or no, and each row's link named by the record's title",
+            Table::<Post>::with_relation_keys([RelationKey::new(author, RelationValue::Exists, "author_exists")])
+                .columns((
+                    TextColumn::new(Post::id).label("ID"),
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::featured),
+                    IconColumn::exists(author).label("Credited"),
+                ))
+                .to_schema(),
+            json!([
+                { "id": 1, "title": "Rust in production", "featured": true, "author_exists": true },
+                { "id": 2, "title": "Draft: async traits", "featured": false, "author_exists": false },
+            ]),
+            vec![
+                role("link", "Rust in production"),
+                role("link", "Draft: async traits"),
+                text("No"),
+                role_named("img", "values.true"),
+                role_named("img", "values.false"),
+            ],
+        ),
+        clicking(
+            list(
+                "a header tooltip that a press opens",
+                Table::<Post>::new()
+                    .columns((
+                        TextColumn::new(Post::title),
+                        TextColumn::new(Post::status).header_tooltip("Where the post is in its review"),
+                    ))
+                    .to_schema(),
+                posts(),
+                vec![role("tooltip", "Where the post is in its review")],
+            ),
+            role("button", "Where the post is in its review"),
+        ),
+    ]
+}
+
 fn image_column() -> Vec<Value> {
     vec![list(
         "an image with its text alternative, and stacked decorative images",
@@ -2080,11 +2220,11 @@ fn table_layout() -> Vec<Value> {
 }
 
 fn relation_manager_actions() -> Vec<Value> {
-    let table = |header: HeaderActions<()>, rows: RecordActions<()>| {
+    let table = |header: HeaderActions<Posts>, rows: Actions<Posts>| {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();
-        table.header_actions = header.iter().map(|action| action.to_schema().into()).collect();
+        table.header_actions = header.iter().map(|action| action.action().to_schema().into()).collect();
         table.record_actions = rows.to_schema();
         table
     };
@@ -2093,7 +2233,7 @@ fn relation_manager_actions() -> Vec<Value> {
             "a many-to-many manager's create, attach, edit and detach",
             table(
                 HeaderActions::new().add::<CreateAction>().add::<AttachAction>(),
-                RecordActions::new().add::<EditAction>().add::<DetachAction>(),
+                Actions::new().add::<EditAction>().add::<DetachAction>(),
             ),
             json!([posts()[0].clone()]),
             vec![
@@ -2107,7 +2247,7 @@ fn relation_manager_actions() -> Vec<Value> {
             "a one-to-many manager's associate, delete and dissociate",
             table(
                 HeaderActions::new().add::<AssociateAction>(),
-                RecordActions::new().add::<DeleteAction>().add::<DissociateAction>(),
+                Actions::new().add::<DeleteAction>().add::<DissociateAction>(),
             ),
             json!([posts()[0].clone()]),
             vec![
@@ -2179,6 +2319,16 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "Actions in a form: a field's hint, prefix and suffix actions and a row of Actions.",
             form_actions(),
         ),
+        (
+            "field-state",
+            "Fields that derive in uppercase, trimmed or from a template, and one that keeps its value while hidden.",
+            field_state(),
+        ),
+        (
+            "field-presentation",
+            "Required marks, Markdown hints and helper text, slots, a character count and inline labels.",
+            field_presentation(),
+        ),
         ("text-entry", "TextEntry.", text_entry()),
         ("icon-entry", "IconEntry.", icon_entry()),
         ("image-entry", "ImageEntry.", image_entry()),
@@ -2187,6 +2337,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("infolist-layouts", "An infolist's layouts.", infolist_layouts()),
         ("text-column", "TextColumn.", text_column()),
         ("icon-column", "IconColumn.", icon_column()),
+        (
+            "column-details",
+            "IconColumn::exists, a boolean TextColumn, the rows' links and a header tooltip on touch.",
+            column_details(),
+        ),
         ("image-column", "ImageColumn.", image_column()),
         (
             "filters",

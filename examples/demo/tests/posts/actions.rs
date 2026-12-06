@@ -60,11 +60,11 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .flash("toast.title", "Published.")
-        .flash("toast.body", "Draft")
-        .flash("toast.status", "success")
-        .flash("toast.duration", "persistent")
-        .flash("toast.actions.0.label", "View post");
+        .flash("toasts.0.title", "Published.")
+        .flash("toasts.0.body", "Draft")
+        .flash("toasts.0.status", "success")
+        .flash("toasts.0.duration", "persistent")
+        .flash("toasts.0.actions.0.label", "View post");
     let published = Post::find_or_fail(post.id).await?;
     assert!(published.published && published.published_at.is_some());
     assert_eq!(published.stage, Stage::Ready);
@@ -534,7 +534,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
         .acting_as(&editor)
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("publish_on", "The post can only be scheduled for a time to come.")]);
+        .assert_invalid_messages(&[("publish_on", "The publish on field must be a date after now.")]);
     app.post(&url)
         .json(json!({ "publish_on": next_year }))
         .acting_as(&editor)
@@ -587,7 +587,7 @@ fn assert_throttled(response: &TestResponse) {
         .assert_error::<TooManyAttempts>();
     let page = response.assert_halogen();
     page.assert_action_halted();
-    let toast = &page.page().flash["toast"];
+    let toast = &page.page().flash["toasts"][0];
     assert_eq!(toast["title"], "Too many attempts");
     assert!(
         toast["body"]

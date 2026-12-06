@@ -32,6 +32,26 @@ pub enum RuleKind {
     MinLength,
     /// `regex` and `tel`.
     Regex,
+    /// `not_regex`.
+    NotRegex,
+    /// `starts_with`.
+    StartsWith,
+    /// `ends_with`.
+    EndsWith,
+    /// `doesnt_start_with`.
+    DoesntStartWith,
+    /// `doesnt_end_with`.
+    DoesntEndWith,
+    /// `ascii`.
+    Ascii,
+    /// `ulid`.
+    Ulid,
+    /// `mac_address`.
+    MacAddress,
+    /// `ipv4`.
+    Ipv4,
+    /// `ipv6`.
+    Ipv6,
     /// `email`.
     Email,
     /// `url`.
@@ -72,6 +92,10 @@ pub enum RuleKind {
     Confirmed,
     /// `same`.
     Same,
+    /// `different`.
+    Different,
+    /// `exists_in` and `exists_in_where`.
+    Exists,
     /// `gt`.
     Gt,
     /// `gte`.
@@ -94,6 +118,10 @@ pub enum RuleKind {
     Before,
     /// `before_or_equal`.
     BeforeOrEqual,
+    /// `after_date`.
+    AfterDate,
+    /// `before_date`.
+    BeforeDate,
     /// `accepted`.
     Accepted,
     /// `declined`.
@@ -248,7 +276,14 @@ impl FieldRules {
         }
     }
 
-    /// The first `regex` pattern that doesn't compile, with why.
+    pub(crate) fn not_regex(&mut self, pattern: &str) {
+        match Rule::not_regex(pattern) {
+            Ok(rule) => self.add(RuleKind::NotRegex, rule),
+            Err(error) => self.invalid_patterns.push((pattern.to_owned(), error.to_string())),
+        }
+    }
+
+    /// The first `regex` or `not_regex` pattern that doesn't compile, with why.
     pub(crate) fn invalid_pattern(&self) -> Option<&(String, String)> {
         self.invalid_patterns.first()
     }
@@ -337,6 +372,32 @@ impl ValidationRule for Numeric {
             (true, _) => Ok(()),
             (false, Self::Decimal) => Err(field.reject(Message::new("The :attribute field must be a number."))),
             (false, Self::Integer) => Err(field.reject(Message::new("The :attribute field must be an integer."))),
+        }
+    }
+}
+
+/// An IPv4 or an IPv6 address, as Laravel's `ipv4` and `ipv6` rules check it. laravel-rust's `ip`
+/// takes either.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum IpVersion {
+    /// An IPv4 address.
+    V4,
+    /// An IPv6 address.
+    V6,
+}
+
+impl ValidationRule for IpVersion {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let valid = match (self, field.value) {
+            (_, None | Some(InputValue::Null)) => true,
+            (Self::V4, Some(InputValue::String(text))) => text.parse::<std::net::Ipv4Addr>().is_ok(),
+            (Self::V6, Some(InputValue::String(text))) => text.parse::<std::net::Ipv6Addr>().is_ok(),
+            _ => false,
+        };
+        match (valid, self) {
+            (true, _) => Ok(()),
+            (false, Self::V4) => Err(field.reject(Message::new("The :attribute field must be a valid IPv4 address."))),
+            (false, Self::V6) => Err(field.reject(Message::new("The :attribute field must be a valid IPv6 address."))),
         }
     }
 }
@@ -450,6 +511,109 @@ macro_rules! text_rules {
             $(where $v: $bound)?
             {
                 self.field.rules_mut().uuid();
+                self
+            }
+
+            /// Rejects a value that matches `pattern`, as Laravel's `not_regex` does.
+            ///
+            /// A pattern that isn't a valid regex keeps the panel from booting.
+            pub fn not_regex(mut self, pattern: &str) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().not_regex(pattern);
+                self
+            }
+
+            /// Requires a value that starts with one of `prefixes`, as in
+            /// `starts_with(["https://", "rtmps://"])`.
+            pub fn starts_with(mut self, prefixes: impl IntoIterator<Item = impl Into<String>>) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::StartsWith,
+                    ::laravel::validation::Rule::starts_with(prefixes),
+                );
+                self
+            }
+
+            /// Requires a value that ends with one of `suffixes`.
+            pub fn ends_with(mut self, suffixes: impl IntoIterator<Item = impl Into<String>>) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::EndsWith,
+                    ::laravel::validation::Rule::ends_with(suffixes),
+                );
+                self
+            }
+
+            /// Rejects a value that starts with one of `prefixes`.
+            pub fn doesnt_start_with(mut self, prefixes: impl IntoIterator<Item = impl Into<String>>) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::DoesntStartWith,
+                    ::laravel::validation::Rule::doesnt_start_with(prefixes),
+                );
+                self
+            }
+
+            /// Rejects a value that ends with one of `suffixes`.
+            pub fn doesnt_end_with(mut self, suffixes: impl IntoIterator<Item = impl Into<String>>) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::DoesntEndWith,
+                    ::laravel::validation::Rule::doesnt_end_with(suffixes),
+                );
+                self
+            }
+
+            /// Requires ASCII characters only.
+            pub fn ascii(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add($crate::form::RuleKind::Ascii, ::laravel::validation::Rule::ascii());
+                self
+            }
+
+            /// Requires a ULID, such as `01ARZ3NDEKTSV4RRFFQ69G5FAV`.
+            pub fn ulid(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add($crate::form::RuleKind::Ulid, ::laravel::validation::Rule::ulid());
+                self
+            }
+
+            /// Requires a MAC address, such as `00:1A:2B:3C:4D:5E`.
+            pub fn mac_address(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::MacAddress, ::laravel::validation::Rule::mac_address());
+                self
+            }
+
+            /// Requires an IPv4 address.
+            pub fn ipv4(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::Ipv4,
+                    ::laravel::validation::Rule::custom($crate::form::rules::IpVersion::V4),
+                );
+                self
+            }
+
+            /// Requires an IPv6 address.
+            pub fn ipv6(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::Ipv6,
+                    ::laravel::validation::Rule::custom($crate::form::rules::IpVersion::V6),
+                );
                 self
             }
 
@@ -833,7 +997,7 @@ impl<M: 'static> Form<M> {
     /// - A create can't leave out a column in `required`, the columns that the model requires a
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
-    ///   or have a `default` or `default_for`, so that the create page asks for a value that the INSERT would otherwise
+    ///   or have a `default` or `default_with`, so that the create page asks for a value that the INSERT would otherwise
     ///   fail without, unless another field of the column, such as a
     ///   [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), gives it one. A field hidden, disabled or read-only on create isn't written there, and
     ///   neither is one that a condition or a policy method can hide or lock, so its `default` only
@@ -962,6 +1126,7 @@ mod tests {
 
     use super::*;
     use crate::form::{Checkbox, DateTimePicker, Select, TextInput, Textarea, Toggle, field};
+    use crate::model_column::ModelColumn;
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -1541,14 +1706,29 @@ mod tests {
         }
     }
 
+    /// An extra input of the post's resource, as `#[halogen::resource(.., input = ..)]` implements it.
+    struct SecretConfirmation;
+
+    impl ModelColumn<Post> for SecretConfirmation {
+        type Value = String;
+
+        fn name(&self) -> &'static str {
+            "secret_confirmation"
+        }
+
+        fn is_extra_input(&self) -> bool {
+            true
+        }
+    }
+
     #[test]
-    fn a_virtual_field_is_validated_but_never_written_nor_shown_on_the_view_page() {
+    fn an_extra_input_is_validated_but_never_written_nor_shown_on_the_view_page() {
         let form = Form::<Post>::new().components((
             TextInput::new(Post::SECRET).password().confirmed(),
-            TextInput::virtual_field("secret_confirmation").password(),
+            TextInput::new(SecretConfirmation).password(),
         ));
         let confirmation = form.fields().nth(1).unwrap();
-        assert!(confirmation.is_virtual() && !form.fields().next().unwrap().is_virtual());
+        assert!(confirmation.is_extra_input() && !form.fields().next().unwrap().is_extra_input());
         assert!(confirmation.is_hidden_on(Operation::View) && !confirmation.is_hidden_on(Operation::Edit));
         assert_eq!(form.writable(Operation::Create), ["secret"]);
 
@@ -1574,6 +1754,59 @@ mod tests {
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         assert_eq!(schema["components"][1]["name"], json!("secret_confirmation"));
         assert_eq!(schema["components"][1]["type"], json!("password"));
+    }
+
+    #[test]
+    fn text_is_trimmed_and_stripped_before_it_is_validated_but_a_password_is_kept_as_typed() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).required(),
+            Textarea::new(Post::BODY).strip_characters(["*"]),
+            TextInput::new(Post::SECRET).password(),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Create, json!({ "title": " \t ", "secret": " s " })),
+            Err(vec!["title".to_owned()]),
+            "a title of whitespace alone is still missing"
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Create,
+                json!({ "title": " Rust ", "body": " ** ", "secret": " s " })
+            ),
+            Ok(json!({ "title": "Rust", "body": null, "secret": " s " })),
+        );
+        let kept =
+            Form::<Post>::new().components((TextInput::new(Post::TITLE).without_trim().strip_characters([",", "."]),));
+        assert_eq!(
+            validated(&kept, Operation::Create, json!({ "title": " 1,000.5 " })),
+            Ok(json!({ "title": " 10005 " })),
+        );
+    }
+
+    #[test]
+    fn a_field_dehydrated_when_hidden_keeps_its_value_while_a_condition_hides_it() {
+        let form = Form::<Post>::new().components((
+            Toggle::new(Post::PUBLISHED),
+            DateTimePicker::new(Post::PUBLISHED_AT)
+                .required()
+                .visible_when(field(Post::PUBLISHED).is_true())
+                .dehydrated_when_hidden(),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Edit, json!({ "published": false })),
+            Err(vec!["published_at".to_owned()])
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Edit,
+                json!({ "published": false, "published_at": "2026-12-02T10:00:00Z" })
+            ),
+            Ok(json!({ "published": false, "published_at": "2026-12-02T10:00:00Z" })),
+        );
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(schema["components"][1]["dehydratedWhenHidden"], json!(true));
     }
 
     #[test]
@@ -1661,6 +1894,162 @@ mod tests {
             );
         }
         assert!(validated(&form, Operation::Create, json!({ "title": "Other" })).is_ok());
+    }
+
+    #[test]
+    fn required_unless_with_without_and_if_accepted_read_the_other_fields() {
+        let form =
+            |body| Form::<Post>::new().components((TextInput::new(Post::TITLE), Toggle::new(Post::PUBLISHED), body));
+        let body = || Err(vec!["body".to_owned()]);
+        let check = |form: &Form<Post>, title: &str, published: bool| {
+            validated(
+                form,
+                Operation::Create,
+                json!({ "title": title, "published": published }),
+            )
+            .map(|_| ())
+        };
+
+        let unless = form(Textarea::new(Post::BODY).required_unless(Post::TITLE, "Draft"));
+        assert_eq!(check(&unless, "Launch", false), body());
+        assert_eq!(check(&unless, "Draft", false), Ok(()));
+
+        let with = form(Textarea::new(Post::BODY).required_with(Post::TITLE));
+        assert_eq!(check(&with, "Launch", false), body());
+        assert_eq!(check(&with, "", false), Ok(()));
+
+        let without = form(Textarea::new(Post::BODY).required_without(Post::TITLE));
+        assert_eq!(check(&without, "", false), body());
+        assert_eq!(check(&without, "Launch", false), Ok(()));
+
+        let accepted = form(Textarea::new(Post::BODY).required_if_accepted(Post::PUBLISHED));
+        assert_eq!(check(&accepted, "Launch", true), body());
+        assert_eq!(check(&accepted, "Launch", false), Ok(()));
+
+        let schema = |form: &Form<Post>| {
+            serde_json::to_value(form.to_schema()).unwrap()["components"][2]["requiredWhen"].clone()
+        };
+        assert_eq!(schema(&with), json!({ "op": "filled", "field": "title" }));
+        assert_eq!(
+            schema(&without),
+            json!({ "op": "not", "expr": { "op": "filled", "field": "title" } })
+        );
+        assert_eq!(schema(&accepted), json!({ "op": "isTrue", "field": "published" }));
+    }
+
+    #[test]
+    fn prefix_format_and_comparison_rules_check_as_laravels_do() {
+        let fields = |form: &Form<Post>, value| {
+            errors(form, Operation::Create, value)
+                .into_iter()
+                .map(|(field, _)| field)
+                .collect::<Vec<_>>()
+        };
+
+        let stream = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE)
+                .starts_with(["https://", "rtmps://"])
+                .doesnt_end_with(["/"])
+                .not_regex(r"\s"),
+            Textarea::new(Post::BODY).ends_with([".md"]).doesnt_start_with(["_"]),
+        ));
+        assert!(
+            fields(
+                &stream,
+                json!({ "title": "rtmps://live.theforge.test/key", "body": "notes.md" })
+            )
+            .is_empty()
+        );
+        assert_eq!(fields(&stream, json!({ "title": "rtmp://live/" })), ["title"]);
+        assert_eq!(fields(&stream, json!({ "title": "https://a b" })), ["title"]);
+        assert_eq!(fields(&stream, json!({ "body": "_notes.md" })), ["body"]);
+        assert_eq!(fields(&stream, json!({ "body": "notes.txt" })), ["body"]);
+
+        let formats = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).ascii().different(Post::BODY),
+            Textarea::new(Post::BODY).ulid(),
+        ));
+        assert!(
+            fields(
+                &formats,
+                json!({ "title": "Forge", "body": "01ARZ3NDEKTSV4RRFFQ69G5FAV" })
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            fields(&formats, json!({ "title": "Tiếng Việt", "body": "not a ulid" })),
+            ["title", "body"]
+        );
+        assert_eq!(
+            fields(
+                &formats,
+                json!({ "title": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "body": "01ARZ3NDEKTSV4RRFFQ69G5FAV" })
+            ),
+            ["title"]
+        );
+
+        let addresses = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).mac_address(),
+            Textarea::new(Post::BODY).ipv4(),
+        ));
+        assert!(
+            fields(
+                &addresses,
+                json!({ "title": "00:1A:2B:3C:4D:5E", "body": "203.0.113.7" })
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            errors(
+                &addresses,
+                Operation::Create,
+                json!({ "title": "00:1A", "body": "2001:db8::1" })
+            ),
+            [
+                (
+                    "title".to_owned(),
+                    vec!["The title field must be a valid MAC address.".to_owned()]
+                ),
+                (
+                    "body".to_owned(),
+                    vec!["The body field must be a valid IPv4 address.".to_owned()]
+                ),
+            ]
+        );
+        let ipv6 = Form::<Post>::new().components((Textarea::new(Post::BODY).ipv6(),));
+        assert!(fields(&ipv6, json!({ "body": "2001:db8::1" })).is_empty());
+        assert_eq!(
+            errors(&ipv6, Operation::Create, json!({ "body": "203.0.113.7" }))[0].1,
+            ["The body field must be a valid IPv6 address."]
+        );
+    }
+
+    #[test]
+    fn an_invalid_not_regex_keeps_the_form_from_booting() {
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).not_regex("["),));
+        assert_eq!(form.check(&[]).unwrap_err().fields(), ["title"]);
+    }
+
+    #[test]
+    fn exists_in_takes_the_columns_rule_and_its_scope() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::VIEWS).exists_in(Post::ID),
+            TextInput::new(Post::TITLE).exists_in_where(Post::ID, |rule| rule.message("No such post.")),
+        ));
+        assert!(errors(&form, Operation::Create, json!({ "views": 1, "title": "2" })).is_empty());
+        assert_eq!(
+            errors(&form, Operation::Create, json!({ "views": 3, "title": "4" })),
+            [
+                ("views".to_owned(), vec!["The selected views is invalid.".to_owned()]),
+                ("title".to_owned(), vec!["No such post.".to_owned()]),
+            ]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "a character count shows under the input: give it to `below_content`")]
+    fn a_character_count_goes_under_the_input() {
+        let _ = TextInput::new(Post::TITLE).after_label(crate::form::Slot::character_count());
     }
 
     #[test]

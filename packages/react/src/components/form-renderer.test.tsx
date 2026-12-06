@@ -261,6 +261,24 @@ describe('FormRenderer layout', () => {
         expect(properties(item('Slug'))).toEqual({ '--grid-column': '1 / -1', '--grid-column-md': '2 / span 1' });
         expect(properties(item('Code'))).toEqual({ '--grid-column': '1 / -1' });
     });
+
+    it('puts the label beside the input of a field that asks, and of each field in a layout that asks', () => {
+        const schema = [
+            { component: 'TextInput', name: 'title', label: 'Title', required: false },
+            { component: 'TextInput', name: 'slug', label: 'Slug', required: false, inlineLabel: true },
+            {
+                component: 'Section',
+                heading: 'Contact',
+                inlineLabel: true,
+                children: [{ component: 'TextInput', name: 'email', label: 'Email', required: false }],
+            },
+        ] as AnyComponent[];
+        renderForm(undefined, schema);
+        const inline = 'sm:[&>[role=group]]:grid sm:[&>[role=group]]:grid-cols-3';
+        expect(item('Title').className).not.toContain(inline);
+        expect(item('Slug').className).toContain(inline);
+        expect(item('Email').className).toContain(inline);
+    });
 });
 
 describe('FormRenderer groups, fieldsets and callouts', () => {

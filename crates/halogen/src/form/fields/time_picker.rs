@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::time::civil;
 
-use crate::form::{Field, field};
+use crate::form::{Field, FormDefaults, field};
 use crate::model_column::{ModelColumn, Time};
 use crate::schema;
 
@@ -15,7 +15,7 @@ use crate::schema;
 /// ```
 pub struct TimePicker<M> {
     field: Field,
-    without_seconds: bool,
+    seconds: Option<bool>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -27,8 +27,8 @@ impl<M> TimePicker<M> {
         C::Value: Time,
     {
         Self {
-            field: Field::new(column.name(), <C::Value as Time>::NULLABLE),
-            without_seconds: false,
+            field: Field::of(&column, <C::Value as Time>::NULLABLE),
+            seconds: None,
             model: PhantomData,
         }
     }
@@ -40,16 +40,37 @@ impl<M> TimePicker<M> {
         self
     }
 
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.opens_at)`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U: Send + Sync + 'static>(
+        mut self,
+        default: impl Fn(&U) -> civil::Time + Send + Sync + 'static,
+    ) -> Self {
+        self.field
+            .set_default_with(default, |time| Some(time.to_string().into()));
+        self
+    }
+
     /// Picks hours and minutes only. The time written then has no seconds.
     pub fn without_seconds(mut self) -> Self {
-        self.without_seconds = true;
+        self.seconds = Some(false);
+        self
+    }
+
+    /// Picks the seconds too, even when the panel's [`FormDefaults`] leave them out, which they don't
+    /// unless told to.
+    pub fn seconds(mut self) -> Self {
+        self.seconds = Some(true);
         self
     }
 
     fn to_builtin(&self) -> schema::TimePicker {
         schema::TimePicker {
             field: self.field.base(),
-            without_seconds: self.without_seconds,
+            without_seconds: !self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds()),
         }
     }
 }

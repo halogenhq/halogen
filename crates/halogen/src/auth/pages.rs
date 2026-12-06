@@ -1,0 +1,316 @@
+use std::borrow::Cow;
+use std::future::Future;
+use std::marker::PhantomData;
+
+use laravel::http::Request;
+use laravel::routing::Router;
+use laravel::validation::{Rule, Rules};
+use serde_json::{Map, Value};
+
+use crate::Panel;
+use crate::action::{Input, InputField};
+use crate::form::{Checkbox, Form, FormComponent, FormInput, IntoComponents, Masked, Operation, TextInput};
+use crate::http::PanelUser;
+
+/// The panel's login page, `{panel}/login`, which [`Panel::login`](crate::Panel::login) replaces
+/// with a type of the host's, as Filament's `login(Login::class)` takes a subclass:
+///
+/// ```ignore
+/// pub struct StaffLogin;
+///
+/// impl Login for StaffLogin {
+///     type User = User;
+///     type Data = ();
+///
+///     fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
+///         form.components((Callout::new("For The Forge's staff").status(Status::Info),))
+///             .components(fields)
+///     }
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).login::<StaffLogin>()
+/// ```
+///
+/// The page renders its form, which [`form`](Self::form) builds, and the login checks the user's
+/// password, throttled, then [`authenticate`](Self::authenticate), then the panel's access rule.
+pub trait Login: Send + Sync + 'static {
+    /// The panel's user model.
+    type User: PanelUser;
+
+    /// What the form collects besides the login, the password and "Remember me", which
+    /// [`authenticate`](Self::authenticate) receives: `()`, or a struct that derives
+    /// [`Input`](crate::Input), whose keys the form's own fields take, such as a captcha's token.
+    type Data: Input;
+
+    /// The login form, built on `form` from the panel's `fields`, the login, the password and
+    /// "Remember me", which it shows in that order unless it lays them out otherwise. A form without
+    /// them can't log anyone in.
+    fn form(form: Form<Self::Data>, fields: LoginFields<Self::Data>) -> Form<Self::Data> {
+        form.components(fields)
+    }
+
+    /// Checks the request before the password, such as a captcha's token or a check of the network
+    /// it comes from: an error refuses the login and counts as a failed attempt. An
+    /// [`InvalidInput`](laravel::validation::InvalidInput) on a field shows by that field, and since
+    /// the password isn't checked yet, the refusal tells nothing of the account.
+    fn authenticate(data: Self::Data, request: &Request) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, request);
+        async { Ok(()) }
+    }
+}
+
+/// The page that asks for a link to reset a forgotten password, `{panel}/forgot-password`, which
+/// [`Panel::password_reset_pages`](crate::Panel::password_reset_pages) replaces with a type of the
+/// host's.
+pub trait RequestPasswordReset: Send + Sync + 'static {
+    /// The panel's user model.
+    type User: PanelUser;
+
+    /// What the form collects besides the login, which [`authenticate`](Self::authenticate)
+    /// receives: `()`, or a struct that derives [`Input`](crate::Input).
+    type Data: Input;
+
+    /// The form, built on `form` from the panel's `fields`, the login, which it shows unless it lays
+    /// it out otherwise.
+    fn form(form: Form<Self::Data>, fields: RequestPasswordResetFields<Self::Data>) -> Form<Self::Data> {
+        form.components(fields)
+    }
+
+    /// Checks the request before any account is looked up, such as a captcha's token: an error
+    /// refuses it, and an [`InvalidInput`](laravel::validation::InvalidInput) on a field shows by that
+    /// field. The answer to a request it lets through stays the same whether or not an account
+    /// matches.
+    fn authenticate(data: Self::Data, request: &Request) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, request);
+        async { Ok(()) }
+    }
+}
+
+/// The page that sets a new password through the emailed link, `{panel}/reset-password/{token}`,
+/// which [`Panel::password_reset_pages`](crate::Panel::password_reset_pages) replaces with a type of
+/// the host's.
+pub trait ResetPassword: Send + Sync + 'static {
+    /// The panel's user model.
+    type User: PanelUser;
+
+    /// What the form collects besides the login and the new password, which
+    /// [`authenticate`](Self::authenticate) receives: `()`, or a struct that derives
+    /// [`Input`](crate::Input).
+    type Data: Input;
+
+    /// The form, built on `form` from the panel's `fields`: the login, read-only, the new password
+    /// and its confirmation, which it shows in that order unless it lays them out otherwise.
+    fn form(form: Form<Self::Data>, fields: ResetPasswordFields<Self::Data>) -> Form<Self::Data> {
+        form.components(fields)
+    }
+
+    /// Checks the request before the token: an error refuses it, and the password stays.
+    fn authenticate(data: Self::Data, request: &Request) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, request);
+        async { Ok(()) }
+    }
+}
+
+/// The fields of the login form, which [`Login::form`] lays out: each is a field of the form's data
+/// `D`, and may take any other method of its builder.
+pub struct LoginFields<D> {
+    /// The user's login, such as their email address, which the panel's user type names.
+    pub login: TextInput<D, String>,
+    /// The password, which the panel lets the user reveal unless
+    /// [`without_revealable_passwords`](crate::Panel::without_revealable_passwords).
+    pub password: TextInput<D, String, Masked>,
+    /// "Remember me", which keeps the user logged in after the browser closes.
+    pub remember: Checkbox<D>,
+}
+
+impl<D: 'static> LoginFields<D> {
+    pub(crate) fn new<U: PanelUser>(panel: &Panel<U>) -> Self {
+        Self {
+            login: login_input(panel).autofocus(),
+            password: password_input(panel, "password", panel.trans("auth.login.fields.password", &[]))
+                .autocomplete("current-password"),
+            remember: Checkbox::new(InputField::<D, bool>::new("remember"))
+                .label(panel.trans("auth.login.fields.remember", &[])),
+        }
+    }
+}
+
+impl<D: 'static> IntoComponents<dyn FormComponent<D>> for LoginFields<D> {
+    fn into_components(self) -> Vec<Box<dyn FormComponent<D>>> {
+        (self.login, self.password, self.remember).into_components()
+    }
+}
+
+/// The fields of the form that asks for a reset link, which [`RequestPasswordReset::form`] lays out.
+pub struct RequestPasswordResetFields<D> {
+    /// The login of the account whose password to reset.
+    pub login: TextInput<D, String>,
+}
+
+impl<D: 'static> RequestPasswordResetFields<D> {
+    pub(crate) fn new<U: PanelUser>(panel: &Panel<U>) -> Self {
+        Self {
+            login: login_input(panel).autofocus(),
+        }
+    }
+}
+
+impl<D: 'static> IntoComponents<dyn FormComponent<D>> for RequestPasswordResetFields<D> {
+    fn into_components(self) -> Vec<Box<dyn FormComponent<D>>> {
+        (self.login,).into_components()
+    }
+}
+
+/// The fields of the form that sets a new password, which [`ResetPassword::form`] lays out.
+pub struct ResetPasswordFields<D> {
+    /// The login of the account that the link resets, read-only, from the link.
+    pub login: TextInput<D, String>,
+    /// The new password.
+    pub password: TextInput<D, String, Masked>,
+    /// The new password again.
+    pub password_confirmation: TextInput<D, String, Masked>,
+}
+
+impl<D: 'static> ResetPasswordFields<D> {
+    pub(crate) fn new<U: PanelUser>(panel: &Panel<U>) -> Self {
+        let password = |name, key| password_input(panel, name, panel.trans(key, &[])).autocomplete("new-password");
+        Self {
+            login: TextInput::new(InputField::<D, String>::new(U::LOGIN_FIELD))
+                .label(login_label(panel))
+                .autocomplete("username")
+                .read_only(),
+            password: password("password", "auth.password_reset.reset.fields.password").autofocus(),
+            password_confirmation: password(
+                "password_confirmation",
+                "auth.password_reset.reset.fields.password_confirmation",
+            ),
+        }
+    }
+}
+
+impl<D: 'static> IntoComponents<dyn FormComponent<D>> for ResetPasswordFields<D> {
+    fn into_components(self) -> Vec<Box<dyn FormComponent<D>>> {
+        (self.login, self.password, self.password_confirmation).into_components()
+    }
+}
+
+/// The panel's own login page, which a panel has unless [`Panel::login`](crate::Panel::login) sets
+/// another.
+pub struct PanelLogin<U>(PhantomData<fn() -> U>);
+
+impl<U: PanelUser> Login for PanelLogin<U> {
+    type User = U;
+    type Data = ();
+}
+
+/// The panel's own page that asks for a reset link.
+pub struct PanelRequestPasswordReset<U>(PhantomData<fn() -> U>);
+
+impl<U: PanelUser> RequestPasswordReset for PanelRequestPasswordReset<U> {
+    type User = U;
+    type Data = ();
+}
+
+/// The panel's own page that sets a new password.
+pub struct PanelResetPassword<U>(PhantomData<fn() -> U>);
+
+impl<U: PanelUser> ResetPassword for PanelResetPassword<U> {
+    type User = U;
+    type Data = ();
+}
+
+/// The path segments of the login pages, which [`Panel::login_route_slug`](crate::Panel::login_route_slug)
+/// and its siblings set.
+#[derive(Debug, Clone)]
+pub(crate) struct AuthSlugs {
+    pub(crate) login: Cow<'static, str>,
+    pub(crate) request_password_reset: Cow<'static, str>,
+    pub(crate) reset_password: Cow<'static, str>,
+}
+
+impl Default for AuthSlugs {
+    fn default() -> Self {
+        Self {
+            login: Cow::Borrowed("login"),
+            request_password_reset: Cow::Borrowed("forgot-password"),
+            reset_password: Cow::Borrowed("reset-password"),
+        }
+    }
+}
+
+/// Adds the guest routes of a login page's types, at the panel's slugs.
+pub(crate) type AuthRoutes = fn(&mut Router, &AuthSlugs);
+
+/// Validates a guest's `input` against an auth page's `form`, as a create, and decodes the page's
+/// data from the values that the form keeps, which come with it: the login as its field writes it,
+/// such as trimmed.
+pub(crate) async fn validate<D: Input>(
+    form: &Form<D>,
+    input: Map<String, Value>,
+) -> laravel::Result<(D, Map<String, Value>)> {
+    if let Some(field) = form.fields().find(|field| field.is_unique()) {
+        return Err(laravel::Error::msg(format!(
+            "the login pages can't check `{}` as unique: a `unique` rule needs a resource's table",
+            field.name()
+        )));
+    }
+    let unique = |_| -> Rule { unreachable!("a unique field was refused above") };
+    let validated = FormInput::validate(
+        form,
+        Operation::Create,
+        &(),
+        input,
+        None,
+        Rules::new(),
+        &[],
+        &[],
+        unique,
+    )
+    .await?;
+    let values = validated.into_values();
+    Ok((D::decode(values.clone())?, values))
+}
+
+/// The login field's label: Halogen's for `email`, or else the column's name.
+fn login_label<U: PanelUser>(panel: &Panel<U>) -> String {
+    match U::LOGIN_FIELD {
+        "email" => panel.trans("auth.login.fields.email", &[]),
+        field => {
+            let words = field.replace('_', " ");
+            let mut chars = words.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().chain(chars).collect())
+                .unwrap_or_default()
+        }
+    }
+}
+
+/// The login field, required, which asks for an email address when the login is one.
+fn login_input<U: PanelUser, D: 'static>(panel: &Panel<U>) -> TextInput<D, String> {
+    let input = TextInput::new(InputField::<D, String>::new(U::LOGIN_FIELD))
+        .label(login_label(panel))
+        .autocomplete("username")
+        .required();
+    match U::LOGIN_FIELD {
+        "email" => input.email(),
+        _ => input,
+    }
+}
+
+/// A required password input, labelled `label`, which reveals what was typed unless the panel says
+/// otherwise.
+fn password_input<U: PanelUser, D: 'static>(
+    panel: &Panel<U>,
+    name: &'static str,
+    label: String,
+) -> TextInput<D, String, Masked> {
+    let input = TextInput::new(InputField::<D, String>::new(name))
+        .password()
+        .label(label)
+        .required();
+    match panel.revealable_passwords {
+        true => input.revealable(),
+        false => input,
+    }
+}

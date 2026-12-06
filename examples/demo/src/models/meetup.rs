@@ -128,6 +128,10 @@ pub struct Meetup {
     /// The guest speakers, in the order they take the stage.
     #[default]
     pub speakers: Json<Vec<Speaker>>,
+    /// When the organisers called the meetup off: none while it goes ahead.
+    pub cancelled_at: Option<Timestamp>,
+    /// Why the meetup was called off, which its event page tells the registrants.
+    pub cancellation_reason: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

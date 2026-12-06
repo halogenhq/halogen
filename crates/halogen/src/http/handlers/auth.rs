@@ -1,14 +1,16 @@
-use laravel::auth::Auth;
+use laravel::auth::{Auth, Authenticatable};
 use laravel::cache;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::rate_limit::{self, Limit};
-use laravel::validation::{InvalidInput, Rule, Rules};
+use laravel::rate_limit::{self, Limit, TooManyAttempts};
+use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::Panel;
+use crate::auth::{AuthSlugs, Login, LoginFields, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
+use crate::form::Form;
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 use crate::schema::PageComponent;
@@ -20,6 +22,13 @@ const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 /// waits for it.
 const LOGIN_TURN_SECONDS: i64 = 10;
 
+/// Adds the login page `P`'s routes, at the panel's login slug.
+pub(crate) fn routes<P: Login>(route: &mut Router, slugs: &AuthSlugs) {
+    let path = format!("/{}", slugs.login);
+    route.get(&path, show_login::<P>);
+    route.post(&path, login::<P>);
+}
+
 #[laravel::input]
 #[validate(anyone)]
 pub struct Credentials {
@@ -28,31 +37,38 @@ pub struct Credentials {
     remember: bool,
 }
 
-/// The login page, with a "Forgot password?" link when the panel has a
+/// The login page, with its form and a "Forgot password?" link when the panel has a
 /// [`password_reset`](Panel::password_reset).
-pub async fn show_login<U: PanelUser>(panel: Inject<Panel<U>>) -> Page {
+pub async fn show_login<P: Login>(panel: Inject<Panel<P::User>>) -> Page {
     inertia::render(
         PageComponent::AuthLogin,
-        props! { canResetPassword => panel.password_reset.is_some() },
+        props! {
+            form => form::<P>(&panel).to_schema(),
+            url => panel.login_url(),
+            requestPasswordResetUrl => panel
+                .password_reset
+                .map(|_| panel.url(&format!("/{}", panel.auth_slugs.request_password_reset))),
+        },
     )
     .without_ssr()
 }
 
-pub async fn login<U: PanelUser>(
-    panel: Inject<Panel<U>>,
-    auth: Auth<U>,
+/// Logs the user in, `POST {panel}/login`: the form's fields are validated, the page's
+/// [`authenticate`](Login::authenticate) checks the request, then the password and the panel's access
+/// rule, for the login as its field writes it, such as trimmed. Each failure counts against the login's and the address's limits, and a throttled attempt is
+/// invalid input on the login field that names the seconds to wait, so the form stays.
+pub async fn login<P: Login>(
+    panel: Inject<Panel<P::User>>,
+    auth: Auth<P::User>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
+    let login_field = <P::User as Authenticatable>::LOGIN_FIELD;
     request.load_input().await?;
     let credentials = request.parse::<Credentials>();
     let input: Map<String, Value> = request.parse()?;
-    Rules::new()
-        .field(U::LOGIN_FIELD, [Rule::required(), Rule::string()])
-        .field("password", [Rule::required(), Rule::string()])
-        .validate(&input)
-        .await?;
+    let (data, values) = validate(&form::<P>(&panel), input).await?;
     let credentials = credentials?;
-    let login = input.get(U::LOGIN_FIELD).and_then(Value::as_str).unwrap_or_default();
+    let login = values.get(login_field).and_then(Value::as_str).unwrap_or_default();
 
     // One bucket for the login from the address, and one for the address whatever the login, so
     // that an address can't try one password on many accounts. The address's logins take turns
@@ -64,6 +80,7 @@ pub async fn login<U: PanelUser>(
         (format!("halogen.login.ip:{ip}"), panel.login_rate_limit),
     ];
     let path = panel.path.to_string();
+    let request = &request;
     let user = cache::lock(&format!("halogen.login.turn:{ip}"), LOGIN_TURN_SECONDS.seconds())?
         .block(LOGIN_TURN_SECONDS.seconds())
         .get(async || {
@@ -75,26 +92,28 @@ pub async fn login<U: PanelUser>(
                         ip: ip.clone(),
                     })
                     .await;
-                    return Err(too_many.into());
+                    return Err(throttled(&panel, login_field, &too_many));
                 }
             }
-            match auth.validate(login, &credentials.password).await? {
-                Some(user) if panel.access.check(&user).await?.allowed() => Ok(user),
-                _ => {
-                    for (key, limit) in &buckets {
-                        rate_limit::hit(key, *limit).await?;
-                    }
-                    dispatch_security(LoginFailed {
-                        panel: path.clone(),
-                        login: login.to_owned(),
-                        ip: ip.clone(),
-                    })
-                    .await;
-                    Err(InvalidInput::new()
-                        .with(U::LOGIN_FIELD, panel.trans("auth.login.failed", &[]))
-                        .into())
-                }
+            let refusal = match P::authenticate(data, request).await {
+                Err(refusal) => refusal,
+                Ok(()) => match auth.validate(login, &credentials.password).await? {
+                    Some(user) if panel.access.check(&user).await?.allowed() => return Ok(user),
+                    _ => InvalidInput::new()
+                        .with(login_field, panel.trans("auth.login.failed", &[]))
+                        .into(),
+                },
+            };
+            for (key, limit) in &buckets {
+                rate_limit::hit(key, *limit).await?;
             }
+            dispatch_security(LoginFailed {
+                panel: path.clone(),
+                login: login.to_owned(),
+                ip: ip.clone(),
+            })
+            .await;
+            Err(refusal)
         })
         .await?;
     rate_limit::clear(&buckets[0].0).await?;
@@ -102,7 +121,7 @@ pub async fn login<U: PanelUser>(
     auth.login(&user).remember(credentials.remember).await?;
     let actor = serde_json::to_value(user.auth_id())?;
     dispatch_security(LoggedIn { panel: path, actor, ip }).await;
-    Ok(Redirect::intended(dashboard::show::<U>, ()))
+    Ok(Redirect::intended(dashboard::show::<P::User>, ()))
 }
 
 pub async fn logout<U: PanelUser>(
@@ -118,4 +137,20 @@ pub async fn logout<U: PanelUser>(
     .await;
     inertia::clear_history()?;
     Ok(Redirect::to(panel.login_url()))
+}
+
+/// The login page `P`'s form, in the request's locale.
+fn form<P: Login>(panel: &Panel<P::User>) -> Form<P::Data> {
+    P::form(Form::new().columns(1), LoginFields::new(panel))
+}
+
+/// An attempt over a limit as invalid input on `field` that names the seconds to wait, so that the
+/// login pages keep their forms rather than leaving for an error page.
+pub(crate) fn throttled<U: PanelUser>(panel: &Panel<U>, field: &str, too_many: &TooManyAttempts) -> laravel::Error {
+    let seconds = usize::try_from(too_many.retry_after().as_millis().div_ceil(1000))
+        .unwrap_or(usize::MAX)
+        .max(1);
+    InvalidInput::new()
+        .with(field, panel.trans_choice("auth.throttled", seconds))
+        .into()
 }

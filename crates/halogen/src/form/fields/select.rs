@@ -54,7 +54,7 @@ impl<M, V: FormValue> Select<M, V> {
         C: ModelColumn<M, Value = V>,
         V: Serialize + DeserializeOwned,
     {
-        Self::for_column(column.name())
+        Self::with_field(Field::of(&column, V::NULLABLE))
     }
 
     /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
@@ -295,7 +295,10 @@ impl<M, V: FormValue> Select<M, V> {
 impl<M, V: FormValue, R> Select<M, V, R> {
     /// A select that writes the column `name`.
     pub(super) fn for_column(name: &'static str) -> Self {
-        let mut field = Field::new(name, V::NULLABLE);
+        Self::with_field(Field::new(name, V::NULLABLE))
+    }
+
+    fn with_field(mut field: Field) -> Self {
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
             field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
@@ -333,21 +336,19 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     }
 
     /// Sets the option the create page starts with for the user who opens it, which `default`
-    /// gives, as in `default_for(|user: &User| user.id)` for the author of a new post. A create also
+    /// gives, as in `default_with(|user: &User| user.id)` for the author of a new post. A create also
     /// writes it when the input leaves the field out, as with [`default`](Self::default). A
     /// relationship select starts labelled by the chosen record's title.
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_for<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         O: Serialize,
     {
         let (multiple, boolean) = (self.multiple, self.boolean);
-        let default = field::UserDefault::new(self.field.name(), default, move |value| {
-            option_value::<V>(value, multiple, boolean)
-        });
-        self.field.set_default_for(default);
+        self.field
+            .set_default_with(default, move |value| option_value::<V>(value, multiple, boolean));
         self
     }
 

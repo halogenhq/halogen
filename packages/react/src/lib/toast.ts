@@ -1,4 +1,5 @@
 import {
+    proseClass,
     requestToaster,
     toastPanelPath,
     type Color,
@@ -14,6 +15,8 @@ export type ToastData = {
     /** The notification's own icon, instead of the status's. */
     icon?: ReactNode;
     iconColor?: Color;
+    /** The color that tints the toast's background. */
+    color?: Color;
     actions?: ReactNode;
 };
 
@@ -29,16 +32,21 @@ export function preloadToasts(): void {
 }
 
 /**
- * Shows a toast in the panel's `Toaster`: its icon in its color, its body and its actions, for its duration, with the
- * renderer's own `button` beside them. A persistent toast stays until the user closes it, and picking an action or the
- * button closes it.
+ * Shows a toast in the panel's `Toaster`: its icon in its color, its body, as text or as the HTML that the server
+ * rendered from Markdown and sanitized, its actions, for its duration, tinted in its color, with the renderer's own
+ * `button` beside them. A persistent toast stays until the user closes it. Picking a link or the button closes it, and
+ * so does a run of a record action that says so (`NotificationAction::close`).
+ *
+ * A host's component shows its own toasts with it, such as `toast({ status: 'success', title: 'Rescheduled' })`.
  */
 export async function toast({
     status,
     title,
     body,
+    bodyHtml,
     icon,
     iconColor,
+    color,
     duration,
     actions,
     button,
@@ -55,19 +63,22 @@ export async function toast({
         status,
         icon: icon && iconModule ? createElement(iconModule.Icon, { name: icon }) : undefined,
         iconColor: iconColor ?? undefined,
+        color: color ?? undefined,
         actions:
             actions?.length && actionsModule
                 ? createElement(actionsModule.NotificationActions, {
                       actions,
                       panelPath: toastPanelPath(),
-                      onAction: () => toaster.dismiss(id),
+                      onClose: () => toaster.dismiss(id),
                   })
                 : undefined,
     };
     const id: string = toaster({
         type: TYPES[status],
         title,
-        description: body ?? undefined,
+        description: bodyHtml
+            ? createElement('div', { className: proseClass, dangerouslySetInnerHTML: { __html: bodyHtml } })
+            : (body ?? undefined),
         duration: duration === 'persistent' ? Infinity : (duration ?? undefined),
         action: button && { label: button.label, onAction: button.onClick },
         data,

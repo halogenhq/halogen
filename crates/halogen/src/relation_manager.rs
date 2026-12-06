@@ -42,9 +42,12 @@ use std::sync::Arc;
 use laravel::str::Str;
 use serde::Serialize;
 
-use crate::action::{DeleteAction, EditAction};
-use crate::resource::{BoxFuture, ModelResource, Resource};
-use crate::schema::{self, ActionItem, BuiltinActionName, Color, Icon, SelectOption};
+use crate::form::OPTIONS_LIMIT;
+use crate::http::PanelUser;
+use crate::model_column::{HasQuery, ModelColumn, Searchable};
+use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
+use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption};
+use crate::{Badge, Panel, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
 pub const RELATION: &str = "relation";
@@ -71,6 +74,13 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// The tab's icon.
     fn icon(&self) -> Option<Icon>;
 
+    /// Whether the manager has a `badge` function, which counts on its tab: the page then loads the
+    /// badges after it.
+    fn has_badge(&self) -> bool;
+
+    /// Whether the manager has an `is_visible` function, which shows its tab for some owners only.
+    fn has_visibility(&self) -> bool;
+
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
     /// (see [`Resource::owner`]). A record of another model is a `500`.
@@ -84,6 +94,14 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
 /// A relation manager bound to its owner record: a [`Resource`] of the owner's related records,
 /// whose writes keep them related, and which links records to the owner and unlinks them.
 pub trait BoundRelation<U>: Resource<U> {
+    /// What the tab's badge shows for the owner, as the manager's `badge` function counts it: none
+    /// without one.
+    fn badge(&self) -> BoxFuture<'_, Option<Badge>>;
+
+    /// Whether the owner has the manager's tab, as the manager's `is_visible` function decides:
+    /// always without one. The endpoints of a hidden manager are a `404`.
+    fn is_visible(&self) -> bool;
+
     /// The table's header actions that `user` may run: `CreateAction` when the related resource lets
     /// them create, and `AttachAction` and `AssociateAction` when it lets them list its records.
     fn header_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Vec<ActionItem>>;
@@ -100,7 +118,7 @@ pub trait BoundRelation<U>: Resource<U> {
     ) -> BoxFuture<'a, ()>;
 
     /// The records that the header action named `action` may link, at most
-    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them: those of the related resource's query
+    /// [`OPTIONS_LIMIT`] of them: those of the related resource's query
     /// scope that the owner isn't related to yet, whose title contains `search`, labelled by it.
     fn linkable<'a>(
         &'a self,
@@ -168,26 +186,48 @@ impl ModelQuery {
 }
 
 /// A relation manager's tab, as the edit and View pages list them in `relationManagers`: its
-/// relation's name, its label and its icon.
+/// relation's name, its label and its icon, or a [`RelationGroup`]'s, with its managers.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelationManagerTab {
-    /// The relation's name, which is also the tab's key.
+    /// The relation's name, or the group's, which is also the tab's key.
     pub name: String,
     /// The tab's text.
     pub label: String,
     /// The icon before the tab's text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// A group's managers, one under the other in its tab.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub managers: Vec<RelationManagerTab>,
 }
 
 /// A relation manager as its owner's resource lists it, with whether its table loads with the page.
 pub struct RelationManager<U> {
     manager: Arc<dyn ManagesRelation<U>>,
     eager: bool,
+    group: Option<Arc<Group>>,
+    combined: bool,
+}
+
+/// The tab of a [`RelationGroup`], which its managers share.
+#[derive(Debug)]
+pub(crate) struct Group {
+    pub(crate) name: String,
+    pub(crate) label: String,
+    pub(crate) icon: Option<Icon>,
 }
 
 impl<U> RelationManager<U> {
+    fn new<M: ManagesRelation<U> + Default>() -> Self {
+        Self {
+            manager: Arc::new(M::default()),
+            eager: false,
+            group: None,
+            combined: false,
+        }
+    }
+
     /// Sends the manager's table with the page, rather than when its tab first shows.
     pub fn eager(mut self) -> Self {
         self.eager = true;
@@ -203,6 +243,43 @@ impl<U> RelationManager<U> {
     pub fn manager(&self) -> &dyn ManagesRelation<U> {
         &*self.manager
     }
+
+    /// The group whose tab holds the manager.
+    pub(crate) fn group(&self) -> Option<&Arc<Group>> {
+        self.group.as_ref()
+    }
+
+    /// Whether the managers' tabs follow the form's, in one row of tabs
+    /// ([`RelationManagers::combine_with_form_tabs`]).
+    pub fn is_combined_with_form_tabs(&self) -> bool {
+        self.combined
+    }
+}
+
+impl<U: 'static> RelationManager<U> {
+    /// Adds the manager's tab to `tabs`, the tabs of the managers before it: in its group's tab, which
+    /// its first manager adds, when it has one.
+    pub(crate) fn add_tab(&self, tabs: &mut Vec<RelationManagerTab>) {
+        let manager = self.manager();
+        let tab = RelationManagerTab {
+            name: manager.relationship().to_owned(),
+            label: manager.label().to_owned(),
+            icon: manager.icon(),
+            managers: Vec::new(),
+        };
+        match (&self.group, tabs.last_mut()) {
+            (Some(group), Some(last)) if last.name == group.name && !last.managers.is_empty() => {
+                last.managers.push(tab)
+            }
+            (Some(group), _) => tabs.push(RelationManagerTab {
+                name: group.name.clone(),
+                label: group.label.clone(),
+                icon: group.icon,
+                managers: vec![tab],
+            }),
+            (None, _) => tabs.push(tab),
+        }
+    }
 }
 
 impl<U> Clone for RelationManager<U> {
@@ -210,15 +287,18 @@ impl<U> Clone for RelationManager<U> {
         Self {
             manager: Arc::clone(&self.manager),
             eager: self.eager,
+            group: self.group.clone(),
+            combined: self.combined,
         }
     }
 }
 
 /// The relation managers of the resource `R`'s edit and View pages, in the order of their tabs,
 /// which its `fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>`
-/// lists.
+/// lists. A page with one manager shows it as a section under its heading rather than in a tab.
 pub struct RelationManagers<R: ModelResource> {
     managers: Vec<RelationManager<R::User>>,
+    combined: bool,
     resource: PhantomData<fn() -> R>,
 }
 
@@ -227,6 +307,7 @@ impl<R: ModelResource> RelationManagers<R> {
     pub fn new() -> Self {
         Self {
             managers: Vec::new(),
+            combined: false,
             resource: PhantomData,
         }
     }
@@ -248,14 +329,30 @@ impl<R: ModelResource> RelationManagers<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
-    pub fn add_with<M>(mut self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
+    pub fn add_with<M>(self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
     where
         M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
     {
-        let manager = configure(RelationManager {
-            manager: Arc::new(M::default()),
-            eager: false,
-        });
+        self.push(configure(RelationManager::new::<M>()))
+    }
+
+    /// Adds the managers of `group`, in one tab.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does, for each of them.
+    pub fn group(self, group: RelationGroup<R>) -> Self {
+        group.managers.into_iter().fold(self, Self::push)
+    }
+
+    /// Shows the managers' tabs after a first tab of the form, in one row, rather than under the
+    /// form: for a record whose related records matter as much as its own fields.
+    pub fn combine_with_form_tabs(mut self) -> Self {
+        self.combined = true;
+        self
+    }
+
+    fn push(mut self, manager: RelationManager<R::User>) -> Self {
         let name = manager.manager.relationship();
         assert!(
             self.managers.iter().all(|other| other.manager.relationship() != name),
@@ -267,7 +364,11 @@ impl<R: ModelResource> RelationManagers<R> {
 
     /// The managers, in the order of their tabs.
     pub fn into_vec(self) -> Vec<RelationManager<R::User>> {
+        let combined = self.combined;
         self.managers
+            .into_iter()
+            .map(|manager| RelationManager { combined, ..manager })
+            .collect()
     }
 }
 
@@ -277,7 +378,58 @@ impl<R: ModelResource> Default for RelationManagers<R> {
     }
 }
 
-/// One of a relation manager's built-in actions, which its table shows in the panel's own words.
+/// Relation managers that share one tab, one under the other, each under its heading, as
+/// `managers.group(RelationGroup::new("Writing").add::<PostsRelationManager>().add::<ReviewsRelationManager>())`.
+pub struct RelationGroup<R: ModelResource> {
+    group: Arc<Group>,
+    managers: Vec<RelationManager<R::User>>,
+}
+
+impl<R: ModelResource> RelationGroup<R> {
+    /// A group whose tab says `label`.
+    pub fn new(label: impl Into<String>) -> Self {
+        let label = label.into();
+        Self {
+            group: Arc::new(Group {
+                name: label.as_str().slug(),
+                label,
+                icon: None,
+            }),
+            managers: Vec::new(),
+        }
+    }
+
+    /// The icon before the tab's text.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        Arc::get_mut(&mut self.group)
+            .expect("the group is set up before its managers")
+            .icon = Some(icon);
+        self
+    }
+
+    /// Adds the manager `M` to the group.
+    pub fn add<M>(self) -> Self
+    where
+        M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
+    {
+        self.add_with::<M>(|manager| manager)
+    }
+
+    /// Adds the manager `M` to the group as `configure` changes it.
+    pub fn add_with<M>(mut self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
+    where
+        M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
+    {
+        let manager = configure(RelationManager::new::<M>());
+        self.managers.push(RelationManager {
+            group: Some(Arc::clone(&self.group)),
+            ..manager
+        });
+        self
+    }
+}
+
+/// One of a relation manager's header actions, which its table shows in the panel's own words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ManagerAction {
     /// Creates a related record in a modal of the manager's form, with the owner's key filled in.
@@ -286,14 +438,6 @@ pub enum ManagerAction {
     Attach,
     /// Links existing records to the owner, by setting their foreign key.
     Associate,
-    /// Edits the record in a modal of the manager's form, under the related policy's `update`.
-    Edit,
-    /// Deletes the record, under the related policy's `delete`.
-    Delete,
-    /// Unlinks the record from the owner, deleting its row of the join table.
-    Detach,
-    /// Unlinks the record from the owner, by clearing its foreign key.
-    Dissociate,
 }
 
 impl ManagerAction {
@@ -303,41 +447,159 @@ impl ManagerAction {
             Self::Create => BuiltinActionName::Create.as_str(),
             Self::Attach => BuiltinActionName::Attach.as_str(),
             Self::Associate => BuiltinActionName::Associate.as_str(),
-            Self::Edit => BuiltinActionName::Edit.as_str(),
-            Self::Delete => BuiltinActionName::Delete.as_str(),
-            Self::Detach => BuiltinActionName::Detach.as_str(),
-            Self::Dissociate => BuiltinActionName::Dissociate.as_str(),
         }
     }
 
     /// The action's schema. The renderer labels a built-in action in the panel's own words; the label
     /// here is its English one.
     pub fn to_schema(self) -> schema::Action {
-        let (label, icon, color, requires_confirmation) = match self {
-            Self::Create => ("New", Icon::Plus, None, false),
-            Self::Attach => ("Attach", Icon::Link, None, false),
-            Self::Associate => ("Associate", Icon::Link, None, false),
-            Self::Edit => ("Edit", Icon::Pencil, None, false),
-            Self::Delete => ("Delete", Icon::Trash, Some(Color::Danger), true),
-            Self::Detach => ("Detach", Icon::LinkOff, Some(Color::Danger), true),
-            Self::Dissociate => ("Dissociate", Icon::LinkOff, Some(Color::Danger), true),
+        let (label, icon) = match self {
+            Self::Create => ("New", Icon::Plus),
+            Self::Attach => ("Attach", Icon::Link),
+            Self::Associate => ("Associate", Icon::Link),
         };
         schema::Action {
             name: self.name().to_owned(),
             label: label.to_owned(),
             icon: Some(icon),
-            color,
-            requires_confirmation,
             ..schema::Action::default()
         }
     }
+}
 
-    /// A header action's schema, with the modal that `AttachAction` and `AssociateAction` open: a
-    /// select of the records to link, labelled `records` and searched by their `title` attribute,
-    /// whose options the action's own endpoint gives (`.../actions/attach/fields/records/options`).
-    pub fn to_header_schema(self, records: &str, title: Option<&str>) -> schema::Action {
-        let mut action = self.to_schema();
-        if let (Self::Attach | Self::Associate, Some(title)) = (self, title) {
+/// How the modal of a manager's header action shows, and what `AttachAction`'s and
+/// `AssociateAction`'s pick from, which [`HeaderActions::add_with`] sets for the related model `N`,
+/// as in `actions.add_with::<AttachAction>(|attach| attach.preload().search_columns([Tag::handle,
+/// Tag::name]))`. A row's `EditAction` and `ViewAction` take their modal's options from their
+/// definitions, as any action does. The create modal offers "Create & create another" unless the
+/// manager's table turns it off
+/// ([`Table::without_create_another`](crate::table::Table::without_create_another)).
+pub struct ManagerModal<N> {
+    modal: Modal,
+    model: PhantomData<fn() -> N>,
+}
+
+/// What a [`ManagerModal`] sets, without its model.
+#[derive(Clone, Default)]
+struct Modal {
+    slide_over: bool,
+    width: Option<Width>,
+    preload: bool,
+    allow_duplicates: bool,
+    search_columns: Vec<&'static str>,
+    scope: Option<RecordOptions>,
+}
+
+impl fmt::Debug for Modal {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Modal")
+            .field("slide_over", &self.slide_over)
+            .field("width", &self.width)
+            .field("preload", &self.preload)
+            .field("allow_duplicates", &self.allow_duplicates)
+            .field("search_columns", &self.search_columns)
+            .field("options_scope", &self.scope.is_some())
+            .finish()
+    }
+}
+
+impl<N> ManagerModal<N> {
+    /// Opens the modal as a panel that slides over from the side of the page.
+    pub fn slide_over(mut self) -> Self {
+        self.modal.slide_over = true;
+        self
+    }
+
+    /// How wide the modal is at most, which defaults to [`Width::TwoExtraLarge`].
+    pub fn modal_width(mut self, width: Width) -> Self {
+        self.modal.width = Some(width);
+        self
+    }
+
+    /// Loads the first records to pick as the modal opens, rather than once the user types.
+    pub fn preload(mut self) -> Self {
+        self.modal.preload = true;
+        self
+    }
+
+    /// Searches the related model's `columns` as the user types, in place of the manager's
+    /// `record_title_attribute`, as in `search_columns([Tag::handle, Tag::name])`. Call it again to
+    /// add columns of another type.
+    pub fn search_columns<C>(mut self, columns: impl IntoIterator<Item = C>) -> Self
+    where
+        C: ModelColumn<N>,
+        C::Value: Searchable,
+    {
+        self.modal
+            .search_columns
+            .extend(columns.into_iter().map(|column| column.name()));
+        self
+    }
+
+    /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
+    /// of the records the owner has none of yet, in the related resource's `query` scope, and the
+    /// panel's user, as in `options_scope(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
+    pub fn options_scope<U, F>(mut self, scope: F) -> Self
+    where
+        N: HasQuery,
+        U: Send + Sync + 'static,
+        F: Fn(N::Query, &U) -> N::Query + Send + Sync + 'static,
+    {
+        let mut options = RecordOptions::new("", OPTIONS_LIMIT);
+        options.set_modify_query(scope);
+        self.modal.scope = Some(options);
+        self
+    }
+
+    /// Offers the records the owner has already, whose join row an attach then adds again: for a
+    /// join table without a unique index on the two keys, whose rows record each time.
+    pub fn allow_duplicates(mut self) -> Self {
+        self.modal.allow_duplicates = true;
+        self
+    }
+}
+
+/// A header action of a relation manager, with its modal.
+#[derive(Debug, Clone)]
+pub struct HeaderAction {
+    action: ManagerAction,
+    modal: Modal,
+}
+
+impl HeaderAction {
+    /// The action.
+    pub fn action(&self) -> ManagerAction {
+        self.action
+    }
+
+    /// Whether the action's picker offers the records the owner has already.
+    pub fn allows_duplicates(&self) -> bool {
+        self.modal.allow_duplicates
+    }
+
+    /// The records that the action's picker offers, labelled by and ordered by `title`, the manager's
+    /// `record_title_attribute`, and whose search columns contain `search`.
+    pub fn record_options(&self, title: &'static str, search: Option<&str>) -> RecordOptions {
+        let mut options = self
+            .modal
+            .scope
+            .clone()
+            .unwrap_or_else(|| RecordOptions::new(title, OPTIONS_LIMIT));
+        options.set_title(title);
+        options.set_search_columns(self.modal.search_columns.iter().copied());
+        options.set_search(search);
+        options
+    }
+
+    /// The action's schema, with its modal: `AttachAction`'s and `AssociateAction`'s holds a select
+    /// of the records to link, labelled `records` and searched by their `title` attribute, whose
+    /// options the action's own endpoint gives (`.../actions/attach/fields/records/options`).
+    pub fn to_schema(&self, records: &str, title: Option<&str>) -> schema::Action {
+        let mut action = self.action.to_schema();
+        action.slide_over = self.modal.slide_over;
+        action.modal_width = self.modal.width;
+        if let (ManagerAction::Attach | ManagerAction::Associate, Some(title)) = (self.action, title) {
             let select = schema::Select {
                 field: schema::FieldBase {
                     name: LINKED.to_owned(),
@@ -348,6 +610,7 @@ impl ManagerAction {
                 multiple: true,
                 relationship: Some(schema::Relationship {
                     title_attribute: title.to_owned(),
+                    preload: self.modal.preload,
                     ..schema::Relationship::default()
                 }),
                 ..schema::Select::default()
@@ -362,8 +625,8 @@ impl ManagerAction {
 /// link.
 pub const LINKED: &str = "records";
 
-/// An action of a relation manager's table header: [`CreateAction`],
-/// [`AttachAction`] or [`AssociateAction`].
+/// An action of a relation manager's table header: [`CreateAction`], [`AttachAction`] or
+/// [`AssociateAction`].
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an action of a relation manager's header",
     label = "not a header action",
@@ -374,19 +637,6 @@ pub trait ManagerHeaderAction {
     const ACTION: ManagerAction;
 }
 
-/// An action of a relation manager's rows: [`EditAction`],
-/// [`DeleteAction`], [`DetachAction`] or
-/// [`DissociateAction`].
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` isn't an action of a relation manager's rows",
-    label = "not a row action",
-    note = "a relation manager's rows take `EditAction`, `DeleteAction`, `DetachAction` and `DissociateAction`"
-)]
-pub trait ManagerRecordAction {
-    /// The row action it adds.
-    const ACTION: ManagerAction;
-}
-
 /// Creates a related record from a relation manager's header, in a modal of the manager's form, with
 /// the owner's key filled in, for the users whom the related policy's `create` allows. A record
 /// created through a `#[belongs_to_many]` relation is attached to the owner.
@@ -394,48 +644,54 @@ pub struct CreateAction;
 
 /// Attaches existing records to the owner from a relation manager's header, through its
 /// `#[belongs_to_many]` relation's join table, for the users whom the related policy's `update`
-/// allows on each record. A modal searches the related resource's records that the owner has none of
-/// yet, by the manager's `record_title_attribute`.
+/// allows on each record. A modal picks them among the related resource's records that the owner has
+/// none of yet, searched by the manager's `record_title_attribute` unless
+/// [`ManagerModal::search_columns`] says otherwise.
 pub struct AttachAction;
-
-/// Detaches a record from the owner, after the user confirms, by deleting its row of the
-/// `#[belongs_to_many]` relation's join table, for the users whom the related policy's `update`
-/// allows. The record itself stays.
-pub struct DetachAction;
 
 /// Associates existing records with the owner from a relation manager's header, by setting their
 /// foreign key, which the manager names as `foreign_key = Post::user_id`, for the users whom the
-/// related policy's `update` allows on each record. A modal searches the related resource's records
-/// that the owner has none of yet, by the manager's `record_title_attribute`.
+/// related policy's `update` allows on each record. A modal picks them among the related resource's
+/// records that the owner has none of yet, as [`AttachAction`]'s does.
 pub struct AssociateAction;
 
-/// Dissociates a record from the owner, after the user confirms, by clearing its foreign key, which
-/// must be nullable, for the users whom the related policy's `update` allows. The record itself stays.
+/// Detaches a record from the owner, in a relation manager's rows, after the user confirms, by
+/// deleting its row of the `#[belongs_to_many]` relation's join table, for the users whom the related
+/// policy's `update` allows. The record itself stays.
+pub struct DetachAction;
+
+/// Dissociates a record from the owner, in a relation manager's rows, after the user confirms, by
+/// clearing its foreign key, which must be nullable, for the users whom the related policy's `update`
+/// allows. The record itself stays.
 pub struct DissociateAction;
 
-macro_rules! manager_actions {
-    ($($trait:ident for $action:ty => $variant:ident;)*) => {
-        $(impl $trait for $action {
-            const ACTION: ManagerAction = ManagerAction::$variant;
-        })*
-    };
+/// Detaches the selected records from the owner, as [`DetachAction`] detaches one, each under the
+/// related policy's `update`. It is named `detach` among a relation manager's toolbar actions.
+pub struct DetachBulkAction;
+
+/// Dissociates the selected records from the owner, as [`DissociateAction`] dissociates one, each
+/// under the related policy's `update`. It is named `dissociate` among a relation manager's toolbar
+/// actions.
+pub struct DissociateBulkAction;
+
+impl ManagerHeaderAction for CreateAction {
+    const ACTION: ManagerAction = ManagerAction::Create;
 }
 
-manager_actions! {
-    ManagerHeaderAction for CreateAction => Create;
-    ManagerHeaderAction for AttachAction => Attach;
-    ManagerHeaderAction for AssociateAction => Associate;
-    ManagerRecordAction for EditAction => Edit;
-    ManagerRecordAction for DeleteAction => Delete;
-    ManagerRecordAction for DetachAction => Detach;
-    ManagerRecordAction for DissociateAction => Dissociate;
+impl ManagerHeaderAction for AttachAction {
+    const ACTION: ManagerAction = ManagerAction::Attach;
+}
+
+impl ManagerHeaderAction for AssociateAction {
+    const ACTION: ManagerAction = ManagerAction::Associate;
 }
 
 /// The actions of the table header of the relation manager `M`, which its
 /// `fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self>` lists, as
 /// `actions.add::<CreateAction>().add::<AttachAction>()`, in the shape of every action list. Without
-/// it, the header has `CreateAction`.
-pub struct HeaderActions<M>(Vec<ManagerAction>, PhantomData<fn() -> M>);
+/// it, the header has `CreateAction`. The rows' actions are an [`Actions<M>`](crate::action::Actions)
+/// and the toolbar's a [`BulkActions<M>`](crate::action::BulkActions), as a resource's are.
+pub struct HeaderActions<M>(Vec<HeaderAction>, PhantomData<fn() -> M>);
 
 impl<M> HeaderActions<M> {
     /// No header actions.
@@ -443,105 +699,98 @@ impl<M> HeaderActions<M> {
         Self(Vec::new(), PhantomData)
     }
 
+    /// Whether the header offers `action`.
+    pub fn contains(&self, action: ManagerAction) -> bool {
+        self.0.iter().any(|entry| entry.action == action)
+    }
+
+    /// The header's actions, in order.
+    pub fn iter(&self) -> impl Iterator<Item = &HeaderAction> + '_ {
+        self.0.iter()
+    }
+}
+
+impl<M: ModelResource> HeaderActions<M> {
     /// Adds the action `A`.
     ///
     /// # Panics
     ///
     /// When the header has it already.
-    pub fn add<A: ManagerHeaderAction>(mut self) -> Self {
-        add(&mut self.0, A::ACTION);
-        self
+    pub fn add<A: ManagerHeaderAction>(self) -> Self {
+        self.add_with::<A>(|modal| modal)
     }
 
-    /// Whether the header offers `action`.
-    pub fn contains(&self, action: ManagerAction) -> bool {
-        self.0.contains(&action)
-    }
-
-    /// The header's actions, in order.
-    pub fn iter(&self) -> impl Iterator<Item = ManagerAction> + '_ {
-        self.0.iter().copied()
-    }
-}
-
-/// The actions of the rows of the relation manager `M`, which its
-/// `fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self>` lists, as
-/// `actions.add::<EditAction>().add::<DetachAction>()`. Without it, the rows have `EditAction` and
-/// `DeleteAction`.
-pub struct RecordActions<M>(Vec<ManagerAction>, PhantomData<fn() -> M>);
-
-impl<M> RecordActions<M> {
-    /// No row actions.
-    pub fn new() -> Self {
-        Self(Vec::new(), PhantomData)
-    }
-
-    /// Adds the action `A`.
+    /// Adds the action `A`, whose modal `configure` shapes, as in
+    /// `add_with::<CreateAction>(|modal| modal.slide_over())`.
     ///
     /// # Panics
     ///
-    /// When the rows have it already.
-    pub fn add<A: ManagerRecordAction>(mut self) -> Self {
-        add(&mut self.0, A::ACTION);
+    /// When the header has it already, when the modal of `CreateAction` sets what to pick, which only
+    /// `AttachAction` and `AssociateAction` pick, and when the modal of an action other than
+    /// `AttachAction` allows duplicates, which only a join table holds.
+    pub fn add_with<A: ManagerHeaderAction>(
+        mut self,
+        configure: impl FnOnce(ManagerModal<M::Model>) -> ManagerModal<M::Model>,
+    ) -> Self {
+        let action = A::ACTION;
+        assert!(
+            self.0.iter().all(|other| other.action != action),
+            "the action `{}` is added twice",
+            action.name()
+        );
+        let ManagerModal { modal, .. } = configure(ManagerModal {
+            modal: Modal::default(),
+            model: PhantomData,
+        });
+        let picks =
+            modal.preload || modal.allow_duplicates || !modal.search_columns.is_empty() || modal.scope.is_some();
+        assert!(
+            !picks || action != ManagerAction::Create,
+            "the action `create` picks no records, so its modal has no `preload`, `search_columns`, \
+             `options_scope` or `allow_duplicates`"
+        );
+        assert!(
+            !modal.allow_duplicates || action == ManagerAction::Attach,
+            "the action `{}` sets a foreign key, which holds one owner, so it can't allow duplicates",
+            action.name()
+        );
+        self.0.push(HeaderAction { action, modal });
         self
     }
+}
 
-    /// Whether each row offers `action`.
-    pub fn contains(&self, action: ManagerAction) -> bool {
-        self.0.contains(&action)
-    }
-
-    /// The rows' actions, in order.
-    pub fn iter(&self) -> impl Iterator<Item = ManagerAction> + '_ {
-        self.0.iter().copied()
-    }
-
-    /// The actions as the table's `recordActions`.
-    pub fn to_schema(&self) -> Vec<ActionItem> {
-        self.0.iter().map(|action| action.to_schema().into()).collect()
-    }
-
-    /// The action named `name`. Any other name is a `404`.
-    pub fn find(&self, name: &str) -> laravel::Result<ManagerAction> {
-        self.iter()
-            .find(|action| action.name() == name)
-            .ok_or_else(|| laravel::abort(404))
+impl<M> Default for HeaderActions<M> {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
-macro_rules! action_list {
-    ($($list:ident),*) => {
-        $(
-            impl<M> Default for $list<M> {
-                fn default() -> Self {
-                    Self::new()
-                }
-            }
-
-            impl<M> Clone for $list<M> {
-                fn clone(&self) -> Self {
-                    Self(self.0.clone(), PhantomData)
-                }
-            }
-
-            impl<M> fmt::Debug for $list<M> {
-                fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                    formatter.debug_tuple(stringify!($list)).field(&self.0).finish()
-                }
-            }
-        )*
-    };
+impl<M> Clone for HeaderActions<M> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone(), PhantomData)
+    }
 }
 
-action_list!(HeaderActions, RecordActions);
+impl<M> fmt::Debug for HeaderActions<M> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("HeaderActions").field(&self.0).finish()
+    }
+}
 
-fn add(actions: &mut Vec<ManagerAction>, action: ManagerAction) {
-    assert!(
-        !actions.contains(&action),
-        "the action `{}` is added twice",
-        action.name()
-    );
-    actions.push(action);
+/// The panel's resource of a manager's related model, whose `TypeId` is `model`: its scope and
+/// policy bound the manager's records, and the static checks of the built-in actions in the manager's
+/// rows and toolbar, such as `EditAction`'s, reach it here. A model without a resource in the panel
+/// is a `404`, as the manager's tab is then absent.
+pub async fn related_resource<U: PanelUser>(model: TypeId) -> laravel::Result<Arc<dyn Resource<U>>> {
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    panel.resource_of(model).cloned().ok_or_else(|| laravel::abort(404))
+}
+
+/// Whether the action named `name` in a manager's rows or toolbar needs the related policy's `update`
+/// on its record beside its own `authorize`: every action that changes the record does, which is
+/// all but `ViewAction` and the deletes, whose own abilities are `view` and `delete`.
+pub fn needs_update(name: &str) -> bool {
+    ![BuiltinActionName::View.as_str(), BuiltinActionName::Delete.as_str()].contains(&name)
 }
 
 /// The prop of the edit and View pages that holds the table of the manager of `relation`, such as
@@ -595,27 +844,170 @@ mod tests {
         assert_eq!(TableQuery::parse_in(cursors, "tags").cursor, None);
     }
 
-    #[test]
-    fn a_manager_lists_each_action_once() {
-        use crate::action::{AttachAction, CreateAction, DetachAction, EditAction};
+    struct Tag;
 
-        let header = HeaderActions::<()>::new().add::<CreateAction>().add::<AttachAction>();
+    struct Name;
+
+    impl ModelColumn<Tag> for Name {
+        type Value = String;
+
+        fn name(&self) -> &'static str {
+            "name"
+        }
+    }
+
+    struct Handle;
+
+    impl ModelColumn<Tag> for Handle {
+        type Value = String;
+
+        fn name(&self) -> &'static str {
+            "handle"
+        }
+    }
+
+    struct Tags;
+
+    impl ModelResource for Tags {
+        type Model = Tag;
+        type User = ();
+
+        async fn check(_: &(), _: &Tag, _: crate::RecordAbility) -> laravel::Result<laravel::auth::Access> {
+            Ok(laravel::auth::Access::allow())
+        }
+
+        async fn check_create(_: &()) -> laravel::Result<laravel::auth::Access> {
+            Ok(laravel::auth::Access::allow())
+        }
+
+        fn index_url() -> laravel::Result<String> {
+            Ok("/tags".into())
+        }
+
+        fn record_url(_: &Tag, _: crate::resource::RecordPage) -> laravel::Result<String> {
+            Ok("/tags/1".into())
+        }
+
+        async fn delete(_: &(), _: &Tag) -> laravel::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A manager of the relation `name` of a `Tag`, which binds to no owner.
+    #[derive(Default)]
+    struct Manager<const N: usize>;
+
+    impl<const N: usize> ManagesRelation<()> for Manager<N> {
+        fn relationship(&self) -> &'static str {
+            ["posts", "reviews", "tags"][N]
+        }
+
+        fn owner_model(&self) -> TypeId {
+            TypeId::of::<Tag>()
+        }
+
+        fn related_model(&self) -> TypeId {
+            TypeId::of::<Tag>()
+        }
+
+        fn problems(&self) -> &[String] {
+            &[]
+        }
+
+        fn label(&self) -> &str {
+            ["Posts", "Reviews", "Tags"][N]
+        }
+
+        fn icon(&self) -> Option<Icon> {
+            None
+        }
+
+        fn has_badge(&self) -> bool {
+            false
+        }
+
+        fn has_visibility(&self) -> bool {
+            false
+        }
+
+        fn bind<'a>(&'a self, _: Owner, _: &'a dyn Resource<()>) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
+            Err(laravel::abort(500))
+        }
+    }
+
+    impl<const N: usize> OwnedBy<Tag> for Manager<N> {
+        type Related = Tag;
+    }
+
+    #[test]
+    fn a_group_shares_one_tab_and_combining_marks_every_manager() {
+        let managers = RelationManagers::<Tags>::new()
+            .group(
+                RelationGroup::new("Writing work")
+                    .icon(Icon::Newspaper)
+                    .add::<Manager<0>>()
+                    .add::<Manager<1>>(),
+            )
+            .add::<Manager<2>>()
+            .combine_with_form_tabs()
+            .into_vec();
+        assert!(managers.iter().all(RelationManager::is_combined_with_form_tabs));
+        let mut tabs = Vec::new();
+        for manager in &managers {
+            manager.add_tab(&mut tabs);
+        }
+        let tabs = serde_json::to_value(&tabs).unwrap();
         assert_eq!(
-            header.iter().collect::<Vec<_>>(),
-            [ManagerAction::Create, ManagerAction::Attach]
+            tabs,
+            serde_json::json!([
+                {
+                    "name": "writing-work",
+                    "label": "Writing work",
+                    "icon": "newspaper",
+                    "managers": [{ "name": "posts", "label": "Posts" }, { "name": "reviews", "label": "Reviews" }],
+                },
+                { "name": "tags", "label": "Tags" },
+            ])
         );
-        let rows = RecordActions::<()>::new().add::<EditAction>().add::<DetachAction>();
-        assert_eq!(rows.find("detach").unwrap(), ManagerAction::Detach);
-        assert_eq!(rows.find("delete").unwrap_err().status(), 404);
-        let names: Vec<String> = rows
-            .to_schema()
-            .into_iter()
-            .map(|item| match item {
-                ActionItem::Action(action) => action.name,
-                ActionItem::Group(_) => unreachable!(),
-            })
-            .collect();
-        assert_eq!(names, ["edit", "detach"]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the relation manager of `posts` is added twice")]
+    fn a_grouped_manager_is_added_once() {
+        let _ = RelationManagers::<Tags>::new()
+            .add::<Manager<0>>()
+            .group(RelationGroup::new("Writing").add::<Manager<0>>());
+    }
+
+    #[test]
+    fn a_manager_lists_each_header_action_once() {
+        use crate::action::{AttachAction, CreateAction};
+
+        let header = HeaderActions::<Tags>::new()
+            .add_with::<CreateAction>(|modal| modal.slide_over().modal_width(Width::ThreeExtraLarge))
+            .add_with::<AttachAction>(|attach| attach.preload().search_columns([Handle]).search_columns([Name]));
+        let actions: Vec<ManagerAction> = header.iter().map(HeaderAction::action).collect();
+        assert_eq!(actions, [ManagerAction::Create, ManagerAction::Attach]);
+        let create = header.iter().next().unwrap().to_schema("tags", Some("name"));
+        assert!(create.slide_over);
+        assert_eq!(create.modal_width, Some(Width::ThreeExtraLarge));
+        let attach = header.iter().nth(1).unwrap();
+        let schema = attach.to_schema("tags", Some("name"));
+        let picker = serde_json::to_value(&schema.schema.as_ref().unwrap()[0]).unwrap();
+        assert_eq!(picker["relationship"]["preload"], true);
+        let options = attach.record_options("name", Some("rust"));
+        assert_eq!(options.search_columns(), ["handle", "name"]);
+        assert_eq!((options.title(), options.search()), ("name", Some("rust")));
+        assert!(!attach.allows_duplicates());
+    }
+
+    #[test]
+    fn a_picker_searches_its_title_unless_told_otherwise() {
+        use crate::action::AssociateAction;
+
+        let header = HeaderActions::<Tags>::new().add::<AssociateAction>();
+        let options = header.iter().next().unwrap().record_options("name", None);
+        assert_eq!(options.search_columns(), ["name"]);
     }
 
     #[test]
@@ -623,6 +1015,22 @@ mod tests {
     fn an_action_is_added_once() {
         use crate::action::AttachAction;
 
-        HeaderActions::<()>::new().add::<AttachAction>().add::<AttachAction>();
+        HeaderActions::<Tags>::new().add::<AttachAction>().add::<AttachAction>();
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `create` picks no records")]
+    fn a_create_picks_nothing() {
+        use crate::action::CreateAction;
+
+        HeaderActions::<Tags>::new().add_with::<CreateAction>(ManagerModal::preload);
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `associate` sets a foreign key")]
+    fn only_an_attach_allows_duplicates() {
+        use crate::action::AssociateAction;
+
+        HeaderActions::<Tags>::new().add_with::<AssociateAction>(ManagerModal::allow_duplicates);
     }
 }

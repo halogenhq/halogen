@@ -42,19 +42,18 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         C: ModelColumn<M, Value = V>,
         V: List + Serialize + DeserializeOwned,
     {
-        Self::with_field(column.name())
+        Self::with_field(Field::of(&column, V::NULLABLE))
     }
 
     /// The checkbox list of the field `name`, whose options are the records of a related model that
     /// `options` reads.
     pub(super) fn for_relation(name: &'static str, options: RecordOptions) -> Self {
-        let mut list = Self::with_field(name);
+        let mut list = Self::with_field(Field::new(name, V::NULLABLE));
         list.field.set_relationship(options);
         list
     }
 
-    fn with_field(name: &'static str) -> Self {
-        let mut field = Field::new(name, V::NULLABLE);
+    fn with_field(mut field: Field) -> Self {
         field.set_default(Value::Array(Vec::new()));
         field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         Self {
@@ -132,14 +131,25 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     #[track_caller]
     pub fn default<O: Serialize>(mut self, values: impl IntoIterator<Item = O>) -> Self {
         let name = self.field.name();
-        let value = values
-            .into_iter()
-            .map(|value| serde_json::to_value(value).ok().and_then(as_text).map(Value::String))
-            .collect::<Option<Vec<_>>>()
-            .map(Value::Array)
-            .filter(|value| V::decode(value.clone()).is_some())
+        let value = list_value::<V, O>(values)
             .unwrap_or_else(|| panic!("the default of the `{name}` checkbox list isn't a value of its column"));
         self.field.set_default(value);
+        self
+    }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.topics.clone())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, I, O>(mut self, default: impl Fn(&U) -> I + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        I: IntoIterator<Item = O>,
+        O: Serialize,
+    {
+        self.field
+            .set_default_with(default, |values| list_value::<V, O>(values));
         self
     }
 }
@@ -186,6 +196,17 @@ impl<M, V> CheckboxList<M, V> {
 }
 
 field!(CheckboxList<V>);
+
+/// `values` as the JSON list that a checkbox list sends for them, or `None` when it isn't a value of
+/// the column `V`.
+fn list_value<V: FormValue, O: Serialize>(values: impl IntoIterator<Item = O>) -> Option<Value> {
+    values
+        .into_iter()
+        .map(|value| serde_json::to_value(value).ok().and_then(as_text).map(Value::String))
+        .collect::<Option<Vec<_>>>()
+        .map(Value::Array)
+        .filter(|value| V::decode(value.clone()).is_some())
+}
 
 #[cfg(test)]
 mod tests {

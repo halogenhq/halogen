@@ -28,6 +28,7 @@ export function DashboardFilters({ form, values, errors }: Props) {
     return (
         <form
             aria-label={t('widgets.filters.label')}
+            noValidate
             onSubmit={(event) => {
                 event.preventDefault();
                 visit(applied(store.submitted));

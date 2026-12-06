@@ -36,6 +36,10 @@ pub struct Section {
     /// The actions under a form section's components, which its edit page shows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub footer_actions: Vec<SectionAction>,
+    /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
+    /// otherwise, from the `sm` breakpoint up.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub inline_label: bool,
     /// The fields, entries and layouts inside the section.
     pub children: Vec<Component>,
 }

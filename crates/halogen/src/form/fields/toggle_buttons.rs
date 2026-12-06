@@ -41,7 +41,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
         C: ModelColumn<M, Value = V>,
         V: Serialize + DeserializeOwned,
     {
-        let mut field = Field::new(column.name(), V::NULLABLE);
+        let mut field = Field::of(&column, V::NULLABLE);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
         }
@@ -135,17 +135,25 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
     #[track_caller]
     pub fn default<O: Serialize>(mut self, value: O) -> Self {
         let name = self.field.name();
-        let sent = |value| choice(value).map(|(_, sent)| sent);
-        let value = match serde_json::to_value(value) {
-            Ok(Value::Array(items)) if self.multiple => {
-                items.into_iter().map(sent).collect::<Option<_>>().map(Value::Array)
-            }
-            Ok(value) if !self.multiple => sent(value),
-            _ => None,
-        }
-        .filter(|value| V::decode(value.clone()).is_some())
-        .unwrap_or_else(|| panic!("the default of the `{name}` toggle buttons isn't a value of its column"));
+        let value = option_value::<V>(value, self.multiple)
+            .unwrap_or_else(|| panic!("the default of the `{name}` toggle buttons isn't a value of its column"));
         self.field.set_default(value);
+        self
+    }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.visibility)`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        O: Serialize,
+    {
+        let multiple = self.multiple;
+        self.field
+            .set_default_with(default, move |value| option_value::<V>(value, multiple));
         self
     }
 
@@ -231,6 +239,18 @@ impl<M, V> ToggleButtons<M, V> {
 }
 
 field!(ToggleButtons<V>);
+
+/// `value` as the JSON that toggle buttons send for it, a list of them when `multiple`, or `None`
+/// when it isn't a value of the column `V`.
+fn option_value<V: FormValue>(value: impl Serialize, multiple: bool) -> Option<Value> {
+    let sent = |value| choice(value).map(|(_, sent)| sent);
+    match serde_json::to_value(value) {
+        Ok(Value::Array(items)) if multiple => items.into_iter().map(sent).collect::<Option<_>>().map(Value::Array),
+        Ok(value) if !multiple => sent(value),
+        _ => None,
+    }
+    .filter(|value| V::decode(value.clone()).is_some())
+}
 
 #[cfg(test)]
 mod tests {

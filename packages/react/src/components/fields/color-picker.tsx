@@ -1,6 +1,6 @@
-import { descriptionId, errorId, type ColorPicker, type FieldProps } from '@halogenhq/core';
-import { FieldHeading } from '@/components/fields/field-label';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { errorId, type ColorPicker, type FieldProps } from '@halogenhq/core';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { useTranslator } from '@/lib/i18n';
 
@@ -14,7 +14,7 @@ const HEX = '#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})';
  */
 export function ColorPickerField(props: FieldProps<ColorPicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, placeholder, helperText, readOnly, nullable } = component;
+    const { name, required, placeholder, readOnly, nullable } = component;
     const t = useTranslator();
     const text = typeof value === 'string' ? value : '';
     const write = (next: string) => onChange(nullable && next === '' ? null : next);
@@ -54,7 +54,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                     aria-describedby={ariaDescribedBy}
                 />
             </InputGroup>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );

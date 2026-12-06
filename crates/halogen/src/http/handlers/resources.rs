@@ -8,7 +8,7 @@ use laravel::str::Str;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::relation_managers::manager_props;
+use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs};
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls, save_alone};
@@ -267,8 +267,12 @@ async fn record_page<U: PanelUser>(
         header_actions,
         action_states,
         can_view,
+        locked_form,
     } = record;
-    let (schema, access, schema_prop) = page_schema(user, resource).await?;
+    let (schema, access, schema_prop) = match locked_form.filter(|_| operation == Operation::Edit) {
+        Some(locked) => once_schema(with_form(&**resource, user, locked).await?)?,
+        None => page_schema(user, resource).await?,
+    };
     let mut props = Props::new();
     match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
         Some(infolist) => {
@@ -321,7 +325,8 @@ async fn record_page<U: PanelUser>(
         .with("relationManagers", tabs)
         .with(
             "actionModal",
-            action_runs::modal_prop(panel, user, resource, query_string),
+            relation_managers::modal_prop(panel, user, resource, key, query_string)
+                .unwrap_or_else(|| action_runs::modal_prop(panel, user, resource, query_string)),
         );
     Ok(inertia::render(
         component,
@@ -486,7 +491,7 @@ pub(super) async fn option_labels<U: PanelUser>(
 }
 
 /// The labels of the related records that the user's create page starts its relationship selects
-/// with, which their `default_for` chooses (see [`option_labels`]).
+/// with, which their `default_with` chooses (see [`option_labels`]).
 pub(super) async fn default_labels<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,

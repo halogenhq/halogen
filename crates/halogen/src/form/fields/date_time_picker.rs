@@ -1,3 +1,4 @@
+use std::cmp::Ordering as Order;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -10,7 +11,7 @@ use serde_json::Value;
 
 use crate::form::input::is_date;
 use crate::form::rules::date_rules;
-use crate::form::{Field, FormValue, RuleKind, field};
+use crate::form::{Field, FormDefaults, FormValue, RuleKind, field};
 use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, Icon};
@@ -33,7 +34,7 @@ pub struct DateTimePicker<M, V> {
     field: Field,
     without_time: bool,
     without_timezone: bool,
-    without_seconds: bool,
+    seconds: Option<bool>,
     /// The zone that the bounds read an instant's date in, which they share with the picker, as its
     /// later modifiers set it too.
     zone: Arc<BoundZone>,
@@ -70,7 +71,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     where
         C: ModelColumn<M, Value = V>,
     {
-        let mut field = Field::new(column.name(), <V as DateTime>::NULLABLE);
+        let mut field = Field::of(&column, <V as DateTime>::NULLABLE);
         if V::WITHOUT_TIME {
             field.rules_mut().add(RuleKind::Date, Rule::date());
         }
@@ -78,7 +79,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
             field,
             without_time: V::WITHOUT_TIME,
             without_timezone: V::WITHOUT_TIMEZONE,
-            without_seconds: false,
+            seconds: None,
             zone: Arc::default(),
             min_date: None,
             max_date: None,
@@ -106,6 +107,24 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
         self.field.set_default(value);
         self
     }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| Timestamp::now())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        D: Serialize,
+    {
+        self.field.set_default_with(default, |value| {
+            serde_json::to_value(value)
+                .ok()
+                .filter(|value| V::decode(value.clone()).is_some())
+        });
+        self
+    }
 }
 
 impl<M, V> DateTimePicker<M, V> {
@@ -124,7 +143,14 @@ impl<M, V> DateTimePicker<M, V> {
 
     /// Picks hours and minutes only. The instant written then has no seconds.
     pub fn without_seconds(mut self) -> Self {
-        self.without_seconds = true;
+        self.seconds = Some(false);
+        self
+    }
+
+    /// Picks the seconds too, even when the panel's [`FormDefaults`] leave them out, which they don't
+    /// unless told to.
+    pub fn seconds(mut self) -> Self {
+        self.seconds = Some(true);
         self
     }
 
@@ -186,6 +212,32 @@ impl<M, V> DateTimePicker<M, V> {
         self
     }
 
+    /// Requires a value after `date`, read when the form validates: [`Date::Today`] takes a later
+    /// day, and [`Date::Now`] a later moment, as in
+    /// `DateTimePicker::new(Issue::send_at).after_date(Date::Now)`. Today is today in the picker's
+    /// [`timezone`](Self::timezone), or else in the panel's, and a wall time compares with the time
+    /// it is there now.
+    pub fn after_date(mut self, date: Date) -> Self {
+        let rule = Relative {
+            order: Order::Greater,
+            date,
+            zone: Arc::clone(&self.zone),
+        };
+        self.field.rules_mut().add(RuleKind::AfterDate, Rule::custom(rule));
+        self
+    }
+
+    /// Requires a value before `date`, as [`after_date`](Self::after_date) requires one after it.
+    pub fn before_date(mut self, date: Date) -> Self {
+        let rule = Relative {
+            order: Order::Less,
+            date,
+            zone: Arc::clone(&self.zone),
+        };
+        self.field.rules_mut().add(RuleKind::BeforeDate, Rule::custom(rule));
+        self
+    }
+
     fn to_builtin(&self) -> schema::DateTimePicker {
         schema::DateTimePicker {
             field: self.field.base(),
@@ -194,7 +246,7 @@ impl<M, V> DateTimePicker<M, V> {
             without_timezone: self.without_timezone && !self.without_time,
             min_date: self.min_date.map(|date| date.to_string()),
             max_date: self.max_date.map(|date| date.to_string()),
-            without_seconds: self.without_seconds,
+            without_seconds: !self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds()),
             timezone: self.zone.picker.get().cloned(),
             prefix_icon: self.prefix_icon,
             suffix_icon: self.suffix_icon,
@@ -214,6 +266,78 @@ fn midnight(value: Value, zone: &str) -> Value {
     }
 }
 
+/// A moment that a picker's [`after_date`](DateTimePicker::after_date) and
+/// [`before_date`](DateTimePicker::before_date) compare its value with, as the form validates it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Date {
+    /// Today: a value after it is on a later day, and one before it on an earlier day.
+    Today,
+    /// The current moment, as Laravel's `after:now` reads it: a value after it is a moment to
+    /// come, and a date is its midnight.
+    Now,
+}
+
+/// A value after or before today or now. laravel-rust's `after_today` reads today in UTC and has no
+/// rule for the current moment (U46), so the rule reads `laravel::now()` itself, in the zone that the
+/// picker shows. Input that is neither a date nor an instant is left for the column to reject.
+#[derive(Debug, Clone)]
+struct Relative {
+    order: Order,
+    date: Date,
+    zone: Arc<BoundZone>,
+}
+
+impl ValidationRule for Relative {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let Some(InputValue::String(text)) = field.value else {
+            return Ok(());
+        };
+        let zone = self.zone.shown();
+        match compare(text, laravel::now().timestamp(), &zone, self.date) {
+            Some(order) if order != self.order => {
+                let message = match self.order {
+                    Order::Greater => Message::new("The :attribute field must be a date after :date."),
+                    _ => Message::new("The :attribute field must be a date before :date."),
+                };
+                let date = match self.date {
+                    Date::Today => "today",
+                    Date::Now => "now",
+                };
+                Err(field.reject(message.with("date", date)))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// How the picker's value `text` compares with `date` at the moment `now`, in `zone`: a date and an
+/// instant with today by their day, and with now by their moment, a date as its midnight, and a wall
+/// time as the time it is in `zone`. `None` for a value that is neither.
+fn compare(text: &str, now: Timestamp, zone: &TimeZone, date: Date) -> Option<Order> {
+    let here = now.to_zoned_datetime(zone.clone());
+    if is_date(text) {
+        let day = text.parse::<civil::Date>().ok()?;
+        return Some(match date {
+            Date::Today => day.cmp(&here.date()),
+            // A day's midnight is never now: today's has passed, and a later day's is to come.
+            Date::Now if day > here.date() => Order::Greater,
+            Date::Now => Order::Less,
+        });
+    }
+    if let Ok(at) = text.parse::<Timestamp>() {
+        return Some(match date {
+            Date::Today => at.to_zoned_datetime(zone.clone()).date().cmp(&here.date()),
+            Date::Now => at.cmp(&now),
+        });
+    }
+    let wall = text.parse::<civil::DateTime>().ok()?;
+    Some(match date {
+        Date::Today => wall.date().cmp(&here.date()),
+        Date::Now => wall.cmp(&here.datetime()),
+    })
+}
+
 /// The earliest or latest date a picker accepts, with the zone that an instant's date is read in.
 /// laravel-rust's `after_or_equal` and `before_or_equal` compare with
 /// another field, never with a literal date. Input that is neither a date nor an instant is left for
@@ -222,6 +346,16 @@ fn midnight(value: Value, zone: &str) -> Value {
 struct Bound {
     limit: Limit,
     zone: Arc<BoundZone>,
+}
+
+impl BoundZone {
+    /// The zone that the picker shows: its own, or else the request's.
+    fn shown(&self) -> TimeZone {
+        self.picker
+            .get()
+            .and_then(|zone| TimeZone::get(zone).ok())
+            .unwrap_or_else(i18n::timezone)
+    }
 }
 
 /// What a picker's bounds read an instant's date in.
@@ -253,11 +387,7 @@ impl Bound {
         if self.zone.date_only.load(Ordering::Relaxed) {
             return TimeZone::UTC;
         }
-        self.zone
-            .picker
-            .get()
-            .and_then(|zone| TimeZone::get(zone).ok())
-            .unwrap_or_else(i18n::timezone)
+        self.zone.shown()
     }
 }
 
@@ -462,6 +592,31 @@ mod tests {
     #[should_panic(expected = "`Mars/Olympus` isn't a time zone")]
     fn a_timezone_is_an_iana_zone() {
         let _ = DateTimePicker::new(Post::PUBLISHED_AT).timezone("Mars/Olympus");
+    }
+
+    #[test]
+    fn today_and_now_compare_by_the_day_and_by_the_moment() {
+        let now: Timestamp = "2026-12-06T16:30:00Z".parse().unwrap();
+        let hanoi = TimeZone::get("Asia/Ho_Chi_Minh").unwrap();
+        let cases = [
+            // 23:30 in Hanoi, so its today is the 6th, and its tomorrow begins in half an hour.
+            ("2026-12-06", Date::Today, Order::Equal),
+            ("2026-12-07", Date::Today, Order::Greater),
+            ("2026-12-06T17:00:00Z", Date::Today, Order::Greater),
+            ("2026-12-06T16:00:00Z", Date::Today, Order::Equal),
+            ("2026-12-06T23:00:00", Date::Today, Order::Equal),
+            ("2026-12-06", Date::Now, Order::Less),
+            ("2026-12-07", Date::Now, Order::Greater),
+            ("2026-12-06T16:30:01Z", Date::Now, Order::Greater),
+            ("2026-12-06T23:31:00+07:00", Date::Now, Order::Greater),
+            ("2026-12-06T16:29:59Z", Date::Now, Order::Less),
+            ("2026-12-06T23:29:00", Date::Now, Order::Less),
+            ("2026-12-06T23:31:00", Date::Now, Order::Greater),
+        ];
+        for (text, date, order) in cases {
+            assert_eq!(compare(text, now, &hanoi, date), Some(order), "{text} against {date:?}");
+        }
+        assert_eq!(compare("tomorrow", now, &hanoi, Date::Now), None);
     }
 
     #[test]

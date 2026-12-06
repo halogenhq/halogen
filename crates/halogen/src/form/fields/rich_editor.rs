@@ -124,7 +124,7 @@ impl<M, V> RichEditor<M, V> {
         } else {
             ContentFormat::Html
         };
-        let mut field = Field::new(column.name(), V::NULLABLE);
+        let mut field = Field::of(&column, V::NULLABLE);
         field.set_upload(Upload {
             storage: FileStorage::default(),
             directory: String::new(),
@@ -328,6 +328,12 @@ pub(crate) fn attach(
 }
 
 static HTML: LazyLock<Builder<'static>> = LazyLock::new(html_builder);
+
+/// `html` with only what the editor's allow-list keeps, as a field's Markdown hint and helper text and a
+/// notification's Markdown body reach the browser.
+pub(crate) fn sanitize_html(html: &str) -> String {
+    HTML.clean(html).to_string()
+}
 
 /// The allow-list of the editor's HTML: its elements, their attributes, `text-align` styles, and
 /// links and images whose URLs are relative or have one of the panel's schemes (`crate::url`). A `<script>` or a

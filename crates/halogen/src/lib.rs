@@ -6,6 +6,7 @@
 #![warn(missing_docs)]
 
 pub mod action;
+pub mod auth;
 mod boot;
 mod branding;
 mod console;
@@ -53,7 +54,10 @@ pub use halogen_macros::{
     relation_manager, resource,
 };
 pub use halogen_schema as schema;
-pub use halogen_schema::{Color, Icon, IconAlias, Key, KeyBinding, Status, ThemeMode, UserMenuPosition, Width};
+pub use halogen_schema::{
+    Color, DatabaseNotificationsPosition, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Status, ThemeMode,
+    UserMenuPosition, Width,
+};
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, DateTime, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent, Searchable, Ternary,

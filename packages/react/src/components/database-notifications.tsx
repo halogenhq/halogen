@@ -1,4 +1,4 @@
-import { formatDate, type DatabaseNotification, type Notification } from '@halogenhq/core';
+import { formatDate, proseClass, type DatabaseNotification, type Notification } from '@halogenhq/core';
 import { InfiniteScroll, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
@@ -51,10 +51,8 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
             panelPath={panelPath}
             onMark={() => mark(stored, !stored.readAt)}
             onRemove={() => remove(stored)}
-            onAction={(action, event) => {
-                openAction(stored, action, event);
-                onClose();
-            }}
+            onAction={(action, event, run) => openAction(stored, action, event, run)}
+            onClose={onClose}
         />
     ));
 
@@ -107,9 +105,10 @@ type ItemProps = {
     onMark: () => void;
     onRemove: () => void;
     onAction: Parameters<typeof NotificationActions>[0]['onAction'];
+    onClose: () => void;
 };
 
-function Item({ stored, panelPath, onMark, onRemove, onAction }: ItemProps) {
+function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemProps) {
     const t = useTranslator();
     const title = useId();
     const { notification, readAt } = stored;
@@ -119,14 +118,25 @@ function Item({ stored, panelPath, onMark, onRemove, onAction }: ItemProps) {
         <li className={cn('flex gap-3 border-b px-4 py-3', !readAt && 'bg-muted/50')}>
             <NotificationIcon notification={notification} />
             <div className="min-w-0 flex-1">
+                {/* A long word, such as a URL, breaks rather than widening the drawer, which fills a phone's screen. */}
                 <p id={title} className="flex items-center gap-2 text-sm font-medium">
                     {!readAt && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />}
-                    <span className="min-w-0">
+                    <span className="min-w-0 wrap-anywhere">
                         {!readAt && <span className="sr-only">{t('notifications.unread_label')} </span>}
                         {notification.title}
                     </span>
                 </p>
-                {notification.body && <p className="mt-0.5 text-sm text-muted-foreground">{notification.body}</p>}
+                {notification.bodyHtml ? (
+                    // Rendered from Markdown and sanitized on the server.
+                    <div
+                        className={cn(proseClass, 'mt-0.5 wrap-anywhere text-muted-foreground')}
+                        dangerouslySetInnerHTML={{ __html: notification.bodyHtml }}
+                    />
+                ) : (
+                    notification.body && (
+                        <p className="mt-0.5 text-sm wrap-anywhere text-muted-foreground">{notification.body}</p>
+                    )
+                )}
                 {date && (
                     <time
                         dateTime={date.machine}
@@ -137,7 +147,12 @@ function Item({ stored, panelPath, onMark, onRemove, onAction }: ItemProps) {
                     </time>
                 )}
                 {notification.actions && (
-                    <NotificationActions actions={notification.actions} panelPath={panelPath} onAction={onAction} />
+                    <NotificationActions
+                        actions={notification.actions}
+                        panelPath={panelPath}
+                        onAction={onAction}
+                        onClose={onClose}
+                    />
                 )}
                 {/* Each control names its notification, as the list repeats their labels. */}
                 <div className="mt-2 flex gap-4">

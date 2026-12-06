@@ -6,7 +6,7 @@ use laravel::validation::Rule;
 use serde_json::{Number, Value};
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, FormValue, RuleKind, derived, field};
+use crate::form::{Field, FormValue, RuleKind, derived, field, trimmed};
 use crate::model_column::{ModelColumn, Numeric, Text, TextInputValue};
 use crate::schema::{self, Icon, InputMode, TextInputType};
 
@@ -34,6 +34,7 @@ pub struct TextInput<M, V, S = Unmasked> {
     masked: bool,
     number: Option<NumberRule>,
     is_revealable: bool,
+    autocomplete: Option<String>,
     min_value: Option<Number>,
     max_value: Option<Number>,
     step: Option<Number>,
@@ -70,7 +71,8 @@ impl<M, V> TextInput<M, V> {
         C: ModelColumn<M, Value = V>,
         C::Value: TextInputValue,
     {
-        let mut input = Self::with_field(Field::new(column.name(), V::NULLABLE));
+        let mut input = Self::with_field(Field::of(&column, V::NULLABLE));
+        input.field.set_trims();
         if V::PASSWORD {
             input.masked = true;
             input.field.set_password();
@@ -96,6 +98,7 @@ impl<M, V> TextInput<M, V> {
             masked: false,
             number: None,
             is_revealable: false,
+            autocomplete: None,
             min_value: None,
             max_value: None,
             step: None,
@@ -106,22 +109,6 @@ impl<M, V> TextInput<M, V> {
             model: PhantomData,
             value: PhantomData,
         }
-    }
-}
-
-impl<M> TextInput<M, String> {
-    /// A text input that no column holds, named `name`, such as the `password_confirmation` that
-    /// [`confirmed`](Self::confirmed) on `password` compares with:
-    ///
-    /// ```ignore
-    /// TextInput::new(User::password).password().confirmed(),
-    /// TextInput::virtual_field("password_confirmation").label("Confirm password").password(),
-    /// ```
-    ///
-    /// Its rules validate it as any other field's, and the form never writes it. The edit page starts
-    /// it empty, and the View page, which shows the record, leaves it out.
-    pub fn virtual_field(name: &'static str) -> Self {
-        Self::with_field(Field::new_virtual(name))
     }
 }
 
@@ -139,6 +126,7 @@ impl<M, V> TextInput<M, V, Unmasked> {
             masked: true,
             number: self.number,
             is_revealable: self.is_revealable,
+            autocomplete: self.autocomplete,
             min_value: self.min_value,
             max_value: self.max_value,
             step: self.step,
@@ -161,6 +149,14 @@ impl<M, V> TextInput<M, V, Masked> {
 }
 
 impl<M, V, S> TextInput<M, V, S> {
+    /// What the browser may fill the input with: an `autocomplete` token, such as `username` for a
+    /// login or `current-password` for the password that a login checks. A password otherwise asks
+    /// for a `new-password`.
+    pub fn autocomplete(mut self, token: impl Into<String>) -> Self {
+        self.autocomplete = Some(token.into());
+        self
+    }
+
     /// Requires an email address, and asks the browser for one.
     pub fn email(mut self) -> Self
     where
@@ -335,6 +331,20 @@ impl<M, V, S> TextInput<M, V, S> {
         self
     }
 
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.name.clone())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        D: TextInputDefault<V>,
+    {
+        self.field.set_default_with(default, |value| Some(value.into_value()));
+        self
+    }
+
     fn to_builtin(&self) -> schema::TextInput {
         let rules = self.field.field_rules();
         schema::TextInput {
@@ -347,6 +357,7 @@ impl<M, V, S> TextInput<M, V, S> {
                 self.input_type
             },
             revealable: self.is_revealable,
+            autocomplete: self.autocomplete.clone(),
             nullable: self.field.is_nullable(),
             max_length: rules.max_length_hint(),
             min_length: rules.min_length_hint(),
@@ -365,6 +376,7 @@ impl<M, V, S> TextInput<M, V, S> {
 
 field!(TextInput<V, S>);
 derived!(TextInput<V, S>);
+trimmed!(TextInput<V, S>);
 super::affix_actions!(TextInput<V, S>);
 text_rules!(TextInput<V, S> where V: Text);
 

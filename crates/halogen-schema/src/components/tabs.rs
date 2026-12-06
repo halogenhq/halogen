@@ -22,6 +22,10 @@ pub struct Tabs {
     /// The column of its parent's grid that the tabs start at.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_start: Breakpoints<u8>,
+    /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
+    /// otherwise, from the `sm` breakpoint up.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub inline_label: bool,
     /// The tabs: `Tab` components.
     pub children: Vec<Component>,
 }
@@ -61,6 +65,7 @@ mod tests {
             vertical: true,
             column_span: Breakpoints::all(ColumnSpan::Columns(2)),
             column_start: Breakpoints::default(),
+            inline_label: true,
             children: vec![
                 Tab {
                     key: "details".into(),
@@ -90,6 +95,7 @@ mod tests {
                 "component": "Tabs",
                 "vertical": true,
                 "columnSpan": { "default": 2 },
+                "inlineLabel": true,
                 "children": [
                     {
                         "component": "Tab",

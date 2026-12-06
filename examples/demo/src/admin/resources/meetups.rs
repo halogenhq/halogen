@@ -7,7 +7,6 @@ use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table,
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::{Dates, Timestamp, ToSpan};
-use laravel::validation::Rule;
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
 use crate::admin::navigation::Desk;
@@ -69,15 +68,12 @@ impl MeetupResource {
                     DateTimePicker::new(Meetup::starts_at)
                         .required()
                         .timezone(TIMEZONE)
-                        .without_seconds()
                         .prefix_icon(Icon::Clock),
                     DateTimePicker::new(Meetup::ends_at)
                         .timezone(TIMEZONE)
-                        .without_seconds()
                         .after(Meetup::starts_at),
                     DateTimePicker::new(Meetup::registration_closes_at)
                         .timezone(TIMEZONE)
-                        .without_seconds()
                         .before_or_equal(Meetup::starts_at)
                         .helper_text("Registration closes by the start."),
                 )),
@@ -99,7 +95,7 @@ impl MeetupResource {
                         TextInput::new(Meetup::stream_url)
                             .label("Stream URL")
                             .url()
-                            .rule(Rule::starts_with(["https://"]))
+                            .starts_with(["https://"])
                             .validation_attribute("stream address")
                             .required(),
                     )),
@@ -180,7 +176,7 @@ impl MeetupResource {
                             Toggle::new(Speaker::keynote),
                             TextInput::new(Speaker::email)
                                 .email()
-                                .required_when(field(Speaker::keynote).is_true()),
+                                .required_if_accepted(Speaker::keynote),
                         ))
                     })
                     .item_label(Speaker::name)
@@ -194,7 +190,7 @@ impl MeetupResource {
                     .schema(|slot: Form<AgendaItem>| {
                         slot.columns(3).components((
                             TextInput::new(AgendaItem::title).required().max_length(255),
-                            TimePicker::new(AgendaItem::starts_at).required().without_seconds(),
+                            TimePicker::new(AgendaItem::starts_at).required(),
                             TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                         ))
                     })
@@ -236,7 +232,7 @@ impl MeetupResource {
                 TextColumn::new(Meetup::capacity).numeric(0).placeholder("Unlimited"),
                 TextColumn::new(Meetup::price).money("VND").placeholder("Free"),
                 TextColumn::new(Meetup::languages).list().limit_list(2),
-                TextColumn::exists(Meetup::agenda_items).label("Agenda"),
+                IconColumn::exists(Meetup::agenda_items).label("Agenda"),
             ))
             .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
             .default_sort(Meetup::starts_at, SortDirection::Asc)

@@ -1,7 +1,9 @@
-//! The managers under a staff record (P9): a writer's Posts, created as theirs and paged without a
-//! count, and their Reviews, assigned and released, paged by cursor. Each keeps to the post
-//! resource's scope and policy, and authorizes the staff record as its page does.
+//! The managers under a staff record (P9): a writer's Posts, created as theirs, published from their
+//! rows and paged without a count, and their Reviews, assigned, read in a modal and released, paged
+//! by cursor. Each keeps to the post resource's scope and policy, and authorizes the staff record as
+//! its page does.
 
+use app::admin::actions::{Publish, PublishInput};
 use app::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use app::admin::resources::StaffResource;
 use app::models::{Category, Post, Role, Stage, Tag, User};
@@ -158,7 +160,7 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
     assert_eq!(tagged, [react.id]);
 
     posts
-        .call_action::<DeleteAction>(created.id)
+        .call_action::<DeleteAction>(created.id, ())
         .acting_as(&owner)
         .submitted_from(&from)
         .await
@@ -222,7 +224,7 @@ async fn a_staff_record_the_user_cant_update_is_forbidden(app: Application) -> l
         .assert_status(403);
     posts.edit(theirs.id).acting_as(&editor).await.assert_status(403);
     posts
-        .call_action::<DeleteAction>(theirs.id)
+        .call_action::<DeleteAction>(theirs.id, ())
         .acting_as(&editor)
         .await
         .assert_status(403);
@@ -267,7 +269,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
     // scope, and finds no other.
     reviews.edit(own.id).acting_as(&author).await.assert_status(403);
     reviews
-        .call_action::<DissociateAction>(foreign.id)
+        .call_action::<DissociateAction>(foreign.id, ())
         .acting_as(&author)
         .from(&reviews.page_url())
         .follow_redirects()
@@ -308,7 +310,7 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
 
     for request in [
         reviews.link::<AssociateAction>([unreviewed.id]),
-        reviews.call_action::<DissociateAction>(own.id),
+        reviews.call_action::<DissociateAction>(own.id, ()),
     ] {
         request
             .acting_as(&author)
@@ -329,7 +331,7 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
         .assert_redirect();
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, Some(author.id));
     reviews
-        .call_action::<DissociateAction>(own.id)
+        .call_action::<DissociateAction>(own.id, ())
         .acting_as(&editor)
         .submitted_from(&reviews.page_url())
         .await
@@ -394,10 +396,225 @@ async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Res
     // The viewer may view the staff member but not update them, so the manager's writes are forbidden.
     app.halogen::<User>()
         .relation_manager::<StaffResource, PostsRelationManager>(writer.id)
-        .call_action::<DeleteAction>(post.id)
+        .call_action::<DeleteAction>(post.id, ())
         .acting_as(&viewer)
         .await
         .assert_status(403);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_publishes_a_writers_post_from_their_record(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&author, "Ready").await?;
+    let posts = app
+        .halogen::<User>()
+        .relation_manager::<StaffResource, PostsRelationManager>(author.id);
+
+    // The row offers the posts' own Publish, whose modal opens on the staff record.
+    let page = posts.page().acting_as(&editor).await.assert_halogen();
+    let rows: Vec<&Value> = page
+        .prop(&format!("{}.resource.table.recordActions", posts.prop()))
+        .and_then(Value::as_array)
+        .expect("row actions")
+        .iter()
+        .map(|action| &action["name"])
+        .collect();
+    assert_eq!(rows, ["edit", "publish", "delete"]);
+    let states = page
+        .prop(&format!("{}.recordActions", posts.prop()))
+        .expect("the rows' actions");
+    assert!(states[post.id.to_string()].get("publish").is_some(), "{states}");
+
+    posts
+        .call_action::<Publish>(post.id, PublishInput { published_at: None })
+        .acting_as(&editor)
+        .from(&posts.page_url())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Published.");
+    assert!(Post::find_or_fail(post.id).await?.published);
+    Ok(())
+}
+
+#[laravel::test]
+async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_scope(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let author = staff(Role::Author).await?;
+    let other = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
+    let post = draft(&admin, "The admin's").await?;
+    let manager = |owner: &User| {
+        app.halogen::<User>()
+            .relation_manager::<StaffResource, PostsRelationManager>(owner.id)
+    };
+    let now = || PublishInput { published_at: None };
+
+    // An editor publishes any post, but can't update an admin's staff record, so its manager runs
+    // nothing.
+    manager(&admin)
+        .call_action::<Publish>(post.id, now())
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
+    // A contributor's record lists their drafts, but the action leaves publishing them to an editor,
+    // as it refuses on the posts list.
+    let filed = draft(&contributor, "Filed").await?;
+    manager(&contributor)
+        .call_action::<Publish>(filed.id, now())
+        .acting_as(&contributor)
+        .await
+        .assert_status(403);
+
+    // A post handed to another writer since the page loaded is no longer one of the owner's.
+    let mut handed = draft(&author, "Handed over").await?;
+    handed.update().user_id(other.id).await?;
+    manager(&author)
+        .call_action::<Publish>(handed.id, now())
+        .acting_as(&editor)
+        .await
+        .assert_status(404);
+
+    for refused in [&post, &filed, &handed] {
+        assert!(!Post::find_or_fail(refused.id).await?.published, "{}", refused.title);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let viewer = staff(Role::Viewer).await?;
+    let mut post = review(&author, &editor, "Under review").await?;
+    post.update().excerpt(Some("Why borrowing matters.".to_owned())).await?;
+    let reviews = app
+        .halogen::<User>()
+        .relation_manager::<StaffResource, ReviewsRelationManager>(editor.id);
+
+    let view = reviews.view(post.id).acting_as(&editor).await.json();
+    assert_eq!(view["record"]["title"], "Under review");
+    assert_eq!(view["record"]["excerpt"], "Why borrowing matters.");
+    // The rows open no edit modal.
+    reviews.edit(post.id).acting_as(&editor).await.assert_status(403);
+
+    // The View page's tab keeps the View modal, and only it.
+    let page = app
+        .get(format!("/admin/staff/{}?relation=reviewed_posts", editor.id))
+        .acting_as(&viewer)
+        .await
+        .assert_halogen();
+    page.component("Halogen/Resources/View")
+        .equals("relationManager:reviewed_posts.resource.table.headerActions", json!([]))
+        .equals(
+            "relationManager:reviewed_posts.resource.table.recordActions.0.name",
+            "view",
+        )
+        .has_count("relationManager:reviewed_posts.resource.table.recordActions", 1);
+    let states = page
+        .prop("relationManager:reviewed_posts.recordActions")
+        .expect("the rows' actions");
+    assert_eq!(states[post.id.to_string()], json!({ "view": {} }));
+    let view = reviews.view(post.id).acting_as(&viewer).await.json();
+    assert_eq!(view["record"]["title"], "Under review");
+    reviews
+        .call_action::<DissociateAction>(post.id, ())
+        .acting_as(&viewer)
+        .await
+        .assert_status(403);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reviewer_is_assigned_only_unpublished_posts(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    draft(&author, "Awaiting review").await?;
+    let published = Post::factory().for_(Post::user, &author).published().create().await?;
+    let reviews = app
+        .halogen::<User>()
+        .relation_manager::<StaffResource, ReviewsRelationManager>(editor.id);
+
+    let options = reviews.linkable::<AssociateAction>("").acting_as(&editor).await.json();
+    let labels: Vec<&Value> = options
+        .as_array()
+        .expect("options")
+        .iter()
+        .map(|option| &option["label"])
+        .collect();
+    assert_eq!(labels, ["Awaiting review"]);
+    reviews
+        .link::<AssociateAction>([published.id])
+        .acting_as(&editor)
+        .await
+        .assert_status(422);
+    assert_eq!(Post::find_or_fail(published.id).await?.reviewer_id, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_tabs_count_a_writers_posts_and_reviews_after_the_page(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let other = staff(Role::Author).await?;
+    for n in 1..=12 {
+        draft(&author, &format!("Draft {n:02}")).await?;
+    }
+    for n in 1..=3 {
+        review(&other, &author, &format!("To review {n}")).await?;
+    }
+
+    // The first response lists the tabs without their badges, which load once the page shows.
+    let page = app
+        .halogen()
+        .edit::<StaffResource>(author.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .missing("relationManagerBadges")
+        .clone();
+    page.deferred("default", &["relationManagerBadges"])
+        .load_deferred_props()
+        .await
+        .equals(
+            "relationManagerBadges",
+            json!({
+                "posts": { "label": "12" },
+                "reviewed_posts": { "label": "3", "color": "warning", "tooltip": "Awaiting review" },
+            }),
+        );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let moderator = staff(Role::Moderator).await?;
+
+    app.halogen()
+        .edit::<StaffResource>(moderator.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals(
+            "relationManagers",
+            json!([{ "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" }]),
+        )
+        .missing("relationManager:posts");
+    let posts = app
+        .halogen::<User>()
+        .relation_manager::<StaffResource, PostsRelationManager>(moderator.id);
+    posts
+        .store(FormData::new().set(Post::title, "Ghost-written"))
+        .acting_as(&admin)
+        .await
+        .assert_status(404);
+    assert!(Post::first_where(Post::title.eq("Ghost-written")).await?.is_none());
     Ok(())
 }
 
@@ -441,8 +658,21 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
     assert_step(&step(update(""), &owner, "title").await, &["title"]);
     assert_step(&step(update("After"), &owner, "title").await, &[]);
 
+    // A row's Delete, which has no modal, is authorized and stops before it deletes.
+    let delete = posts
+        .call_action::<DeleteAction>(post.id, ())
+        .acting_as(&owner)
+        .header("accept", "application/json")
+        .header("precognition", "true")
+        .await;
+    assert_step(&delete, &[]);
+
     assert_eq!(Post::query().count().await?, 1, "a step creates nothing");
-    assert_eq!(Post::find_or_fail(post.id).await?.title, "Before", "nor saves");
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.title,
+        "Before",
+        "nor saves, nor deletes"
+    );
     events
         .assert_not_dispatched::<RecordCreated>()
         .assert_not_dispatched::<RecordUpdated>();

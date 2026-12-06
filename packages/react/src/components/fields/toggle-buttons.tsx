@@ -1,9 +1,9 @@
-import { descriptionId, errorId, type Color, type FieldProps, type ToggleButtons } from '@halogenhq/core';
+import { errorId, type Color, type FieldProps, type ToggleButtons } from '@halogenhq/core';
 import { cn } from 'cn';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
-import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
+import { FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslator } from '@/lib/i18n';
 
@@ -25,7 +25,7 @@ const pressedColors: Record<Color, string> = {
  */
 export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { helperText, boolean, multiple, nullable, grouped } = component;
+    const { boolean, multiple, nullable, grouped } = component;
     const t = useTranslator();
     const options =
         component.options ??
@@ -78,7 +78,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                     );
                 })}
             </ToggleGroup>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );

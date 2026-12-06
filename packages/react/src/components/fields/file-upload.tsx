@@ -1,12 +1,12 @@
-import { descriptionId, errorId, uploadError, uploadFile, type FieldProps, type FileUpload } from '@halogenhq/core';
+import { errorId, uploadError, uploadFile, type FieldProps, type FileUpload } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, FileIcon, UploadIcon, XIcon } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { Field, FieldError } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = FieldProps<FileUpload> & {
@@ -53,7 +53,7 @@ export function FileUploadField(props: Props) {
         urls,
         trackUpload,
     } = props;
-    const { name, helperText, readOnly, multiple, reorderable, image, acceptedFileTypes, maxSize } = component;
+    const { name, readOnly, multiple, reorderable, image, acceptedFileTypes, maxSize } = component;
     const { panel } = usePage().props;
     const t = useTranslator();
     const input = useRef<HTMLInputElement>(null);
@@ -264,7 +264,7 @@ export function FileUploadField(props: Props) {
                     />
                 </div>
             )}
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );

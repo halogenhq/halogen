@@ -11,6 +11,7 @@ use halogen::relation_manager::RelationManagers;
 use halogen::table::{ImageColumn, Table, TernaryFilter, TextColumn};
 use halogen::{HasOptions, Icon};
 use laravel::db::Builder;
+use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
 use crate::admin::navigation::Desk;
@@ -28,11 +29,20 @@ const TIMEZONES: [(&str, &str); 6] = [
     ("America/New_York", "New York"),
 ];
 
+/// What the staff form asks besides the user's columns.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct StaffInput {
+    /// The new password typed again, which `confirmed` compares with it, and which nothing stores.
+    #[serde(default)]
+    pub password_confirmation: String,
+}
+
 /// The magazine's staff, the users of the panel. Writers reach only their own record, and a
 /// colleague's profile is the read-only form on the View page.
 #[halogen::resource(
     model = User,
     policy = UserPolicy,
+    input = StaffInput,
     slug = "staff",
     model_label = "staff member",
     plural_model_label = "staff",
@@ -79,7 +89,11 @@ impl StaffResource {
             .tab(
                 Tab::new("Profile").icon(Icon::User).schema((
                     TextInput::new(User::name).required().max_length(255),
-                    TextInput::new(User::email).email().required().unique(),
+                    TextInput::new(User::email)
+                        .email()
+                        .required()
+                        .unique()
+                        .live_validation(),
                     // Most new staff write; only admins decide otherwise.
                     Select::new(User::role)
                         .enum_options()
@@ -121,7 +135,7 @@ impl StaffResource {
                                 .required_on(Operation::Create)
                                 .min_length(8)
                                 .confirmed(),
-                            TextInput::virtual_field("password_confirmation")
+                            TextInput::new(StaffInput::password_confirmation)
                                 .label("Confirm password")
                                 .password(),
                         )),

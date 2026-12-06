@@ -1,7 +1,6 @@
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Collation, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon};
-use laravel::validation::Rule;
 use serde_json::Value;
 
 use super::page::path_of;
@@ -38,7 +37,7 @@ impl RedirectResource {
                 .placeholder("/posts/the-new-headline")
                 .required()
                 .max_length(512)
-                .rule(Rule::starts_with(["/"])),
+                .starts_with(["/"]),
             Select::new(Redirect::status)
                 .enum_options()
                 .required()

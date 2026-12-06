@@ -170,7 +170,10 @@ impl<M: 'static> ImportAction<M> {
         }
         let names = importer.columns.iter().map(|column| column.name);
         for name in names.chain(importer.fills.keys().map(String::as_str)) {
-            if !form.fields().any(|field| field.name() == name && !field.is_virtual()) {
+            if !form
+                .fields()
+                .any(|field| field.name() == name && !field.is_extra_input())
+            {
                 return Err(format!(
                     "the import writes `{name}` through the form, which has no field for it: add one"
                 ));

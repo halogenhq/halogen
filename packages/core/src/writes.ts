@@ -30,5 +30,5 @@ export function subscribeToWrites(listener: () => void): () => void {
  * expired, the record is gone or the server failed. The page keeps what the user entered.
  */
 export function failed(page: Page): boolean {
-    return page.flash?.toast?.status === 'danger';
+    return page.flash?.toasts?.some((toast) => toast.status === 'danger') ?? false;
 }

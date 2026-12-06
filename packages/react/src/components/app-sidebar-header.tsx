@@ -70,7 +70,7 @@ export function AppSidebarHeader({ title, breadcrumbs }: { title: string; breadc
                 </Button>
             )}
             <div className="ms-auto flex shrink-0 items-center gap-2">
-                <DatabaseNotificationsTrigger />
+                <DatabaseNotificationsTrigger placement="topbar" />
                 <NavUser placement="topbar" />
             </div>
         </header>

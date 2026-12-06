@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use serde_json::Value;
 
-use crate::form::{Field, MAX_ITEMS_FOR_PROCESSING, field};
+use crate::form::{Field, MAX_ITEMS_FOR_PROCESSING, field, trimmed};
 use crate::model_column::{ModelColumn, Text, TextList};
 use crate::schema;
 
@@ -30,7 +30,8 @@ impl<M> TagsInput<M> {
         C: ModelColumn<M>,
         C::Value: TextList,
     {
-        let mut field = Field::new(column.name(), false);
+        let mut field = Field::of(&column, false);
+        field.set_trims();
         field.set_default(Value::Array(Vec::new()));
         Self::with_field(field, None)
     }
@@ -54,7 +55,8 @@ impl<M> TagsInput<M> {
             "the separator of the `{name}` tags input must hold more than whitespace"
         );
         let nullable = <C::Value as Text>::NULLABLE;
-        let mut field = Field::new(name, nullable);
+        let mut field = Field::of(&column, nullable);
+        field.set_trims();
         let split = separator.to_owned();
         field.add_format(move |value| match value {
             Value::String(text) => Value::Array(tags(&text, &split).map(Value::from).collect()),
@@ -112,6 +114,7 @@ impl<M> TagsInput<M> {
 }
 
 field!(TagsInput);
+trimmed!(TagsInput);
 
 /// The tags in `text`, split at `separator`, without the whitespace around each and without empty
 /// ones.

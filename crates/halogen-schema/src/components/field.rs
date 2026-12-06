@@ -7,7 +7,7 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use super::{Breakpoints, is_false};
-use crate::{Action, Expr, Icon, Operation};
+use crate::{Action, Color, Expr, Icon, Operation};
 
 /// The props every built-in field has.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -20,12 +20,19 @@ pub struct FieldBase {
     pub label: String,
     /// Whether both the create and the edit page require a value.
     pub required: bool,
+    /// Whether the label leaves out the mark that a required field shows.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_required_mark: bool,
     /// The one page that requires a value, when only one does, such as a password required on create.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_on: Vec<Operation>,
     /// The pages that leave the field out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
+    /// Whether the field keeps its value while a condition hides it: the form submits it, and the
+    /// server validates and writes it, as it does a shown field's.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub dehydrated_when_hidden: bool,
     /// Whether every page shows the field disabled. A disabled field submits nothing, and the server
     /// neither validates nor writes it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -43,15 +50,38 @@ pub struct FieldBase {
     /// Text shown under the input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
+    /// HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+    /// and sanitized.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helper_text_html: Option<String>,
     /// A short note beside the label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
+    /// HTML beside the label in place of `hint`, which the server rendered from Markdown and
+    /// sanitized.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint_html: Option<String>,
+    /// The color of the hint and its icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint_color: Option<Color>,
     /// The icon beside the hint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint_icon: Option<Icon>,
+    /// The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint_icon_tooltip: Option<String>,
     /// Whether the label is only read out to screen readers.
     #[serde(default, skip_serializing_if = "is_false")]
     pub hidden_label: bool,
+    /// Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub inline_label: bool,
+    /// What the label's row shows after the label, before the hint.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after_label: Vec<FieldSlot>,
+    /// What shows under the input, after the helper text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub below_content: Vec<FieldSlot>,
     /// Whether the page focuses the field when it opens.
     #[serde(default, skip_serializing_if = "is_false")]
     pub autofocus: bool,
@@ -83,6 +113,10 @@ pub struct FieldBase {
     /// answers with what it changed in the form.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<LiveField>,
+    /// Whether the server validates the field once the user leaves it after changing it, through a
+    /// Precognition request that names it alone, so its error shows before the form is submitted.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub live_validation: bool,
     /// The actions beside the hint, at the end of the label's row.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hint_actions: Vec<FormAction>,
@@ -92,6 +126,32 @@ pub struct FieldBase {
     /// The actions after the input, inside its box.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suffix_actions: Vec<FormAction>,
+}
+
+/// What a field shows in one of its slots: after its label, or under its input.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum FieldSlot {
+    /// A short text, an icon, or both.
+    #[serde(rename_all = "camelCase")]
+    Text {
+        /// The text.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        /// HTML in place of `text`, which the server rendered from Markdown and sanitized.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        html: Option<String>,
+        /// The icon before the text.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        icon: Option<Icon>,
+        /// The color of the text and its icon.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<Color>,
+    },
+    /// How many characters the field's value holds, out of its `maxLength` when it has one, as the
+    /// user types.
+    CharacterCount,
 }
 
 /// An action that a form shows beside a field or among its components. Without a `transform`, it runs
@@ -156,7 +216,7 @@ pub struct DeriveFrom {
 }
 
 /// How a field's value follows another's, in the browser.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Derive {
@@ -166,6 +226,13 @@ pub enum Derive {
     Copy,
     /// The value in lowercase.
     Lowercase,
+    /// The value in uppercase.
+    Uppercase,
+    /// The value without the whitespace at its start and end.
+    Trim,
+    /// The template's text with each `{name}` replaced by the value of the field `name`, an empty
+    /// text for `null`, and `{{` and `}}` written as `{` and `}`, as in `"{first_name} {last_name}"`.
+    Template(String),
 }
 
 /// How many grid columns a component spans: a number, or `"full"` for every column.
@@ -233,6 +300,7 @@ mod tests {
             "hiddenLabel",
             "autofocus",
             "deriveFrom",
+            "dehydratedWhenHidden",
             "live",
             "hintActions",
             "prefixActions",
@@ -264,6 +332,54 @@ mod tests {
         assert_eq!(json["deriveFrom"], json!({ "field": "title", "using": "slug" }));
         assert_eq!(json["live"], json!({ "onBlur": true }));
         assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), slug);
+    }
+
+    #[test]
+    fn presentation_and_slots_take_their_camel_case_keys() {
+        let url = FieldBase {
+            without_required_mark: true,
+            hint_html: Some("Use <strong>https</strong>.".into()),
+            hint_color: Some(Color::Warning),
+            hint_icon: Some(Icon::Info),
+            hint_icon_tooltip: Some("Search engines read it.".into()),
+            inline_label: true,
+            live_validation: true,
+            after_label: vec![FieldSlot::Text {
+                text: Some("Public".into()),
+                html: None,
+                icon: Some(Icon::Globe),
+                color: None,
+            }],
+            below_content: vec![FieldSlot::CharacterCount],
+            ..field("canonical_url")
+        };
+        let json = serde_json::to_value(&url).unwrap();
+        assert_eq!(json["withoutRequiredMark"], json!(true));
+        assert_eq!(json["hintHtml"], json!("Use <strong>https</strong>."));
+        assert_eq!(json["hintColor"], json!("warning"));
+        assert_eq!(json["hintIconTooltip"], json!("Search engines read it."));
+        assert_eq!(json["inlineLabel"], json!(true));
+        assert_eq!(json["liveValidation"], json!(true));
+        assert_eq!(
+            json["afterLabel"],
+            json!([{ "type": "text", "text": "Public", "icon": "globe" }])
+        );
+        assert_eq!(json["belowContent"], json!([{ "type": "characterCount" }]));
+        assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), url);
+        let plain = serde_json::to_value(field("title")).unwrap();
+        for absent in [
+            "withoutRequiredMark",
+            "helperTextHtml",
+            "hintHtml",
+            "hintColor",
+            "hintIconTooltip",
+            "inlineLabel",
+            "liveValidation",
+            "afterLabel",
+            "belowContent",
+        ] {
+            assert!(plain.get(absent).is_none(), "{absent}");
+        }
     }
 
     #[test]
@@ -319,6 +435,28 @@ mod tests {
         );
         assert!(json.get("prefixActions").is_none());
         assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), token);
+    }
+
+    #[test]
+    fn a_template_derivation_carries_its_template() {
+        let name = FieldBase {
+            dehydrated_when_hidden: true,
+            derive_from: Some(DeriveFrom {
+                field: "first_name".into(),
+                using: Derive::Template("{first_name} {last_name}".into()),
+            }),
+            ..field("name")
+        };
+        let json = serde_json::to_value(&name).unwrap();
+        assert_eq!(json["dehydratedWhenHidden"], json!(true));
+        assert_eq!(
+            json["deriveFrom"],
+            json!({ "field": "first_name", "using": { "template": "{first_name} {last_name}" } })
+        );
+        assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), name);
+        for (using, json) in [(Derive::Uppercase, json!("uppercase")), (Derive::Trim, json!("trim"))] {
+            assert_eq!(serde_json::to_value(using).unwrap(), json);
+        }
     }
 
     #[test]

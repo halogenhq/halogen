@@ -6,6 +6,7 @@
 mod support;
 
 mod auth_pages;
+mod bell_failure;
 mod boot_check;
 mod csp;
 mod doctor;

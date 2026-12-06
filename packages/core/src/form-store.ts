@@ -8,7 +8,7 @@ import {
     type AnyComponent,
     type FormField,
 } from './components';
-import { derive } from './derive';
+import { derive, derivedFrom } from './derive';
 import { resolveFields, type FieldState } from './expr';
 import type {
     ColorPicker,
@@ -106,7 +106,14 @@ export type FormStore = {
      * once none of them has one. A store without an `endpoint` has none.
      */
     validate?: (only: string[], onValid: () => void) => void;
-    /** Whether `validate` waits for the server. */
+    /**
+     * Validates the field `name` on the server as the user leaves it, when its value changed since the last time the
+     * server saw it, as a field with `liveValidation` does (see `validatesOnBlur`): through a Precognition request that
+     * names the fields the user has left so far, and that the store holds back while the user moves from field to field.
+     * Their errors show as a save's, and nothing is written. A store without an `endpoint` has none.
+     */
+    validateField?: (name: string) => void;
+    /** Whether `validate` or `validateField` waits for the server. */
     validating: boolean;
     /**
      * What the form's `action` is for the user on the page, or `undefined` when the page doesn't show it. An action
@@ -150,7 +157,11 @@ export type LiveEndpoint = { url: string; action: 'create' | 'update'; key?: str
 export type ActionsEndpoint = LiveEndpoint & { states: Record<string, RecordActionState> };
 
 /** A field that both this form and a save that overtook it changed: its value here, and theirs. */
-export type FieldConflict = { field: FormField; mine: FormDataConvertible; theirs: FormDataConvertible };
+export type FieldConflict = {
+    field: FormField;
+    mine: FormDataConvertible;
+    theirs: FormDataConvertible;
+};
 
 /**
  * The three-way merge of a form whose save another save overtook: `base` holds the values the form started from,
@@ -291,7 +302,7 @@ export function followers(fields: FormField[], values: FormStoreValues): Set<str
                 (field) =>
                     field.deriveFrom &&
                     same(
-                        initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field])),
+                        initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field], values)),
                         values[field.name],
                     ),
             )
@@ -299,17 +310,25 @@ export function followers(fields: FormField[], values: FormStoreValues): Set<str
     );
 }
 
-/** The values that the fields among `following` derive from the field `name`, whose value becomes `value`. */
+/**
+ * The values that the fields among `following` derive from the field `name`, once the form's values are `values`,
+ * which hold its changed value.
+ */
 export function derivedValues(
     fields: FormField[],
     following: Set<string>,
     name: string,
-    value: FormDataConvertible,
+    values: FormStoreValues,
 ): FormStoreValues {
     return Object.fromEntries(
         fields.flatMap((field) =>
-            field.deriveFrom?.field === name && following.has(field.name)
-                ? [[field.name, initialValue(field, derive(field.deriveFrom.using, value))]]
+            field.deriveFrom && derivedFrom(field.deriveFrom).includes(name) && following.has(field.name)
+                ? [
+                      [
+                          field.name,
+                          initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field], values)),
+                      ],
+                  ]
                 : [],
         ),
     );

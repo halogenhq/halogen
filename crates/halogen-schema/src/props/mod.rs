@@ -101,7 +101,8 @@ pub struct SharedProps {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// How many of the user's notifications are unread, which every page of a panel that keeps them
-    /// carries.
+    /// carries: `null` when the store failed to count them, which the server reported, and which
+    /// hides the bell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unread_database_notifications_count: Option<u64>,
     /// The user's notifications, newest first, once the drawer asks for them: the pages it has
@@ -230,15 +231,22 @@ mod tests {
             "panel": { "path": "/admin", "brandName": "The Forge", "loginField": "email", "locale": "en",
                 "timezone": "UTC", "navigation": [] },
             "auth": { "user": null },
-            "canResetPassword": true,
+            "requestPasswordResetUrl": "/admin/forgot-password",
         });
         let login: AuthLoginProps = serde_json::from_value(props.clone()).unwrap();
         assert_eq!(login.shared.panel.brand_name, "The Forge");
-        assert!(login.can_reset_password);
+        assert_eq!(
+            login.request_password_reset_url.as_deref(),
+            Some("/admin/forgot-password")
+        );
         let mut renamed = props;
-        let value = renamed.as_object_mut().unwrap().remove("canResetPassword").unwrap();
-        renamed["canResetPasswords"] = value;
+        let value = renamed
+            .as_object_mut()
+            .unwrap()
+            .remove("requestPasswordResetUrl")
+            .unwrap();
+        renamed["requestPasswordResetUri"] = value;
         let error = serde_json::from_value::<AuthLoginProps>(renamed).unwrap_err();
-        assert_eq!(error.to_string(), "unknown field `canResetPasswords`");
+        assert_eq!(error.to_string(), "unknown field `requestPasswordResetUri`");
     }
 }

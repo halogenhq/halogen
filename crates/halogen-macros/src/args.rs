@@ -43,13 +43,16 @@ pub struct Args {
     /// A `std::time::Duration`, such as `Duration::from_secs(5)`, after which the edit page saves
     /// the form on its own once the user stops changing it.
     pub autosave: Option<Expr>,
+    /// The `#[derive(halogen::Input)]` struct of the form's extra inputs, which no column holds, and
+    /// which the write hooks that take it receive, typed.
+    pub input: Option<Path>,
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
 
 impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
-        let (mut model, mut policy, mut user, mut version) = (None, None, None, None);
+        let (mut model, mut policy, mut user, mut version, mut input) = (None, None, None, None, None);
         let (mut record_title_attribute, mut max_content_width): (Option<Expr>, Option<Expr>) = (None, None);
         let mut autosave: Option<Expr> = None;
         let (mut without_projection, mut without_version_check) = (false, false);
@@ -117,6 +120,9 @@ impl Args {
             if meta.path.is_ident("version") {
                 return set(&mut version, &meta);
             }
+            if meta.path.is_ident("input") {
+                return set(&mut input, &meta);
+            }
             if meta.path.is_ident("max_content_width") {
                 if max_content_width.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -180,7 +186,7 @@ impl Args {
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
                  `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
-                 `without_version_check`, `max_content_width`, `without_sticky_form_actions` or `autosave`",
+                 `without_version_check`, `max_content_width`, `without_sticky_form_actions`, `autosave` or `input`",
             ))
         });
         parser.parse2(tokens)?;
@@ -220,6 +226,7 @@ impl Args {
             max_content_width,
             without_sticky_form_actions,
             autosave,
+            input,
         })
     }
 }

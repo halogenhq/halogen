@@ -4,9 +4,9 @@ error[E0277]: a text field can't edit a column of type `i32`
 9 |         TextInput::new(Post::views).max_length(10),
   |                                     ^^^^^^^^^^ this column isn't text
   |
-  = help: the trait `Text` is not implemented for `i32`
+  = help: the trait `halogen::Text` is not implemented for `i32`
   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
-help: the following other types implement trait `Text`
+help: the following other types implement trait `halogen::Text`
  --> src/model_column.rs
   |
   | impl Text for String {
@@ -38,9 +38,9 @@ error[E0277]: a text field can't edit a column of type `i32`
 10 |         TextInput::new(Post::views).password(),
    |                                     ^^^^^^^^ this column isn't text
    |
-   = help: the trait `Text` is not implemented for `i32`
+   = help: the trait `halogen::Text` is not implemented for `i32`
    = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
-help: the following other types implement trait `Text`
+help: the following other types implement trait `halogen::Text`
   --> src/model_column.rs
    |
    | impl Text for String {

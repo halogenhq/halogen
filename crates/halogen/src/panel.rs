@@ -12,10 +12,13 @@ use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
-use laravel::routing::Router;
 use serde::Serialize;
 
 use crate::action::PageActions;
+use crate::auth::{
+    AuthRoutes, AuthSlugs, Login, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, RequestPasswordReset,
+    ResetPassword,
+};
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors, HostTheme};
 use crate::console::doctor::is_any_user;
@@ -27,8 +30,9 @@ use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
-use crate::http::handlers::password_resets;
+use crate::form::FormDefaults;
 use crate::http::handlers::verification::Verification;
+use crate::http::handlers::{auth as login, password_resets};
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, PanelPage, Registered};
@@ -36,7 +40,7 @@ use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::renderer::{PanelRenderer, Renderer};
 use crate::resource::{BoxAbility, Resource};
 use crate::resource_url::RedirectPage;
-use crate::schema::{self, Icon, IconAlias, Width};
+use crate::schema::{self, DatabaseNotificationsPosition, Icon, IconAlias, NotificationsPosition, Width};
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -53,9 +57,15 @@ pub struct Panel<U> {
     pub(crate) branding: Branding,
     /// The renderer that draws the panel's pages, which [`renderer`](Self::renderer) chooses.
     pub(crate) renderer: Option<PanelRenderer>,
-    pub(crate) login: bool,
+    /// The guest routes of the login page, the panel's own unless [`login`](Self::login) sets another, or
+    /// none with [`without_login`](Self::without_login).
+    pub(crate) login: Option<AuthRoutes>,
     /// The guest routes of the password reset, which [`password_reset`](Self::password_reset) adds.
-    pub(crate) password_reset: Option<fn(&mut Router)>,
+    pub(crate) password_reset: Option<AuthRoutes>,
+    /// The path segments of the login pages.
+    pub(crate) auth_slugs: AuthSlugs,
+    /// Whether the password inputs of the panel's own forms show what was typed on demand.
+    pub(crate) revealable_passwords: bool,
     pub(crate) verification: Option<Verification<U>>,
     pub(crate) profile: Option<Profile>,
     pub(crate) encrypt_history: bool,
@@ -84,6 +94,8 @@ pub struct Panel<U> {
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
+    /// The defaults of the fields of the panel's forms, which [`form_defaults`](Self::form_defaults) sets.
+    pub(crate) form_defaults: FormDefaults,
     pub(crate) shell: Shell,
     /// How wide the pages' content is at most, which [`max_content_width`](Self::max_content_width) sets.
     pub(crate) max_content_width: Option<Width>,
@@ -94,6 +106,10 @@ pub struct Panel<U> {
     /// The store of the users' notifications, which [`database_notifications`](Self::database_notifications) chose.
     pub(crate) database_notifications: Option<Arc<dyn UserNotifications<U>>>,
     pub(crate) database_notifications_polling_interval: Option<Duration>,
+    /// Where the bell sits, which [`database_notifications_position`](Self::database_notifications_position) sets.
+    pub(crate) database_notifications_position: DatabaseNotificationsPosition,
+    /// Where the toasts show, which [`notifications_position`](Self::notifications_position) sets.
+    pub(crate) notifications_position: NotificationsPosition,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
@@ -153,8 +169,10 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             brand_name: None,
             branding: Branding::default(),
             renderer: None,
-            login: true,
+            login: Some(login::routes::<PanelLogin<U>>),
             password_reset: None,
+            auth_slugs: AuthSlugs::default(),
+            revealable_passwords: true,
             verification: None,
             profile: None,
             encrypt_history: true,
@@ -176,12 +194,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
+            form_defaults: FormDefaults::new(),
             shell: Shell::default(),
             max_content_width: None,
             simple_page_max_content_width: None,
             error_notifications: ErrorNotifications::default(),
             database_notifications: None,
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
+            database_notifications_position: DatabaseNotificationsPosition::Topbar,
+            notifications_position: NotificationsPosition::BottomEnd,
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),
@@ -299,24 +320,82 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// Sends guests to the application's own login page, marked `#[laravel::auth::page(login)]`,
     /// instead of the panel's.
     pub fn without_login(mut self) -> Self {
-        self.login = false;
+        self.login = None;
+        self
+    }
+
+    /// Makes `P` the panel's login page, whose form and checks the host sets (see [`Login`]), such as
+    /// a notice above the fields or a captcha.
+    pub fn login<P: Login<User = U>>(mut self) -> Self {
+        self.login = Some(login::routes::<P>);
+        self
+    }
+
+    /// The login page's path segment, `login` unless set, as in `login_route_slug("sign-in")` for
+    /// `{panel}/sign-in`.
+    pub fn login_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.auth_slugs.login = self.auth_slug(slug.into());
         self
     }
 
     /// Lets users who forgot their password reset it, from a "Forgot password?" link on the login
     /// page: `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}` to the user
     /// who logs in as the address given, when the panel's access rule lets them in. Every request
-    /// gets the same answer, so the page doesn't tell who has an account.
+    /// gets the same answer, so the page doesn't tell who has an account, and a failure to queue the
+    /// email is reported rather than answered.
     ///
     /// The email is laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run,
     /// and the user type must convert into a mail [`Address`]. A link works once, for 60 minutes, and
     /// a reset logs the user out of their other sessions.
-    pub fn password_reset(mut self) -> Self
+    pub fn password_reset(self) -> Self
     where
         for<'a> &'a U: Into<Address>,
     {
-        self.password_reset = Some(password_resets::routes::<U>);
+        self.password_reset_pages::<PanelRequestPasswordReset<U>, PanelResetPassword<U>>()
+    }
+
+    /// The [`password_reset`](Self::password_reset) with the host's own pages: `Q` asks for the link
+    /// and `R` sets the new password (see [`RequestPasswordReset`] and [`ResetPassword`]).
+    pub fn password_reset_pages<Q, R>(mut self) -> Self
+    where
+        Q: RequestPasswordReset<User = U>,
+        R: ResetPassword<User = U>,
+        for<'a> &'a U: Into<Address>,
+    {
+        self.password_reset = Some(password_resets::routes::<Q, R>);
         self
+    }
+
+    /// The path segment of the page that asks for a reset link, `forgot-password` unless set.
+    pub fn request_password_reset_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.auth_slugs.request_password_reset = self.auth_slug(slug.into());
+        self
+    }
+
+    /// The path segment of the page that sets a new password, `reset-password` unless set: the link
+    /// opens `{panel}/{slug}/{token}`.
+    pub fn reset_password_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.auth_slugs.reset_password = self.auth_slug(slug.into());
+        self
+    }
+
+    /// Leaves out the button that shows a typed password, which the password inputs of the panel's
+    /// own forms have: the login, the new password of a reset and the profile's password update.
+    pub fn without_revealable_passwords(mut self) -> Self {
+        self.revealable_passwords = false;
+        self
+    }
+
+    /// `slug` as a login page's path segment, which the panel fails to boot without: one segment of
+    /// letters, digits, `-` and `_`.
+    fn auth_slug(&mut self, slug: Cow<'static, str>) -> Cow<'static, str> {
+        let is_segment = !slug.is_empty() && slug.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !is_segment {
+            self.checks.problem(format!(
+                "the login page's slug `{slug}` isn't one path segment of letters, digits, `-` and `_`"
+            ));
+        }
+        slug
     }
 
     /// Keeps users who haven't verified their email address on `{panel}/verify-email`, which offers
@@ -639,6 +718,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Sets the defaults of the fields of the panel's forms, which a field's own modifiers override,
+    /// as in `form_defaults(FormDefaults::new().without_seconds())` for pickers without seconds.
+    pub fn form_defaults(mut self, defaults: FormDefaults) -> Self {
+        self.form_defaults = defaults;
+        self
+    }
+
     /// How wide the pages' content is at most, as in `max_content_width(Width::Full)` for no bound.
     /// It defaults to 80rem, 1280 px ([`Width::SevenExtraLarge`]): on a wider screen the content keeps
     /// to the middle, while the top bar spans the window. A resource sets its own with
@@ -691,6 +777,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// only with each page, never on a timer.
     pub fn without_database_notifications_polling(mut self) -> Self {
         self.database_notifications_polling_interval = None;
+        self
+    }
+
+    /// Where the bell of the users' [`database_notifications`](Self::database_notifications) sits:
+    /// in the header above the page, its place unless set, or in the sidebar, above the user menu.
+    pub fn database_notifications_position(mut self, position: DatabaseNotificationsPosition) -> Self {
+        self.database_notifications_position = position;
+        self
+    }
+
+    /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
+    /// follow the writing direction. They show at the bottom end unless set.
+    pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
+        self.notifications_position = position;
         self
     }
 
@@ -834,8 +934,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
     /// The page where users log in: the panel's, or else the application's.
     pub(crate) fn login_url(&self) -> String {
-        if self.login {
-            self.url("/login")
+        if self.login.is_some() {
+            self.url(&format!("/{}", self.auth_slugs.login))
         } else {
             laravel::url::to("/")
         }
@@ -1018,6 +1118,8 @@ impl<U> Clone for Panel<U> {
             renderer: self.renderer,
             login: self.login,
             password_reset: self.password_reset,
+            auth_slugs: self.auth_slugs.clone(),
+            revealable_passwords: self.revealable_passwords,
             verification: self.verification,
             profile: self.profile,
             encrypt_history: self.encrypt_history,
@@ -1039,12 +1141,15 @@ impl<U> Clone for Panel<U> {
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,
+            form_defaults: self.form_defaults,
             shell: self.shell.clone(),
             max_content_width: self.max_content_width,
             simple_page_max_content_width: self.simple_page_max_content_width,
             error_notifications: self.error_notifications.clone(),
             database_notifications: self.database_notifications.clone(),
             database_notifications_polling_interval: self.database_notifications_polling_interval,
+            database_notifications_position: self.database_notifications_position,
+            notifications_position: self.notifications_position,
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),

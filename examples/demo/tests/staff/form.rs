@@ -1,7 +1,7 @@
 //! The staff form: its vertical tabs, the password typed twice, the role that only admins set, the
 //! public avatar, the beats, and the View page that reads the form.
 
-use app::admin::resources::StaffResource;
+use app::admin::resources::{StaffInput, StaffResource};
 use app::models::{Category, Role, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
@@ -137,7 +137,7 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
     let pat = |password: &str, confirmation: &str| {
         member("Pat", "pat@example.com", Role::Author)
             .set(User::password, password)
-            .set_virtual("password_confirmation", confirmation)
+            .set(StaffInput::password_confirmation, confirmation)
     };
     for (password, confirmation) in [("", ""), ("short", "short"), ("correct horse", "correct hoarse")] {
         app.halogen()
@@ -187,7 +187,7 @@ async fn a_password_changes_only_when_filled_and_confirmed(app: Application) -> 
                 other.id,
                 member(&other.name, &other.email, Role::Author)
                     .set(User::password, password)
-                    .set_virtual("password_confirmation", confirmation),
+                    .set(StaffInput::password_confirmation, confirmation),
             )
             .acting_as(&admin)
     };
@@ -231,7 +231,7 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
         .store::<StaffResource>(
             member("New", "new@example.com", Role::Author)
                 .set(User::password, "secret123")
-                .set_virtual("password_confirmation", "secret123"),
+                .set(StaffInput::password_confirmation, "secret123"),
         )
         .acting_as(&masthead.editor)
         .from("/admin/staff")
@@ -554,7 +554,7 @@ async fn the_password_section_saves_alone(app: Application) -> laravel::Result<(
         .await
         .assert_halogen()
         .flash("conflict.version", json!(saved.updated_at))
-        .missing_flash("toast");
+        .missing_flash("toasts");
     let kept = User::find_or_fail(tess.id).await?;
     assert!(laravel::hash::check("correct horse", kept.password.as_ref()).await);
     Ok(())

@@ -29,6 +29,14 @@ pub trait ModelColumn<M> {
 
     /// The column's name, without the table.
     fn name(&self) -> &'static str;
+
+    /// Whether the column is one of a resource's extra inputs, which no column of the model holds,
+    /// such as `PostInput::notify_subscribers`: a form field validates it and hands it to the
+    /// resource's hooks, and never writes it. `#[halogen::resource(.., input = PostInput)]` makes
+    /// the input's keys such columns of the resource's model.
+    fn is_extra_input(&self) -> bool {
+        false
+    }
 }
 
 /// Columns of the model `M`, which [`Table::searchable`](crate::table::Table::searchable) and
@@ -98,6 +106,17 @@ macro_rules! columns {
 
             impl $crate::macro_support::HasUniqueRule for $model {
                 type Unique = ::laravel::validation::Unique;
+            }
+
+            impl<T> $crate::macro_support::HasExistsRule<$model> for ::laravel::model::Column<$model, T>
+            where
+                T: $crate::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>> + 'static,
+            {
+                type Exists = ::laravel::validation::Exists;
+
+                fn exists_rule(self) -> ::laravel::validation::Exists {
+                    <::laravel::validation::Rule as ::laravel::validation::DatabaseRules>::exists(self)
+                }
             }
 
             impl $crate::macro_support::HasQuery for $model {
@@ -250,6 +269,22 @@ pub trait HasRelation<R> {
 pub trait HasUniqueRule {
     /// `laravel::validation::Unique`.
     type Unique: 'static;
+}
+
+/// A column of the model `M` whose `exists` rule is laravel-rust's `Exists` builder, which a field's
+/// `exists_in` and `exists_in_where` take. `halogen` can't name it, as it builds without a database driver, so
+/// [`columns!`](crate::columns) names it for each model's columns.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a column that Halogen's `exists_in` can look a value up in",
+    label = "a column of a model with a `halogen::columns!` line, such as `Category::id`",
+    note = "a model's columns reach Halogen's builders through one `halogen::columns!(Category);` line next to the model"
+)]
+pub trait HasExistsRule<M> {
+    /// `laravel::validation::Exists`.
+    type Exists: Into<laravel::validation::Rule> + 'static;
+
+    /// The column's `exists` rule.
+    fn exists_rule(self) -> Self::Exists;
 }
 
 /// A model whose records' key is a `Key`, such as `i64`, which a relationship select's foreign key
@@ -734,7 +769,7 @@ pub(crate) mod fixtures {
     use laravel::time::{Timestamp, civil};
     use sqlx::types::Json;
 
-    use super::{HasKey, HasQuery, HasRelation, HasUniqueRule, ModelColumn};
+    use super::{HasExistsRule, HasKey, HasQuery, HasRelation, HasUniqueRule, ModelColumn};
 
     pub struct Post;
 
@@ -758,6 +793,16 @@ pub(crate) mod fixtures {
     /// The `unique` rule that a test's `unique_where` changes: its conditions, as text.
     impl HasUniqueRule for Post {
         type Unique = String;
+    }
+
+    /// The `exists` rule of a post's id, which a test's `exists_in` takes: the ids 1 and 2, in
+    /// place of the database's lookup.
+    impl HasExistsRule<Post> for Column<i64> {
+        type Exists = laravel::validation::Rule;
+
+        fn exists_rule(self) -> Self::Exists {
+            laravel::validation::Rule::one_of(["1", "2"])
+        }
     }
 
     /// What a relation method returns, as laravel-rust's `Builder<N>` does.

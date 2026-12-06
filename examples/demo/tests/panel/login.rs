@@ -5,6 +5,7 @@ use app::admin::resources::StaffResource;
 use app::models::{Role, User};
 use halogen::events::LoginFailed;
 use halogen::testing::prelude::*;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::{event, task};
 
@@ -26,6 +27,31 @@ async fn staff_log_in_through_the_panel(app: Application) -> laravel::Result<()>
         .await;
     login.assert_redirect_to("/admin");
     app.get("/admin").with_cookies_from(&login).await.assert_ok();
+
+    // The address is looked up as its field trims it, as a paste with a trailing space leaves it.
+    app.post("/admin/login")
+        .json(json!({ "email": format!("  {}  ", editor.email), "password": "password" }))
+        .await
+        .assert_redirect_to("/admin");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_login_form_shows_the_staff_notice_above_its_fields(app: Application) -> laravel::Result<()> {
+    app.get("/admin/login")
+        .await
+        .assert_halogen()
+        .component("Halogen/Auth/Login")
+        .equals("url", "http://localhost/admin/login")
+        .equals("requestPasswordResetUrl", "http://localhost/admin/forgot-password")
+        .equals("form.components.0.component", "Callout")
+        .equals("form.components.0.heading", "For The Forge's staff")
+        .equals("form.components.1.name", "email")
+        .equals("form.components.1.autocomplete", "username")
+        .equals("form.components.2.name", "password")
+        .equals("form.components.2.revealable", true)
+        .equals("form.components.2.autocomplete", "current-password")
+        .equals("form.components.3.name", "remember");
     Ok(())
 }
 
@@ -47,19 +73,36 @@ async fn logged_in_staff_skip_the_login_page_and_return_to_the_intended_page(app
     Ok(())
 }
 
+/// Whether `response` refuses a login over its limit: invalid input on the login field that names the
+/// seconds to wait, so that the form stays.
+fn is_throttled(response: &TestResponse) -> bool {
+    response.status() == 422
+        && response.json()["errors"]["email"][0]
+            .as_str()
+            .is_some_and(|message| message.starts_with("Too many attempts. Try again in"))
+}
+
 #[laravel::test]
-async fn logins_are_throttled(app: Application) -> laravel::Result<()> {
+async fn a_sixth_failed_login_keeps_the_form_and_names_the_wait(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     for _ in 0..5 {
         app.post("/admin/login")
             .json(json!({ "email": editor.email, "password": "wrong" }))
             .await
-            .assert_unprocessable();
+            .assert_unprocessable()
+            .assert_invalid_messages(&[("email", "These credentials do not match our records.")]);
     }
-    app.post("/admin/login")
+    // Even the right password waits out the minute that the first failure started.
+    let response = app
+        .post("/admin/login")
         .json(json!({ "email": editor.email, "password": "password" }))
-        .await
-        .assert_status(429);
+        .await;
+    assert!(is_throttled(&response), "{}", response.json());
+    let message = response.json()["errors"]["email"][0]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(message.ends_with(" seconds."), "{message}");
     Ok(())
 }
 
@@ -81,15 +124,14 @@ async fn one_address_that_tries_many_accounts_is_throttled_after_the_fifth(app: 
             .post("/admin/login")
             .json(json!({ "email": format!("staff{attempt}@theforge.example"), "password": "password" }))
             .await;
-        match attempt {
-            0..5 => response.assert_unprocessable(),
-            _ => response.assert_status(429),
-        };
+        response.assert_unprocessable();
+        assert_eq!(is_throttled(&response), attempt >= 5, "attempt {attempt}");
     }
-    app.post("/admin/login")
+    let response = app
+        .post("/admin/login")
         .json(json!({ "email": editor.email, "password": "password" }))
-        .await
-        .assert_status(429);
+        .await;
+    assert!(is_throttled(&response));
     Ok(())
 }
 
@@ -105,9 +147,8 @@ async fn a_spray_sent_at_once_checks_no_password_past_the_fifth(app: Application
             .into_future()
     });
     let responses = task::map(attempts, 12, async |attempt| Ok::<_, laravel::Error>(attempt.await)).await?;
-    let checked = responses.iter().filter(|response| response.status() == 422).count();
-    let refused = responses.iter().filter(|response| response.status() == 429).count();
-    assert_eq!((checked, refused), (5, 7));
+    let refused = responses.iter().filter(|response| is_throttled(response)).count();
+    assert_eq!(refused, 7);
     events.assert_dispatched_times::<LoginFailed>(5);
     Ok(())
 }

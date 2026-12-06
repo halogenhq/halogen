@@ -34,6 +34,9 @@ sqlx = { version = "0.9", default-features = false, features = ["json"] }
 # Reads the host's model structs for `make:halogen-resource --generate`.
 syn = { version = "2", features = ["full", "visit"], optional = true }
 ammonia = "4.2"
+# Renders the Markdown of a field's hint, helper text and slots and of a notification's body, which ammonia then
+# sanitizes.
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 # Types the props of the host's custom components (`halogen::custom`), which hosts derive through `halogen::TS`.
 ts-rs = { version = "12.0.1", features = ["serde-json-impl"], optional = true }
 # Writes a queued export's XLSX file.

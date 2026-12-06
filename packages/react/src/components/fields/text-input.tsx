@@ -1,11 +1,11 @@
-import { descriptionId, errorId, numberValue, textValue, type FieldProps, type TextInput } from '@halogenhq/core';
+import { errorId, numberValue, textValue, type FieldProps, type TextInput } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
     InputGroup,
@@ -25,7 +25,7 @@ import { useTranslator } from '@/lib/i18n';
  */
 export function TextInputField(props: FieldProps<TextInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, placeholder, helperText, maxLength, minLength, pattern, inputMode } = component;
+    const { name, required, placeholder, maxLength, minLength, pattern, inputMode } = component;
     const { prefix, suffix, prefixIcon, suffixIcon, minValue, maxValue, step, readOnly } = component;
     const { prefixActions, suffixActions } = component;
     const isNumber = component.type === 'number';
@@ -60,7 +60,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
             onChange(next);
         },
         onBlur,
-        autoComplete: isPassword ? 'new-password' : undefined,
+        autoComplete: component.autocomplete ?? (isPassword ? 'new-password' : undefined),
         'aria-invalid': !!error,
         'aria-describedby': ariaDescribedBy,
     };
@@ -104,7 +104,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
             ) : (
                 <Input {...input} />
             )}
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );

@@ -6,9 +6,9 @@ error[E0277]: a text field can't edit a column of type `bool`
   |                                             |
   |                                             required by a bound introduced by this call
   |
-  = help: the trait `Text` is not implemented for `bool`
+  = help: the trait `halogen::Text` is not implemented for `bool`
   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
-help: the following other types implement trait `Text`
+help: the following other types implement trait `halogen::Text`
  --> src/model_column.rs
   |
   | impl Text for String {

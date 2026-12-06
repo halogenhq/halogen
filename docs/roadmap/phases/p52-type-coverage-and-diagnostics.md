@@ -22,7 +22,7 @@
 - **The skeleton is the reference newcomer:** its `u64` user id broke the generator's output and the guide (DX-01, DX-03), so CI builds it on every change.
 - **T52.4, as built:**
   - `halogen::macro_support` re-exports what generated code names (`BoxFuture`, `RecordPage`, `HasKey`, `Trace`, the bulk and input helpers, `Inspection`, ..) from crate-private modules, so the crate root and the builder modules hold only what an application names.
-  - Resources, pages, dashboards and plugins register by type (`.resource::<PostResource>()`, `.plugin::<Redirects>()`); a plugin implements `Default` and takes its settings from its config section. A relation manager's lists are `HeaderActions<Self>` and `RecordActions<Self>`, typed by the manager as `Actions<Self>` is.
+  - Resources, pages, dashboards and plugins register by type (`.resource::<PostResource>()`, `.plugin::<Redirects>()`); a plugin implements `Default` and takes its settings from its config section. A relation manager's lists are `HeaderActions<Self>`, `Actions<Self>` and `BulkActions<Self>`, typed by the manager as a resource's are by the resource.
   - `ActionResult` keeps its fields private: `success`, `danger`, `notify` and `none` build it, and `.redirect(url)` adds the page. On a schema page's `submit`, `none()` keeps the "Saved." toast.
   - The `APP_DEBUG` detail is on the toast of a save's server error, from `laravel::Error::location()`; no dev overlay.
   - `HasColor`, `HasIcon` and `HasDescription` give `Stage::colors()`, `icons()` and `descriptions()` lists, which the existing `colors(..)`, `icons(..)` and `descriptions(..)` builders take: without specialization, a builder can't read the traits of an enum that may not implement them.

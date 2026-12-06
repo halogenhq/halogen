@@ -193,6 +193,13 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// - `without_version_check`: saves without checking the record's version.
 /// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the content of the
 ///   resource's pages, the panel's `Panel::max_content_width` unless given.
+/// - `input = PostInput`, a `#[derive(halogen::Input)]` struct of the form's extra inputs, which no
+///   column holds, such as `PostInput::notify_subscribers`: its keys are columns of the form's model
+///   for any field, which validates them as any other and never writes them, and the View page
+///   leaves them out. The write hooks below that take one argument more receive the decoded input
+///   before the user, as in `after_create(record: &Post, input: &PostInput, user: &User)`. A field
+///   of the struct that the form may leave out, such as one that a condition hides, takes
+///   `#[serde(default)]`.
 ///
 /// The edit and View pages' record carries its version as `version`, and the edit form sends it
 /// back. The update locks the row, inside the write's transaction when the panel has one, and when
@@ -223,7 +230,15 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// before the model's setters take them, and `mutate_before_fill(data, record, user)` the record that
 /// the edit and View pages start from. Each returns `laravel::Result<()>` and may be `async`. An
 /// error halts the write: a client error such as `laravel::abort_with(409, "..")` shows its message
-/// as a danger toast, and with transactions, rolls the write back.
+/// as a danger toast, and with transactions, rolls the write back. With `input`, `before_create`,
+/// `after_create`, `before_save`, `after_save`, `mutate_before_create` and `mutate_before_save` may
+/// take `&PostInput` before the user.
+///
+/// An optional `fn form_locked(record: &Post, user: &User) -> Option<String>`, which may be
+/// `async`, locks the record's form while it gives a reason: the edit page shows every field
+/// read-only under a warning with the reason, and an update answers `409` with it, before it
+/// validates anything. The update checks it again on the record that it reads locked in its
+/// transaction, so that a write that locks the form, such as a send, can't come between.
 ///
 /// Optional `fn create_page_redirect(record: &Post) -> ResourcePage<'_, i64>` and
 /// `fn edit_page_redirect` choose the page that the create and edit pages go to once they save,
@@ -366,12 +381,26 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// The owner is authorized as its page is, by its resource: `update` on the edit page, and `view` on
 /// the View page, whose managers are read-only.
 ///
-/// Optional functions list the table's actions: `fn header_actions(actions: HeaderActions<Self>) ->
-/// HeaderActions<Self>`, with `CreateAction` by default, and `AttachAction` and `AssociateAction`; and
-/// `fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self>`, with `EditAction` and
-/// `DeleteAction` by default, and `DetachAction` and `DissociateAction`. Attaching and detaching
-/// compile only for a `#[belongs_to_many]` relation; associating and dissociating write the related
-/// records' foreign key, which `foreign_key` names, and dissociating needs it nullable.
+/// Optional functions list the table's actions:
+///
+/// - `fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self>`, with `CreateAction` by
+///   default, and `AttachAction` and `AssociateAction`, whose modals `add_with` sets.
+/// - `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, the rows' `halogen::Actions`, with
+///   `EditAction` and `DeleteAction` by default, and `ViewAction`, `DetachAction`, `DissociateAction`
+///   and the host's own, as `impl Action<PostsRelationManager> for Publish`.
+/// - `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>`, the selection's, with
+///   `DetachBulkAction`, `DissociateBulkAction`, `DeleteBulkAction` and the host's own.
+///
+/// Two optional functions of the owner shape the tab:
+///
+/// - `async fn badge(owner: &User) -> laravel::Result<Option<Badge>>`, possibly not `async`, the tab's
+///   badge, which the page loads after it shows.
+/// - `fn is_visible(owner: &User) -> bool`, whether the owner has the tab at all. A hidden manager's
+///   endpoints are a `404`.
+///
+/// A host action runs under its own `authorize` and the related policy's `update`. Attaching and
+/// detaching compile only for a `#[belongs_to_many]` relation; associating and dissociating write the
+/// related records' foreign key, which `foreign_key` names, and dissociating needs it nullable.
 ///
 /// Arguments:
 ///

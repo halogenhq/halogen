@@ -47,11 +47,9 @@ impl Action<VenueResource> for ScheduleMeetup {
                 Step::new("Time").schema((
                     DateTimePicker::new(ScheduleMeetupInput::starts_at)
                         .required()
-                        .timezone(TIMEZONE)
-                        .without_seconds(),
+                        .timezone(TIMEZONE),
                     DateTimePicker::new(ScheduleMeetupInput::ends_at)
                         .timezone(TIMEZONE)
-                        .without_seconds()
                         .after(ScheduleMeetupInput::starts_at),
                 )),
             ])

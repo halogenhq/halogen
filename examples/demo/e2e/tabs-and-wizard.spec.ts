@@ -16,12 +16,8 @@ async function validate(page: Page) {
 }
 
 test("the staff form's tabs and the issue wizard", async ({ page, errors, run }) => {
-    // The rejected steps answer 422, and Chromium names each invalid control that a closed tab hides as it focuses
-    // the first one.
+    // The rejected steps and the email that checks itself as the user goes answer 422.
     errors.allow(/status of 422/);
-    errors.allow(/^An invalid form control .* is not focusable\.$/);
-    const precognition: Request[] = [];
-    page.on('request', (request) => request.headers()['precognition'] === 'true' && precognition.push(request));
     await logIn(page);
 
     // Tabs: the open tab follows the URL, and a field that fails to save marks its tab.
@@ -43,11 +39,10 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
         'true',
     );
 
+    // The form leaves its validation to the server, whose errors mark the tab that holds the fields.
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(
-        page.getByRole('tab', { name: 'Profile', selected: true }),
-        "the tab of a field that fails the browser's validation opens",
-    ).toBeVisible();
+    await expect(tab(page, /Profile.*error/), "a blank form's errors mark the tab of its fields").toBeVisible();
+    await tab(page, 'Profile').click();
     await page.getByLabel('Name', { exact: true }).fill(`Tab Tester ${run}`);
     // Taken by the seeded admin, which only the server knows.
     await page.getByLabel('Email', { exact: true }).fill('test@example.com');
@@ -64,6 +59,8 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     await expect(tab(page, 'Beats'), 'a tab without errors has no badge').not.toContainText('error');
 
     // The wizard: a step with invalid input sends one Precognition request, writes nothing, and stays.
+    const precognition: Request[] = [];
+    page.on('request', (request) => request.headers()['precognition'] === 'true' && precognition.push(request));
     await page.goto('/admin/issues/create');
     await expect(page.getByRole('button', { name: 'Create', exact: true }), 'only the last step submits').toBeHidden();
     const rejected = await validate(page);

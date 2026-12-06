@@ -1,6 +1,8 @@
 //! Halogen's built-in actions, which every resource can add as it adds its own: they are types that
 //! implement the same traits, typed by the resource, so a test runs them as
-//! `call_action::<PostResource, DeleteAction>(post.id, ())`.
+//! `call_action::<PostResource, DeleteAction>(post.id, ())`. A relation manager's rows and toolbar
+//! take them too, with its own [`DetachAction`], [`DissociateAction`], [`DetachBulkAction`] and
+//! [`DissociateBulkAction`], which unlink records from the owner that only the manager knows.
 
 use std::any::TypeId;
 
@@ -10,6 +12,7 @@ use serde_json::{Map, Value};
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
 use crate::form::FormData;
 use crate::http::PanelUser;
+use crate::relation_manager::{DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction};
 use crate::resource::{ModelResource, RecordAbility, RecordPage};
 use crate::schema::BuiltinActionName;
 use crate::{Color, Icon, Panel};
@@ -116,6 +119,22 @@ impl ActionName for DeleteBulkAction {
     const NAME: &'static str = BuiltinActionName::Delete.as_str();
 }
 
+impl ActionName for DetachAction {
+    const NAME: &'static str = BuiltinActionName::Detach.as_str();
+}
+
+impl ActionName for DissociateAction {
+    const NAME: &'static str = BuiltinActionName::Dissociate.as_str();
+}
+
+impl ActionName for DetachBulkAction {
+    const NAME: &'static str = BuiltinActionName::Detach.as_str();
+}
+
+impl ActionName for DissociateBulkAction {
+    const NAME: &'static str = BuiltinActionName::Dissociate.as_str();
+}
+
 impl<R: ModelResource> Action<R> for EditAction {
     type Input = ();
 
@@ -212,6 +231,61 @@ impl<R: ModelResource> BulkAction<R> for DeleteBulkAction {
     }
 }
 
+/// The error of a run of an action that unlinks a record from its owner outside the relation manager
+/// that knows the owner.
+fn unlinks_through_its_manager() -> laravel::Error {
+    laravel::Error::msg("an action that unlinks a record runs through its relation manager, which knows the owner")
+}
+
+macro_rules! unlink_actions {
+    ($($action:ty, $bulk:ty;)*) => {
+        $(
+            impl<R: ModelResource> Action<R> for $action {
+                type Input = ();
+
+                fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
+                    definition.icon(Icon::LinkOff).color(Color::Danger).requires_confirmation()
+                }
+
+                async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+                    R::check(user, record, RecordAbility::Update).await
+                }
+
+                /// The relation manager unlinks the record, rather than the action's run.
+                async fn handle(_record: &mut R::Model, _user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
+                    Err(unlinks_through_its_manager())
+                }
+            }
+
+            impl<R: ModelResource> BulkAction<R> for $bulk {
+                type Input = ();
+
+                fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
+                    definition
+                        .icon(Icon::LinkOff)
+                        .color(Color::Danger)
+                        .requires_confirmation()
+                        .deselect_records_after_completion()
+                }
+
+                async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+                    R::check(user, record, RecordAbility::Update).await
+                }
+
+                /// The relation manager unlinks the records, rather than the action's run.
+                async fn handle(_record: &mut R::Model, _user: &R::User, _input: &()) -> laravel::Result<()> {
+                    Err(unlinks_through_its_manager())
+                }
+            }
+        )*
+    };
+}
+
+unlink_actions! {
+    DetachAction, DetachBulkAction;
+    DissociateAction, DissociateBulkAction;
+}
+
 /// Asserts that an action named `name`, of the type `A`, doesn't take the name of a built-in action
 /// that it isn't, which the renderer would show as the built-in.
 ///
@@ -224,6 +298,10 @@ pub(super) fn assert_not_builtin<A: 'static>(name: &str) {
         TypeId::of::<ViewAction>(),
         TypeId::of::<DeleteAction>(),
         TypeId::of::<DeleteBulkAction>(),
+        TypeId::of::<DetachAction>(),
+        TypeId::of::<DissociateAction>(),
+        TypeId::of::<DetachBulkAction>(),
+        TypeId::of::<DissociateBulkAction>(),
     ];
     assert!(
         builtins.contains(&TypeId::of::<A>()) || BuiltinActionName::ALL.iter().all(|builtin| builtin.as_str() != name),

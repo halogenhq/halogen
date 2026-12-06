@@ -65,7 +65,10 @@ pub use navigation::{
     MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
     UserMenuPosition,
 };
-pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
+pub use notification::{
+    DatabaseNotification, DatabaseNotificationsPosition, Notification, NotificationDuration, NotificationsPosition,
+    Status,
+};
 pub use page::PageComponent;
 pub use render_hook::{RenderHook, RenderHookComponent};
 pub use width::Width;
@@ -183,6 +186,13 @@ pub struct Panel {
     /// Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_error_notifications: bool,
+    /// Where the toasts show, the bottom end of the page unless set.
+    #[serde(default, skip_serializing_if = "NotificationsPosition::is_bottom_end")]
+    pub notifications_position: NotificationsPosition,
+    /// Whether the password inputs of the panel's own forms leave out the button that shows what the
+    /// user typed.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_revealable_passwords: bool,
 }
 
 /// A map by status, whose JSON keys are strings, which serde reads as numbers only from the JSON
@@ -231,6 +241,9 @@ pub struct DatabaseNotifications {
     /// How often the bell reloads the unread count, in milliseconds, or never without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
+    /// Where the bell sits, in the header unless set.
+    #[serde(default, skip_serializing_if = "DatabaseNotificationsPosition::is_topbar")]
+    pub position: DatabaseNotificationsPosition,
 }
 
 /// A model managed by a panel.
@@ -872,19 +885,38 @@ mod tests {
     }
 
     #[test]
-    fn the_panel_shares_how_it_polls_the_database_notifications() {
-        let panel = |polling_interval| {
+    fn the_panel_shares_how_it_polls_the_database_notifications_and_where_the_bell_sits() {
+        let panel = |polling_interval, position| {
             round_trip(Panel {
-                database_notifications: Some(DatabaseNotifications { polling_interval }),
+                database_notifications: Some(DatabaseNotifications {
+                    polling_interval,
+                    position,
+                }),
                 ..Panel::default()
             })
         };
         assert_eq!(
-            panel(Some(30_000))["databaseNotifications"],
+            panel(Some(30_000), DatabaseNotificationsPosition::Topbar)["databaseNotifications"],
             json!({ "pollingInterval": 30_000 })
         );
-        assert_eq!(panel(None)["databaseNotifications"], json!({}));
+        assert_eq!(
+            panel(None, DatabaseNotificationsPosition::Sidebar)["databaseNotifications"],
+            json!({ "position": "sidebar" })
+        );
         assert!(round_trip(Panel::default()).get("databaseNotifications").is_none());
+    }
+
+    #[test]
+    fn the_panel_shares_where_its_toasts_show_and_whether_passwords_reveal() {
+        let panel = round_trip(Panel {
+            notifications_position: NotificationsPosition::TopCenter,
+            without_revealable_passwords: true,
+            ..Panel::default()
+        });
+        assert_eq!(panel["notificationsPosition"], json!("top-center"));
+        assert_eq!(panel["withoutRevealablePasswords"], json!(true));
+        let default = round_trip(Panel::default());
+        assert!(default.get("notificationsPosition").is_none() && default.get("withoutRevealablePasswords").is_none());
     }
 
     #[test]

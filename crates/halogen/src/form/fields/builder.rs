@@ -70,7 +70,7 @@ impl<M, E: Blocks> Builder<M, E> {
         C: ModelColumn<M>,
         C::Value: BlockList<Block = E>,
     {
-        let mut field = Field::new(column.name(), <C::Value as BlockList>::NULLABLE);
+        let mut field = Field::of(&column, <C::Value as BlockList>::NULLABLE);
         field.set_default(Value::Array(Vec::new()));
         field.rules_mut().add_custom(Rule::list());
         Self {

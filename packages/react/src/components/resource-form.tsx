@@ -25,6 +25,7 @@ import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -160,15 +161,23 @@ function DraftedForm({
         return () => window.removeEventListener('online', retry);
     }, [offline]);
 
+    // A save that the user sent, rather than the autosave, shows on the button that sent it.
+    const sending = store.processing && autosave !== 'saving';
+    const another = sending && submitter.current?.getAttribute('name') === ANOTHER;
     const submit = (
         <>
-            <Button ref={save} type="submit" disabled={store.processing || store.uploading}>
+            <SubmitButton ref={save} pending={sending && !another} disabled={store.processing || store.uploading}>
                 {t(record ? 'resources.form.save' : 'resources.form.create')}
-            </Button>
+            </SubmitButton>
             {!record && resource.table.createAnother && (
-                <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing || store.uploading}>
+                <SubmitButton
+                    name={ANOTHER}
+                    variant="outline"
+                    pending={another}
+                    disabled={store.processing || store.uploading}
+                >
                     {t('resources.form.create_another')}
-                </Button>
+                </SubmitButton>
             )}
         </>
     );
@@ -181,6 +190,7 @@ function DraftedForm({
     return (
         <form
             ref={form}
+            noValidate
             onSubmit={(event) => {
                 event.preventDefault();
                 submitter.current = (event.nativeEvent as SubmitEvent).submitter;

@@ -48,7 +48,7 @@ impl<M, V: FormValue> Radio<M, V> {
             "the `{name}` radio chooses one value, but its column holds a list: use a multiple select"
         );
         Self {
-            field: Field::new(name, V::NULLABLE),
+            field: Field::of(&column, V::NULLABLE),
             options: Vec::new(),
             descriptions: BTreeMap::new(),
             boolean: false,
@@ -153,6 +153,23 @@ impl<M, V: FormValue> Radio<M, V> {
             .filter(|(_, sent)| V::decode(sent.clone()).is_some())
             .unwrap_or_else(|| panic!("the default of the `{name}` radio isn't a value of its column"));
         self.field.set_default(value);
+        self
+    }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.visibility)`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        O: Serialize,
+    {
+        self.field.set_default_with(default, |value| {
+            let (_, sent) = serde_json::to_value(value).ok().and_then(choice)?;
+            V::decode(sent.clone()).map(|_| sent)
+        });
         self
     }
 }

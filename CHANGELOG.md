@@ -13,6 +13,11 @@ The first public release.
   - Access is gated by a required `#[policy]` method: `Panel::new(AdminPolicy::view_panel)`.
   - Throttled login keyed on the user's `LOGIN_FIELD`, with remember-me and a return to the intended page.
   - `without_login()` sends guests to the app's own login page instead.
+  - `login::<P>()` makes a `halogen::auth::Login` type the login page, whose `form` lays out the panel's `LoginFields` among fields and layouts of its own, with typed extra data and an `authenticate` hook that checks the request before the password. `password_reset_pages::<Q, R>()` does the same for the two password reset pages.
+  - `login_route_slug`, `request_password_reset_route_slug` and `reset_password_route_slug` move the auth pages, and the boot check refuses an invalid slug or a resource or page that takes one.
+  - The panel's password inputs reveal what was typed, which `without_revealable_passwords()` turns off.
+  - A request flashes every toast it sends, shown together in order, so a write hook's toast sits beside the save's. `Notification::markdown_body` renders sanitized Markdown, `color` tints the toast, and `NotificationAction::run::<R, A>(&key)` gives a toast a button that runs a record action under its authorization and rate limit, with `close()` to close the toast.
+  - `notifications_position(..)` places the toasts and `database_notifications_position(..)` the bell, and `@halogenhq/react` exports `toast()` and `openDatabaseNotifications()` for host components.
 - **Resources**
   - `#[halogen::resource(model, policy)]` turns `form()` and `table()` builders into a full CRUD resource.
   - Slugs and labels are derived from the model.
@@ -23,10 +28,27 @@ The first public release.
   - `Select::relationship`, with server-side option search authorized by the related resource.
   - Fields bind to typed model columns through `halogen::columns!(Model)`, so a field on the wrong column type fails to compile.
   - Validation is declared on the builders: `required`, `required_on`, `unique`, `max_length`, `regex` and more. It produces server rules and client hints.
+  - Text is trimmed before validation, a default that `Panel::form_defaults(FormDefaults::new().without_trim())` or a field's `without_trim()` turns off, and `strip_characters([..])` removes characters as well.
+  - `Panel::form_defaults(FormDefaults::new()..)` sets the panel's form defaults, such as pickers `without_seconds()`, which a picker's `seconds()` overrides.
+  - Every field takes `default_with(|user| ..)`, a default for the user who opens the create page.
+  - `after_state_hydrated` and `mutate_dehydrated_state` change a field's value as the form fills and once it validates, typed by the column; `dehydrated_when_hidden()` keeps a hidden field's value.
+  - `Derive::Uppercase`, `Derive::Trim` and `derive_from_template(columns, "{} | {}")` join the derivations.
+  - `Form::disabled_when(..)` makes an edit form read-only over its stored record, and a resource's `form_locked(record, user)` does so with a reason, refusing a save with `409`.
+  - A required field's label carries a mark that screen readers read as "required", following `required`, `required_on` and `required_when`; `without_required_mark()` leaves it out.
+  - Every panel form is `noValidate`, so the server's errors show under each field instead of the browser's bubble, and each submit button shows a spinner and `aria-busy` while it waits, keeping its width.
+  - `live_validation()`, or the panel's `FormDefaults::live_validation()`, validates a field on blur through Precognition's `Validate-Only`, which writes nothing.
+  - `Text::markdown(..)` hints and helper text, sanitized on the server, with `hint_color` and `hint_icon_tooltip`; `inline_label()` on fields and layouts; and typed `after_label` and `below_content` slots, such as `Slot::character_count()`.
+  - Rules: `required_unless`, `required_with`, `required_without`, `required_if_accepted`, `starts_with`, `ends_with`, `doesnt_start_with`, `doesnt_end_with`, `not_regex`, `ascii`, `ulid`, `mac_address`, `ipv4`, `ipv6`, `different`, `exists_in(Model::col)` and `exists_in_where`, and a picker's `after_date` and `before_date` with `Date::Now` or `Date::Today`, read through Laravel for Rust's clock.
 - **Tables**
   - Columns: `TextColumn`, `BadgeColumn`, `BooleanColumn`, `DateColumn`.
   - Filters: `TernaryFilter`, `SelectFilter`, with static or relationship options.
   - Whitelisted search and sort, row selection, bulk delete with a policy check per record, a per-page selector, and cursor pagination.
+- **Relation managers**
+  - A manager's rows run the host's own actions, as `impl Action<PostsRelationManager> for Publish`, and `ViewAction` in a modal, and its toolbar runs `DetachBulkAction`, `DissociateBulkAction`, `DeleteBulkAction` and the host's bulk actions.
+  - `add_with` sets a header action's modal, `slide_over()` and `modal_width`, and Attach's and Associate's picker: `preload()`, `search_columns`, `options_scope` and Attach's `allow_duplicates()`.
+  - A manager's `badge(owner)`, which the page loads after it shows, and `is_visible(owner)`.
+  - `RelationGroup` puts several managers in one tab, `combine_with_form_tabs()` puts the record's form or infolist in the first tab, and a record with one manager shows it as a section under its heading.
+  - `TestRelationManager` gains `view` and `call_bulk_action`, and its `call_action` takes the action's input.
 - **Schema:** `halogen-schema`, a versioned JSON contract (`v: 1`) with generated TypeScript types.
 - **UI:** a prebuilt React renderer in the `halogen-react` crate, which embeds the bundle of `@halogenhq/react`, built on shadcn/ui's `ui-sdk` base over UI SDK (`@ui-sdk/react` and `@ui-sdk/core` 0.1.0-beta.24) and TanStack Table. It has a sidebar with persistent layouts, dark mode, toasts and per-page code splitting. The host app needs no Node.
 - **Commands**
@@ -44,6 +66,9 @@ The first public release.
   - The command palette is UI SDK's `Command`, with fuzzy matching on labels and keywords.
   - Keyboard shortcuts run on UI SDK's shortcuts. The shortcut sheet lists them from its registry, and they pause while a dialog is open.
   - `TagsInput` is a multiple `Combobox` with chips and free values.
+- **A form's inputs without a column are typed extra inputs.** A resource declares them with `input = PostInput` on a `#[derive(halogen::Input)]` struct, a field binds to one as to a column, such as `TextInput::new(StaffInput::password_confirmation)`, a write hook receives the struct typed before the user, and a test sets one with `FormData::set`. They replace `TextInput::virtual_field` and `FormData::set_virtual`.
+- **`Select::default_for` is `default_with`,** which every field takes.
+- **A relation manager's actions take the lists that a resource's take.** Its `record_actions` is an `Actions<Self>` and its `toolbar_actions` a `BulkActions<Self>`, which replace `RecordActions`, and its `header_actions` stays a `HeaderActions<Self>`.
 - **Key bindings are written in UI SDK's shortcut syntax.** An action's `key_bindings` serialize as one space-separated string, such as `p mod+shift+p`, and the panel's boot check refuses a binding that UI SDK can't match: Alt with `,`, `.` or `/`, and Shift with `,` or `.`.
 - **The panel chooses its renderer, and the framework-free half of the frontend is `@halogenhq/core` (P63, D57).** React stays the only renderer, and the panel looks and behaves as it did; what a host writes changes as follows.
   - A panel names its renderer with `.renderer::<halogen_react::React>()`, from the `halogen-react` crate beside `halogen`. A panel without one, or with a renderer built for another schema version, fails to boot.
@@ -57,5 +82,7 @@ The first public release.
   - A custom page declares typed header actions with `CustomPage::header_actions`, with the `PageAction` types of a schema page, which run at `POST {panel}/{slug}/actions/{action}` under the page's `authorize` and their own. `make:halogen-action --page` writes one, and `call_page_action` tests it.
   - A component may be a standard custom element, which every renderer hosts: an `AssetModule::new::<CustomElements>(url)` or `embedded::<CustomElements>(..)` module registers it with `registerHalogenElement(name, tag, load)`, and its Rust type stays the same. `make:halogen-component --element`, `make:halogen-page --custom --element` and `make:halogen-plugin --element` write one.
   - `halogen::testing::assert_plugin_conforms::<User, P, R>()` names the renderer that boots the plugin, as `assert_plugin_conforms::<User, Redirects, React>()`. `assert_renderer_conforms::<R>()` checks a renderer against the contract, and `@halogenhq/conformance` runs the schema corpus and the custom elements' cases through a renderer's mount.
+- **A throttled login, password reset link request or reset is invalid input on the login field,** a `422` whose message names the seconds to wait, so the page keeps its form, instead of a `429` with a toast. A reset email that fails to queue is reported, and the reply stays the one that an unknown address gets.
+- **The page's flash holds `toasts`, a list, instead of `toast`.** `assert_notified` and `assert_notification` match any of the page's toasts, and the login page's props give `requestPasswordResetUrl` instead of `canResetPassword`.
 
 [0.1.0]: https://github.com/halogenhq/halogen/releases/tag/v0.1.0

@@ -11,7 +11,6 @@ import {
     type Notification,
     type OptionLabels,
     type Translator,
-    type Width,
 } from '@halogenhq/core';
 import { HttpResponseError, type Page } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
@@ -36,6 +35,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { PendingLabel, SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -50,22 +50,8 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
+import { modalWidth } from '@/lib/modal-width';
 import { toast } from '@/lib/toast';
-
-/** The classes of each modal width, which override the dialog's and the sheet's own from the `sm` breakpoint up. */
-const WIDTHS: Record<Width, string> = {
-    sm: 'sm:max-w-sm!',
-    md: 'sm:max-w-md!',
-    lg: 'sm:max-w-lg!',
-    xl: 'sm:max-w-xl!',
-    '2xl': 'sm:max-w-2xl!',
-    '3xl': 'sm:max-w-3xl!',
-    '4xl': 'sm:max-w-4xl!',
-    '5xl': 'sm:max-w-5xl!',
-    '6xl': 'sm:max-w-6xl!',
-    '7xl': 'sm:max-w-7xl!',
-    full: 'sm:max-w-[calc(100%-2rem)]!',
-};
 
 /**
  * The classes of the modal's `modalAlignment`, for its header and for its buttons from the `sm` breakpoint up. Without
@@ -130,7 +116,8 @@ export function ActionModal(props: ActionModalProps) {
 /**
  * The record's modal of the action whose endpoint `url` names the record and the action, when the modal `loads` it, as a
  * partial reload of the page: the list, or the record's edit or View page, each time the modal opens, as the record may
- * have changed since. A footer action's sends its parent's input along.
+ * have changed since, or the edit page for a row of one of its relation managers. A footer action's sends its parent's
+ * input along.
  */
 function useRecordModal(
     loads: boolean,
@@ -146,9 +133,13 @@ function useRecordModal(
     useEffect(() => {
         if (!loads || !open) return;
         setLoaded({ loading: true });
-        const [, key, name] = /\/([^/]+)\/actions\/([^/]+)$/.exec(new URL(url, window.location.href).pathname) ?? [];
+        const path = new URL(url, window.location.href).pathname;
+        const [, key, name] = /\/([^/]+)\/actions\/([^/]+)$/.exec(path) ?? [];
         if (!key || !name) return;
         const query = new URLSearchParams({ action: decodeURIComponent(name), record: decodeURIComponent(key) });
+        // A relation manager's row action names its manager, whose record the page then finds.
+        const [, relation] = /\/relations\/([^/]+)\/[^/]+\/actions\/[^/]+$/.exec(path) ?? [];
+        if (relation) query.set('relation', decodeURIComponent(relation));
         if (parentInput) query.set('input', JSON.stringify(parentInput));
         const controller = new AbortController();
         // Inertia's client, which sends the XSRF token and runs the app's request handlers.
@@ -228,7 +219,7 @@ function ConfirmationModal(props: ModalProps) {
             onOpenChangeComplete={(next) => !next && onClosed()}
         >
             <AlertDialogContent
-                className={WIDTHS[action.modalWidth ?? 'md']}
+                className={modalWidth(action.modalWidth, 'md')}
                 initialFocus={() => (danger ? heading.current : submit.current)}
                 finalFocus={finalFocus}
             >
@@ -251,8 +242,7 @@ function ConfirmationModal(props: ModalProps) {
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
                     >
-                        {(processing || loaded.loading) && <LoaderCircleIcon className="animate-spin" />}
-                        {text.submit}
+                        <PendingLabel pending={processing || loaded.loading}>{text.submit}</PendingLabel>
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
@@ -341,7 +331,7 @@ function FormModal(props: ModalProps) {
             <Sheet {...root}>
                 <SheetContent
                     side={side}
-                    className={WIDTHS[action.modalWidth ?? 'md']}
+                    className={modalWidth(action.modalWidth, 'md')}
                     initialFocus={initialFocus}
                     finalFocus={finalFocus}
                 >
@@ -364,7 +354,7 @@ function FormModal(props: ModalProps) {
     return (
         <Dialog {...root}>
             <DialogContent
-                className={WIDTHS[action.modalWidth ?? '2xl']}
+                className={modalWidth(action.modalWidth, '2xl')}
                 initialFocus={initialFocus}
                 finalFocus={finalFocus}
             >
@@ -500,17 +490,15 @@ function ActionForm(props: ActionFormProps) {
                     {actionLabel(footerAction, t)}
                 </Button>
             ))}
-            <Button
+            <SubmitButton
                 ref={submitButton}
-                type="submit"
                 variant={action.color === 'danger' ? 'destructive' : 'default'}
                 color={action.color === 'danger' ? undefined : (action.color ?? undefined)}
+                pending={store.processing}
                 disabled={busy}
-                aria-busy={store.processing || undefined}
             >
-                {store.processing && <LoaderCircleIcon className="animate-spin" />}
                 {submit}
-            </Button>
+            </SubmitButton>
         </>
     );
     const wizard = hasWizard(components);
@@ -519,6 +507,7 @@ function ActionForm(props: ActionFormProps) {
         <>
             <form
                 className="contents"
+                noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
                     store.submit(

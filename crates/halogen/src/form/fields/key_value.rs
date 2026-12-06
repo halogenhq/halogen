@@ -29,7 +29,7 @@ impl<M> KeyValue<M> {
         C: ModelColumn<M>,
         C::Value: TextMap,
     {
-        let mut field = Field::new(column.name(), <C::Value as TextMap>::NULLABLE);
+        let mut field = Field::of(&column, <C::Value as TextMap>::NULLABLE);
         field.set_default(Value::Object(Map::new()));
         Self {
             field,
