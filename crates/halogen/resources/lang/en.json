@@ -76,6 +76,8 @@
     "auth.login.actions.login": "Log in",
     "auth.login.failed": "These credentials do not match our records.",
     "auth.login.forgot_password": "Forgot password?",
+    "auth.throttled.one": "Too many attempts. Try again in :count second.",
+    "auth.throttled.other": "Too many attempts. Try again in :count seconds.",
 
     "auth.password_reset.request.title": "Forgot your password?",
     "auth.password_reset.request.description": "Enter your :login and we'll email you a link to reset your password",

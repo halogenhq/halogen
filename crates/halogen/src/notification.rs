@@ -2,14 +2,20 @@ mod action;
 
 use std::time::Duration;
 
-use laravel::inertia;
 use laravel::notification::{self, Receives};
+use laravel::{context, inertia};
+use pulldown_cmark::{Options, Parser};
 
 pub use self::action::NotificationAction;
 use crate::database_notifications::Database;
+use crate::form::sanitize_html;
 use crate::schema::{self, NotificationDuration, Status};
 use crate::url::is_safe_url;
 use crate::{Color, Icon};
+
+/// The request's toasts so far, in its hidden context, which every [`Notification::send`] flashes
+/// again with its own added.
+const TOASTS: &str = "halogen.toasts";
 
 /// A message for the user: a toast on the page that the response leads to, such as after a save
 /// that redirects, or a notification that they keep in their notifications:
@@ -35,7 +41,9 @@ impl Notification {
         Self(schema::Notification {
             title: title.into(),
             body: None,
+            body_html: None,
             status: Status::Info,
+            color: None,
             icon: None,
             icon_color: None,
             duration: None,
@@ -43,15 +51,35 @@ impl Notification {
         })
     }
 
-    /// Text shown below the title.
+    /// Text shown below the title, as it is written.
     pub fn body(mut self, body: impl Into<String>) -> Self {
         self.0.body = Some(body.into());
+        self.0.body_html = None;
+        self
+    }
+
+    /// Markdown shown below the title, with GitHub's tables and strikethrough, such as
+    /// `"**Hello** moves to Friday."`. It renders into HTML on the server, which keeps only the
+    /// elements and the link schemes that a rich editor's content keeps, so a body built from what
+    /// users wrote can't run script in the panel.
+    pub fn markdown_body(mut self, markdown: &str) -> Self {
+        let mut html = String::new();
+        let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
+        pulldown_cmark::html::push_html(&mut html, Parser::new_ext(markdown, options));
+        self.0.body_html = Some(sanitize_html(&html));
+        self.0.body = None;
         self
     }
 
     /// How the notification shows: its color and icon.
     pub fn status(mut self, status: Status) -> Self {
         self.0.status = status;
+        self
+    }
+
+    /// Tints the notification's background with `color`, which it has none of by default.
+    pub fn color(mut self, color: Color) -> Self {
+        self.0.color = Some(color);
         self
     }
 
@@ -80,13 +108,18 @@ impl Notification {
         self
     }
 
-    /// The links under the body.
+    /// The actions under the body: links, and runs of record actions.
     pub fn actions(mut self, actions: impl IntoIterator<Item = NotificationAction>) -> Self {
         self.0.actions = actions.into_iter().map(NotificationAction::into_schema).collect();
         self
     }
 
-    /// Flashes the notification as the `toast` of the next page.
+    /// Shows the notification as a toast on the next page, beside the toasts that the request sent
+    /// before it, such as a hook's toast beside the save's "Created.". The request's toasts are
+    /// flashed together as `toasts`, in the order they were sent.
+    ///
+    /// Outside a request that leads to a page, such as in an import's job, which runs the resource's
+    /// write hooks for each row, no page shows the toast, and it does nothing.
     ///
     /// # Errors
     ///
@@ -94,7 +127,13 @@ impl Notification {
     /// `mailto` or `tel`.
     pub fn send(self) -> laravel::Result<()> {
         check(&self.0)?;
-        inertia::flash("toast", self.0)
+        let mut toasts: Vec<schema::Notification> = context::get_hidden(TOASTS).unwrap_or_default();
+        toasts.push(self.0);
+        // Flashing fails only without Inertia's middleware, where no page follows.
+        if inertia::flash("toasts", &toasts).is_ok() {
+            context::add_hidden(TOASTS, toasts);
+        }
+        Ok(())
     }
 
     /// Stores the notification in the user's notifications at once, through the panel's
@@ -160,10 +199,11 @@ mod tests {
     fn builds_the_toast_of_the_next_page() {
         let notification = Notification::new("Deleted 0.")
             .body("Nothing matched.")
-            .status(Status::Danger);
+            .status(Status::Danger)
+            .color(Color::Danger);
         assert_eq!(
             serde_json::to_value(schema::Notification::from(notification)).unwrap(),
-            json!({ "title": "Deleted 0.", "body": "Nothing matched.", "status": "danger" })
+            json!({ "title": "Deleted 0.", "body": "Nothing matched.", "status": "danger", "color": "danger" })
         );
         assert_eq!(Notification::new("Hi").0.status, Status::Info);
     }
@@ -187,11 +227,34 @@ mod tests {
     }
 
     #[test]
+    fn a_markdown_body_renders_on_the_server_and_keeps_only_safe_html() {
+        let notification = Notification::new("Rescheduled").markdown_body(
+            "**Rust 2027** moves to *Friday*. [Calendar](/admin/calendar) \
+             [x](javascript:alert(1)) <script>alert(1)</script><img src=x onerror=alert(1)>",
+        );
+        let html = notification.0.body_html.as_deref().unwrap();
+        assert!(
+            html.starts_with("<p><strong>Rust 2027</strong> moves to <em>Friday</em>."),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"<a href="/admin/calendar" rel="noopener noreferrer nofollow">Calendar</a>"#),
+            "{html}"
+        );
+        for unsafe_part in ["javascript:", "<script", "onerror"] {
+            assert!(!html.contains(unsafe_part), "{html}");
+        }
+        assert_eq!(notification.0.body, None);
+        // A plain body replaces the Markdown one, as the last call wins.
+        assert_eq!(notification.body("Plain").0.body_html, None);
+    }
+
+    #[test]
     fn an_action_url_outside_the_allowed_schemes_fails_the_send() {
         let safe = Notification::new("Ready").actions([
             NotificationAction::new("Open").url("/admin/posts/1"),
             NotificationAction::new("Mail").url("mailto:ann@example.com"),
-            NotificationAction::new("Close"),
+            NotificationAction::new("Close").close(),
         ]);
         assert!(check(&safe.0).is_ok());
         for url in ["javascript:alert(1)", "JavaScript:x", "data:text/html,x"] {

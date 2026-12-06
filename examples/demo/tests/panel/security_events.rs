@@ -44,7 +44,9 @@ async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Re
     for _ in 0..4 {
         log_in("wrong").await.assert_unprocessable();
     }
-    log_in("password").await.assert_status(429);
+    log_in("password")
+        .await
+        .assert_invalid_messages(&[("email", "Too many attempts. Try again in")]);
     assert_security_event::<Lockout>(&events, |event| event.login == editor.email && event.ip == "10.0.2.1");
     events.assert_dispatched_times::<LoginFailed>(5);
     Ok(())

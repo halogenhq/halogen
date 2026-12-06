@@ -33,13 +33,11 @@ use crate::resource::Resource;
 use crate::schema::{self, ActionItem};
 use crate::widgets::WidgetConfiguration;
 
-/// The panel's own paths, which a resource's or a page's routes would collide with.
-pub(crate) const RESERVED_SLUGS: [&str; 8] = [
-    "login",
+/// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
+/// page's routes would collide with.
+pub(crate) const RESERVED_SLUGS: [&str; 5] = [
     "logout",
     "uploads",
-    "forgot-password",
-    "reset-password",
     "verify-email",
     "password",
     "database-notifications",
@@ -309,8 +307,9 @@ impl BootChecks {
         }
     }
 
-    /// The slugs that the panel's own paths take, and those that two resources or pages share.
-    fn slug_problems(&self) -> Vec<String> {
+    /// The slugs that the panel's own paths take, with its login pages' `auth`, and those that two
+    /// resources or pages share.
+    fn slug_problems(&self, auth: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
         for (index, (_, slug)) in self.slugs.iter().enumerate() {
             if self.slugs[..index].iter().any(|(_, other)| other == slug) {
@@ -322,7 +321,7 @@ impl BootChecks {
                 .filter(|(_, other)| other == slug)
                 .map(|(owner, _)| owner.as_str())
                 .collect();
-            if RESERVED_SLUGS.contains(&slug.as_str()) {
+            if RESERVED_SLUGS.contains(&slug.as_str()) || auth.contains(&slug.as_str()) {
                 problems.push(format!(
                     "{}'s slug `{slug}` is one of the panel's own paths, whose routes would shadow it: give it another",
                     and_list(&owners),
@@ -406,7 +405,11 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
-        problems.extend(self.checks.slug_problems());
+        let auth = &self.auth_slugs;
+        problems.extend(
+            self.checks
+                .slug_problems(&[&auth.login, &auth.request_password_reset, &auth.reset_password]),
+        );
         for resource in &self.resources {
             for (field, model) in resource.relationships() {
                 if self.resource_of(model).is_none() {
@@ -700,7 +703,7 @@ mod tests {
             ("PostsPage", "posts"),
         ]);
         assert_eq!(
-            checks.slug_problems(),
+            checks.slug_problems(&["login"]),
             [
                 "PostResource, ArticleResource and PostsPage share the slug `posts`, so only the first would be \
               reachable: give each its own"
@@ -709,13 +712,19 @@ mod tests {
     }
 
     #[test]
-    fn a_slug_of_the_panels_own_paths_is_a_problem() {
-        let checks = slugs(&[("LoginResource", "login"), ("TagResource", "tags")]);
+    fn a_slug_of_the_panels_own_paths_or_its_login_pages_is_a_problem() {
+        let checks = slugs(&[
+            ("LoginResource", "login"),
+            ("SignInPage", "sign-in"),
+            ("UploadsPage", "uploads"),
+        ]);
         assert_eq!(
-            checks.slug_problems(),
+            checks.slug_problems(&["sign-in"]),
             [
-                "LoginResource's slug `login` is one of the panel's own paths, whose routes would shadow it: give it \
-              another"
+                "SignInPage's slug `sign-in` is one of the panel's own paths, whose routes would shadow it: give it \
+              another",
+                "UploadsPage's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it \
+              another",
             ]
         );
     }

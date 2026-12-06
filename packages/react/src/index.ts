@@ -1,11 +1,11 @@
 /**
  * The library entry of `@halogenhq/react`, the React renderer, for host code that renders inside the panel: the
  * persistent layout and the contract of what a page passes it, the server-driven table, the form renderer with the hook
- * of its store, the hooks, and the panel's own UI primitives in the Precision tokens, which are stable API: a host
- * component composes them as the panel's pages do, and styles itself with utilities that its theme compiles with the
- * panel's own stylesheet (`@halogenhq/react/app.css`), against the same tokens. The schema types, the props that the
- * host's components receive, the translator and the formatters of dates and numbers are `@halogenhq/core`'s, and the
- * registry is `@halogenhq/core/registry`.
+ * of its store, the hooks, `toast()`, which shows a toast in the panel's toaster, and the panel's own UI primitives in
+ * the Precision tokens, which are stable API: a host component composes them as the panel's pages do, and styles itself
+ * with utilities that its theme compiles with the panel's own stylesheet (`@halogenhq/react/app.css`), against the same
+ * tokens. The schema types, the props that the host's components receive, the translator and the formatters of dates
+ * and numbers are `@halogenhq/core`'s, and the registry is `@halogenhq/core/registry`.
  */
 
 export { DataTable, type EmbeddedTable } from '@/components/data-table';
@@ -135,4 +135,5 @@ export { useFormStore } from '@/lib/form-store';
 export { useTimeZone } from '@/lib/format';
 export { useTranslator } from '@/lib/i18n';
 export type { CustomPage } from '@/lib/registry';
+export { toast } from '@/lib/toast';
 export type { LayoutProps } from '@/types';

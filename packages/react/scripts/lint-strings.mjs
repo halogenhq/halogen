@@ -17,8 +17,9 @@ const sources = {
     typescript: [join(root, 'packages/react/src'), join(root, 'packages/core/src')],
     rust: join(root, 'crates/halogen/src'),
 };
-// The parts of the crate whose text reaches the panel's pages: its HTTP layer, its messages and its builders' defaults.
-const panelModules = ['http', 'i18n', 'form', 'table', 'entries', 'export', 'import'];
+// The parts of the crate whose text reaches the panel's pages: its login pages, its HTTP layer, its messages and its
+// builders' defaults.
+const panelModules = ['auth', 'http', 'i18n', 'form', 'table', 'entries', 'export', 'import'];
 // Modules whose messages are the host's, such as an action's label, but which look up the panel's too.
 const lookupModules = ['action'];
 

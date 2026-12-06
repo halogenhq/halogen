@@ -60,7 +60,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
             onChange(next);
         },
         onBlur,
-        autoComplete: isPassword ? 'new-password' : undefined,
+        autoComplete: component.autocomplete ?? (isPassword ? 'new-password' : undefined),
         'aria-invalid': !!error,
         'aria-describedby': ariaDescribedBy,
     };

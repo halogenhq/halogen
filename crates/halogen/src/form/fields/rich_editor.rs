@@ -329,6 +329,11 @@ pub(crate) fn attach(
 
 static HTML: LazyLock<Builder<'static>> = LazyLock::new(html_builder);
 
+/// `html` with only what the editor's allow-list keeps, as a notification's Markdown body renders.
+pub(crate) fn sanitize_html(html: &str) -> String {
+    HTML.clean(html).to_string()
+}
+
 /// The allow-list of the editor's HTML: its elements, their attributes, `text-align` styles, and
 /// links and images whose URLs are relative or have one of the panel's schemes (`crate::url`). A `<script>` or a
 /// `<style>` is dropped with its content, and links open without access to the page.

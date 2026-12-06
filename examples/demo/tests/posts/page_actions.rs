@@ -142,8 +142,8 @@ async fn syncing_the_partner_feed_files_new_articles_and_updates_the_filed_ones(
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .flash("toast.title", "Synced the partner feed: 1 new, 1 updated.")
-        .flash("toast.status", "success");
+        .flash("toasts.0.title", "Synced the partner feed: 1 new, 1 updated.")
+        .flash("toasts.0.status", "success");
     http.assert_sent_count(1);
     let updated = Post::find_or_fail(filed.id).await?;
     assert_eq!(updated.title, "Ownership in practice");

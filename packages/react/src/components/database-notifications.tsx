@@ -1,4 +1,4 @@
-import { formatDate, type DatabaseNotification, type Notification } from '@halogenhq/core';
+import { formatDate, proseClass, type DatabaseNotification, type Notification } from '@halogenhq/core';
 import { InfiniteScroll, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
@@ -127,8 +127,16 @@ function Item({ stored, panelPath, onMark, onRemove, onAction }: ItemProps) {
                         {notification.title}
                     </span>
                 </p>
-                {notification.body && (
-                    <p className="mt-0.5 text-sm wrap-anywhere text-muted-foreground">{notification.body}</p>
+                {notification.bodyHtml ? (
+                    // Rendered from Markdown and sanitized on the server.
+                    <div
+                        className={cn(proseClass, 'mt-0.5 wrap-anywhere text-muted-foreground')}
+                        dangerouslySetInnerHTML={{ __html: notification.bodyHtml }}
+                    />
+                ) : (
+                    notification.body && (
+                        <p className="mt-0.5 text-sm wrap-anywhere text-muted-foreground">{notification.body}</p>
+                    )
                 )}
                 {date && (
                     <time

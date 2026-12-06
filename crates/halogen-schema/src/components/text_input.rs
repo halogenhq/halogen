@@ -22,6 +22,10 @@ pub struct TextInput {
     /// Whether a button shows and hides a password as typed.
     #[serde(default, skip_serializing_if = "is_false")]
     pub revealable: bool,
+    /// What the browser may fill the input with, an `autocomplete` token such as `username` or
+    /// `current-password`. A password defaults to `new-password`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocomplete: Option<String>,
     /// Whether the column takes `null`, which the renderer sends for an empty input.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,

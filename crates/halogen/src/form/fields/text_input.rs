@@ -34,6 +34,7 @@ pub struct TextInput<M, V, S = Unmasked> {
     masked: bool,
     number: Option<NumberRule>,
     is_revealable: bool,
+    autocomplete: Option<String>,
     min_value: Option<Number>,
     max_value: Option<Number>,
     step: Option<Number>,
@@ -97,6 +98,7 @@ impl<M, V> TextInput<M, V> {
             masked: false,
             number: None,
             is_revealable: false,
+            autocomplete: None,
             min_value: None,
             max_value: None,
             step: None,
@@ -124,6 +126,7 @@ impl<M, V> TextInput<M, V, Unmasked> {
             masked: true,
             number: self.number,
             is_revealable: self.is_revealable,
+            autocomplete: self.autocomplete,
             min_value: self.min_value,
             max_value: self.max_value,
             step: self.step,
@@ -146,6 +149,14 @@ impl<M, V> TextInput<M, V, Masked> {
 }
 
 impl<M, V, S> TextInput<M, V, S> {
+    /// What the browser may fill the input with: an `autocomplete` token, such as `username` for a
+    /// login or `current-password` for the password that a login checks. A password otherwise asks
+    /// for a `new-password`.
+    pub fn autocomplete(mut self, token: impl Into<String>) -> Self {
+        self.autocomplete = Some(token.into());
+        self
+    }
+
     /// Requires an email address, and asks the browser for one.
     pub fn email(mut self) -> Self
     where
@@ -346,6 +357,7 @@ impl<M, V, S> TextInput<M, V, S> {
                 self.input_type
             },
             revealable: self.is_revealable,
+            autocomplete: self.autocomplete.clone(),
             nullable: self.field.is_nullable(),
             max_length: rules.max_length_hint(),
             min_length: rules.min_length_hint(),

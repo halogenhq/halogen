@@ -5,7 +5,7 @@ use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextIn
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::widgets::Widgets;
-use halogen::{Color, HasOptions, Icon, ResourcePage};
+use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
 use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -86,7 +86,8 @@ impl SubscriberResource {
     }
 
     /// Mails a pending reader whom the team adds the link that confirms their address, as the
-    /// website does, unless the team turned the email off.
+    /// website does, unless the team turned the email off, and tells the team beside the create's own
+    /// toast.
     async fn after_create(subscriber: &Subscriber, input: &SubscriberInput, _user: &User) -> laravel::Result<()> {
         if subscriber.status != SubscriberStatus::Pending || !input.send_confirmation {
             return Ok(());
@@ -98,7 +99,12 @@ impl SubscriberResource {
                 "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}",
                 subscriber.first_name
             ));
-        mail::to(&subscriber.email).queue(message).await
+        mail::to(&subscriber.email).queue(message).await?;
+        Notification::new("Confirmation email sent")
+            .markdown_body(&format!("The link in it confirms **{}**.", subscriber.email))
+            .status(Status::Info)
+            .color(Color::Info)
+            .send()
     }
 
     /// The team adds readers one after another from support requests, so a create returns to the list.

@@ -13,6 +13,11 @@ The first public release.
   - Access is gated by a required `#[policy]` method: `Panel::new(AdminPolicy::view_panel)`.
   - Throttled login keyed on the user's `LOGIN_FIELD`, with remember-me and a return to the intended page.
   - `without_login()` sends guests to the app's own login page instead.
+  - `login::<P>()` makes a `halogen::auth::Login` type the login page, whose `form` lays out the panel's `LoginFields` among fields and layouts of its own, with typed extra data and an `authenticate` hook that checks the request before the password. `password_reset_pages::<Q, R>()` does the same for the two password reset pages.
+  - `login_route_slug`, `request_password_reset_route_slug` and `reset_password_route_slug` move the auth pages, and the boot check refuses an invalid slug or a resource or page that takes one.
+  - The panel's password inputs reveal what was typed, which `without_revealable_passwords()` turns off.
+  - A request flashes every toast it sends, shown together in order, so a write hook's toast sits beside the save's. `Notification::markdown_body` renders sanitized Markdown, `color` tints the toast, and `NotificationAction::run::<R, A>(&key)` gives a toast a button that runs a record action under its authorization and rate limit, with `close()` to close the toast.
+  - `notifications_position(..)` places the toasts and `database_notifications_position(..)` the bell, and `@halogenhq/react` exports `toast()` and `openDatabaseNotifications()` for host components.
 - **Resources**
   - `#[halogen::resource(model, policy)]` turns `form()` and `table()` builders into a full CRUD resource.
   - Slugs and labels are derived from the model.
@@ -65,5 +70,7 @@ The first public release.
   - A custom page declares typed header actions with `CustomPage::header_actions`, with the `PageAction` types of a schema page, which run at `POST {panel}/{slug}/actions/{action}` under the page's `authorize` and their own. `make:halogen-action --page` writes one, and `call_page_action` tests it.
   - A component may be a standard custom element, which every renderer hosts: an `AssetModule::new::<CustomElements>(url)` or `embedded::<CustomElements>(..)` module registers it with `registerHalogenElement(name, tag, load)`, and its Rust type stays the same. `make:halogen-component --element`, `make:halogen-page --custom --element` and `make:halogen-plugin --element` write one.
   - `halogen::testing::assert_plugin_conforms::<User, P, R>()` names the renderer that boots the plugin, as `assert_plugin_conforms::<User, Redirects, React>()`. `assert_renderer_conforms::<R>()` checks a renderer against the contract, and `@halogenhq/conformance` runs the schema corpus and the custom elements' cases through a renderer's mount.
+- **A throttled login, password reset link request or reset is invalid input on the login field,** a `422` whose message names the seconds to wait, so the page keeps its form, instead of a `429` with a toast. A reset email that fails to queue is reported, and the reply stays the one that an unknown address gets.
+- **The page's flash holds `toasts`, a list, instead of `toast`.** `assert_notified` and `assert_notification` match any of the page's toasts, and the login page's props give `requestPasswordResetUrl` instead of `canResetPassword`.
 
 [0.1.0]: https://github.com/halogenhq/halogen/releases/tag/v0.1.0

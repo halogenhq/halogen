@@ -39,14 +39,14 @@ pub(crate) async fn panel_access<U: PanelUser>(panel: &Panel<U>, user: &U) -> la
 impl<U: PanelUser> Middleware for Authenticate<U> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let Some(user) = request.user::<U>().await? else {
-            if !self.0.login || request.expects_json() {
+            if self.0.login.is_none() || request.expects_json() {
                 return laravel::auth::Authenticate.handle(request, next).await;
             }
             // A prefetch, such as of a hovered row, isn't a page the guest asked to return to.
             if *request.method() == Method::GET && !request.prefetch() {
                 request.session()?.put("url.intended", request.full_url());
             }
-            return Ok(Redirect::to(self.0.url("/login")).into_response());
+            return Ok(Redirect::to(self.0.login_url()).into_response());
         };
         let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
             Ok(AuthorizationDenied {

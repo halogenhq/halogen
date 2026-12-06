@@ -88,20 +88,50 @@ export type RelationManagerProp = `relationManager:${string}`;
  */
 export type AuthLoginProps = {
 /**
- * Whether the panel lets users reset a forgotten password.
+ * The login form: the panel's login page's, its login, password and "Remember me" unless the page
+ * sets others.
  */
-canResetPassword: boolean, };
+form: Form,
+/**
+ * Where the form posts.
+ */
+url: string,
+/**
+ * The page that asks for a link to reset a forgotten password, when the panel has one.
+ */
+requestPasswordResetUrl?: string | null, };
 
 /**
  * The props of the page that asks for the login of the account whose password to reset,
- * `Halogen/Auth/RequestPasswordReset`: the shared ones alone.
+ * `Halogen/Auth/RequestPasswordReset`.
  */
-export type AuthRequestPasswordResetProps = {  };
+export type AuthRequestPasswordResetProps = {
+/**
+ * The form, which asks for the login unless the page sets other fields.
+ */
+form: Form,
+/**
+ * Where the form posts.
+ */
+url: string,
+/**
+ * The login page, which the page links back to.
+ */
+loginUrl: string, };
 
 /**
  * The props of the page that sets a new password, `Halogen/Auth/ResetPassword`.
  */
 export type AuthResetPasswordProps = {
+/**
+ * The form: the login, read-only, the new password and its confirmation, unless the page sets
+ * other fields.
+ */
+form: Form,
+/**
+ * Where the form posts, with the token.
+ */
+url: string,
 /**
  * The token of the link that opened the page.
  */
@@ -113,7 +143,11 @@ login: string,
 /**
  * Whether the link no longer works: it was used, replaced or is over an hour old.
  */
-isExpired: boolean, };
+isExpired: boolean,
+/**
+ * The page that asks for a new link, which an expired link's page offers.
+ */
+requestPasswordResetUrl: string, };
 
 /**
  * The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.
@@ -664,7 +698,16 @@ errorNotifications?: { [key in number]: ErrorNotification },
 /**
  * Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
  */
-withoutErrorNotifications?: boolean, };
+withoutErrorNotifications?: boolean,
+/**
+ * Where the toasts show, the bottom end of the page unless set.
+ */
+notificationsPosition?: NotificationsPosition,
+/**
+ * Whether the password inputs of the panel's own forms leave out the button that shows what the
+ * user typed.
+ */
+withoutRevealablePasswords?: boolean, };
 
 /**
  * How the panel shows the users' notifications.
@@ -673,7 +716,22 @@ export type DatabaseNotifications = {
 /**
  * How often the bell reloads the unread count, in milliseconds, or never without one.
  */
-pollingInterval?: number | null, };
+pollingInterval?: number | null,
+/**
+ * Where the bell sits, in the header unless set.
+ */
+position?: DatabaseNotificationsPosition, };
+
+/**
+ * Where the bell that opens the users' notifications sits: in the header, or in the sidebar.
+ */
+export type DatabaseNotificationsPosition = "topbar" | "sidebar";
+
+/**
+ * Where the toasts show: on the top or the bottom edge of the page, at its start, its center or its
+ * end, which follow the writing direction.
+ */
+export type NotificationsPosition = "top-start" | "top-center" | "top-end" | "bottom-start" | "bottom-center" | "bottom-end";
 
 /**
  * The wording of the toast of a failed request.
@@ -927,9 +985,17 @@ title: string,
  */
 body?: string | null,
 /**
+ * The body as HTML, which the server rendered from Markdown and sanitized, instead of `body`.
+ */
+bodyHtml?: string | null,
+/**
  * How the notification shows: its color and icon.
  */
 status: Status,
+/**
+ * The color that tints the notification's background, which has none unless set.
+ */
+color?: Color | null,
 /**
  * The icon beside the title, instead of the status's.
  */
@@ -983,9 +1049,10 @@ createdAt: string, };
  */
 export type Flash = {
 /**
- * The toast to show, such as "Saved.".
+ * The toasts to show, in the order the request sent them, such as a save's "Created." and the
+ * toast of the resource's `after_create` hook beside it.
  */
-toast?: Notification | null,
+toasts?: Array<Notification>,
 /**
  * The save that another save overtook, which the form merges.
  */
@@ -1600,6 +1667,15 @@ shouldMarkAsRead?: boolean,
  */
 shouldMarkAsUnread?: boolean,
 /**
+ * The endpoint that a notification's action posts to, which runs a record action there under its
+ * authorization and rate limit, instead of opening a URL.
+ */
+runUrl?: string | null,
+/**
+ * Whether a notification's action closes the toast once the user picks it.
+ */
+shouldClose?: boolean,
+/**
  * The modal's heading, which defaults to the action's label, followed by the record's title for a
  * record action, as `Publish “Hello”`.
  */
@@ -1776,6 +1852,11 @@ type?: TextInputType | null,
  * Whether a button shows and hides a password as typed.
  */
 revealable?: boolean,
+/**
+ * What the browser may fill the input with, an `autocomplete` token such as `username` or
+ * `current-password`. A password defaults to `new-password`.
+ */
+autocomplete?: string | null,
 /**
  * Whether the column takes `null`, which the renderer sends for an empty input.
  */
@@ -6301,6 +6382,15 @@ shouldMarkAsRead?: boolean,
  * Whether a notification's action marks the notification as unread.
  */
 shouldMarkAsUnread?: boolean,
+/**
+ * The endpoint that a notification's action posts to, which runs a record action there under its
+ * authorization and rate limit, instead of opening a URL.
+ */
+runUrl?: string | null,
+/**
+ * Whether a notification's action closes the toast once the user picks it.
+ */
+shouldClose?: boolean,
 /**
  * The modal's heading, which defaults to the action's label, followed by the record's title for a
  * record action, as `Publish “Hello”`.

@@ -1,5 +1,5 @@
 import { isSafeUrl, type Action } from '@halogenhq/core';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Button } from '@ui-sdk/react/button';
 import { cn } from 'cn';
 import type { MouseEvent } from 'react';
@@ -20,7 +20,8 @@ type NotificationActionsProps = {
 };
 
 /**
- * The links under a notification's body, which show as links unless they say otherwise. A toast shows them outside
+ * The actions under a notification's body, links and runs of record actions, which show as links unless they say
+ * otherwise. A toast shows them outside
  * Inertia's context, which the panel's `Button` reads its messages from, so they are UI SDK's buttons in its styles.
  * The server refuses a notification whose action opens a URL outside the allowed schemes, and the renderer leaves such
  * an action out too.
@@ -62,6 +63,20 @@ function NotificationAction({
             {view !== 'iconButton' && action.label}
         </>
     );
+    if (action.runUrl) {
+        const runUrl = action.runUrl;
+        // The record action's own endpoint authorizes and throttles the run as its button on the record would, and the
+        // page shows its toast. The notification stays unless it says to close.
+        const run = (event: MouseEvent) => {
+            if (action.shouldClose) onAction?.(action, event);
+            router.post(runUrl, {}, { preserveScroll: true });
+        };
+        return (
+            <Button {...props} onClick={run}>
+                {content}
+            </Button>
+        );
+    }
     if (!action.url) return <Button {...props}>{content}</Button>;
     return (
         <Button {...props} render={link(action.url, action, panelPath)}>
