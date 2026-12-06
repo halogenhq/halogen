@@ -190,18 +190,21 @@ The user menu offers the light, dark and system themes. The choice is kept in an
 
 ## Custom theme
 
-The renderer's stylesheet holds the Tailwind utilities that the renderer's own components use, and no others. The application's components, meaning the custom fields, columns, entries, widgets and pages of its [asset modules](plugins.md#asset-modules), are styled with Tailwind utilities as well, so they need a stylesheet that contains theirs. A custom theme is that stylesheet: a single Tailwind compile of the renderer's stylesheet together with the application's components, which the panel loads instead of the renderer's own.
+The renderer's stylesheet holds the Tailwind utilities that the renderer's own components use, and no others. The application's components, meaning the custom fields, columns, entries, widgets, render hooks and pages of its [asset modules](plugins.md#asset-modules), are styled with Tailwind utilities as well, so they need a stylesheet that contains theirs. A custom theme is that stylesheet: a single Tailwind compile of the renderer's stylesheet together with the application's components, which the panel loads instead of the renderer's own.
 
-`laravel make:halogen-theme` sets one up from the renderer's template. It writes the entry `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")` to the panel. The entry imports the renderer's stylesheet and names the application's components as a source. With `halogen-react`, the stylesheet is `@halogenhq/react/app.css`:
+`laravel make:halogen-theme` sets one up from the renderer's template. It writes the entry `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")` to the panel. The entry imports the renderer's stylesheet and names the application's components as sources. With `halogen-react`, the stylesheet is `@halogenhq/react/app.css`:
 
 ```css
 @import '@halogenhq/react/app.css';
 
-/* Your components, whose classes Tailwind compiles beside Halogen's. */
+/* Your components and custom elements, whose classes Tailwind compiles beside Halogen's. */
 @source '../../js/halogen';
+@source '../../../public/halogen';
 ```
 
-`@halogenhq/react/app.css` is all of the React renderer's stylesheet: Tailwind, the preset and the Precision tokens of `@halogenhq/core`, which map the tokens to utilities, and the renderer's components as a source, which Tailwind finds wherever npm installs the package. Its first line declares the `ui-sdk` cascade layer, in which UI SDK, the library under the renderer's components, puts the little CSS those components need, such as keeping a closed popup hidden. A layer declared first sits under every later one, so every class of Halogen's and of the application wins over UI SDK's CSS. That only holds while the import is the entry's first rule, so keep it there. The `@source` line adds the application's components, in `resources/js/halogen`, where the generators write them.
+`@halogenhq/react/app.css` is all of the React renderer's stylesheet: Tailwind, the preset and the Precision tokens of `@halogenhq/core`, which map the tokens to utilities, and the renderer's components as a source, which Tailwind finds wherever npm installs the package. Its first line declares the `ui-sdk` cascade layer, in which UI SDK, the library under the renderer's components, puts the little CSS those components need, such as keeping a closed popup hidden. A layer declared first sits under every later one, so every class of Halogen's and of the application wins over UI SDK's CSS. That only holds while the import is the entry's first rule, so keep it there.
+
+The renderer's stylesheet turns off Tailwind's detection of sources, so the theme compiles the utilities of exactly the directories its `@source` lines name. They are the two where the generators write the application's components: `resources/js/halogen` for the renderer's components, which a build bundles into an asset module, and `public/halogen` for the [custom elements](plugins.md#custom-elements), which the panel loads as they are. Tailwind skips a directory that doesn't exist yet, so the theme builds before either holds a component. A component kept elsewhere needs an `@source` line of its own.
 
 Install the renderer's package and Tailwind's CLI, as `make:halogen-theme` prints, then build the theme into the public directory, once per deploy, or with `--watch` while you work:
 
@@ -216,7 +219,7 @@ The theme contains the classes of the renderer's components, so rebuild it whene
 
 Below its import, the theme can override any token under `:root` and `.dark`, such as `--radius` or `--card`. The panel's `colors` and fonts apply after the theme, so they win for the tokens they set.
 
-The Forge's theme compiles the utilities that its Calendar page and its next-meetup widget use and no Halogen component does, such as the month grid's fixed layout and its days' height. Its components are plain ES modules in `public/build/halogen`, and `npm run build:theme` rebuilds the theme from them.
+The Forge's theme compiles the utilities that its Calendar page and its next-meetup widget use and no Halogen component does, such as the month grid's fixed layout and its days' height. Its components are plain ES modules in `public/build/halogen`, which its theme names as its source, and `npm run build:theme` rebuilds the theme from them.
 
 ### UI primitives
 

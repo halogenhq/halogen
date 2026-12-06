@@ -13,5 +13,6 @@
 
 @import '{{ stylesheet }}';
 
-/* Your components, whose classes Tailwind compiles beside Halogen's. */
+/* Your components and custom elements, whose classes Tailwind compiles beside Halogen's. */
 @source '../../js/halogen';
+@source '../../../public/halogen';
