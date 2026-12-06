@@ -12,7 +12,6 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { CopyIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
-import { copyText } from '@/components/columns/text-column';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
@@ -25,6 +24,7 @@ import {
     InputGroupInput,
     InputGroupText,
 } from '@/components/ui/input-group';
+import { copyText } from '@/lib/clipboard';
 import { useTranslator } from '@/lib/i18n';
 import { cn } from 'cn';
 

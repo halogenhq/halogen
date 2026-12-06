@@ -106,8 +106,11 @@ function components(): AnyComponent[] {
     ] as AnyComponent[];
 }
 
-/** Renders an edit form whose actions run under `/admin/users/form-actions`, and keeps the latest store. */
-function renderForm(states: Record<string, RecordActionState>, operation: Operation = 'edit') {
+/**
+ * Renders an edit form whose actions run under `/admin/users/form-actions` once their triggers' chunk has loaded, and
+ * keeps the latest store.
+ */
+async function renderForm(states: Record<string, RecordActionState>, operation: Operation = 'edit') {
     const store: { current?: FormStore } = {};
     const actions: ActionsEndpoint = { url: '/admin/users/form-actions', action: 'update', key: '7', states };
     function Form() {
@@ -122,12 +125,13 @@ function renderForm(states: Record<string, RecordActionState>, operation: Operat
         return <FormRenderer store={store.current} resourceUrl="/admin/users" />;
     }
     render(<Form />);
+    await screen.findByRole('button', { name: 'Copy' });
     return store as { current: FormStore };
 }
 
 describe('a form action', () => {
     it("runs on the server with the form's state, and shows the values it set without a reload", async () => {
-        const store = renderForm({ 'regenerate-api-token': {}, 'check-links': {} });
+        const store = await renderForm({ 'regenerate-api-token': {}, 'check-links': {} });
         fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
         expect(pending).toHaveLength(1);
         expect(pending[0].url).toBe('/admin/users/form-actions/regenerate-api-token');
@@ -151,7 +155,7 @@ describe('a form action', () => {
 
     it('keeps a value that the user edited while it ran, and leaves for the page that it redirects to', async () => {
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
-        const store = renderForm({ 'regenerate-api-token': {} });
+        const store = await renderForm({ 'regenerate-api-token': {} });
         fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
         fireEvent.change(screen.getByLabelText('API token'), { target: { value: 'typed' } });
         await act(async () => pending[0].answer({ state: { api_token: 'new-token' }, redirect: '/admin/users' }));
@@ -160,14 +164,14 @@ describe('a form action', () => {
     });
 
     it('shows the denial of a request that the server refuses', async () => {
-        renderForm({ 'regenerate-api-token': {} });
+        await renderForm({ 'regenerate-api-token': {} });
         fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
         await act(async () => pending[0].fail(403, 'Only admins regenerate tokens.'));
         expect(toasts.toast).toHaveBeenCalledWith({ status: 'danger', title: 'Only admins regenerate tokens.' });
     });
 
     it("shows only where the server's states say, and asks first when it requires confirmation", async () => {
-        renderForm({ 'check-links': {} });
+        await renderForm({ 'check-links': {} });
         expect(screen.queryByRole('button', { name: 'Regenerate' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Check links' }));
         expect(pending).toHaveLength(0);
@@ -178,16 +182,16 @@ describe('a form action', () => {
         expect(pending.map(({ url }) => url)).toEqual(['/admin/users/form-actions/check-links']);
     });
 
-    it('stays disabled with its tooltip when the policy denies it', () => {
-        renderForm({ 'regenerate-api-token': { disabled: true, tooltip: 'Only admins regenerate tokens.' } });
+    it('stays disabled with its tooltip when the policy denies it', async () => {
+        await renderForm({ 'regenerate-api-token': { disabled: true, tooltip: 'Only admins regenerate tokens.' } });
         fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
         expect(pending).toHaveLength(0);
     });
 });
 
 describe('a client action', () => {
-    it('sets a field from another as the user would, without a request', () => {
-        const store = renderForm({});
+    it('sets a field from another as the user would, without a request', async () => {
+        const store = await renderForm({});
         fireEvent.click(screen.getByRole('button', { name: 'Generate from title' }));
         expect(store.current.values.slug).toBe('hello-world');
         expect(pending).toHaveLength(0);
@@ -196,15 +200,15 @@ describe('a client action', () => {
     it("copies a field's value to the clipboard", async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-        renderForm({});
+        await renderForm({});
         fireEvent.change(screen.getByLabelText('API token'), { target: { value: 'secret' } });
         await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy' })));
         expect(writeText).toHaveBeenCalledWith('secret');
         expect(toasts.toast).toHaveBeenCalledWith({ status: 'success', title: 'Copied to the clipboard' });
     });
 
-    it("doesn't set a field on the View page", () => {
-        renderForm({}, 'view');
+    it("doesn't set a field on the View page", async () => {
+        await renderForm({}, 'view');
         expect(screen.queryByRole('button', { name: 'Generate from title' })).toBeNull();
         expect(screen.getByRole('button', { name: 'Copy' })).not.toBeNull();
     });

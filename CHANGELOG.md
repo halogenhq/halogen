@@ -55,7 +55,7 @@ The first public release.
   - `RelationGroup` puts several managers in one tab, `combine_with_form_tabs()` puts the record's form or infolist in the first tab, and a record with one manager shows it as a section under its heading.
   - `TestRelationManager` gains `view` and `call_bulk_action`, and its `call_action` takes the action's input.
 - **Schema:** `halogen-schema`, a versioned JSON contract (`v: 1`) with generated TypeScript types.
-- **UI:** a prebuilt React renderer in the `halogen-react` crate, which embeds the bundle of `@halogenhq/react`, built on shadcn/ui's `ui-sdk` base over UI SDK (`@ui-sdk/react` and `@ui-sdk/core` 0.1.0-beta.24) and TanStack Table. It has a sidebar with persistent layouts, dark mode, toasts and per-page code splitting. The host app needs no Node.
+- **UI:** a prebuilt React renderer in the `halogen-react` crate, which embeds the bundle of `@halogenhq/react`, built on shadcn/ui's `ui-sdk` base over UI SDK (`@ui-sdk/react` and `@ui-sdk/core` 0.1.0-beta.24) and TanStack Table. It has a sidebar with persistent layouts, dark mode, toasts, and code splitting by page and by form control, so a page loads only the controls and layouts that its schema draws. The host app needs no Node.
 - **Commands**
   - `halogen:install` scaffolds the panel and its access policy.
   - `halogen:install --agents` writes an agent skill that translates Filament into Halogen, with a script that finds the docs bundled in the installed crate.

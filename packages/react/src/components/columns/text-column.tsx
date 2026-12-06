@@ -21,9 +21,9 @@ import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { copyText } from '@/lib/clipboard';
 import { useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
 
 export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
 
@@ -272,14 +272,4 @@ function Cut({ text, options: { words, limit } }: { text: string; options: TextF
     const cut = limit && characters.length > limit ? `${characters.slice(0, limit).join('').trimEnd()}…` : kept;
     if (cut === text) return text;
     return <span title={text}>{cut}</span>;
-}
-
-/** Copies `text` to the clipboard, and says whether it did. */
-export async function copyText(text: string, t: Translator) {
-    try {
-        await navigator.clipboard.writeText(text);
-        void toast({ status: 'success', title: t('table.copied') });
-    } catch {
-        void toast({ status: 'danger', title: t('table.copy_failed') });
-    }
 }

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import type { FieldBase, Select, TreeSelect } from '@halogenhq/core';
+import { isPresented, type FieldBase, type PresentedField, type Select, type TreeSelect } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FieldValue, isPresented, type PresentedField } from '@/components/entries/field-value';
+import { FieldValue } from '@/components/entries/field-value';
 import { SelectField } from '@/components/fields/select';
 import { nest, TreeSelectField } from '@/components/fields/tree-select';
 

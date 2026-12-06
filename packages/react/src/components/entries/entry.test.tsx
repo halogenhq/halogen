@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import type { EntryComponent, TextEntry } from '@halogenhq/core';
+import type { EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryView } from '@/components/entries/entry';
-import { FieldValue, type PresentedField } from '@/components/entries/field-value';
+import { FieldValue } from '@/components/entries/field-value';
 
 afterEach(cleanup);
 
