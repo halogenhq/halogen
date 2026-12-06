@@ -1,7 +1,7 @@
 //! Generates the schema corpus, `crates/halogen-schema/fixtures/components/v{VERSION}/*.json`, from
 //! the real builders (D31): every built-in component, layout, column, filter and action, in each of
 //! its states, with the props of the page that renders it and what the page must show.
-//! `packages/react/src/corpus.test.tsx` renders every corpus that the directory holds, so that the
+//! Every renderer's corpus test renders every corpus that the directory holds, so that the
 //! renderer keeps rendering schema N-1.
 //!
 //! The test rewrites a stale file and fails, so that CI catches a builder change whose corpus was not

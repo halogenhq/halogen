@@ -523,7 +523,7 @@ mod tests {
                 Post::tags,
                 Tag::NAME,
                 "tags__name",
-                |_| json!([{ "name": "rust" }, { "name": "react" }]),
+                |_| json!([{ "name": "rust" }, { "name": "tokio" }]),
             ),
             EntryRelation::column(Post::comments, Comment::VOTES, "comments__votes", |_| Value::Null),
         ]
@@ -545,7 +545,7 @@ mod tests {
         let states = ready(infolist.entry_states(&Post, &Map::new())).unwrap();
         assert_eq!(
             Value::Object(states.values),
-            json!({ "user__name": "Ann", "tags__name": ["rust", "react"], "comments__votes": null })
+            json!({ "user__name": "Ann", "tags__name": ["rust", "tokio"], "comments__votes": null })
         );
     }
 

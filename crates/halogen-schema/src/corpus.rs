@@ -1,5 +1,5 @@
 //! The rules of the schema corpus (D31), `fixtures/components/v{n}/*.json`, which
-//! `crates/halogen/tests/corpus.rs` generates from the builders and `packages/react/src/corpus.test.tsx` renders, and
+//! `crates/halogen/tests/corpus.rs` generates from the builders and every renderer's corpus test renders, and
 //! the `Expr` cases that proptest appends to `fixtures/expr-cases.json`.
 //!
 //! A released schema version's corpus is frozen: `fixtures/components/v{n}.sha256` holds the checksum of each of its

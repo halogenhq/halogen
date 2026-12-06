@@ -542,7 +542,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Loads the host's ES module, such as `AssetModule::new::<React>("/build/halogen-extensions.js")`,
+    /// Loads the host's ES module, such as `AssetModule::new::<R>("/build/halogen-extensions.js")` for the renderer `R`,
     /// before the first page of the panel's layout. The module registers the components of the host's
     /// [`custom`](crate::custom) fields, columns, entries and pages:
     ///

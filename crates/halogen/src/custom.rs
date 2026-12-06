@@ -1,12 +1,15 @@
-//! Components and pages that the host's own React renders: the contract between the Rust side,
+//! Components and pages that the host's own code renders: the contract between the Rust side,
 //! which types their props, and the host's asset module, which registers their components (D15).
 //!
 //! The host adds the module with [`Panel::asset_module`](crate::Panel::asset_module). Inside it,
-//! `registerHalogenComponent('MapPicker', lazy(() => import('./map-picker')))` registers the
-//! component of a [`CustomField`], [`CustomColumn`] or [`CustomEntry`] by its `COMPONENT`, and
-//! `registerHalogenPage('Reports', () => import('./reports'))` the page of a [`CustomPage`]. Each
-//! one's `Props` derives ts-rs's [`TS`], which `cargo test` exports next to the module, so that the
-//! component is typed by the same struct that the server serializes.
+//! `registerHalogenComponent('MapPicker', () => import('./map-picker'))` registers the loader of the
+//! renderer's component of a [`CustomField`], [`CustomColumn`] or [`CustomEntry`] by its
+//! `COMPONENT`, `registerHalogenPage('Reports', () => import('./reports'))` the page of a
+//! [`CustomPage`], and `registerHalogenElement('MapPicker', 'forge-map-picker', () =>
+//! import('./map-picker.js'))` a custom element in place of either, which every renderer hosts
+//! ([`CustomElements`](crate::CustomElements)). Each one's `Props` derives ts-rs's [`TS`], which
+//! `cargo test` exports next to the module, so that the component is typed by the same struct that
+//! the server serializes.
 
 use std::any::{Any, TypeId};
 use std::future::Future;

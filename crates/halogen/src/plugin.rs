@@ -208,7 +208,7 @@ impl AssetModule {
     /// boot when there is none.
     ///
     /// ```ignore
-    /// AssetModule::new::<React>("/build/halogen-extensions.js")
+    /// AssetModule::new::<MyRenderer>("/build/halogen-extensions.js")
     /// ```
     pub fn new<T: ModuleTarget>(url: impl Into<Cow<'static, str>>) -> Self {
         Self::of(T::target(), Source::Public { url: url.into() })
