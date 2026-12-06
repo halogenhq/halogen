@@ -2530,6 +2530,49 @@ fn filters() -> Vec<Value> {
     ]
 }
 
+fn filter_layouts() -> Vec<Value> {
+    let filters = || {
+        (
+            SelectFilter::new(Post::status)
+                .options([("draft", "Draft"), ("published", "Published")])
+                .multiple(),
+            DateFilter::new(Post::published_at).time(),
+        )
+    };
+    vec![
+        list(
+            "filters above the table in three columns, one taking times",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters(filters())
+                .filters_layout(FiltersLayout::AboveContent)
+                .filters_form_columns(Breakpoints {
+                    sm: Some(2),
+                    lg: Some(3),
+                    ..Breakpoints::default()
+                })
+                .to_schema(),
+            posts(),
+            vec![
+                role_named("group", "table.filters.label"),
+                role("combobox", "Status"),
+                role("group", "Published at"),
+            ],
+        ),
+        list(
+            "a dropdown of filters in two columns",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters(filters())
+                .filters_layout(FiltersLayout::Dropdown)
+                .filters_form_columns(2)
+                .to_schema(),
+            posts(),
+            vec![role_named("button", "table.filters.label")],
+        ),
+    ]
+}
+
 fn tables() -> Vec<Value> {
     vec![
         list(
@@ -3212,6 +3255,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "filters",
             "TernaryFilter, SelectFilter, DateFilter and QueryFilter.",
             filters(),
+        ),
+        (
+            "filter-layouts",
+            "A table's filters in its own columns, a DateFilter with times, and a dropdown of them in columns.",
+            filter_layouts(),
         ),
         (
             "tables",

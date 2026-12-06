@@ -1,5 +1,6 @@
-import type { Filter, FilterValue, Translator } from '@halogenhq/core';
+import { chosenSummary, placeholder, toList, type Filter, type FilterOption, type FilterValue } from '@halogenhq/core';
 import { cn } from 'cn';
+import { CheckIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
 
@@ -15,26 +16,50 @@ export type FilterProps = {
     labels: Record<string, string>;
     /** The URL of the resource, under which a relationship filter searches its options. */
     optionsUrl: string;
+    /** The `id` of the filter's label above its control, which names the control. */
+    labelId: string;
 };
 
-export type FilterOption = { value: string; label: string };
+/** The classes of an option of a `multiple` filter, whose checkbox at its start takes the place of the check at its end. */
+export const CHECKBOX_ITEM =
+    'ps-2 pe-2 [&>[data-slot=combobox-item-indicator]]:hidden [&>[data-slot=select-item-indicator]]:hidden';
 
-/** The value of the choice that keeps the records without a value, as the server names it. */
-export const EMPTY_OPTION = '__empty';
+/** The checkbox of an option of a `multiple` filter, checked while its option is selected. */
+export function CheckboxMark() {
+    return (
+        <span
+            aria-hidden="true"
+            className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input-border bg-input text-primary-foreground in-data-selected:border-primary in-data-selected:bg-primary"
+        >
+            <CheckIcon className="hidden size-3.5 in-data-selected:block" />
+        </span>
+    );
+}
 
 /**
- * A select over a filter's options, with a first choice that doesn't filter. A `multiple` one chooses several, and
- * choosing none doesn't filter.
+ * A select over a filter's few options, named by the filter's label above it, with a first choice that doesn't filter.
+ * A `multiple` one chooses several with a checkbox each, and its trigger shows the one chosen or how many; choosing
+ * none doesn't filter.
  */
-export function FilterSelect({ filter, value, onChange, options }: FilterProps & { options: FilterOption[] }) {
+export function FilterSelect({
+    filter,
+    value,
+    onChange,
+    labels,
+    labelId,
+    options,
+}: FilterProps & { options: FilterOption[] }) {
     const t = useTranslator();
     const all = placeholder(filter, t);
     // UI SDK marks a placeholder only when nothing is selected, and the choice that doesn't filter is selected, so the
     // trigger takes the placeholder's tone itself while the table isn't filtered by it.
     const trigger = (
-        <SelectTrigger aria-label={filter.label} className={cn('w-48', value === undefined && 'text-muted-foreground')}>
+        <SelectTrigger
+            aria-labelledby={labelId}
+            className={cn('w-full', value === undefined && 'text-muted-foreground')}
+        >
             <SelectValue>
-                {(state) => t('table.filters.indicator', { label: filter.label, value: state.label || all })}
+                {() => <span className="truncate">{chosenSummary(filter, value, labels, t)}</span>}
             </SelectValue>
         </SelectTrigger>
     );
@@ -51,7 +76,8 @@ export function FilterSelect({ filter, value, onChange, options }: FilterProps &
                 {trigger}
                 <SelectContent>
                     {options.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
+                        <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
+                            <CheckboxMark />
                             {option.label}
                         </SelectItem>
                     ))}
@@ -77,43 +103,4 @@ export function FilterSelect({ filter, value, onChange, options }: FilterProps &
             </SelectContent>
         </Select>
     );
-}
-
-/** The label of a filter's choice that doesn't filter: its `placeholder`, or "All". */
-export function placeholder(filter: Filter, t: Translator) {
-    return stringProp(filter, 'placeholder') ?? t('table.filters.all');
-}
-
-/** A filter prop that the server sends as a string, such as `placeholder`. */
-export function stringProp(filter: Filter, key: string): string | undefined {
-    const value = filter[key];
-    return typeof value === 'string' ? value : undefined;
-}
-
-/** A filter's value as a list: none, its one value, or its values. */
-export function toList(value: FilterValue | undefined): string[] {
-    if (value === undefined) return [];
-    return Array.isArray(value) ? value : [value];
-}
-
-/**
- * Whether a relationship filter searches the related records on the server: one whose options the page doesn't carry,
- * or a `searchable` one, whose preloaded options are only its first choices.
- */
-export function searchesServer(filter: Filter) {
-    return filter.relationship !== undefined && (filter.options === undefined || filter.searchable === true);
-}
-
-/**
- * A select filter's options that the page carries, which the server sends as labels keyed by value, after the choice
- * that keeps the records without a value when the filter has one.
- */
-export function selectOptions(filter: Filter, t: Translator): FilterOption[] {
-    const empty =
-        filter.emptyOption === true
-            ? [{ value: EMPTY_OPTION, label: stringProp(filter, 'emptyOptionLabel') ?? t('table.filters.none') }]
-            : [];
-    const options = filter.options;
-    if (!options || typeof options !== 'object' || Array.isArray(options)) return empty;
-    return [...empty, ...Object.entries(options).map(([value, label]) => ({ value, label: String(label) }))];
 }

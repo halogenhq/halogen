@@ -1,7 +1,5 @@
-import type { Filter, FilterValue, Translator } from '@halogenhq/core';
+import { indicatorOf, type Filter, type FilterValue } from '@halogenhq/core';
 import { XIcon } from 'lucide-react';
-import { dateRange } from '@/components/filters/date-filter';
-import { placeholder, toList } from '@/components/filters/filter-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { FilterLabels } from '@/hooks/use-filter-labels';
@@ -45,25 +43,4 @@ export function FilterIndicators({ filters, values, labels, onRemove, onReset }:
             </Button>
         </div>
     );
-}
-
-/** What a filter's chip says it keeps, such as "Status: Draft, Published" or "Created from 2026-01-01". */
-export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<string, string>, t: Translator) {
-    switch (filter.component) {
-        case 'QueryFilter':
-            return filter.label;
-        case 'DateFilter': {
-            const [from, until] = dateRange(value);
-            if (from && until) return t('table.filters.date.range_indicator', { label: filter.label, from, until });
-            if (from) return t('table.filters.date.from_indicator', { label: filter.label, from });
-            return t('table.filters.date.until_indicator', { label: filter.label, until });
-        }
-        default: {
-            const shown = toList(value).map((key) => labels[key] ?? key);
-            return t('table.filters.indicator', {
-                label: filter.label,
-                value: shown.join(', ') || placeholder(filter, t),
-            });
-        }
-    }
 }

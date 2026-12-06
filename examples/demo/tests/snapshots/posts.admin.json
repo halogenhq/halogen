@@ -1105,6 +1105,10 @@
     "columnManagerLayout": "modal",
     "columnManagerColumns": 2,
     "filtersLayout": "aboveContent",
+    "filtersFormColumns": {
+      "sm": 2,
+      "lg": 3
+    },
     "columnGroups": [
       {
         "label": "Publishing",

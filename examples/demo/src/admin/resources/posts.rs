@@ -473,6 +473,12 @@ impl PostResource {
                 QueryFilter::new("mine").label("My posts").toggle(),
             ))
             .filters_layout(FiltersLayout::AboveContent)
+            // The six filters in two rows of three on a desk's screen, under the search and Columns.
+            .filters_form_columns(Breakpoints {
+                sm: Some(2),
+                lg: Some(3),
+                ..Breakpoints::default()
+            })
             .searchable((Post::id, Post::slug))
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)

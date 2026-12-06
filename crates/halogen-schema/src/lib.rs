@@ -482,6 +482,11 @@ pub struct Table {
     /// popover.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters_layout: Option<FiltersLayout>,
+    /// How many columns of equal width the filters take at each breakpoint, each with its label
+    /// above its control. Without it, filters above the table take two from `sm` up and four from
+    /// `lg` up, and the popover's take one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filters_form_columns: Option<Breakpoints<u8>>,
     /// What the list says when it has no records at all, rather than none that match.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_heading: Option<String>,
@@ -836,6 +841,10 @@ mod tests {
                     badge_count: true,
                 }],
                 filters_layout: Some(FiltersLayout::AboveContent),
+                filters_form_columns: Some(Breakpoints {
+                    sm: Some(2),
+                    ..Breakpoints::default()
+                }),
                 empty_state_heading: Some("No users".into()),
                 empty_state_description: None,
                 empty_state_icon: Some(Icon::Users),

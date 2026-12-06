@@ -1,5 +1,3 @@
-use laravel::time::Timestamp;
-use laravel::time::civil::Date;
 use laravel::time::tz::TimeZone;
 
 /// The context key of the request's time zone, an IANA name. It is hidden, as the locale is, and
@@ -39,18 +37,8 @@ pub(crate) fn zone_problem(zone: &str) -> Option<String> {
         .map(|error| format!("`{zone}` isn't a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`: {error}"))
 }
 
-/// The first moment of `day` in `zone`, which a daylight saving change may move off midnight.
-pub(crate) fn start_of_day(day: Date, zone: &TimeZone) -> Option<Timestamp> {
-    day.to_zoned_datetime(zone.clone())
-        .and_then(|day| day.start_of_day())
-        .map(|start| start.timestamp())
-        .ok()
-}
-
 #[cfg(test)]
 mod tests {
-    use laravel::time::civil;
-
     use super::*;
 
     #[test]
@@ -67,16 +55,5 @@ mod tests {
             problem.starts_with("`Mars/Olympus` isn't a time zone of the IANA database"),
             "{problem}"
         );
-    }
-
-    #[test]
-    fn a_day_starts_at_its_zones_midnight() {
-        let hanoi = TimeZone::get("Asia/Ho_Chi_Minh").unwrap();
-        let start = start_of_day(civil::date(2026, 3, 4), &hanoi).unwrap();
-        assert_eq!(start.to_string(), "2026-03-03T17:00:00Z");
-        // São Paulo skipped midnight to 01:00 on 2018-11-04.
-        let sao_paulo = TimeZone::get("America/Sao_Paulo").unwrap();
-        let start = start_of_day(civil::date(2018, 11, 4), &sao_paulo).unwrap();
-        assert_eq!(start.to_string(), "2018-11-04T03:00:00Z");
     }
 }

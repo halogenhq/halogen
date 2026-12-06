@@ -8382,6 +8382,12 @@ tabs?: Array<TableTab>,
  */
 filtersLayout?: FiltersLayout | null,
 /**
+ * How many columns of equal width the filters take at each breakpoint, each with its label
+ * above its control. Without it, filters above the table take two from `sm` up and four from
+ * `lg` up, and the popover's take one.
+ */
+filtersFormColumns?: Breakpoints<number> | null,
+/**
  * What the list says when it has no records at all, rather than none that match.
  */
 emptyStateHeading?: string | null,
