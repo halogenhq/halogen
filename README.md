@@ -1,34 +1,34 @@
 # The Forge, Halogen's reference app
 
-The Forge is an independent software magazine and the community around it, run from a Halogen panel. Its editors commission, review and publish articles; its moderators look after the comments, the meetups and the newsletter's readers; its admins pay the writers. Halogen's feature tests, browser scenarios and benchmark all run against it, and each of Halogen's builders, options, pages, widgets and test helpers is used where the magazine needs it. The [coverage map](#coverage-map) gives every feature its place and the reason it belongs there.
+The Forge is an independent software magazine, together with the community around it, and it is run from a Halogen panel. Its editors commission, review and publish the articles, its moderators look after the comments, the meetups and the newsletter's readers, and its admins pay the writers. Every feature test, browser scenario and benchmark of Halogen runs against The Forge, and each of Halogen's builders, options, pages, widgets and test helpers appears where the magazine needs it. The [coverage map](#coverage-map) shows where each feature is used and why it belongs there.
 
-The app runs on [Laravel for Rust](https://laravel.com/rust) and mounts `halogen::Panel` at `/admin`, drawn by the React renderer of the `halogen-react` crate. It started from the Laravel for Rust skeleton (MIT, see `LICENSE.md`) without the skeleton's Vite frontend, so serving it takes no Node: its own React components are plain ES modules in `public/build/`, and the theme that styles them is committed beside them, already compiled.
+The app is built on [Laravel for Rust](https://laravel.com/rust), and mounts a `halogen::Panel` at `/admin`, which the React renderer of the `halogen-react` crate draws. It began as the Laravel for Rust skeleton (MIT, see `LICENSE.md`) minus the skeleton's Vite frontend, so it serves without Node: its own React components are plain ES modules in `public/build/`, committed there with the compiled theme that styles them.
 
 ## The domain
 
-Every member of staff is a user with a `role`, and each role is one of the magazine's personas. When the panel refuses something, the reason is the user's role or a rule on the record.
+Each member of staff is a user with a `role`, and each role stands for one of the magazine's personas. Whenever the panel refuses something, it is because of the user's role or a rule on the record.
 
 | Role | Who | What sets the role apart from an editor |
 |---|---|---|
-| `Admin` | Editor-in-chief, publisher | Nothing is closed to them. Only admins see and set the writers' fees, edit another admin, invite and delete staff, and regenerate a staff member's API token. |
-| `Editor` | Section editors | Every post, the taxonomy, the issues and the settings. Editors publish, feature and choose reviewers. |
-| `Author` | Staff writers | Their own posts and their own staff record, nothing more. An author can't change a published post, feature a post, choose its reviewer, curate tags or see the subscribers. |
-| `Contributor` | Freelance writers | What an author may do, except open any post's View page (where a licensed cover would show) or the lists of categories and tags. An editor publishes their posts. |
-| `Moderator` | Community managers | Comments, meetups, venues and subscribers. Moderators write no posts and see no staff list, and they edit a meetup's logistics while its agenda stays the editors' programme. |
-| `Viewer` | Board members, analysts | Everything except the subscribers, read only. |
+| `Admin` | The editor-in-chief and the publisher | Nothing is closed to them. Admins alone see and set the writers' fees, edit another admin, invite and delete staff, and regenerate a member of staff's API token. |
+| `Editor` | Section editors | Every post, the taxonomy, the issues and the settings. Editors publish posts, feature them and choose their reviewers. |
+| `Author` | Staff writers | Their own posts and their own staff record, and nothing else. An author can't change a published post, feature a post or choose its reviewer, can't curate tags, and doesn't see the subscribers. |
+| `Contributor` | Freelance writers | What an author may do, minus any post's View page, where a licensed cover would show, and the lists of categories and tags. An editor publishes a contributor's posts. |
+| `Moderator` | Community managers | Comments, meetups, venues and subscribers. Moderators write no posts and have no staff list; on a meetup, they edit the logistics, while the agenda stays the editors' programme. |
+| `Viewer` | Board members and analysts | Everything but the subscribers, read only. |
 
-A few rules hold whatever the role. No one deletes their own account. A published post is unpublished before it can be deleted. A confirmed agenda slot is rescheduled, never removed, so a meetup that holds one can't be deleted. The post's model hooks decide who may publish a post and who may choose its reviewer, so the form, the actions and the relation managers all follow the same rule.
+Some rules apply to every role. Nobody deletes their own account. A published post must be unpublished before anyone can delete it. A confirmed agenda slot can be rescheduled but never removed, so a meetup that holds one can't be deleted. Who may publish a post, and who may choose its reviewer, is decided by the post's model hooks, so the form, the actions and the relation managers all apply one rule.
 
-The panel takes its name, "The Forge", from `APP_NAME`. It opens on the dashboard, and its sidebar groups the pages by the magazine's four desks:
+`APP_NAME` names the panel "The Forge". The panel opens on the dashboard, and its sidebar groups the pages by the magazine's four desks:
 
-- **Newsroom:** Posts, New post, Comments with its count of pending comments, Categories, and the Calendar with its count of this week's meetups. Tags are curated from a post.
-- **Events:** Meetups and Venues. A meetup's agenda is written in the meetup's form.
-- **Audience:** Subscribers and the newsletter's Issues.
-- **Administration**, folded until someone opens it: Staff, Redirects, Settings, Check a link, and the external Analytics and Search Console, which open in a tab of their own. Redirects, Check a link and Search Console come from the Redirects plugin.
+- **Newsroom:** Posts, New post, Comments with the count of pending comments, Categories, and the Calendar with the count of this week's meetups. Tags are curated from a post.
+- **Events:** Meetups and Venues. A meetup's agenda is written in the meetup's own form.
+- **Audience:** Subscribers, and the Issues of the newsletter.
+- **Administration**, folded until someone opens it: Staff, Redirects, Settings, Check a link, and the outside Analytics and Search Console, which open in their own tabs. The Redirects plugin provides Redirects, Check a link and Search Console.
 
 ## Logins
 
-`migrate:fresh --seed` creates a member of staff for every role, and an author who has been invited but hasn't joined yet. Each logs in with the password `password`.
+`migrate:fresh --seed` creates a member of staff for each role, plus an author who was invited and hasn't joined yet. All of them log in with the password `password`.
 
 | Email | Name | Role | Language | Time zone |
 |---|---|---|---|---|
@@ -40,20 +40,20 @@ The panel takes its name, "The Forge", from `APP_NAME`. It opens on the dashboar
 | `viewer@example.com` | Dung Hoang | Viewer | English | `Europe/Berlin` |
 | `invited@example.com` | Hai Do | Author, invited, with an unverified email | English | Hanoi, the panel's |
 
-The seed is deterministic: every run writes the same rows, dated at fixed offsets from the day it runs.
+The seed is deterministic: each run writes the same rows, dated at fixed distances from the day of the run. It holds:
 
-- The sections and their subsections: News › Releases and Industry, Tutorials › Databases and Web, and Opinion.
-- The editors' beats, and the tags.
-- 60 posts across the writers, half of them published, some with licensed covers and one syndicated.
-- 150 comments: 40 pending, 100 approved and 10 spam.
-- Four venues, and eight meetups with their programmes and speakers: five past and three upcoming, one of them online and one paid.
-- 500 subscribers, and six issues of the newsletter.
-- The publication's settings.
-- The old links of three retitled posts, and the website's old feed.
+- the sections and their subsections: News › Releases and Industry, Tutorials › Databases and Web, and Opinion;
+- the editors' beats, and the tags;
+- 60 posts by the various writers, half of them published, some with licensed covers and one syndicated;
+- 150 comments: 40 pending, 100 approved and 10 spam;
+- four venues, and eight meetups with their programmes and speakers, five of them past and three upcoming, one of those online and one paid;
+- 500 subscribers, and six issues of the newsletter;
+- the publication's settings;
+- the old links of three retitled posts, and the website's old feed.
 
 ## Serving the app
 
-`.env.example` names the panel in `APP_NAME` and holds a preset of `DB_CONNECTION` and `DATABASE_URL` for each engine. Keep the preset of the driver that the app is built with, and give `cargo run` the same feature, such as `cargo run --no-default-features --features sqlite -- serve`.
+`.env.example` names the panel in `APP_NAME` and has a preset of `DB_CONNECTION` and `DATABASE_URL` for each database engine. Keep the preset of the driver the app is built with, and pass `cargo run` that driver's feature, as in `cargo run --no-default-features --features sqlite -- serve`.
 
 ```sh
 cp examples/demo/.env.example examples/demo/.env
@@ -63,55 +63,55 @@ cargo run -- migrate:fresh --seed --force
 cargo run -- serve --port 8001
 ```
 
-Then open `http://127.0.0.1:8001/admin` and log in as any of the [logins](#logins).
+Then go to `http://127.0.0.1:8001/admin` and log in with any of the [logins](#logins).
 
 ## Building the theme
 
-The panel loads The Forge's theme, `public/build/halogen/theme.css`, in place of the renderer's own stylesheet. Its entry, `resources/css/halogen/theme.css`, is what `make:halogen-theme` writes for the panel's renderer. The entry's first rule imports the React renderer's stylesheet, `@halogenhq/react/app.css`, which brings `@halogenhq/core`'s Precision tokens and every class of the renderer's components, and declares UI SDK's `ui-sdk` cascade layer before any other so that every class of the renderer's and of The Forge's wins over the components' own CSS. Its `@source` points at the components in `public/build/halogen/`, and the Tailwind CLI compiles both in one pass. Rebuild the theme with Node 24 or later whenever `packages/core`, `packages/react` or one of those components changes, and commit the result:
+In place of the renderer's own stylesheet, the panel loads The Forge's theme, `public/build/halogen/theme.css`. The theme's entry, `resources/css/halogen/theme.css`, is the one that `make:halogen-theme` writes for the panel's renderer. Its first rule imports the React renderer's stylesheet, `@halogenhq/react/app.css`, which carries `@halogenhq/core`'s Precision tokens and every class of the renderer's components, and which declares UI SDK's `ui-sdk` cascade layer ahead of all others, so that each class of the renderer's and of The Forge's wins over the components' own CSS. The entry's `@source` points at the components in `public/build/halogen/`, and the Tailwind CLI compiles everything in one pass. Whenever `packages/core`, `packages/react` or one of those components changes, rebuild the theme with Node 24 or later and commit the result:
 
 ```sh
 npm ci                                       # at the repository's root, which installs every workspace
 npm --prefix examples/demo run build:theme
 ```
 
-The demo is one of the root `package.json`'s workspaces, so `@halogenhq/react` and `@halogenhq/core` resolve to `packages/react` and `packages/core` in this repository. The `assets` workflow (`.github/workflows/assets.yml`) rebuilds the theme and fails when the build differs from the committed file.
+The demo is a workspace of the root `package.json`, so `@halogenhq/react` and `@halogenhq/core` resolve to this repository's `packages/react` and `packages/core`. The `assets` workflow (`.github/workflows/assets.yml`) rebuilds the theme, and fails when the build differs from the committed file.
 
 ## Layout
 
 - `src/models/`: the models, with their enums, factories and policies. `AdminPolicy`, in `src/policies/admin.rs`, decides who enters the panel, who reads Analytics and the style guide, and who sees and changes the settings.
-- `src/admin/mod.rs`: the panel, whose parts live in the folders beside it:
-  - `resources/`: one resource for each model;
+- `src/admin/mod.rs`: the panel, with its parts in the folders beside it:
+  - `resources/`: a resource for each model;
   - `relation_managers/`: Staff → Posts and Reviews, Post → Tags, and Venue → Meetups;
   - `actions/`: the record, bulk, resource and form actions, such as `Publish`, `ChangeAuthor`, `AddSpeakers`, `SyncPartnerFeed` and `RegenerateApiToken`, the URL actions `open_original` and `add_comment`, and `ClearMyDrafts` in the user menu;
-  - `pages/`: the Settings page with its page actions, and the Calendar, a custom page;
+  - `pages/`: the Settings page and its page actions, and the Calendar, a custom page;
   - `components/`: the map picker, column and entry of a venue's location;
-  - `dashboard.rs` and `widgets/`: the dashboard with its filters, and every widget, including those above and below a resource's pages;
+  - `dashboard.rs` and `widgets/`: the dashboard and its filters, and all the widgets, those above and below a resource's pages included;
   - `profile.rs`: the profile page;
   - `navigation.rs`: `Desk`, the desks that group the sidebar;
-  - `plugins/redirects/`: the Redirects plugin, with its config section, resource, page and render hook, the listener that keeps a retitled post's old link, and the module in `dist/` that the plugin embeds, which registers the notice as a custom element.
-- `src/listeners.rs` and `src/jobs.rs`: the audit log that commits with each write, and the `ReindexPost` job.
+  - `plugins/redirects/`: the Redirects plugin, with its config section, its resource, page and render hook, the listener that keeps a retitled post's old link, and the module in `dist/` that the plugin embeds and that registers the notice as a custom element.
+- `src/listeners.rs` and `src/jobs.rs`: the audit log, which commits with each write, and the `ReindexPost` job.
 - `src/http/`: the website's own handlers, such as the link of the newsletter's double opt-in.
-- `src/console/mod.rs`: the schedule, which runs `halogen:prune` every hour.
-- `src/docs.rs`: the doctests that compile the code samples of Halogen's guide, READMEs and agent skill against The Forge, so every example comes from its domain.
-- `src/testing.rs`: the test setup. It sets `APP_URL` to `http://localhost` whatever URL the `.env` serves the app at, so the tests compare URLs on one origin.
-- `database/`: the migrations, and a seeder for each desk (`staff.rs`, `newsroom.rs`, `events.rs`, `audience.rs`) with its media.
+- `src/console/mod.rs`: the schedule, which runs `halogen:prune` hourly.
+- `src/docs.rs`: the doctests that compile the code samples of Halogen's guide, its READMEs and its agent skill against The Forge, so that every example comes from the magazine's domain.
+- `src/testing.rs`: the test setup, which sets `APP_URL` to `http://localhost` whatever URL the `.env` serves the app at, so that the tests compare URLs on a single origin.
+- `database/`: the migrations, and one seeder per desk (`staff.rs`, `newsroom.rs`, `events.rs`, `audience.rs`) with its media.
 - `public/`: the logos, the staff's portraits, the asset module (`build/halogen-extensions.js`, with its components in `build/halogen/`) and the compiled theme (`build/halogen/theme.css`).
 - `resources/css/halogen/theme.css`: the theme's entry (see [Building the theme](#building-the-theme)).
-- `resources/js/halogen/`: the components' prop types, generated by ts-rs from their Rust structs.
+- `resources/js/halogen/`: the components' prop types, which ts-rs generates from their Rust structs.
 - `resources/lang/halogen/vi.json`: the panel's messages in Vietnamese.
-- `tests/`: the feature tests, one crate for each area of the domain, all sharing `tests/support`:
+- `tests/`: the feature tests, a crate for each area of the domain, all of which share `tests/support`:
   - `posts`, `comments`, `taxonomy`, `events`, `audience` and `staff`;
   - `pages`: the dashboard, Settings and the Calendar;
-  - `panel`: the login and the auth pages, the shell and its navigation, history, the theme and icons, the time zone, notifications, languages, routes, the Content Security Policy, security events, plugins, and the release checks (the boot check and the doctor);
-  - `smoke`: each resource, walked by each role;
-  - `snapshots`: the posts schema as each role sees it;
+  - `panel`: the login and the auth pages, the shell and its navigation, history, the theme and icons, the time zone, notifications, languages, routes, the Content Security Policy, security events, plugins, and the release checks, which are the boot check and the doctor;
+  - `smoke`: every resource, walked through by every role;
+  - `snapshots`: the posts' schema as each role sees it;
   - `install.rs`: `halogen:install` and the generators, run on the skeleton in `tests/fixtures`.
-- `e2e/`: the browser scenarios, which drive the served app in headless Chromium, once for each renderer the panel runs on.
-- `benches/panel/`: the benchmark, which grows The Forge to a chosen scale and measures the requests its staff make most.
+- `e2e/`: the browser scenarios, which drive the served app in headless Chromium, once per renderer that the panel runs on.
+- `benches/panel/`: the benchmark, which grows The Forge to a chosen scale and measures the requests its staff make most often.
 
 ## Running the tests
 
-The Forge runs on PostgreSQL, MySQL, MariaDB and SQLite, and a Cargo feature picks the driver: `postgres`, the default; `mysql`, which serves MariaDB too; or `sqlite`. `DATABASE_URL` in the environment names the database. `refresh_database` gives each test a database of its own on that server, so the database user needs the right to create databases.
+The Forge runs on PostgreSQL, MySQL, MariaDB and SQLite, and a Cargo feature chooses the driver: `postgres`, which is the default, `mysql`, which also serves MariaDB, or `sqlite`. The environment's `DATABASE_URL` names the database. `refresh_database` gives every test its own database on that server, so the database user must be allowed to create databases.
 
 ```sh
 # PostgreSQL
@@ -124,31 +124,31 @@ DATABASE_URL=mariadb://root@127.0.0.1/halogen_demo cargo test -p halogen-demo --
 DATABASE_URL=sqlite::memory: cargo test -p halogen-demo --no-default-features --features sqlite
 ```
 
-On SQLite each test gets an in-memory database, because the file copies that `refresh_database` makes lock one another when tests run in parallel (upstream ask U31).
+On SQLite, every test gets an in-memory database, since the file copies that `refresh_database` makes lock each other when tests run in parallel (upstream ask U31).
 
 ## Running the E2E scenarios
 
-`e2e/` is a [Playwright](https://playwright.dev) package. Each `*.spec.ts` opens with a comment that says what it covers and what it changes, and `support.ts` holds what the scenarios share:
+`e2e/` is a [Playwright](https://playwright.dev) package. Every `*.spec.ts` begins with a comment that says what it covers and what it changes, and `support.ts` holds what the scenarios have in common:
 
 - the seeded logins;
-- a name unique to each test, under which it creates its records;
+- a name of each test's own, under which it creates its records;
 - axe-core, which fails a page on any serious or critical WCAG 2.2 AA violation;
 - a check that fails a test on a console error, an uncaught exception, or an unexpected request to a Vite dev server.
 
-The scenarios find the page's parts by role, label and text, and the panel's frame by its `data-halogen-*` hooks, so that they hold on every renderer. `e2e/.oxlintrc.json` refuses any other CSS selector, through `eslint-plugin-playwright`'s `no-raw-locators`. Where the page repeats a text, as a live region repeats a toast's, they look inside the part that shows it: `support.ts`'s `toast` finds a toast among the items of the panel's region of toasts.
+To hold on every renderer, the scenarios find the page's parts by role, label and text, and the panel's frame by its `data-halogen-*` hooks. `e2e/.oxlintrc.json` rejects any other CSS selector through `eslint-plugin-playwright`'s `no-raw-locators`. Where a text appears more than once on the page, as a toast's text does in a live region, the scenarios look inside the part that shows it: `support.ts`'s `toast` finds a toast among the items of the panel's toast region.
 
-`renderers` in `playwright.config.ts` lists the renderers the panel runs on, `react` alone, and each runs every scenario in projects named after it, against a server of its own. A scenario about one renderer's internals carries the renderer's tag and runs only in its projects, as the cases of `asset-delivery.spec.ts` and `custom-components.spec.ts` tagged `@react` do.
+`renderers` in `playwright.config.ts` lists the renderers that the panel runs on, which is `react` alone. Every renderer runs all the scenarios in projects named after it, against its own server. A scenario about one renderer's internals carries that renderer's tag and runs only in its projects, as the cases of `asset-delivery.spec.ts` and `custom-components.spec.ts` that are tagged `@react` do.
 
-Every scenario runs, one after another, on a single `migrate:fresh --seed`, with no SQL file. A scenario reads the seed's records, creates whatever it changes under its own names, and counts relative to what it read, so the scenarios pass in any order.
+All the scenarios run one after another on a single `migrate:fresh --seed`, with no SQL file. Each scenario reads the seed's records, creates whatever it changes under its own names, and counts relative to what it read, so the scenarios pass in any order.
 
-Playwright doesn't build the app. Before a run:
+Playwright doesn't build the app, so before a run:
 
 1. Build the app with the engine's feature.
 2. Give it an `.env` with an `APP_KEY`, as [Serving the app](#serving-the-app) shows.
-3. Point `DATABASE_URL`, in the environment, at a database that the run may empty. The config won't start the app without it, so a run never empties the database named in `.env`.
+3. Point `DATABASE_URL`, in the environment, at a database that the run may empty. Without it, the config won't start the app, so a run never empties the database that `.env` names.
 4. Start Docker. `visual.spec.ts` takes its screenshots in the same browser on every machine: the config starts Playwright's Linux image, at the release that `e2e/` installs, as another web server on port `E2E_PORT` + 1000, and the browser of each renderer's `visual.spec.ts` project connects to it. The baselines in `__screenshots__/react/` come from the image's arm64 build, which runs natively on an Apple silicon Mac and on CI's arm64 runner.
 
-The config then runs `migrate:fresh --seed` and serves the app on port 8001, or on `E2E_PORT` when it is set, with each further renderer on the port after. The server runs with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own address and no Node on its `PATH`, and writes its stderr to `SERVER_LOG`, where the `log` mailer leaves the links that `auth-pages.spec.ts` follows.
+The config then runs `migrate:fresh --seed` and serves the app on port 8001, or on `E2E_PORT` if it is set, with each further renderer on the next port. The server runs with `QUEUE_CONNECTION=sync`, with `APP_URL` set to its own address and without Node on its `PATH`, and writes its stderr to `SERVER_LOG`, where the `log` mailer leaves the links that `auth-pages.spec.ts` follows.
 
 ```sh
 cargo build -p halogen-demo            # or --no-default-features --features mysql or sqlite
@@ -162,60 +162,62 @@ E2E_PORT=8002 npx playwright test      # on another port
 npx playwright test --project=react visual --update-snapshots   # the React baselines, after a change of style
 ```
 
-To run the scenarios against an app that is already serving, set `BASE_URL`. That app must hold a fresh seed and write its stderr to `SERVER_LOG`.
+To run the scenarios against an app that is serving already, set `BASE_URL`. That app must hold a fresh seed and write its stderr to `SERVER_LOG`.
 
-CI runs every scenario against PostgreSQL on each change, in the `e2e` job of `.github/workflows/tests.yml` on an `ubuntu-24.04-arm` runner, and keeps the traces of any that fail. The same workflow's `databases` job runs the feature tests and a smoke of four scenarios (`posts-table`, `relation-managers`, `conflict-merge` and `dashboard`) against the oldest and the newest supported release of each engine.
+The screenshots hold still from one day to the next although the seed dates its records from the day of the run. They mask every `<time>`, which `e2e/visual.css` holds at a single width, along with the audience's monthly growth and this month's writer fees. A chart's dates along its x-axis aren't masked, because a mask's box would follow their width and so the day of the run; `visual.css` hides them instead, with `visibility: hidden` on Recharts' `.recharts-xAxis-tick-labels` class, which keeps their place.
+
+On each change, CI runs every scenario against PostgreSQL in the `e2e` job of `.github/workflows/tests.yml`, on an `ubuntu-24.04-arm` runner, and keeps the traces of those that fail. The `databases` job of the same workflow runs the feature tests and a smoke of four scenarios (`posts-table`, `relation-managers`, `conflict-merge` and `dashboard`) against the oldest and the newest supported release of each engine.
 
 | Scenario | Covers |
 |---|---|
-| `posts-table.spec.ts` | The login page's first load, the asset module included, within 169 KB of gzipped JavaScript. Then the posts table: paging, search, sort, filters, selection, a viewer's row and a bulk delete of a writer's own drafts; and the column layout an editor arranges in the column manager's modal and applies, which survives a reload and a removed column, and then resets. |
-| `list-visits.spec.ts` | Partial reloads, prefetch and cache tags on the posts list. The browser keeps the posts search for the sidebar link to return to, keeps no subscribers search, and after a logout shows the next user none of the previous user's searches. |
+| `posts-table.spec.ts` | The login page's first load, the asset module included, within 169 KB of gzipped JavaScript. Then the posts table: paging, search, sort, filters, selection, a viewer's row, and a bulk delete of a writer's own drafts; and the column layout that an editor arranges and applies in the column manager's modal, which survives a reload and a removed column before it resets. |
+| `list-visits.spec.ts` | Partial reloads, prefetching and cache tags on the posts list. The browser remembers the posts search for the sidebar link to return to, remembers no subscribers search, and after a logout shows the next user none of the last user's searches. |
 | `table-defaults.spec.ts` | "Create & create another" on the comment form, and its absence on Issues; the Comments queue's default sort and its arrow; the post rows, which link to their edit page and prefetch it on mousedown under the record's cache tags, which a save invalidates; and a prefetch without side effects. |
-| `list-states.spec.ts` | The comments queue: tabs with their badges, the list query the browser remembers, spam approved from the selection bar, the Post filter, and the poll. On a 390 px phone, the selection bar sits at the bottom of the screen and stays there as the queue scrolls, and selecting moves no row. |
+| `list-states.spec.ts` | The comments queue: its tabs and their badges, the list query that the browser remembers, spam approved from the selection bar, the Post filter, and polling. On a 390 px phone, the selection bar stays at the bottom of the screen while the queue scrolls, and selecting moves no row. |
 | `first-paint.spec.ts` | A cold load of the posts list, which paints the panel's frame before the script arrives, and New post, whose empty form paints before the create page's response. |
-| `reactivity.spec.ts`, `dependent-options.spec.ts`, `responsive-grid.spec.ts` | The post form's conditions; a meetup's capacity, which the server fills from its venue; a post's subcategory, which follows its category; and the post form's grid on either side of `md`. |
+| `reactivity.spec.ts`, `dependent-options.spec.ts`, `responsive-grid.spec.ts` | The post form's conditions; a meetup's capacity, which the server fills from the venue; a post's subcategory, which follows its category; and the post form's grid on both sides of `md`. |
 | `meetup-seats.spec.ts` | The meetup's seats callout, a condition between two fields that the browser decides without a request. |
-| `field-behaviour.spec.ts` | A category's slug that follows its name, and a syndicated post's canonical URL, shown disabled. |
+| `field-behaviour.spec.ts` | A category's slug, which follows its name, and a syndicated post's canonical URL, shown disabled. |
 | `rich-editor.spec.ts`, `markdown-editor.spec.ts` | A post's content, and a comment's body. |
-| `passwords.spec.ts`, `conflict-merge.spec.ts` | The Staff form's password, and two sessions that save the same staff member. |
+| `passwords.spec.ts`, `conflict-merge.spec.ts` | The Staff form's password, and two sessions saving the same member of staff. |
 | `tabs-and-wizard.spec.ts` | The Staff form's vertical tabs, and the Issue wizard, validated over Precognition. |
 | `autosave.spec.ts` | The post form's action bar, which stays in view at the top of the page and says "Unsaved changes"; the autosave, which says "Saved" without a toast and holds across a reload; and saving with ⌘S or Ctrl+S. |
-| `drafts-and-network.spec.ts` | A post's unsaved draft, which Back restores from another panel page and from another site, and which Discard drops; and the Staff form's draft, which keeps no password. Offline: the banner, the Retry toast after a sidebar click, and a post save that says it wasn't saved and goes through once the browser is back online. |
+| `drafts-and-network.spec.ts` | A post's unsaved draft, which Back restores from another page of the panel and from another site, and which Discard drops; and the Staff form's draft, which keeps no password. Offline: the banner, the Retry toast after a click in the sidebar, and a post's save that reports it wasn't saved and goes through once the browser is online again. |
 | `action-modals.spec.ts` | Publish and Change author on a post: Change author opening on the current author, the alert before a half-filled modal closes, Publish's "Schedule instead" stacked on top of it, and where the focus lands after each modal. |
-| `form-actions.spec.ts` | An admin regenerating a staff member's API token beside its field on the Staff form: the field shows the token without a reload, Copy puts it on the clipboard, and the save writes it. |
+| `form-actions.spec.ts` | An admin regenerating a member of staff's API token beside its field on the Staff form: the field shows the token without a reload, Copy puts it on the clipboard, and the save writes it. |
 | `relation-managers.spec.ts` | Staff → Posts and Reviews, and Post → Tags. |
-| `keyboard.spec.ts` | A moderator's command palette on ⌘K or Ctrl+K, which offers the pages they may list and the records they opened last, until a logout; `A` on the focused row of the comments queue, then Enter, to approve; ↑ and ↓ along the queue's rows, with Space and `x` to select; and the shortcut sheet on `?`, which lists the rows' keys and holds the switch that turns single-key shortcuts off. |
+| `keyboard.spec.ts` | A moderator's command palette on ⌘K or Ctrl+K, which offers the pages they may list and the records they opened last, until a logout; `A` on the comments queue's focused row, then Enter, to approve; ↑ and ↓ along the queue's rows, with Space and `x` to select; and the shortcut sheet on `?`, which lists the rows' keys and holds the switch that turns single-key shortcuts off. |
 | `import-export.spec.ts` | A partner's feed imported into Posts through the list's dialog, and the subscribers' workbook, queued and linked from its notification. |
-| `dashboard.spec.ts` | The dashboard's widgets and filters, which role sees which, and the posts' weekly chart. |
+| `dashboard.spec.ts` | The dashboard's widgets and filters, which role sees which widget, and the posts' weekly chart. |
 | `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
 | `auth-pages.spec.ts` | Password reset, email verification and the profile, for a member of staff who has just joined. |
-| `custom-components.spec.ts` | On every renderer: the Redirects plugin's render hook, whose notice is a custom element of the plugin's module, checked with axe; the anvil on the dashboard's navigation item, an icon node; and the `data-halogen-*` hooks. On React: the Calendar page inside the persistent layout, drawn with the panel's exported card and badge and styled by utilities that only the theme compiles; and the venue's map picker, column and entry. |
+| `custom-components.spec.ts` | On every renderer: the Redirects plugin's render hook, whose notice is a custom element of the plugin's module, checked with axe; the anvil on the dashboard's navigation item, an icon node; and the `data-halogen-*` hooks. On React: the Calendar page inside the persistent layout, drawn with the card and badge that the panel exports and styled by utilities that only the theme compiles; and the venue's map picker, column and entry. |
 | `locale.spec.ts` | A browser set to Vietnamese, and the editor's own language. |
-| `time-zones.spec.ts` | A browser in New York that reads the meetups and picks a post's publication time in Hanoi time, and the board member who reads the same moments in Berlin time. |
+| `time-zones.spec.ts` | A browser in New York that reads the meetups, and picks a post's publication time, in Hanoi time, and the board member who reads the same moments in Berlin time. |
 | `panel-shell.spec.ts` | The theme of the first paint, leaving a form with unsaved changes, and an expired CSRF token. |
 | `shell-navigation.spec.ts` | A collapsed sidebar and folded groups that survive a reload, the collapsed sidebar's menus, and a viewer's 403 inside the layout, with axe checking `region`. |
 | `reflow.spec.ts` | Every list, form and page fitting the window at 1280, 1024, 834 and 390 px; the sidebar opening over the page below 1024 px; and on a phone, the sticky top bar, "Back to Posts", and the Settings' tools folded into one menu. |
-| `focus-and-announcements.spec.ts` | The Publish, Change author and Delete modals and the Invite staff slide-over, which keep the focus inside and make the page behind them inert; the posts search's result summary, announced once; and the Staff form's tab, named with its error count after a failed save. |
-| `accessibility.spec.ts` | axe, in light and dark mode, on the login page, the posts' list, create, edit and View pages, the comments queue, the venue and subscriber View pages, Settings, the Calendar and every step of the Issue wizard; the focus after visits, saves, dialogs and deletes; boundaries and focus rings at 3:1 (WCAG 1.4.11, which axe leaves out) on the dashboard, the posts list, a row's menu, the Publish dialog, the post form, the Staff form with its Role options, and Settings; 24 px targets, and 44 px on a phone; and popups that neither slide nor zoom under reduced motion. |
-| `visual.spec.ts` | Precision's screenshot baselines, light and dark, at 390 and 834 px with touch and at 1440 px: the login and forgot-password pages, the dashboard, the posts and subscribers lists, the post form, post 1's View page, the Publish modal and the delete confirmation. |
+| `focus-and-announcements.spec.ts` | The Publish, Change author and Delete modals and the Invite staff slide-over, which keep the focus inside them and make the page behind them inert; the posts search's result summary, announced once; and the Staff form's tab, named with its error count after a failed save. |
+| `accessibility.spec.ts` | axe, in light and dark mode, on the login page, the posts' list, create, edit and View pages, the comments queue, the venue and subscriber View pages, Settings, the Calendar and every step of the Issue wizard; the focus after visits, saves, dialogs and deletes; boundaries and focus rings at 3:1 (WCAG 1.4.11, which axe doesn't check) on the dashboard, the posts list, a row's menu, the Publish dialog, the post form, the Staff form and its Role options, and Settings; targets of 24 px, and 44 px on a phone; and popups that neither slide nor zoom under reduced motion. |
+| `visual.spec.ts` | Precision's screenshot baselines, in light and dark mode, at 390 and 834 px with touch and at 1440 px: the login and forgot-password pages, the dashboard, the posts and subscribers lists, the post form, post 1's View page, the Publish modal and the delete confirmation, with the dates masked or hidden as described above. |
 | `csp.spec.ts` | The panel's strict CSP and its nonce on scripts and style elements, across every kind of page: the auth pages, the dashboard, the lists, the View page, the rich and Markdown editors, the Calendar, the map, the Redirects plugin's pages and its notice's custom element, the Issue wizard, Settings, a 404 and a viewer's 403, the bell, a modal, the import dialog and the collapsed sidebar. |
-| `asset-delivery.spec.ts` | The renderer's bundle, from `/vendor/halogen-react/`, on the posts list and the post form: every script and the stylesheet compressed and `immutable`, each icon a chunk named by its hash, and a reload that revalidates nothing. On the Calendar: `app.js` and the import map's modules loaded once, at their hashes, and imported by no chunk, and the asset module handed the panel's own registry, and on React the panel's own React and Inertia router. |
+| `asset-delivery.spec.ts` | The renderer's bundle, from `/vendor/halogen-react/`, on the posts list and the post form: every script and the stylesheet compressed and `immutable`, each icon a chunk named by its hash, and a reload that revalidates nothing. On the Calendar: `app.js` and the import map's modules loaded once, at their hashes, and imported by no chunk, and the asset module given the panel's own registry, and on React the panel's own React and Inertia router. |
 
 ## Running the benchmark
 
-`benches/panel` grows the subscribers, posts and comments to each scale in `BENCH_ROWS`, one after another. At each scale it measures the requests the staff make most, through the app's whole stack, built in the release profile and called without a socket: each request's p50 and p99 latency, its queries, its payload and its heap, and the initial JavaScript of each of the bundle's pages. It empties the database in `DATABASE_URL` with `migrate:fresh --seed`, so it refuses a database whose name lacks `bench`:
+`benches/panel` grows the subscribers, posts and comments to each scale in `BENCH_ROWS` in turn. At every scale, it measures the requests that the staff make most often, through the app's whole stack, built in the release profile and called without a socket: each request's p50 and p99 latency, its queries, its payload and its heap, and the initial JavaScript of each of the bundle's pages. Because it empties the database in `DATABASE_URL` with `migrate:fresh --seed`, it refuses a database whose name doesn't contain `bench`:
 
 ```sh
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo bench -p halogen-demo --bench panel
 ```
 
-Build it with the engine's feature, as for the tests. `benches/panel/main.rs` lists the other variables: the samples per case, the report's path, and a baseline report to fail against. The `bench` workflow (`.github/workflows/bench.yml`) runs it on every engine at 10,000 and 1,000,000 rows, and fails a pull request that regresses against main's latest report. [Positioning](../../crates/halogen/docs/positioning.md#benchmark) publishes the numbers.
+Build it with the engine's feature, as for the tests. `benches/panel/main.rs` lists the other variables: the samples per case, the report's path, and a baseline report to fail against. The `bench` workflow (`.github/workflows/bench.yml`) runs the benchmark on every engine at 10,000 and 1,000,000 rows, and fails a pull request that regresses against main's latest report. [Positioning](../../crates/halogen/docs/positioning.md#benchmark) publishes the numbers.
 
 ## Coverage map
 
-Each row gives a place in the domain, the reason the feature belongs there, and the page of [Halogen's docs](../../crates/halogen/docs/README.md) that documents it. A change that adds, moves or removes a feature updates its row in the same commit. [Test helpers](#test-helpers) names the area whose tests use each `halogen::testing` helper, [Planned phases](#planned-phases) holds the places that the roadmap's unbuilt features will take, and [Not placed](#not-placed) lists the features that have no honest place in a magazine, each with what covers it instead.
+For each feature, a row names its place in the domain, why it belongs there, and the page of [Halogen's docs](../../crates/halogen/docs/README.md) that documents it. Any change that adds, moves or removes a feature updates its row in the same commit. Three lists close the map: [Test helpers](#test-helpers) gives the area whose tests use each `halogen::testing` helper, [Planned phases](#planned-phases) the places that the roadmap's features take once they are built, and [Not placed](#not-placed) the features with no honest place in a magazine, each with what covers it instead.
 
-**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3, and SQLite. Each engine has its command under [Running the tests](#running-the-tests) and its preset in `.env.example`, and CI runs the whole feature suite and an E2E smoke on the oldest and the newest release of each (`databases` in `.github/workflows/tests.yml`). The SQLite smoke skips `conflict-merge`, whose merged save sometimes loses its toast under database sessions until U19 lands.
+**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3, and SQLite. [Running the tests](#running-the-tests) gives each engine's command, `.env.example` holds its preset, and CI runs the whole feature suite and an E2E smoke on the oldest and the newest release of each (`databases` in `.github/workflows/tests.yml`). On SQLite, the smoke leaves out `conflict-merge`, whose merged save sometimes loses its toast under database sessions until U19 lands.
 
 ### The panel and its shell (`src/admin/mod.rs`)
 
@@ -505,7 +507,7 @@ Each row gives a place in the domain, the reason the feature belongs there, and 
 
 ### Indexes (`database/migrations`)
 
-Lists sort, filter and count in the database, so each place below has the index it needs. Every foreign key has an index, which MySQL and MariaDB create with the constraint and PostgreSQL and SQLite don't, and so does every column that a list sorts or filters on, except the text that a search matches anywhere inside a value. Indexes are named `{table}_{columns}_index`.
+The lists sort, filter and count in the database, and each place below has the index that this takes. Every foreign key has an index, which MySQL and MariaDB create along with the constraint while PostgreSQL and SQLite don't, and so does every column that a list sorts or filters on, apart from text that a search matches anywhere inside a value. Each index is named `{table}_{columns}_index`.
 
 | Index | Place | Why there |
 |---|---|---|
@@ -653,7 +655,7 @@ Lists sort, filter and count in the database, so each place below has the index 
 
 ### Test helpers
 
-The feature tests of the area that owns a feature use its `halogen::testing` helpers:
+Each `halogen::testing` helper is used by the feature tests of the area that owns its feature:
 
 | Helpers | Area | Docs |
 |---|---|---|
@@ -692,7 +694,7 @@ The feature tests of the area that owns a feature use its `halogen::testing` hel
 
 ### Planned phases
 
-Each phase in the table lands its feature at the place its row gives, as the phase's spec says. Some features of phases under way wait on a task or an upstream ask as well, each with the place it will take:
+Each phase in the table below lands its feature at the place that its row gives, as the phase's spec records. Some features of phases that are under way also wait on a task or an upstream ask, each listed here with the place it will take:
 
 - a save's toast from a write hook: "Confirmation email sent" from the subscribers' `after_create` (P13 T13.6);
 - a relationship select among the dashboard's filters: Category (P11 T11.5);
@@ -739,7 +741,7 @@ Each phase in the table lands its feature at the place its row gives, as the pha
 
 ### Not placed
 
-None of these features has an honest place in the domain. Each is settled, with what covers it instead:
+The domain has no honest place for any of these features. Each one is settled, with what covers it instead:
 
 - **Siblings of a placed feature, on its code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`), `ActionResult::danger` (beside `success` and `notify`), `success_notification_title` (beside `failure_notification_title`), `created_notification` (beside `saved_notification`), `edit_page_redirect` (beside `create_page_redirect`), and `@halogenhq/core`'s `formatNumber` (beside `formatDate`, and used by the panel's own columns, stats and charts). Crate unit tests and Vitest cover them, and [the docs](../../crates/halogen/docs/README.md) document them.
 - **A live field's other timings and changes:** `live_on_blur` and `live_debounced`, beside the venue's change, and `FormState::set_options`, `set_hidden`, `set_required` and `set_disabled`, beside `set`. The only change that the magazine's forms look up on the server is a venue picked from a select, and the room only sets a value, as the Issue story block's post will. Crate unit tests (`form/state.rs`), the schema corpus (`live-fields.json`) and Vitest (`use-live-field.test.tsx`) cover them, and [Fields](../../crates/halogen/docs/fields.md#live-fields) documents them.
