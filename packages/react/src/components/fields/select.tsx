@@ -1,18 +1,11 @@
-import {
-    descriptionId,
-    errorId,
-    type FieldProps,
-    type OptionLabels,
-    type Select,
-    type SelectOption,
-} from '@halogenhq/core';
+import { errorId, type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear, type ListData } from '@ui-sdk/react/select';
 import { XIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import {
     Combobox,
@@ -85,8 +78,7 @@ type Choice = {
  */
 export function SelectField(props: Props) {
     const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } = props;
-    const { name, required, placeholder, helperText, searchable, multiple, relationship, optionsFrom, boolean } =
-        component;
+    const { name, required, placeholder, searchable, multiple, relationship, optionsFrom, boolean } = component;
     const url = `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options`;
     // A boolean select sends `true` and `false` rather than their keys.
     const onChange = (next: FormDataConvertible) =>
@@ -162,7 +154,7 @@ export function SelectField(props: Props) {
             ) : (
                 <PlainSingle {...single} />
             )}
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             {dependent?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>

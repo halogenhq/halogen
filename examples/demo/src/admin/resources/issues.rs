@@ -1,7 +1,7 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{
-    Builder, Callout, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step, TextInput,
-    Textarea, ToggleButtons, Wizard, field,
+    Builder, Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step,
+    TextInput, Textarea, ToggleButtons, Wizard, field,
 };
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
@@ -114,6 +114,7 @@ impl IssueResource {
                             .label("Send at")
                             .timezone(SEND_ZONE)
                             .default_with(|_: &User| next_monday_morning())
+                            .after_date(Date::Now)
                             .visible_when(field(Issue::status).eq("scheduled"))
                             .required_when(field(Issue::status).eq("scheduled")),
                     )),

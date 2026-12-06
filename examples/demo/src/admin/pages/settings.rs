@@ -38,7 +38,7 @@ pub struct Settings {
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
-            Section::new("Publication").schema((
+            Section::new("Publication").inline_label().schema((
                 TextInput::new(Settings::site_name).required().max_length(100),
                 TextInput::new(Settings::tagline).max_length(255),
                 TextInput::new(Settings::contact_email)

@@ -1,6 +1,6 @@
 import { loginLabel, translator, type SharedProps } from '@halogenhq/core';
 import { Form, Link, usePage } from '@inertiajs/react';
-import { Button } from '@/components/ui/button';
+import { SubmitButton } from '@/components/submit-button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
@@ -16,7 +16,7 @@ export default function RequestPasswordReset() {
     const login = panel.loginField;
 
     return (
-        <Form action={`${panel.path}/forgot-password`} method="post">
+        <Form action={`${panel.path}/forgot-password`} method="post" noValidate>
             {({ errors, processing }) => (
                 <FieldGroup>
                     <Field data-invalid={!!errors[login]}>
@@ -32,9 +32,9 @@ export default function RequestPasswordReset() {
                         />
                         <FieldError>{errors[login]}</FieldError>
                     </Field>
-                    <Button type="submit" disabled={processing} className="w-full">
+                    <SubmitButton pending={processing} className="w-full">
                         {t('auth.password_reset.request.action')}
-                    </Button>
+                    </SubmitButton>
                     <Link
                         href={`${panel.path}/login`}
                         className="text-center text-sm underline-offset-4 hover:underline"

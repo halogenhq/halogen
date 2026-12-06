@@ -1,7 +1,7 @@
-import { descriptionId, errorId, type CheckboxList, type FieldProps, type SelectOption } from '@halogenhq/core';
+import { errorId, type CheckboxList, type FieldProps, type SelectOption } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { GridLayout, gridColumns } from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,7 +19,7 @@ type Props = FieldProps<CheckboxList> & { optionsUrl: string };
  */
 export function CheckboxListField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, helperText, bulkToggleable, relationship } = component;
+    const { name, bulkToggleable, relationship } = component;
     const related = useRelatedOptions(
         relationship ? `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options` : null,
     );
@@ -86,7 +86,7 @@ export function CheckboxListField(props: Props) {
             {related?.loaded && !related.failed && options.length === 0 && (
                 <FieldDescription>{t('forms.fields.select.empty')}</FieldDescription>
             )}
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );

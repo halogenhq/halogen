@@ -29,6 +29,11 @@ The first public release.
   - `after_state_hydrated` and `mutate_dehydrated_state` change a field's value as the form fills and once it validates, typed by the column; `dehydrated_when_hidden()` keeps a hidden field's value.
   - `Derive::Uppercase`, `Derive::Trim` and `derive_from_template(columns, "{} | {}")` join the derivations.
   - `Form::disabled_when(..)` makes an edit form read-only over its stored record, and a resource's `form_locked(record, user)` does so with a reason, refusing a save with `409`.
+  - A required field's label carries a mark that screen readers read as "required", following `required`, `required_on` and `required_when`; `without_required_mark()` leaves it out.
+  - Every panel form is `noValidate`, so the server's errors show under each field instead of the browser's bubble, and each submit button shows a spinner and `aria-busy` while it waits, keeping its width.
+  - `live_validation()`, or the panel's `FormDefaults::live_validation()`, validates a field on blur through Precognition's `Validate-Only`, which writes nothing.
+  - `Text::markdown(..)` hints and helper text, sanitized on the server, with `hint_color` and `hint_icon_tooltip`; `inline_label()` on fields and layouts; and typed `after_label` and `below_content` slots, such as `Slot::character_count()`.
+  - Rules: `required_unless`, `required_with`, `required_without`, `required_if_accepted`, `starts_with`, `ends_with`, `doesnt_start_with`, `doesnt_end_with`, `not_regex`, `ascii`, `ulid`, `mac_address`, `ipv4`, `ipv6`, `different`, `exists_in(Model::col)` and `exists_in_where`, and a picker's `after_date` and `before_date` with `Date::Now` or `Date::Today`, read through Laravel for Rust's clock.
 - **Tables**
   - Columns: `TextColumn`, `BadgeColumn`, `BooleanColumn`, `DateColumn`.
   - Filters: `TernaryFilter`, `SelectFilter`, with static or relationship options.

@@ -4,6 +4,7 @@ import { CheckIcon } from 'lucide-react';
 import { createContext, use, useState, type ReactNode } from 'react';
 import { announce } from '@ui-sdk/core';
 import { Icon } from '@/components/icon';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
@@ -131,16 +132,15 @@ export function WizardLayout({ steps, renderStep, validate, validating, processi
                     actions?.submit
                 ) : (
                     // The form's default button, so that Enter in a field goes to the next step rather than saving.
-                    <Button
-                        type="submit"
-                        disabled={validating}
+                    <SubmitButton
+                        pending={validating}
                         onClick={(event) => {
                             event.preventDefault();
                             next();
                         }}
                     >
                         {t('forms.wizard.next')}
-                    </Button>
+                    </SubmitButton>
                 )}
                 {actions?.cancel}
             </div>

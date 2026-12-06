@@ -25,7 +25,7 @@ use halogen::form::FormState;
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid,
     Group, Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor,
-    RichEditorTool, Section, Select, Step, Tab, Tabs, TagsInput, TextInput, Textarea, TimePicker, Toggle,
+    RichEditorTool, Section, Select, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle,
     ToggleButtons, Wizard, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
@@ -1187,6 +1187,69 @@ fn field_state() -> Vec<Value> {
     ]
 }
 
+fn field_presentation() -> Vec<Value> {
+    vec![
+        form(
+            "a required field's mark, its Markdown hint in a color with a tooltip on its icon, and its Markdown helper \
+             text",
+            Operation::Create,
+            Form::<Post>::new().components((TextInput::new(Post::title)
+                .required()
+                .hint(Text::markdown("Starts with `https://`"))
+                .hint_color(Color::Warning)
+                .hint_icon(Icon::Info)
+                .hint_icon_tooltip("Readers follow this link from feeds.")
+                .helper_text(Text::markdown("Read [the style guide](https://theforge.test/style)."))
+                .live_validation(),)),
+            json!({}),
+            vec![
+                role("textbox", "Title"),
+                text("*"),
+                text("required"),
+                text("https://"),
+                role("link", "the style guide"),
+            ],
+        ),
+        form(
+            "a required field without its mark, a slot after a label and a character count under an input",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                TextInput::new(Post::slug)
+                    .required()
+                    .without_required_mark()
+                    .after_label(Slot::text("Public").with_icon(Icon::Globe).color(Color::Info)),
+                TextInput::new(Post::excerpt)
+                    .max_length(160)
+                    .below_content(Slot::character_count()),
+            )),
+            json!({ "slug": "rust-in-production", "excerpt": "What a year of Rust services taught us." }),
+            vec![
+                role("textbox", "Slug"),
+                text("Public"),
+                role("textbox", "Excerpt"),
+                text("39 / 160"),
+            ],
+        ),
+        form(
+            "a section whose fields' labels sit beside their inputs, and a field whose label does",
+            Operation::Create,
+            Form::<Staff>::new().components((
+                Section::new("Contact")
+                    .inline_label()
+                    .schema((TextInput::new(Staff::email).email(), TextInput::new(Staff::phone).tel())),
+                TextInput::new(Staff::website).url().inline_label(),
+            )),
+            json!({}),
+            vec![
+                role("heading", "Contact"),
+                role("textbox", "Email"),
+                role("textbox", "Phone"),
+                role("textbox", "Website"),
+            ],
+        ),
+    ]
+}
+
 fn form_actions() -> Vec<Value> {
     vec![with_props(
         form(
@@ -2260,6 +2323,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "field-state",
             "Fields that derive in uppercase, trimmed or from a template, and one that keeps its value while hidden.",
             field_state(),
+        ),
+        (
+            "field-presentation",
+            "Required marks, Markdown hints and helper text, slots, a character count and inline labels.",
+            field_presentation(),
         ),
         ("text-entry", "TextEntry.", text_entry()),
         ("icon-entry", "IconEntry.", icon_entry()),

@@ -1,10 +1,10 @@
-import { descriptionId, errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
+import { errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
-import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
+import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 
@@ -18,7 +18,7 @@ type Row = { key: string; value: string };
  */
 export function KeyValueField(props: FieldProps<KeyValue>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { helperText, keyPlaceholder, valuePlaceholder, readOnly } = component;
+    const { keyPlaceholder, valuePlaceholder, readOnly } = component;
     const t = useTranslator();
     const keyLabel = component.keyLabel ?? t('forms.fields.key_value.key');
     const valueLabel = component.valueLabel ?? t('forms.fields.key_value.value');
@@ -95,7 +95,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     </Button>
                 )}
             </div>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );

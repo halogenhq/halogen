@@ -29,7 +29,9 @@
 
 **T27.6 notes**
 
-- **A time to come:** `.after_date(Date::Now)` on a `DateTimePicker` compares with the current time, as Laravel's `after:now`, which laravel-rust 0.2.0 has no rule for (U46: `after_today` compares dates in UTC). Demo: Publish's "Schedule instead" (`SchedulePost::publish_on`, `src/admin/actions/schedule_post.rs`), which checks for a time to come in `handle` until then.
+- **A time to come:** `.after_date(Date::Now)` on a `DateTimePicker` compares with the current time, as Laravel's `after:now`, which laravel-rust 0.2.0 has no rule for (U46: `after_today` compares dates in UTC). Halogen's own rule implements the public `ValidationRule` and reads `laravel::now()`, so a test's `travel_to` moves it (D38's first case); `Date::Today` compares the day in the picker's zone. Demo: Issue `send_at` and Publish's "Schedule instead" (`SchedulePost::publish_on`, `src/admin/actions/schedule_post.rs`), whose `handle` leaves the check to the rule.
+- **`exists_in(Model::col)`** takes the column's `Exists` rule through `HasExistsRule<M>`, which `halogen::columns!` implements for each column of the model, as `HasUniqueRule` does; `exists_in_where` scopes it. Every reference in The Forge is a relationship field, which checks its own key, so it is in the demo's "Not placed" list.
+- **Live validation's reach:** a field's `live_validation()` posts to the form's own route with `Precognition-Validate-Only`. Resource, relation manager and schema page forms have Precognition on those routes; an action modal's run route (`relation_managers::actions::store` and the form actions) doesn't, so an action's fields wait for the run.
 
 **Acceptance**
 - Posting a value for a disabled or non-editable field leaves the column unchanged (feature test).

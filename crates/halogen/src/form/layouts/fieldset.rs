@@ -57,6 +57,13 @@ impl<C: ?Sized> Fieldset<C> {
         self
     }
 
+    /// Puts the labels of the fields inside beside their inputs rather than above them, from the
+    /// `sm` breakpoint up, as each field's own `inline_label` does.
+    pub fn inline_label(mut self) -> Self {
+        self.group = self.group.inline_label();
+        self
+    }
+
     /// Starts the fieldset at a column of its parent's grid: a number from the `sm` breakpoint up,
     /// or [`Breakpoints`] of them.
     pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
@@ -72,6 +79,7 @@ impl<C: ?Sized> Fieldset<C> {
             contained: self.contained,
             column_span: group.column_span,
             column_start: group.column_start,
+            inline_label: group.inline_label,
             visibility: group.visibility,
             children: group.children,
         }

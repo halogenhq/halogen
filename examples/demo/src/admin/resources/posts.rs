@@ -6,7 +6,7 @@ use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, FormData, Grid, Hidden, Operation,
-    Radio, RichEditor, RichEditorTool, Section, Select, TextInput, Textarea, Toggle, ToggleButtons, field,
+    Radio, RichEditor, RichEditorTool, Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
@@ -188,6 +188,7 @@ impl PostResource {
                 .max_length(500)
                 .required_if(Post::stage, Stage::Ready)
                 .helper_text("The teaser under the headline, which a post needs before it's ready.")
+                .below_content(Slot::character_count())
                 .column_span_full(),
             // The title is the page's `h1`, and images stay on the private disk.
             RichEditor::new(Post::content)
@@ -260,8 +261,10 @@ impl PostResource {
                     .label("Canonical URL")
                     .url()
                     .disabled()
-                    .hint("Set on import")
-                    .hint_icon(Icon::Lock),
+                    .hint(Text::markdown("Set on **import**"))
+                    .hint_color(Color::Info)
+                    .hint_icon(Icon::Lock)
+                    .hint_icon_tooltip("An imported post points search engines at the address where it first ran."),
             )),
             TextEntry::new(Post::created_at)
                 .label("Created")

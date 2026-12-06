@@ -41,7 +41,7 @@ import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import * as fileUpload from '@/components/fields/file-upload';
 import * as grid from '@/components/fields/grid';
@@ -61,7 +61,7 @@ import * as callout from '@/components/layouts/callout';
 import * as fieldset from '@/components/layouts/fieldset';
 import * as tabs from '@/components/layouts/tabs';
 import * as wizard from '@/components/layouts/wizard';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { Field, FieldError } from '@/components/ui/field';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useLiveField } from '@/hooks/use-live-field';
 import { useTranslator } from '@/lib/i18n';
@@ -92,6 +92,8 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files'>> & {
     files?: Props['files'];
     /** What the ids of the controls start with: a repeater item's path, such as `members.0.`. */
     idPrefix?: string;
+    /** Whether a layout around the components puts their fields' labels beside their inputs. */
+    inlineLabel?: boolean;
 };
 
 const formColumns: Breakpoints<number> = { sm: 2 };
@@ -172,7 +174,7 @@ function Items({
                 <div
                     key={component.name}
                     hidden={state.hidden}
-                    className={cn('min-w-0', span.className)}
+                    className={cn('min-w-0', inlineLabel(component, context), span.className)}
                     style={span.style}
                 >
                     <HostField
@@ -212,7 +214,14 @@ function Items({
                     className={cn('min-w-0', span.className)}
                     style={span.style}
                 >
-                    <Layout component={component} context={context} />
+                    <Layout
+                        component={component}
+                        context={
+                            'inlineLabel' in component && component.inlineLabel
+                                ? { ...context, inlineLabel: true }
+                                : context
+                        }
+                    />
                 </div>
             );
         }
@@ -250,7 +259,7 @@ function Items({
             <div
                 key={component.name}
                 hidden={state.hidden}
-                className={cn('min-w-0', span.className)}
+                className={cn('min-w-0', inlineLabel(component, context), span.className)}
                 style={span.style}
             >
                 <BuiltinField
@@ -498,9 +507,7 @@ function HostField({ component, state, context }: { component: CustomField; stat
         <Field data-invalid={!!props.error}>
             <FieldHeading component={component} id={props.id} />
             <HostComponent name={component.component} props={props} fallback={<ControlPlaceholder />} />
-            {component.helperText && (
-                <FieldDescription id={descriptionId(props.id)}>{component.helperText}</FieldDescription>
-            )}
+            <FieldHelperText component={component} id={props.id} value={props.value} />
             <FieldError id={errorId(props.id)}>{props.error}</FieldError>
         </Field>
     );
@@ -519,7 +526,7 @@ function controlProps(
     live: ReturnType<typeof useLiveField>,
 ) {
     const { store } = context;
-    const { name, helperText, hint, hintIcon } = component;
+    const { name } = component;
     const error = store.errors[name];
     const id = (context.idPrefix ?? '') + name;
     return {
@@ -528,7 +535,7 @@ function controlProps(
         onBlur: live.onBlur,
         id,
         ariaDescribedBy:
-            [helperText && descriptionId(id), (hint || hintIcon) && hintId(id), error && errorId(id)]
+            [hasHelperText(component) && descriptionId(id), hasHint(component) && hintId(id), error && errorId(id)]
                 .filter(Boolean)
                 .join(' ') || undefined,
         error,
@@ -545,6 +552,20 @@ function controlProps(
 /** Whether the conditions of a layout or a callout hide it over the values that the form submits. */
 function isHiddenByConditions(component: LayoutComponent | ContentComponent, values: FormStore['submitted']) {
     return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
+}
+
+/**
+ * From the `sm` breakpoint up, the classes that put a field's label beside its control when the field or a layout
+ * around it asks to: the field's heading takes the first of three columns, and its control, helper text and error the
+ * other two, under one another. A popup that renders in place keeps out of the grid.
+ */
+function inlineLabel(component: FormField, context: Context) {
+    if (!component.inlineLabel && !context.inlineLabel) return undefined;
+    return cn(
+        'sm:[&>[role=group]]:grid sm:[&>[role=group]]:grid-cols-3 sm:[&>[role=group]]:items-start sm:[&>[role=group]]:gap-x-4',
+        'sm:[&>[role=group]>:not([popover])]:col-span-2 sm:[&>[role=group]>:not([popover])]:col-start-2',
+        'sm:[&>[role=group]>:first-child]:col-span-1 sm:[&>[role=group]>:first-child]:col-start-1 sm:[&>[role=group]>:first-child]:row-start-1 sm:[&>[role=group]>:first-child]:pt-2',
+    );
 }
 
 /** Whether the field's control shows a read-only value itself, as a text input does. */

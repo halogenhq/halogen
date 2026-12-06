@@ -94,6 +94,68 @@ describe('TextInputField', () => {
     });
 });
 
+describe("a field's label and helper text", () => {
+    it('marks a required field beside its label, for sight and for screen readers alike', () => {
+        controlled('', (props) => <TextInputField component={{ ...base, required: true }} {...props} />);
+        const input = screen.getByLabelText('Title', { exact: true });
+        expect(input).toHaveProperty('required', true);
+        const label = document.querySelector('label[for="title"]')!;
+        const mark = label.nextElementSibling!;
+        expect(mark.getAttribute('aria-hidden')).toBe('true');
+        expect(mark.textContent).toBe('*');
+        expect(mark.nextElementSibling?.className).toContain('sr-only');
+        expect(mark.nextElementSibling?.textContent).toBe('required');
+    });
+
+    it('leaves the mark out when the field opts out, and of an optional field', () => {
+        controlled('', (props) => (
+            <TextInputField component={{ ...base, required: true, withoutRequiredMark: true }} {...props} />
+        ));
+        expect(screen.queryByText('*')).toBeNull();
+        cleanup();
+        controlled('', (props) => <TextInputField component={base} {...props} />);
+        expect(screen.queryByText('*')).toBeNull();
+    });
+
+    it("shows the server's HTML for a Markdown hint and helper text, in the hint's color", () => {
+        const component = {
+            ...base,
+            hintHtml: 'Starts with <code>https://</code>',
+            hintColor: 'warning' as const,
+            helperTextHtml: 'See <a href="https://theforge.test/style">the style guide</a>.',
+        };
+        controlled('', (props) => <TextInputField component={component} {...props} />);
+        const hint = document.getElementById('title-hint')!;
+        expect(hint.querySelector('code')?.textContent).toBe('https://');
+        expect(hint.className).toContain('text-warning-text');
+        const description = document.getElementById('title-description')!;
+        expect(description.querySelector('a')?.getAttribute('href')).toBe('https://theforge.test/style');
+    });
+
+    it("gives the hint's icon a tooltip that the keyboard reaches", async () => {
+        const component = { ...base, hintIcon: 'info' as const, hintIconTooltip: 'Shown in search results.' };
+        controlled('', (props) => <TextInputField component={component} {...props} />);
+        const trigger = document.getElementById('title-hint')!.querySelector('button')!;
+        fireEvent.focus(trigger);
+        expect(await screen.findByText('Shown in search results.')).toBeTruthy();
+    });
+
+    it('shows its slots after the label and under the input, and counts the characters it holds', () => {
+        const component = {
+            ...base,
+            maxLength: 10,
+            afterLabel: [{ type: 'text' as const, text: 'Public', icon: 'globe' as const }],
+            belowContent: [{ type: 'characterCount' as const }],
+        };
+        const { set } = controlled('Rust', (props) => <TextInputField component={component} {...props} />);
+        expect(screen.getByText('Public')).toBeTruthy();
+        expect(screen.getByText('4 / 10')).toBeTruthy();
+        set('Rust and Laravel');
+        const count = screen.getByText('16 / 10');
+        expect(count.className).toContain('text-danger-text');
+    });
+});
+
 describe('TextareaField', () => {
     it('shows the value and writes the text, or null when a nullable column is cleared', () => {
         const component = { ...base, nullable: true };

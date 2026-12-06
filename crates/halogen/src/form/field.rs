@@ -16,11 +16,12 @@ use super::input::FormValue;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
 use super::state::StateHook;
+use super::text::{Slot, Text};
 use crate::action::form_action::FormActionEntry;
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, label_for};
 use crate::resource::{BoxFuture, RecordOptions};
-use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Visibility};
+use crate::schema::{Breakpoints, Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Visibility};
 
 /// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
@@ -36,10 +37,16 @@ pub struct Field {
     disabled_on: Vec<Operation>,
     read_only: bool,
     placeholder: Option<String>,
-    helper_text: Option<String>,
-    hint: Option<String>,
+    helper_text: Option<Text>,
+    hint: Option<Text>,
+    hint_color: Option<Color>,
     hint_icon: Option<Icon>,
+    hint_icon_tooltip: Option<String>,
     hidden_label: bool,
+    inline_label: bool,
+    without_required_mark: bool,
+    after_label: Vec<Slot>,
+    below_content: Vec<Slot>,
     autofocus: bool,
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
@@ -73,6 +80,7 @@ pub struct Field {
     value_type: Option<&'static str>,
     unique_where: Option<UniqueWhere>,
     live: Option<LiveField>,
+    live_validation: Option<bool>,
     after_state_updated: Option<StateHook>,
     actions: FieldActions,
 }
@@ -106,8 +114,14 @@ impl Field {
             placeholder: None,
             helper_text: None,
             hint: None,
+            hint_color: None,
             hint_icon: None,
+            hint_icon_tooltip: None,
             hidden_label: false,
+            inline_label: false,
+            without_required_mark: false,
+            after_label: Vec::new(),
+            below_content: Vec::new(),
             autofocus: false,
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
@@ -141,6 +155,7 @@ impl Field {
             value_type: None,
             unique_where: None,
             live: None,
+            live_validation: None,
             after_state_updated: None,
             actions: FieldActions::default(),
         }
@@ -400,6 +415,7 @@ impl Field {
             name: self.name.into(),
             label: self.label(),
             required,
+            without_required_mark: self.without_required_mark,
             required_on: if required {
                 Vec::new()
             } else {
@@ -414,10 +430,17 @@ impl Field {
             dehydrated_when_hidden: self.dehydrated_when_hidden,
             read_only: self.read_only,
             placeholder: self.placeholder.clone(),
-            helper_text: self.helper_text.clone(),
-            hint: self.hint.clone(),
+            helper_text: self.helper_text.as_ref().and_then(Text::plain_text),
+            helper_text_html: self.helper_text.as_ref().and_then(Text::html),
+            hint: self.hint.as_ref().and_then(Text::plain_text),
+            hint_html: self.hint.as_ref().and_then(Text::html),
+            hint_color: self.hint_color,
             hint_icon: self.hint_icon,
+            hint_icon_tooltip: self.hint_icon_tooltip.clone(),
             hidden_label: self.hidden_label,
+            inline_label: self.inline_label,
+            after_label: self.after_label.iter().map(Slot::to_schema).collect(),
+            below_content: self.below_content.iter().map(Slot::to_schema).collect(),
             autofocus: self.autofocus,
             column_span: self.column_span,
             column_start: self.column_start,
@@ -432,6 +455,7 @@ impl Field {
                 .after_state_updated
                 .as_ref()
                 .map(|_| self.live.unwrap_or(super::live::ON_CHANGE)),
+            live_validation: self.has_live_validation(),
             hint_actions: self.actions.hint.iter().map(FormActionEntry::to_schema).collect(),
             prefix_actions: self.actions.prefix.iter().map(FormActionEntry::to_schema).collect(),
             suffix_actions: self.actions.suffix.iter().map(FormActionEntry::to_schema).collect(),
@@ -507,20 +531,61 @@ impl Field {
         self.placeholder = Some(placeholder);
     }
 
-    pub(crate) fn set_helper_text(&mut self, helper_text: String) {
+    pub(crate) fn set_helper_text(&mut self, helper_text: Text) {
         self.helper_text = Some(helper_text);
     }
 
-    pub(crate) fn set_hint(&mut self, hint: String) {
+    pub(crate) fn set_hint(&mut self, hint: Text) {
         self.hint = Some(hint);
+    }
+
+    pub(crate) fn set_hint_color(&mut self, color: Color) {
+        self.hint_color = Some(color);
     }
 
     pub(crate) fn set_hint_icon(&mut self, icon: Icon) {
         self.hint_icon = Some(icon);
     }
 
+    pub(crate) fn set_hint_icon_tooltip(&mut self, tooltip: String) {
+        self.hint_icon_tooltip = Some(tooltip);
+    }
+
     pub(crate) fn hide_label(&mut self) {
         self.hidden_label = true;
+    }
+
+    pub(crate) fn set_inline_label(&mut self) {
+        self.inline_label = true;
+    }
+
+    pub(crate) fn hide_required_mark(&mut self) {
+        self.without_required_mark = true;
+    }
+
+    #[track_caller]
+    pub(crate) fn add_after_label(&mut self, slot: Slot) {
+        assert!(
+            !slot.is_character_count(),
+            "a character count shows under the input: give it to `below_content`"
+        );
+        self.after_label.push(slot);
+    }
+
+    pub(crate) fn add_below_content(&mut self, slot: Slot) {
+        self.below_content.push(slot);
+    }
+
+    pub(crate) fn set_live_validation(&mut self, live: bool) {
+        self.live_validation = Some(live);
+    }
+
+    /// Whether the server validates the field as the user leaves it: as its `live_validation` or
+    /// `without_live_validation` says, or else as the panel's
+    /// [`FormDefaults`](super::FormDefaults) do.
+    pub fn has_live_validation(&self) -> bool {
+        self.live_validation
+            .unwrap_or_else(|| FormDefaults::current().has_live_validation())
     }
 
     pub(crate) fn set_autofocus(&mut self) {
@@ -1048,6 +1113,92 @@ macro_rules! field {
                 self
             }
 
+            /// Requires a value unless `column`'s field holds `value`, as in
+            /// `required_unless(Post::status, Status::Draft)`: a shorthand for
+            /// `required_when(field(column).eq(value).not())`, which the browser checks too. It adds to
+            /// the field's other `required_*` and `required_when`: any of them requires it.
+            ///
+            /// # Panics
+            ///
+            /// When `value` doesn't serialize to JSON, so that the panel fails to boot.
+            #[track_caller]
+            pub fn required_unless<C: $crate::ModelColumn<M>>(mut self, column: C, value: impl Into<C::Value>) -> Self
+            where
+                C::Value: ::serde::Serialize,
+            {
+                let value = $crate::form::field::rule_value(value.into());
+                self.field.add_required_when($crate::schema::Expr::Not {
+                    expr: ::std::boxed::Box::new($crate::schema::Expr::Eq {
+                        field: column.name().into(),
+                        value,
+                    }),
+                });
+                self
+            }
+
+            /// Requires a value while `column`'s field is filled, as in
+            /// `required_with(Speaker::keynote)`, which the browser checks too. Each call adds a
+            /// column, and any of them requires it, as Laravel's `required_with` does.
+            pub fn required_with<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
+                self.field.add_required_when($crate::schema::Expr::Filled {
+                    field: column.name().into(),
+                });
+                self
+            }
+
+            /// Requires a value while `column`'s field is blank, as Laravel's `required_without` does.
+            /// Each call adds a column, and any of them requires it.
+            pub fn required_without<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
+                self.field.add_required_when($crate::schema::Expr::Not {
+                    expr: ::std::boxed::Box::new($crate::schema::Expr::Filled {
+                        field: column.name().into(),
+                    }),
+                });
+                self
+            }
+
+            /// Requires a value while `column`'s switch or checkbox is on, as Laravel's
+            /// `required_if_accepted` does. The browser checks it too.
+            pub fn required_if_accepted<C>(mut self, column: C) -> Self
+            where
+                C: $crate::ModelColumn<M>,
+                C::Value: $crate::Boolean,
+            {
+                self.field.add_required_when($crate::schema::Expr::IsTrue {
+                    field: column.name().into(),
+                });
+                self
+            }
+
+            /// Requires a value other than `column`'s field's, as in `different(User::email)`.
+            pub fn different<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::Different,
+                    ::laravel::validation::Rule::different(column.name()),
+                );
+                self
+            }
+
+            /// Requires a value that some record of another model holds in `column`, as in
+            /// `exists_in(Category::id)`, which laravel-rust's `exists` rule checks in the
+            /// database.
+            pub fn exists_in<N, C: $crate::macro_support::HasExistsRule<N>>(self, column: C) -> Self {
+                self.exists_in_where(column, |rule| rule)
+            }
+
+            /// Requires a value that one of the records that `scope` leaves holds in `column`, as in
+            /// `exists_in_where(Category::id, |rule| rule.filter(Category::archived.eq(false)))`.
+            /// `scope` takes laravel-rust's `Exists` builder for the column.
+            pub fn exists_in_where<N, C: $crate::macro_support::HasExistsRule<N>>(
+                mut self,
+                column: C,
+                scope: impl FnOnce(C::Exists) -> C::Exists,
+            ) -> Self {
+                let rule = scope(column.exists_rule()).into();
+                self.field.rules_mut().add($crate::form::RuleKind::Exists, rule);
+                self
+            }
+
             /// Requires the field to be left empty, as Laravel's `prohibited` does.
             pub fn prohibited(mut self) -> Self {
                 self.field
@@ -1277,15 +1428,23 @@ macro_rules! field {
                 self
             }
 
-            /// Shows a hint below the field.
-            pub fn helper_text(mut self, text: impl Into<String>) -> Self {
+            /// Shows a hint below the field: words, or [`Text::markdown`]($crate::form::Text::markdown),
+            /// which the server renders and sanitizes.
+            pub fn helper_text(mut self, text: impl Into<$crate::form::Text>) -> Self {
                 self.field.set_helper_text(text.into());
                 self
             }
 
-            /// Shows a short note beside the label, such as "Optional".
-            pub fn hint(mut self, hint: impl Into<String>) -> Self {
+            /// Shows a short note beside the label, such as "Optional": words, or
+            /// [`Text::markdown`]($crate::form::Text::markdown).
+            pub fn hint(mut self, hint: impl Into<$crate::form::Text>) -> Self {
                 self.field.set_hint(hint.into());
+                self
+            }
+
+            /// Colors the [`hint`](Self::hint) and its icon.
+            pub fn hint_color(mut self, color: $crate::Color) -> Self {
+                self.field.set_hint_color(color);
                 self
             }
 
@@ -1295,9 +1454,66 @@ macro_rules! field {
                 self
             }
 
+            /// Gives the [`hint_icon`](Self::hint_icon) a tooltip, which the keyboard reaches too, and
+            /// which screen readers read out as the icon's description.
+            pub fn hint_icon_tooltip(mut self, tooltip: impl Into<String>) -> Self {
+                self.field.set_hint_icon_tooltip(tooltip.into());
+                self
+            }
+
             /// Hides the label from sight. Screen readers still read it out.
             pub fn hidden_label(mut self) -> Self {
                 self.field.hide_label();
+                self
+            }
+
+            /// Puts the label beside the input rather than above it, from the `sm` breakpoint up. A
+            /// layout's `inline_label` does it for every field inside.
+            pub fn inline_label(mut self) -> Self {
+                self.field.set_inline_label();
+                self
+            }
+
+            /// Leaves out the mark that the label of a required field shows. The field is still
+            /// required.
+            pub fn without_required_mark(mut self) -> Self {
+                self.field.hide_required_mark();
+                self
+            }
+
+            /// Shows `slot` after the label, before the hint, as in
+            /// `after_label(Slot::text("Public").with_icon(Icon::Globe))`. Each call adds one.
+            ///
+            /// # Panics
+            ///
+            /// On [`Slot::character_count`]($crate::form::Slot::character_count), which shows under the input.
+            #[track_caller]
+            pub fn after_label(mut self, slot: $crate::form::Slot) -> Self {
+                self.field.add_after_label(slot);
+                self
+            }
+
+            /// Shows `slot` under the input, after the helper text, as in
+            /// `below_content(Slot::character_count())`. Each call adds one.
+            pub fn below_content(mut self, slot: $crate::form::Slot) -> Self {
+                self.field.add_below_content(slot);
+                self
+            }
+
+            /// Validates the field on the server once the user leaves it after changing it, so its
+            /// error shows before the form is submitted, through a Precognition request that names
+            /// it alone and writes nothing. The panel's
+            /// [`FormDefaults::live_validation`]($crate::form::FormDefaults::live_validation) does
+            /// it for every field.
+            pub fn live_validation(mut self) -> Self {
+                self.field.set_live_validation(true);
+                self
+            }
+
+            /// Waits for the form's submit to validate the field, even when the panel's
+            /// [`FormDefaults`]($crate::form::FormDefaults) validate fields as the user leaves them.
+            pub fn without_live_validation(mut self) -> Self {
+                self.field.set_live_validation(false);
                 self
             }
 

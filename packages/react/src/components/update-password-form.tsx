@@ -1,5 +1,5 @@
 import { Form, usePage } from '@inertiajs/react';
-import { Button } from '@/components/ui/button';
+import { SubmitButton } from '@/components/submit-button';
 import {
     Field,
     FieldDescription,
@@ -36,6 +36,7 @@ export function UpdatePasswordForm() {
             resetOnSuccess
             resetOnError={[...fields]}
             className="max-w-2xl rounded-lg border bg-card p-6"
+            noValidate
         >
             {({ errors, processing }) => (
                 <FieldSet>
@@ -57,9 +58,7 @@ export function UpdatePasswordForm() {
                             </Field>
                         ))}
                         <div className="flex gap-2">
-                            <Button type="submit" disabled={processing}>
-                                {t('auth.profile.password.action')}
-                            </Button>
+                            <SubmitButton pending={processing}>{t('auth.profile.password.action')}</SubmitButton>
                         </div>
                     </FieldGroup>
                 </FieldSet>

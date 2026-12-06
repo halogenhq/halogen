@@ -35,6 +35,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { PendingLabel, SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -241,8 +242,7 @@ function ConfirmationModal(props: ModalProps) {
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
                     >
-                        {(processing || loaded.loading) && <LoaderCircleIcon className="animate-spin" />}
-                        {text.submit}
+                        <PendingLabel pending={processing || loaded.loading}>{text.submit}</PendingLabel>
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
@@ -490,17 +490,15 @@ function ActionForm(props: ActionFormProps) {
                     {actionLabel(footerAction, t)}
                 </Button>
             ))}
-            <Button
+            <SubmitButton
                 ref={submitButton}
-                type="submit"
                 variant={action.color === 'danger' ? 'destructive' : 'default'}
                 color={action.color === 'danger' ? undefined : (action.color ?? undefined)}
+                pending={store.processing}
                 disabled={busy}
-                aria-busy={store.processing || undefined}
             >
-                {store.processing && <LoaderCircleIcon className="animate-spin" />}
                 {submit}
-            </Button>
+            </SubmitButton>
         </>
     );
     const wizard = hasWizard(components);
@@ -509,6 +507,7 @@ function ActionForm(props: ActionFormProps) {
         <>
             <form
                 className="contents"
+                noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
                     store.submit(

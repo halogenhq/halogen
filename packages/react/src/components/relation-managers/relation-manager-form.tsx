@@ -10,10 +10,10 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { cn } from 'cn';
-import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
@@ -164,16 +164,16 @@ function ManagerForm({
                     {t('resources.form.create_another')}
                 </Button>
             )}
-            <Button type="submit" disabled={store.processing} aria-busy={store.processing || undefined}>
-                {store.processing && <LoaderCircleIcon className="animate-spin" />}
+            <SubmitButton pending={store.processing}>
                 {t(record ? 'resources.form.save' : 'resources.form.create')}
-            </Button>
+            </SubmitButton>
         </>
     );
 
     return (
         <form
             className="contents"
+            noValidate
             onSubmit={(event) => {
                 event.preventDefault();
                 if (readOnly) return;

@@ -1,6 +1,5 @@
 import {
     cspNonce,
-    descriptionId,
     errorId,
     proseClass,
     uploadError,
@@ -51,9 +50,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorToolbar, ToolButton, toolClassName } from '@/components/fields/editor-toolbar';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTranslator } from '@/lib/i18n';
@@ -259,7 +258,7 @@ export function RichEditorField(props: Props) {
         urls,
         trackUpload,
     } = props;
-    const { name, label, helperText, placeholder, readOnly, nullable, json, toolbarButtons } = component;
+    const { name, label, placeholder, readOnly, nullable, json, toolbarButtons } = component;
     const { panel } = usePage().props;
     const t = useTranslator();
     const locked = disabled || !!readOnly;
@@ -392,7 +391,7 @@ export function RichEditorField(props: Props) {
                     {failure}
                 </p>
             )}
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );

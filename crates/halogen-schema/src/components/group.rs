@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan};
+use super::{Breakpoints, ColumnSpan, is_false};
 use crate::{Component, Expr, Operation};
 
 /// Lays out components in its own columns, without any chrome: one unless `columns` sets more.
@@ -23,6 +23,10 @@ pub struct Group {
     /// When the group is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
+    /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
+    /// otherwise, from the `sm` breakpoint up.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub inline_label: bool,
     /// The fields and layouts inside the group.
     pub children: Vec<Component>,
 }

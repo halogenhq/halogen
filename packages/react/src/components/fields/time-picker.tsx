@@ -1,6 +1,6 @@
-import { descriptionId, errorId, type FieldProps, type TimePicker } from '@halogenhq/core';
-import { FieldHeading } from '@/components/fields/field-label';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { errorId, type FieldProps, type TimePicker } from '@halogenhq/core';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 /**
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
  */
 export function TimePickerField(props: FieldProps<TimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, helperText, readOnly, withoutSeconds } = component;
+    const { name, required, readOnly, withoutSeconds } = component;
     const time = typeof value === 'string' ? value.slice(0, withoutSeconds ? 5 : 8) : '';
 
     return (
@@ -31,7 +31,7 @@ export function TimePickerField(props: FieldProps<TimePicker>) {
                 aria-describedby={ariaDescribedBy}
                 className="w-fit dark:scheme-dark"
             />
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
