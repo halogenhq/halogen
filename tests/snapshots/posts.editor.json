@@ -89,7 +89,8 @@
                     "label": "Tags",
                     "required": false,
                     "default": [],
-                    "multiple": true
+                    "multiple": true,
+                    "createOptionForm": true
                   }
                 ],
                 "columns": {
