@@ -88,6 +88,8 @@ pub enum RuleKind {
     Json,
     /// `hex_color`.
     HexColor,
+    /// A color picker's `format` other than hex.
+    Color,
     /// `confirmed`.
     Confirmed,
     /// `same`.
@@ -161,6 +163,8 @@ pub(crate) struct FieldRules {
     input_mode: Option<InputMode>,
     /// Where `rules` holds the options' rule, which new options replace.
     options: Option<usize>,
+    /// The rules of each item of a list, such as a tags input's `tag_rules`.
+    each: Vec<Rule>,
     /// The `regex` patterns that don't compile, with why, which [`Form::check`] reports.
     invalid_patterns: Vec<(String, String)>,
 }
@@ -232,6 +236,12 @@ impl FieldRules {
     /// Adds a rule of the field's `rule(..)`, which has no kind.
     pub(crate) fn add_custom(&mut self, rule: Rule) {
         self.rules.push((None, rule));
+    }
+
+    /// Adds rules that each item of the field's list must pass, whose errors name the item, as
+    /// `tags.1`.
+    pub(crate) fn add_each(&mut self, rules: impl IntoIterator<Item = Rule>) {
+        self.each.extend(rules);
     }
 
     /// Adds a rule of the kind `kind` that the browser checks with `pattern` too.
@@ -314,6 +324,18 @@ impl FieldRules {
 
     pub(crate) fn hex_color(&mut self) {
         self.add_with_pattern(RuleKind::HexColor, Rule::hex_color(), HEX_COLOR);
+    }
+
+    /// Replaces a color picker's rule of its notation: `hex_color` with its pattern for `None`, or
+    /// `rule`, of the kind [`RuleKind::Color`], for another notation.
+    pub(crate) fn color(&mut self, rule: Option<Rule>) {
+        self.rules
+            .retain(|(kind, _)| !matches!(kind, Some(RuleKind::HexColor | RuleKind::Color)));
+        self.patterns.retain(|pattern| pattern != HEX_COLOR);
+        match rule {
+            Some(rule) => self.add(RuleKind::Color, rule),
+            None => self.hex_color(),
+        }
     }
 
     pub(crate) fn input_mode(&mut self, mode: InputMode) {
@@ -875,6 +897,11 @@ impl<M: 'static> Form<M> {
                 let rules = rules
                     .field(name, field_rules.rules(required))
                     .label(name, field_rules.attribute(&field.label()));
+                let rules = if field_rules.each.is_empty() {
+                    rules
+                } else {
+                    rules.each_value(name, field_rules.each.clone())
+                };
                 let rules = if field.is_unique() {
                     rules.field(name, [field_rules.with_message(RuleKind::Unique, unique(name).into())])
                 } else {

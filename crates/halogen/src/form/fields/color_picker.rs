@@ -1,17 +1,24 @@
 use std::marker::PhantomData;
 
+use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
+
 use crate::form::{Field, field};
 use crate::model_column::{ModelColumn, Text};
-use crate::schema;
+use crate::schema::{self, ColorFormat};
 
-/// A color input, bound to a text column that stores the color as hex, such as `#f59e0b`. It
-/// requires a hex color, which the browser checks too.
+/// A color input, bound to a text column that stores the color as CSS text: hex by default, such as
+/// `#f59e0b`, or the notation that [`format`](Self::format) chooses. It requires a color in that
+/// notation, and the browser checks a hex one too. An empty input shows no color, and a nullable
+/// column's input offers to clear it.
 ///
 /// ```ignore
-/// ColorPicker::new(Category::color).default("#6366f1")
+/// ColorPicker::new(Category::color).swatches(["#ef4444", "#f59e0b"]).default("#6366f1")
 /// ```
 pub struct ColorPicker<M> {
     field: Field,
+    format: ColorFormat,
+    alpha: bool,
+    swatches: Vec<String>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -26,8 +33,32 @@ impl<M> ColorPicker<M> {
         field.rules_mut().hex_color();
         Self {
             field,
+            format: ColorFormat::Hex,
+            alpha: false,
+            swatches: Vec::new(),
             model: PhantomData,
         }
+    }
+
+    /// Writes the color in `format`, such as `ColorFormat::Oklch` for `oklch(0.7686 0.1647 70.08)`,
+    /// which the server requires.
+    pub fn format(mut self, format: ColorFormat) -> Self {
+        let rule = (format != ColorFormat::Hex).then(|| Rule::custom(Notation(format)));
+        self.field.rules_mut().color(rule);
+        self.format = format;
+        self
+    }
+
+    /// Adds a slider that makes the color transparent, which the color's text then says.
+    pub fn alpha(mut self) -> Self {
+        self.alpha = true;
+        self
+    }
+
+    /// Offers `colors` to choose at once, such as a brand's palette, each as CSS text.
+    pub fn swatches<T: Into<String>>(mut self, colors: impl IntoIterator<Item = T>) -> Self {
+        self.swatches = colors.into_iter().map(Into::into).collect();
+        self
     }
 
     /// Sets the color the create page starts with, which a create also writes when the input
@@ -55,18 +86,48 @@ impl<M> ColorPicker<M> {
         schema::ColorPicker {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
+            format: (self.format != ColorFormat::Hex).then_some(self.format),
+            alpha: self.alpha,
+            swatches: self.swatches.clone(),
         }
     }
 }
 
 field!(ColorPicker);
 
+/// A color written in one CSS notation other than hex, which `hex_color` checks.
+#[derive(Debug, Clone, Copy)]
+struct Notation(ColorFormat);
+
+impl Notation {
+    fn reads(self, text: &str) -> bool {
+        let functions: &[&str] = match self.0 {
+            ColorFormat::Hex => &["#"],
+            ColorFormat::Rgb => &["rgb(", "rgba("],
+            ColorFormat::Hsl => &["hsl(", "hsla("],
+            ColorFormat::Oklch => &["oklch("],
+        };
+        let text = text.trim();
+        functions.iter().any(|function| text.starts_with(function)) && csscolorparser::parse(text).is_ok()
+    }
+}
+
+impl ValidationRule for Notation {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        match field.value {
+            None | Some(InputValue::Null) => Ok(()),
+            Some(InputValue::String(text)) if self.reads(text) => Ok(()),
+            _ => Err(field.reject(Message::new("The :attribute field must be a valid color."))),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
-    use laravel::validation::{Rule, ValidationError};
+    use laravel::validation::ValidationError;
     use serde_json::{Map, Value, json};
 
     use super::*;
@@ -81,8 +142,8 @@ mod tests {
         }
     }
 
-    fn errors(value: Value) -> Vec<String> {
-        let form = Form::<Post>::new().components((ColorPicker::new(Post::BODY),));
+    fn errors(picker: ColorPicker<Post>, value: Value) -> Vec<String> {
+        let form = Form::<Post>::new().components((picker,));
         let input = Map::from_iter([("body".to_owned(), value)]);
         let no_unique = |_| -> Rule { unreachable!("no field is unique") };
         match ready(form.rules(Operation::Edit, no_unique).validate(&input)) {
@@ -95,15 +156,43 @@ mod tests {
     #[test]
     fn a_color_picker_requires_a_hex_color() {
         for valid in [json!("#f59e0b"), json!("#FFF"), json!("#11223344"), Value::Null] {
-            assert!(errors(valid.clone()).is_empty(), "{valid}");
+            assert!(
+                errors(ColorPicker::new(Post::BODY), valid.clone()).is_empty(),
+                "{valid}"
+            );
         }
         for invalid in ["f59e0b", "#f59e0", "red", "rgb(0, 0, 0)"] {
             assert_eq!(
-                errors(json!(invalid)),
+                errors(ColorPicker::new(Post::BODY), json!(invalid)),
                 ["The body field must be a valid hexadecimal color."],
                 "{invalid}"
             );
         }
+    }
+
+    #[test]
+    fn a_color_picker_requires_its_own_notation() {
+        let cases = [
+            (ColorFormat::Rgb, "rgb(14 165 233)", "#0ea5e9"),
+            (ColorFormat::Hsl, "hsl(199 89% 48%)", "rgb(14 165 233)"),
+            (ColorFormat::Oklch, "oklch(0.6846 0.1479 237.32)", "hsl(199 89% 48%)"),
+        ];
+        for (format, valid, other) in cases {
+            assert!(
+                errors(ColorPicker::new(Post::BODY).format(format), json!(valid)).is_empty(),
+                "{valid}"
+            );
+            assert_eq!(
+                errors(ColorPicker::new(Post::BODY).format(format), json!(other)),
+                ["The body field must be a valid color."],
+                "{other}"
+            );
+        }
+        let back = ColorPicker::new(Post::BODY)
+            .format(ColorFormat::Rgb)
+            .format(ColorFormat::Hex);
+        assert_eq!(back.field.rules().len(), 1);
+        assert!(errors(back, json!("#0ea5e9")).is_empty());
     }
 
     #[test]
@@ -122,5 +211,20 @@ mod tests {
         );
         let title = serde_json::to_value(FormComponent::<Post>::to_schema(&ColorPicker::new(Post::TITLE))).unwrap();
         assert!(title.get("nullable").is_none());
+    }
+
+    #[test]
+    fn a_color_picker_sends_its_format_alpha_and_swatches() {
+        let accent = serde_json::to_value(FormComponent::<Post>::to_schema(
+            &ColorPicker::new(Post::BODY)
+                .format(ColorFormat::Oklch)
+                .alpha()
+                .swatches(["#ef4444", "#f59e0b"]),
+        ))
+        .unwrap();
+        assert_eq!(
+            (&accent["format"], &accent["alpha"], &accent["swatches"]),
+            (&json!("oklch"), &json!(true), &json!(["#ef4444", "#f59e0b"]))
+        );
     }
 }

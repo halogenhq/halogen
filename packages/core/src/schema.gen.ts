@@ -1434,6 +1434,12 @@ maxWidth?: Width | null,
  */
 tableOfContents?: boolean,
 /**
+ * Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's
+ * `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
+ * server refuses the save with a `409`.
+ */
+locked?: boolean,
+/**
  * The form's fields, entries and layouts, in order.
  */
 components: Array<Component>, };
@@ -1974,7 +1980,23 @@ revealable?: boolean,
  * What the browser may fill the input with, an `autocomplete` token such as `username` or
  * `current-password`. A password defaults to `new-password`.
  */
-autocomplete?: string | null,
+autocomplete?: Autocomplete | null,
+/**
+ * How a phone's keyboard capitalizes what is typed.
+ */
+autocapitalize?: Autocapitalize | null,
+/**
+ * Values that the browser suggests as the user types, from which they may still differ.
+ */
+datalist?: Array<string>,
+/**
+ * The mask that the input shows its value through, which the value itself doesn't hold.
+ */
+mask?: Mask | null,
+/**
+ * Whether a button beside the input copies its value to the clipboard.
+ */
+copyable?: boolean,
 /**
  * Whether the column takes `null`, which the renderer sends for an empty input.
  */
@@ -2187,6 +2209,35 @@ export type TextInputType = "email" | "number" | "password";
 export type InputMode = "decimal" | "numeric" | "tel" | "url";
 
 /**
+ * The mask that a text input shows its value through. The value that the form holds and sends is
+ * the unmasked one, which the server validates.
+ */
+export type Mask = { "pattern": string } | { "money": {
+/**
+ * The character between groups of three digits, such as `,`.
+ */
+thousands: string,
+/**
+ * The character before the decimals, such as `.`.
+ */
+decimal: string,
+/**
+ * How many digits may follow the decimal character. A whole sum has none.
+ */
+precision: number, } };
+
+/**
+ * A token of the HTML `autocomplete` attribute, which tells the browser what it may fill an input
+ * with (WHATWG HTML, Autofill).
+ */
+export type Autocomplete = "off" | "on" | "name" | "honorific-prefix" | "given-name" | "additional-name" | "family-name" | "honorific-suffix" | "nickname" | "email" | "username" | "new-password" | "current-password" | "one-time-code" | "organization-title" | "organization" | "street-address" | "address-line1" | "address-line2" | "address-line3" | "address-level4" | "address-level3" | "address-level2" | "address-level1" | "country" | "country-name" | "postal-code" | "cc-name" | "cc-number" | "cc-exp" | "cc-csc" | "transaction-currency" | "transaction-amount" | "language" | "bday" | "sex" | "tel" | "tel-national" | "url" | "photo";
+
+/**
+ * How a phone's keyboard capitalizes what is typed, the HTML `autocapitalize` attribute.
+ */
+export type Autocapitalize = "none" | "sentences" | "words" | "characters";
+
+/**
  * A multi-line text input.
  */
 export type Textarea = {
@@ -2210,6 +2261,14 @@ rows?: number | null,
  * Whether the input grows with its text.
  */
 autosize?: boolean,
+/**
+ * How many characters wide the input is. Without it, the input fills its column.
+ */
+cols?: number | null,
+/**
+ * Whether the input asks Grammarly's extension to leave it alone, as for code or a log.
+ */
+disableGrammarly?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -2639,6 +2698,11 @@ offColor?: Color | null,
  * Whether the label sits beside the switch, rather than above it as other fields' labels do.
  */
 inline?: boolean,
+/**
+ * Whether the switch must be on, as Laravel's `accepted` rule checks, such as for agreeing to
+ * terms.
+ */
+accepted?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -3202,6 +3266,18 @@ boolean?: boolean,
  * Whether the options are laid out in a row rather than stacked.
  */
 inline?: boolean,
+/**
+ * How many columns the options are laid out in at each breakpoint. One below the first.
+ */
+columns?: Breakpoints<number>,
+/**
+ * The order the options fill the columns in. It defaults to across, row by row.
+ */
+gridDirection?: GridDirection | null,
+/**
+ * The values of the options that show but can't be chosen, which the server refuses too.
+ */
+disabledOptions?: Array<string>,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -4159,6 +4235,37 @@ multiple?: boolean,
  */
 grouped?: boolean,
 /**
+ * How many columns the buttons are laid out in at each breakpoint. Without any, they sit in a
+ * row that wraps.
+ */
+columns?: Breakpoints<number>,
+/**
+ * The order the buttons fill the columns in. It defaults to across, row by row.
+ */
+gridDirection?: GridDirection | null,
+/**
+ * The values of the options whose buttons show but can't be pressed, which the server refuses
+ * too.
+ */
+disabledOptions?: Array<string>,
+/**
+ * The tooltip of an option's button, keyed by the option's value.
+ */
+tooltips?: { [key in string]: string },
+/**
+ * The buttons' size. It defaults to a form control's, `md`.
+ */
+size?: ActionSize | null,
+/**
+ * Whether the buttons show their icons alone, each named by its label and explained by its
+ * tooltip.
+ */
+hiddenButtonLabels?: boolean,
+/**
+ * Whether the buttons stretch to fill the field's width.
+ */
+fullWidth?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -4325,6 +4432,30 @@ separator?: string | null,
  */
 suggestions?: Array<string>,
 /**
+ * Text shown before each tag in its chip, which the value doesn't hold.
+ */
+tagPrefix?: string | null,
+/**
+ * Text shown after each tag in its chip, which the value doesn't hold.
+ */
+tagSuffix?: string | null,
+/**
+ * The keys that add the tag typed so far, besides Enter.
+ */
+splitKeys?: Array<SplitKey>,
+/**
+ * The color of the tags' chips. It defaults to the neutral one.
+ */
+color?: Color | null,
+/**
+ * The fewest tags that may be added, when any is.
+ */
+minItems?: number | null,
+/**
+ * The most tags that may be added. The renderer stops taking more once they are.
+ */
+maxItems?: number | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -4475,6 +4606,11 @@ prefixActions?: Array<FormAction>,
  * The actions after the input, inside its box.
  */
 suffixActions?: Array<FormAction>, };
+
+/**
+ * A key that adds the tag typed so far, written as the `KeyboardEvent.key` it matches.
+ */
+export type SplitKey = "Tab" | " " | "," | ";";
 
 /**
  * An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
@@ -4497,6 +4633,22 @@ keyPlaceholder?: string | null,
  */
 valuePlaceholder?: string | null,
 /**
+ * Whether the user may add rows.
+ */
+addable?: boolean,
+/**
+ * Whether the user may delete rows.
+ */
+deletable?: boolean,
+/**
+ * Whether the user may change the keys of the rows that are there.
+ */
+editableKeys?: boolean,
+/**
+ * Whether the user may change the values.
+ */
+editableValues?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -4649,13 +4801,27 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
- * A color input. The wire carries the color as hex text, such as `#f59e0b`.
+ * A color input. The wire carries the color as CSS text in the picker's `format`: hex by default,
+ * such as `#f59e0b`.
  */
 export type ColorPicker = {
 /**
- * Whether the column takes `null`, which an empty input then sends.
+ * Whether the column takes `null`, which an empty input then sends, and which a button clears
+ * the color to.
  */
 nullable?: boolean,
+/**
+ * How the color is written. It defaults to hex.
+ */
+format?: ColorFormat | null,
+/**
+ * Whether the color may be transparent, which a slider then sets.
+ */
+alpha?: boolean,
+/**
+ * Colors that the picker offers to choose at once, as CSS colors.
+ */
+swatches?: Array<string>,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -4807,6 +4973,11 @@ prefixActions?: Array<FormAction>,
  * The actions after the input, inside its box.
  */
 suffixActions?: Array<FormAction>, };
+
+/**
+ * How a color picker writes its color: as CSS text in one of these notations.
+ */
+export type ColorFormat = "hex" | "rgb" | "hsl" | "oklch";
 
 /**
  * A time of day input: a time input of segments for the hours, the minutes and the seconds, a list
@@ -5002,9 +5173,33 @@ options?: Array<SelectOption>,
  */
 columns?: Breakpoints<number>,
 /**
+ * The order the options fill the columns in. It defaults to across, row by row.
+ */
+gridDirection?: GridDirection | null,
+/**
  * Whether the list offers to check or uncheck every option at once.
  */
 bulkToggleable?: boolean,
+/**
+ * Whether a search box above the options shows only those whose label holds what is typed.
+ */
+searchable?: boolean,
+/**
+ * The text shown under an option's label, keyed by the option's value.
+ */
+descriptions?: { [key in string]: string },
+/**
+ * The values of the options that show but can't be checked, which the server refuses too.
+ */
+disabledOptions?: Array<string>,
+/**
+ * The fewest options that may be checked, when any is.
+ */
+minItems?: number | null,
+/**
+ * The most options that may be checked. The renderer stops offering more once they are.
+ */
+maxItems?: number | null,
 /**
  * The relationship whose related records are the options, when the field edits one.
  */
@@ -5160,6 +5355,11 @@ prefixActions?: Array<FormAction>,
  * The actions after the input, inside its box.
  */
 suffixActions?: Array<FormAction>, };
+
+/**
+ * The order in which a choice's options fill its columns.
+ */
+export type GridDirection = "row" | "column";
 
 /**
  * A labelled group of components in a border, laid out in its own columns.

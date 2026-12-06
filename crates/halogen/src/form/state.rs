@@ -301,6 +301,25 @@ pub(crate) async fn update_state(
     Ok(reach.patch(state))
 }
 
+/// Runs the `after_state_hydrated` and `format_state` hooks of each extra input of `fields` on its
+/// value in `record`, which the resource's `mutate_before_fill` sets after the record's own
+/// columns were hydrated.
+///
+/// # Errors
+///
+/// A `500` when a hook can't read its field's value.
+pub(crate) fn hydrate_extra_inputs(fields: &[&Field], record: &mut Value) -> laravel::Result<()> {
+    let Value::Object(values) = record else {
+        return Ok(());
+    };
+    for field in fields.iter().filter(|field| field.is_extra_input()) {
+        if let Some(value) = values.get_mut(field.name()) {
+            *value = field.hydrate_state(value.take())?;
+        }
+    }
+    Ok(())
+}
+
 /// Why nothing would run the `after_state_updated` of the fields of `form`, `owner`'s, such as
 /// "the action `publish`'s modal": only the create and edit forms of a resource send their state.
 /// `None` when no field of the form has one.

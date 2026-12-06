@@ -1,0 +1,58 @@
+error[E0277]: a number modifier can't apply to a column of type `String`
+  --> tests/ui/mask_of_another_kind_of_column.rs:16:44
+   |
+16 |         TextInput::new(Meetup::title).mask(money),
+   |                                       ---- ^^^^^ this column isn't a number
+   |                                       |
+   |                                       required by a bound introduced by this call
+   |
+   = help: the trait `halogen::Numeric` is not implemented for `String`
+   = note: `min_value`, `max_value` and `step` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
+   = help: the following other types implement trait `halogen::Numeric`:
+             Option<T>
+             f32
+             f64
+             i16
+             i32
+             i64
+             i8
+             laravel::numeric::Decimal
+           and $N others
+   = note: required for `halogen::form::Money` to implement `InputMask<String>`
+note: required by a bound in `halogen::form::TextInput::<M, V, S>::mask`
+  --> src/form/fields/text_input.rs
+   |
+   | impl<M, V, S> TextInput<M, V, S> {
+...
+   |     pub fn mask(mut self, mask: impl InputMask<V>) -> Self {
+   |                                      ^^^^^^^^^^^^ required by this bound in `TextInput::<M, V, S>::mask`
+
+error[E0277]: a text field can't edit a column of type `i64`
+  --> tests/ui/mask_of_another_kind_of_column.rs:17:44
+   |
+17 |         TextInput::new(Meetup::price).mask(Pattern::new("99-99")),
+   |                                       ---- ^^^^^^^^^^^^^^^^^^^^^ this column isn't text
+   |                                       |
+   |                                       required by a bound introduced by this call
+   |
+   = help: the trait `halogen::Text` is not implemented for `i64`
+   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `halogen::Text`
+  --> src/model_column.rs
+   |
+   | impl Text for String {
+   | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+   | impl Text for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+   | impl Text for PasswordHash {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+   = note: required for `halogen::form::Pattern` to implement `InputMask<i64>`
+note: required by a bound in `halogen::form::TextInput::<M, V, S>::mask`
+  --> src/form/fields/text_input.rs
+   |
+   | impl<M, V, S> TextInput<M, V, S> {
+...
+   |     pub fn mask(mut self, mask: impl InputMask<V>) -> Self {
+   |                                      ^^^^^^^^^^^^ required by this bound in `TextInput::<M, V, S>::mask`

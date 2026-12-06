@@ -1,4 +1,6 @@
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -10,7 +12,10 @@ use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::RecordOptions;
-use crate::schema::{self, Breakpoints, Relationship, SelectOption};
+use laravel::validation::Rule;
+
+use crate::form::RuleKind;
+use crate::schema::{self, Breakpoints, GridDirection, Relationship, SelectOption};
 
 /// A choice of several options shown as checkboxes, bound to a list column of type `V`, such as
 /// `Json<Vec<String>>`, that a form can write (see [`FormValue`]) and that serializes. It writes the
@@ -32,6 +37,12 @@ pub struct CheckboxList<M, V> {
     options: Vec<SelectOption>,
     columns: Breakpoints<u8>,
     bulk_toggleable: bool,
+    grid_direction: Option<GridDirection>,
+    searchable: bool,
+    descriptions: BTreeMap<String, String>,
+    disabled: Option<Arc<DisabledFn>>,
+    min_items: Option<u32>,
+    max_items: Option<u32>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -61,6 +72,12 @@ impl<M, V: FormValue> CheckboxList<M, V> {
             options: Vec::new(),
             columns: Breakpoints::default(),
             bulk_toggleable: false,
+            grid_direction: None,
+            searchable: false,
+            descriptions: BTreeMap::new(),
+            disabled: None,
+            min_items: None,
+            max_items: None,
             model: PhantomData,
         }
     }
@@ -102,8 +119,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
                 label: label.into(),
             });
         }
-        let values = self.options.iter().map(|option| option.value.clone()).collect();
-        self.field.rules_mut().one_of_options(values, true);
+        self.allow_options();
         self
     }
 
@@ -168,6 +184,105 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
+    /// Fills the columns in `direction`: across, row by row, by default, or down with
+    /// `GridDirection::Column`.
+    pub fn grid_direction(mut self, direction: GridDirection) -> Self {
+        self.grid_direction = Some(direction);
+        self
+    }
+
+    /// Adds a search box above the options, which shows only those whose label holds what is typed.
+    pub fn searchable(mut self) -> Self {
+        self.searchable = true;
+        self
+    }
+
+    /// Shows text under the labels of some options, as `(value, text)` pairs, such as
+    /// `Audience::descriptions()` from `#[derive(HasDescription)]`.
+    ///
+    /// # Panics
+    ///
+    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    #[track_caller]
+    pub fn descriptions<O: Serialize, D: Into<String>>(
+        mut self,
+        descriptions: impl IntoIterator<Item = (O, D)>,
+    ) -> Self {
+        let name = self.field.name();
+        for (value, text) in descriptions {
+            let value = serde_json::to_value(value)
+                .ok()
+                .and_then(as_text)
+                .filter(|value| self.options.iter().any(|option| option.value == *value))
+                .unwrap_or_else(|| panic!("a description of the `{name}` checkbox list isn't for one of its options"));
+            self.descriptions.insert(value, text.into());
+        }
+        self
+    }
+
+    /// Shows the options whose value `disabled` holds for, given as text, but lets no one check them,
+    /// which the server refuses too, as in `disable_option_when(|value| value == "students")`.
+    ///
+    /// # Panics
+    ///
+    /// When the list is a relationship's, whose options load as the user asks for them, so that the
+    /// panel fails to boot.
+    #[track_caller]
+    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        let name = self.field.name();
+        assert!(
+            self.field.relationship().is_none(),
+            "the `{name}` checkbox list gets its options from its relationship, which it can't disable"
+        );
+        self.disabled = Some(Arc::new(disabled));
+        self.allow_options();
+        self
+    }
+
+    /// Requires at least `count` checked options when any is, with the `min_items` rule.
+    pub fn min_items(mut self, count: u32) -> Self {
+        self.min_items = Some(count);
+        self.field
+            .rules_mut()
+            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self
+    }
+
+    /// Allows at most `count` checked options, with the `max_items` rule. The renderer stops offering
+    /// more once `count` are checked.
+    pub fn max_items(mut self, count: u32) -> Self {
+        self.max_items = Some(count);
+        self.field
+            .rules_mut()
+            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self
+    }
+
+    /// The values that `disable_option_when` disables.
+    fn disabled_values(&self) -> Vec<String> {
+        match &self.disabled {
+            Some(disabled) => self
+                .options
+                .iter()
+                .map(|option| option.value.clone())
+                .filter(|value| disabled(value))
+                .collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Allows only the options that may be checked: those set, but the disabled ones.
+    fn allow_options(&mut self) {
+        let disabled = self.disabled_values();
+        let values = self
+            .options
+            .iter()
+            .map(|option| option.value.clone())
+            .filter(|value| !disabled.contains(value))
+            .collect();
+        self.field.rules_mut().one_of_options(values, true);
+    }
+
     /// Sets how many values the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write
     /// that sends more is a `422` on the field before anything reads them.
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
@@ -187,6 +302,12 @@ impl<M, V> CheckboxList<M, V> {
             options: self.options.clone(),
             columns: self.columns,
             bulk_toggleable: self.bulk_toggleable,
+            grid_direction: self.grid_direction,
+            searchable: self.searchable,
+            descriptions: self.descriptions.clone(),
+            disabled_options: self.disabled_values(),
+            min_items: self.min_items,
+            max_items: self.max_items,
             relationship: self.field.relationship().map(|options| Relationship {
                 title_attribute: options.title().into(),
                 ..Relationship::default()
@@ -196,6 +317,8 @@ impl<M, V> CheckboxList<M, V> {
 }
 
 field!(CheckboxList<V>);
+
+type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 /// `values` as the JSON list that a checkbox list sends for them, or `None` when it isn't a value of
 /// the column `V`.
@@ -307,6 +430,49 @@ mod tests {
         );
         assert_eq!(errors(tags(), json!("rust")).len(), 1);
         assert_eq!(errors(tags().required(), json!([])), ["The tags field is required."]);
+    }
+
+    #[test]
+    fn a_disabled_option_shows_but_is_refused() {
+        let list = || tags().disable_option_when(|value| value == "php");
+        assert_eq!(schema(list())["disabledOptions"], json!(["php"]));
+        assert!(errors(list(), json!(["rust", "go"])).is_empty());
+        assert_eq!(
+            errors(list(), json!(["rust", "php"])),
+            ["The selected tags is invalid."]
+        );
+    }
+
+    #[test]
+    fn counts_bound_the_checked_options() {
+        let list = || tags().min_items(2).max_items(2);
+        assert_eq!(
+            (schema(list())["minItems"].clone(), schema(list())["maxItems"].clone()),
+            (json!(2), json!(2))
+        );
+        assert!(errors(list(), json!(["rust", "go"])).is_empty());
+        assert_eq!(errors(list(), json!(["rust"])).len(), 1);
+        assert_eq!(errors(list(), json!(["rust", "go", "php"])).len(), 1);
+    }
+
+    #[test]
+    fn options_are_searched_described_and_laid_out() {
+        let list = schema(
+            tags()
+                .searchable()
+                .descriptions([("rust", "Systems, safely.")])
+                .grid_direction(GridDirection::Column),
+        );
+        assert_eq!(
+            (&list["searchable"], &list["descriptions"], &list["gridDirection"]),
+            (&json!(true), &json!({ "rust": "Systems, safely." }), &json!("column"))
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "a description of the `tags` checkbox list isn't for one of its options")]
+    fn a_description_is_for_an_option() {
+        let _ = tags().descriptions([("java", "Not offered.")]);
     }
 
     #[test]

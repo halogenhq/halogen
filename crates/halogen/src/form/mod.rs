@@ -44,11 +44,11 @@ pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::select::{ParentValue, Parents, Select};
 pub use fields::slider::Slider;
 pub use fields::tags_input::TagsInput;
-pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
+pub use fields::text_input::{InputMask, Masked, Money, Pattern, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
 pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
-pub use fields::toggle_buttons::ToggleButtons;
+pub use fields::toggle_buttons::{Tipped, ToggleButtons, Untipped};
 pub use input::{FormData, FormValue, List};
 pub(crate) use input::{FormInput, save_alone, to_wire};
 pub use layouts::callout::Callout;
@@ -66,8 +66,8 @@ pub(crate) use layouts::{LayoutChild, hide_within};
 pub(crate) use rules::attribute;
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
-pub(crate) use state::update_state;
 pub use state::{FormState, StateUpdated};
+pub(crate) use state::{hydrate_extra_inputs, update_state};
 pub use text::{Slot, Text};
 
 use std::any::Any;
@@ -80,7 +80,8 @@ use crate::entries::{Entry, entry_states};
 use crate::form::field::FieldAbility;
 use crate::schema::{self, Visibility};
 pub use crate::schema::{
-    Breakpoint, Breakpoints, ColumnSpan, Derive, Language, MarkdownEditorTool, Operation, RichEditorTool, Width,
+    ActionSize, Autocapitalize, Autocomplete, Breakpoint, Breakpoints, ColorFormat, ColumnSpan, Derive, GridDirection,
+    Language, MarkdownEditorTool, Operation, RichEditorTool, SplitKey, Width,
 };
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
@@ -322,7 +323,7 @@ impl<M: 'static> Form<M> {
             if !field.is_editable_by(user).await? {
                 access.read_only.push(field.name());
             }
-            if let Some(default) = field.default_with(user)? {
+            if let Some(default) = field.hydrated_default(user)? {
                 access.defaults.insert(field.name(), default);
             }
         }
@@ -359,6 +360,7 @@ impl<M: 'static> Form<M> {
             columns: self.columns,
             max_width: self.max_width,
             table_of_contents: self.table_of_contents,
+            locked: false,
             components: self
                 .components
                 .iter()
@@ -839,6 +841,41 @@ mod tests {
         let title = form.fields().next().unwrap();
         assert_eq!(title.mutate_dehydrated_state(json!("Rust")).unwrap(), json!("Rust!"));
         assert_eq!(title.hydrate_state(json!(1)).unwrap_err().status(), 500);
+    }
+
+    #[test]
+    fn a_create_page_starts_with_its_defaults_hydrated() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE)
+                .default("draft")
+                .after_state_hydrated(|title: String| title.to_uppercase()),
+            TextInput::new(Post::BODY).default("as it is"),
+        ));
+        let access = ready(form.access(&())).unwrap();
+        assert_eq!(access.default_of("title"), Some(&json!("DRAFT")));
+        assert_eq!(access.default_of("body"), None);
+    }
+
+    #[test]
+    fn an_extra_inputs_value_is_hydrated_on_the_record_page() {
+        struct Note;
+        impl crate::ModelColumn<Post> for Note {
+            type Value = String;
+
+            fn name(&self) -> &'static str {
+                "note"
+            }
+
+            fn is_extra_input(&self) -> bool {
+                true
+            }
+        }
+        let form = Form::<Post>::new()
+            .components((TextInput::new(Note).after_state_hydrated(|note: String| note.to_uppercase()),));
+        let fields: Vec<&Field> = form.fields().collect();
+        let mut record = json!({ "note": "from the fill", "title": "kept" });
+        hydrate_extra_inputs(&fields, &mut record).unwrap();
+        assert_eq!(record, json!({ "note": "FROM THE FILL", "title": "kept" }));
     }
 
     #[test]

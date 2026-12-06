@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::FieldBase;
+use super::{FieldBase, is_false};
 use crate::{Color, Icon};
 
 /// An on/off switch.
@@ -29,6 +29,10 @@ pub struct Toggle {
     /// Whether the label sits beside the switch, rather than above it as other fields' labels do.
     #[serde(default = "inline", skip_serializing_if = "is_inline")]
     pub inline: bool,
+    /// Whether the switch must be on, as Laravel's `accepted` rule checks, such as for agreeing to
+    /// terms.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub accepted: bool,
 }
 
 impl Default for Toggle {
@@ -40,6 +44,7 @@ impl Default for Toggle {
             on_color: None,
             off_color: None,
             inline: true,
+            accepted: false,
         }
     }
 }
@@ -90,5 +95,12 @@ mod tests {
             ..Toggle::default()
         }));
         assert_eq!(stacked["inline"], json!(false));
+
+        let terms = round_trip(BuiltinComponent::Toggle(Toggle {
+            field: field("terms"),
+            accepted: true,
+            ..Toggle::default()
+        }));
+        assert_eq!(terms["accepted"], json!(true));
     }
 }

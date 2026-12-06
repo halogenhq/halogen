@@ -8,7 +8,7 @@ use serde_json::{Number, Value};
 use crate::form::rules::text_rules;
 use crate::form::{Field, FormValue, RuleKind, derived, field, trimmed};
 use crate::model_column::{ModelColumn, Numeric, Text, TextInputValue};
-use crate::schema::{self, Icon, InputMode, TextInputType};
+use crate::schema::{self, Autocapitalize, Autocomplete, Icon, InputMode, TextInputType};
 
 /// A single-line input, bound to a text, password hash, number, `Decimal` or IP address column (see
 /// [`TextInputValue`]).
@@ -34,7 +34,11 @@ pub struct TextInput<M, V, S = Unmasked> {
     masked: bool,
     number: Option<NumberRule>,
     is_revealable: bool,
-    autocomplete: Option<String>,
+    autocomplete: Option<Autocomplete>,
+    autocapitalize: Option<Autocapitalize>,
+    datalist: Vec<String>,
+    mask: Option<schema::Mask>,
+    is_copyable: bool,
     min_value: Option<Number>,
     max_value: Option<Number>,
     step: Option<Number>,
@@ -99,6 +103,10 @@ impl<M, V> TextInput<M, V> {
             number: None,
             is_revealable: false,
             autocomplete: None,
+            autocapitalize: None,
+            datalist: Vec::new(),
+            mask: None,
+            is_copyable: false,
             min_value: None,
             max_value: None,
             step: None,
@@ -127,6 +135,10 @@ impl<M, V> TextInput<M, V, Unmasked> {
             number: self.number,
             is_revealable: self.is_revealable,
             autocomplete: self.autocomplete,
+            autocapitalize: self.autocapitalize,
+            datalist: self.datalist,
+            mask: self.mask,
+            is_copyable: self.is_copyable,
             min_value: self.min_value,
             max_value: self.max_value,
             step: self.step,
@@ -140,20 +152,136 @@ impl<M, V> TextInput<M, V, Unmasked> {
     }
 }
 
+impl<M, V> TextInput<M, V, Unmasked> {
+    /// Adds a button that copies the value to the clipboard, as for a token that the user pastes
+    /// elsewhere.
+    pub fn copyable(mut self) -> Self {
+        self.is_copyable = true;
+        self
+    }
+}
+
 impl<M, V> TextInput<M, V, Masked> {
     /// Adds a button that shows and hides the typed password.
     pub fn revealable(mut self) -> Self {
         self.is_revealable = true;
         self
     }
+
+    /// Takes the acting user's current password, as a change to their email address needs: the
+    /// form checks a filled one against their hash, as their budget of 5 guesses a minute allows,
+    /// and the browser offers the saved password.
+    pub fn current_password(mut self) -> Self {
+        self.field.set_current_password();
+        self.autocomplete = Some(Autocomplete::CurrentPassword);
+        self
+    }
+}
+
+/// A mask that [`TextInput::mask`] writes what is typed through, for a column whose values are `V`:
+/// [`Money`] for a number column, and [`Pattern`] for a text one.
+#[diagnostic::on_unimplemented(
+    message = "a text input of a `{V}` column can't be masked with a `{Self}`",
+    label = "this mask doesn't fit the column",
+    note = "`Money` masks a number column, whose value stays a number, and `Pattern` masks a text column"
+)]
+pub trait InputMask<V> {
+    /// The mask as the schema carries it.
+    fn into_mask(self) -> schema::Mask;
+}
+
+/// An amount of money, which the input groups as it is typed, such as `1,250,000`, while the form
+/// keeps the number that it reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Money {
+    /// The character between groups of thousands, such as `,`.
+    pub thousands: char,
+    /// The character before the fraction, such as `.`.
+    pub decimal: char,
+    /// How many digits the fraction has, such as `2` for cents, or `0` for a currency without them.
+    pub precision: u8,
+}
+
+impl<V: Numeric> InputMask<V> for Money {
+    fn into_mask(self) -> schema::Mask {
+        schema::Mask::Money {
+            thousands: self.thousands,
+            decimal: self.decimal,
+            precision: self.precision,
+        }
+    }
+}
+
+/// A fixed shape of text, such as `99-999-aa`, in which `9` stands for a digit, `a` for a letter and
+/// `*` for either, and any other character stands for itself, which the input types for the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pattern(String);
+
+impl Pattern {
+    /// The pattern `pattern`, as in `Pattern::new("9999 9999")`.
+    pub fn new(pattern: impl Into<String>) -> Self {
+        Self(pattern.into())
+    }
+}
+
+impl<V: Text> InputMask<V> for Pattern {
+    fn into_mask(self) -> schema::Mask {
+        schema::Mask::Pattern(self.0)
+    }
+}
+
+/// The regular expression that a value of `pattern` matches, with each literal character written as
+/// a code point, which both the server's and the browser's regular expressions read.
+fn pattern_regex(pattern: &str) -> String {
+    let body: String = pattern
+        .chars()
+        .map(|char| match char {
+            '9' => "[0-9]".to_owned(),
+            'a' => "[A-Za-z]".to_owned(),
+            '*' => "[A-Za-z0-9]".to_owned(),
+            char => format!("\\u{{{:x}}}", u32::from(char)),
+        })
+        .collect();
+    format!("^{body}$")
 }
 
 impl<M, V, S> TextInput<M, V, S> {
-    /// What the browser may fill the input with: an `autocomplete` token, such as `username` for a
-    /// login or `current-password` for the password that a login checks. A password otherwise asks
-    /// for a `new-password`.
-    pub fn autocomplete(mut self, token: impl Into<String>) -> Self {
-        self.autocomplete = Some(token.into());
+    /// What the browser may fill the input with, such as [`Autocomplete::Username`] for a login or
+    /// [`Autocomplete::Off`] for a field that it mustn't fill. A password otherwise asks for a
+    /// `new-password`.
+    pub fn autocomplete(mut self, token: Autocomplete) -> Self {
+        self.autocomplete = Some(token);
+        self
+    }
+
+    /// Writes what is typed through `mask`: a [`Money`] amount on a number column, which keeps its
+    /// number, or a [`Pattern`] on a text column, which the server requires too.
+    pub fn mask(mut self, mask: impl InputMask<V>) -> Self {
+        let mask = mask.into_mask();
+        if let schema::Mask::Pattern(pattern) = &mask {
+            self.field.rules_mut().regex(&pattern_regex(pattern));
+        }
+        self.mask = Some(mask);
+        self
+    }
+
+    /// Offers the browser's suggestions as the user types, from `suggestions`. The user may still type
+    /// another value.
+    pub fn datalist<T: Into<String>>(mut self, suggestions: impl IntoIterator<Item = T>) -> Self
+    where
+        V: Text,
+    {
+        self.datalist = suggestions.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// How a touch keyboard capitalizes what is typed, such as [`Autocapitalize::Words`] for a
+    /// name.
+    pub fn autocapitalize(mut self, autocapitalize: Autocapitalize) -> Self
+    where
+        V: Text,
+    {
+        self.autocapitalize = Some(autocapitalize);
         self
     }
 
@@ -357,7 +485,11 @@ impl<M, V, S> TextInput<M, V, S> {
                 self.input_type
             },
             revealable: self.is_revealable,
-            autocomplete: self.autocomplete.clone(),
+            autocomplete: self.autocomplete,
+            autocapitalize: self.autocapitalize,
+            datalist: self.datalist.clone(),
+            mask: self.mask.clone(),
+            copyable: self.is_copyable,
             nullable: self.field.is_nullable(),
             max_length: rules.max_length_hint(),
             min_length: rules.min_length_hint(),
@@ -678,5 +810,84 @@ mod tests {
         ] {
             assert_eq!(accepts(&form, "ip_address", value.clone()), valid, "ip_address {value}");
         }
+    }
+
+    #[test]
+    fn a_money_mask_keeps_the_number_that_the_column_reads() {
+        let money = Money {
+            thousands: ',',
+            decimal: '.',
+            precision: 0,
+        };
+        let views = schema(TextInput::new(Post::VIEWS).mask(money));
+        assert_eq!(
+            views["mask"],
+            json!({ "money": { "thousands": ",", "decimal": ".", "precision": 0 } })
+        );
+        assert_eq!(views["type"], json!("number"));
+        let form = Form::<Post>::new().components((TextInput::new(Post::VIEWS).mask(money),));
+        assert!(accepts(&form, "views", json!(1_250_000)));
+        assert!(!accepts(&form, "views", json!("1,250,000")));
+    }
+
+    #[test]
+    fn a_pattern_mask_requires_its_shape() {
+        let code = TextInput::new(Post::TITLE).mask(Pattern::new("99-aa*.9"));
+        let pattern = schema(TextInput::new(Post::TITLE).mask(Pattern::new("99-aa*.9")));
+        assert_eq!(pattern["mask"], json!({ "pattern": "99-aa*.9" }));
+        assert_eq!(
+            pattern["pattern"],
+            json!(r"^[0-9][0-9]\u{2d}[A-Za-z][A-Za-z][A-Za-z0-9]\u{2e}[0-9]$")
+        );
+        let form = Form::<Post>::new().components((code,));
+        for (value, valid) in [
+            ("12-ab3.4", true),
+            ("12-abc.4", true),
+            ("12-ab3x4", false),
+            ("1-ab3.4", false),
+        ] {
+            assert_eq!(accepts(&form, "title", json!(value)), valid, "{value}");
+        }
+    }
+
+    #[test]
+    fn text_details_reach_the_browser() {
+        let city = schema(
+            TextInput::new(Post::TITLE)
+                .datalist(["Hà Nội", "Đà Nẵng"])
+                .autocapitalize(Autocapitalize::Words)
+                .autocomplete(Autocomplete::AddressLevel2)
+                .copyable(),
+        );
+        assert_eq!(
+            (
+                &city["datalist"],
+                &city["autocapitalize"],
+                &city["autocomplete"],
+                &city["copyable"]
+            ),
+            (
+                &json!(["Hà Nội", "Đà Nẵng"]),
+                &json!("words"),
+                &json!("address-level2"),
+                &json!(true)
+            )
+        );
+        let plain = schema(TextInput::new(Post::TITLE));
+        for absent in ["datalist", "autocapitalize", "autocomplete", "copyable", "mask"] {
+            assert!(plain.get(absent).is_none(), "{absent}");
+        }
+    }
+
+    #[test]
+    fn a_current_password_asks_the_browser_for_the_saved_one() {
+        let current = TextInput::new(Post::TITLE).password().current_password();
+        assert!(current.field.is_current_password());
+        let schema = schema(current);
+        assert_eq!(
+            (&schema["type"], &schema["autocomplete"]),
+            (&json!("password"), &json!("current-password"))
+        );
+        assert!(!TextInput::new(Post::TITLE).password().field.is_current_password());
     }
 }

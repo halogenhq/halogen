@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{FieldBase, SelectOption, is_false};
+use super::{Breakpoints, FieldBase, GridDirection, SelectOption, is_false};
 
 /// A choice of one option among radio buttons, all shown at once.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -32,6 +32,15 @@ pub struct Radio {
     /// Whether the options are laid out in a row rather than stacked.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline: bool,
+    /// How many columns the options are laid out in at each breakpoint. One below the first.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub columns: Breakpoints<u8>,
+    /// The order the options fill the columns in. It defaults to across, row by row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid_direction: Option<GridDirection>,
+    /// The values of the options that show but can't be chosen, which the server refuses too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_options: Vec<String>,
 }
 
 builtin!(Radio);
@@ -91,8 +100,31 @@ mod tests {
         });
         assert_eq!(plain.component, "Radio");
         assert_eq!(plain.props["nullable"], json!(true));
-        for absent in ["options", "descriptions", "boolean", "inline"] {
+        for absent in [
+            "options",
+            "descriptions",
+            "boolean",
+            "inline",
+            "columns",
+            "gridDirection",
+            "disabledOptions",
+        ] {
             assert!(!plain.props.contains_key(absent), "{absent}");
         }
+    }
+
+    #[test]
+    fn round_trips_its_columns_and_disabled_options() {
+        let status = round_trip(BuiltinComponent::Radio(Radio {
+            field: field("status"),
+            columns: 3.into(),
+            grid_direction: Some(GridDirection::Column),
+            disabled_options: vec!["sent".into()],
+            ..Radio::default()
+        }));
+        assert_eq!(
+            (&status["columns"], &status["gridDirection"], &status["disabledOptions"]),
+            (&json!({ "sm": 3 }), &json!("column"), &json!(["sent"]))
+        );
     }
 }

@@ -329,6 +329,11 @@ pub struct Form {
     /// jump to each one.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub table_of_contents: bool,
+    /// Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's
+    /// `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
+    /// server refuses the save with a `409`.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub locked: bool,
     /// The form's fields, entries and layouts, in order.
     pub components: Vec<Component>,
 }
@@ -695,6 +700,7 @@ mod tests {
                 columns: 2.into(),
                 max_width: None,
                 table_of_contents: false,
+                locked: false,
                 components: vec![Component {
                     component: "TextInput".into(),
                     props: props(json!({

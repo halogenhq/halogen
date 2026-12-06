@@ -56,6 +56,7 @@ pub struct Field {
     fill_on_create: Option<UserDefault>,
     rules: FieldRules,
     password: bool,
+    current_password: bool,
     format: Vec<StateFn>,
     dehydrate: Vec<StateFn>,
     hydrated: Vec<TypedStateFn>,
@@ -131,6 +132,7 @@ impl Field {
             fill_on_create: None,
             rules: FieldRules::default(),
             password: false,
+            current_password: false,
             format: Vec::new(),
             dehydrate: Vec::new(),
             hydrated: Vec::new(),
@@ -302,6 +304,12 @@ impl Field {
         self.password
     }
 
+    /// Whether the field takes the acting user's current password, which the form checks against
+    /// their hash.
+    pub fn is_current_password(&self) -> bool {
+        self.current_password
+    }
+
     /// The value the field validates and writes for the input `value`, such as midnight UTC for the
     /// date of a timestamp picked without its time: a text without the characters that its
     /// `strip_characters` lists and, when it trims, without the whitespace at its start and end,
@@ -365,6 +373,28 @@ impl Field {
     pub fn hydrate_state(&self, value: Value) -> laravel::Result<Value> {
         let value = self.hydrated.iter().try_fold(value, |value, hook| (hook.0)(value))?;
         Ok(self.format_state(value))
+    }
+
+    /// The value the create page starts with for `user`, from `default_with` or `default`, after
+    /// the field's `after_state_hydrated` hooks, when it has any: a value that the hooks leave as it
+    /// is needs no entry beside the schema's `default`.
+    ///
+    /// # Errors
+    ///
+    /// A `500` when `default_with` or a hook can't give or read the value as its column's.
+    pub(crate) fn hydrated_default(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        let default = match self.default_with(user)? {
+            Some(default) => default,
+            None if self.hydrated.is_empty() => return Ok(None),
+            None => match &self.default {
+                Some(default) => default.clone(),
+                None => return Ok(None),
+            },
+        };
+        self.hydrated
+            .iter()
+            .try_fold(default, |value, hook| (hook.0)(value))
+            .map(Some)
     }
 
     /// The valid input `value` after the field's `mutate_dehydrated_state` hooks, as the form writes
@@ -620,6 +650,10 @@ impl Field {
 
     pub(crate) fn set_password(&mut self) {
         self.password = true;
+    }
+
+    pub(crate) fn set_current_password(&mut self) {
+        self.current_password = true;
     }
 
     pub(crate) fn add_format(&mut self, format: impl Fn(Value) -> Value + Send + Sync + 'static) {

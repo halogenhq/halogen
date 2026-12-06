@@ -1,8 +1,6 @@
 use std::marker::PhantomData;
 
-use laravel::validation::Rule;
-
-use crate::form::{Field, RuleKind, field};
+use crate::form::{Field, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema;
 
@@ -51,46 +49,6 @@ impl<M> Checkbox<M> {
         self
     }
 
-    /// Requires the box to be checked, both in the browser and through the `accepted` rule, such as
-    /// for agreeing to terms.
-    ///
-    /// # Panics
-    ///
-    /// When the box is [`declined`](Self::declined), so that the panel fails to boot.
-    #[track_caller]
-    pub fn accepted(mut self) -> Self {
-        let name = self.field.name();
-        assert!(
-            !self.declined,
-            "the `{name}` checkbox can't be both accepted and declined"
-        );
-        if !self.accepted {
-            self.accepted = true;
-            self.field.rules_mut().add(RuleKind::Accepted, Rule::accepted());
-        }
-        self
-    }
-
-    /// Requires the box to be left unchecked, through the `declined` rule. The browser has no
-    /// constraint for that, so only the server checks it.
-    ///
-    /// # Panics
-    ///
-    /// When the box is [`accepted`](Self::accepted), so that the panel fails to boot.
-    #[track_caller]
-    pub fn declined(mut self) -> Self {
-        let name = self.field.name();
-        assert!(
-            !self.accepted,
-            "the `{name}` checkbox can't be both accepted and declined"
-        );
-        if !self.declined {
-            self.declined = true;
-            self.field.rules_mut().add(RuleKind::Declined, Rule::declined());
-        }
-        self
-    }
-
     fn to_builtin(&self) -> schema::Checkbox {
         schema::Checkbox {
             field: self.field.base(),
@@ -100,13 +58,72 @@ impl<M> Checkbox<M> {
 }
 
 field!(Checkbox);
+consent!(Checkbox, "checkbox");
+
+/// Gives a boolean field, whose `accepted` and `declined` flags it keeps, the modifiers that
+/// require it on or off, as for agreeing to terms. `$what` names the control in their panic.
+macro_rules! consent {
+    ($ty:ident, $what:literal) => {
+        impl<M> $ty<M> {
+            /// Requires the field to be on, both in the browser and through the `accepted` rule, such
+            /// as for agreeing to terms.
+            ///
+            /// # Panics
+            ///
+            /// When the field is [`declined`](Self::declined), so that the panel fails to boot.
+            #[track_caller]
+            pub fn accepted(mut self) -> Self {
+                let name = self.field.name();
+                assert!(
+                    !self.declined,
+                    "the `{name}` {} can't be both accepted and declined",
+                    $what
+                );
+                if !self.accepted {
+                    self.accepted = true;
+                    self.field.rules_mut().add(
+                        $crate::form::RuleKind::Accepted,
+                        ::laravel::validation::Rule::accepted(),
+                    );
+                }
+                self
+            }
+
+            /// Requires the field to be left off, through the `declined` rule. The browser has no
+            /// constraint for that, so only the server checks it.
+            ///
+            /// # Panics
+            ///
+            /// When the field is [`accepted`](Self::accepted), so that the panel fails to boot.
+            #[track_caller]
+            pub fn declined(mut self) -> Self {
+                let name = self.field.name();
+                assert!(
+                    !self.accepted,
+                    "the `{name}` {} can't be both accepted and declined",
+                    $what
+                );
+                if !self.declined {
+                    self.declined = true;
+                    self.field.rules_mut().add(
+                        $crate::form::RuleKind::Declined,
+                        ::laravel::validation::Rule::declined(),
+                    );
+                }
+                self
+            }
+        }
+    };
+}
+
+pub(super) use consent;
 
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
-    use laravel::validation::ValidationError;
+    use laravel::validation::{Rule, ValidationError};
     use serde_json::{Value, json};
 
     use super::*;

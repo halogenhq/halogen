@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs};
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls, save_alone};
+use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, save_alone};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
@@ -270,6 +270,7 @@ async fn record_page<U: PanelUser>(
         can_view,
         locked_form,
     } = record;
+    hydrate_extra_inputs(&resource.form_fields(), &mut record)?;
     let (schema, access, schema_prop) = match locked_form.filter(|_| operation == Operation::Edit) {
         Some(locked) => once_schema(with_form(&**resource, user, locked).await?)?,
         None => page_schema(user, resource).await?,

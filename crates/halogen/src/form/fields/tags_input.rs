@@ -4,7 +4,10 @@ use serde_json::Value;
 
 use crate::form::{Field, MAX_ITEMS_FOR_PROCESSING, field, trimmed};
 use crate::model_column::{ModelColumn, Text, TextList};
-use crate::schema;
+use laravel::validation::Rule;
+
+use crate::form::RuleKind;
+use crate::schema::{self, Color, SplitKey};
 
 /// An input that collects tags, each typed and added on its own, which the browser sends as a list
 /// of strings. It writes a list column, a tag per item, or with [`separated`](Self::separated), a
@@ -20,6 +23,12 @@ pub struct TagsInput<M> {
     field: Field,
     separator: Option<String>,
     suggestions: Vec<String>,
+    tag_prefix: Option<String>,
+    tag_suffix: Option<String>,
+    split_keys: Vec<SplitKey>,
+    color: Option<Color>,
+    min_items: Option<u32>,
+    max_items: Option<u32>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -81,6 +90,12 @@ impl<M> TagsInput<M> {
             field,
             separator,
             suggestions: Vec::new(),
+            tag_prefix: None,
+            tag_suffix: None,
+            split_keys: Vec::new(),
+            color: None,
+            min_items: None,
+            max_items: None,
             model: PhantomData,
         }
     }
@@ -88,6 +103,60 @@ impl<M> TagsInput<M> {
     /// Offers `suggestions` as the user types. The user may still add other tags.
     pub fn suggestions<S: Into<String>>(mut self, suggestions: impl IntoIterator<Item = S>) -> Self {
         self.suggestions = suggestions.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Shows `prefix` before each tag in its chip, such as `#`. The value doesn't hold it.
+    pub fn tag_prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.tag_prefix = Some(prefix.into());
+        self
+    }
+
+    /// Shows `suffix` after each tag in its chip, such as a unit. The value doesn't hold it.
+    pub fn tag_suffix(mut self, suffix: impl Into<String>) -> Self {
+        self.tag_suffix = Some(suffix.into());
+        self
+    }
+
+    /// Adds the tag typed so far on each of `keys` too, besides Enter, such as
+    /// `[SplitKey::Tab, SplitKey::Comma]`.
+    pub fn split_keys(mut self, keys: impl IntoIterator<Item = SplitKey>) -> Self {
+        self.split_keys = keys.into_iter().collect();
+        self
+    }
+
+    /// Colors the tags' chips, such as `Color::Info`. They are neutral by default.
+    pub fn color(mut self, color: Color) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    /// Requires at least `count` tags when any is, with the `min_items` rule.
+    pub fn min_items(mut self, count: u32) -> Self {
+        self.min_items = Some(count);
+        self.field
+            .rules_mut()
+            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self
+    }
+
+    /// Allows at most `count` tags, with the `max_items` rule. The input stops taking more once it
+    /// holds `count`.
+    pub fn max_items(mut self, count: u32) -> Self {
+        self.max_items = Some(count);
+        self.field
+            .rules_mut()
+            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self
+    }
+
+    /// Requires each tag to pass `rules`, such as `[Rule::max_length(30), Rule::alpha_dash()]`. A tag
+    /// that fails is an error on its place in the list, as `topics.2`.
+    pub fn tag_rules(mut self, rules: impl IntoIterator<Item = Rule>) -> Self {
+        // A tag is text, where the rules alone would take a number as its digits.
+        self.field
+            .rules_mut()
+            .add_each([Rule::string()].into_iter().chain(rules));
         self
     }
 
@@ -109,6 +178,12 @@ impl<M> TagsInput<M> {
             field: self.field.base(),
             separator: self.separator.clone(),
             suggestions: self.suggestions.clone(),
+            tag_prefix: self.tag_prefix.clone(),
+            tag_suffix: self.tag_suffix.clone(),
+            split_keys: self.split_keys.clone(),
+            color: self.color,
+            min_items: self.min_items,
+            max_items: self.max_items,
         }
     }
 }
@@ -210,6 +285,51 @@ mod tests {
                 MAX_ITEMS_FOR_PROCESSING + 1
             )
             .is_ok()
+        );
+    }
+
+    #[test]
+    fn each_tag_passes_the_tag_rules_and_the_count_is_bounded() {
+        let errors = |value: Value| -> Vec<String> {
+            let topics = TagsInput::new(Post::TAGS)
+                .tag_rules([Rule::max_length(5)])
+                .min_items(1)
+                .max_items(2);
+            let form = Form::<Post>::new().components((topics,));
+            let input = object(json!({ "tags": value }));
+            let no_unique = |_| -> Rule { unreachable!("no field is unique") };
+            let rules = form.rules(Operation::Edit, no_unique);
+            let mut future = std::pin::pin!(rules.validate(&input));
+            let waker = std::task::Waker::noop();
+            match future.as_mut().poll(&mut std::task::Context::from_waker(waker)) {
+                std::task::Poll::Ready(Ok(_)) => Vec::new(),
+                std::task::Poll::Ready(Err(laravel::validation::ValidationError::Invalid(invalid))) => {
+                    invalid.errors().keys().cloned().collect()
+                }
+                other => panic!("validation failed to run: {other:?}"),
+            }
+        };
+        assert!(errors(json!(["rust", "php"])).is_empty());
+        assert_eq!(errors(json!(["rust", "laravel"])), ["tags.1"]);
+        assert_eq!(errors(json!(["rust", "php", "go"])), ["tags"]);
+    }
+
+    #[test]
+    fn tags_show_their_affixes_split_keys_and_color() {
+        let topics = TagsInput::new(Post::TAGS)
+            .tag_prefix("#")
+            .tag_suffix("!")
+            .split_keys([SplitKey::Tab, SplitKey::Comma])
+            .color(Color::Info);
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&topics)).unwrap();
+        assert_eq!(
+            (
+                &schema["tagPrefix"],
+                &schema["tagSuffix"],
+                &schema["splitKeys"],
+                &schema["color"]
+            ),
+            (&json!("#"), &json!("!"), &json!(["Tab", ","]), &json!("info"))
         );
     }
 

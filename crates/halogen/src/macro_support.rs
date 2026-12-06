@@ -68,7 +68,10 @@ pub async fn locked_form<M: 'static, U: Send + Sync + 'static>(
     }
     let mut access = form.access(user).await?;
     access.lock_others(form, &[]);
-    let mut locked = form.to_schema_for(&access);
+    let mut locked = schema::Form {
+        locked: true,
+        ..form.to_schema_for(&access)
+    };
     if let Some(reason) = reason {
         let notice = schema::Callout {
             heading: reason,

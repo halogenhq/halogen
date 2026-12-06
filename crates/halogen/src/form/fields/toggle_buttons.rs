@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -8,7 +9,7 @@ use serde_json::Value;
 use super::radio::choice;
 use crate::form::{Field, FormValue, List, field};
 use crate::model_column::{Boolean, ModelColumn};
-use crate::schema::{self, Color, Icon, SelectOption};
+use crate::schema::{self, ActionSize, Breakpoints, Color, GridDirection, Icon, SelectOption};
 
 /// A choice among options shown as buttons, each with its own color and icon, bound to a column of
 /// type `V` that a form can write (see [`FormValue`]) and that serializes. On a list column, such as
@@ -23,7 +24,7 @@ use crate::schema::{self, Color, Icon, SelectOption};
 /// ToggleButtons::new(Post::tags).options([("rust", "Rust"), ("php", "PHP")]).multiple().grouped()
 /// ToggleButtons::new(Post::comments_enabled).boolean()
 /// ```
-pub struct ToggleButtons<M, V> {
+pub struct ToggleButtons<M, V, Tip = Untipped> {
     field: Field,
     options: Vec<SelectOption>,
     colors: BTreeMap<String, Color>,
@@ -31,7 +32,15 @@ pub struct ToggleButtons<M, V> {
     boolean: bool,
     multiple: bool,
     grouped: bool,
+    columns: Breakpoints<u8>,
+    grid_direction: Option<GridDirection>,
+    disabled: Option<Arc<DisabledFn>>,
+    tooltips: BTreeMap<String, String>,
+    size: Option<ActionSize>,
+    hidden_button_labels: bool,
+    full_width: bool,
     model: PhantomData<fn() -> (M, V)>,
+    tip: PhantomData<fn() -> Tip>,
 }
 
 impl<M, V: FormValue> ToggleButtons<M, V> {
@@ -53,10 +62,87 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
             boolean: false,
             multiple: V::LIST,
             grouped: false,
+            columns: Breakpoints::default(),
+            grid_direction: None,
+            disabled: None,
+            tooltips: BTreeMap::new(),
+            size: None,
+            hidden_button_labels: false,
+            full_width: false,
             model: PhantomData,
+            tip: PhantomData,
         }
     }
 
+    /// Shows a tooltip on the buttons of some options, as `(value, text)` pairs, such as
+    /// `[("wifi", "Wi-Fi for every guest")]`, which
+    /// [`hidden_button_labels`](ToggleButtons::hidden_button_labels) needs.
+    ///
+    /// # Panics
+    ///
+    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    #[track_caller]
+    pub fn tooltips<O: Serialize, D: Into<String>>(
+        self,
+        tooltips: impl IntoIterator<Item = (O, D)>,
+    ) -> ToggleButtons<M, V, Tipped> {
+        let mut tipped = ToggleButtons {
+            field: self.field,
+            options: self.options,
+            colors: self.colors,
+            icons: self.icons,
+            boolean: self.boolean,
+            multiple: self.multiple,
+            grouped: self.grouped,
+            columns: self.columns,
+            grid_direction: self.grid_direction,
+            disabled: self.disabled,
+            tooltips: self.tooltips,
+            size: self.size,
+            hidden_button_labels: self.hidden_button_labels,
+            full_width: self.full_width,
+            model: PhantomData,
+            tip: PhantomData,
+        };
+        for (value, text) in tooltips {
+            let value = tipped.option_value(value, "tooltip");
+            tipped.tooltips.insert(value, text.into());
+        }
+        tipped
+    }
+}
+
+impl<M, V> ToggleButtons<M, V, Tipped> {
+    /// Shows each button's icon alone, which its tooltip explains and its label still names for a
+    /// screen reader. Every option needs an icon and a tooltip, which are set first.
+    ///
+    /// # Panics
+    ///
+    /// When an option has no icon or no tooltip, so that the panel fails to boot.
+    #[track_caller]
+    pub fn hidden_button_labels(mut self) -> Self {
+        let name = self.field.name();
+        for value in self.values() {
+            assert!(
+                self.icons.contains_key(&value) && self.tooltips.contains_key(&value),
+                "the option `{value}` of the `{name}` toggle buttons hides its label, so it needs an icon and a tooltip"
+            );
+        }
+        self.hidden_button_labels = true;
+        self
+    }
+}
+
+/// [`ToggleButtons`] whose buttons have no tooltips, so their labels show.
+#[derive(Debug)]
+pub enum Untipped {}
+
+/// [`ToggleButtons`] whose buttons have tooltips, which
+/// [`hidden_button_labels`](ToggleButtons::hidden_button_labels) needs.
+#[derive(Debug)]
+pub enum Tipped {}
+
+impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
     /// A value serializes to a string, a number or a boolean of the column's type, or of its items'
     /// type on a list column, as in `[(Status::Draft, "Draft")]`, `[(1, "Low"), (2, "High")]` or
@@ -97,8 +183,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
                 label: label.into(),
             });
         }
-        let values = self.values();
-        self.field.rules_mut().one_of_options(values, self.multiple);
+        self.allow_options();
         self
     }
 
@@ -120,8 +205,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
             "the options of the `{name}` toggle buttons are already set"
         );
         self.boolean = true;
-        let values = self.values();
-        self.field.rules_mut().one_of_options(values, false);
+        self.allow_options();
         self
     }
 
@@ -167,7 +251,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
     }
 }
 
-impl<M, V> ToggleButtons<M, V> {
+impl<M, V, Tip> ToggleButtons<M, V, Tip> {
     /// Colors the buttons of some options while they are chosen, as `(value, color)` pairs, such as
     /// `[("published", Color::Success)]`. The others are `Color::Primary`.
     ///
@@ -204,6 +288,60 @@ impl<M, V> ToggleButtons<M, V> {
         self
     }
 
+    /// Lays the buttons out in `columns` columns, as `columns(3)` from the `sm` breakpoint up, or
+    /// `Breakpoints { md: Some(4), .. }` for others, rather than in a row that wraps.
+    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.columns = columns.into();
+        self
+    }
+
+    /// Fills the columns in `direction`: across, row by row, by default, or down with
+    /// `GridDirection::Column`.
+    pub fn grid_direction(mut self, direction: GridDirection) -> Self {
+        self.grid_direction = Some(direction);
+        self
+    }
+
+    /// Shows the buttons of the options whose value `disabled` holds for, given as text, but lets no
+    /// one press them, which the server refuses too.
+    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        self.disabled = Some(Arc::new(disabled));
+        self.allow_options();
+        self
+    }
+
+    /// Sizes the buttons, `ActionSize::Medium` by default, as a form's other controls are.
+    pub fn size(mut self, size: ActionSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Stretches the buttons to fill the field's width.
+    pub fn full_width(mut self) -> Self {
+        self.full_width = true;
+        self
+    }
+
+    /// The values that `disable_option_when` disables.
+    fn disabled_values(&self) -> Vec<String> {
+        match &self.disabled {
+            Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Allows only the options that may be chosen: those set, or `true` and `false`, but the
+    /// disabled ones.
+    fn allow_options(&mut self) {
+        let disabled = self.disabled_values();
+        let values = self
+            .values()
+            .into_iter()
+            .filter(|value| !disabled.contains(value))
+            .collect();
+        self.field.rules_mut().one_of_options(values, self.multiple);
+    }
+
     /// The value of the option `value`, which a `what`, such as a color, is for.
     #[track_caller]
     fn option_value<O: Serialize>(&self, value: O, what: &str) -> String {
@@ -234,11 +372,20 @@ impl<M, V> ToggleButtons<M, V> {
             boolean: self.boolean,
             multiple: self.multiple,
             grouped: self.grouped,
+            columns: self.columns,
+            grid_direction: self.grid_direction,
+            disabled_options: self.disabled_values(),
+            tooltips: self.tooltips.clone(),
+            size: self.size,
+            hidden_button_labels: self.hidden_button_labels,
+            full_width: self.full_width,
         }
     }
 }
 
-field!(ToggleButtons<V>);
+field!(ToggleButtons<V, Tip>);
+
+type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 /// `value` as the JSON that toggle buttons send for it, a list of them when `multiple`, or `None`
 /// when it isn't a value of the column `V`.
@@ -360,5 +507,52 @@ mod tests {
     #[should_panic(expected = "the default of the `tags` toggle buttons isn't a value of its column")]
     fn a_list_default_is_a_list() {
         let _ = tags().default("rust");
+    }
+
+    #[test]
+    fn a_disabled_option_shows_but_is_refused() {
+        let disabled = || tags().disable_option_when(|value| value == "php");
+        assert_eq!(schema(disabled())["disabledOptions"], json!(["php"]));
+        assert!(errors(disabled(), json!(["rust"])).is_empty());
+        assert_eq!(errors(disabled(), json!(["php"])).len(), 1);
+    }
+
+    #[test]
+    fn buttons_are_laid_out_sized_and_explained() {
+        let status = serde_json::to_value(FormComponent::<Post>::to_schema(
+            &status()
+                .icons([("published", Icon::Check)])
+                .tooltips([("draft", "Not live yet"), ("published", "On the website")])
+                .hidden_button_labels()
+                .columns(2)
+                .grid_direction(GridDirection::Column)
+                .size(ActionSize::Small)
+                .full_width(),
+        ))
+        .unwrap();
+        assert_eq!(
+            (&status["tooltips"], &status["hiddenButtonLabels"]),
+            (
+                &json!({ "draft": "Not live yet", "published": "On the website" }),
+                &json!(true)
+            )
+        );
+        assert_eq!(
+            (
+                &status["columns"],
+                &status["gridDirection"],
+                &status["size"],
+                &status["fullWidth"]
+            ),
+            (&json!({ "sm": 2 }), &json!("column"), &json!("sm"), &json!(true))
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the option `published` of the `title` toggle buttons hides its label, so it needs an icon and a tooltip"
+    )]
+    fn hidden_labels_need_an_icon_and_a_tooltip() {
+        let _ = status().tooltips([("draft", "Not live yet")]).hidden_button_labels();
     }
 }
