@@ -531,6 +531,33 @@ async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel
     Ok(())
 }
 
+#[laravel::test]
+async fn a_reviewer_is_assigned_only_unpublished_posts(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    draft(&author, "Awaiting review").await?;
+    let published = Post::factory().for_(Post::user, &author).published().create().await?;
+    let reviews = app
+        .halogen::<User>()
+        .relation_manager::<StaffResource, ReviewsRelationManager>(editor.id);
+
+    let options = reviews.linkable::<AssociateAction>("").acting_as(&editor).await.json();
+    let labels: Vec<&Value> = options
+        .as_array()
+        .expect("options")
+        .iter()
+        .map(|option| &option["label"])
+        .collect();
+    assert_eq!(labels, ["Awaiting review"]);
+    reviews
+        .link::<AssociateAction>([published.id])
+        .acting_as(&editor)
+        .await
+        .assert_status(422);
+    assert_eq!(Post::find_or_fail(published.id).await?.reviewer_id, None);
+    Ok(())
+}
+
 /// A modal step's request: a Precognition request that validates only `fields`.
 fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
     request

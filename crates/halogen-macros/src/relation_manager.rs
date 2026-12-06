@@ -410,16 +410,26 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
     let has_links = uses.attach.is_some() || uses.associate.is_some();
     let linkable_fn = has_links.then(|| {
         quote! {
-            /// The records of the related resource's scope for `user` that the owner isn't related to
-            /// yet, which the header's `AttachAction` and `AssociateAction` may link.
-            fn linkable(user: &#user, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
+            /// The records of the related resource's scope for `user` that the header's `action`, its
+            /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
+            /// yet, unless the action allows duplicates, as its `options_scope` narrows them.
+            fn linkable(
+                user: &#user,
+                scope: Scope<'_>,
+                action: &::halogen::relation_manager::HeaderAction,
+                options: &::halogen::macro_support::RecordOptions,
+            ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 let key = ::std::format!("{}.{}", meta.table, meta.key.name());
-                let related: ::laravel::db::Builder<ResourceModel> = scope
+                let mut related: ::laravel::db::Builder<ResourceModel> = scope
                     .related
                     .scope(user, ::halogen::relation_manager::ModelQuery::new(ResourceModel::query()))
                     .downcast();
-                related.filter(!::laravel::db::col(&key).is_in(related_query(scope.owner).select_column(key)))
+                if !action.allows_duplicates() {
+                    related = related
+                        .filter(!::laravel::db::col(&key).is_in(related_query(scope.owner).select_column(key)));
+                }
+                options.modify_query(related, user)
             }
         }
     });
@@ -476,27 +486,27 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
     };
     // The header action named `action` that links records: Attach or Associate.
     let find_link = quote! {
-        self.header_actions
-            .iter()
-            .map(::halogen::relation_manager::HeaderAction::action)
-            .find(|candidate| {
-                candidate.name() == action && *candidate != ::halogen::relation_manager::ManagerAction::Create
-            })
+        self.header_actions.iter().find(|candidate| {
+            candidate.action().name() == action
+                && candidate.action() != ::halogen::relation_manager::ManagerAction::Create
+        })
     };
     let link = if has_links {
         quote! {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let action = #find_link.ok_or_else(|| ::laravel::abort(404))?;
+                let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
+                let action = entry.action();
                 if !scope.related.can_view_any(user).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
+                let options = entry.record_options(#title, ::core::option::Option::None);
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 transaction(#database_transactions, async || {
                     for key in keys {
                         let record = match ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
                             ::core::result::Result::Ok(key) => {
-                                first(linkable(user, scope).filter(column(meta.key.name()).eq(key)).lock_for_update()).await?
+                                first(linkable(user, scope, entry, &options)?.filter(column(meta.key.name()).eq(key)).lock_for_update()).await?
                             }
                             ::core::result::Result::Err(_) => ::core::option::Option::None,
                         };
@@ -531,21 +541,26 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         quote! {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                if #find_link.is_none() {
-                    return ::core::result::Result::Err(::laravel::abort(404));
-                }
+                let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
                 if !scope.related.can_view_any(user).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
-                let title: &'static str = #title;
-                let matches = search.map(|term| text_matches(&qualified(title), term, true)).transpose()?;
-                let records = linkable(user, scope)
-                    .filter(matches)
-                    .order_by(column(title).order(::laravel::db::Direction::Asc))
-                    .limit(::halogen::form::OPTIONS_LIMIT)
+                let options = entry.record_options(#title, search);
+                let mut builder = linkable(user, scope, entry, &options)?;
+                if let ::core::option::Option::Some(term) = options.search() {
+                    let conditions = options
+                        .search_columns()
+                        .iter()
+                        .map(|name| text_matches(&qualified(name), term, true))
+                        .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
+                    builder = builder.filter(::laravel::db::any(conditions));
+                }
+                let records = builder
+                    .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
+                    .limit(options.limit())
                     .get()
                     .await?;
-                record_options(&records, &::halogen::macro_support::RecordOptions::new(title, ::halogen::form::OPTIONS_LIMIT))
+                record_options(&records, &options)
             })
         }
     } else {
@@ -810,11 +825,9 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                             _ => self.related.can_view_any(user).await?,
                         };
                         if allowed {
-                            items.push(::halogen::schema::ActionItem::from(entry.to_schema(
-                                &self.labels.plural_model_label,
-                                #title_option,
-                                ::std::vec::Vec::new(),
-                            )));
+                            items.push(::halogen::schema::ActionItem::from(
+                                entry.to_schema(&self.labels.plural_model_label, #title_option),
+                            ));
                         }
                     }
                     ::core::result::Result::Ok(items)

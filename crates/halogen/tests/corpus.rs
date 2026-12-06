@@ -2157,7 +2157,7 @@ fn table_layout() -> Vec<Value> {
 }
 
 fn relation_manager_actions() -> Vec<Value> {
-    let table = |header: HeaderActions<()>, rows: Actions<Posts>| {
+    let table = |header: HeaderActions<Posts>, rows: Actions<Posts>| {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();

@@ -79,14 +79,17 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
         .collect();
     assert_eq!(rows, ["edit", "detach"]);
 
-    // Attaching opens a modal that searches the tags to attach by their name.
+    // Attaching opens a modal that lists the tags to attach, ordered by their name.
     let attach = &page
         .prop(&format!("{}.resource.table.headerActions", tags.prop()))
         .expect("header actions")[1];
     assert_eq!(attach["name"], "attach");
     assert_eq!(attach["schema"][0]["name"], "records");
     assert_eq!(attach["schema"][0]["multiple"], true);
-    assert_eq!(attach["schema"][0]["relationship"], json!({ "titleAttribute": "name" }));
+    assert_eq!(
+        attach["schema"][0]["relationship"],
+        json!({ "titleAttribute": "name", "preload": true })
+    );
     tags.link::<AttachAction>(Vec::<i64>::new())
         .acting_as(&editor)
         .await
@@ -253,5 +256,57 @@ async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Applicat
         assert!(Tag::find(detached.id).await?.is_some(), "a detached tag stays");
     }
     assert!(Tag::find(react.id).await?.is_some());
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_attach_picker_finds_a_tag_by_its_handle_or_its_name(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let post = draft(&editor, "Picked").await?;
+    let wasm = create!(Tag {
+        name: "WebAssembly",
+        handle: "wasm"
+    })
+    .await?;
+    create!(Tag {
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let tags = app
+        .halogen()
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+
+    // The picker loads its first tags as the modal opens.
+    let page = tags.page().acting_as(&editor).await.assert_halogen();
+    page.equals(
+        &format!(
+            "{}.resource.table.headerActions.1.schema.0.relationship.preload",
+            tags.prop()
+        ),
+        true,
+    );
+
+    let labels = |options: Value| -> Vec<String> {
+        options
+            .as_array()
+            .expect("options")
+            .iter()
+            .map(|option| option["label"].as_str().unwrap_or_default().to_owned())
+            .collect()
+    };
+    let by_handle = tags.linkable::<AttachAction>("wasm").acting_as(&editor).await.json();
+    assert_eq!(labels(by_handle), ["WebAssembly"]);
+    let by_name = tags.linkable::<AttachAction>("Rus").acting_as(&editor).await.json();
+    assert_eq!(labels(by_name), ["Rust"]);
+    let all = tags.linkable::<AttachAction>("").acting_as(&editor).await.json();
+    assert_eq!(labels(all), ["Rust", "WebAssembly"]);
+
+    tags.link::<AttachAction>([wasm.id])
+        .acting_as(&editor)
+        .submitted_from(&tags.page_url())
+        .await
+        .assert_redirect();
+    assert_eq!(linked(&post).await?, ["WebAssembly"]);
     Ok(())
 }

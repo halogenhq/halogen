@@ -42,8 +42,10 @@ use std::sync::Arc;
 use laravel::str::Str;
 use serde::Serialize;
 
+use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
-use crate::resource::{BoxFuture, ModelResource, Resource};
+use crate::model_column::{HasQuery, ModelColumn, Searchable};
+use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption};
 use crate::{Panel, Width};
 
@@ -316,36 +318,104 @@ impl ManagerAction {
     }
 }
 
-/// How the modal of a manager's header action shows, which [`HeaderActions::add_with`] sets, as in
-/// `actions.add_with::<CreateAction>(|modal| modal.slide_over())`. A row's `EditAction` and
-/// `ViewAction` take the same options from their definitions, as any action does. The create modal
-/// offers "Create & create another" unless the manager's table turns it off
+/// How the modal of a manager's header action shows, and what `AttachAction`'s and
+/// `AssociateAction`'s pick from, which [`HeaderActions::add_with`] sets for the related model `N`,
+/// as in `actions.add_with::<AttachAction>(|attach| attach.preload().search_columns([Tag::handle,
+/// Tag::name]))`. A row's `EditAction` and `ViewAction` take their modal's options from their
+/// definitions, as any action does. The create modal offers "Create & create another" unless the
+/// manager's table turns it off
 /// ([`Table::without_create_another`](crate::table::Table::without_create_another)).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ManagerModal {
-    slide_over: bool,
-    width: Option<Width>,
+pub struct ManagerModal<N> {
+    modal: Modal,
+    model: PhantomData<fn() -> N>,
 }
 
-impl ManagerModal {
+/// What a [`ManagerModal`] sets, without its model.
+#[derive(Clone, Default)]
+struct Modal {
+    slide_over: bool,
+    width: Option<Width>,
+    preload: bool,
+    allow_duplicates: bool,
+    search_columns: Vec<&'static str>,
+    scope: Option<RecordOptions>,
+}
+
+impl fmt::Debug for Modal {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Modal")
+            .field("slide_over", &self.slide_over)
+            .field("width", &self.width)
+            .field("preload", &self.preload)
+            .field("allow_duplicates", &self.allow_duplicates)
+            .field("search_columns", &self.search_columns)
+            .field("options_scope", &self.scope.is_some())
+            .finish()
+    }
+}
+
+impl<N> ManagerModal<N> {
     /// Opens the modal as a panel that slides over from the side of the page.
     pub fn slide_over(mut self) -> Self {
-        self.slide_over = true;
+        self.modal.slide_over = true;
         self
     }
 
     /// How wide the modal is at most, which defaults to [`Width::TwoExtraLarge`].
     pub fn modal_width(mut self, width: Width) -> Self {
-        self.width = Some(width);
+        self.modal.width = Some(width);
+        self
+    }
+
+    /// Loads the first records to pick as the modal opens, rather than once the user types.
+    pub fn preload(mut self) -> Self {
+        self.modal.preload = true;
+        self
+    }
+
+    /// Searches the related model's `columns` as the user types, in place of the manager's
+    /// `record_title_attribute`, as in `search_columns([Tag::handle, Tag::name])`. Call it again to
+    /// add columns of another type.
+    pub fn search_columns<C>(mut self, columns: impl IntoIterator<Item = C>) -> Self
+    where
+        C: ModelColumn<N>,
+        C::Value: Searchable,
+    {
+        self.modal
+            .search_columns
+            .extend(columns.into_iter().map(|column| column.name()));
+        self
+    }
+
+    /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
+    /// of the records the owner has none of yet, in the related resource's `query` scope, and the
+    /// panel's user, as in `options_scope(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
+    pub fn options_scope<U, F>(mut self, scope: F) -> Self
+    where
+        N: HasQuery,
+        U: Send + Sync + 'static,
+        F: Fn(N::Query, &U) -> N::Query + Send + Sync + 'static,
+    {
+        let mut options = RecordOptions::new("", OPTIONS_LIMIT);
+        options.set_modify_query(scope);
+        self.modal.scope = Some(options);
+        self
+    }
+
+    /// Offers the records the owner has already, whose join row an attach then adds again: for a
+    /// join table without a unique index on the two keys, whose rows record each time.
+    pub fn allow_duplicates(mut self) -> Self {
+        self.modal.allow_duplicates = true;
         self
     }
 }
 
 /// A header action of a relation manager, with its modal.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct HeaderAction {
     action: ManagerAction,
-    modal: ManagerModal,
+    modal: Modal,
 }
 
 impl HeaderAction {
@@ -354,11 +424,29 @@ impl HeaderAction {
         self.action
     }
 
+    /// Whether the action's picker offers the records the owner has already.
+    pub fn allows_duplicates(&self) -> bool {
+        self.modal.allow_duplicates
+    }
+
+    /// The records that the action's picker offers, labelled by and ordered by `title`, the manager's
+    /// `record_title_attribute`, and whose search columns contain `search`.
+    pub fn record_options(&self, title: &'static str, search: Option<&str>) -> RecordOptions {
+        let mut options = self
+            .modal
+            .scope
+            .clone()
+            .unwrap_or_else(|| RecordOptions::new(title, OPTIONS_LIMIT));
+        options.set_title(title);
+        options.set_search_columns(self.modal.search_columns.iter().copied());
+        options.set_search(search);
+        options
+    }
+
     /// The action's schema, with its modal: `AttachAction`'s and `AssociateAction`'s holds a select
     /// of the records to link, labelled `records` and searched by their `title` attribute, whose
-    /// options the action's own endpoint gives (`.../actions/attach/fields/records/options`), then
-    /// `pivot`, the fields of the join row's values that an attach writes.
-    pub fn to_schema(&self, records: &str, title: Option<&str>, pivot: Vec<schema::Component>) -> schema::Action {
+    /// options the action's own endpoint gives (`.../actions/attach/fields/records/options`).
+    pub fn to_schema(&self, records: &str, title: Option<&str>) -> schema::Action {
         let mut action = self.action.to_schema();
         action.slide_over = self.modal.slide_over;
         action.modal_width = self.modal.width;
@@ -373,11 +461,12 @@ impl HeaderAction {
                 multiple: true,
                 relationship: Some(schema::Relationship {
                     title_attribute: title.to_owned(),
+                    preload: self.modal.preload,
                     ..schema::Relationship::default()
                 }),
                 ..schema::Select::default()
             };
-            action.schema = Some(std::iter::once(select.into()).chain(pivot).collect());
+            action.schema = Some(vec![select.into()]);
         }
         action
     }
@@ -401,20 +490,20 @@ pub trait ManagerHeaderAction {
 
 /// Creates a related record from a relation manager's header, in a modal of the manager's form, with
 /// the owner's key filled in, for the users whom the related policy's `create` allows. A record
-/// created through a `#[belongs_to_many]` relation is attached to the owner. Its button says "New",
-/// then the related model's label, as "New post".
+/// created through a `#[belongs_to_many]` relation is attached to the owner.
 pub struct CreateAction;
 
 /// Attaches existing records to the owner from a relation manager's header, through its
 /// `#[belongs_to_many]` relation's join table, for the users whom the related policy's `update`
-/// allows on each record. A modal searches the related resource's records that the owner has none of
-/// yet, by the manager's `record_title_attribute`, and collects the values of the join row.
+/// allows on each record. A modal picks them among the related resource's records that the owner has
+/// none of yet, searched by the manager's `record_title_attribute` unless
+/// [`ManagerModal::search_columns`] says otherwise.
 pub struct AttachAction;
 
 /// Associates existing records with the owner from a relation manager's header, by setting their
 /// foreign key, which the manager names as `foreign_key = Post::user_id`, for the users whom the
-/// related policy's `update` allows on each record. A modal searches the related resource's records
-/// that the owner has none of yet, by the manager's `record_title_attribute`.
+/// related policy's `update` allows on each record. A modal picks them among the related resource's
+/// records that the owner has none of yet, as [`AttachAction`]'s does.
 pub struct AssociateAction;
 
 /// Detaches a record from the owner, in a relation manager's rows, after the user confirms, by
@@ -461,6 +550,18 @@ impl<M> HeaderActions<M> {
         Self(Vec::new(), PhantomData)
     }
 
+    /// Whether the header offers `action`.
+    pub fn contains(&self, action: ManagerAction) -> bool {
+        self.0.iter().any(|entry| entry.action == action)
+    }
+
+    /// The header's actions, in order.
+    pub fn iter(&self) -> impl Iterator<Item = &HeaderAction> + '_ {
+        self.0.iter()
+    }
+}
+
+impl<M: ModelResource> HeaderActions<M> {
     /// Adds the action `A`.
     ///
     /// # Panics
@@ -475,27 +576,37 @@ impl<M> HeaderActions<M> {
     ///
     /// # Panics
     ///
-    /// When the header has it already.
-    pub fn add_with<A: ManagerHeaderAction>(mut self, configure: impl FnOnce(ManagerModal) -> ManagerModal) -> Self {
+    /// When the header has it already, when the modal of `CreateAction` sets what to pick, which only
+    /// `AttachAction` and `AssociateAction` pick, and when the modal of an action other than
+    /// `AttachAction` allows duplicates, which only a join table holds.
+    pub fn add_with<A: ManagerHeaderAction>(
+        mut self,
+        configure: impl FnOnce(ManagerModal<M::Model>) -> ManagerModal<M::Model>,
+    ) -> Self {
         let action = A::ACTION;
         assert!(
             self.0.iter().all(|other| other.action != action),
             "the action `{}` is added twice",
             action.name()
         );
-        let modal = configure(ManagerModal::default());
+        let ManagerModal { modal, .. } = configure(ManagerModal {
+            modal: Modal::default(),
+            model: PhantomData,
+        });
+        let picks =
+            modal.preload || modal.allow_duplicates || !modal.search_columns.is_empty() || modal.scope.is_some();
+        assert!(
+            !picks || action != ManagerAction::Create,
+            "the action `create` picks no records, so its modal has no `preload`, `search_columns`, \
+             `options_scope` or `allow_duplicates`"
+        );
+        assert!(
+            !modal.allow_duplicates || action == ManagerAction::Attach,
+            "the action `{}` sets a foreign key, which holds one owner, so it can't allow duplicates",
+            action.name()
+        );
         self.0.push(HeaderAction { action, modal });
         self
-    }
-
-    /// Whether the header offers `action`.
-    pub fn contains(&self, action: ManagerAction) -> bool {
-        self.0.iter().any(|entry| entry.action == action)
-    }
-
-    /// The header's actions, in order.
-    pub fn iter(&self) -> impl Iterator<Item = &HeaderAction> + '_ {
-        self.0.iter()
     }
 }
 
@@ -584,28 +695,84 @@ mod tests {
         assert_eq!(TableQuery::parse_in(cursors, "tags").cursor, None);
     }
 
+    struct Tag;
+
+    struct Name;
+
+    impl ModelColumn<Tag> for Name {
+        type Value = String;
+
+        fn name(&self) -> &'static str {
+            "name"
+        }
+    }
+
+    struct Handle;
+
+    impl ModelColumn<Tag> for Handle {
+        type Value = String;
+
+        fn name(&self) -> &'static str {
+            "handle"
+        }
+    }
+
+    struct Tags;
+
+    impl ModelResource for Tags {
+        type Model = Tag;
+        type User = ();
+
+        async fn check(_: &(), _: &Tag, _: crate::RecordAbility) -> laravel::Result<laravel::auth::Access> {
+            Ok(laravel::auth::Access::allow())
+        }
+
+        async fn check_create(_: &()) -> laravel::Result<laravel::auth::Access> {
+            Ok(laravel::auth::Access::allow())
+        }
+
+        fn index_url() -> laravel::Result<String> {
+            Ok("/tags".into())
+        }
+
+        fn record_url(_: &Tag, _: crate::resource::RecordPage) -> laravel::Result<String> {
+            Ok("/tags/1".into())
+        }
+
+        async fn delete(_: &(), _: &Tag) -> laravel::Result<()> {
+            Ok(())
+        }
+    }
+
     #[test]
     fn a_manager_lists_each_header_action_once() {
         use crate::action::{AttachAction, CreateAction};
 
-        let header = HeaderActions::<()>::new()
+        let header = HeaderActions::<Tags>::new()
             .add_with::<CreateAction>(|modal| modal.slide_over().modal_width(Width::ThreeExtraLarge))
-            .add::<AttachAction>();
+            .add_with::<AttachAction>(|attach| attach.preload().search_columns([Handle]).search_columns([Name]));
         let actions: Vec<ManagerAction> = header.iter().map(HeaderAction::action).collect();
         assert_eq!(actions, [ManagerAction::Create, ManagerAction::Attach]);
-        let create = header
-            .iter()
-            .next()
-            .unwrap()
-            .to_schema("tags", Some("name"), Vec::new());
+        let create = header.iter().next().unwrap().to_schema("tags", Some("name"));
         assert!(create.slide_over);
         assert_eq!(create.modal_width, Some(Width::ThreeExtraLarge));
-        let attach = header
-            .iter()
-            .nth(1)
-            .unwrap()
-            .to_schema("tags", Some("name"), Vec::new());
-        assert_eq!(attach.schema.as_ref().map(Vec::len), Some(1));
+        let attach = header.iter().nth(1).unwrap();
+        let schema = attach.to_schema("tags", Some("name"));
+        let picker = serde_json::to_value(&schema.schema.as_ref().unwrap()[0]).unwrap();
+        assert_eq!(picker["relationship"]["preload"], true);
+        let options = attach.record_options("name", Some("rust"));
+        assert_eq!(options.search_columns(), ["handle", "name"]);
+        assert_eq!((options.title(), options.search()), ("name", Some("rust")));
+        assert!(!attach.allows_duplicates());
+    }
+
+    #[test]
+    fn a_picker_searches_its_title_unless_told_otherwise() {
+        use crate::action::AssociateAction;
+
+        let header = HeaderActions::<Tags>::new().add::<AssociateAction>();
+        let options = header.iter().next().unwrap().record_options("name", None);
+        assert_eq!(options.search_columns(), ["name"]);
     }
 
     #[test]
@@ -613,6 +780,22 @@ mod tests {
     fn an_action_is_added_once() {
         use crate::action::AttachAction;
 
-        HeaderActions::<()>::new().add::<AttachAction>().add::<AttachAction>();
+        HeaderActions::<Tags>::new().add::<AttachAction>().add::<AttachAction>();
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `create` picks no records")]
+    fn a_create_picks_nothing() {
+        use crate::action::CreateAction;
+
+        HeaderActions::<Tags>::new().add_with::<CreateAction>(ManagerModal::preload);
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `associate` sets a foreign key")]
+    fn only_an_attach_allows_duplicates() {
+        use crate::action::AssociateAction;
+
+        HeaderActions::<Tags>::new().add_with::<AssociateAction>(ManagerModal::allow_duplicates);
     }
 }

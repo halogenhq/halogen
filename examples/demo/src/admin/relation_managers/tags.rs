@@ -6,8 +6,8 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, Tag};
 
-/// A post's tags, which its edit page attaches, creates and detaches, one by one or several at once
-/// when a post is retagged, keeping the tags themselves.
+/// A post's tags, which its edit page attaches, picked by handle or name, creates and detaches, one by
+/// one or several at once when a post is retagged, keeping the tags themselves.
 #[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name, icon = Icon::Tags)]
 impl TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
@@ -25,7 +25,10 @@ impl TagsRelationManager {
     }
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-        actions.add::<CreateAction>().add::<AttachAction>()
+        // Editors know a tag by its handle as often as by its name.
+        actions
+            .add::<CreateAction>()
+            .add_with::<AttachAction>(|attach| attach.preload().search_columns([Tag::handle, Tag::name]))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
