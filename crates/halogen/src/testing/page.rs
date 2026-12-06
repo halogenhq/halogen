@@ -1,3 +1,4 @@
+use std::any::type_name;
 use std::collections::HashSet;
 use std::fmt::{self, Display};
 use std::marker::PhantomData;
@@ -6,11 +7,17 @@ use std::ops::Deref;
 use laravel::http::StatusCode;
 use laravel::inertia::AssertablePage;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use super::WidgetData;
 use crate::action::{ActionName, UrlAction};
-use crate::schema::{self, Color, Expr, Operation, Status};
+use crate::schema::props::{
+    AuthEmailVerificationPromptProps, AuthLoginProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+    DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
+    ResourcesViewProps,
+};
+use crate::schema::{self, Color, Expr, Operation, PageComponent, Status};
 use crate::widgets::{self, Widget};
 use crate::{IntoModelColumns, ModelColumn, ModelResource, Notification, RecordAbility, Resource};
 
@@ -18,9 +25,18 @@ use crate::{IntoModelColumns, ModelColumn, ModelResource, Notification, RecordAb
 /// panel's config and the document's head, which every page shares.
 const REDACTED_PROPS: [&str; 3] = ["translations", "panel", "head"];
 
+/// The props that the framework adds to every page, besides Halogen's: the validation errors and
+/// the document's head, under the head's default prop.
+const FRAMEWORK_PROPS: [&str; 2] = ["errors", "head"];
+
 /// A page that Halogen rendered, such as a resource's list or edit page. Each assertion panics when
 /// it fails, with the response's status, the error's or the toast's message, the page's component
 /// and URL first, then what it expected, then the page's own props.
+///
+/// Reading a page of Halogen's, a [`PageComponent`], asserts that its props are those that its
+/// props type in `halogen::schema::props` names, such as `ResourcesIndexProps`, with no other: a
+/// key renamed on the server or in the props type fails the test that reads the page, as it fails
+/// the renderer's type check. A partial reload's page holds the props it asked for.
 ///
 /// [`resource::<PostResource>()`](Self::resource) asserts the page's resource and types the page by
 /// it, `R`, so that the assertions that name its model's columns take them typed:
@@ -34,7 +50,15 @@ pub struct AssertableHalogenPage<R = ()> {
 }
 
 impl AssertableHalogenPage {
+    /// Reads `page`, asserting that a page of Halogen's has its [`PageComponent`]'s props.
+    #[track_caller]
     pub(super) fn new(page: AssertablePage, status: StatusCode) -> Self {
+        let page = Self::unchecked(page, status);
+        page.assert_props();
+        page
+    }
+
+    fn unchecked(page: AssertablePage, status: StatusCode) -> Self {
         Self {
             page,
             status,
@@ -606,11 +630,13 @@ impl<R> AssertableHalogenPage<R> {
     pub fn reload_only(&self, props: &[&str]) -> impl Future<Output = Self> + Send + use<R> {
         let reload = self.page.reload_only(props);
         async move {
-            Self {
+            let page = Self {
                 page: reload.await,
                 status: StatusCode::OK,
                 resource: PhantomData,
-            }
+            };
+            page.assert_props();
+            page
         }
     }
 
@@ -894,6 +920,39 @@ impl<R> AssertableHalogenPage<R> {
     fn json(&self, value: impl Serialize) -> Value {
         serde_json::to_value(value)
             .unwrap_or_else(|error| self.fail(format!("the expected value doesn't serialize: {error}")))
+    }
+
+    /// Asserts that the props of a page of Halogen's are those that its [`PageComponent`]'s props
+    /// type names, besides the framework's. A host's own page has props of its own.
+    #[track_caller]
+    fn assert_props(&self) {
+        let page = self.page.page();
+        let Ok(component) = serde_json::from_value::<PageComponent>(Value::String(page.component.clone())) else {
+            return;
+        };
+        let props = Value::Object(
+            page.props
+                .iter()
+                .filter(|(name, _)| !FRAMEWORK_PROPS.contains(&name.as_str()))
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect(),
+        );
+        let read = match component {
+            PageComponent::AuthLogin => read_props::<AuthLoginProps>(props),
+            PageComponent::AuthRequestPasswordReset => read_props::<AuthRequestPasswordResetProps>(props),
+            PageComponent::AuthResetPassword => read_props::<AuthResetPasswordProps>(props),
+            PageComponent::AuthEmailVerificationPrompt => read_props::<AuthEmailVerificationPromptProps>(props),
+            PageComponent::Dashboard => read_props::<DashboardProps>(props),
+            PageComponent::Error => read_props::<ErrorProps>(props),
+            PageComponent::PagesShow => read_props::<PagesShowProps>(props),
+            PageComponent::ResourcesIndex => read_props::<ResourcesIndexProps>(props),
+            PageComponent::ResourcesCreate => read_props::<ResourcesCreateProps>(props),
+            PageComponent::ResourcesEdit => read_props::<ResourcesEditProps>(props),
+            PageComponent::ResourcesView => read_props::<ResourcesViewProps>(props),
+        };
+        if let Err(message) = read {
+            self.fail(message);
+        }
     }
 
     /// Fails with `message` unless `holds`, on the page, which chains on.
@@ -1326,6 +1385,14 @@ fn flatten_actions<'a>(items: &'a Value, actions: &mut Vec<&'a Value>) {
     }
 }
 
+/// Reads a page's `props` as their type `P`, or says why they aren't.
+fn read_props<P: DeserializeOwned>(props: Value) -> Result<(), String> {
+    serde_json::from_value::<P>(props).map(drop).map_err(|error| {
+        let name = type_name::<P>().rsplit("::").next().unwrap_or_default();
+        format!("expected the page's props as `{name}` names them, but {error}")
+    })
+}
+
 /// The names of the actions of a list of action items, those of their groups included.
 fn action_names(items: &Value) -> Vec<&str> {
     let mut actions = Vec::new();
@@ -1417,7 +1484,7 @@ mod tests {
 
     fn page_of(component: &str, props: Value) -> AssertableHalogenPage {
         let body = json!({ "component": component, "props": props, "url": "/admin/posts", "version": "1" });
-        AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
+        AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
     }
 
     fn form(components: Value) -> Value {
@@ -1642,7 +1709,8 @@ mod tests {
             "url": "/admin/settings",
             "version": "1",
         });
-        let page = AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::FORBIDDEN);
+        let page =
+            AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::FORBIDDEN);
         let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             page.component("Halogen/Pages/Show");
         }))
@@ -1661,11 +1729,52 @@ mod tests {
         }
     }
 
+    fn read(component: &str, props: Value) -> AssertableHalogenPage {
+        let body = json!({ "component": component, "props": props, "url": "/admin", "version": "1" });
+        AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
+    }
+
+    #[test]
+    fn a_page_reads_as_its_props_type_beside_the_frameworks_props() {
+        read(
+            "Halogen/Auth/Login",
+            json!({ "canResetPassword": true, "auth": { "user": null }, "errors": {}, "head": ["<title>Log in</title>"] }),
+        );
+        read(
+            "Halogen/Resources/Index",
+            json!({ "widget:posts-overview": { "total": 3 } }),
+        );
+        read("Reports/Show", json!({ "anything": true }));
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "expected the page's props as `AuthLoginProps` names them, but unknown field `canResetPasswords`"
+    )]
+    fn a_renamed_prop_fails_the_page() {
+        read("Halogen/Auth/Login", json!({ "canResetPasswords": true }));
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "expected the page's props as `ResourcesIndexProps` names them, but unknown field `relationManager:posts`"
+    )]
+    fn a_prop_that_the_page_has_not_fails_it() {
+        read("Halogen/Resources/Index", json!({ "relationManager:posts": {} }));
+    }
+
+    #[test]
+    #[should_panic(expected = "expected the page's props as `ResourcesEditProps` names them, but invalid type")]
+    fn a_prop_of_another_type_fails_the_page() {
+        read("Halogen/Resources/Edit", json!({ "canView": "yes" }));
+    }
+
     #[test]
     fn a_toast_is_asserted_by_its_status_and_title_or_its_absence() {
         let body = |flash: Value| json!({ "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1", "flash": flash });
-        let page =
-            |flash| AssertableHalogenPage::new(AssertablePage::from_body(&body(flash).to_string()), StatusCode::OK);
+        let page = |flash| {
+            AssertableHalogenPage::unchecked(AssertablePage::from_body(&body(flash).to_string()), StatusCode::OK)
+        };
         page(json!({ "toast": { "title": "Saved.", "status": "success" } })).assert_notified(Status::Success, "Saved.");
         page(json!({ "toast": { "title": "Gone.", "status": "danger" } })).assert_action_halted();
         page(json!({})).assert_not_notified();
@@ -1678,7 +1787,8 @@ mod tests {
             "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1",
             "flash": { "toast": { "title": "Saved.", "status": "success" } },
         });
-        AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK).assert_action_halted();
+        AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
+            .assert_action_halted();
     }
 
     #[test]

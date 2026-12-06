@@ -2,12 +2,12 @@ import { parse, wcagContrast } from 'culori';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../css/tokens.css', import.meta.url), 'utf8');
 
 /** The declarations of the top-level rule whose selector is `selector`, outside any `@media`. */
 function declarations(selector: string): Map<string, string> {
     const body = new RegExp(`^${selector.replace('.', '\\.')} \\{([^}]*)\\}`, 'm').exec(css)?.[1];
-    if (body === undefined) throw new Error(`app.css has no \`${selector}\` rule`);
+    if (body === undefined) throw new Error(`tokens.css has no \`${selector}\` rule`);
     const values = new Map<string, string>();
     for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) values.set(name, value.trim());
     return values;

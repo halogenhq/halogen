@@ -1,6 +1,7 @@
 import type { Color, JsonValue } from '@halogenhq/core';
 
-// Each color's text and subtle tokens (`css/app.css`), which pass 4.5:1 on every surface and on each other.
+// Each color's text and subtle tokens (`@halogenhq/core/tokens.css`), which pass 4.5:1 on every surface and on each
+// other.
 const colors: Record<Color, { text: string; badge: string }> = {
     primary: { text: 'text-primary-text', badge: 'bg-primary-subtle text-primary-text' },
     gray: { text: 'text-gray-text', badge: 'bg-gray-subtle text-gray-text' },
