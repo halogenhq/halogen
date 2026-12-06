@@ -1,6 +1,6 @@
 # P63: A renderer-neutral core, with React as v1's renderer
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 21.5 d (estimate): T63.1 3 d, T63.2 1 d, T63.3 2.5 d, T63.4 3 d, T63.5 1.5 d, T63.6 3.5 d, T63.7 1.5 d, T63.8 3 d, T63.9 0.5 d, T63.10 2 d
 - **Source:** `docs/research/renderer-neutral-2026-12-06.md`; D57, D1, D2, D13, D14, D15, D31, D32, D36; Filament's `specification/` at `bc124d5`: `schemas-and-components.md` (§ Shared frontend boundary); Filament 5.x and 6.x's `JsField` (`F6/packages/forms/docs/22-custom-fields.md`, § Rendering fields with JavaScript frameworks)
 
