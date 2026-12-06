@@ -42,7 +42,7 @@ While a search, a filter, a tab, a sort or a page loads, the rows on screen stay
 | `IconColumn` | A column of any type, as icons | `sortable`, `icons`, `colors`; on a `bool`, `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
 | `ImageColumn` | An image's URL or path, a list of them, or an `Option` of one | `alt` or `decorative`, one of which it requires; `sortable`, `circular`, `size`, `default_url`, `disk`, `visibility`; on a list, `stacked` and `limit` |
 
-A column that none of these draws is a [custom column](plugins.md#custom-fields-columns-and-entries), whose cells your own React renders.
+A column that none of these draws is a [custom column](plugins.md#custom-fields-columns-and-entries): its Rust type names it and types its props, and your asset module draws its cells, as a component of the panel's [renderer](renderers.md), a React component with `halogen-react`, or as a framework-free custom element that every renderer hosts. The Forge's venues list links each venue's coordinates to the map this way.
 
 ## Options of every column
 
@@ -181,7 +181,7 @@ impl StaffResource {
 
 ## Icon and image columns
 
-`IconColumn` draws an icon for each value: `icons` picks each value's icon and `colors` its color. An icon is one of lucide's, such as `Icon::MapPin`, or one that the application's asset module draws, named as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)), and a value without an icon shows nothing. On a `bool` column, `boolean()` draws `true` as a check in the success color and `false` as a cross in the danger color. `true_icon`, `false_icon`, `true_color` and `false_color` change either side, and each of them makes the column boolean.
+`IconColumn` draws an icon for each value: `icons` picks each value's icon and `colors` its color. An icon is one of lucide's, such as `Icon::MapPin`, or one that the application's asset module registers, named as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)), and a value without an icon shows nothing. On a `bool` column, `boolean()` draws `true` as a check in the success color and `false` as a cross in the danger color. `true_icon`, `false_icon`, `true_color` and `false_color` change either side, and each of them makes the column boolean.
 
 `ImageColumn` shows the image at the URL that the column holds or, with `disk`, at a path on that disk, such as the path that a `FileUpload` stores:
 

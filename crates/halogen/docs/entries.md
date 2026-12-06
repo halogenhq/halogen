@@ -99,7 +99,7 @@ The infolist arranges its entries in a grid of two columns, as a form does; `inf
 | `KeyValueEntry` | A `Json<BTreeMap<String, String>>` column | `key_label`, `value_label` |
 | `RepeatableEntry::relationship(Post::comments)` | The records of a relation that relates many | `schema`, `columns`, `grid`, `max_items_for_processing`, `without_max_items_for_processing` |
 
-When none of these fits, a [custom entry](plugins.md#custom-fields-columns-and-entries) renders the value with your own React.
+When none of these fits, a [custom entry](plugins.md#custom-fields-columns-and-entries) shows the value your own way. Its Rust type names it and types its props, and your asset module draws it, either as a component of the panel's [renderer](renderers.md), a React component with `halogen-react`, or as a framework-free custom element that every renderer hosts.
 
 ## Options of every entry
 
@@ -232,7 +232,9 @@ impl VenueResource {
 
 ## Icons, images and maps
 
-`IconEntry` and `ImageEntry` show a value as an [icon or image column](columns.md#icon-and-image-columns) does, with the same options, and an `ImageEntry` likewise requires `alt` or `decorative`. A file on a private disk shows through a signed URL that lasts 30 minutes. Content that no entry covers, such as a venue's static map at The Forge, is a [custom entry](plugins.md#custom-fields-columns-and-entries) with the application's own React.
+`IconEntry` and `ImageEntry` show a value as an [icon or image column](columns.md#icon-and-image-columns) does, with the same options, and an `ImageEntry` likewise requires `alt` or `decorative`. A file on a private disk shows through a signed URL that lasts 30 minutes.
+
+Content that no entry covers is a [custom entry](plugins.md#custom-fields-columns-and-entries). The Forge shows a venue's place on a static map this way, with a React component of its own that `halogen-react` draws; the same entry written as a custom element would draw on any [renderer](renderers.md).
 
 ## Sections and lazy loading
 
