@@ -6,7 +6,7 @@ use halogen::form::{
 };
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
-use halogen::table::{ImageColumn, Table, TextColumn};
+use halogen::table::{Breakpoint, Breakpoints, FontWeight, ImageColumn, Panel, Split, Stack, Table, TextColumn};
 use halogen::widgets::Widgets;
 use halogen::{HasIcon, HasOptions, Icon};
 
@@ -137,18 +137,33 @@ impl VenueResource {
     }
 
     fn table(table: Table<Venue>) -> Table<Venue> {
-        table.columns((
-            ImageColumn::new(Venue::photos)
-                .decorative()
-                .disk("public")
-                .visibility(FileVisibility::Public)
-                .stacked()
-                .limit(3),
-            TextColumn::new(Venue::name).sortable().searchable(),
-            TextColumn::new(Venue::city).sortable().searchable(),
-            TextColumn::new(Venue::capacity).numeric(0).sortable(),
-            LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),
-        ))
+        table
+            .columns_layout((
+                ImageColumn::new(Venue::photos)
+                    .decorative()
+                    .disk("public")
+                    .visibility(FileVisibility::Public)
+                    .stacked()
+                    .limit(3),
+                Split::new((
+                    Stack::new((
+                        TextColumn::new(Venue::name)
+                            .weight(FontWeight::SemiBold)
+                            .sortable()
+                            .searchable(),
+                        TextColumn::new(Venue::city).sortable().searchable(),
+                    )),
+                    TextColumn::new(Venue::capacity).numeric(0).suffix(" seats").sortable(),
+                ))
+                .from(Breakpoint::Sm),
+                Panel::new((LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),))
+                    .collapsed(),
+            ))
+            .content_grid(Breakpoints {
+                md: Some(2),
+                xl: Some(3),
+                ..Breakpoints::default()
+            })
     }
 
     /// An organiser reading about a venue plans the next night there.
