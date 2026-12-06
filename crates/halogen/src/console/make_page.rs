@@ -5,7 +5,7 @@ use laravel::prelude::Inject;
 use laravel::str::Str;
 
 use super::edit;
-use super::make_component::{EXTENSIONS, register_in_extensions};
+use super::make_component::{ELEMENTS, EXTENSIONS, Module, app_tag};
 use super::project::{Flags, Note, Project, report};
 use super::stubs::render;
 use crate::renderer::PanelRenderer;
@@ -22,7 +22,8 @@ pub(crate) enum Kind {
 }
 
 /// Create a page of the panel: a schema page, or with `--custom`, a page that a component of the host's
-/// asset module renders, written for the panel's renderer.
+/// asset module renders, written for the panel's renderer, or with `--element` too, as a custom
+/// element, which every renderer hosts.
 #[command("make:halogen-page")]
 pub async fn make_page(
     renderer: Inject<PanelRenderer>,
@@ -31,6 +32,10 @@ pub async fn make_page(
     /// Make a custom page, which a component of the host's asset module renders with typed props.
     #[arg(long, conflicts_with = "profile")]
     custom: bool,
+    /// Write the custom page's component as a custom element, which imports no framework, rather than
+    /// for the panel's renderer.
+    #[arg(long, requires = "custom")]
+    element: bool,
     /// Make the page the user's profile, which edits their name and email and leads the user menu.
     #[arg(long)]
     profile: bool,
@@ -43,21 +48,20 @@ pub async fn make_page(
         (_, true) => Kind::Profile,
         _ => Kind::Schema,
     };
+    let module = match element {
+        true => Module::Elements,
+        false => Module::Extensions(&renderer),
+    };
     let made = flags
         .without_model("make:halogen-page")
-        .and_then(|()| make(&base, &renderer, &name, kind, flags.force));
+        .and_then(|()| make(&base, &module, &name, kind, flags.force));
     report(console, made)
 }
 
-/// Writes `src/admin/pages/<name>.rs` under the project at `base`, with its component from the
-/// `renderer`'s template for a [`Kind::Custom`] page, and adds it to the panel.
-pub(crate) fn make(
-    base: &Path,
-    renderer: &PanelRenderer,
-    name: &str,
-    kind: Kind,
-    force: bool,
-) -> Result<Vec<Note>, String> {
+/// Writes `src/admin/pages/<name>.rs` under the project at `base`, with its component for a
+/// [`Kind::Custom`] page from the renderer's template or the custom element's, registered in
+/// `module`, and adds it to the panel.
+pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: bool) -> Result<Vec<Note>, String> {
     let custom = kind == Kind::Custom;
     let studly = name.studly();
     let base_name = studly
@@ -67,20 +71,26 @@ pub(crate) fn make(
     let (page, snake, kebab) = (format!("{base_name}Page"), base_name.snake(), base_name.kebab());
     let project = Project { base };
     let file = format!("src/admin/pages/{snake}.rs");
-    let component = format!("resources/js/halogen/pages/{kebab}.{}", renderer.extension);
+    let component = module.file("pages", &kebab);
     for file in std::iter::once(&file).chain(custom.then_some(&component)) {
-        if project.path(file).exists() && !force {
-            return Err(format!("{file} already exists. Pass --force to overwrite it."));
-        }
+        project.refuse_existing(file, force)?;
     }
 
     let mut notes = Vec::new();
     let title = base_name.headline();
+    let tag = app_tag(&format!("{kebab}-page"));
+    let (types, props) = (
+        format!("../../../resources/js/halogen/{kebab}.gen"),
+        format!("{base_name}Props"),
+    );
     let values = [
         ("page", page.as_str()),
         ("name", base_name),
         ("kebab", &kebab),
         ("title", &title),
+        ("tag", &tag),
+        ("types", &types),
+        ("props", &props),
     ];
     let code = match kind {
         Kind::Schema => render(&project.stub("page.rs.stub"), &values),
@@ -117,16 +127,22 @@ pub(crate) fn make(
     }
 
     if custom {
-        project.write(
-            &component,
-            &render(&project.renderer_stub(renderer, "page.custom"), &values),
-        )?;
+        let template = match module {
+            Module::Extensions(renderer) => project.renderer_stub(renderer, "page.custom"),
+            Module::Elements => project.stub("element.page.js.stub"),
+        };
+        project.write(&component, &render(&template, &values))?;
         notes.push(Note::Done(format!("Created {component}.")));
-        let registration = format!("registerHalogenPage('{base_name}', () => import('./halogen/pages/{kebab}'));");
-        register_in_extensions(&project, renderer, "registerHalogenPage", &registration, &mut notes)?;
-        notes.push(Note::Warn(format!(
-            "Run `cargo test` to export `{base_name}Props` to resources/js/halogen/{kebab}.gen.ts, and build {EXTENSIONS}."
-        )));
+        module.register(&project, "registerHalogenPage", base_name, &tag, &component, &mut notes)?;
+        notes.push(Note::Warn(match module {
+            Module::Extensions(_) => format!(
+                "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts, and build {EXTENSIONS}."
+            ),
+            Module::Elements => format!(
+                "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts. {ELEMENTS} registers \
+                 the page."
+            ),
+        }));
     }
     Ok(notes)
 }
@@ -176,7 +192,14 @@ mod tests {
         let project = Scratch::new("custom");
         let renderer = PanelRenderer::of::<Fixture>();
 
-        make(&project.0, &renderer, "SalesReports", Kind::Custom, false).unwrap();
+        make(
+            &project.0,
+            &Module::Extensions(&renderer),
+            "SalesReports",
+            Kind::Custom,
+            false,
+        )
+        .unwrap();
 
         let page = project.read("src/admin/pages/sales_reports.rs");
         assert!(page.contains("impl CustomPage for SalesReportsPage {"), "{page}");
@@ -207,9 +230,49 @@ mod tests {
         );
 
         // Making it again keeps one registration of each.
-        make(&project.0, &renderer, "SalesReports", Kind::Custom, true).unwrap();
+        make(
+            &project.0,
+            &Module::Extensions(&renderer),
+            "SalesReports",
+            Kind::Custom,
+            true,
+        )
+        .unwrap();
         assert_eq!(project.read("src/admin/mod.rs").matches("SalesReportsPage").count(), 1);
         assert_eq!(project.read(EXTENSIONS).matches("'SalesReports'").count(), 1);
+    }
+
+    #[test]
+    fn a_custom_pages_element_is_registered_for_every_renderer() {
+        let project = Scratch::new("element");
+
+        let notes = make(&project.0, &Module::Elements, "SalesReports", Kind::Custom, false).unwrap();
+
+        let page = project.read("src/admin/pages/sales_reports.rs");
+        assert!(page.contains("impl CustomPage for SalesReportsPage {"), "{page}");
+        let element = project.read("public/halogen/pages/sales-reports.js");
+        assert!(
+            element.contains("class SalesReports extends HTMLElement {"),
+            "{element}"
+        );
+        assert!(
+            element.contains(
+                "import('@halogenhq/core').HalogenPageElement<import('../../../resources/js/halogen/sales-reports.gen').SalesReportsProps>"
+            ),
+            "{element}"
+        );
+        assert!(element.contains("customElements.define('app-sales-reports-page', SalesReports);"));
+        assert!(
+            project.read(ELEMENTS).contains(
+                "registerHalogenElement('SalesReports', 'app-sales-reports-page', () => import('./pages/sales-reports.js'));"
+            )
+        );
+        assert!(!project.0.join(EXTENSIONS).exists());
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains("CustomElements")))
+        );
     }
 
     #[test]
@@ -217,7 +280,14 @@ mod tests {
         let project = Scratch::new("schema");
 
         let renderer = PanelRenderer::of::<Fixture>();
-        make(&project.0, &renderer, "SettingsPage", Kind::Schema, false).unwrap();
+        make(
+            &project.0,
+            &Module::Extensions(&renderer),
+            "SettingsPage",
+            Kind::Schema,
+            false,
+        )
+        .unwrap();
 
         let page = project.read("src/admin/pages/settings.rs");
         assert!(page.contains("#[halogen::page(policy = AdminPolicy::view_panel)]\nimpl SettingsPage {"));
@@ -228,7 +298,14 @@ mod tests {
         );
         assert!(!project.0.join(EXTENSIONS).exists());
         assert_eq!(
-            make(&project.0, &renderer, "Settings", Kind::Schema, false).unwrap_err(),
+            make(
+                &project.0,
+                &Module::Extensions(&renderer),
+                "Settings",
+                Kind::Schema,
+                false
+            )
+            .unwrap_err(),
             "src/admin/pages/settings.rs already exists. Pass --force to overwrite it."
         );
     }
@@ -239,7 +316,7 @@ mod tests {
 
         make(
             &project.0,
-            &PanelRenderer::of::<Fixture>(),
+            &Module::Extensions(&PanelRenderer::of::<Fixture>()),
             "EditProfile",
             Kind::Profile,
             false,

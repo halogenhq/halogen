@@ -1,0 +1,52 @@
+/**
+ * The control of the `{{ name }}` field, a custom element that every renderer hosts. The panel sets the field's props as
+ * its properties, again on each render, and draws the label, the helper text and the error around it. The element
+ * renders an input into its light DOM, which the label names by `controlId`, and announces each value with a bubbling
+ * `halogen-change`; the panel marks the field touched on the native `focusout`.
+ *
+ * @typedef {import('@halogenhq/core').HalogenFieldElement<import('{{ types }}').{{ props }}>} Field
+ */
+class {{ name }} extends HTMLElement {
+    #input = document.createElement('input');
+
+    constructor() {
+        super();
+        this.#input.className = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm';
+        this.#input.addEventListener('input', () => {
+            this.dispatchEvent(new CustomEvent('halogen-change', { bubbles: true, detail: this.#input.value }));
+        });
+    }
+
+    /** @param {Field['value']} value */
+    set value(value) {
+        this.#input.value = typeof value === 'string' ? value : '';
+    }
+
+    /** @param {Field['controlId']} id */
+    set controlId(id) {
+        this.#input.id = id;
+    }
+
+    /** @param {Field['ariaDescribedBy']} ids */
+    set ariaDescribedBy(ids) {
+        if (ids) this.#input.setAttribute('aria-describedby', ids);
+        else this.#input.removeAttribute('aria-describedby');
+    }
+
+    /** @param {Field['error']} error */
+    set error(error) {
+        if (error) this.#input.setAttribute('aria-invalid', 'true');
+        else this.#input.removeAttribute('aria-invalid');
+    }
+
+    /** @param {Field['disabled']} disabled */
+    set disabled(disabled) {
+        this.#input.disabled = disabled;
+    }
+
+    connectedCallback() {
+        this.append(this.#input);
+    }
+}
+
+customElements.define('{{ tag }}', {{ name }});

@@ -1,0 +1,27 @@
+/**
+ * A cell of the `{{ name }}` column, a custom element that every renderer hosts. The panel sets the column's schema, the
+ * record's value and the record as its properties, again on each render, and the element renders the value into its
+ * light DOM, where the panel's theme styles it.
+ *
+ * @typedef {import('@halogenhq/core').HalogenColumnElement<import('{{ types }}').{{ props }}>} Cell
+ */
+class {{ name }} extends HTMLElement {
+    /** @type {Cell['value']} */
+    #value;
+
+    /** @param {Cell['value']} value */
+    set value(value) {
+        this.#value = value;
+        this.#render();
+    }
+
+    connectedCallback() {
+        this.#render();
+    }
+
+    #render() {
+        if (this.isConnected) this.textContent = String(this.#value ?? '');
+    }
+}
+
+customElements.define('{{ tag }}', {{ name }});
