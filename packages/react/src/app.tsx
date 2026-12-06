@@ -49,18 +49,20 @@ const PageHeaderActions = lazy(() =>
     import('@/components/actions/page-header-actions').then((module) => ({ default: module.PageHeaderActions })),
 );
 
-/** The header of a host's page in the panel's layout: its title, its content's width and its header actions. */
-function hostLayout({ title, maxContentWidth, headerActions }: CustomPageProps<never>): LayoutProps {
-    return {
-        title,
-        maxContentWidth,
-        actions: headerActions?.length ? (
-            <Suspense>
-                <PageHeaderActions actions={headerActions} />
-            </Suspense>
-        ) : undefined,
-    };
-}
+/**
+ * The header of a host's page in the panel's layout: its title, its content's width and its header actions. An arrow
+ * function, since Inertia takes a `layout` that has a prototype for a layout component rather than for one that
+ * returns the layout's props.
+ */
+const hostLayout = ({ title, maxContentWidth, headerActions }: CustomPageProps<never>): LayoutProps => ({
+    title,
+    maxContentWidth,
+    actions: headerActions?.length ? (
+        <Suspense>
+            <PageHeaderActions actions={headerActions} />
+        </Suspense>
+    ) : undefined,
+});
 
 /**
  * The host's page `name`, which an asset module registers as a component (`registerHalogenPage`) or a custom element
