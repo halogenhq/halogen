@@ -5,11 +5,10 @@
 // and two posts, which it deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, navigation, test, toast } from './support';
 
 const title = (page: Page) => page.getByLabel('Title', { exact: true });
-const sidebarLink = (page: Page, name: string) =>
-    page.locator('[data-slot="sidebar"]').getByRole('link', { name, exact: true });
+const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
 const restored = (page: Page) => page.getByRole('status').filter({ hasText: 'Restored unsaved changes' });
 
 /** Creates a post named for the run, and returns its edit page's path. */
@@ -23,7 +22,7 @@ async function createPost(page: Page, name: string) {
 
 /** Deletes the post whose edit page is open. */
 async function deletePost(page: Page) {
-    await page.locator('[data-halogen-page-header]').getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete post', exact: true }).click();
     await page.waitForURL('/admin/posts');
 }
@@ -105,9 +104,9 @@ test('offline, the banner, a failed visit and a save that waits for the network'
     await context.setOffline(true);
     await expect(banner, 'going offline shows the banner').toBeVisible();
     await sidebarLink(page, 'Categories').click();
-    const toast = page.locator('[data-slot="toast"]').filter({ hasText: "The page couldn't load." });
-    await expect(toast, 'a failed visit toasts').toBeVisible();
-    await expect(toast.getByRole('button', { name: 'Retry' }), 'with Retry').toBeVisible();
+    const failed = toast(page, "The page couldn't load.");
+    await expect(failed, 'a failed visit toasts').toBeVisible();
+    await expect(failed.getByRole('button', { name: 'Retry' }), 'with Retry').toBeVisible();
     await expect(page, 'and stays on the page').toHaveURL(edit);
 
     await title(page).fill(`Offline ${run}, saved later`);

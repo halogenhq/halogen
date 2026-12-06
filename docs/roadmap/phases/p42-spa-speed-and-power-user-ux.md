@@ -11,7 +11,7 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T42.1 | **Draft recovery.** Forms remember unsaved input across reloads and network failures, never for secrets. See the notes below. | `packages/react/src/components/resource-form.tsx`, `packages/react/src/lib/remember.ts` (new) | blocked: a draft comes back through the history but not after a reload, which waits on an Inertia option that keeps remembered state across one (see the notes) |
+| T42.1 | **Draft recovery.** Forms remember unsaved input across reloads and network failures, never for secrets. See the notes below. | `packages/react/src/components/resource-form.tsx`, `packages/core/src/remember.ts` (new) | blocked: a draft comes back through the history but not after a reload, which waits on an Inertia option that keeps remembered state across one (see the notes) |
 | T42.2 | **Instant Create.** The Create button is `<Link component="Halogen/Resources/Create" pageProps={(p) => ({ resource: p.resource })}>`, rendered from the `once` schema prop (R2.2; `IN/packages/core/src/router.ts:345-363,658-670`). Seeding the Edit page from row data is later work, because the inputs could be replaced while the user types. | `packages/react/src/pages/Resources/Index.tsx`, `packages/react/src/components/data-table.tsx` | done |
 | T42.3 | **Typed key bindings.** See the notes below. | `crates/halogen/src/action/key_binding.rs` (new), `crates/halogen-schema/src/components/key_binding.rs` (new), `packages/react/src/hooks/use-key-bindings.ts` (new), `packages/react/src/components/shortcut-sheet.tsx` (new) | done |
 | T42.4 | **Navigation command palette.** See the notes below. | `packages/react/src/components/command-palette.tsx` (new), `packages/react/src/layouts/app-layout.tsx` | done |

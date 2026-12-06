@@ -1,10 +1,12 @@
 use std::path::Path;
 
 use laravel::console::{Console, command};
+use laravel::prelude::Inject;
 
 use super::edit;
 use super::project::{Flags, Note, Project, report};
 use super::stubs::render;
+use crate::renderer::PanelRenderer;
 
 /// The theme's entry, which Tailwind compiles.
 const ENTRY: &str = "resources/css/halogen/theme.css";
@@ -15,26 +17,34 @@ const URL: &str = "/build/halogen/theme.css";
 
 const PANEL: &str = "src/admin/mod.rs";
 
-/// Create the panel's theme: the Tailwind entry that compiles Halogen's stylesheet with your
+/// Create the panel's theme: the Tailwind entry that compiles the renderer's stylesheet with your
 /// components' utilities, which the panel loads in place of its own with `Panel::theme`.
 #[command("make:halogen-theme")]
-pub async fn make_theme(#[command(flatten)] flags: Flags, console: &mut Console) -> u8 {
+pub async fn make_theme(
+    renderer: Inject<PanelRenderer>,
+    #[command(flatten)] flags: Flags,
+    console: &mut Console,
+) -> u8 {
     let base = laravel::config().app.base_path.clone();
     report(
         console,
         flags
             .without_model("make:halogen-theme")
-            .and_then(|()| make(&base, flags.force)),
+            .and_then(|()| make(&base, &renderer, flags.force)),
     )
 }
 
-/// Writes the theme's entry under the project at `base`, and loads the compiled theme in the panel
-/// unless it loads one already.
-fn make(base: &Path, force: bool) -> Result<Vec<Note>, String> {
+/// Writes the theme's entry under the project at `base`, from the `renderer`'s template, which imports
+/// the renderer's stylesheet, and loads the compiled theme in the panel unless it loads one already.
+fn make(base: &Path, renderer: &PanelRenderer, force: bool) -> Result<Vec<Note>, String> {
     let project = Project { base };
     project.refuse_existing(ENTRY, force)?;
     let build = format!("npx @tailwindcss/cli -i {ENTRY} -o {OUTPUT} --minify");
-    project.write(ENTRY, &render(&project.stub("theme.css.stub"), &[("build", &build)]))?;
+    let theme = render(
+        &project.renderer_stub(renderer, "theme.css"),
+        &[("stylesheet", renderer.stylesheet), ("build", &build)],
+    );
+    project.write(ENTRY, &theme)?;
     let mut notes = vec![Note::Done(format!("Created {ENTRY}."))];
 
     let call = format!(r#".theme("{URL}")"#);
@@ -51,8 +61,11 @@ fn make(base: &Path, force: bool) -> Result<Vec<Note>, String> {
         None => notes.push(Note::Snippet(format!("Load the theme in the panel in {PANEL}"), call)),
     }
     notes.push(Note::Snippet(
-        "Install Tailwind beside Halogen's package, then compile the theme into the public directory".into(),
-        format!("npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react\n{build}"),
+        "Install Tailwind beside the renderer's package, then compile the theme into the public directory".into(),
+        format!(
+            "npm install --save-dev tailwindcss @tailwindcss/cli {}\n{build}",
+            renderer.package
+        ),
     ));
     Ok(notes)
 }
@@ -63,6 +76,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use crate::renderer::fixture::Fixture;
 
     struct Scratch(PathBuf);
 
@@ -90,26 +104,20 @@ mod tests {
                           .resource::<resources::PostResource>()\n}\n";
 
     #[test]
-    fn the_theme_compiles_halogens_stylesheet_and_loads_in_the_panel() {
+    fn the_theme_compiles_the_renderers_stylesheet_and_loads_in_the_panel() {
         let project = Scratch::new("new", SOURCE);
 
-        let notes = make(&project.0, false).unwrap();
+        let notes = make(&project.0, &PanelRenderer::of::<Fixture>(), false).unwrap();
 
+        // The renderer's template, with the command that builds it.
         let theme = project.read(ENTRY);
-        // One compile of Halogen's stylesheet and the host's sources, with no second `tailwindcss` import,
-        // whose utilities would come after Halogen's and beat its variants.
-        assert!(theme.contains("@import '@halogenhq/react/app.css';"));
-        assert!(theme.contains("@source '../../js/halogen';"));
-        assert!(!theme.contains("@import 'tailwindcss"), "{theme}");
+        assert!(theme.contains("@import '@halogenhq/fixture/app.css';"), "{theme}");
         assert!(theme.contains(&format!("-i {ENTRY} -o {OUTPUT}")), "{theme}");
         assert!(project.read(PANEL).contains(
             "        .resource::<resources::PostResource>()\n        .theme(\"/build/halogen/theme.css\")\n"
         ));
-        assert!(
-            notes
-                .iter()
-                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains("@tailwindcss/cli")))
-        );
+        assert!(notes.iter().any(|note| matches!(note, Note::Snippet(_, code)
+            if code.starts_with("npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/fixture\n"))));
     }
 
     #[test]
@@ -117,14 +125,15 @@ mod tests {
         let source = SOURCE.replace(")\n}", ")\n        .theme(\"/css/admin.css\")\n}");
         let project = Scratch::new("existing", &source);
 
-        let notes = make(&project.0, false).unwrap();
+        let renderer = PanelRenderer::of::<Fixture>();
+        let notes = make(&project.0, &renderer, false).unwrap();
 
         assert_eq!(project.read(PANEL), source);
         assert!(notes.contains(&Note::Snippet(
             format!("Load the theme in the panel in {PANEL}"),
             r#".theme("/build/halogen/theme.css")"#.into()
         )));
-        assert!(make(&project.0, false).unwrap_err().contains("--force"));
-        assert!(make(&project.0, true).is_ok());
+        assert!(make(&project.0, &renderer, false).unwrap_err().contains("--force"));
+        assert!(make(&project.0, &renderer, true).is_ok());
     }
 }

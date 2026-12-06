@@ -1,6 +1,6 @@
+import type { RenderHook as Hook } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { HostComponent } from '@/components/host-component';
-import type { RenderHook as Hook } from '@/types';
 
 /**
  * The components of the asset modules that render in `hook` (`Panel::render_hook`), in order, each with its `props`.

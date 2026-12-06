@@ -24,12 +24,14 @@ async fn the_panel_loads_the_asset_module_with_its_shared_modules(app: Applicati
         .expect("the page loads Halogen's script");
     assert!(map < script, "the import map precedes every module script: {html}");
     for specifier in [
+        "\"@halogenhq/core\":",
+        "\"@halogenhq/core/registry\":\"http://localhost/vendor/halogen-react/runtime/halogen-core-registry.js?id=",
+        "\"@inertiajs/core\":",
         "\"react\":",
         "\"react/jsx-runtime\":",
         "\"react-dom\":",
         "\"@inertiajs/react\":",
         "\"@halogenhq/react\":",
-        "\"@halogenhq/react/registry\":\"http://localhost/vendor/halogen/runtime/halogen-registry.js?id=",
     ] {
         assert!(html.contains(specifier), "the import map maps {specifier}: {html}");
     }

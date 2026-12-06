@@ -1,23 +1,29 @@
+import {
+    cspNonce,
+    hasToasts,
+    isMember,
+    isSafeUrl,
+    refusalToast,
+    subscribeToToasts,
+    translator,
+    type CustomPageProps,
+    type SharedProps,
+} from '@halogenhq/core';
+import { loadAssetModules, registeredElement, registeredPage } from '@halogenhq/core/registry';
 import type { Page } from '@inertiajs/core';
-import { createInertiaApp, router } from '@inertiajs/react';
+import { createInertiaApp, router, setLayoutProps } from '@inertiajs/react';
 import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { HostElement } from '@/components/host-element';
 import { initializeAppearance } from '@/hooks/use-appearance';
-import { cspNonce } from '@/lib/csp';
-import { refusalToast } from '@/lib/errors';
-import { translator } from '@/lib/i18n';
-import { isMember } from '@/lib/member';
-import { loadAssetModules, registeredPage, type CustomPage, type CustomPageProps } from '@/lib/registry';
-import { hasToasts, subscribeToToasts, toast } from '@/lib/toast';
-import { isSafeUrl } from '@/lib/url';
-import type { LayoutProps, SharedData } from '@/types';
-
-const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
+import type { CustomPage } from '@/lib/registry';
+import { isHalogenPage, pages } from '@/lib/pages';
+import { toast } from '@/lib/toast';
+import type { LayoutProps } from '@/types';
 
 /** Halogen's own page `name`, such as `Halogen/Resources/Index`. */
 async function halogenPage(name: string): Promise<ComponentType> {
-    const page = pages[`./pages/${name.replace(/^Halogen\//, '')}.tsx`];
-    if (!page) throw new Error(`Page not found: ${name}`);
-    return (await page()).default;
+    if (!isHalogenPage(name)) throw new Error(`Page not found: ${name}`);
+    return (await pages[name]()).default as ComponentType;
 }
 
 const layouts = {
@@ -30,39 +36,84 @@ const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutPr
  * The persistent layout of a page: it stays mounted across visits between pages that share it. A member's error page
  * renders in the panel's layout, and anyone else's on its own.
  */
-function layoutOf(name: string, page?: Page<SharedData>): keyof typeof layouts | null {
+function layoutOf(name: string, page?: Page<SharedProps>): keyof typeof layouts | null {
     if (name === 'Halogen/Error') return page && isMember(page.props) ? 'app' : null;
     return name.startsWith('Halogen/Auth/') ? 'auth' : 'app';
 }
 
-/** The host's page components, as Inertia renders them, by name: each passes its layout its title unless it sets one. */
+/** The host's page components, as Inertia renders them, by name, each with the layout's header. */
 const hostPages = new Map<string, CustomPage<never>>();
 
+// Loaded with the first host page that has header actions, since the shell draws no action of its own.
+const PageHeaderActions = lazy(() =>
+    import('@/components/actions/page-header-actions').then((module) => ({ default: module.PageHeaderActions })),
+);
+
 /**
- * The host's page `name`, which an asset module registers (`lib/registry`). A page that sets no `layout` passes the
- * panel's layout its title and content width, through a wrapper made once, so that a visit back to the page keeps it
- * mounted.
+ * The header of a host's page in the panel's layout: what the page's own `layout` gives, such as breadcrumbs, or else
+ * its title and content width, followed by the header actions that the server gives it. Both functions are arrow
+ * functions, since Inertia takes a `layout` that has a prototype for a layout component rather than for one that
+ * returns the layout's props.
+ */
+const hostLayout =
+    (layout?: CustomPage<never>['layout']) =>
+    (props: CustomPageProps<never> & SharedProps): LayoutProps => {
+        const own = layout?.(props) ?? { title: props.title, maxContentWidth: props.maxContentWidth };
+        const server = props.headerActions?.length ? (
+            <Suspense>
+                <PageHeaderActions actions={props.headerActions} />
+            </Suspense>
+        ) : undefined;
+        return {
+            ...own,
+            actions:
+                own.actions && server ? (
+                    <>
+                        {own.actions}
+                        {server}
+                    </>
+                ) : (
+                    (own.actions ?? server)
+                ),
+        };
+    };
+
+/**
+ * The host's page `name`, which an asset module registers as a component (`registerHalogenPage`) or a custom element
+ * (`registerHalogenElement`), in a wrapper made once, so that a visit back to the page keeps it mounted. The wrapper
+ * passes the panel's layout the page's header with the actions that the server gives it; an element's page passes it
+ * what its `halogen-layout` says too.
  */
 async function hostPage(name: string): Promise<ComponentType> {
-    const load = registeredPage(name);
-    if (!load) throw new Error(`Page not found: ${name}`);
-    const page = (await load()).default;
-    if (page.layout) return page as ComponentType;
-    let wrapper = hostPages.get(name);
-    if (!wrapper) {
+    const made = hostPages.get(name);
+    if (made) return made as ComponentType;
+    let wrapper: CustomPage<never>;
+    if (registeredElement(name)) {
+        wrapper = Object.assign(
+            ({ title, maxContentWidth, props }: CustomPageProps<never>) => (
+                <Suspense>
+                    <HostElement name={name} props={{ title, maxContentWidth, props }} onLayout={setLayoutProps} />
+                </Suspense>
+            ),
+            { layout: hostLayout() },
+        );
+    } else {
+        const load = registeredPage(name);
+        if (!load) throw new Error(`Page not found: ${name}`);
+        const page = (await load()).default as CustomPage<never>;
         wrapper = Object.assign((props: CustomPageProps<never>) => createElement(page, props), {
-            layout: ({ title, maxContentWidth }: CustomPageProps<never>) => ({ title, maxContentWidth }),
+            layout: hostLayout(page.layout),
         });
-        hostPages.set(name, wrapper);
     }
+    hostPages.set(name, wrapper);
     return wrapper as ComponentType;
 }
 
 /** The shared props of the page shown, which a failed visit's toast is worded in. */
-let current: Partial<SharedData> = {};
+let current: Partial<SharedProps> = {};
 
 /** Keeps `<html lang dir>`, which the server writes on the first page, on the locale of the page a visit shows. */
-function followLocale({ detail: { page } }: { detail: { page: Page<SharedData> } }) {
+function followLocale({ detail: { page } }: { detail: { page: Page<SharedProps> } }) {
     current = page.props;
     const { panel, translations } = page.props;
     document.documentElement.lang = panel?.locale ?? 'en';
@@ -91,7 +142,7 @@ router.on('httpException', ({ detail: { response } }) => {
 
 const Toaster = lazy(() => import('@/components/toaster').then(({ Toaster }) => ({ default: Toaster })));
 
-/** The `Toaster`, mounted with the first toast (`lib/toast`). */
+/** The `Toaster`, mounted with the first toast (`requestToaster`). */
 function Toasts() {
     const shown = useSyncExternalStore(subscribeToToasts, hasToasts);
     return shown ? (
@@ -119,7 +170,7 @@ void createInertiaApp({
         return component;
     },
     layout: (name, page) => {
-        const layout = layoutOf(name, page as Page<SharedData>);
+        const layout = layoutOf(name, page as Page<SharedProps>);
         return layout ? loadedLayouts[layout] : null;
     },
     title: (title) => title,

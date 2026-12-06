@@ -11,6 +11,7 @@ use laravel::session::Session;
 
 use crate::http::handlers::dashboard;
 use crate::http::{PanelUser, throttle};
+use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
 
 /// The session key that asks the prompt to send a link as it shows, which a save of the user's
@@ -79,7 +80,7 @@ where
         return Ok(Redirect::to(panel.url("/verify-email")).into_response());
     }
     Ok(inertia::render(
-        "Halogen/Auth/EmailVerificationPrompt",
+        PageComponent::AuthEmailVerificationPrompt,
         props! { email => user.email_for_verification() },
     )
     .without_ssr()

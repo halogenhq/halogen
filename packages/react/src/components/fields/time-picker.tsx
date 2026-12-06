@@ -1,8 +1,7 @@
+import { descriptionId, errorId, type FieldProps, type TimePicker } from '@halogenhq/core';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { descriptionId, errorId } from '@/lib/form-store';
-import type { FieldProps, TimePicker } from '@/types';
 
 /**
  * The browser's time input, which shows the time of day as `HH:MM:SS`, or with `withoutSeconds`, as `HH:MM`, and

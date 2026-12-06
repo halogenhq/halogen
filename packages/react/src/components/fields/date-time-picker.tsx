@@ -1,3 +1,4 @@
+import { descriptionId, errorId, type DateTimePicker, type FieldProps } from '@halogenhq/core';
 import { useState, type ChangeEvent } from 'react';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
@@ -5,8 +6,6 @@ import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { useTimeZone } from '@/lib/format';
-import { descriptionId, errorId } from '@/lib/form-store';
-import type { DateTimePicker, FieldProps } from '@/types';
 
 /**
  * An instant shows in the field's `timezone`, or else the panel's, next to the zone's offset at that time, and is an

@@ -1,0 +1,46 @@
+import { router, type Page } from '@inertiajs/core';
+import { translator, type Translator } from './i18n';
+import type { SharedProps } from './schema.gen';
+
+// The renderer's toaster loads with the first toast instead of with the shell, which keeps it out of the first page
+// load: `requestToaster` tells the renderer to mount it, and the renderer keeps each toast until it has.
+let requested = false;
+const listeners = new Set<() => void>();
+
+// The toaster renders beside the page rather than inside it, so it can't read the page's props: they follow the
+// visits, for the panel's path, which tells an action's URL into the panel from any other, and the messages.
+let props: Partial<SharedProps> = {};
+router.on('navigate', ({ detail: { page } }: { detail: { page: Page<SharedProps> } }) => {
+    props = page.props;
+});
+
+/** A button that the renderer itself puts on a toast, such as Retry, which runs `onClick` and closes the toast. */
+export type ToastButton = { label: string; onClick: () => void };
+
+/** Asks the renderer to mount its toaster, as the first toast does. */
+export function requestToaster(): void {
+    if (requested) return;
+    requested = true;
+    listeners.forEach((listener) => listener());
+}
+
+/** Calls `listener` once a toast asks for the toaster, until the returned function unsubscribes it. */
+export function subscribeToToasts(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+/** Whether a toast has been shown, so the renderer's toaster should be mounted. */
+export function hasToasts(): boolean {
+    return requested;
+}
+
+/** The messages of the page shown, for the toaster. */
+export function toastTranslator(): Translator {
+    return translator(props);
+}
+
+/** The path of the panel shown, which a toast's actions resolve their URLs against. */
+export function toastPanelPath(): string | undefined {
+    return props.panel?.path;
+}

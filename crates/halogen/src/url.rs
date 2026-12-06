@@ -1,5 +1,5 @@
 //! The URLs that the panel links to from the host's data: URL actions, record URLs, entries,
-//! notifications' actions and the rich editor's links and images. `packages/react/src/lib/url.ts`
+//! notifications' actions and the rich editor's links and images. `packages/core/src/url.ts`
 //! checks them again in the browser.
 
 use ammonia::url::{ParseError, Url};

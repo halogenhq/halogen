@@ -1,0 +1,11 @@
+// vite.halogen.config.js, built with `vite build --config vite.halogen.config.js`
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    build: {
+        outDir: 'public/build',
+        emptyOutDir: false,
+        lib: { entry: 'resources/js/halogen-extensions.ts', formats: ['es'], fileName: 'halogen-extensions' },
+        rolldownOptions: { external: [{{ external }}] },
+    },
+});

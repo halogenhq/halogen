@@ -1,3 +1,4 @@
+import { recordTitle } from '@halogenhq/core';
 import type { Page } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -6,7 +7,6 @@ import { pathOf } from '@/components/actions/action-trigger';
 import { RecordView, type RecordViewProps } from '@/components/record-view';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslator } from '@/lib/i18n';
-import { recordTitle } from '@/lib/record';
 
 export type ViewModalProps = {
     /** The record's View page. */

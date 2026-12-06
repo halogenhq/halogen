@@ -1,3 +1,4 @@
+import { formatDate, type DatabaseNotification, type Notification } from '@halogenhq/core';
 import { InfiniteScroll, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
@@ -9,10 +10,9 @@ import { Button } from '@/components/ui/button';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDatabaseNotifications } from '@/hooks/use-database-notifications';
-import { formatDate, useTimeZone } from '@/lib/format';
+import { useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
-import type { DatabaseNotification, Notification } from '@/types';
 
 const statusIcons = {
     success: CircleCheckIcon,

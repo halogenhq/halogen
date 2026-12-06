@@ -8,7 +8,7 @@ mod page;
 mod resource;
 
 use halogen::events::{RecordCreated, RecordUpdated};
-use halogen::{AssetModule, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
+use halogen::{AssetModule, CustomElements, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
 use laravel::config::Section;
 use laravel::embed::Embedded;
 use laravel::event::{Event, listener};
@@ -71,7 +71,8 @@ impl Plugin<User> for Redirects {
                 },
             )
             .asset_module(
-                AssetModule::embedded("redirects", BUNDLE, "redirects.js").components([RedirectsNotice::COMPONENT]),
+                AssetModule::embedded::<CustomElements>("redirects", BUNDLE, "redirects.js")
+                    .components([RedirectsNotice::COMPONENT]),
             )
     }
 }

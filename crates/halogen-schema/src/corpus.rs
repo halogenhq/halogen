@@ -1,10 +1,10 @@
-//! The rules of the schema corpus (D31), `fixtures/components/v{n}/*.json`, which
-//! `crates/halogen/tests/corpus.rs` generates from the builders and `packages/react/src/corpus.test.tsx` renders, and
-//! the `Expr` cases that proptest appends to `fixtures/expr-cases.json`.
+//! The rules of the schema corpus (D31), `packages/conformance/corpus/v{n}/*.json`, which
+//! `crates/halogen/tests/corpus.rs` generates from the builders and every renderer runs through the `runCorpus` of
+//! `@halogenhq/conformance`, and the `Expr` cases that proptest appends to `fixtures/expr-cases.json`.
 //!
-//! A released schema version's corpus is frozen: `fixtures/components/v{n}.sha256` holds the checksum of each of its
-//! files, which never change, so that every later renderer is proved to render it. A feature added within the version
-//! adds its cases in a new file, with its checksum. To freeze a version, in `fixtures/components/v{n}`:
+//! A released schema version's corpus is frozen: `packages/conformance/corpus/v{n}.sha256` holds the checksum of each
+//! of its files, which never change, so that every later renderer is proved to render it. A feature added within the
+//! version adds its cases in a new file, with its checksum. To freeze a version, in `packages/conformance/corpus/v{n}`:
 //!
 //! ```text
 //! shasum -a 256 *.json > ../v{n}.sha256
@@ -37,8 +37,13 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures")
 }
 
+/// The corpus, which the conformance package ships, since a published package holds no file outside its directory.
+fn corpus_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/conformance/corpus")
+}
+
 fn corpus_dir(version: u32) -> PathBuf {
-    fixtures().join(format!("components/v{version}"))
+    corpus_root().join(format!("v{version}"))
 }
 
 /// The corpus of `version`: its files, by name, with their bytes.
@@ -59,7 +64,7 @@ fn corpus_files(version: u32) -> Vec<(String, Vec<u8>)> {
 
 /// The versions that have a corpus, which the renderer renders: the current one and the one before it, at least.
 fn versions() -> Vec<u32> {
-    let mut versions: Vec<u32> = fs::read_dir(fixtures().join("components"))
+    let mut versions: Vec<u32> = fs::read_dir(corpus_root())
         .unwrap()
         .filter_map(|entry| {
             let entry = entry.unwrap();
@@ -89,7 +94,7 @@ fn the_current_version_and_the_one_before_it_have_a_corpus() {
 #[test]
 fn a_frozen_corpus_is_read_only() {
     for version in versions().into_iter().filter(|version| *version <= FROZEN) {
-        let checksums = fixtures().join(format!("components/v{version}.sha256"));
+        let checksums = corpus_root().join(format!("v{version}.sha256"));
         let checksums = fs::read_to_string(&checksums)
             .unwrap_or_else(|error| panic!("frozen schema v{version} has no checksums: {error}"));
         let mut listed = BTreeSet::new();

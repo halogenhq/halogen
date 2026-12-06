@@ -1,9 +1,9 @@
+import type { Resource } from '@halogenhq/core';
 import { InboxIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import { CreateLink } from '@/components/create-link';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
-import type { Resource } from '@/types';
 
 type Props = {
     resource: Resource;

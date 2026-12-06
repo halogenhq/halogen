@@ -1,9 +1,10 @@
+import { toastTranslator } from '@halogenhq/core';
 import { HttpNetworkError, type PendingVisit } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { WifiOffIcon } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
 import { useTranslator } from '@/lib/i18n';
-import { preloadToasts, toast, toastTranslator } from '@/lib/toast';
+import { preloadToasts, toast } from '@/lib/toast';
 
 function subscribe(listener: () => void): () => void {
     window.addEventListener('online', listener);

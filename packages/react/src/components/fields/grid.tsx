@@ -1,6 +1,6 @@
+import type { Breakpoints, ColumnSpan } from '@halogenhq/core';
 import { cn } from 'cn';
 import type { ComponentProps, CSSProperties } from 'react';
-import type { Breakpoints, ColumnSpan } from '@/types';
 
 const breakpoints = ['default', 'sm', 'md', 'lg', 'xl'] as const;
 

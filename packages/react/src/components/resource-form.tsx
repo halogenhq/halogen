@@ -1,3 +1,23 @@
+import {
+    draftKey,
+    failed,
+    isBuiltin,
+    isLayout,
+    recordKey,
+    recordUrl,
+    rememberDraft,
+    resourceCacheTag,
+    restoreDraft,
+    type ActionsEndpoint,
+    type AnyComponent,
+    type FileUrls,
+    type FormEndpoint,
+    type LiveEndpoint,
+    type OptionLabels,
+    type RecordActionState,
+    type Resource,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { HistoryIcon, WifiOffIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -9,22 +29,8 @@ import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { resourceCacheTag } from '@/lib/cache-tags';
-import { useFormStore, type ActionsEndpoint, type FormEndpoint, type LiveEndpoint } from '@/lib/form-store';
+import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import { recordKey, recordUrl } from '@/lib/record';
-import { draftKey, rememberDraft, restoreDraft } from '@/lib/remember';
-import { failed } from '@/lib/writes';
-import {
-    isBuiltin,
-    isLayout,
-    type AnyComponent,
-    type FileUrls,
-    type OptionLabels,
-    type RecordActionState,
-    type Resource,
-    type ResourceRecord,
-} from '@/types';
 
 type Props = {
     resource: Resource;
@@ -53,7 +59,7 @@ const ANOTHER = 'another';
  * autosave waits for the user's next change before it tries again.
  *
  * The form remembers its unsaved values, its secrets aside, in the page's entry in the browser's history
- * (`lib/remember`), so that coming back to the page through the history restores them, under a bar that offers to
+ * (`rememberDraft`), so that coming back to the page through the history restores them, under a bar that offers to
  * discard them. A save forgets them unless it fails, and so does a change of the record's version. A save that the
  * network fails keeps the form, says that nothing was saved with a Retry button, and goes again once when the browser
  * is back online, which the record's version keeps from overwriting a later save.

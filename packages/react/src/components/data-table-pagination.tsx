@@ -1,8 +1,8 @@
+import type { CursorPaginator, Paginator, PaginatorLink, Records, ResourceRecord, Translator } from '@halogenhq/core';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useTranslator, type Translator } from '@/lib/i18n';
-import type { CursorPaginator, Paginator, PaginatorLink, Records, ResourceRecord } from '@/types';
+import { useTranslator } from '@/lib/i18n';
 
 /** The query-string changes of a page visit. `undefined` drops a parameter. */
 type PaginationChanges = { page?: number; per_page?: number; cursor?: string };

@@ -1,0 +1,18 @@
+import type { CustomFieldProps } from '@halogenhq/core';
+import type { {{ name }}Props } from '../{{ kebab }}.gen';
+
+/** The control of the `{{ name }}` field, which the panel shows inside the field's label and error. */
+export default function {{ name }}({ value, onChange, onBlur, id, ariaDescribedBy, error, disabled }: CustomFieldProps<{{ name }}Props>) {
+    return (
+        <input
+            id={id}
+            value={typeof value === 'string' ? value : ''}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={!!error}
+            disabled={disabled}
+            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+        />
+    );
+}

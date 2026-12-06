@@ -1,3 +1,4 @@
+import type { Action, ActionItem, RecordActionState, Records, Resource, TableQuery } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
@@ -12,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import type { Action, ActionItem, Records, RecordActionState, Resource, TableQuery } from '@/types';
 
 /** The parts of a TanStack table with `rowSelectionFeature` that the bar needs. */
 type SelectableTable = {

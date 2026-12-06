@@ -5,16 +5,28 @@
 // post unchanged.
 import type { Page, Request } from '@playwright/test';
 
-import { expect, test } from './support';
+import { expect, navigation, records, test, toast } from './support';
 
 const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
 const editPath = /^\/admin\/posts\/\d+\/edit$/;
-const sidebarLink = (page: Page, name: string) =>
-    page.locator('[data-slot="sidebar"]').getByRole('link', { name, exact: true });
+const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
 const posts = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
-const comments = (page: Page) => page.getByRole('table', { name: 'Comments', exact: true }).locator('tbody tr');
-/** The first cell link of the row that leads to `href`, the one that takes the focus. */
-const rowLink = (page: Page, href: string) => posts(page).locator(`tbody a[href="${href}"]`).first();
+const comments = (page: Page) => records(page.getByRole('table', { name: 'Comments', exact: true }));
+/** The first cell link of the row of the post whose slug is `slug`, the one that takes the focus. */
+const rowLink = (page: Page, slug: string) =>
+    records(posts(page))
+        .filter({ has: page.getByRole('cell', { name: slug, exact: true }) })
+        .getByRole('link')
+        .first();
+
+/** The slugs of the first two posts on the list, which tell their rows apart. */
+async function firstSlugs(page: Page) {
+    const column = (await posts(page).getByRole('columnheader').allInnerTexts()).findIndex(
+        (text) => text.trim() === 'Slug',
+    );
+    const rows = (await records(posts(page)).all()).slice(0, 2);
+    return Promise.all(rows.map((row) => row.getByRole('cell').nth(column).innerText()));
+}
 
 /** Waits for a prefetch of a post's edit page, or `null` when none starts within `timeout`. */
 function prefetchOfAnEditPage(page: Page, timeout = 2000) {
@@ -52,7 +64,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await page.goto('/admin/comments/create');
     await fillComment(page, `First reader ${run}`);
     await page.getByRole('button', { name: 'Create & create another' }).click();
-    await page.locator('[data-slot="toast"]').getByText('Comment created').waitFor();
+    await toast(page, 'Comment created').waitFor();
     await page.waitForLoadState('networkidle');
     expect(new URL(page.url()).pathname, 'create another stays on the create page').toBe('/admin/comments/create');
     await expect(
@@ -73,22 +85,20 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
 
     // The default sort shows its arrow, and sorts the newest first.
     await page.goto(`/admin/comments?tab=approved&search=${run}`);
-    const received = page.locator('thead').getByRole('button', { name: 'Received' });
-    await expect(received.locator('svg.lucide-arrow-down'), 'the default sort shows a descending arrow').toHaveCount(1);
+    const received = page.getByRole('columnheader', { name: 'Received' });
+    await expect(received, 'the default sort shows a descending arrow').toHaveAttribute('aria-sort', 'descending');
     await expect(comments(page).first(), 'the newest comment comes first').toContainText(`Second reader ${run}`);
-    await received.click();
+    await received.getByRole('button').click();
     await page.waitForURL(/sort=created_at/);
-    await received.locator('svg.lucide-arrow-up').waitFor();
+    await expect(received).toHaveAttribute('aria-sort', 'ascending');
     await expect(comments(page).first(), 'toggling the default sort sorts the oldest first').toContainText(
         `First reader ${run}`,
     );
 
     // Rows link to their edit page and prefetch it on mousedown, which a pointer sweeping across the rows never starts.
     await page.goto('/admin/posts');
-    await posts(page).locator('tbody tr').first().waitFor();
-    const [first, second] = await posts(page)
-        .locator('tbody tr')
-        .evaluateAll((rows) => rows.slice(0, 2).map((row) => row.querySelector('a')?.getAttribute('href') ?? ''));
+    await records(posts(page)).first().waitFor();
+    const [first, second] = await firstSlugs(page);
     const hovered = prefetchOfAnEditPage(page, 1000);
     await rowLink(page, first).hover();
     expect(await hovered, 'hovering a row prefetches nothing').toBeNull();
@@ -107,7 +117,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
 
     // A save invalidates every prefetched page of the resource, so the other row prefetches again.
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await page.locator('[data-slot="toast"]').getByText('Post saved').waitFor();
+    await toast(page, 'Post saved').waitFor();
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL('/admin/posts');
     const again = prefetchOfAnEditPage(page);
@@ -116,7 +126,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
 
     // A prefetch from an expired session isn't the page the guest returns to after logging in.
     await page.goto('/admin/posts');
-    await posts(page).locator('tbody tr').first().waitFor();
+    await records(posts(page)).first().waitFor();
     // The sidebar's badges and the header widget would otherwise answer after the cookies go, with the session's again.
     await page.waitForLoadState('networkidle');
     await context.clearCookies();

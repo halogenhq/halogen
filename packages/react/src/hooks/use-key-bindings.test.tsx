@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Action, Resource } from '@halogenhq/core';
 import { matchesShortcut } from '@ui-sdk/core';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -7,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordActions } from '@/components/actions/record-actions';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { availableKeys, isSingleKey, useKeyBindings, useSingleKeyShortcuts } from '@/hooks/use-key-bindings';
-import type { Action, Resource } from '@/types';
 
 beforeEach(() => setPlatform('other'));
 

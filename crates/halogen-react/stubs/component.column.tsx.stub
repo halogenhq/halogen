@@ -1,0 +1,7 @@
+import type { CustomColumnProps } from '@halogenhq/core';
+import type { {{ name }}Props } from '../{{ kebab }}.gen';
+
+/** A cell of the `{{ name }}` column. */
+export default function {{ name }}({ value }: CustomColumnProps<{{ name }}Props>) {
+    return <span>{String(value ?? '')}</span>;
+}

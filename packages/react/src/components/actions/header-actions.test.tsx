@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Action, Records, Resource, TableQuery } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +7,6 @@ import translations from '../../../../../crates/halogen/resources/lang/en.json';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActions, ResourceHeaderActions } from '@/components/actions/header-actions';
 import { DataTableBulkBar } from '@/components/data-table-bulk-bar';
-import type { Action, Records, Resource, TableQuery } from '@/types';
 
 const sync: Action = {
     name: 'sync-partner-feed',

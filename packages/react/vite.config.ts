@@ -1,20 +1,23 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
-import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
 
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
-// resolves to these entries (`SHARED_MODULES` in `crates/halogen/src/plugin.rs`), so that the host's components share
-// the panel's module instances: one React, one Inertia router, one registry. Each is an entry of the build beside
-// `app.js`, which the page loads as `app.js?id=<hash>` (`vendor_asset`). Rolldown keeps every entry's signature
-// (`preserveEntrySignatures: 'strict'`), so it never moves a shared module into an entry: the entries and the page
-// chunks import the shared chunks, and no chunk imports `app.js` or `runtime/*.js`, which would load a second instance.
+// resolves to these entries, so that the host's components share the panel's module instances: one core, one registry,
+// one Inertia router, one React. Halogen names the first three for every renderer (`SHARED_MODULES` in
+// `crates/halogen/src/plugin.rs`), and this renderer the rest (`halogen_react::React`'s `SHARED_MODULES`). Each is an
+// entry of the build beside `app.js`, which the page loads as `app.js?id=<hash>` (`vendor_asset`). Rolldown keeps every
+// entry's signature (`preserveEntrySignatures: 'strict'`), so it never moves a shared module into an entry: the entries
+// and the page chunks import the shared chunks, and no chunk imports `app.js` or `runtime/*.js`, which would load a
+// second instance.
 const runtime = {
+    'runtime/halogen-core': '@halogenhq/core',
+    'runtime/halogen-core-registry': '@halogenhq/core/registry',
+    'runtime/inertia-core': '@inertiajs/core',
     'runtime/inertia-react': '@inertiajs/react',
-    'runtime/halogen': '/src/index.ts',
-    'runtime/halogen-registry': '/src/registry.ts',
+    'runtime/halogen-react': '/src/index.ts',
 };
 
 // React ships CommonJS, whose names an ES module must spell out, so its entries are modules that list the names that
@@ -61,6 +64,9 @@ const shell = /[\\/]src[\\/]app\.tsx$/;
 const formControls =
     /[\\/](@ui-sdk[\\/](react[\\/]dist[\\/](input|field-context|text-control)\.js$|core[\\/]dist[\\/](components[\\/]input|foundation[\\/]forms)[\\/])|src[\\/]components[\\/]ui[\\/](field|input)\.tsx$)/;
 
+// The contract's names of the stylesheet entries' CSS, which Rolldown names after the entries.
+const stylesheets: Record<string, string> = { 'stylesheet.css': 'app.css', 'fonts.css': 'fonts.css' };
+
 /** Whether a chunk is one icon, or the facade of an icon that another chunk also imports statically. */
 function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): boolean {
     const ids = chunk.facadeModuleId ? [chunk.facadeModuleId, ...chunk.moduleIds] : chunk.moduleIds;
@@ -68,13 +74,19 @@ function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): 
 }
 
 export default defineConfig({
-    base: '/vendor/halogen/',
+    base: '/vendor/halogen-react/',
     publicDir: false,
     plugins: [react(), tailwindcss(), reactEntries()],
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    resolve: {
+        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+        // `@halogenhq/core` resolves to its sources, so the panel bundles core's modules rather than its library build.
+        conditions: ['@halogenhq/source', ...defaultClientConditions],
+    },
     build: {
-        outDir: '../../crates/halogen/dist',
+        outDir: '../../crates/halogen-react/dist',
         emptyOutDir: true,
+        // The manifest of every entry and chunk, which the renderer contract requires beside the entries.
+        manifest: 'manifest.json',
         // Every font is a file of its own: the panel's `font-src 'self'` refuses a `data:` URL.
         assetsInlineLimit: 0,
         // An icon chunk needs only the icon runtime, which the sidebar has loaded, so the map of every icon lists no
@@ -85,9 +97,10 @@ export default defineConfig({
             input: {
                 app: '/src/app.tsx',
                 // The stylesheets are entries of their own, as a Laravel app's are, so that no script loads them: the
-                // panel links `fonts.css` and `app.css`, or the host's theme in place of `app.css` (`Panel::theme`).
+                // panel links `fonts.css`, core's fonts, and `app.css`, or the host's theme in place of `app.css`
+                // (`Panel::theme`).
                 stylesheet: '/src/css/app.css',
-                fonts: '/src/css/fonts.css',
+                fonts: '@halogenhq/core/fonts.css',
                 ...runtime,
                 ...Object.fromEntries(
                     Object.entries(reactRuntime).map(([name, specifier]) => [name, reactPrefix + specifier]),
@@ -97,11 +110,8 @@ export default defineConfig({
                 entryFileNames: '[name].js',
                 chunkFileNames: (chunk) =>
                     isIcon(chunk) ? 'assets/icons/[name]-[hash].js' : 'assets/[name]-[hash].js',
-                // The stylesheets keep their sources' names, which the panel loads at their `?id=` hashes.
-                assetFileNames: (asset) => {
-                    const source = asset.originalFileNames?.[0];
-                    return source?.startsWith('src/css/') ? basename(source) : 'assets/[name]-[hash][extname]';
-                },
+                // The stylesheets take the contract's names, which the panel loads at their `?id=` hashes.
+                assetFileNames: (asset) => stylesheets[asset.names[0]] ?? 'assets/[name]-[hash][extname]',
                 codeSplitting: {
                     groups: [
                         { name: 'icon-runtime', test: lucideRuntime, priority: 1 },

@@ -1,9 +1,9 @@
+import { MAX_WIDTHS } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { MAX_WIDTHS } from '@/lib/width';
 import type { LayoutProps } from '@/types';
 
 /**

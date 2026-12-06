@@ -1,7 +1,10 @@
 target/
+node_modules/
 /docs/roadmap/commercial.md
 .claude/worktrees/
 .claude/target-seed/
 .claude/references/
 .claude/audit/
+/packages/core/dist/
+/packages/conformance/dist/
 /packages/react/dist/

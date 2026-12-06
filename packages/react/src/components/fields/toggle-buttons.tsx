@@ -1,12 +1,11 @@
+import { descriptionId, errorId, type Color, type FieldProps, type ToggleButtons } from '@halogenhq/core';
 import { cn } from 'cn';
 import { FieldHeading } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
 import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { Color, FieldProps, ToggleButtons } from '@/types';
 
 /** A chosen button's color: `primary` unless the field sets one for its option. */
 const pressedColors: Record<Color, string> = {

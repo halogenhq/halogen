@@ -1,8 +1,12 @@
-import type { Page } from '@inertiajs/core';
-import { router } from '@inertiajs/react';
+import {
+    requestToaster,
+    toastPanelPath,
+    type Color,
+    type Notification,
+    type Status,
+    type ToastButton,
+} from '@halogenhq/core';
 import { createElement, type ReactNode } from 'react';
-import { translator, type Translator } from '@/lib/i18n';
-import type { Color, Notification, SharedData, Status } from '@/types';
 
 /** What a toast carries for the `Toaster` besides its title and body. */
 export type ToastData = {
@@ -16,34 +20,6 @@ export type ToastData = {
 /** UI SDK's type of each status, which a danger toast's `error` has announced assertively. */
 const TYPES = { success: 'success', warning: 'warning', danger: 'error', info: 'info' } as const;
 
-// The toaster's queue and the `Toaster` load on the first toast instead of with the shell chunk, which keeps them out
-// of the first page load. The queue keeps a toast until the `Toaster` mounts and shows it.
-let requested = false;
-const listeners = new Set<() => void>();
-
-// The `Toaster` renders beside the page rather than inside it, so it can't read the page's props: they follow the
-// visits, for the panel's path, which tells an action's URL into the panel from any other, and the messages.
-let props: Partial<SharedData> = {};
-router.on('navigate', ({ detail: { page } }: { detail: { page: Page<SharedData> } }) => {
-    props = page.props;
-});
-
-/** Subscribes to the first toast, for `useSyncExternalStore`. */
-export function subscribeToToasts(listener: () => void): () => void {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-}
-
-/** Whether a toast has been shown, so the `Toaster` should be mounted. */
-export function hasToasts(): boolean {
-    return requested;
-}
-
-/** The messages of the page shown, for the `Toaster`. */
-export function toastTranslator(): Translator {
-    return translator(props);
-}
-
 /**
  * Loads the code of the toasts ahead of the first one, as the panel's layout does once it has painted, so that a toast
  * still shows after the network is gone, such as the one of a visit that it failed.
@@ -51,9 +27,6 @@ export function toastTranslator(): Translator {
 export function preloadToasts(): void {
     void import('@/components/toaster');
 }
-
-/** A button that the renderer itself puts on a toast, such as Retry, which runs `onClick` and closes the toast. */
-export type ToastButton = { label: string; onClick: () => void };
 
 /**
  * Shows a toast in the panel's `Toaster`: its icon in its color, its body and its actions, for its duration, with the
@@ -70,10 +43,7 @@ export async function toast({
     actions,
     button,
 }: Notification & { button?: ToastButton }): Promise<void> {
-    if (!requested) {
-        requested = true;
-        listeners.forEach((listener) => listener());
-    }
+    requestToaster();
     const [{ toaster }, parts] = await Promise.all([
         import('@/components/toaster'),
         icon || actions?.length
@@ -89,7 +59,7 @@ export async function toast({
             actions?.length && actionsModule
                 ? createElement(actionsModule.NotificationActions, {
                       actions,
-                      panelPath: props.panel?.path,
+                      panelPath: toastPanelPath(),
                       onAction: () => toaster.dismiss(id),
                   })
                 : undefined,

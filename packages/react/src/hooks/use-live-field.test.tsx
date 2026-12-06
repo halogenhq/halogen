@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
+import {
+    mergePatches,
+    resolveForm,
+    type AnyComponent,
+    type FormStatePatch,
+    type FormStore,
+    type LiveEndpoint,
+} from '@halogenhq/core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { http, router } from '@inertiajs/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
-import { mergePatches, resolveForm, useFormStore, type FormStore, type LiveEndpoint } from '@/lib/form-store';
-import type { AnyComponent, FormStatePatch } from '@/types';
+import { useFormStore } from '@/lib/form-store';
 
 /** A request that the test answers when it chooses, in any order. */
 type Pending = {

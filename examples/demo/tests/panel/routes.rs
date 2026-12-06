@@ -22,7 +22,7 @@ async fn guests_are_sent_to_the_admin_login(app: Application) {
     login.assert_ok();
     login.assert_halogen().component("Halogen/Auth/Login");
     let html = login.text();
-    assert!(html.contains("/vendor/halogen/app.js?id="), "{html}");
+    assert!(html.contains("/vendor/halogen-react/app.js?id="), "{html}");
     assert!(
         !html.contains("resources/js/app.tsx"),
         "host Vite tags leaked into the admin root view"
@@ -64,17 +64,17 @@ async fn the_host_pages_keep_their_own_inertia_stack(app: Application) {
     let home = app.get("/").await;
     home.assert_ok();
     let html = home.text();
-    assert!(!html.contains("/vendor/halogen/"), "{html}");
+    assert!(!html.contains("/vendor/halogen-react/"), "{html}");
     home.assert_inertia().missing("panel");
 }
 
 #[laravel::test]
 async fn the_embedded_bundle_is_served(app: Application) {
-    app.get("/vendor/halogen/app.js")
+    app.get("/vendor/halogen-react/app.js")
         .await
         .assert_ok()
         .assert_header_contains("content-type", "javascript");
-    app.get("/vendor/halogen/app.css")
+    app.get("/vendor/halogen-react/app.css")
         .await
         .assert_ok()
         .assert_header_contains("content-type", "css");
@@ -83,7 +83,9 @@ async fn the_embedded_bundle_is_served(app: Application) {
 #[laravel::test]
 async fn the_versioned_entry_loads_hashed_chunks(app: Application) {
     let html = app.get("/admin/login").await.text();
-    let start = html.find("/vendor/halogen/app.js?id=").expect("a versioned app.js");
+    let start = html
+        .find("/vendor/halogen-react/app.js?id=")
+        .expect("a versioned app.js");
     let entry = &html[start..start + html[start..].find('"').expect("a closing quote")];
 
     let facade = app.get(entry).await;
@@ -97,7 +99,7 @@ async fn the_versioned_entry_loads_hashed_chunks(app: Application) {
 
     // A chunk's name holds its content hash, so it is immutable at its plain URL, in the encoding that the
     // browser prefers.
-    app.get(format!("/vendor/halogen/{chunk}"))
+    app.get(format!("/vendor/halogen-react/{chunk}"))
         .header("accept-encoding", "gzip, deflate, br")
         .await
         .assert_ok()
@@ -114,7 +116,7 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
 
     let html = app.get("/admin/login").await.text();
     let start = html
-        .find("/vendor/halogen/fonts.css?id=")
+        .find("/vendor/halogen-react/fonts.css?id=")
         .expect("a versioned fonts.css");
     let stylesheet = &html[start..start + html[start..].find('"').expect("a closing quote")];
     app.get(stylesheet)
@@ -125,13 +127,15 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
         .assert_header_contains("cache-control", "immutable")
         .assert_header("content-encoding", "br");
     // The stylesheet keeps its name, so only its hash makes it immutable.
-    app.get("/vendor/halogen/fonts.css")
+    app.get("/vendor/halogen-react/fonts.css")
         .await
         .assert_ok()
         .assert_header("cache-control", "no-cache")
         .assert_header_missing("content-encoding");
-    app.get("/vendor/halogen/assets/missing.js").await.assert_not_found();
-    app.get("/vendor/halogen/assets/..%2F..%2FCargo.toml")
+    app.get("/vendor/halogen-react/assets/missing.js")
+        .await
+        .assert_not_found();
+    app.get("/vendor/halogen-react/assets/..%2F..%2FCargo.toml")
         .await
         .assert_not_found();
 }

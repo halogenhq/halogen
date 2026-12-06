@@ -1,0 +1,16 @@
+// vite.halogen.config.ts, built with `vite build --config vite.halogen.config.ts`
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+// The modules that the panel's import map resolves to its own stay external, so that the components share the panel's
+// core, router and React. UI SDK stays external too, so that a direct import of it fails as the module loads rather
+// than bundling a second copy of its core: compose the primitives that `@halogenhq/react` exports.
+export default defineConfig({
+    plugins: [react()],
+    build: {
+        outDir: 'public/build',
+        emptyOutDir: false,
+        lib: { entry: 'resources/js/halogen-extensions.ts', formats: ['es'], fileName: 'halogen-extensions' },
+        rolldownOptions: { external: [{{ external }}, /^@ui-sdk\//] },
+    },
+});

@@ -10,8 +10,10 @@ pub mod resources;
 pub mod widgets;
 
 use halogen::{
-    Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor,
+    AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
+    ThemeColor,
 };
+use halogen_react::React;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
@@ -25,6 +27,7 @@ use crate::policies::AdminPolicy;
 pub fn panel() -> Panel<User> {
     // The panel takes the magazine's name, "The Forge", from `APP_NAME`.
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
@@ -123,7 +126,7 @@ pub fn panel() -> Panel<User> {
         .profile::<profile::ProfilePage>()
         // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node,
         // and the theme that Tailwind compiles from its components' utilities, which the repository keeps built.
-        .asset_module("/build/halogen-extensions.js")
+        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))
         .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't

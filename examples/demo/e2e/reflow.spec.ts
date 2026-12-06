@@ -6,7 +6,7 @@
 // nothing.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, records, test } from './support';
 
 const WIDTHS = [1280, 1024, 834, 390];
 /** Reports every page that overflows, rather than the first. */
@@ -36,9 +36,16 @@ async function panelPages(page: Page): Promise<string[]> {
 /** The pages of a list's first record and its create page, which the list links to. */
 async function recordPages(page: Page, list: string): Promise<string[]> {
     const base = new URL(list, page.url()).pathname;
-    const hrefs = await page
-        .locator(`main a[href^="${base}/"], main a[href^="${new URL(base, page.url()).href}/"]`)
-        .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).pathname));
+    const hrefs = (
+        await page
+            .getByRole('main')
+            .getByRole('link')
+            .evaluateAll((links) =>
+                links.map((link) =>
+                    link instanceof HTMLAnchorElement && link.origin === location.origin ? link.pathname : '',
+                ),
+            )
+    ).filter((href) => href.startsWith(`${base}/`));
     const create = hrefs.filter((href) => href === `${base}/create`);
     const record = hrefs.find((href) => href !== `${base}/create` && !href.slice(base.length + 1).includes('?'));
     if (!record) return create;
@@ -88,8 +95,8 @@ test('no page is wider than the window at any width', async ({ page }) => {
 
 test('the sidebar opens over the page below 1024 px', async ({ page }) => {
     await logIn(page);
-    const sidebar = page.locator('[data-slot="sidebar"]');
-    const toggle = page.locator('header').getByRole('button', { name: 'Toggle Sidebar' });
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
 
     await page.setViewportSize({ width: 1024, height: 900 });
     await expect(sidebar.getByRole('navigation', { name: 'Navigation' }), 'docked from lg up').toBeVisible();
@@ -106,30 +113,38 @@ test('the top bar stays on screen and the header folds on a phone', async ({ pag
     await logIn(page);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/admin/posts');
-    const post = await page.locator('tbody a[href*="/admin/posts/"]').first().getAttribute('href');
+    const post = await records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .getByRole('link')
+        .first()
+        .getAttribute('href');
     await page.goto(new URL(post!, page.url()).pathname);
 
     // Below `sm` a link back to the list stands for the breadcrumbs.
-    const header = page.locator('header');
-    await expect(header.getByRole('link', { name: 'Back to Posts' })).toBeVisible();
-    await expect(header.getByRole('navigation', { name: 'Breadcrumb' })).toBeHidden();
+    const back = page.getByRole('link', { name: 'Back to Posts' });
+    const breadcrumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await expect(back).toBeVisible();
+    await expect(breadcrumbs).toBeHidden();
 
+    // The top bar's toggle stays where it is as the page scrolls under the bar.
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+    const top = (await toggle.boundingBox())!.y;
     await page.mouse.wheel(0, 2000);
     await expect
-        .poll(() => header.evaluate((element) => element.getBoundingClientRect().top), {
+        .poll(async () => (await toggle.boundingBox())!.y, {
             message: 'the top bar sticks to the top as the page scrolls',
         })
-        .toBe(0);
+        .toBe(top);
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(header.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
-    await expect(header.getByRole('link', { name: 'Back to Posts' })).toBeHidden();
+    await expect(breadcrumbs).toBeVisible();
+    await expect(back).toBeHidden();
 
     // The draft issue's three tools, the seed's last issue: on a phone the first stays a button and the
     // others fold into one menu.
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/admin/issues/6');
-    const actions = page.locator('[data-slot="page-header-actions"]');
+    const actions = page.getByRole('main');
     await expect(actions.getByRole('button', { name: 'Send test' })).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
     await actions.getByRole('button', { name: 'Open actions' }).click();

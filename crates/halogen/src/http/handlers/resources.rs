@@ -19,7 +19,7 @@ use crate::resource::{
     FormRecord, IndexRecords, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update, key_segment,
 };
 use crate::resource_url::bracketed;
-use crate::schema::{self, Operation, Status};
+use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
 use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
@@ -81,7 +81,7 @@ pub async fn index<U: PanelUser>(
             actionModal => action_modal,
     };
     let props = props.into_iter().chain(widgets).collect::<Props>();
-    Ok(inertia::render("Halogen/Resources/Index", props).without_ssr())
+    Ok(inertia::render(PageComponent::ResourcesIndex, props).without_ssr())
 }
 
 /// The page of the list's records that `query` asks for, which a request lists once however many of
@@ -168,7 +168,7 @@ pub async fn create<U: PanelUser>(
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     Ok(inertia::render(
-        "Halogen/Resources/Create",
+        PageComponent::ResourcesCreate,
         props! {
             resource => schema_prop,
             optionLabels => option_labels,
@@ -299,8 +299,8 @@ async fn record_page<U: PanelUser>(
         }
     }
     let (component, page) = match operation {
-        Operation::View => ("Halogen/Resources/View", RecordPage::View),
-        _ => ("Halogen/Resources/Edit", RecordPage::Edit),
+        Operation::View => (PageComponent::ResourcesView, RecordPage::View),
+        _ => (PageComponent::ResourcesEdit, RecordPage::Edit),
     };
     if operation == Operation::Edit {
         props = props.with(

@@ -1,3 +1,11 @@
+import {
+    isCustomEntry,
+    isSafeUrl,
+    type Alignment,
+    type CustomEntry,
+    type CustomEntryProps,
+    type EntryComponent,
+} from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
@@ -10,9 +18,6 @@ import { CopyButton, TextEntryContent } from '@/components/entries/text-entry';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { CustomEntryProps } from '@/lib/registry';
-import { isSafeUrl } from '@/lib/url';
-import { isCustomEntry, type Alignment, type CustomEntry, type EntryComponent } from '@/types';
 
 // A value lies in a flex box, which `items-*` aligns, and its text lines, which `text-*` aligns.
 const alignments: Record<Alignment, string> = {

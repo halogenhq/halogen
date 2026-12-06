@@ -1,0 +1,4 @@
+/** The `{{ name }}` page. */
+export default function {{ name }}(props) {
+    return JSON.stringify(props.props);
+}

@@ -1,3 +1,4 @@
+import { toastTranslator, type Status } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -12,8 +13,7 @@ import {
     ToastTitle,
     createToaster,
 } from '@/components/ui/toast';
-import { toastTranslator, type ToastData } from '@/lib/toast';
-import type { Status } from '@/types';
+import type { ToastData } from '@/lib/toast';
 
 /**
  * The panel's queue of toasts, which `toast()` (`lib/toast`) adds to. It keeps a toast until a region shows it, so a
@@ -21,7 +21,7 @@ import type { Status } from '@/types';
  */
 export const toaster = createToaster<ReactNode>();
 
-/** Each status's icon in its solid color (`css/app.css`), which stands beside the toast's title. */
+/** Each status's icon in its solid color (`@halogenhq/core/tokens.css`), which stands beside the toast's title. */
 const statuses: Record<Status, { icon: typeof InfoIcon; color: string }> = {
     success: { icon: CircleCheckIcon, color: 'text-success' },
     warning: { icon: TriangleAlertIcon, color: 'text-warning' },

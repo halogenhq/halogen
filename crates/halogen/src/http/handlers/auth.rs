@@ -11,6 +11,7 @@ use crate::Panel;
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
+use crate::schema::PageComponent;
 
 /// Failed attempts at one login from one IP address.
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
@@ -31,7 +32,7 @@ pub struct Credentials {
 /// [`password_reset`](Panel::password_reset).
 pub async fn show_login<U: PanelUser>(panel: Inject<Panel<U>>) -> Page {
     inertia::render(
-        "Halogen/Auth/Login",
+        PageComponent::AuthLogin,
         props! { canResetPassword => panel.password_reset.is_some() },
     )
     .without_ssr()

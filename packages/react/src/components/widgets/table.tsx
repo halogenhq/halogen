@@ -1,8 +1,7 @@
+import { recordUrl, type RelationManagerTable, type ResourceRecord } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { DataTable } from '@/components/data-table';
-import { recordUrl } from '@/lib/record';
-import type { RelationManagerTable, ResourceRecord } from '@/types';
 
 /**
  * A table widget: its resource's table, read-only, whose state lives under the widget's `name` in the page's query

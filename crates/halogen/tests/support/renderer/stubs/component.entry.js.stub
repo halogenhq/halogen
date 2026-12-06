@@ -1,0 +1,4 @@
+/** The `{{ name }}` entry. */
+export default function {{ name }}(props) {
+    return String(props.value ?? '');
+}

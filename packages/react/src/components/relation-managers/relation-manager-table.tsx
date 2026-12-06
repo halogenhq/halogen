@@ -1,3 +1,12 @@
+import {
+    recordKey,
+    recordUrl,
+    type Action,
+    type OptionLabels,
+    type RelationManagerTable as Table,
+    type Resource,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { http, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
@@ -6,10 +15,8 @@ import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { DataTable } from '@/components/data-table';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
-import { recordKey, recordUrl } from '@/lib/record';
-import { toast } from '@/lib/toast';
 import { useTranslator } from '@/lib/i18n';
-import type { Action, OptionLabels, RelationManagerTable as Table, Resource, ResourceRecord } from '@/types';
+import { toast } from '@/lib/toast';
 
 /** The page prop that holds the table of the manager of the relation `name`. */
 export function managerProp(name: string) {

@@ -1,3 +1,4 @@
+import type { Translator } from '@halogenhq/core';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { useId, useMemo } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,7 +13,7 @@ import {
     type RegisteredKeyBinding,
 } from '@/hooks/use-key-bindings';
 import { ROW_KEYS, useHasRowNavigation } from '@/hooks/use-row-navigation';
-import { useTranslator, type Translator } from '@/lib/i18n';
+import { useTranslator } from '@/lib/i18n';
 
 /**
  * One binding's keys as UI SDK writes them for the platform, `⇧⌘P` on a Mac and `Ctrl+Shift+P` elsewhere, with the

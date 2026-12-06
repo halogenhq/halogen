@@ -1,3 +1,4 @@
+import { resourceCacheTag, type Importer } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -13,9 +14,7 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
-import type { Importer } from '@/types';
 
 /** How much of the file the dialog reads for its header row. */
 const HEADER_BYTES = 64 * 1024;

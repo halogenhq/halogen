@@ -1,6 +1,6 @@
+import type { TableQuery } from '@halogenhq/core';
 import { functionalUpdate, type RowSelectionState, type Updater } from '@tanstack/react-table';
 import { useEffect, useState } from 'react';
-import type { TableQuery } from '@/types';
 
 export type BulkSelection = ReturnType<typeof useBulkSelection>;
 

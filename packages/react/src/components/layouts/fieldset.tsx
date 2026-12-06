@@ -1,7 +1,7 @@
+import type { Fieldset } from '@halogenhq/core';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
-import type { Fieldset } from '@/types';
 
 /** The fieldset's components under its legend, in a border unless it isn't `contained`. */
 export function FieldsetLayout({ component, children }: { component: Fieldset; children: ReactNode }) {

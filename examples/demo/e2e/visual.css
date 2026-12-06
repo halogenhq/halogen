@@ -9,3 +9,12 @@ time {
     vertical-align: bottom;
     white-space: nowrap;
 }
+
+/*
+ * A chart's dates, which its drawing writes along its axis. A mask's box would follow their width, and so the day of
+ * the run, so they are hidden instead, which keeps their place. Recharts names the group of the axis's labels by its
+ * class, and no role reaches it inside the drawing, hidden from assistive technology.
+ */
+.recharts-xAxis-tick-labels {
+    visibility: hidden;
+}

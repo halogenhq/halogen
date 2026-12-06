@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use self::palette::{Palette, Shades};
 use crate::Panel;
 use crate::http::PanelUser;
+use crate::renderer::PanelRenderer;
 use crate::schema::ThemeMode;
 
 /// How a panel looks besides its name: its logos, icons, theme, colors, fonts and the host's theme.
@@ -31,7 +32,7 @@ pub(crate) struct Branding {
 
 /// The host's theme ([`Panel::theme`](crate::Panel::theme)): the stylesheet that `make:halogen-theme`'s
 /// entry compiles into the application's `public` directory, which the page loads in place of
-/// Halogen's `app.css` at its content hash, as `?id=`, and whose hash joins the panel's Inertia
+/// the renderer's `app.css` at its content hash, as `?id=`, and whose hash joins the panel's Inertia
 /// version, so that a deploy that changes it reloads the pages that browsers have open.
 #[derive(Debug, Clone)]
 pub(crate) struct HostTheme {
@@ -204,14 +205,14 @@ impl<U: PanelUser> Panel<U> {
 }
 
 impl Branding {
-    /// The page's stylesheet: the host's theme, which compiles Halogen's stylesheet with the host's
-    /// utilities and so replaces it, or Halogen's own `app.css`. Loading both would put two compiles'
-    /// utilities in two `utilities` layers, where the theme's `border` would beat Halogen's
-    /// `data-checked:border-4` by coming later.
-    pub(crate) fn stylesheet(&self) -> Html {
+    /// The page's stylesheet: the host's theme, which compiles the `renderer`'s stylesheet with the
+    /// host's utilities and so replaces it, or the renderer's own `app.css`. Loading both would put
+    /// two compiles' utilities in two `utilities` layers, where the theme's `border` would beat the
+    /// renderer's `data-checked:border-4` by coming later.
+    pub(crate) fn stylesheet(&self, renderer: &PanelRenderer) -> Html {
         let url = match &self.host_theme {
             Some(theme) => theme.versioned_url(),
-            None => laravel::url::vendor_asset("halogen", "app.css"),
+            None => renderer.url("app.css"),
         };
         Html::raw(format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&url)))
     }

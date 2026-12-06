@@ -1,0 +1,56 @@
+{
+    "name": "@halogenhq/conformance",
+    "version": "0.1.0",
+    "private": true,
+    "license": "MIT",
+    "files": [
+        "dist",
+        "src",
+        "corpus",
+        "elements"
+    ],
+    "type": "module",
+    "exports": {
+        ".": {
+            "@halogenhq/source": "./src/index.ts",
+            "types": "./dist/src/index.d.ts",
+            "import": "./dist/index.js"
+        },
+        "./elements": {
+            "@halogenhq/source": "./elements/index.ts",
+            "types": "./dist/elements/index.d.ts",
+            "import": "./dist/elements.js"
+        }
+    },
+    "scripts": {
+        "build": "vite build --config vite.lib.config.ts",
+        "types:check": "tsc --noEmit",
+        "lint": "oxlint --deny-warnings",
+        "format": "oxfmt",
+        "check": "oxfmt --check && oxlint --deny-warnings"
+    },
+    "dependencies": {
+        "@halogenhq/core": "0.1.0"
+    },
+    "devDependencies": {
+        "@inertiajs/core": "^3.11.0",
+        "@testing-library/dom": "^10.4.2",
+        "@types/node": "^24.19.4",
+        "axe-core": "^4.14.1",
+        "oxfmt": "^0.81.0",
+        "oxlint": "^1.96.0",
+        "typescript": "^5.9.3",
+        "unplugin-dts": "^1.1.2",
+        "vite": "^8.4.0",
+        "vitest": "^5.1.2"
+    },
+    "peerDependencies": {
+        "@inertiajs/core": "^3.11.0",
+        "@testing-library/dom": "^10.4.2",
+        "axe-core": "^4.14.1",
+        "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}

@@ -1,3 +1,16 @@
+import {
+    MAX_COLUMN_WIDTH,
+    MIN_COLUMN_WIDTH,
+    orderedColumns,
+    withMoved,
+    withPinned,
+    withVisibility,
+    withWidth,
+    type Column,
+    type ColumnManagerLayout,
+    type TableDensity,
+    type TableLayout,
+} from '@halogenhq/core';
 import { ArrowDownIcon, ArrowUpIcon, Columns3Icon, PinIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -9,17 +22,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslator } from '@/lib/i18n';
-import {
-    MAX_COLUMN_WIDTH,
-    MIN_COLUMN_WIDTH,
-    orderedColumns,
-    withMoved,
-    withPinned,
-    withVisibility,
-    withWidth,
-    type TableLayout,
-} from '@/lib/table-layout';
-import type { Column, ColumnManagerLayout, TableDensity } from '@/types';
 
 /** How much an arrow key in a column's width field changes it, in pixels. */
 const WIDTH_STEP = 16;

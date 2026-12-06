@@ -1,6 +1,6 @@
+import type { AnyComponent, EntryStates, RepeatableEntry } from '@halogenhq/core';
 import type { ReactNode } from 'react';
 import * as grid from '@/components/fields/grid';
-import type { AnyComponent, EntryStates, RepeatableEntry } from '@/types';
 
 /** Renders the components of a schema in a grid of `columns` columns, with the values and URLs of `states`. */
 export type RenderSchema = (

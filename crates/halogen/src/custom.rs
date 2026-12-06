@@ -1,12 +1,15 @@
-//! Components and pages that the host's own React renders: the contract between the Rust side,
+//! Components and pages that the host's own code renders: the contract between the Rust side,
 //! which types their props, and the host's asset module, which registers their components (D15).
 //!
 //! The host adds the module with [`Panel::asset_module`](crate::Panel::asset_module). Inside it,
-//! `registerHalogenComponent('MapPicker', lazy(() => import('./map-picker')))` registers the
-//! component of a [`CustomField`], [`CustomColumn`] or [`CustomEntry`] by its `COMPONENT`, and
-//! `registerHalogenPage('Reports', () => import('./reports'))` the page of a [`CustomPage`]. Each
-//! one's `Props` derives ts-rs's [`TS`], which `cargo test` exports next to the module, so that the
-//! component is typed by the same struct that the server serializes.
+//! `registerHalogenComponent('MapPicker', () => import('./map-picker'))` registers the loader of the
+//! renderer's component of a [`CustomField`], [`CustomColumn`] or [`CustomEntry`] by its
+//! `COMPONENT`, `registerHalogenPage('Reports', () => import('./reports'))` the page of a
+//! [`CustomPage`], and `registerHalogenElement('MapPicker', 'forge-map-picker', () =>
+//! import('./map-picker.js'))` a custom element in place of either, which every renderer hosts
+//! ([`CustomElements`](crate::CustomElements)). Each one's `Props` derives ts-rs's [`TS`], which
+//! `cargo test` exports next to the module, so that the component is typed by the same struct that
+//! the server serializes.
 
 use std::any::{Any, TypeId};
 use std::future::Future;
@@ -14,18 +17,23 @@ use std::marker::PhantomData;
 
 use laravel::auth::{Access, Authenticated};
 use laravel::inertia::{self, props};
+use laravel::prelude::Inject;
 use laravel::routing::Router;
 use serde::Serialize;
 use serde_json::Value;
 use ts_rs::TS;
 
+use crate::Panel;
+use crate::action::PageActions;
 use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::form::{Field, FormValue, field};
 use crate::http::PanelUser;
+use crate::http::handlers::page_action_runs;
+use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::model_column::ModelColumn;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
-use crate::page::{AnyPage, Navigation};
+use crate::page::{AnyPage, Navigation, PanelPage};
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon, Width};
 use crate::table::{Column, TableColumn, column};
@@ -339,14 +347,43 @@ pub trait CustomPage: Send + Sync + 'static {
         let _ = user;
         None::<std::future::Ready<laravel::Result<Option<Badge>>>>
     }
+
+    /// The actions in the page's header, built on `actions`: `actions.add::<ExportCalendar>()`, where
+    /// `ExportCalendar` implements [`PageAction<Self>`](crate::action::PageAction), as a schema
+    /// [`Page`](crate::Page)'s do. None by default.
+    ///
+    /// The panel draws them in the page's header, whatever renders its content, and runs them at
+    /// `POST {panel}/{slug}/actions/{action}` under the page's `authorize` and the action's own.
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self>
+    where
+        Self: Sized,
+    {
+        actions
+    }
 }
 
-/// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered.
-pub(crate) struct RegisteredPage<P>(PhantomData<fn() -> P>);
+impl<P: CustomPage> PanelPage for P {
+    type User = <P as CustomPage>::User;
+
+    const SLUG: &'static str = <P as CustomPage>::SLUG;
+}
+
+/// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered, with the
+/// actions in its header built once.
+pub(crate) struct RegisteredPage<P: CustomPage> {
+    actions: PageActions<P>,
+}
 
 impl<P: CustomPage> RegisteredPage<P> {
     pub(crate) fn new() -> Self {
-        Self(PhantomData)
+        Self {
+            actions: P::header_actions(PageActions::new()),
+        }
+    }
+
+    /// The actions in the page's header as the schema has them, with every field of their modals.
+    pub(crate) fn header_actions_schema(&self) -> Vec<schema::ActionItem> {
+        self.actions.to_schema()
     }
 }
 
@@ -380,19 +417,42 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         Box::pin(async move { Ok(P::authorize(user).await?.allowed()) })
     }
 
+    fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
+        Box::pin(P::authorize(user))
+    }
+
+    fn header_actions(&self) -> &dyn Any {
+        &self.actions
+    }
+
     fn routes(&self, route: &mut Router) {
-        route.get(&format!("/{}", P::SLUG), show::<P>);
+        let path = format!("/{}", P::SLUG);
+        route.get(&path, show::<P>);
+        route
+            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P>)
+            .middleware(HandlePrecognitiveRequests);
     }
 }
 
 /// A custom page, `GET {panel}/{slug}`, under the page's policy: its component with its title, its
-/// content's width and the props that the page gives the user.
-pub async fn show<P: CustomPage>(Authenticated(user): Authenticated<P::User>) -> laravel::Result<inertia::Page> {
+/// content's width, the actions in its header that the user may see, as `headerActions`, and the
+/// props that the page gives the user.
+pub async fn show<P: CustomPage>(
+    panel: Inject<Panel<P::User>>,
+    Authenticated(user): Authenticated<P::User>,
+) -> laravel::Result<inertia::Page> {
     P::authorize(&user).await?.authorize()?;
+    let (_, actions) = panel.find_page_actions::<P>()?;
+    let header_actions = actions.to_schema_for(&user).await?;
     let props = P::props(&user).await?;
     Ok(inertia::render(
         P::COMPONENT,
-        props! { title => P::TITLE, maxContentWidth => P::MAX_CONTENT_WIDTH, props => props },
+        props! {
+            title => P::TITLE,
+            maxContentWidth => P::MAX_CONTENT_WIDTH,
+            headerActions => header_actions,
+            props => props,
+        },
     )
     .without_ssr())
 }

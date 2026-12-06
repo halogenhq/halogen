@@ -1,31 +1,32 @@
 # Halogen documentation
 
-Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com). You declare resources in Rust with fluent builders bound to your models' typed columns. The builders produce a versioned JSON schema that travels to the browser as Inertia props, and a prebuilt React bundle embedded in the crate renders it.
+Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com). You declare a panel's resources and pages in Rust, with fluent builders bound to your models' typed columns. The builders produce a versioned JSON schema, which reaches the browser as Inertia props, and the panel's renderer draws it there. Halogen's renderer is React: the `halogen-react` crate embeds its prebuilt bundle, so your application serves the panel from its own binary.
 
-These pages ship inside the `halogen` crate, so the copy in your Cargo registry always matches the version your application compiles against.
+This guide ships inside the `halogen` crate. The copy in your Cargo registry is therefore always the one for the version your application compiles against.
 
 ## Getting started
 
-- [Installation](installation.md): add Halogen to an application, install the panel and its access policy, create a first resource, and generate resources, pages, widgets, actions and plugins from templates you can customize.
-- [Resources](resources.md): the `#[halogen::resource]` macro, policies, query scopes, hooks, View pages, stale saves, transactions, relation managers, imports and exports.
-- [Panel configuration](panel.md): branding and theme, navigation, layout, languages, the auth pages, requests and writes, error pages and breadcrumbs, the dashboard and its widgets, schema pages and database notifications.
+- [Installation](installation.md): adding Halogen and its renderer to an application, installing the panel and the policy that lets users in, writing a first resource, and the generators that write resources, pages, widgets, components, actions, themes and plugins from templates you can customize.
+- [Resources](resources.md): the `#[halogen::resource]` macro, the policy that authorizes it, query scopes, hooks, View pages, stale saves, transactions and write events, relation managers, imports and exports, and links to a resource's pages.
+- [Panel configuration](panel.md): the renderer, branding, themes and icons, navigation and layout, the command palette and keyboard shortcuts, languages and time zones, the auth pages, requests and writes, error pages and breadcrumbs, the dashboard and its widgets, schema pages and database notifications.
 
 ## Building blocks
 
-- [Fields](fields.md): the form fields, their validation, layouts and conditions.
-- [Columns](columns.md): the table's columns, search, sorting, pagination and tabs.
-- [Filters](filters.md): the table's filters.
-- [Actions](actions.md): record, bulk, page, user menu and URL actions, their modals and results, and the built-in ones.
-- [Entries](entries.md): the read-only entries of View pages and forms.
-- [Plugins](plugins.md): plugins, asset modules, custom components and pages, and render hooks.
+- [Fields](fields.md): the form fields, their validation, conditions, live updates and layouts.
+- [Columns](columns.md): the table's columns, with search, sorting, pagination, tabs and row selection.
+- [Filters](filters.md): the table's filters and their layout.
+- [Actions](actions.md): record, bulk, resource, page, user menu, URL and form actions, their modals and results, rate limits and the built-in actions.
+- [Entries](entries.md): the read-only entries of View pages, action modals and forms.
+- [Plugins](plugins.md): plugins, asset modules, render hooks, and custom fields, columns, entries and pages, written for the panel's renderer or as custom elements that every renderer hosts.
+- [Renderers](renderers.md): what a renderer is, how a panel chooses one, the contract that every renderer keeps, what it hosts, and the conformance suite that proves it complete.
 
 ## Running a panel
 
-- [Security](security.md): what the panel protects by default and what stays your application's job.
+- [Security](security.md): what the panel protects by default, and what remains your application's job.
 - [Testing](testing.md): feature tests of a panel with `halogen::testing`, and the boot check.
 - [Deployment](deployment.md): what a panel adds to your application's deploy, from checking a release with `halogen:doctor` to caching, compression, queue workers and files.
-- [Upgrade guide](upgrade.md): the changes to make for each minor version.
-- [Version support](version-support.md): which versions get fixes, and what the schema's version promises.
+- [Upgrade guide](upgrade.md): what to change for each minor version.
+- [Version support](version-support.md): which versions get fixes, how the crates and the npm packages share one version, and what the schema's version promises.
 
 ## The project
 
@@ -34,4 +35,4 @@ These pages ship inside the `halogen` crate, so the copy in your Cargo registry 
 
 ## About the examples
 
-Every example comes from [The Forge](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md), Halogen's reference app: a software magazine whose editors, writers and moderators run its newsroom, events and audience from a panel. Each Rust sample compiles in CI as a doctest of The Forge. Lines that start with `# ` are the doctest's setup, which rustdoc hides and a Markdown viewer shows: `# use app::*;` gives a sample The Forge's models as `crate::models`, as your own application has them.
+The examples come from [The Forge](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md), Halogen's reference app: a software magazine whose editors, writers and moderators run its newsroom, events and audience from a panel that `halogen-react` draws. CI compiles every Rust sample of this guide as a doctest of The Forge. A line that starts with `# ` belongs to the doctest's setup, which rustdoc hides and a Markdown viewer shows: `# use app::*;` gives the sample The Forge's models as `crate::models`, where your own application has its own.

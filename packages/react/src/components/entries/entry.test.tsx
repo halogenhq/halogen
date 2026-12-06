@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
+import type { EntryComponent, TextEntry } from '@halogenhq/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryView } from '@/components/entries/entry';
-import type { EntryComponent, TextEntry } from '@/types';
 
 afterEach(cleanup);
 

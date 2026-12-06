@@ -1,4 +1,4 @@
-//! The actions in a schema page's header, which run on no record.
+//! The actions in a page's header, schema or custom, which run on no record.
 
 use std::future::Future;
 use std::marker::PhantomData;
@@ -9,12 +9,13 @@ use serde_json::{Map, Value};
 use super::record_less::{RecordLessAction, Runner};
 use super::{ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin};
 use crate::form::Form;
-use crate::page::Page;
+use crate::page::PanelPage;
 use crate::resource::BoxFuture;
 use crate::schema;
 
-/// An action in the header of the schema page `P`, such as sending a test email from a settings
-/// page. It runs on no record: `authorize` decides whether the user may run it, and `handle` runs it
+/// An action in the header of the page `P`, a schema [`Page`](crate::Page) or a
+/// [`CustomPage`](crate::custom::CustomPage), such as sending a test email from a settings page. It
+/// runs on no record: `authorize` decides whether the user may run it, and `handle` runs it
 /// with the input its modal collects.
 ///
 /// ```ignore
@@ -46,7 +47,7 @@ use crate::schema;
     label = "no `impl halogen::action::PageAction<{P}>` for this type",
     note = "implement `halogen::action::PageAction<{P}>` for `{Self}`, and add it to the page's `header_actions`"
 )]
-pub trait PageAction<P: Page>: ActionName + Send + Sync + 'static {
+pub trait PageAction<P: PanelPage>: ActionName + Send + Sync + 'static {
     /// What the action's modal collects, which `handle` receives: `()` for no modal, or a struct
     /// that derives `halogen::Input`.
     type Input: Input;
@@ -62,12 +63,12 @@ pub trait PageAction<P: Page>: ActionName + Send + Sync + 'static {
     fn handle(user: &P::User, input: Self::Input) -> impl Future<Output = laravel::Result<ActionResult>> + Send;
 }
 
-/// The actions in the header of the schema page `P`, in their order.
-pub struct PageActions<P: Page> {
+/// The actions in the header of the page `P`, schema or custom, in their order.
+pub struct PageActions<P: PanelPage> {
     actions: Vec<RecordLessAction<P::User>>,
 }
 
-impl<P: Page> PageActions<P> {
+impl<P: PanelPage> PageActions<P> {
     /// No actions.
     pub fn new() -> Self {
         Self { actions: Vec::new() }
@@ -143,18 +144,18 @@ impl<P: Page> PageActions<P> {
     }
 }
 
-impl<P: Page> Default for PageActions<P> {
+impl<P: PanelPage> Default for PageActions<P> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-struct Typed<A: PageAction<P>, P: Page> {
+struct Typed<A: PageAction<P>, P: PanelPage> {
     form: Option<Form<A::Input>>,
     action: PhantomData<fn() -> (A, P)>,
 }
 
-impl<A: PageAction<P>, P: Page> Runner<P::User> for Typed<A, P> {
+impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
         Box::pin(A::authorize(user))
     }

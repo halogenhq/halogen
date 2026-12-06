@@ -1,3 +1,4 @@
+import { descriptionId, errorId, uploadError, uploadFile, type FieldProps, type FileUpload } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
@@ -6,10 +7,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
-import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import { uploadError, uploadFile } from '@/lib/upload';
-import type { FieldProps, FileUpload } from '@/types';
 
 type Props = FieldProps<FileUpload> & {
     /** The slug of the resource whose form holds the field, which the upload names. */

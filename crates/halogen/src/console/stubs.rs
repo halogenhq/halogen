@@ -1,15 +1,19 @@
 //! The templates of the files that the `make:halogen-*` generators write, and `halogen:stubs`, which
-//! copies them into the application so that it can change what the generators write.
+//! copies them into the application so that it can change what the generators write. Halogen's own
+//! templates write Rust and the custom elements that every renderer hosts; the renderer's write its
+//! components, its pages, the asset module's build and the theme ([`Renderer::STUBS`](crate::Renderer::STUBS)).
 
 use laravel::console::{Console, command};
+use laravel::prelude::Inject;
 
 use super::project::{Note, Project, report};
+use crate::renderer::PanelRenderer;
 
 /// Where `halogen:stubs` copies the templates, which a generator prefers to its own.
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 26] = [
+const STUBS: [(&str, &str); 28] = [
     ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
     (
         "action.bulk.test.rs.stub",
@@ -22,22 +26,19 @@ const STUBS: [(&str, &str); 26] = [
     ),
     ("action.rs.stub", include_str!("stubs/action.rs.stub")),
     ("action.test.rs.stub", include_str!("stubs/action.test.rs.stub")),
-    (
-        "component.column.tsx.stub",
-        include_str!("stubs/component.column.tsx.stub"),
-    ),
-    (
-        "component.entry.tsx.stub",
-        include_str!("stubs/component.entry.tsx.stub"),
-    ),
-    (
-        "component.field.tsx.stub",
-        include_str!("stubs/component.field.tsx.stub"),
-    ),
     ("component.rs.stub", include_str!("stubs/component.rs.stub")),
+    (
+        "component.widget.rs.stub",
+        include_str!("stubs/component.widget.rs.stub"),
+    ),
+    ("element.column.js.stub", include_str!("stubs/element.column.js.stub")),
+    ("element.entry.js.stub", include_str!("stubs/element.entry.js.stub")),
+    ("element.field.js.stub", include_str!("stubs/element.field.js.stub")),
+    ("element.hook.js.stub", include_str!("stubs/element.hook.js.stub")),
+    ("element.page.js.stub", include_str!("stubs/element.page.js.stub")),
+    ("element.widget.js.stub", include_str!("stubs/element.widget.js.stub")),
     ("page.profile.rs.stub", include_str!("stubs/page.profile.rs.stub")),
-    ("page.react.rs.stub", include_str!("stubs/page.react.rs.stub")),
-    ("page.react.tsx.stub", include_str!("stubs/page.react.tsx.stub")),
+    ("page.custom.rs.stub", include_str!("stubs/page.custom.rs.stub")),
     ("page.rs.stub", include_str!("stubs/page.rs.stub")),
     ("plugin.crate.rs.stub", include_str!("stubs/plugin.crate.rs.stub")),
     ("plugin.crate.toml.stub", include_str!("stubs/plugin.crate.toml.stub")),
@@ -50,29 +51,30 @@ const STUBS: [(&str, &str); 26] = [
     ),
     ("resource.rs.stub", include_str!("stubs/resource.rs.stub")),
     ("resource.test.rs.stub", include_str!("stubs/resource.test.rs.stub")),
-    ("theme.css.stub", include_str!("stubs/theme.css.stub")),
     ("widget.chart.rs.stub", include_str!("stubs/widget.chart.rs.stub")),
     ("widget.stats.rs.stub", include_str!("stubs/widget.stats.rs.stub")),
     ("widget.table.rs.stub", include_str!("stubs/widget.table.rs.stub")),
 ];
 
-/// Copy the templates of the `make:halogen-*` generators to `stubs/halogen`, where the generators
-/// read them from instead of their own.
+/// Copy the templates of the `make:halogen-*` generators, Halogen's and the panel's renderer's, to
+/// `stubs/halogen`, where the generators read them from instead of their own.
 #[command("halogen:stubs")]
 pub async fn publish_stubs(
+    renderer: Inject<PanelRenderer>,
     /// Overwrite the templates that `stubs/halogen` has already.
     #[arg(short = 'F', long)]
     force: bool,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    report(console, publish(&Project { base: &base }, force))
+    report(console, publish(&Project { base: &base }, &renderer, force))
 }
 
 /// Writes each template that the application hasn't got, or with `force`, every template.
-pub(super) fn publish(project: &Project, force: bool) -> Result<Vec<Note>, String> {
+pub(super) fn publish(project: &Project, renderer: &PanelRenderer, force: bool) -> Result<Vec<Note>, String> {
     let mut written = 0;
-    for (name, stub) in STUBS {
+    let stubs = STUBS.into_iter().map(|(name, stub)| (name.to_owned(), stub));
+    for (name, stub) in stubs.chain(renderer.stubs()) {
         let file = format!("{DIRECTORY}/{name}");
         if project.exists(&file) && !force {
             continue;
@@ -95,6 +97,16 @@ impl Project<'_> {
     pub(super) fn stub(&self, name: &str) -> String {
         self.read(&format!("{DIRECTORY}/{name}"))
             .unwrap_or_else(|_| builtin(name).to_owned())
+    }
+
+    /// The renderer's template of the contract's `name`, such as `component.field`: the
+    /// application's copy in `stubs/halogen`, or else the renderer's own.
+    pub(super) fn renderer_stub(&self, renderer: &PanelRenderer, name: &str) -> String {
+        let (file, stub) = renderer
+            .stub(name)
+            .unwrap_or_else(|| panic!("the renderer `{}` has no template `{name}`", renderer.id()));
+        self.read(&format!("{DIRECTORY}/{file}"))
+            .unwrap_or_else(|_| stub.to_owned())
     }
 }
 
@@ -119,6 +131,7 @@ mod tests {
     use std::fs;
 
     use super::*;
+    use crate::renderer::fixture::Fixture;
 
     #[test]
     fn a_stub_fills_its_placeholders() {
@@ -138,21 +151,33 @@ mod tests {
         let project = Project { base: &base };
         assert_eq!(project.stub("page.rs.stub"), builtin("page.rs.stub"));
 
-        let notes = publish(&project, false).unwrap();
+        let renderer = PanelRenderer::of::<Fixture>();
+        let notes = publish(&project, &renderer, false).unwrap();
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 26 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 34 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
+        // The renderer's, by their contract's names, with a component's and a page's in its extension.
+        assert_eq!(
+            project.read("stubs/halogen/component.field.js.stub").unwrap(),
+            renderer.stub("component.field").unwrap().1
+        );
+        assert!(project.exists("stubs/halogen/page.custom.js.stub"));
+        assert!(project.exists("stubs/halogen/theme.css.stub"));
+        // Halogen's custom elements, which every renderer hosts.
+        assert!(project.exists("stubs/halogen/element.field.js.stub"));
+        fs::write(base.join("stubs/halogen/theme.css.stub"), "/* ours */\n").unwrap();
+        assert_eq!(project.renderer_stub(&renderer, "theme.css"), "/* ours */\n");
         let copy = format!("{DIRECTORY}/page.rs.stub");
         assert_eq!(project.read(&copy).unwrap(), builtin("page.rs.stub"));
         fs::write(base.join(&copy), "// ours {{ page }}\n").unwrap();
         assert_eq!(project.stub("page.rs.stub"), "// ours {{ page }}\n");
         // Publishing again keeps the application's copies, unless forced.
-        publish(&project, false).unwrap();
+        publish(&project, &renderer, false).unwrap();
         assert_eq!(project.stub("page.rs.stub"), "// ours {{ page }}\n");
-        publish(&project, true).unwrap();
+        publish(&project, &renderer, true).unwrap();
         assert_eq!(project.stub("page.rs.stub"), builtin("page.rs.stub"));
         let _ = fs::remove_dir_all(&base);
     }

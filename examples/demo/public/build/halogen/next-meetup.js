@@ -1,4 +1,5 @@
-import { Badge, formatDate, useTimeZone } from '@halogenhq/react';
+import { formatDate } from '@halogenhq/core';
+import { Badge, useTimeZone } from '@halogenhq/react';
 import { createElement as h } from 'react';
 import { LocationEntry } from './location.js';
 
@@ -7,7 +8,7 @@ import { LocationEntry } from './location.js';
  * its venue's map. The panel's badge marks how it meets, and the demo's theme (`Panel::theme`) compiles the details'
  * two-column grid.
  *
- * @param {import('@halogenhq/react').CustomWidgetProps<import('../../../resources/js/halogen/next-meetup.gen').NextMeetupData>} props
+ * @param {import('@halogenhq/core').CustomWidgetProps<import('../../../resources/js/halogen/next-meetup.gen').NextMeetupData>} props
  */
 export default function NextMeetup({ data }) {
     if (!data.title) {

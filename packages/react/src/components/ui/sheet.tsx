@@ -1,10 +1,9 @@
 import * as React from 'react';
 import * as SheetPrimitive from '@ui-sdk/react/dialog';
 import { cn } from 'cn';
-
 import { Button } from '@/components/ui/button';
-import { useTranslator } from '@/lib/i18n';
 import { XIcon } from 'lucide-react';
+import { useTranslator } from '@/lib/i18n';
 
 // A sheet is a modal dialog at an edge of the window, which makes the page behind it inert, as `ui/dialog` describes.
 

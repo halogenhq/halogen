@@ -1,0 +1,46 @@
+{
+    "$schema": "../../node_modules/oxlint/configuration_schema.json",
+    "rules": {
+        "no-restricted-imports": [
+            "error",
+            {
+                "patterns": [
+                    {
+                        "group": [
+                            "react",
+                            "react/*",
+                            "react-dom",
+                            "react-dom/*",
+                            "vue",
+                            "vue/*",
+                            "svelte",
+                            "svelte/*",
+                            "lucide-react",
+                            "lucide-react/*",
+                            "@lucide/*",
+                            "recharts",
+                            "recharts/*",
+                            "@tiptap/react",
+                            "@tiptap/react/*",
+                            "@tiptap/vue-3",
+                            "@tiptap/vue-3/*"
+                        ],
+                        "message": "The conformance suite names no UI framework or framework library: it runs every renderer through its mount (D57)."
+                    },
+                    {
+                        "group": ["@inertiajs/*", "@inertiajs/*/*", "!@inertiajs/core", "!@inertiajs/core/*"],
+                        "message": "The conformance suite uses Inertia's framework-free `@inertiajs/core` alone (D57)."
+                    },
+                    {
+                        "group": ["@ui-sdk/*", "@ui-sdk/*/*", "!@ui-sdk/core", "!@ui-sdk/core/*"],
+                        "message": "The conformance suite uses UI SDK's framework-free `@ui-sdk/core` alone (D57)."
+                    },
+                    {
+                        "group": ["@tanstack/*-table", "@tanstack/*-table/*", "!@tanstack/table-core"],
+                        "message": "The conformance suite uses TanStack's framework-free `@tanstack/table-core` alone (D57)."
+                    }
+                ]
+            }
+        ]
+    }
+}

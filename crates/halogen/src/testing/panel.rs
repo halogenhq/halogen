@@ -15,10 +15,10 @@ use crate::relation_manager::{
 };
 use crate::resource::key_segment;
 use crate::table::SortDirection;
-use crate::{HasRelation, ModelColumn, ModelResource, Page, Resource};
+use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, Resource};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
-/// `app.halogen().edit::<PostResource>(post.id)`, and to its schema pages, such as
+/// `app.halogen().edit::<PostResource>(post.id)`, and to its pages, schema or custom, such as
 /// `app.halogen().page::<SettingsPage>()`. Each returns the framework's `TestRequest`, to
 /// authenticate and send as any other: `.acting_as(&user).await`.
 ///
@@ -428,14 +428,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         }
     }
 
-    /// The URL of the schema page `P`, such as `/admin/settings`.
-    pub fn page_url<P: Page<User = U>>(&self) -> String {
+    /// The URL of the page `P`, schema or custom, such as `/admin/settings`.
+    pub fn page_url<P: PanelPage<User = U>>(&self) -> String {
         format!("{}/{}", self.path, P::SLUG)
     }
 
-    /// Visits the schema page `P`.
+    /// Visits the page `P`, schema or custom.
     #[track_caller]
-    pub fn page<P: Page<User = U>>(&self) -> TestRequest {
+    pub fn page<P: PanelPage<User = U>>(&self) -> TestRequest {
         self.app.get(self.page_url::<P>())
     }
 
@@ -445,12 +445,12 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.patch(self.page_url::<P>()).json(input.into_values())
     }
 
-    /// Runs the action `A` in the header of the schema page `P`, with the `input` its modal collects:
-    /// `call_page_action::<SettingsPage, PurgeCache>(())`.
+    /// Runs the action `A` in the header of the page `P`, schema or custom, with the `input` its modal
+    /// collects: `call_page_action::<SettingsPage, PurgeCache>(())`.
     #[track_caller]
     pub fn call_page_action<P, A>(&self, input: A::Input) -> TestRequest
     where
-        P: Page<User = U>,
+        P: PanelPage<User = U>,
         A: PageAction<P>,
     {
         let url = format!("{}/actions/{}", self.page_url::<P>(), A::NAME);

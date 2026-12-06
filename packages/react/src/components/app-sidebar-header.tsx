@@ -1,3 +1,4 @@
+import type { BreadcrumbItem as Crumb } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeftIcon } from 'lucide-react';
 import { Fragment } from 'react';
@@ -15,7 +16,6 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { useTranslator } from '@/lib/i18n';
-import type { BreadcrumbItem as Crumb } from '@/types';
 
 /**
  * The bar above a page, which sticks to the top of the window as the page scrolls: the sidebar's toggle, the page's

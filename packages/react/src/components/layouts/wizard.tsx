@@ -1,3 +1,4 @@
+import type { Step } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
 import { createContext, use, useState, type ReactNode } from 'react';
@@ -6,7 +7,6 @@ import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
-import type { Step } from '@/types';
 
 /**
  * The buttons of the form that holds a wizard: its `submit` buttons, which the wizard shows on its last step in place

@@ -1,3 +1,4 @@
+import { translator, type SharedProps, type ResourcesIndexProps } from '@halogenhq/core';
 import { PlusIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
@@ -5,43 +6,9 @@ import { CreateLink } from '@/components/create-link';
 import { DataTable } from '@/components/data-table';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
-import { translator } from '@/lib/i18n';
-import type {
-    ActionItem,
-    BulkActionNames,
-    Filter,
-    LayoutProps,
-    RecordAbilities,
-    RecordActionState,
-    RecordActionStates,
-    RecordUrls,
-    Records,
-    Resource,
-    SharedData,
-    TableQuery,
-    Widget,
-} from '@/types';
+import type { LayoutProps } from '@/types';
 
-type Props = {
-    resource: Resource;
-    /** The table's filters with their related records, which each visit reads again, unlike the kept schema. */
-    filters?: Filter[] | null;
-    records: Records;
-    can: RecordAbilities;
-    recordUrls?: RecordUrls;
-    recordActions?: RecordActionStates;
-    bulkActions?: BulkActionNames;
-    query: TableQuery;
-    tabCounts?: Record<string, number> | null;
-    canCreate: boolean;
-    /** The header's actions, such as the import, which run on no record. */
-    headerActions: ActionItem[];
-    /** What each action of the header and the table's toolbar that runs on no record is for the user, by name. */
-    actionStates: Record<string, RecordActionState>;
-    /** The widgets above and below the table, which read its query. */
-    headerWidgets: Widget[];
-    footerWidgets: Widget[];
-};
+type Props = ResourcesIndexProps;
 
 export default function Index({
     resource: schema,
@@ -71,9 +38,9 @@ export default function Index({
                 resource={resource}
                 records={records}
                 can={can}
-                recordUrls={recordUrls}
-                recordActions={recordActions}
-                bulkActions={bulkActions}
+                recordUrls={recordUrls ?? undefined}
+                recordActions={recordActions ?? undefined}
+                bulkActions={bulkActions ?? undefined}
                 toolbarStates={actionStates}
                 query={query}
                 tabCounts={tabCounts}
@@ -85,7 +52,7 @@ export default function Index({
     );
 }
 
-Index.layout = (props: Props & SharedData): LayoutProps => {
+Index.layout = (props: Props & SharedProps): LayoutProps => {
     const { resource, canCreate, headerActions, actionStates, panel } = props;
     return {
         title: resource.navigationLabel,

@@ -1,11 +1,10 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@ui-sdk/react/dialog';
 import { cn } from 'cn';
-
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useTranslator } from '@/lib/i18n';
 import { XIcon } from 'lucide-react';
+import { useTranslator } from '@/lib/i18n';
 
 // A modal dialog makes the rest of the page inert and locks its scrolling, which UI SDK's `modal` default does through
 // the top layer, so focus stays inside without guards. Below `sm` the dialog presents as UI SDK's sheet whatever the

@@ -1,12 +1,11 @@
 import * as React from 'react';
 import * as ComboboxPrimitive from '@ui-sdk/react/combobox';
 import { cn } from 'cn';
-
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
-import { useTranslator } from '@/lib/i18n';
 import { ChevronDownIcon, XIcon, CheckIcon } from 'lucide-react';
+import { useTranslator } from '@/lib/i18n';
 
 // What UI SDK announces, in the panel's language: the results as typing pauses, a removed chip and a pending change.
 function Combobox<T = string, Multiple extends boolean | undefined = false>(

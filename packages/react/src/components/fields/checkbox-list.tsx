@@ -1,3 +1,4 @@
+import { descriptionId, errorId, type CheckboxList, type FieldProps, type SelectOption } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { FieldHeading } from '@/components/fields/field-label';
@@ -5,9 +6,7 @@ import { GridLayout, gridColumns } from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
-import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { CheckboxList, FieldProps, SelectOption } from '@/types';
 
 /** The props of a checkbox list beside the field contract: the resource's URL, under which a relationship's loads. */
 type Props = FieldProps<CheckboxList> & { optionsUrl: string };

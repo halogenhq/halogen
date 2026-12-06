@@ -2,12 +2,13 @@
 // elements carry, no `'unsafe-eval'`, no `'unsafe-inline'` but on `style` attributes, and reports to the panel. The panel
 // runs with no violation through every kind of page: the login and password reset, the dashboard's charts, the lists
 // with their widgets, a post's View page and rich editor, a comment's Markdown preview, the asset module's Calendar and
-// the venue's map, the Redirects plugin's list and page, the Issue wizard, Settings, a 404 and a viewer's 403 inside the
-// layout, the bell's drawer, an action's modal, the import dialog, the collapsed sidebar's menus, a toast and dark mode.
+// the venue's map, the Redirects plugin's list and page with its notice, a custom element of the plugin's module, the
+// Issue wizard, Settings, a 404 and a viewer's 403 inside the layout, the bell's drawer, an action's modal, the import
+// dialog, the collapsed sidebar's menus, a toast and dark mode.
 // A script that the page didn't nonce is refused and reported. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, navigation, records, test, toast } from './support';
 
 type Violation = { directive: string; blocked: string; source: string; page: string };
 
@@ -96,10 +97,16 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     ]) {
         await visit(page, path);
     }
+    // The Redirects plugin's notice, which its module defines as a custom element and loads like any asset module.
+    await visit(page, '/admin/redirects');
+    await expect(
+        page.getByRole('complementary', { name: 'Sidebar' }).getByText('Renamed posts keep their old /posts/ links.'),
+    ).toBeVisible();
 
     // A post's View page, and the error page of a post that isn't there, inside the layout.
+    const posts = (page: Page) => records(page.getByRole('table', { name: 'Posts', exact: true }));
     await visit(page, '/admin/posts');
-    await page.locator('tbody a[href*="/admin/posts/"]').first().click();
+    await posts(page).first().getByRole('link').first().click();
     await page.waitForLoadState('networkidle');
     errors.allow(/404/);
     await visit(page, '/admin/posts/999999999');
@@ -110,12 +117,12 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Import Posts' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.locator('tbody tr[data-record-row]').getByRole('button', { name: 'Publish', exact: true }).first().click();
+    await posts(page).getByRole('button', { name: 'Publish', exact: true }).first().click();
     await expect(page.getByRole('dialog', { name: 'Publish' })).toBeVisible();
     await page.keyboard.press('Escape');
-    const toggle = page.locator('header').getByRole('button', { name: 'Toggle Sidebar' });
+    const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
     await toggle.click();
-    await page.locator('[data-slot="sidebar"]').getByRole('button', { name: 'Newsroom', exact: true }).click();
+    await navigation(page).getByRole('button', { name: 'Newsroom', exact: true }).click();
     await expect(page.getByRole('menuitem', { name: 'Posts', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await toggle.click();
@@ -126,7 +133,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     const viewing = await viewer.newPage();
     await logIn(viewing, 'viewer@example.com');
     await visit(viewing, '/admin/posts');
-    const view = await viewing.locator('tbody a[href*="/admin/posts/"]').first().getAttribute('href');
+    const view = await posts(viewing).first().getByRole('link').first().getAttribute('href');
     errors.allow(/403/);
     await visit(viewing, `${new URL(view!, viewing.url()).pathname}/edit`);
     await viewer.close();
@@ -134,20 +141,24 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
 
     // The rich editor, which loads with its own chunk, takes text.
     await visit(page, '/admin/posts/create');
-    await page.locator('[contenteditable=true]').first().click();
+    await page.getByRole('textbox', { name: 'Content' }).click();
     await page.keyboard.type('Strict');
     // A comment's Markdown preview renders its HTML.
     await visit(page, '/admin/comments/1/edit');
     await page.getByRole('tab', { name: 'Preview' }).click();
     // A venue's View page, whose map entry is the asset module's component.
     await visit(page, '/admin/venues');
-    await page.locator('tbody tr a').first().click();
+    await records(page.getByRole('table', { name: 'Venues', exact: true }))
+        .first()
+        .getByRole('link')
+        .first()
+        .click();
     await page.waitForLoadState('networkidle');
     // A save's toast, which loads the toast manager and the `Toaster` with the first toast.
     await visit(page, '/admin/categories/create');
     await page.getByLabel('Name').fill(`CSP ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(page.locator('[data-slot="toast"]').getByText('Category created')).toBeVisible();
+    await expect(toast(page, 'Category created')).toBeVisible();
     // The dashboard in dark mode, from the cookie.
     await context.addCookies([{ name: 'appearance', value: 'dark', url: page.url() }]);
     await visit(page, '/admin');

@@ -1,8 +1,8 @@
+import { cspNonce } from '@halogenhq/core';
 import * as React from 'react';
 import { cn } from 'cn';
 import * as RechartsPrimitive from 'recharts';
 import type { TooltipValueType } from 'recharts';
-import { cspNonce } from '@/lib/csp';
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: '', dark: '.dark' } as const;

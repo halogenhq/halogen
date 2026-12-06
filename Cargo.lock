@@ -1241,6 +1241,7 @@ dependencies = [
  "csv",
  "flate2",
  "halogen",
+ "halogen-react",
  "laravel-rust",
  "mimalloc",
  "serde",
@@ -1262,6 +1263,14 @@ dependencies = [
  "serde_json",
  "syn 2.0.119",
  "trybuild",
+]
+
+[[package]]
+name = "halogen-react"
+version = "0.1.0"
+dependencies = [
+ "halogen",
+ "laravel-rust",
 ]
 
 [[package]]

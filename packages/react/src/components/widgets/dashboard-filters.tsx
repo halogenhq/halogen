@@ -1,10 +1,10 @@
+import type { Form, FormStoreValues, ResourceRecord } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { FormRenderer } from '@/components/form-renderer';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
-import { useFormStore, type FormStoreValues } from '@/lib/form-store';
+import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { Form, ResourceRecord } from '@/types';
 
 type Props = {
     form: Form;

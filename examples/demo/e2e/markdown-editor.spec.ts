@@ -48,9 +48,9 @@ test("a comment's Markdown body", async ({ page, run }) => {
     await expect(body, 'Quote prefixes the line').toHaveValue(/\n> Nice<img/);
     await page.getByRole('tab', { name: 'Preview' }).click();
     const preview = page.getByRole('tabpanel');
-    await preview.locator('blockquote').waitFor();
-    await expect(preview.locator('strong'), 'the preview renders the Markdown').toHaveText('this');
-    await expect(preview.locator('img'), 'the preview drops the event handler').not.toHaveAttribute('onerror');
+    await preview.getByRole('blockquote').waitFor();
+    await expect(preview.getByRole('strong'), 'the preview renders the Markdown').toHaveText('this');
+    await expect(preview.getByRole('img'), 'the preview drops the event handler').not.toHaveAttribute('onerror');
     expect(await page.evaluate(() => window.pwned), 'the event handler never runs').toBeUndefined();
 
     await page.getByRole('tab', { name: 'Write' }).click();

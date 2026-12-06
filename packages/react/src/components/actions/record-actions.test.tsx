@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -8,7 +9,6 @@ import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { RecordActions, RowActions, rowSlots } from '@/components/actions/record-actions';
 import { toast } from '@/lib/toast';
-import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@/types';
 
 vi.mock('@/lib/toast', async (original) => ({
     ...(await original<typeof import('@/lib/toast')>()),

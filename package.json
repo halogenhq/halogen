@@ -1,0 +1,22 @@
+{
+    "name": "halogen",
+    "private": true,
+    "workspaces": [
+        "packages/*",
+        "examples/demo",
+        "examples/demo/e2e"
+    ],
+    "scripts": {
+        "check": "npm run neutrality:check && npm run check --workspaces --if-present",
+        "neutrality:check": "git grep -n -I -w -i -E 'react|tsx|jsx|vue|svelte' -- crates/halogen/src crates/halogen/tests crates/halogen/resources/views crates/halogen/resources/lang crates/halogen/Cargo.toml crates/halogen-schema crates/halogen-macros packages/core packages/conformance ':!packages/*/.oxlintrc.json'; test $? -eq 1 && test -z \"$(npm ls react react-dom vue svelte --workspace @halogenhq/core --workspace @halogenhq/conformance --parseable)\"",
+        "types:check": "npm run types:check --workspaces --if-present",
+        "test": "npm run test --workspaces --if-present",
+        "build": "npm run build --workspaces --if-present"
+    },
+    "engines": {
+        "node": ">=24"
+    },
+    "devDependencies": {
+        "lucide-static": "1.85.0"
+    }
+}

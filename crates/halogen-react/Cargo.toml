@@ -1,0 +1,16 @@
+[package]
+name = "halogen-react"
+description = "The React renderer of the Halogen admin panel."
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+include = ["/src", "/dist", "/stubs", "/README.md", "/LICENSE.md"]
+
+[dependencies]
+halogen = { path = "../halogen", version = "0.1.0", default-features = false }
+laravel-rust.workspace = true

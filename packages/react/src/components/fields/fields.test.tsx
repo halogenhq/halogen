@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, Select, SelectOption } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
@@ -21,7 +22,6 @@ import { TextareaField } from '@/components/fields/textarea';
 import { TimePickerField } from '@/components/fields/time-picker';
 import { ToggleField } from '@/components/fields/toggle';
 import { ToggleButtonsField } from '@/components/fields/toggle-buttons';
-import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, Select, SelectOption } from '@/types';
 
 afterEach(cleanup);
 

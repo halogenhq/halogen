@@ -1,19 +1,12 @@
+import { loginLabel, translator, type SharedProps, type AuthResetPasswordProps } from '@halogenhq/core';
 import { Form, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { translator, useTranslator } from '@/lib/i18n';
-import { loginLabel } from '@/lib/login';
-import type { LayoutProps, SharedData } from '@/types';
+import { useTranslator } from '@/lib/i18n';
+import type { LayoutProps } from '@/types';
 
-type Props = {
-    /** The token of the link that opened the page. */
-    token: string;
-    /** The login of the account that the link resets, from the link. */
-    login: string;
-    /** Whether the link no longer works: it was used, replaced or is over an hour old. */
-    isExpired: boolean;
-};
+type Props = AuthResetPasswordProps;
 
 /** Sets a new password through the link that the password reset emailed, or offers a new link for one that expired. */
 export default function ResetPassword({ token, login, isExpired }: Props) {
@@ -86,7 +79,7 @@ export default function ResetPassword({ token, login, isExpired }: Props) {
     );
 }
 
-ResetPassword.layout = (props: Props & SharedData): LayoutProps => {
+ResetPassword.layout = (props: Props & SharedProps): LayoutProps => {
     const t = translator(props);
     return props.isExpired
         ? { title: t('auth.password_reset.expired.title'), description: t('auth.password_reset.expired.description') }

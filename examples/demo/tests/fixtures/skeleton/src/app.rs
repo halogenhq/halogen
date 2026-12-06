@@ -28,7 +28,7 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_providers(|providers| {
-            providers.add(halogen::HalogenServiceProvider);
+            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
         })
 }
 

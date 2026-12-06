@@ -28,12 +28,12 @@ The first public release.
   - Filters: `TernaryFilter`, `SelectFilter`, with static or relationship options.
   - Whitelisted search and sort, row selection, bulk delete with a policy check per record, a per-page selector, and cursor pagination.
 - **Schema:** `halogen-schema`, a versioned JSON contract (`v: 1`) with generated TypeScript types.
-- **UI:** a prebuilt React renderer embedded in the crate, built on shadcn/ui's `ui-sdk` base over UI SDK (`@ui-sdk/react` and `@ui-sdk/core` 0.1.0-beta.24) and TanStack Table. It has a sidebar with persistent layouts, dark mode, toasts and per-page code splitting. The host app needs no Node.
+- **UI:** a prebuilt React renderer in the `halogen-react` crate, which embeds the bundle of `@halogenhq/react`, built on shadcn/ui's `ui-sdk` base over UI SDK (`@ui-sdk/react` and `@ui-sdk/core` 0.1.0-beta.24) and TanStack Table. It has a sidebar with persistent layouts, dark mode, toasts and per-page code splitting. The host app needs no Node.
 - **Commands**
   - `halogen:install` scaffolds the panel and its access policy.
   - `halogen:install --agents` writes an agent skill that translates Filament into Halogen, with a script that finds the docs bundled in the installed crate.
   - `make:halogen-resource {model} --generate` writes a resource from the model struct.
-  - Register them with `HalogenServiceProvider`.
+  - Register them with `HalogenServiceProvider::<React>`, which names the renderer that `halogen:install` writes into the panel.
 
 ### Changed
 
@@ -45,5 +45,17 @@ The first public release.
   - Keyboard shortcuts run on UI SDK's shortcuts. The shortcut sheet lists them from its registry, and they pause while a dialog is open.
   - `TagsInput` is a multiple `Combobox` with chips and free values.
 - **Key bindings are written in UI SDK's shortcut syntax.** An action's `key_bindings` serialize as one space-separated string, such as `p mod+shift+p`, and the panel's boot check refuses a binding that UI SDK can't match: Alt with `,`, `.` or `/`, and Shift with `,` or `.`.
+- **The panel chooses its renderer, and the framework-free half of the frontend is `@halogenhq/core` (P63, D57).** React stays the only renderer, and the panel looks and behaves as it did; what a host writes changes as follows.
+  - A panel names its renderer with `.renderer::<halogen_react::React>()`, from the `halogen-react` crate beside `halogen`. A panel without one, or with a renderer built for another schema version, fails to boot.
+  - The commands' provider is `HalogenServiceProvider::<React>::new()`, and `halogen:install` writes the panel's renderer from it.
+  - The bundle is served at `/vendor/halogen-react/` instead of `/vendor/halogen/`, as `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`.
+  - Host code imports the schema types, the props its components receive, the custom elements' types, `formatDate`, `formatNumber` and the translator from `@halogenhq/core`, and the registry from `@halogenhq/core/registry` instead of `@halogenhq/react/registry`. `@halogenhq/react` keeps the UI primitives, the layout, the table, the form renderer and the hooks, such as `useTimeZone` and `useTranslator`, and neither package re-exports the other. The page's import map adds `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`, so a host module shares the panel's Inertia router.
+  - Precision's tokens, preset and fonts are `@halogenhq/core/tokens.css`, `preset.css` and `fonts.css`, and a theme still imports the renderer's stylesheet, `@halogenhq/react/app.css`, which `make:halogen-theme` writes from the renderer.
+  - An asset module is typed by what renders it: `AssetModule::new::<React>(url)` and `AssetModule::embedded::<React>(namespace, files, path)`, and `Panel::asset_module` takes one instead of a string. A host module of another renderer fails the boot, and an embedded module's namespace may not be `halogen` or `halogen-{id}`.
+  - The registry takes loaders and icon nodes: `registerHalogenComponent(name, () => import('./map-picker'))` instead of a `lazy` component, and `registerHalogenIcon(name, iconNode)` with lucide's icon node instead of a component.
+  - `make:halogen-page Name --custom` replaces `--react`, and the generators write the renderer's templates, which `halogen:stubs` copies beside Halogen's.
+  - A custom page declares typed header actions with `CustomPage::header_actions`, with the `PageAction` types of a schema page, which run at `POST {panel}/{slug}/actions/{action}` under the page's `authorize` and their own. `make:halogen-action --page` writes one, and `call_page_action` tests it.
+  - A component may be a standard custom element, which every renderer hosts: an `AssetModule::new::<CustomElements>(url)` or `embedded::<CustomElements>(..)` module registers it with `registerHalogenElement(name, tag, load)`, and its Rust type stays the same. `make:halogen-component --element`, `make:halogen-page --custom --element` and `make:halogen-plugin --element` write one.
+  - `halogen::testing::assert_plugin_conforms::<User, P, R>()` names the renderer that boots the plugin, as `assert_plugin_conforms::<User, Redirects, React>()`. `assert_renderer_conforms::<R>()` checks a renderer against the contract, and `@halogenhq/conformance` runs the schema corpus and the custom elements' cases through a renderer's mount.
 
 [0.1.0]: https://github.com/halogenhq/halogen/releases/tag/v0.1.0

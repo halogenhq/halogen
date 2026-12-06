@@ -170,14 +170,14 @@ mod tests {
         assert_eq!(schema["components"][0]["separator"], json!(","));
         assert!(schema["components"][0].get("default").is_none());
         assert_eq!(
-            form.format_states(json!({ "body": "rust, laravel,, react ", "title": null }))
+            form.format_states(json!({ "body": "rust, laravel,, tokio ", "title": null }))
                 .unwrap(),
-            json!({ "body": ["rust", "laravel", "react"], "title": [] })
+            json!({ "body": ["rust", "laravel", "tokio"], "title": [] })
         );
         let written = |input| Value::Object(form.dehydrate(Operation::Edit, object(input), None).unwrap());
         assert_eq!(
-            written(json!({ "body": ["rust", "react"], "title": ["a", "b"] })),
-            json!({ "body": "rust,react", "title": "a | b" })
+            written(json!({ "body": ["rust", "tokio"], "title": ["a", "b"] })),
+            json!({ "body": "rust,tokio", "title": "a | b" })
         );
         assert_eq!(
             written(json!({ "body": [], "title": [] })),

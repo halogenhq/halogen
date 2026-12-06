@@ -1,9 +1,8 @@
+import type { BuiltinColumn, Column, CustomColumn, CustomColumnProps, ResourceRecord } from '@halogenhq/core';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { TextColumnCell } from '@/components/columns/text-column';
 import { HostComponent } from '@/components/host-component';
-import type { CustomColumnProps } from '@/lib/registry';
-import type { BuiltinColumn, Column, CustomColumn, ResourceRecord } from '@/types';
 
 /** The props of a cell in `components/columns`: its column's schema, the record's value and the record. */
 export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRecord };
