@@ -8,10 +8,10 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { LoaderCircleIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
@@ -87,10 +87,9 @@ export function RelationManagerForm({ resource, managerUrl, record, optionLabels
                         >
                             {t('actions.cancel')}
                         </Button>
-                        <Button type="submit" disabled={store.processing} aria-busy={store.processing || undefined}>
-                            {store.processing && <LoaderCircleIcon className="animate-spin" />}
+                        <SubmitButton pending={store.processing}>
                             {t(record ? 'resources.form.save' : 'resources.form.create')}
-                        </Button>
+                        </SubmitButton>
                     </DialogFooter>
                 </form>
                 {store.conflicts.length > 0 && (

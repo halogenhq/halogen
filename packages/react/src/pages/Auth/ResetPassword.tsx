@@ -1,5 +1,6 @@
 import { loginLabel, translator, type SharedProps, type AuthResetPasswordProps } from '@halogenhq/core';
 import { Form, Link, usePage } from '@inertiajs/react';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -28,6 +29,7 @@ export default function ResetPassword({ token, login, isExpired }: Props) {
             method="post"
             transform={(data) => ({ ...data, token, [field]: login })}
             resetOnError={['password', 'password_confirmation']}
+            noValidate
         >
             {({ errors, processing }) => (
                 <FieldGroup>
@@ -70,9 +72,9 @@ export default function ResetPassword({ token, login, isExpired }: Props) {
                         />
                         <FieldError>{errors.password_confirmation}</FieldError>
                     </Field>
-                    <Button type="submit" disabled={processing} className="w-full">
+                    <SubmitButton pending={processing} className="w-full">
                         {t('auth.password_reset.reset.action')}
-                    </Button>
+                    </SubmitButton>
                 </FieldGroup>
             )}
         </Form>

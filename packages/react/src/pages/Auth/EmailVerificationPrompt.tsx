@@ -1,5 +1,6 @@
 import { translator, type SharedProps, type AuthEmailVerificationPromptProps } from '@halogenhq/core';
 import { Form, router, usePage } from '@inertiajs/react';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -15,9 +16,9 @@ export default function EmailVerificationPrompt() {
         <div className="flex flex-col gap-3">
             <Form action={`${panel.path}/verify-email`} method="post">
                 {({ processing }) => (
-                    <Button type="submit" disabled={processing} className="w-full">
+                    <SubmitButton pending={processing} className="w-full">
                         {t('auth.email_verification.resend')}
-                    </Button>
+                    </SubmitButton>
                 )}
             </Form>
             <Button

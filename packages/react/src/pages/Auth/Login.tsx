@@ -1,7 +1,7 @@
 import { loginLabel, translator, type SharedProps, type AuthLoginProps } from '@halogenhq/core';
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { RenderHook } from '@/components/render-hook';
-import { Button } from '@/components/ui/button';
+import { SubmitButton } from '@/components/submit-button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -25,6 +25,7 @@ export default function Login({ canResetPassword }: Props) {
                 resetOnError={['password']}
                 onSuccess={() => router.flushAll()}
                 transform={(data) => ({ ...data, remember: data.remember === 'on' })}
+                noValidate
             >
                 {({ errors, processing }) => (
                     <FieldGroup>
@@ -69,9 +70,9 @@ export default function Login({ canResetPassword }: Props) {
                                 {t('auth.login.fields.remember')}
                             </FieldLabel>
                         </Field>
-                        <Button type="submit" disabled={processing} className="w-full">
+                        <SubmitButton pending={processing} className="w-full">
                             {t('auth.login.actions.login')}
-                        </Button>
+                        </SubmitButton>
                     </FieldGroup>
                 )}
             </Form>
