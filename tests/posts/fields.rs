@@ -55,6 +55,21 @@ async fn the_title_is_required_and_at_most_255_characters(app: Application) -> l
         .await
         .assert_redirect_contains("/edit");
     assert!(Post::first_where(Post::title.eq("x".repeat(255))).await?.is_some());
+
+    // The title is trimmed before it is validated, so whitespace alone is no title, and the spaces
+    // around one aren't stored.
+    app.halogen()
+        .store::<PostResource>(new_post(&author, " \t "))
+        .acting_as(&author)
+        .submitted_from("/admin/posts/create")
+        .await
+        .assert_redirect_back_with_errors(&["title"]);
+    app.halogen()
+        .store::<PostResource>(new_post(&author, "  Rust at the edge "))
+        .acting_as(&author)
+        .await
+        .assert_redirect_contains("/edit");
+    assert!(Post::first_where(Post::title.eq("Rust at the edge")).await?.is_some());
     Ok(())
 }
 
