@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { http, router, usePage } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { DataTable } from '@/components/data-table';
@@ -15,7 +16,7 @@ const column = (name: string, label: string) => ({
     toggleable: false,
 });
 
-function resource(position?: RecordActionsPosition): Resource {
+function resource(position?: RecordActionsPosition, table: Partial<Resource['table']> = {}): Resource {
     return {
         version: 1,
         slug: 'posts',
@@ -33,6 +34,7 @@ function resource(position?: RecordActionsPosition): Resource {
             paginationPageOptions: [10],
             defaultPaginationPageOption: 10,
             recordActionsPosition: position,
+            ...table,
         },
     } as unknown as Resource;
 }
@@ -63,19 +65,24 @@ const query: TableQuery = {
     filters: {},
 };
 
-function renderTable(position?: RecordActionsPosition) {
+function renderTable(
+    position?: RecordActionsPosition,
+    table: Partial<Resource['table']> = {},
+    props: Partial<ComponentProps<typeof DataTable>> = {},
+) {
     const keys = Object.fromEntries(data.map((record) => [String(record.id), record]));
     render(
         <DataTable
-            resource={resource(position)}
+            resource={resource(position, table)}
             records={records}
             can={Object.fromEntries(Object.keys(keys).map((key) => [key, ['view', 'update']]))}
             recordActions={Object.fromEntries(Object.keys(keys).map((key) => [key, { edit: {} }]))}
             bulkActions={Object.fromEntries(Object.keys(keys).map((key) => [key, ['delete']]))}
             query={query}
+            {...props}
         />,
     );
-    return screen.getByRole('table');
+    return screen.queryByRole('table')!;
 }
 
 beforeEach(() => {
@@ -123,5 +130,149 @@ describe('the table’s chrome', () => {
         const between = within(renderTable('beforeColumns')).getAllByRole('columnheader');
         expect(within(between[0]).queryByRole('checkbox')).not.toBeNull();
         expect(between[1].textContent).toBe(t('table.actions.label'));
+    });
+});
+
+/** Shows the table as a phone does, below `sm`. */
+function onPhone() {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+        (media) =>
+            ({
+                matches: media.includes('width <'),
+                media,
+                addEventListener: () => {},
+                removeEventListener: () => {},
+            }) as unknown as MediaQueryList,
+    );
+}
+
+describe('cards', () => {
+    it('lays each record out as a card on a phone, with its labels and values, a sort select and its actions', async () => {
+        onPhone();
+        renderTable(undefined, {
+            columns: [{ ...column('title', 'Title'), sortable: true }, column('status', 'Status')],
+        });
+        expect(screen.queryByRole('table')).toBeNull();
+        const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        expect(cards).toHaveLength(2);
+        expect(within(cards[0]).getByText('Rust in production')).not.toBeNull();
+        expect(within(cards[0]).getByRole('term').textContent).toBe('Status');
+        expect(within(cards[0]).getByRole('definition').textContent).toBe('published');
+        expect(within(cards[0]).getByRole('checkbox', { name: t('table.selection.select_row') })).not.toBeNull();
+        expect(await screen.findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
+    });
+
+    it('keeps the table on a phone for a table without stacking', () => {
+        onPhone();
+        renderTable(undefined, { withoutStackedOnMobile: true });
+        expect(screen.getByRole('table')).not.toBeNull();
+    });
+
+    it('lays a columns layout out in cards at every width, with a collapsible panel', async () => {
+        renderTable(undefined, {
+            columnsLayout: [
+                { type: 'split', components: [{ type: 'column', name: 'title' }], from: 'md' },
+                { type: 'panel', components: [{ type: 'column', name: 'status' }], collapsible: true, collapsed: true },
+            ],
+            contentGrid: { md: 2 },
+        });
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const toggle = within(card).getByRole('button', { name: t('table.panel.show') });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        fireEvent.click(toggle);
+        expect(within(card).getByRole('button', { name: t('table.panel.hide') })).not.toBeNull();
+        expect(within(card).getByText('published')).not.toBeNull();
+    });
+});
+
+describe('table options', () => {
+    it('heads the table, groups its columns and tints the rows that the server colors', () => {
+        const table = renderTable(undefined, {
+            heading: 'Moderation',
+            description: 'What waits for a moderator.',
+            columnGroups: [{ label: 'Publishing', columns: ['status'] }],
+            striped: true,
+        });
+        expect(screen.getByRole('heading', { name: 'Moderation' })).not.toBeNull();
+        expect(screen.getByText('What waits for a moderator.')).not.toBeNull();
+        expect(within(table).getByRole('columnheader', { name: 'Publishing' }).getAttribute('colspan')).toBe('1');
+        cleanup();
+
+        data[1].$color = 'danger';
+        try {
+            const rows = within(renderTable()).getAllByRole('row').slice(1);
+            expect(rows[1].className).toContain('bg-danger-subtle');
+            expect(rows[0].className).not.toContain('bg-danger-subtle');
+        } finally {
+            delete data[1].$color;
+        }
+    });
+
+    it('expands a row to its expansion, whose entries load as the list’s optional prop', async () => {
+        const request = vi.fn().mockResolvedValue({
+            data: JSON.stringify({
+                component: 'Halogen/Resources/Index',
+                props: { expansion: { values: { body: 'The whole comment' }, urls: {} } },
+            }),
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const table = renderTable(undefined, {
+            expansion: { components: [{ component: 'TextEntry', name: 'body', label: 'Comment' }] },
+        } as unknown as Partial<Resource['table']>);
+        const toggle = within(table).getByRole('button', { name: 'Show more of Rust in production' });
+        await act(async () => {
+            fireEvent.click(toggle);
+        });
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(await screen.findByText('The whole comment')).not.toBeNull();
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({
+                url: '/admin/posts?expand=1',
+                headers: expect.objectContaining({ 'X-Inertia-Partial-Data': 'expansion' }),
+            }),
+        );
+    });
+
+    it('selects a row on a click, for a table whose rows select', () => {
+        const [first] = within(renderTable(undefined, { recordClick: 'select' }))
+            .getAllByRole('row')
+            .slice(1);
+        fireEvent.click(within(first).getByText('published'));
+        expect(first.dataset.state).toBe('selected');
+    });
+
+    it('runs a column’s action from its value, which holds no link', () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const table = renderTable(
+            undefined,
+            {
+                columns: [column('title', 'Title'), { ...column('status', 'Status'), action: 'approve' }],
+                recordActions: [{ type: 'action', name: 'approve', label: 'Approve', requiresConfirmation: false }],
+            } as unknown as Partial<Resource['table']>,
+            { recordActions: { '1': { approve: {} }, '2': {} } },
+        );
+        const [first, second] = within(table).getAllByRole('row').slice(1);
+        fireEvent.click(within(first).getByRole('button', { name: 'published: Approve' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/approve', {}, expect.anything());
+        expect(within(second).queryByRole('button', { name: /Approve/ })).toBeNull();
+    });
+
+    it('offers the actions that the empty state names', () => {
+        const headerActions = [
+            { type: 'action', name: 'sync', label: 'Sync partner feed', requiresConfirmation: false },
+            { type: 'action', name: 'other', label: 'Other', requiresConfirmation: false },
+        ] as unknown as ComponentProps<typeof DataTable>['headerActions'];
+        render(
+            <DataTable
+                resource={resource(undefined, { emptyStateActions: ['sync'] })}
+                records={{ ...records, data: [], total: 0, from: null, to: null } as unknown as Records}
+                can={{}}
+                query={query}
+                headerActions={headerActions}
+                toolbarStates={{ sync: {}, other: {} }}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'Sync partner feed' })).not.toBeNull();
+        expect(screen.queryByRole('button', { name: 'Other' })).toBeNull();
     });
 });

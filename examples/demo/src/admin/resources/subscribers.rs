@@ -145,7 +145,7 @@ impl SubscriberResource {
     /// get the newsletter first. A cursor holds the sorted columns' values, so Name sorts by the
     /// first name and the address, which every reader has, rather than the last name, which some
     /// lack. Staff search it by readers' email addresses, which the browser doesn't keep once they
-    /// leave the list.
+    /// leave the list. Its rows are striped, which keeps the eye on one reader across the row.
     fn table(table: Table<Subscriber>) -> Table<Subscriber> {
         table
             .columns((
@@ -175,6 +175,7 @@ impl SubscriberResource {
                 DateFilter::new(Subscriber::created_at).label("Subscribed"),
             ))
             .filters_layout(FiltersLayout::Dropdown)
+            .striped()
             .cursor_paginate()
             .select_current_page_only()
             .paginated([25, 50, 100])

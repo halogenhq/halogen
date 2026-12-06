@@ -87,6 +87,7 @@ pub async fn store<U: PanelUser>(
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
+    super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::Selection).await?;
     let table = resource.schema().table;
     let (run, request) = input.into_parts();
     let related = panel.related_resources(&**resource);

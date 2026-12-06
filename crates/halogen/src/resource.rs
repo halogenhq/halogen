@@ -303,6 +303,14 @@ pub trait Resource<U>: Send + Sync {
         section: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::EntryStates>;
+    /// The states of the entries of the table's [`expand`](crate::table::Table::expand) on the record
+    /// whose key is `key`, which the list loads as the record's row expands: `None` when the table
+    /// doesn't expand. The record is found within the resource's query, under the policy's
+    /// `view_any`, as the list's are.
+    fn expansion<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>>;
+    /// Whether the table is read-only for `user` (see
+    /// [`Table::read_only_when`](crate::table::Table::read_only_when)).
+    fn is_table_read_only<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     /// The record of the edit page.
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
     /// Creates a record from `input`. `related` holds the resources of the relationships' related

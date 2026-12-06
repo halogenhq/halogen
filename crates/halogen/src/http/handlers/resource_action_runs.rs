@@ -10,8 +10,9 @@ use crate::http::PanelUser;
 /// toast and goes where it leads, or back. The list's header, the create page's and the table's
 /// toolbar run their actions here, and so do the edit and View pages' for an action that runs on no
 /// record. A request for one that the resource offers nowhere, or that is a record action, is a
-/// `404`, and one that the page doesn't offer the user a `403`; the rest is answered as a schema
-/// page's action is (see `page_action_runs::respond`).
+/// `404`, and one that the page doesn't offer the user a `403`, as is a toolbar's action of a table
+/// that is read-only for the user; the rest is answered as a schema page's action is (see
+/// `page_action_runs::respond`).
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -19,6 +20,7 @@ pub async fn store<U: PanelUser>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
+    super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::NoRecord).await?;
     let related = panel.related_resources(&**resource);
     respond(
         &*panel,
