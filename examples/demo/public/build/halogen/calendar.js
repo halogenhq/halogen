@@ -1,4 +1,5 @@
-import { Badge, Card, CardContent, formatDate, useTimeZone } from '@halogenhq/react';
+import { formatDate } from '@halogenhq/core';
+import { Badge, Card, CardContent, useTimeZone } from '@halogenhq/react';
 import { Link } from '@inertiajs/react';
 import { createElement as h } from 'react';
 
@@ -8,7 +9,7 @@ import { createElement as h } from 'react';
  * panel's columns show times. The panel's card and badge draw it, and the demo's theme (`Panel::theme`) compiles its
  * own utilities, such as the grid's fixed layout and its days' height, which Halogen's stylesheet doesn't have.
  *
- * @param {import('@halogenhq/react').CustomPageProps<import('../../../resources/js/halogen/calendar.gen').CalendarProps>} props
+ * @param {import('@halogenhq/core').CustomPageProps<import('../../../resources/js/halogen/calendar.gen').CalendarProps>} props
  */
 export default function Calendar({ props }) {
     return h(
