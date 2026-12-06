@@ -1,0 +1,1 @@
+import{C as e}from"./app-B8E-Auid.js";function t(){return e().props.panel.timezone}export{t};
