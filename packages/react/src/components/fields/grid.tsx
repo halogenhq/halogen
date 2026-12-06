@@ -1,4 +1,4 @@
-import type { Breakpoints, ColumnSpan } from '@halogenhq/core';
+import type { Breakpoints, ColumnSpan, GridDirection } from '@halogenhq/core';
 import { cn } from 'cn';
 import type { ComponentProps, CSSProperties } from 'react';
 
@@ -79,6 +79,51 @@ export function GridLayout({
             {...props}
         />
     );
+}
+
+// Whole class names, so that Tailwind finds them. Each reads its breakpoint's custom property.
+const columnClasses: Responsive<string> = {
+    default: 'columns-(--choice-columns)',
+    sm: 'sm:columns-(--choice-columns-sm)',
+    md: 'md:columns-(--choice-columns-md)',
+    lg: 'lg:columns-(--choice-columns-lg)',
+    xl: 'xl:columns-(--choice-columns-xl)',
+};
+
+/**
+ * The options of a choice in `columns` columns at each breakpoint, which fill across, row by row, as a grid, or with
+ * the `column` direction, down each column in turn, as CSS columns flow them.
+ */
+export function ChoiceGrid({
+    columns,
+    direction,
+    className,
+    style,
+    ...props
+}: ComponentProps<'div'> & { columns: Responsive<number>; direction?: GridDirection | null }) {
+    const layout = choiceLayout(columns, direction);
+    return (
+        <div
+            data-slot="grid"
+            className={cn(layout.className, className)}
+            style={{ ...layout.style, ...style }}
+            {...props}
+        />
+    );
+}
+
+/** The class and style that lay a choice's options out as [`ChoiceGrid`] does, for a control that renders its own box. */
+export function choiceLayout(columns: Responsive<number>, direction?: GridDirection | null) {
+    if (direction === 'column') {
+        const counts = responsiveStyle(mapValues(columns, String), '--choice-columns', columnClasses);
+        return { className: cn('block gap-5 *:mb-3 *:break-inside-avoid', counts.className), style: counts.style };
+    }
+    const tracks = responsiveStyle(
+        mapValues(columns, (count) => `repeat(${count}, minmax(0, 1fr))`),
+        '--grid-columns',
+        gridClasses,
+    );
+    return { className: cn('grid gap-5', tracks.className), style: tracks.style };
 }
 
 /**

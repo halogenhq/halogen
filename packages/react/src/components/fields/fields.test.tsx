@@ -26,6 +26,13 @@ import { TextareaField } from '@/components/fields/textarea';
 import { TimePickerField } from '@/components/fields/time-picker';
 import { ToggleField } from '@/components/fields/toggle';
 import { ToggleButtonsField } from '@/components/fields/toggle-buttons';
+import { toast } from '@/lib/toast';
+
+// A copy says so in a toast, which these tests read without a toaster.
+vi.mock('@/lib/toast', async (original) => ({
+    ...(await original<typeof import('@/lib/toast')>()),
+    toast: vi.fn(() => Promise.resolve()),
+}));
 
 afterEach(cleanup);
 
@@ -174,6 +181,15 @@ describe('TextareaField', () => {
         fireEvent.change(textarea, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
+
+    it('takes its width in characters and keeps Grammarly out when it asks', () => {
+        const component = { ...base, cols: 60, disableGrammarly: true };
+        controlled('', (props) => <TextareaField component={component} {...props} />);
+        const textarea = screen.getByLabelText('Title');
+        expect(textarea.getAttribute('cols')).toBe('60');
+        expect(textarea.getAttribute('data-gramm')).toBe('false');
+        expect(textarea.getAttribute('data-enable-grammarly')).toBe('false');
+    });
 });
 
 describe('TextInputField as a password', () => {
@@ -229,6 +245,76 @@ describe('TextInputField on a number column', () => {
         set(7);
         expect(input).toHaveProperty('value', '7');
     });
+
+    it('groups the thousands of a money mask once the input loses focus, and still writes the number', () => {
+        const money = { thousands: ',', decimal: '.', precision: 0 };
+        const component = { ...base, type: 'number' as const, inputMode: 'numeric' as const, mask: { money } };
+        const { onChange, set } = controlled(150000, (props) => <TextInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('type')).toBe('text');
+        expect(input.getAttribute('inputmode')).toBe('numeric');
+        expect(input).toHaveProperty('value', '150,000');
+        fireEvent.change(input, { target: { value: '1250000' } });
+        expect(onChange).toHaveBeenLastCalledWith(1250000);
+        expect(input).toHaveProperty('value', '1250000');
+        fireEvent.blur(input);
+        expect(input).toHaveProperty('value', '1,250,000');
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+        set(2000);
+        expect(input).toHaveProperty('value', '2,000');
+    });
+});
+
+describe("TextInputField's details", () => {
+    it("types a pattern mask's fixed characters and drops what its slots don't take", () => {
+        const component = { ...base, mask: { pattern: 'ISSN 9999-9999' } };
+        const { onChange } = controlled('', (props) => <TextInputField component={component} {...props} />);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: '1234x5678' } });
+        expect(onChange).toHaveBeenLastCalledWith('ISSN 1234-5678');
+    });
+
+    it('offers its suggestions, capitalizes as it asks, and fills in what the browser knows', () => {
+        const component = {
+            ...base,
+            datalist: ['Hà Nội', 'Đà Nẵng'],
+            autocapitalize: 'words' as const,
+            autocomplete: 'address-level2' as const,
+        };
+        controlled('', (props) => <TextInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('autocapitalize')).toBe('words');
+        expect(input.getAttribute('autocomplete')).toBe('address-level2');
+        const list = document.getElementById(input.getAttribute('list') ?? '');
+        expect([...(list?.querySelectorAll('option') ?? [])].map((option) => option.value)).toEqual([
+            'Hà Nội',
+            'Đà Nẵng',
+        ]);
+    });
+
+    it('copies its value with the button after it, which an empty input disables', async () => {
+        const writeText = vi.fn(async () => {});
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+        const component = { ...base, copyable: true };
+        const { set } = controlled('hlg_123', (props) => <TextInputField component={component} {...props} />);
+        const copy = screen.getByRole('button', { name: 'Copy Title' });
+        fireEvent.click(copy);
+        await waitFor(() =>
+            expect(toast).toHaveBeenCalledWith({ status: 'success', title: 'Copied to the clipboard' }),
+        );
+        expect(writeText).toHaveBeenCalledWith('hlg_123');
+        set('');
+        expect(copy).toHaveProperty('disabled', true);
+    });
+
+    it('shows a text prefix and suffix on muted add-ons', () => {
+        const component = { ...base, prefix: 'theforge.test/', suffix: '.html' };
+        controlled('', (props) => <TextInputField component={component} {...props} />);
+        expect(screen.getByText('theforge.test/').closest('[data-slot="input-group-addon"]')?.className).toContain(
+            'bg-inset',
+        );
+        expect(screen.getByText('.html').closest('[data-slot="input-group-addon"]')?.className).toContain('bg-inset');
+    });
 });
 
 describe('ToggleField', () => {
@@ -251,6 +337,11 @@ describe('ToggleField', () => {
         const toggle = screen.getByRole('switch');
         expect(toggle.closest('[data-orientation]')?.getAttribute('data-orientation')).toBe('vertical');
         expect(document.querySelector('[data-slot="toggle-icon"]')).toBeNull();
+    });
+
+    it('is required when it must be accepted', () => {
+        controlled(false, (props) => <ToggleField component={{ ...base, accepted: true }} {...props} />);
+        expect(screen.getByRole('switch').getAttribute('aria-required')).toBe('true');
     });
 });
 
@@ -292,6 +383,34 @@ describe('CheckboxListField', () => {
         expect(onChange).toHaveBeenLastCalledWith(['hidden', 'draft', 'published']);
         fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }));
         expect(onChange).toHaveBeenLastCalledWith(['hidden']);
+    });
+
+    it('describes its options, filters them by a search, and keeps a disabled or an extra one unchecked', () => {
+        const component = {
+            ...base,
+            name: 'audiences',
+            options: [...options, { value: 'archived', label: 'Archived' }],
+            searchable: true,
+            descriptions: { published: 'Readers can see it.' },
+            disabledOptions: ['archived'],
+            maxItems: 2,
+        };
+        const { onChange } = controlled(['draft'], (props) => (
+            <CheckboxListField component={component} optionsUrl="/admin/posts" {...props} />
+        ));
+        const published = screen.getByRole('checkbox', { name: 'Published' });
+        expect(document.getElementById(published.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+            'Readers can see it.',
+        );
+        expect(screen.getByRole('checkbox', { name: 'Archived' }).getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(published);
+        expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search Title' }), { target: { value: 'pub' } });
+        expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.getAttribute('aria-checked'))).toEqual([
+            'true',
+        ]);
+        fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
+        expect(screen.getByRole('status').textContent).toBe('No options match.');
     });
 
     it("loads a relationship's records from the field-options endpoint", async () => {
@@ -494,6 +613,18 @@ describe('RadioField', () => {
         const description = document.getElementById(published.getAttribute('aria-describedby') ?? '');
         expect(description?.textContent).toBe('Readers can see it.');
         expect(screen.getByRole('radio', { name: 'Draft' }).getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('lays its options out in its columns, down each one, and keeps a disabled option from being checked', () => {
+        const component = { ...base, options, columns: { default: 2 }, gridDirection: 'column' as const };
+        const { onChange } = controlled('draft', (props) => (
+            <RadioField component={{ ...component, disabledOptions: ['published'] }} {...props} />
+        ));
+        const published = screen.getByRole('radio', { name: 'Published' });
+        expect(published.getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(published);
+        expect(onChange).not.toHaveBeenCalled();
+        expect(document.querySelector('[data-slot="grid"]')?.className).toContain('columns-(--choice-columns)');
     });
 });
 
@@ -814,6 +945,28 @@ describe('ToggleButtonsField', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
         expect(onChange).toHaveBeenLastCalledWith(['published']);
     });
+
+    it('shows its icons alone with tooltips, names each button for a screen reader, and skips a disabled one', async () => {
+        const component = {
+            ...base,
+            options,
+            icons: { draft: 'pencil' as const, published: 'globe' as const },
+            tooltips: { draft: 'Only the staff see it', published: 'Readers see it' },
+            hiddenButtonLabels: true,
+            disabledOptions: ['published'],
+            size: 'lg' as const,
+            fullWidth: true,
+        };
+        const { onChange } = controlled('draft', (props) => <ToggleButtonsField component={component} {...props} />);
+        const published = screen.getByRole('button', { name: 'Published' });
+        expect(screen.getByText('Published').className).toContain('sr-only');
+        expect(published.hasAttribute('disabled') || published.getAttribute('aria-disabled') === 'true').toBe(true);
+        fireEvent.click(published);
+        expect(onChange).not.toHaveBeenCalled();
+        expect(published.className).toContain('flex-1');
+        fireEvent.focus(screen.getByRole('button', { name: 'Draft' }));
+        expect(await screen.findByText('Only the staff see it')).toBeTruthy();
+    });
 });
 
 describe('TagsInputField', () => {
@@ -883,6 +1036,20 @@ describe('TagsInputField', () => {
         leave(input, save);
         expect(onChange).toHaveBeenCalledTimes(1);
     });
+
+    it('adds a tag on each of its split keys, shows it between its prefix and suffix, and stops at its most', () => {
+        const component = { ...base, splitKeys: [' ' as const], tagPrefix: '#', maxItems: 2, color: 'info' as const };
+        const { onChange } = controlled(['rust'], (props) => <TagsInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: 'axum' } });
+        fireEvent.keyDown(input, { key: ' ' });
+        expect(onChange).toHaveBeenLastCalledWith(['rust', 'axum']);
+        const chip = screen.getByText('#axum', { exact: false });
+        expect(chip.closest('[data-slot="combobox-chip"]')?.className).toContain('bg-info-subtle');
+        fireEvent.change(input, { target: { value: 'tokio' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onChange).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe('KeyValueField', () => {
@@ -905,18 +1072,40 @@ describe('KeyValueField', () => {
         set({});
         expect(screen.queryByLabelText('Key 1')).toBeNull();
     });
+
+    it('keeps its stored keys and offers no add or delete button when it is locked', () => {
+        const component = { ...base, addable: false, deletable: false, editableKeys: false };
+        const { onChange } = controlled({ venue: 'Hall A' }, (props) => (
+            <KeyValueField component={component} {...props} />
+        ));
+        expect(screen.getByLabelText('Key 1')).toHaveProperty('readOnly', true);
+        expect(screen.queryByRole('button', { name: 'Add row' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Delete row 1' })).toBeNull();
+        fireEvent.change(screen.getByLabelText('Value 1'), { target: { value: 'Hall B' } });
+        expect(onChange).toHaveBeenLastCalledWith({ venue: 'Hall B' });
+    });
 });
 
 describe('ColorPickerField', () => {
-    it('writes the typed hex or the picked color, and null when a nullable column is cleared', () => {
+    it('writes the typed color, and null when a nullable column is cleared by its button', () => {
         const component = { ...base, nullable: true };
         const { onChange } = controlled('#FFF', (props) => <ColorPickerField component={component} {...props} />);
-        const swatch = screen.getByLabelText('Pick a color');
-        expect(swatch).toHaveProperty('value', '#ffffff');
-        fireEvent.change(swatch, { target: { value: '#f59e0b' } });
+        const input = screen.getByRole('textbox', { name: 'Title' });
+        fireEvent.change(input, { target: { value: '#f59e0b' } });
         expect(onChange).toHaveBeenLastCalledWith('#f59e0b');
-        fireEvent.change(screen.getByLabelText('Title'), { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Clear the color' }));
         expect(onChange).toHaveBeenLastCalledWith(null);
+        expect(input).toHaveProperty('value', '');
+        expect(screen.queryByRole('button', { name: 'Clear the color' })).toBeNull();
+    });
+
+    it("picks one of its swatches in the field's format", async () => {
+        const component = { ...base, format: 'rgb' as const, swatches: ['#2563eb', '#16a34a'] };
+        const { onChange } = controlled('', (props) => <ColorPickerField component={component} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Pick a color' }));
+        const swatches = await screen.findByRole('listbox', { name: 'Suggested colors' });
+        fireEvent.click(swatches.querySelectorAll('[role="option"]')[1]);
+        expect(onChange).toHaveBeenLastCalledWith('rgb(22 163 74)');
     });
 });
 

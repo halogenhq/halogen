@@ -55,7 +55,8 @@ const ANOTHER = 'another';
  * fields have uploaded their files. An edit that another save overtook asks which values to keep where both changed a
  * field, in a dialog that opens in the top layer from inside the form and holds no form of its own. A form with a wizard
  * shows its buttons in the wizard, and its submit buttons on the last step only. Any other keeps them in a bar at the bottom of the window,
- * unless its resource opts out, and ⌘S or Ctrl+S saves it.
+ * unless its resource opts out, and ⌘S or Ctrl+S saves it. A locked form, whose record the server refuses to save,
+ * shows no save button, binds no shortcut and never autosaves.
  *
  * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's
  * delay, as one save of every change since the last, version-guarded as a save is and quiet unless it fails: the bar
@@ -113,6 +114,7 @@ function DraftedForm({
     const submitter = useRef<HTMLElement | null>(null);
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
+    const locked = !!resource.form.locked;
     const [autosave, setAutosave] = useState<AutosaveStatus | null>(null);
 
     // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again. A visit
@@ -131,7 +133,7 @@ function DraftedForm({
     useEffect(() => {
         latest.current = store;
     });
-    const delay = record ? (resource.autosave ?? undefined) : undefined;
+    const delay = record && !locked ? (resource.autosave ?? undefined) : undefined;
     useEffect(() => {
         if (delay === undefined) return;
         const timer = setTimeout(() => {
@@ -144,7 +146,7 @@ function DraftedForm({
     }, [delay, store.values]);
 
     useKeyBindings(
-        wizard
+        wizard || locked
             ? []
             : [
                   {
@@ -168,23 +170,24 @@ function DraftedForm({
     const sending = store.processing && autosave !== 'saving';
     const another = sending && submitter.current?.getAttribute('name') === ANOTHER;
     // A wizard may name the save button itself.
-    const submit = (label?: string) => (
-        <>
-            <SubmitButton ref={save} pending={sending && !another} disabled={store.processing || store.uploading}>
-                {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
-            </SubmitButton>
-            {!record && resource.table.createAnother && (
-                <SubmitButton
-                    name={ANOTHER}
-                    variant="outline"
-                    pending={another}
-                    disabled={store.processing || store.uploading}
-                >
-                    {t('resources.form.create_another')}
+    const submit = (label?: string) =>
+        !locked && (
+            <>
+                <SubmitButton ref={save} pending={sending && !another} disabled={store.processing || store.uploading}>
+                    {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
-            )}
-        </>
-    );
+                {!record && resource.table.createAnother && (
+                    <SubmitButton
+                        name={ANOTHER}
+                        variant="outline"
+                        pending={another}
+                        disabled={store.processing || store.uploading}
+                    >
+                        {t('resources.form.create_another')}
+                    </SubmitButton>
+                )}
+            </>
+        );
     const cancel = (
         <Button variant="outline" render={<Link href={base} />}>
             {t('actions.cancel')}
@@ -197,6 +200,7 @@ function DraftedForm({
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
+                if (locked) return;
                 submitter.current = (event.nativeEvent as SubmitEvent).submitter;
                 setOffline(false);
                 setAutosave(null);
