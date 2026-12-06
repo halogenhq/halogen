@@ -93,11 +93,15 @@ pub(crate) struct PanelRenderer {
     /// The type's name, which the boot's problems name it by.
     name: &'static str,
     /// The path that the host's code names it by, which `halogen:install` writes.
+    #[cfg(feature = "generators")]
     pub(crate) path: &'static str,
     /// Its npm package, which `make:halogen-theme` installs.
+    #[cfg(feature = "generators")]
     pub(crate) package: &'static str,
     /// The file extension of its components, which the generators write them in.
+    #[cfg(feature = "generators")]
     pub(crate) extension: &'static str,
+    #[cfg(feature = "generators")]
     stubs: &'static [(&'static str, &'static str)],
     schema: u32,
     assets: Embedded,
@@ -111,9 +115,13 @@ impl PanelRenderer {
         Self {
             id: R::ID,
             name: short_name::<R>(),
+            #[cfg(feature = "generators")]
             path: R::PATH,
+            #[cfg(feature = "generators")]
             package: R::PACKAGE,
+            #[cfg(feature = "generators")]
             extension: R::EXTENSION,
+            #[cfg(feature = "generators")]
             stubs: R::STUBS,
             schema: R::SCHEMA,
             assets: R::ASSETS,
@@ -134,12 +142,14 @@ impl PanelRenderer {
 
     /// The renderer's stub of the contract's `name`, such as `component.field`, by the name of the
     /// file that `halogen:stubs` publishes it as.
+    #[cfg(feature = "generators")]
     pub(crate) fn stub(&self, name: &str) -> Option<(String, &'static str)> {
         self.stubs().find(|(file, _)| file.starts_with(&format!("{name}.")))
     }
 
     /// Every stub of the renderer, by the name of its published file: `{name}.{extension}.stub` for a
     /// component or a page, such as `component.field.js.stub`, and `{name}.stub` for the others.
+    #[cfg(feature = "generators")]
     pub(crate) fn stubs(&self) -> impl Iterator<Item = (String, &'static str)> {
         self.stubs.iter().map(|(name, stub)| {
             let file = match name.starts_with("component.") || name.starts_with("page.") {
