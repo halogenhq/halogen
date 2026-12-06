@@ -57,7 +57,7 @@ pub(super) async fn selected_keys<U: PanelUser>(
             .matching_keys(user, TableQuery::parse(query), max.saturating_add(1))
             .await?
     } else {
-        run.keys.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect()
+        distinct(&run.keys)
     };
     if keys.len() as u64 > max {
         Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
@@ -66,6 +66,12 @@ pub(super) async fn selected_keys<U: PanelUser>(
         return Ok(None);
     }
     Ok(Some(keys))
+}
+
+/// `keys` without repeats, in the order of the selection, which the run's outcome and its toast keep.
+fn distinct(keys: &[String]) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    keys.iter().filter(|key| seen.insert(key.as_str())).cloned().collect()
 }
 
 /// Runs a bulk action, `POST {panel}/{resource}/bulk-actions/{action}`, on the selected records,
@@ -240,5 +246,16 @@ fn records<U: PanelUser>(panel: &Panel<U>, group: &BulkReason) -> String {
     match group.titles.len().checked_sub(NAMED_RECORDS) {
         Some(more) if more > 0 => panel.trans("bulk_actions.records_and_more", &[("records", &named), ("more", &more)]),
         _ => named,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::distinct;
+
+    #[test]
+    fn a_selection_keeps_its_order_without_repeats() {
+        let keys = ["99", "100", "7", "99", "100"].map(String::from);
+        assert_eq!(distinct(&keys), ["99", "100", "7"]);
     }
 }
