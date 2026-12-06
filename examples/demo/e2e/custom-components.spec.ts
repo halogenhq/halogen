@@ -5,9 +5,9 @@
 // a field, a column and an entry as React components: the Calendar page renders inside the persistent layout, with no
 // document swap and the sidebar left mounted, drawn by the panel's exported card and badge and styled by utilities
 // that only the demo's theme compiles; the venue form's map picker gets its typed props and round-trips its value
-// through a save, which the venues table's location column and the View page's location entry then show. The seed's
+// through a save, which the location column in the venue's card and the View page's location entry then show. The seed's
 // meetups fall in every month. The React scenario creates a venue named for the run.
-import { audit, expect, logIn, records, test } from './support';
+import { audit, cards, expect, logIn, test } from './support';
 
 declare global {
     interface Window {
@@ -121,12 +121,12 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     await expect(latitude, 'the saved location comes back into the picker').toHaveValue('21.0285');
     await expect(longitude, 'the saved location comes back into the picker').toHaveValue('105.85');
 
-    // The host column shows the location as a link to the map, at the zoom of its own props.
+    // The host column shows the location as a link to the map, at the zoom of its own props, in the venue card's
+    // collapsed panel.
     await page.goto(`/admin/venues?search=${run}`);
-    const link = records(page.getByRole('table', { name: 'Venues', exact: true }))
-        .filter({ hasText: venue })
-        .getByRole('link', { name: '21.0285, 105.8500' })
-        .last();
+    const card = cards(page, 'Venues').filter({ hasText: venue });
+    await card.getByRole('button', { name: 'Show details' }).click();
+    const link = card.getByRole('link', { name: '21.0285, 105.8500' }).last();
     await expect(link, 'the location column links to the map at its zoom').toHaveAttribute(
         'href',
         /#map=15\/21\.0285\/105\.85$/,

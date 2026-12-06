@@ -3,10 +3,10 @@
 // that searches the server and shows a chip, and a poll that keeps the selection. The seed's queue holds pending,
 // approved and spam comments, each post's comments in one state. It files two comments from readers named for the run
 // as spam, then approves them, and saves a seeded comment unchanged. On a phone, the selection bar sits over the
-// queue at the bottom of the screen, where it stays as the queue scrolls, and selecting a row moves no row.
+// queue's cards at the bottom of the screen, where it stays as the queue scrolls, and selecting a card moves no card.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, navigation, records, test, toast } from './support';
+import { cards, expect, logIn, navigation, records, test, toast } from './support';
 
 const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
@@ -141,21 +141,23 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await expect(page.getByText('1 selected'), 'the selection still counts one row').toHaveCount(1);
 });
 
-test('on a phone, the selection bar stays in view as the queue scrolls, and selecting moves no row', async ({
+test('on a phone, the selection bar stays in view as the queue scrolls, and selecting moves no card', async ({
     page,
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await logIn(page);
     await page.goto('/admin/comments');
-    await rows(page).nth(2).waitFor();
-    const before = await rows(page).nth(2).boundingBox();
-    await rows(page).first().getByRole('checkbox', { name: 'Select row' }).check();
+    // A phone shows the queue as cards.
+    const queue = cards(page, 'Comments');
+    await queue.nth(2).waitFor();
+    const before = await queue.nth(2).boundingBox();
+    await queue.first().getByRole('checkbox', { name: 'Select row' }).check();
     const bar = page.getByRole('region', { name: 'Selected comments' });
     await expect(bar.getByRole('status')).toHaveText('1 selected');
-    expect(await rows(page).nth(2).boundingBox(), 'selecting a row moves no row').toEqual(before);
+    expect(await queue.nth(2).boundingBox(), 'selecting a card moves no card').toEqual(before);
     await expect(bar.getByRole('button', { name: 'Approve' }), 'the bar shows the bulk actions').toBeVisible();
 
-    await rows(page).last().scrollIntoViewIfNeeded();
+    await queue.last().scrollIntoViewIfNeeded();
     await expect(bar, 'the bar stays in view as the queue scrolls').toBeInViewport({ ratio: 1 });
     const box = (await bar.boundingBox())!;
     expect(box.y + box.height, 'the bar sits at the bottom of the screen').toBeGreaterThan(844 - 120);

@@ -5,7 +5,7 @@
 // post unchanged.
 import type { Page, Request } from '@playwright/test';
 
-import { expect, navigation, records, test, toast } from './support';
+import { columnHeaders, expect, navigation, records, test, toast } from './support';
 
 const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
 const editPath = /^\/admin\/posts\/\d+\/edit$/;
@@ -21,7 +21,7 @@ const rowLink = (page: Page, slug: string) =>
 
 /** The slugs of the first two posts on the list, which tell their rows apart. */
 async function firstSlugs(page: Page) {
-    const column = (await posts(page).getByRole('columnheader').allInnerTexts()).findIndex(
+    const column = (await columnHeaders(posts(page)).allInnerTexts()).findIndex(
         (text) => text.trim() === 'Slug',
     );
     const rows = (await records(posts(page)).all()).slice(0, 2);

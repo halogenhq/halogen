@@ -10,7 +10,8 @@ test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
 
 /**
  * Each moment on the meetups list, its start or its end, in full, with the text that the browser writes for it in
- * `zone`. A date and time column shows the moment in full; a time column shows its full form on hover.
+ * `zone`. A date and time column shows the moment in full, the start with its weekday in the full date style; a time
+ * column shows its full form on hover.
  */
 async function moments(page: Page, zone: string) {
     await page.goto('/admin/meetups');
@@ -22,9 +23,10 @@ async function moments(page: Page, zone: string) {
                 .filter((element) => element.getAttribute('datetime')?.includes('T'))
                 .map((element) => {
                     const at = new Date(element.getAttribute('datetime') ?? '');
-                    const format = (timeZone: string) =>
-                        at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone });
                     const shown = element.getAttribute('title') ?? element.textContent;
+                    const dateStyle = /^\p{L}+day, /u.test(shown ?? '') ? 'full' : 'medium';
+                    const format = (timeZone: string) =>
+                        at.toLocaleString(undefined, { dateStyle, timeStyle: 'short', timeZone });
                     return { shown, expected: format(zone), browser: format('America/New_York') };
                 }),
         zone,

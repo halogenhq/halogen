@@ -9,7 +9,7 @@
 // its View page. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { expect, logIn, navigation, records, test, toast } from './support';
+import { cards, expect, logIn, navigation, records, test, toast } from './support';
 
 type Violation = { directive: string; blocked: string; source: string; page: string };
 
@@ -149,7 +149,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await page.getByRole('tab', { name: 'Preview' }).click();
     // A venue's View page, whose map entry is the asset module's component.
     await visit(page, '/admin/venues');
-    await records(page.getByRole('table', { name: 'Venues', exact: true }))
+    await cards(page, 'Venues')
         .first()
         .getByRole('link')
         .first()
