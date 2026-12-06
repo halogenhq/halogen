@@ -18,6 +18,7 @@ use super::fields::file_upload::{StoredFiles, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
 use super::{Form, Operation};
 use crate::Resource;
+use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
 use crate::table::option_text;
@@ -590,6 +591,10 @@ impl FormInput {
                 .await,
         )?;
         only(form.check_dependent_options(operation, &input, record).await)?;
+        // Each check spends one of the user's guesses, which typing mustn't.
+        if precognition.is_none() {
+            check_current_passwords(form, user, &input).await?;
+        }
         let mut writable: Vec<&str> = form.writable(operation);
         for name in imported {
             if !writable.contains(name) {
@@ -848,6 +853,31 @@ impl<M> Default for FormData<M> {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Checks each filled [`current_password`](crate::form::TextInput::current_password) field of `input`
+/// against `user`'s hash, through the check that the panel of `U` registers. A wrong password is
+/// the field's error.
+async fn check_current_passwords<M: 'static, U: Send + Sync + 'static>(
+    form: &Form<M>,
+    user: &U,
+    input: &Map<String, Value>,
+) -> laravel::Result<()> {
+    let mut errors = InvalidInput::new();
+    for field in form.fields().filter(|field| field.is_current_password()) {
+        let Some(password) = input.get(field.name()).and_then(Value::as_str) else {
+            continue;
+        };
+        if password.is_empty() {
+            continue;
+        }
+        let check = laravel::resolve::<CurrentPasswordCheck<U>>().await?;
+        if !check.check(user, password).await? {
+            // laravel-rust's own wording of its `current_password` rule, until its messages translate (U7).
+            errors.add(field.name(), "The password is incorrect.");
+        }
+    }
+    if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
 }
 
 /// Runs the field's `mutate_dehydrated_state` on each value of `input` whose field `validates`. A

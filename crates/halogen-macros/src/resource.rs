@@ -3517,7 +3517,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let Value::Object(attributes) = to_json(&model)? else {
                             return ::core::result::Result::Ok(::core::option::Option::None);
                         };
-                        table.expansion_states(&model, &attributes).await
+                        table.expansion_states(user, &model, &attributes).await
                     })
                 }
 

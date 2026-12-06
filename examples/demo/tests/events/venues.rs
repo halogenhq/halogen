@@ -273,6 +273,42 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
+async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let create = app
+        .halogen()
+        .create::<VenueResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen();
+
+    let city = create.form_field("city");
+    assert_eq!(city["datalist"][0], "Hà Nội");
+    assert_eq!(
+        (&city["autocapitalize"], &city["autocomplete"]),
+        (&json!("words"), &json!("address-level2"))
+    );
+    assert_eq!(create.form_field("phone")["copyable"], true);
+    let amenities = create.form_field("amenities");
+    assert_eq!(
+        (
+            &amenities["tooltips"]["step_free_access"],
+            &amenities["hiddenButtonLabels"]
+        ),
+        (&json!("Step-free access"), &json!(true))
+    );
+
+    // The suggestions only help: a city the list doesn't hold is saved as typed.
+    app.halogen()
+        .store_raw::<VenueResource>(venue_input("Hue Hall", json!({ "city": "Huế" })))
+        .acting_as(&moderator)
+        .await
+        .assert_redirect_contains("/edit");
+    assert_eq!(saved("Hue Hall").await?.city, "Huế");
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Application) -> laravel::Result<()> {
     let viewer = staff(Role::Viewer).await?;
     let loft = create!(Venue::factory() {

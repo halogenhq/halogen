@@ -19,6 +19,10 @@ pub struct KeyValue<M> {
     value_label: Option<String>,
     key_placeholder: Option<String>,
     value_placeholder: Option<String>,
+    addable: bool,
+    deletable: bool,
+    editable_keys: bool,
+    editable_values: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -37,6 +41,10 @@ impl<M> KeyValue<M> {
             value_label: None,
             key_placeholder: None,
             value_placeholder: None,
+            addable: true,
+            deletable: true,
+            editable_keys: true,
+            editable_values: true,
             model: PhantomData,
         }
     }
@@ -65,6 +73,31 @@ impl<M> KeyValue<M> {
         self
     }
 
+    /// Offers no button that adds a row, so the user edits the rows that are there.
+    pub fn without_adding(mut self) -> Self {
+        self.addable = false;
+        self
+    }
+
+    /// Offers no button that deletes a row.
+    pub fn without_deleting(mut self) -> Self {
+        self.deletable = false;
+        self
+    }
+
+    /// Shows the keys of the rows that are there as text the user can't change, as for a fixed set
+    /// of properties whose values they fill in.
+    pub fn without_editing_keys(mut self) -> Self {
+        self.editable_keys = false;
+        self
+    }
+
+    /// Shows the values as text the user can't change.
+    pub fn without_editing_values(mut self) -> Self {
+        self.editable_values = false;
+        self
+    }
+
     fn to_builtin(&self) -> schema::KeyValue {
         schema::KeyValue {
             field: self.field.base(),
@@ -72,6 +105,10 @@ impl<M> KeyValue<M> {
             value_label: self.value_label.clone(),
             key_placeholder: self.key_placeholder.clone(),
             value_placeholder: self.value_placeholder.clone(),
+            addable: self.addable,
+            deletable: self.deletable,
+            editable_keys: self.editable_keys,
+            editable_values: self.editable_values,
         }
     }
 }
@@ -103,5 +140,18 @@ mod tests {
                 "valuePlaceholder": "Its value",
             })
         );
+    }
+
+    #[test]
+    fn a_key_value_locks_what_the_user_may_change() {
+        let fixed = KeyValue::new(Post::DETAILS)
+            .without_adding()
+            .without_deleting()
+            .without_editing_keys()
+            .without_editing_values();
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&fixed)).unwrap();
+        for lock in ["addable", "deletable", "editableKeys", "editableValues"] {
+            assert_eq!(schema[lock], json!(false), "{lock}");
+        }
     }
 }

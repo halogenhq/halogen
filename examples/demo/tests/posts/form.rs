@@ -176,6 +176,42 @@ async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
+async fn a_writers_fee_reads_grouped_and_posts_as_a_number(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let post = create!(Post::factory() { fee: 1_500_000 }).await?;
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+
+    let page = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    assert_eq!(
+        page.form_field("fee")["mask"],
+        json!({ "money": { "thousands": ",", "decimal": ".", "precision": 0 } })
+    );
+
+    // The input shows 2,500,000 and writes the number it reads.
+    app.halogen()
+        .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": 2_500_000 }))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to(&edit);
+    assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(2_500_000));
+
+    // The grouped text itself is no number.
+    app.halogen()
+        .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": "3,000,000" }))
+        .acting_as(&admin)
+        .submitted_from(&edit)
+        .await
+        .assert_redirect_back_with_errors(&["fee"]);
+    assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(2_500_000));
+    Ok(())
+}
+
+#[laravel::test]
 async fn writers_see_the_reviewer_an_editor_chose_but_cant_change_it(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     let contributor = User::factory().contributor().create().await?;

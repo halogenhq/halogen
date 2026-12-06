@@ -28,6 +28,12 @@ pub struct Textarea {
     /// Whether the input grows with its text.
     #[serde(default, skip_serializing_if = "is_false")]
     pub autosize: bool,
+    /// How many characters wide the input is. Without it, the input fills its column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cols: Option<u32>,
+    /// Whether the input asks Grammarly's extension to leave it alone, as for code or a log.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disable_grammarly: bool,
 }
 
 builtin!(Textarea);
@@ -52,8 +58,11 @@ mod tests {
             min_length: Some(3),
             rows: Some(6),
             autosize: true,
+            cols: Some(40),
+            disable_grammarly: true,
             ..Textarea::default()
         }));
+        assert_eq!((&body["cols"], &body["disableGrammarly"]), (&json!(40), &json!(true)));
         assert_eq!(body["component"], json!("Textarea"));
         assert_eq!(body["nullable"], json!(true));
         assert_eq!(body["requiredOn"], json!(["create"]));

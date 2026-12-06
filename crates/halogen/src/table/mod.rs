@@ -52,7 +52,7 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 
 use crate::action::ActionName;
-use crate::entries::Infolist;
+use crate::entries::{Infolist, InfolistAccess};
 use crate::form::{OPTIONS_LIMIT, tuples};
 #[cfg(feature = "custom-components")]
 use crate::render_hook::HookComponent;
@@ -216,6 +216,7 @@ pub struct Table<M> {
     open_record_url_in_new_tab: bool,
     record_color: Option<ArcRecordColor<M>>,
     expansion: Option<Arc<Infolist<M>>>,
+    expansion_access: Option<InfolistAccess>,
     expand_single: bool,
 }
 
@@ -320,6 +321,7 @@ impl<M: 'static> Table<M> {
             open_record_url_in_new_tab: false,
             record_color: None,
             expansion: None,
+            expansion_access: None,
             expand_single: false,
         }
     }
@@ -542,14 +544,19 @@ impl<M: 'static> Table<M> {
     }
 
     /// The states of the [`expand`](Self::expand)'s entries on `record`, whose attributes are
-    /// `attributes`, or `None` for a table that doesn't expand.
-    pub async fn expansion_states(
+    /// `attributes`, without those that the entries' `visible_to` or `visible` hide from `user`, or
+    /// `None` for a table that doesn't expand.
+    pub async fn expansion_states<U: Send + Sync + 'static>(
         &self,
+        user: &U,
         record: &M,
         attributes: &Map<String, Value>,
     ) -> laravel::Result<Option<EntryStates>> {
         match &self.expansion {
-            Some(infolist) => Ok(Some(infolist.entry_states(record, attributes).await?)),
+            Some(infolist) => {
+                let access = infolist.access_to(user, record).await?;
+                Ok(Some(infolist.entry_states(record, attributes, &access).await?))
+            }
             None => Ok(None),
         }
     }
@@ -647,11 +654,16 @@ impl<M: 'static> Table<M> {
             }
             checked => checked.clone(),
         };
+        let expansion_access = match (&self.expansion, &self.expansion_access) {
+            (Some(infolist), None) => Some(infolist.access(user).await?),
+            (_, checked) => checked.clone(),
+        };
         Ok(Self {
             columns,
             withheld,
             visibility_checked: true,
             read_only,
+            expansion_access,
             ..self.clone()
         })
     }
@@ -1107,7 +1119,10 @@ impl<M: 'static> Table<M> {
             empty_state_component: self.empty_state.component.clone(),
             record_click: self.record_click,
             open_record_url_in_new_tab: self.open_record_url_in_new_tab,
-            expansion: self.expansion.as_ref().map(|infolist| infolist.to_schema()),
+            expansion: self.expansion.as_ref().map(|infolist| match &self.expansion_access {
+                Some(access) => infolist.to_schema_for(access),
+                None => infolist.to_schema(),
+            }),
             expand_single: self.expand_single,
             ..schema::Table::default()
         }
@@ -1189,6 +1204,7 @@ impl<M> Clone for Table<M> {
             open_record_url_in_new_tab: self.open_record_url_in_new_tab,
             record_color: self.record_color.clone(),
             expansion: self.expansion.clone(),
+            expansion_access: self.expansion_access.clone(),
             expand_single: self.expand_single,
         }
     }

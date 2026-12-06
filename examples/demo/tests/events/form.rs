@@ -69,10 +69,20 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
         (&audiences["columns"], &audiences["bulkToggleable"]),
         (&json!({ "sm": 2 }), &json!(true))
     );
+    assert_eq!(audiences["descriptions"]["students"], "At university or a bootcamp.");
     assert_eq!(create.form_field("paid")["boolean"], true);
     let topics = create.form_field("topics");
     assert_eq!(topics["component"], "TagsInput");
     assert_eq!(topics["suggestions"][0], "rust");
+    assert_eq!(
+        (
+            &topics["tagPrefix"],
+            &topics["splitKeys"],
+            &topics["color"],
+            &topics["maxItems"]
+        ),
+        (&json!("#"), &json!([" ", ","]), &json!("info"), &json!(6))
+    );
     assert_eq!(create.form_field("keywords")["separator"], ",");
     let slides = create.form_field("slides");
     assert_eq!(
@@ -102,7 +112,14 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
         price["disabledWhen"],
         json!({ "op": "not", "expr": { "op": "isTrue", "field": "paid" } })
     );
-    assert_eq!((&price["suffix"], &price["step"]), (&json!("₫"), &json!(10_000)));
+    // The price reads grouped by thousands, as 150,000 ₫.
+    assert_eq!(
+        (&price["suffix"], &price["mask"]),
+        (
+            &json!("₫"),
+            &json!({ "money": { "thousands": ",", "decimal": ".", "precision": 0 } })
+        )
+    );
 
     let components = create.prop("resource.form.components").expect("the form's components");
     let layouts: Vec<_> = components
@@ -244,7 +261,6 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         (json!({ "kind": null }), "kind"),
         (json!({ "level": "masterclass" }), "level"),
         (json!({ "topics": "rust" }), "topics"),
-        (json!({ "topics": [1] }), "topics"),
         (json!({ "languages": [] }), "languages"),
         (json!({ "languages": ["vi", "en", "fr", "ja"] }), "languages"),
         (json!({ "languages": ["tlh"] }), "languages"),
@@ -289,6 +305,31 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         .await
         .assert_unprocessable()
         .assert_invalid(&["starts_at"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_meetup_has_a_few_topics_of_one_word_each(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let saved = meetup("Rust Hanoi").await?;
+    let edit = app.halogen().edit_url::<MeetupResource>(saved.id);
+    let update = |topics: serde_json::Value| {
+        app.halogen()
+            .update_raw::<MeetupResource>(saved.id, input("Rust Hanoi", json!({ "topics": topics })))
+            .acting_as(&moderator)
+            .submitted_from(&edit)
+    };
+
+    for topics in [json!(["rust", "two words"]), json!(["rust", 1])] {
+        update(topics).await.assert_redirect_back_with_errors(&["topics.1"]);
+    }
+    update(json!(["a", "b", "c", "d", "e", "f", "g"]))
+        .await
+        .assert_redirect_back_with_errors(&["topics"]);
+    assert_eq!(Meetup::find_or_fail(saved.id).await?.topics.0, saved.topics.0);
+
+    update(json!(["rust", "async-io"])).await.assert_redirect_to(&edit);
+    assert_eq!(Meetup::find_or_fail(saved.id).await?.topics.0, ["rust", "async-io"]);
     Ok(())
 }
 

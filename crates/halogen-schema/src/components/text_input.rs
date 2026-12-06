@@ -25,7 +25,19 @@ pub struct TextInput {
     /// What the browser may fill the input with, an `autocomplete` token such as `username` or
     /// `current-password`. A password defaults to `new-password`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub autocomplete: Option<String>,
+    pub autocomplete: Option<Autocomplete>,
+    /// How a phone's keyboard capitalizes what is typed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocapitalize: Option<Autocapitalize>,
+    /// Values that the browser suggests as the user types, from which they may still differ.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub datalist: Vec<String>,
+    /// The mask that the input shows its value through, which the value itself doesn't hold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask: Option<Mask>,
+    /// Whether a button beside the input copies its value to the clipboard.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub copyable: bool,
     /// Whether the column takes `null`, which the renderer sends for an empty input.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
@@ -81,6 +93,93 @@ pub enum TextInputType {
     Number,
     /// A password, whose characters the input hides.
     Password,
+}
+
+/// The mask that a text input shows its value through. The value that the form holds and sends is
+/// the unmasked one, which the server validates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Mask {
+    /// A fixed shape: `9` takes a digit, `a` a letter and `*` either, and any other character is
+    /// shown where it stands, as the spaces of `9999 9999`. The value holds only what was typed in
+    /// the slots, and must fill every one.
+    Pattern(String),
+    /// A sum of money in a number column: the input groups the digits by three with `thousands` and
+    /// shows up to `precision` digits after `decimal`, while the value stays a JSON number.
+    #[serde(rename_all = "camelCase")]
+    Money {
+        /// The character between groups of three digits, such as `,`.
+        thousands: char,
+        /// The character before the decimals, such as `.`.
+        decimal: char,
+        /// How many digits may follow the decimal character. A whole sum has none.
+        precision: u8,
+    },
+}
+
+/// A token of the HTML `autocomplete` attribute, which tells the browser what it may fill an input
+/// with (WHATWG HTML, Autofill).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "kebab-case")]
+#[allow(missing_docs)]
+pub enum Autocomplete {
+    Off,
+    On,
+    Name,
+    HonorificPrefix,
+    GivenName,
+    AdditionalName,
+    FamilyName,
+    HonorificSuffix,
+    Nickname,
+    Email,
+    Username,
+    NewPassword,
+    CurrentPassword,
+    OneTimeCode,
+    OrganizationTitle,
+    Organization,
+    StreetAddress,
+    AddressLine1,
+    AddressLine2,
+    AddressLine3,
+    AddressLevel4,
+    AddressLevel3,
+    AddressLevel2,
+    AddressLevel1,
+    Country,
+    CountryName,
+    PostalCode,
+    CcName,
+    CcNumber,
+    CcExp,
+    CcCsc,
+    TransactionCurrency,
+    TransactionAmount,
+    Language,
+    Bday,
+    Sex,
+    Tel,
+    TelNational,
+    Url,
+    Photo,
+}
+
+/// How a phone's keyboard capitalizes what is typed, the HTML `autocapitalize` attribute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum Autocapitalize {
+    /// Nothing is capitalized, as for a code or a handle.
+    None,
+    /// The first letter of each sentence.
+    Sentences,
+    /// The first letter of each word, as for a name or a city.
+    Words,
+    /// Every letter, as for a code of capitals.
+    Characters,
 }
 
 /// A text input's `inputMode`.
@@ -143,6 +242,50 @@ mod tests {
         }));
         assert_eq!((&price["prefix"], &price["suffix"]), (&json!("$"), &json!("USD")));
         assert_eq!(price["prefixIcon"], json!("banknote"));
+    }
+
+    #[test]
+    fn masks_autofill_and_suggestions_round_trip() {
+        let fee = round_trip(BuiltinComponent::TextInput(TextInput {
+            field: field("fee"),
+            input_type: Some(TextInputType::Number),
+            mask: Some(Mask::Money {
+                thousands: ',',
+                decimal: '.',
+                precision: 0,
+            }),
+            copyable: true,
+            ..TextInput::default()
+        }));
+        assert_eq!(
+            (&fee["mask"], &fee["copyable"]),
+            (
+                &json!({ "money": { "thousands": ",", "decimal": ".", "precision": 0 } }),
+                &json!(true)
+            )
+        );
+        let city = round_trip(BuiltinComponent::TextInput(TextInput {
+            field: field("city"),
+            autocomplete: Some(Autocomplete::AddressLevel2),
+            autocapitalize: Some(Autocapitalize::Words),
+            datalist: vec!["Hanoi".into()],
+            mask: Some(Mask::Pattern("99-99".into())),
+            ..TextInput::default()
+        }));
+        assert_eq!(
+            (
+                &city["autocomplete"],
+                &city["autocapitalize"],
+                &city["datalist"],
+                &city["mask"]
+            ),
+            (
+                &json!("address-level2"),
+                &json!("words"),
+                &json!(["Hanoi"]),
+                &json!({ "pattern": "99-99" })
+            )
+        );
     }
 
     #[test]

@@ -25,6 +25,7 @@ use halogen::entries::{
     TextEntry,
 };
 use halogen::form::FormState;
+use halogen::form::{Autocapitalize, ColorFormat, GridDirection, Money, Pattern, SplitKey};
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
     Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
@@ -958,6 +959,121 @@ fn color_picker() -> Vec<Value> {
         json!({}),
         vec![label("Accent color")],
     )]
+}
+
+fn text_details() -> Vec<Value> {
+    let money = Money {
+        thousands: ',',
+        decimal: '.',
+        precision: 2,
+    };
+    vec![
+        form(
+            "a money mask, a pattern mask, suggestions, a copy button and a capitalized name",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                TextInput::new(Post::fee).mask(money).prefix("$"),
+                TextInput::new(Post::slug).mask(Pattern::new("99-aaaa")),
+                TextInput::new(Post::category)
+                    .datalist(["Rust", "Laravel"])
+                    .autocapitalize(Autocapitalize::Words),
+                TextInput::new(Post::title).copyable(),
+            )),
+            json!({ "fee": 1250.5, "slug": "12-rust", "category": "Rust", "title": "Typed forms" }),
+            vec![
+                role("textbox", "Fee"),
+                role("textbox", "Slug"),
+                role("combobox", "Category"),
+                role("button", "Copy Title"),
+            ],
+        ),
+        form(
+            "an accepted toggle, and a narrow textarea that Grammarly leaves alone",
+            Operation::Create,
+            Form::<Post>::new().components((
+                Toggle::new(Post::sponsored).accepted(),
+                Textarea::new(Post::excerpt).cols(40).disable_grammarly(),
+            )),
+            json!({}),
+            vec![role("switch", "Sponsored"), role("textbox", "Excerpt")],
+        ),
+        form(
+            "an empty color with swatches, and a color in oklch with transparency",
+            Operation::Create,
+            Form::<Post>::new().components((
+                ColorPicker::new(Post::accent_color).swatches(["#ef4444", "#f59e0b"]),
+                ColorPicker::new(Post::content).format(ColorFormat::Oklch).alpha(),
+            )),
+            json!({}),
+            vec![
+                role("textbox", "Accent color"),
+                role_named("button", "forms.fields.color.pick"),
+            ],
+        ),
+    ]
+}
+
+fn choice_details() -> Vec<Value> {
+    vec![
+        form(
+            "checkboxes searched, described, bounded and filled down columns, with one disabled",
+            Operation::Create,
+            Form::<Post>::new().components((CheckboxList::new(Post::channels)
+                .options([("web", "Website"), ("newsletter", "Newsletter"), ("print", "Print")])
+                .descriptions([("print", "The quarterly issue.")])
+                .disable_option_when(|value| value == "print")
+                .searchable()
+                .columns(2)
+                .grid_direction(GridDirection::Column)
+                .max_items(2),)),
+            json!({}),
+            vec![
+                role("checkbox", "Website"),
+                text("The quarterly issue."),
+                role("searchbox", "Search Channels"),
+            ],
+        ),
+        form(
+            "radios in columns with one disabled, and icon buttons explained by tooltips",
+            Operation::Create,
+            Form::<Post>::new().components((
+                Radio::new(Post::status)
+                    .options([("draft", "Draft"), ("published", "Published"), ("sent", "Sent")])
+                    .disable_option_when(|value| value == "sent")
+                    .columns(3),
+                ToggleButtons::new(Post::channels)
+                    .options([("web", "Website"), ("newsletter", "Newsletter")])
+                    .icons([("web", Icon::Globe), ("newsletter", Icon::Mail)])
+                    .tooltips([("web", "On the website"), ("newsletter", "In the newsletter")])
+                    .hidden_button_labels()
+                    .size(ActionSize::Small)
+                    .full_width(),
+            )),
+            json!({}),
+            vec![
+                role("radio", "Sent"),
+                role("button", "Website"),
+                role("button", "Newsletter"),
+            ],
+        ),
+        form(
+            "pairs whose keys are fixed, and tags with a prefix, split keys, a color and a limit",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                KeyValue::new(Post::sources)
+                    .without_adding()
+                    .without_deleting()
+                    .without_editing_keys(),
+                TagsInput::new(Post::tags)
+                    .tag_prefix("#")
+                    .split_keys([SplitKey::Comma, SplitKey::Space])
+                    .color(Color::Info)
+                    .max_items(3),
+            )),
+            json!({ "sources": { "Docs": "https://laravel.com" }, "tags": ["rust"] }),
+            vec![role("textbox", "Key 1"), role("combobox", "Tags"), text("#rust")],
+        ),
+    ]
 }
 
 fn time_picker() -> Vec<Value> {
@@ -3008,6 +3124,16 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("tags-input", "TagsInput.", tags_input()),
         ("key-value", "KeyValue.", key_value()),
         ("color-picker", "ColorPicker.", color_picker()),
+        (
+            "text-details",
+            "TextInput's masks, suggestions and copy button, an accepted Toggle, Textarea's width and ColorPicker's swatches, format and transparency.",
+            text_details(),
+        ),
+        (
+            "choice-details",
+            "CheckboxList's search, descriptions, disabled options and grid; Radio's columns; ToggleButtons' tooltips, size and width; KeyValue's locks; TagsInput's affixes, split keys, color and counts.",
+            choice_details(),
+        ),
         ("time-picker", "TimePicker.", time_picker()),
         (
             "date-time-picker-calendar",

@@ -55,6 +55,7 @@ export function ToggleField(props: FieldProps<Toggle>) {
                 name={name}
                 checked={on}
                 onCheckedChange={(checked) => onChange(checked)}
+                required={component.accepted}
                 onBlur={onBlur}
                 disabled={disabled}
                 className={cn(onColors[onColor], offColors[offColor])}

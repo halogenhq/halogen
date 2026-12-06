@@ -9,7 +9,9 @@ use serde_json::{Map, Value};
 
 use crate::Panel;
 use crate::action::{Input, InputField};
-use crate::form::{Checkbox, Form, FormComponent, FormInput, IntoComponents, Masked, Operation, TextInput};
+use crate::form::{
+    Autocomplete, Checkbox, Form, FormComponent, FormInput, IntoComponents, Masked, Operation, TextInput,
+};
 use crate::http::PanelUser;
 
 /// The panel's login page, `{panel}/login`, which [`Panel::login`](crate::Panel::login) replaces
@@ -128,7 +130,7 @@ impl<D: 'static> LoginFields<D> {
         Self {
             login: login_input(panel).autofocus(),
             password: password_input(panel, "password", panel.trans("auth.login.fields.password", &[]))
-                .autocomplete("current-password"),
+                .autocomplete(Autocomplete::CurrentPassword),
             remember: Checkbox::new(InputField::<D, bool>::new("remember"))
                 .label(panel.trans("auth.login.fields.remember", &[])),
         }
@@ -173,11 +175,12 @@ pub struct ResetPasswordFields<D> {
 
 impl<D: 'static> ResetPasswordFields<D> {
     pub(crate) fn new<U: PanelUser>(panel: &Panel<U>) -> Self {
-        let password = |name, key| password_input(panel, name, panel.trans(key, &[])).autocomplete("new-password");
+        let password =
+            |name, key| password_input(panel, name, panel.trans(key, &[])).autocomplete(Autocomplete::NewPassword);
         Self {
             login: TextInput::new(InputField::<D, String>::new(U::LOGIN_FIELD))
                 .label(login_label(panel))
-                .autocomplete("username")
+                .autocomplete(Autocomplete::Username)
                 .read_only(),
             password: password("password", "auth.password_reset.reset.fields.password").autofocus(),
             password_confirmation: password(
@@ -290,7 +293,7 @@ fn login_label<U: PanelUser>(panel: &Panel<U>) -> String {
 fn login_input<U: PanelUser, D: 'static>(panel: &Panel<U>) -> TextInput<D, String> {
     let input = TextInput::new(InputField::<D, String>::new(U::LOGIN_FIELD))
         .label(login_label(panel))
-        .autocomplete("username")
+        .autocomplete(Autocomplete::Username)
         .required();
     match U::LOGIN_FIELD {
         "email" => input.email(),
