@@ -124,7 +124,7 @@ impl<M, V> RichEditor<M, V> {
         } else {
             ContentFormat::Html
         };
-        let mut field = Field::new(column.name(), V::NULLABLE);
+        let mut field = Field::of(&column, V::NULLABLE);
         field.set_upload(Upload {
             storage: FileStorage::default(),
             directory: String::new(),

@@ -226,7 +226,7 @@ async fn authors_see_their_posts(app: Application) -> laravel::Result<()> {
 
 On one of Halogen's own pages, reading it checks its props as well. Every such page has a props type in `halogen::schema::props`, such as `ResourcesIndexProps` for `Halogen/Resources/Index`, from which the renderer's TypeScript types are generated, and its props must read as that type, with no key beyond the type's and the framework's own. A prop renamed on the server or in the props type therefore fails the test that reads the page, just as it fails the renderer's type check. The page of a partial reload holds the props it asked for. A page of your own, such as a [custom page](#custom-pages), has props of its own, which aren't checked.
 
-`resource::<PostResource>()` checks the page's resource by its slug and types the rest of the chain by that resource. From there, the assertions that name model columns take them typed, as `assert_table_column_exists(Post::title)` and `assert_has_form_errors([Post::title])`, and a column of another model fails to compile. Fields, filters and entries go by text, since a field can be virtual, a filter can be a query filter or a relation's, and an entry can show a relation's column, as `user__name`, or a computed state.
+`resource::<PostResource>()` checks the page's resource by its slug and types the rest of the chain by that resource. From there, the assertions that name model columns take them typed, as `assert_table_column_exists(Post::title)` and `assert_has_form_errors([Post::title])`, and a column of another model fails to compile. Fields, filters and entries go by text, since a field can be one of the resource's [extra inputs](resources.md#extra-inputs), a filter can be a query filter or a relation's, and an entry can show a relation's column, as `user__name`, or a computed state.
 
 For the page and its table:
 
@@ -247,7 +247,7 @@ For the form and the entries:
 | `assert_form_field_exists("title")`, `assert_form_field_does_not_exist("featured")` | The form has the field, inside a layout or not, or lacks it, as it lacks a field that `visible_to` keeps from the user. |
 | `assert_form_field_hidden("published_at")`, `assert_form_field_visible(..)` | The page starts with the field hidden, or shown (see [Field states](#field-states)). |
 | `assert_form_field_disabled("canonical_url")`, `assert_form_field_enabled(..)` | The page starts with the field disabled, or enabled. |
-| `assert_form_field_read_only("reviewer_id")` | The field is read-only, through `read_only`, or through `editable_by` for a user whom the policy doesn't let change it. |
+| `assert_form_field_read_only("reviewer_id")` | The field is read-only, through `read_only`, through `editable_by` for a user whom the policy doesn't let change it, or because the record's [form is locked](resources.md#locking-the-form). |
 | `form_field("title")` | Returns the field's props, as `form_field("title")["maxLength"]`. |
 | `assert_has_form_errors([Post::title])`, `assert_has_no_form_errors()` | The page shows validation errors on the fields of those columns, or no errors (see [Validation errors](#validation-errors)). A tuple takes columns of different types. The first needs `resource`. |
 | `assert_infolist_entry_exists("word_count")`, `assert_infolist_entry_hidden("created_at")`, `assert_infolist_entry_state("title", "Hello")` | The page has the entry, hides it, or shows that state in it (see [Entries](#entries)). |
@@ -502,7 +502,7 @@ async fn the_reviewer_is_found_by_email(app: Application) -> laravel::Result<()>
 
 ## Form input
 
-`FormData::<Post>::new()` holds what a post's form sends when it creates or updates. `set` gives the field of a column a value of the type the field writes: a `bool` for a `bool` column, a `civil::Date` for a date, text for a `String` and for the plaintext behind a `PasswordHash`, a `T` for a JSON column of `T`, and for an `Option` column either a value or `None`, which clears the column. A field that the input leaves out keeps its value on an update and takes its default on a create.
+`FormData::<Post>::new()` holds what a post's form sends when it creates or updates. `set` gives the field of a column a value of the type the field writes: a `bool` for a `bool` column, a `civil::Date` for a date, text for a `String` and for the plaintext behind a `PasswordHash`, a `T` for a JSON column of `T`, and for an `Option` column either a value or `None`, which clears the column. A field that the input leaves out keeps its value on an update and takes its default on a create. The server [trims and strips](fields.md#trimming-and-stripping) a text field's value before it validates, so it does the same to what `set` sends, and a title of spaces fails `required`.
 
 ```rust
 # use app::*;
@@ -524,7 +524,7 @@ pub fn tagged(title: &str, tags: &[Tag]) -> FormData<Post> {
 # fn main() {}
 ```
 
-`set_relationship` sets the field of a `#[belongs_to_many]` relation to the keys of exactly the records that the write should link. `set_virtual` sets a field with no column behind it, such as the `password_confirmation` of a `TextInput::virtual_field`. `version` sends the record's version from when its edit page opened (see [Stale saves](#stale-saves)). The request helpers infer the model from their resource, so `FormData::new()` needs no annotation in a helper's argument.
+`set_relationship` sets the field of a `#[belongs_to_many]` relation to the keys of exactly the records that the write should link. `set` also takes the key of one of the resource's [extra inputs](resources.md#extra-inputs), a field with no column behind it, as `.set(StaffInput::password_confirmation, "secret123")` on a staff member's form. `version` sends the record's version from when its edit page opened (see [Stale saves](#stale-saves)). The request helpers infer the model from their resource, so `FormData::new()` needs no annotation in a helper's argument.
 
 A value of the wrong type, as `.set(Post::published, "yes")`, or a column of another model fails to compile. For input that the form would never send, such as a value that its column rejects or a key that the form doesn't have, `store_raw` and `update_raw` take any JSON.
 
@@ -734,7 +734,7 @@ async fn viewers_change_no_post(app: Application) -> laravel::Result<()> {
 }
 ```
 
-At The Forge, viewers may write nothing. A record outside the resource's `query` scope answers `404` instead of a refusal, which is what an author receives for another writer's post.
+At The Forge, viewers may write nothing. A record outside the resource's `query` scope answers `404` instead of a refusal, which is what an author receives for another writer's post. A save of a record whose [form is locked](resources.md#locking-the-form) is refused in the same way as the policy's refusal, with the lock's reason as the danger toast, and writes nothing.
 
 ## Stale saves
 
@@ -1352,7 +1352,7 @@ The snapshot is redacted before the comparison, so that it is the same on every 
 |---|---|
 | A URL that starts with the application's URL, `APP_URL` | `{APP_URL}`, as `{APP_URL}/admin/posts` |
 | A date and time, such as a default of the current time | `[timestamp]`; a plain date stays |
-| A select's `default_for` value for the user who opens the page, such as their own key | `[default_for]` |
+| The default that a field's `default_with` gives the user who opens the page, such as their own key | `[default_with]` |
 | The value under a key that names a CSRF token, a password, a secret or an API key: a key ending in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey`, in any case and with or without `_` and `-`, such as `_token`, `csrfToken`, `client_secret` or `api_key` | `[redacted]` |
 | The `signature` parameter of a URL | `signature=[redacted]` |
 

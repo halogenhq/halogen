@@ -27,6 +27,7 @@ use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
+use crate::form::FormDefaults;
 use crate::http::handlers::password_resets;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
@@ -84,6 +85,8 @@ pub struct Panel<U> {
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
+    /// The defaults of the fields of the panel's forms, which [`form_defaults`](Self::form_defaults) sets.
+    pub(crate) form_defaults: FormDefaults,
     pub(crate) shell: Shell,
     /// How wide the pages' content is at most, which [`max_content_width`](Self::max_content_width) sets.
     pub(crate) max_content_width: Option<Width>,
@@ -176,6 +179,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
+            form_defaults: FormDefaults::new(),
             shell: Shell::default(),
             max_content_width: None,
             simple_page_max_content_width: None,
@@ -639,6 +643,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Sets the defaults of the fields of the panel's forms, which a field's own modifiers override,
+    /// as in `form_defaults(FormDefaults::new().without_seconds())` for pickers without seconds.
+    pub fn form_defaults(mut self, defaults: FormDefaults) -> Self {
+        self.form_defaults = defaults;
+        self
+    }
+
     /// How wide the pages' content is at most, as in `max_content_width(Width::Full)` for no bound.
     /// It defaults to 80rem, 1280 px ([`Width::SevenExtraLarge`]): on a wider screen the content keeps
     /// to the middle, while the top bar spans the window. A resource sets its own with
@@ -1039,6 +1050,7 @@ impl<U> Clone for Panel<U> {
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,
+            form_defaults: self.form_defaults,
             shell: self.shell.clone(),
             max_content_width: self.max_content_width,
             simple_page_max_content_width: self.simple_page_max_content_width,

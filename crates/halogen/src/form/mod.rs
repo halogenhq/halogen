@@ -1,6 +1,7 @@
 //! The create and edit form of a resource, built from fields bound to typed model columns.
 
 mod actions;
+mod defaults;
 mod expr;
 pub(crate) mod field;
 pub(crate) mod fields;
@@ -11,9 +12,10 @@ mod rules;
 pub(crate) mod state;
 
 pub use actions::Actions;
+pub use defaults::FormDefaults;
 pub use expr::{Condition, FieldRef, IntoOperand, Ordered, TextCondition, field};
 pub use field::Field;
-pub(crate) use field::{OPERATIONS, derived, field};
+pub(crate) use field::{OPERATIONS, derived, field, trimmed};
 pub use fields::builder::{Block, BlockList, Blocks, Builder};
 pub use fields::checkbox::Checkbox;
 pub use fields::checkbox_list::CheckboxList;
@@ -141,6 +143,7 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 pub struct Form<M> {
     columns: Breakpoints<u8>,
     components: Vec<Box<dyn FormComponent<M>>>,
+    disabled_when: Option<schema::Expr>,
 }
 
 impl<M: 'static> Form<M> {
@@ -149,7 +152,23 @@ impl<M: 'static> Form<M> {
         Self {
             columns: 2.into(),
             components: Vec::new(),
+            disabled_when: None,
         }
+    }
+
+    /// Disables the whole form while `condition` holds over the record that the edit page opens, as
+    /// in `disabled_when(field(Issue::status).eq(IssueStatus::Sent))`: the page shows every field
+    /// read-only, and an update writes none of them. The create page, which has no record yet, never
+    /// disables it. A resource's `form_locked` does the same with a reason that the page shows.
+    pub fn disabled_when(mut self, condition: Condition<M>) -> Self {
+        self.disabled_when = Some(condition.into());
+        self
+    }
+
+    /// Whether the form's `disabled_when` holds over `record`, the stored record that the edit page
+    /// opens.
+    pub fn is_disabled_for(&self, record: &Map<String, Value>) -> bool {
+        self.disabled_when.as_ref().is_some_and(|expr| expr.evaluate(record))
     }
 
     /// Adds components after the ones the form already has. Pass a tuple of up to 32 to mix
@@ -206,11 +225,11 @@ impl<M: 'static> Form<M> {
     }
 
     /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
-    /// read-only, and not virtual. A request may write fewer: those that a user may change, and that no condition
-    /// hides or disables.
+    /// read-only, and not extra inputs. A request may write fewer: those that a user may change, and that no
+    /// condition hides or disables.
     pub fn writable(&self, operation: Operation) -> Vec<&'static str> {
         self.fields()
-            .filter(|field| field.is_writable_on(operation) && !field.is_virtual())
+            .filter(|field| field.is_writable_on(operation) && !field.is_extra_input())
             .map(Field::name)
             .collect()
     }
@@ -227,7 +246,7 @@ impl<M: 'static> Form<M> {
     }
 
     /// What `user` may do with the fields, by the policy methods of their `visible_to` and
-    /// `editable_by` called with `user`, and the values their `default_for` starts `user`'s create
+    /// `editable_by` called with `user`, and the values their `default_with` starts `user`'s create
     /// page with.
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
         let user: &(dyn Any + Send + Sync) = user;
@@ -240,25 +259,26 @@ impl<M: 'static> Form<M> {
             if !field.is_editable_by(user).await? {
                 access.read_only.push(field.name());
             }
-            if let Some(default) = field.default_for(user)? {
+            if let Some(default) = field.default_with(user)? {
                 access.defaults.insert(field.name(), default);
             }
         }
         Ok(access)
     }
 
-    /// The record as the edit and View pages show it: each field's value after its `format_state`,
-    /// and each item of a repeater after its own fields'. A field that the record leaves out, such as
-    /// a password, stays out.
+    /// The record as the edit and View pages show it: each field's value after its
+    /// `after_state_hydrated` and `format_state`, and each item of a repeater after its own fields'.
+    /// A field that the record leaves out, such as a password, stays out.
     ///
     /// # Errors
     ///
-    /// A `413` when a repeater holds more items than it processes.
+    /// A `413` when a repeater holds more items than it processes, and a `500` when an
+    /// `after_state_hydrated` hook can't read its field's value.
     pub fn format_states(&self, mut record: Value) -> laravel::Result<Value> {
         if let Value::Object(attributes) = &mut record {
             for field in self.fields() {
                 if let Some(value) = attributes.get_mut(field.name()) {
-                    *value = field.format_state(format_items(field, value.take())?);
+                    *value = field.hydrate_state(format_items(field, value.take())?)?;
                 }
             }
         }
@@ -293,7 +313,7 @@ impl<M: 'static> Form<M> {
 /// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that
 /// `visible_to` hides from them, and those that `editable_by` keeps them from changing. The pages
 /// leave the hidden ones out, and show the others read-only. The server neither validates nor
-/// writes either. It also holds the values that `default_for` starts their create page with.
+/// writes either. It also holds the values that `default_with` starts their create page with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FieldAccess {
     hidden: Vec<&'static str>,
@@ -317,7 +337,7 @@ impl FieldAccess {
         self.is_hidden(field) || self.is_read_only(field)
     }
 
-    /// The value that the field's `default_for`, or the create page's URL, starts the user's create
+    /// The value that the field's `default_with`, or the create page's URL, starts the user's create
     /// page with.
     pub fn default_of(&self, field: &str) -> Option<&Value> {
         self.defaults.get(field)
@@ -329,7 +349,7 @@ impl FieldAccess {
         self.defaults.insert(field, value);
     }
 
-    /// The values that the fields' `default_for`, or the create page's URL, start the user's create
+    /// The values that the fields' `default_with`, or the create page's URL, start the user's create
     /// page with, by field.
     pub fn defaults(&self) -> Map<String, Value> {
         self.defaults
@@ -432,6 +452,7 @@ mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
+    use laravel::time::civil;
     use laravel::validation::Rule;
     use serde_json::{Value, json};
 
@@ -683,11 +704,11 @@ mod tests {
     }
 
     #[test]
-    fn a_default_for_the_user_starts_their_create_page_and_fills_a_create() {
+    fn a_default_with_the_user_starts_their_create_page_and_fills_a_create() {
         let views = |editor: &Editor| if editor.admin { 100 } else { 1 };
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).required(),
-            Select::new(Post::VIEWS).default_for(views),
+            Select::new(Post::VIEWS).default_with(views),
         ));
         assert_eq!(
             form.check(&["views"]),
@@ -714,10 +735,58 @@ mod tests {
     }
 
     #[test]
-    fn a_default_for_another_user_type_or_column_is_a_server_error() {
-        let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_for(|_: &Editor| "many"),));
+    fn a_default_with_another_user_type_or_column_is_a_server_error() {
+        let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_with(|_: &Editor| "many"),));
         assert_eq!(ready(form.access(&Editor { admin: true })).unwrap_err().status(), 500);
         assert_eq!(ready(form.access(&"guest")).unwrap_err().status(), 500);
+    }
+
+    #[test]
+    fn every_field_takes_a_default_per_user() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).default_with(|editor: &Editor| if editor.admin { "Notes" } else { "Draft" }),
+            Toggle::new(Post::PUBLISHED).default_with(|editor: &Editor| editor.admin),
+            DateTimePicker::new(Post::EXPIRES_ON).default_with(|_: &Editor| civil::date(2026, 12, 7)),
+        ));
+        let access = ready(form.access(&Editor { admin: true })).unwrap();
+        assert_eq!(access.default_of("title"), Some(&json!("Notes")));
+        assert_eq!(access.default_of("published"), Some(&json!(true)));
+        assert_eq!(access.default_of("expires_on"), Some(&json!("2026-12-07")));
+    }
+
+    #[test]
+    fn typed_hooks_change_the_shown_and_the_written_values_as_their_columns_type() {
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE)
+            .after_state_hydrated(|title: String| title.to_uppercase())
+            .mutate_dehydrated_state(|title: String| format!("{title}!")),));
+        assert_eq!(
+            form.format_states(json!({ "title": "rust" })).unwrap(),
+            json!({ "title": "RUST" })
+        );
+        let title = form.fields().next().unwrap();
+        assert_eq!(title.mutate_dehydrated_state(json!("Rust")).unwrap(), json!("Rust!"));
+        assert_eq!(title.hydrate_state(json!(1)).unwrap_err().status(), 500);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `title` field's `after_state_hydrated` takes a `bool`, not its column's")]
+    fn a_typed_hook_of_another_type_than_its_column_fails_the_boot() {
+        let _ = TextInput::new(Post::TITLE).after_state_hydrated(|published: bool| !published);
+    }
+
+    #[test]
+    fn a_form_disabled_over_its_record_locks_every_field_of_the_edit() {
+        let form = Form::<Post>::new()
+            .components((TextInput::new(Post::TITLE), Toggle::new(Post::PUBLISHED)))
+            .disabled_when(field(Post::PUBLISHED).is_true());
+        let record = |published: bool| json!({ "title": "A", "published": published });
+        let Value::Object(published) = record(true) else {
+            unreachable!()
+        };
+        let Value::Object(draft) = record(false) else {
+            unreachable!()
+        };
+        assert!(form.is_disabled_for(&published) && !form.is_disabled_for(&draft));
     }
 
     #[test]

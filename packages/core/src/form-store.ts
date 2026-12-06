@@ -8,7 +8,7 @@ import {
     type AnyComponent,
     type FormField,
 } from './components';
-import { derive } from './derive';
+import { derive, derivedFrom } from './derive';
 import { resolveFields, type FieldState } from './expr';
 import type {
     ColorPicker,
@@ -150,7 +150,11 @@ export type LiveEndpoint = { url: string; action: 'create' | 'update'; key?: str
 export type ActionsEndpoint = LiveEndpoint & { states: Record<string, RecordActionState> };
 
 /** A field that both this form and a save that overtook it changed: its value here, and theirs. */
-export type FieldConflict = { field: FormField; mine: FormDataConvertible; theirs: FormDataConvertible };
+export type FieldConflict = {
+    field: FormField;
+    mine: FormDataConvertible;
+    theirs: FormDataConvertible;
+};
 
 /**
  * The three-way merge of a form whose save another save overtook: `base` holds the values the form started from,
@@ -291,7 +295,7 @@ export function followers(fields: FormField[], values: FormStoreValues): Set<str
                 (field) =>
                     field.deriveFrom &&
                     same(
-                        initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field])),
+                        initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field], values)),
                         values[field.name],
                     ),
             )
@@ -299,17 +303,25 @@ export function followers(fields: FormField[], values: FormStoreValues): Set<str
     );
 }
 
-/** The values that the fields among `following` derive from the field `name`, whose value becomes `value`. */
+/**
+ * The values that the fields among `following` derive from the field `name`, once the form's values are `values`,
+ * which hold its changed value.
+ */
 export function derivedValues(
     fields: FormField[],
     following: Set<string>,
     name: string,
-    value: FormDataConvertible,
+    values: FormStoreValues,
 ): FormStoreValues {
     return Object.fromEntries(
         fields.flatMap((field) =>
-            field.deriveFrom?.field === name && following.has(field.name)
-                ? [[field.name, initialValue(field, derive(field.deriveFrom.using, value))]]
+            field.deriveFrom && derivedFrom(field.deriveFrom).includes(name) && following.has(field.name)
+                ? [
+                      [
+                          field.name,
+                          initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field], values)),
+                      ],
+                  ]
                 : [],
         ),
     );

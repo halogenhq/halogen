@@ -23,7 +23,7 @@ impl<M> Toggle<M> {
         C: ModelColumn<M>,
         C::Value: Boolean,
     {
-        let mut field = Field::new(column.name(), false);
+        let mut field = Field::of(&column, false);
         field.set_default(false.into());
         Self {
             field,
@@ -39,6 +39,19 @@ impl<M> Toggle<M> {
     /// Sets whether the switch starts on, which a create also writes when the input leaves it out.
     pub fn default(mut self, on: bool) -> Self {
         self.field.set_default(on.into());
+        self
+    }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.is_editor())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U: Send + Sync + 'static>(
+        mut self,
+        default: impl Fn(&U) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        self.field.set_default_with(default, |on| Some(on.into()));
         self
     }
 

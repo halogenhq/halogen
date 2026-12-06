@@ -3,6 +3,7 @@
 - [Introduction](#introduction)
 - [Available fields](#available-fields)
 - [Options of every field](#options-of-every-field)
+- [Defaults](#defaults)
 - [Text](#text)
 - [Choices](#choices)
 - [Relationships](#relationships)
@@ -18,13 +19,13 @@
 
 ## Introduction
 
-A resource's `form` function lists the fields of its create and edit pages, and its View page shows the same fields read-only unless the resource declares an [infolist](entries.md). The same fields build three other forms, where they bind to the typed keys of a struct that derives `halogen::Input` rather than to a model's columns: an [action's modal](actions.md#modals-and-input), a [schema page](panel.md#schema-pages) and the [dashboard's filters](panel.md#dashboard-filters). Among its fields, a form may also place [form actions](actions.md#form-actions), which run on the values it holds before they are saved, and [entries](entries.md#entries-in-forms), which show a value and write nothing.
+A resource's `form` function lists the fields of its create and edit pages, and its View page shows the same fields read-only unless the resource declares an [infolist](entries.md). The same fields build three other forms, where they bind to the typed keys of a struct that derives `halogen::Input` rather than to a model's columns: an [action's modal](actions.md#modals-and-input), a [schema page](panel.md#schema-pages) and the [dashboard's filters](panel.md#dashboard-filters). A resource's form takes such keys too, for its [extra inputs](resources.md#extra-inputs): the values that no column holds, such as a password typed twice. Among its fields, a form may also place [form actions](actions.md#form-actions), which run on the values it holds before they are saved, and [entries](entries.md#entries-in-forms), which show a value and write nothing.
 
 Each field names its column as a typed value, such as `Post::title`, never as a string, and it compiles only on the column types it can edit. `Toggle::new(Post::title)` is a compile error, whose note lists the fields that take a `bool`.
 
 The server decides what a form writes. A field adds its rules to the server's validation and passes the browser the ones it can check without a request, which only spares the user a round trip. It decodes its input as its column's type, so a value of any other type is an error on the field rather than a write, and the resource writes the value through the model's setter, so the model's hooks and events run. A column of a type of your own works with the fields that write any column, such as `Select` and `Hidden`, once the type implements `halogen::form::FormValue`, which decodes it from its JSON input.
 
-A create has to give a value to every column that the model requires: each one that is neither an `Option` nor `#[default]`, nor the key or a timestamp. As the panel boots, it checks that each of those columns has a field that is required on create, has a `default`, or is [filled on create](#who-sees-and-changes-a-field).
+A create has to give a value to every column that the model requires: each one that is neither an `Option` nor `#[default]`, nor the key or a timestamp. As the panel boots, it checks that each of those columns has a field that is required on create, has a default, or is [filled on create](#who-sees-and-changes-a-field).
 
 This page takes the fields by what they edit, from a line of text to a list of blocks, then the layouts that arrange them, and then what any field can do: validate its value, show itself to some users only, follow conditions, transform its value, and have the server adjust the form while the user fills it in.
 
@@ -32,32 +33,33 @@ This page takes the fields by what they edit, from a line of text to a list of b
 
 | Field | Binds to | Options of its own |
 |---|---|---|
-| `TextInput` | `String`, an integer, a float, a `Decimal`, an IP address or a `PasswordHash`, or an `Option` of any of them but `PasswordHash` | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `prefix_action`, `suffix_action`, `default`; on a number or a `Decimal`, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
-| `TextInput::virtual_field("password_confirmation")` | No column: the form validates it and never writes it | Those of `TextInput` on a `String` |
-| `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, the text rules |
-| `Select` | Any column that a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_for`, `searchable`; on a list, `multiple`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
+| `TextInput` | `String`, an integer, a float, a `Decimal`, an IP address or a `PasswordHash`, or an `Option` of any of them but `PasswordHash` | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `prefix_action`, `suffix_action`, `default`, `default_with`, `trim`, `without_trim`, `strip_characters`; on a number or a `Decimal`, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
+| `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `default_with`, `trim`, `without_trim`, `strip_characters`, the text rules |
+| `Select` | Any column that a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_with`, `searchable`; on a list, `multiple`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key, of the related model's key type | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `ignore_record` |
 | `Select::belongs_to_many(Post::tags, Tag::name)` | No column: a `#[belongs_to_many]` relation | Those of `Select::relationship`, and `min_items`, `max_items`, `max_items_for_processing` |
-| `CheckboxList` | A list | `options`, `enum_options`, `default`, `columns`, `bulk_toggleable`, `max_items_for_processing` |
+| `CheckboxList` | A list | `options`, `enum_options`, `default`, `default_with`, `columns`, `bulk_toggleable`, `max_items_for_processing` |
 | `CheckboxList::belongs_to_many(User::categories, Category::name)` | No column: a `#[belongs_to_many]` relation | `columns`, `bulk_toggleable`, `max_items_for_processing` |
-| `Radio` | Any column that a form writes, but a list | `options`, `enum_options`, `descriptions`, `inline`, `default`; on a `bool`, `boolean` |
-| `ToggleButtons` | Any column that a form writes | `options`, `colors`, `icons`, `grouped`, `default`; on a list, `multiple`; on a `bool`, `boolean` |
-| `Toggle` | `bool` | `on_icon`, `off_icon`, `on_color`, `off_color`, `inline`, `default` |
-| `Checkbox` | `bool` | `accepted`, `declined`, `default` |
-| `DateTimePicker` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | `without_time`, `without_seconds`, `timezone`, `min_date`, `max_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default` |
+| `Radio` | Any column that a form writes, but a list | `options`, `enum_options`, `descriptions`, `inline`, `default`, `default_with`; on a `bool`, `boolean` |
+| `ToggleButtons` | Any column that a form writes | `options`, `colors`, `icons`, `grouped`, `default`, `default_with`; on a list, `multiple`; on a `bool`, `boolean` |
+| `Toggle` | `bool` | `on_icon`, `off_icon`, `on_color`, `off_color`, `inline`, `default`, `default_with` |
+| `Checkbox` | `bool` | `accepted`, `declined`, `default`, `default_with` |
+| `DateTimePicker` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | `without_time`, `without_seconds`, `seconds`, `timezone`, `min_date`, `max_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default`, `default_with` |
 | `DatePicker` | Those of `DateTimePicker`, which it is without the time | Those of `DateTimePicker` |
-| `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `default` |
-| `ColorPicker` | `String`, `Option<String>` | `default` |
-| `Hidden` | Any column that a form writes | `default` |
+| `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `seconds`, `default`, `default_with` |
+| `ColorPicker` | `String`, `Option<String>` | `default`, `default_with` |
+| `Hidden` | Any column that a form writes | `default`, `default_with` |
 | `Hidden::fill_on_create(Post::user_id, \|user: &User\| user.id)` | Any column that a form writes | None: no page shows or sends it |
 | `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `accepted_file_types`, `max_size_kb`; on a list, `reorderable` |
 | `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
-| `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `default`, the text rules |
-| `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions`, `max_items_for_processing` |
+| `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `default`, `default_with`, the text rules |
+| `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions`, `max_items_for_processing`, `trim`, `without_trim`, `strip_characters` |
 | `KeyValue` | `Json<BTreeMap<String, String>>`, or an `Option` of one | `key_label`, `value_label`, `key_placeholder`, `value_placeholder` |
 | `Repeater` | A `Json<Vec<T>>` of a struct that derives `halogen::Input`, or an `Option` of one | `schema`, `item_label`, `add_action_label`, `min_items`, `max_items`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `without_adding`, `without_deleting`, `max_items_for_processing`, `without_max_items_for_processing` |
 | `Repeater::has_many(Meetup::agenda_items)` | No column: a `#[has_many]` relation | Those of `Repeater`, and `order_column` |
 | `Builder` | A `Json<Vec<E>>` of an enum that derives `halogen::Blocks`, or an `Option` of one | `block`, and the options of `Repeater` but `schema` and `item_label` |
+
+A field binds to a resource's [extra input](resources.md#extra-inputs) as it binds to a column of the input's Rust type, as `TextInput::new(StaffInput::password_confirmation)` on a `String`: the form validates the value and hands it to the resource's hooks, and never writes it.
 
 When no field fits, a [custom field](plugins.md#custom-fields-columns-and-entries) puts a control of your own in the form. A Rust type names the control and types the props it receives, and your asset module draws it, either as a component of the panel's [renderer](renderers.md), which with `halogen-react` is a React component, or as a framework-free custom element, which every renderer hosts. Whichever draws it, the panel puts the label, the helper text and the error around the control, and the server validates the field, evaluates its conditions and writes its value as it does a built-in field's.
 
@@ -75,9 +77,7 @@ Whatever it edits, a field takes the same options for its label, its explanation
 
 An option that shows an icon, such as `hint_icon`, `prefix_icon` or `on_icon`, takes a `halogen::Icon`: one of lucide's, such as `Icon::Globe`, or `Icon::custom("forge-anvil")`, an icon that the application's asset module registers (see [Icons](panel.md#icons)).
 
-A field that the table above lists with `default` opens the create page with that value, unless the page's URL [fills the field](resources.md#linking-to-a-resources-pages), and a create writes the default when its input leaves the field out.
-
-Every field shares more options, each with a section of its own: the [rules](#validation) that don't depend on text, numbers or dates, [who sees and changes](#who-sees-and-changes-a-field) the field, its [conditions](#conditions), the [transforms](#derived-and-transformed-values) of its value, and its [live hook](#live-fields).
+Every field shares more options, each with a section of its own: its [default](#defaults), the [rules](#validation) that don't depend on text, numbers or dates, [who sees and changes](#who-sees-and-changes-a-field) the field, its [conditions](#conditions), the [transforms](#derived-and-transformed-values) of its value, and its [live hook](#live-fields). The panel sets a few defaults of every form's fields, such as whether text is trimmed and pickers show seconds, which a field's own options override (see [Form defaults](panel.md#form-defaults)).
 
 ### Actions beside a field
 
@@ -144,6 +144,53 @@ impl StaffResource {
 }
 # fn main() {}
 ```
+
+## Defaults
+
+A field that the table above lists with `default` opens the create page with a value, unless the page's URL [fills the field](resources.md#linking-to-a-resources-pages), and a create writes that value when its input leaves the field out. `default(value)` gives the same value to everyone, as a new post starts as a draft. `default_with(|user: &User| ..)` computes it as the create page opens, from the user who opens it and from anything else that the moment knows, such as the time; the closure takes the panel's user type, and returns any value that the column takes, so `None` leaves an `Option` column empty. The user may still change it. A value that isn't the user's to choose, such as a post's author, belongs to [`Hidden::fill_on_create`](#who-sees-and-changes-a-field) instead, which no page shows.
+
+The Forge's newsletter goes out on Monday mornings, so a new issue starts scheduled for 08:00 on the next Monday, in the newsletter's time zone:
+
+```rust
+# use app::*;
+use halogen::form::{DateTimePicker, Form, TextInput};
+use halogen::table::{Table, TextColumn};
+use laravel::time::tz::TimeZone;
+use laravel::time::{Timestamp, Weekday};
+
+use crate::models::{Issue, IssuePolicy, User};
+
+/// The time zone that the newsletter goes out in.
+const SEND_ZONE: &str = "Asia/Ho_Chi_Minh";
+
+/// 08:00 on the Monday after today, in the newsletter's time zone.
+fn next_monday_morning() -> Option<Timestamp> {
+    let zone = TimeZone::get(SEND_ZONE).ok()?;
+    let today = laravel::now().timestamp().to_zoned_datetime(zone.clone()).date();
+    let monday = today.nth_weekday(1, Weekday::Monday).ok()?;
+    Some(monday.at(8, 0, 0, 0).to_zoned_datetime(zone).ok()?.timestamp())
+}
+
+#[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = Issue::subject)]
+impl IssueResource {
+    fn form(form: Form<Issue>) -> Form<Issue> {
+        form.components((
+            TextInput::new(Issue::subject).required().max_length(150),
+            DateTimePicker::new(Issue::send_at)
+                .label("Send at")
+                .timezone(SEND_ZONE)
+                .default_with(|_: &User| next_monday_morning()),
+        ))
+    }
+
+    fn table(table: Table<Issue>) -> Table<Issue> {
+        table.columns((TextColumn::new(Issue::subject).searchable(),))
+    }
+}
+# fn main() {}
+```
+
+A value that the column doesn't take, from `default` or from `default_with`, is a server error as the create page opens, and a closure of another user type is one as well.
 
 ## Text
 
@@ -215,6 +262,12 @@ impl PostResource {
 # fn main() {}
 ```
 
+### Trimming and stripping
+
+People paste text with stray spaces around it. `TextInput`, `Textarea` and `TagsInput` trim the whitespace at the start and end of their text, and of each tag, on the server before the form validates it. A title of spaces alone is therefore no title, so `required` fails on it, and the spaces around a pasted headline or address never reach the database. The text that is left empty on an `Option` column is stored as `None`, as an empty input is. The Forge's post titles and subscribers' addresses are trimmed this way, with no option.
+
+`without_trim()` keeps the whitespace of one field, for text where it means something, and `trim()` trims a field in a panel whose [form defaults](panel.md#form-defaults) turn trimming off. A password is never trimmed, since its spaces are part of it. `strip_characters([",", " "])` removes the characters it lists wherever they appear in the text, before the trim, as for a number that the user types with separators; each call adds to the characters of the ones before. Both happen before the field's [`dehydrate_state`](#derived-and-transformed-values) and its rules, so the rules check the cleaned text.
+
 ## Choices
 
 `Select`, `Radio`, `CheckboxList` and `ToggleButtons` choose among options. The server accepts no value outside a field's options, and an option whose value the column's type can't hold panics as the panel builds the form, so a mistyped option stops the boot.
@@ -260,7 +313,7 @@ pub enum Visibility {
 
 `Visibility::options()` lists the variants with their labels, for `ToggleButtons::options`, a table column's `labels` or a filter's `options`. `HasColor` and `HasIcon` need a color and an icon on every variant, while `HasDescription` leaves a variant without `#[description]` undescribed. `Visibility::colors()`, `Visibility::icons()` and `Visibility::descriptions()` list them in the variants' order: the colors and icons for toggle buttons, badges and icons, and the descriptions for a radio. A value then looks the same on its form's buttons, in the list and on its View page, as a post's stage does. A builder takes these lists rather than reading the enum's traits itself, because Rust has no specialization that could tell an enum that derives them from one that doesn't.
 
-The choice fields share a few options. On a `bool` column, `boolean()` offers "Yes" and "No". `option_groups` files options under headings, and `disable_option_when` shows options that neither the user nor a write may choose. On a list column, `multiple()` takes several options, between `min_items` and `max_items` of them. A write that sends a multiple select, a checkbox list or a tags input more than 500 values is a `422` on the field before a single value is read; `max_items_for_processing` moves that cap and `without_max_items_for_processing()` lifts it. A select's `default_for(|user: &User| ..)` opens the create page with a value that depends on who opens it, which they may still change; a value that isn't theirs to choose belongs to [`Hidden::fill_on_create`](#who-sees-and-changes-a-field).
+The choice fields share a few options. On a `bool` column, `boolean()` offers "Yes" and "No". `option_groups` files options under headings, and `disable_option_when` shows options that neither the user nor a write may choose. On a list column, `multiple()` takes several options, between `min_items` and `max_items` of them. A write that sends a multiple select, a checkbox list or a tags input more than 500 values is a `422` on the field before a single value is read; `max_items_for_processing` moves that cap and `without_max_items_for_processing()` lifts it.
 
 Each field also shows its options in its own way. A `Radio` explains each option under it with `descriptions`, and `inline()` sets the options in a row. `ToggleButtons` shows them as buttons with `icons` and `colors`, and `grouped()` joins the buttons into one control. `Toggle` switches a `bool` on and off, with `on_icon`, `off_icon`, `on_color` and `off_color`. `Checkbox` checks a `bool`: `accepted()` requires it checked, as terms are, and `declined()` requires it unchecked.
 
@@ -418,7 +471,9 @@ impl PostResource {
 
 A day and a wall time have no zone. A `civil::DateTime` column gets a wall time from the picker, a date and a time of day that no time zone moves, and a `civil::Date` column gets a day. `DatePicker` picks a day too: it is `DateTimePicker` with `without_time()`. A day picked for a `Timestamp` column is stored as its midnight UTC, so that it reads the same in every zone, and one picked for a `civil::DateTime` column as its midnight. `timezone` on a `civil::Date` or `civil::DateTime` column therefore panics as the panel builds the form.
 
-`min_date` and `max_date` bound the days that the picker offers, and the server holds a save to the same bounds. It takes an instant's day in the picker's zone and a wall time's day as it stands, and a picker without the time compares the day it picked. `after`, `after_or_equal`, `before` and `before_or_equal` have the server compare the value with another date field's. For a `civil::Time` column, `TimePicker` picks a time of day, and on it as on `DateTimePicker`, `without_seconds()` leaves the seconds out.
+`min_date` and `max_date` bound the days that the picker offers, and the server holds a save to the same bounds. It takes an instant's day in the picker's zone and a wall time's day as it stands, and a picker without the time compares the day it picked. `after`, `after_or_equal`, `before` and `before_or_equal` have the server compare the value with another date field's. For a `civil::Time` column, `TimePicker` picks a time of day.
+
+A `DateTimePicker` and a `TimePicker` show the seconds unless the panel's [form defaults](panel.md#form-defaults) leave them out. `without_seconds()` leaves them out of one picker, and `seconds()` shows them on one picker of a panel that leaves them out; without the seconds, the time that the picker writes has none. The Forge's panel sets every picker to the minute with `FormDefaults::new().without_seconds()`, since its posts, meetups, agenda slots and issues are scheduled to the minute.
 
 Every Forge meetup happens on Hanoi time, so its pickers keep to Hanoi's zone even for an organiser who works from elsewhere, and a post is published no earlier than the day the magazine was founded:
 
@@ -444,15 +499,10 @@ impl MeetupResource {
             DateTimePicker::new(Meetup::starts_at)
                 .required()
                 .timezone(TIMEZONE)
-                .without_seconds()
                 .prefix_icon(Icon::Clock),
-            DateTimePicker::new(Meetup::ends_at)
-                .timezone(TIMEZONE)
-                .without_seconds()
-                .after(Meetup::starts_at),
+            DateTimePicker::new(Meetup::ends_at).timezone(TIMEZONE).after(Meetup::starts_at),
             DateTimePicker::new(Meetup::registration_closes_at)
                 .timezone(TIMEZONE)
-                .without_seconds()
                 .before_or_equal(Meetup::starts_at)
                 .helper_text("Registration closes by the start."),
         )),))
@@ -609,7 +659,7 @@ impl MeetupResource {
                 .schema(|slot: Form<AgendaItem>| {
                     slot.columns(3).components((
                         TextInput::new(AgendaItem::title).required().max_length(255),
-                        TimePicker::new(AgendaItem::starts_at).required().without_seconds(),
+                        TimePicker::new(AgendaItem::starts_at).required(),
                         TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                     ))
                 })
@@ -876,7 +926,6 @@ impl IssueResource {
                         DateTimePicker::new(Issue::send_at)
                             .label("Send at")
                             .timezone("Asia/Ho_Chi_Minh")
-                            .without_seconds()
                             .visible_when(field(Issue::status).eq("scheduled"))
                             .required_when(field(Issue::status).eq("scheduled")),
                     )),
@@ -892,7 +941,7 @@ impl IssueResource {
 
 ### Saving a section alone
 
-On the edit page, a section whose `footer_actions` hold `SaveSectionAction` shows a Save button under its fields. The button sends the section's fields alone, with the version that the page opened at, through the same update as the page's own save: the same policy, validation, hooks, [version check](resources.md#stale-saves) and toast. The other fields keep the user's changes in the form, unsaved, and the page stays on the record. A staff member's settings read down a list of tabs, and a new password saves on its own while the changes to the profile wait:
+On the edit page, a section whose `footer_actions` hold `SaveSectionAction` shows a Save button under its fields. The button sends the section's fields alone, with the version that the page opened at, through the same update as the page's own save: the same policy, validation, hooks, [version check](resources.md#stale-saves) and toast. The other fields keep the user's changes in the form, unsaved, and the page stays on the record. A staff member's settings read down a list of tabs, and a new password, typed twice, saves on its own while the changes to the profile wait:
 
 ```rust
 # use app::*;
@@ -900,10 +949,25 @@ use halogen::Icon;
 use halogen::action::SaveSectionAction;
 use halogen::form::{Form, Operation, Section, Tab, Tabs, TextInput, Textarea};
 use halogen::table::{Table, TextColumn};
+use serde::{Deserialize, Serialize};
 
 use crate::models::{User, UserPolicy};
 
-#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
+/// What the staff form asks besides the user's columns.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct StaffInput {
+    /// The new password typed again, which nothing stores.
+    #[serde(default)]
+    pub password_confirmation: String,
+}
+
+#[halogen::resource(
+    model = User,
+    policy = UserPolicy,
+    input = StaffInput,
+    slug = "staff",
+    record_title_attribute = User::name
+)]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((Tabs::new()
@@ -923,7 +987,7 @@ impl StaffResource {
                         .required_on(Operation::Create)
                         .min_length(8)
                         .confirmed(),
-                    TextInput::virtual_field("password_confirmation")
+                    TextInput::new(StaffInput::password_confirmation)
                         .label("Confirm password")
                         .password(),
                 )),))),))
@@ -942,20 +1006,21 @@ Every rule of a field runs on the server, in Laravel for Rust's validator:
 
 | Rules | What they check |
 |---|---|
-| `required()`, `required_on(Operation::Create)` | That the field has a value, on every page or on one. [Conditions](#conditions) add `required_when`, and `required_if(Post::stage, Stage::Ready)` is a `required_when(field(Post::stage).eq(..))` whose value the column types. |
+| `required()`, `required_on(Operation::Create)` | That the field has a value, on every page or on one. [Conditions](#conditions) add `required_when`, and `required_if(Post::stage, Stage::Ready)` is a `required_when(field(Post::stage).eq(..))` whose value the column types. Text that is only whitespace has no value once the field [trims](#trimming-and-stripping) it. |
 | `unique()`, `unique_where(\|rule\| ..)` | That no other row of the model's table, on its connection, holds the value, leaving out the record being edited. `unique_where` narrows the rows it compares through laravel-rust's `Unique` builder. |
 | `min_length`, `max_length`, `length`, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `ip`, `json`, `hex_color`, `one_of`, `not_one_of` | The length of the text, its shape, or its value. |
-| `confirmed()`, `same(User::email)`, `prohibited()`, `prohibited_if`, `prohibited_unless`, `prohibits` | The value against the values of other fields, each named by its typed column; `confirmed()` compares `password` with a `password_confirmation` field. Numbers and dates compare in their own ways (see [Text](#text) and [Dates and times](#dates-and-times)). |
+| `confirmed()`, `same(User::email)`, `prohibited()`, `prohibited_if`, `prohibited_unless`, `prohibits` | The value against the values of other fields, each named by its typed column; `confirmed()` compares `password` with the `password_confirmation` field, which is most often an [extra input](resources.md#extra-inputs) of the resource. Numbers and dates compare in their own ways (see [Text](#text) and [Dates and times](#dates-and-times)). |
 | `rule(Rule::starts_with(["https://"]))` | Whatever another `laravel::validation::Rule` checks. |
 
 `validation_attribute("stream address")` names the field in its messages, and `validation_message(RuleKind::Unique, "..")` rewords one kind of rule. To spare the user a round trip, the browser checks `required`, the length limits, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `hex_color`, a number's bounds and step, and the input types before the server does. It compiles a `regex` with JavaScript's `v` flag, so anchor the pattern and escape a `-` that ends a character class. A `rule(..)` runs on the server alone. Rules that need the acting user or the record go in the resource's [`rules`](resources.md#rules-that-need-the-user).
 
-No two top-level categories of The Forge share a name, a category's slug keeps clear of the website's own paths, and a staff member types a password twice:
+No two top-level categories of The Forge share a name, a category's slug keeps clear of the website's own paths, and a staff member types a password twice, in a confirmation that no column stores:
 
 ```rust
 # use app::*;
 use halogen::form::{Form, Operation, RuleKind, TextInput};
 use halogen::table::{Table, TextColumn};
+use serde::{Deserialize, Serialize};
 
 use crate::models::{Category, CategoryPolicy, User, UserPolicy};
 
@@ -983,7 +1048,21 @@ impl CategoryResource {
     }
 }
 
-#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
+/// What the staff form asks besides the user's columns.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct StaffInput {
+    /// The new password typed again, which nothing stores.
+    #[serde(default)]
+    pub password_confirmation: String,
+}
+
+#[halogen::resource(
+    model = User,
+    policy = UserPolicy,
+    input = StaffInput,
+    slug = "staff",
+    record_title_attribute = User::name
+)]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((
@@ -995,7 +1074,9 @@ impl StaffResource {
                 .required_on(Operation::Create)
                 .min_length(8)
                 .confirmed(),
-            TextInput::virtual_field("password_confirmation").label("Confirm password").password(),
+            TextInput::new(StaffInput::password_confirmation)
+                .label("Confirm password")
+                .password(),
         ))
     }
 
@@ -1055,7 +1136,9 @@ impl PostResource {
 # fn main() {}
 ```
 
-A `Hidden` field's value comes from the browser like any other input, so a user can change it. A value that the user may not choose, such as a post's author, belongs to `Hidden::fill_on_create`: `Hidden::fill_on_create(Post::user_id, |user: &User| user.id)` writes what the closure returns for the user who creates the record, whatever the input holds. No page shows or sends it, and an update leaves the column as it is, so another field of the same column, such as the read-only author select of [Relationships](#relationships), hidden on the create page, shows the value on the edit and View pages. It counts as a `default` for a column that the model requires. The closure takes the panel's user type, and a closure of another type is a server error when a create runs. A check that needs the user and the submitted values together belongs in the resource's [`rules`](resources.md#rules-that-need-the-user).
+A whole form can stop changing its record. `Form::disabled_when(condition)` takes a [condition](#conditions) over the stored record that the edit page opens, as in `form.disabled_when(field(Post::published).is_true())`: while it holds, the edit page shows every field read-only, and an update writes none of them. The create page, which has no record yet, never disables the form. A resource's [`form_locked`](resources.md#locking-the-form) does the same from the record and the user, under a warning that says why, and refuses the update with its reason, which suits a lock that the user should understand, such as The Forge's sent issues.
+
+A `Hidden` field's value comes from the browser like any other input, so a user can change it. A value that the user may not choose, such as a post's author, belongs to `Hidden::fill_on_create`: `Hidden::fill_on_create(Post::user_id, |user: &User| user.id)` writes what the closure returns for the user who creates the record, whatever the input holds. No page shows or sends it, and an update leaves the column as it is, so another field of the same column, such as the read-only author select of [Relationships](#relationships), hidden on the create page, shows the value on the edit and View pages. It counts as a default for a column that the model requires. The closure takes the panel's user type, and a closure of another type is a server error when a create runs. A check that needs the user and the submitted values together belongs in the resource's [`rules`](resources.md#rules-that-need-the-user).
 
 ## Conditions
 
@@ -1073,6 +1156,8 @@ A condition reads the form's values and decides, as the user types, whether a fi
 The column's type also bounds what a comparison compares with. A number compares with a number of any type or with a number field, and a date with a value or a field of its own type, such as `field(Post::published_at).lt(Timestamp::now())`, so a comparison of a number with a date, or of an instant with a calendar date, doesn't compile. A field without a value compares with nothing: every comparison fails for it, and the comparison's `not` holds. A select's value compares as the text it submits, so `eq("ready")` matches the `Stage::Ready` option, while a select of numbers compares as numbers.
 
 Conditions are evaluated twice: by the browser while the user edits the form, with no request and no code to run, and by the server as it validates. A field that a condition hides or disables is neither validated nor written, and the other conditions read it as `null`. When conditions read each other in a cycle, even through a field that a comparison reads, the panel fails to boot.
+
+`dehydrated_when_hidden()` keeps a field's value while a condition hides it: the form submits it, the server validates and writes it as it does a shown field's, and the other conditions read it. It suits a value that a later choice only takes out of sight, which the record keeps for when the choice changes back. A field that its page hides, or that is disabled or read-only, still submits nothing.
 
 A condition on a layout shows and hides every component it holds, as the `Group` below does with an online meetup's stream. A `Callout` with a condition shows its notice only while the condition holds, as the meetup's warns once the sponsors' seats fill the whole capacity:
 
@@ -1150,12 +1235,17 @@ impl MeetupResource {
 
 ## Derived and transformed values
 
-A value doesn't always come straight from the user. A field can follow another one, or change its value on the way to the database and on the way to the page:
+A value doesn't always come straight from the user. A field can follow other fields, or change its value on the way to the database and on the way to the page:
 
-- `derive_from(Category::name, Derive::Slug)` fills a `TextInput` or a `Textarea` from another text field as the user types, until the user edits it: `Derive::Slug` as a URL slug, `Derive::Copy` as it is, and `Derive::Lowercase` in lowercase. The browser derives the value, and the server validates it as any other. A `ClientAction::set` beside the field derives it again on demand, such as after a rename (see [Actions beside a field](#actions-beside-a-field) and [Form actions](actions.md#form-actions)).
-- `dehydrate_state(|value| ..)` rewrites the JSON value that the form sends before it is validated and written, as The Forge lowercases a subscriber's email. `format_state(|value| ..)` rewrites the record's value before the edit and View pages show it, such as cents shown as a price. Calling either again adds a step after the ones before.
-- `Hidden` writes a value that no page shows: its `default` from the create page, and the record's own value from the edit page. It still comes from the browser, where the user can change it, so a value that isn't the user's to choose takes `Hidden::fill_on_create` (see [Who sees and changes a field](#who-sees-and-changes-a-field)).
+- `derive_from(Category::name, Derive::Slug)` fills a `TextInput` or a `Textarea` from another text field as the user types, until the user edits it: `Derive::Slug` as a URL slug, `Derive::Copy` as it is, `Derive::Lowercase` and `Derive::Uppercase` in one case, and `Derive::Trim` without the whitespace around it. `derive_from_template((Post::title, Post::excerpt), "{}: {}")` fills it from several fields, each `{}` taking the next column's value, or nothing while that field is empty, with `{{` and `}}` for braces; a template whose `{}` don't match its columns one for one fails the boot. The browser derives the value, and the server validates it as any other. A field whose value isn't the one it would derive as the page opens, such as a slug edited before, starts edited. A `ClientAction::set` beside the field derives it again on demand, such as after a rename (see [Actions beside a field](#actions-beside-a-field) and [Form actions](actions.md#form-actions)).
+- `dehydrate_state(|value| ..)` rewrites the JSON value that the form sends after the field has [trimmed and stripped](#trimming-and-stripping) it and before it is validated, as The Forge lowercases a subscriber's email. `format_state(|value| ..)` rewrites the record's value before the edit and View pages show it, such as cents shown as a price. Calling either again adds a step after the ones before.
+- `mutate_dehydrated_state(|email: String| ..)` changes the value once the form has validated it and before it is written, typed as its column's value, and for an [extra input](resources.md#extra-inputs), before the resource's hooks receive it. `after_state_hydrated(|name: String| ..)` changes the record's value, typed the same way, before the edit and View pages show it and before any `format_state`. A hook whose type isn't the column's fails the boot, and a stored value that doesn't read as the column's type is a server error. Calling either again adds a hook after the ones before.
+- `Hidden` writes a value that no page shows: its default from the create page, and the record's own value from the edit page. It still comes from the browser, where the user can change it, so a value that isn't the user's to choose takes `Hidden::fill_on_create` (see [Who sees and changes a field](#who-sees-and-changes-a-field)).
 - A change to several values at once, which reads the whole form and the record, belongs in the resource's [`mutate_before_create`, `mutate_before_save` and `mutate_before_fill`](resources.md#changing-the-forms-data) hooks.
+
+On its way to the database, a submitted value goes through the field's stripping and trimming, its `dehydrate_state` steps, its rules, and then its `mutate_dehydrated_state` hooks. On its way to the page, a stored value goes through the field's `after_state_hydrated` hooks and then its `format_state` steps.
+
+A tag's handle follows its name, and a subscriber's address is stored in lowercase:
 
 ```rust
 # use app::*;
@@ -1190,14 +1280,15 @@ impl TagResource {
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
         form.components((
-            // Stored lowercased, so that no reader subscribes twice in two cases.
+            // Trimmed, as every text field is, and stored lowercased, so that no reader subscribes
+            // twice in two cases.
             TextInput::new(Subscriber::email)
                 .email()
                 .required()
                 .unique()
                 .suffix_icon(Icon::Mail)
                 .dehydrate_state(|email| match email {
-                    Value::String(email) => Value::String(email.trim().to_lowercase()),
+                    Value::String(email) => Value::String(email.to_lowercase()),
                     other => other,
                 }),
             TextInput::new(Subscriber::first_name).required().max_length(100),

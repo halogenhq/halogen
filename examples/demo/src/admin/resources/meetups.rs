@@ -69,15 +69,12 @@ impl MeetupResource {
                     DateTimePicker::new(Meetup::starts_at)
                         .required()
                         .timezone(TIMEZONE)
-                        .without_seconds()
                         .prefix_icon(Icon::Clock),
                     DateTimePicker::new(Meetup::ends_at)
                         .timezone(TIMEZONE)
-                        .without_seconds()
                         .after(Meetup::starts_at),
                     DateTimePicker::new(Meetup::registration_closes_at)
                         .timezone(TIMEZONE)
-                        .without_seconds()
                         .before_or_equal(Meetup::starts_at)
                         .helper_text("Registration closes by the start."),
                 )),
@@ -194,7 +191,7 @@ impl MeetupResource {
                     .schema(|slot: Form<AgendaItem>| {
                         slot.columns(3).components((
                             TextInput::new(AgendaItem::title).required().max_length(255),
-                            TimePicker::new(AgendaItem::starts_at).required().without_seconds(),
+                            TimePicker::new(AgendaItem::starts_at).required(),
                             TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                         ))
                     })

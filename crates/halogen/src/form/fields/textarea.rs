@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, derived, field};
+use crate::form::{Field, derived, field, trimmed};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema;
 
@@ -20,8 +20,10 @@ impl<M> Textarea<M> {
         C: ModelColumn<M>,
         C::Value: Text,
     {
+        let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.set_trims();
         Self {
-            field: Field::new(column.name(), <C::Value as Text>::NULLABLE),
+            field,
             rows: None,
             autosize: false,
             model: PhantomData,
@@ -32,6 +34,20 @@ impl<M> Textarea<M> {
     /// the field out. A required column needs one, unless the field is required on create.
     pub fn default(mut self, value: impl Into<String>) -> Self {
         self.field.set_default(value.into().into());
+        self
+    }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.signature.clone())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        S: Into<String>,
+    {
+        self.field.set_default_with(default, |value| Some(value.into().into()));
         self
     }
 
@@ -63,6 +79,7 @@ impl<M> Textarea<M> {
 
 field!(Textarea);
 derived!(Textarea);
+trimmed!(Textarea);
 text_rules!(Textarea);
 
 #[cfg(test)]

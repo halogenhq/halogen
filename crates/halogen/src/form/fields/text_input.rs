@@ -6,7 +6,7 @@ use laravel::validation::Rule;
 use serde_json::{Number, Value};
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, FormValue, RuleKind, derived, field};
+use crate::form::{Field, FormValue, RuleKind, derived, field, trimmed};
 use crate::model_column::{ModelColumn, Numeric, Text, TextInputValue};
 use crate::schema::{self, Icon, InputMode, TextInputType};
 
@@ -70,7 +70,8 @@ impl<M, V> TextInput<M, V> {
         C: ModelColumn<M, Value = V>,
         C::Value: TextInputValue,
     {
-        let mut input = Self::with_field(Field::new(column.name(), V::NULLABLE));
+        let mut input = Self::with_field(Field::of(&column, V::NULLABLE));
+        input.field.set_trims();
         if V::PASSWORD {
             input.masked = true;
             input.field.set_password();
@@ -106,22 +107,6 @@ impl<M, V> TextInput<M, V> {
             model: PhantomData,
             value: PhantomData,
         }
-    }
-}
-
-impl<M> TextInput<M, String> {
-    /// A text input that no column holds, named `name`, such as the `password_confirmation` that
-    /// [`confirmed`](Self::confirmed) on `password` compares with:
-    ///
-    /// ```ignore
-    /// TextInput::new(User::password).password().confirmed(),
-    /// TextInput::virtual_field("password_confirmation").label("Confirm password").password(),
-    /// ```
-    ///
-    /// Its rules validate it as any other field's, and the form never writes it. The edit page starts
-    /// it empty, and the View page, which shows the record, leaves it out.
-    pub fn virtual_field(name: &'static str) -> Self {
-        Self::with_field(Field::new_virtual(name))
     }
 }
 
@@ -335,6 +320,20 @@ impl<M, V, S> TextInput<M, V, S> {
         self
     }
 
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.name.clone())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        D: TextInputDefault<V>,
+    {
+        self.field.set_default_with(default, |value| Some(value.into_value()));
+        self
+    }
+
     fn to_builtin(&self) -> schema::TextInput {
         let rules = self.field.field_rules();
         schema::TextInput {
@@ -365,6 +364,7 @@ impl<M, V, S> TextInput<M, V, S> {
 
 field!(TextInput<V, S>);
 derived!(TextInput<V, S>);
+trimmed!(TextInput<V, S>);
 super::affix_actions!(TextInput<V, S>);
 text_rules!(TextInput<V, S> where V: Text);
 

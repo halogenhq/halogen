@@ -476,15 +476,23 @@ impl<M: 'static> Form<M> {
 #[derive(Debug)]
 pub struct FormInput {
     values: Map<String, Value>,
+    inputs: Map<String, Value>,
     errors: InvalidInput,
 }
 
 impl FormInput {
-    /// Keeps only the fields in `writable`. Every other key is dropped.
-    fn new(mut values: Map<String, Value>, writable: &[&str]) -> Self {
+    /// Keeps only the fields in `writable`, and apart from them, the extra inputs in `inputs`. Every
+    /// other key is dropped.
+    fn new(mut values: Map<String, Value>, writable: &[&str], inputs: &[&str]) -> Self {
+        let extra = values
+            .iter()
+            .filter(|(field, _)| inputs.contains(&field.as_str()))
+            .map(|(field, value)| (field.clone(), value.clone()))
+            .collect();
         values.retain(|field, _| writable.contains(&field.as_str()));
         Self {
             values,
+            inputs: extra,
             errors: InvalidInput::new(),
         }
     }
@@ -518,7 +526,11 @@ impl FormInput {
     /// A Precognition request validates only the fields it names, and keeps only those (see
     /// [`stop_precognition`](Self::stop_precognition)). A create also writes the value that each
     /// [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create) gives for `user`, which no
-    /// input holds.
+    /// input holds. An edit of a record over which the form's
+    /// [`disabled_when`](crate::form::Form::disabled_when) holds writes no field.
+    ///
+    /// Each valid value then goes through its field's `mutate_dehydrated_state`. The values of the
+    /// resource's extra inputs are kept apart, for [`take_input`](Self::take_input).
     #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
     pub async fn validate<M: 'static, U: Send + Sync + 'static, R: Into<Rule>>(
         form: &Form<M>,
@@ -534,6 +546,9 @@ impl FormInput {
         let mut access = form.access(user).await?;
         if let Some(saved) = saved_alone().filter(|_| operation == Operation::Edit) {
             access.lock_others(form, &saved);
+        }
+        if operation == Operation::Edit && record.is_some_and(|record| form.is_disabled_for(record)) {
+            access.lock_others(form, &[]);
         }
         let (states, mut input) = form.resolve(operation, input, record, &access, imported)?;
         let rules = form
@@ -564,7 +579,17 @@ impl FormInput {
                 writable.push(name);
             }
         }
-        let mut input = Self::new(input, &writable);
+        for field in form.fields() {
+            if let Some(value) = input.remove(field.name()) {
+                input.insert(field.name().to_owned(), field.mutate_dehydrated_state(value)?);
+            }
+        }
+        let inputs: Vec<&str> = form
+            .fields()
+            .filter(|field| field.is_extra_input())
+            .map(|field| field.name())
+            .collect();
+        let mut input = Self::new(input, &writable, &inputs);
         if let Some(precognition) = precognition {
             input.values.retain(|field, _| precognition.validates(field));
         }
@@ -646,6 +671,7 @@ impl FormInput {
         }
         let mut copy = Self {
             values: self.values.clone(),
+            inputs: Map::new(),
             errors: InvalidInput::new(),
         };
         decode(&mut copy);
@@ -685,6 +711,18 @@ impl FormInput {
             self.errors.add(field, format!("The {field} field is invalid."));
         }
         input
+    }
+
+    /// Decodes the validated values of the resource's extra inputs into its input `I`, which the
+    /// generated write path hands to its hooks. An extra input that the form didn't submit, such as
+    /// one that a condition hid, is missing, which `#[serde(default)]` on its field fills in.
+    ///
+    /// # Errors
+    ///
+    /// A `422` for a value that isn't one of its field's type, and a `400` for values that don't fit
+    /// `I`, such as a missing field without a default.
+    pub fn take_input<I: crate::Input>(&mut self) -> laravel::Result<I> {
+        I::decode(std::mem::take(&mut self.inputs))
     }
 
     /// The validated values, as their fields write them, for an input that isn't a model, such as a
@@ -803,7 +841,7 @@ mod tests {
 
     fn input(value: Value, writable: &[&str]) -> FormInput {
         let Value::Object(values) = value else { unreachable!() };
-        FormInput::new(values, writable)
+        FormInput::new(values, writable, &[])
     }
 
     #[test]

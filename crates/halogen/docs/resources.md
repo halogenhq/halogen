@@ -8,8 +8,10 @@
 - [Labels, URLs and navigation](#labels-urls-and-navigation)
 - [The View page](#the-view-page)
 - [Rules that need the user](#rules-that-need-the-user)
+- [Locking the form](#locking-the-form)
 - [Hooks](#hooks)
 - [Changing the form's data](#changing-the-forms-data)
+- [Extra inputs](#extra-inputs)
 - [Saving the form](#saving-the-form)
 - [After a save](#after-a-save)
 - [Stale saves](#stale-saves)
@@ -132,6 +134,7 @@ The macro's arguments, with what each one is when left out:
 |---|---|
 | `model`, `policy` | Never: both are required. |
 | `user` | `crate::models::User`, the panel's user model. |
+| `input` | None. A struct that derives `halogen::Input`, whose fields are the form's [extra inputs](#extra-inputs), the values that no column holds, as `input = SubscriberInput`. |
 | `slug` | The model's name in the plural and in kebab case, as `categories` or `agenda-items`. It is the resource's segment of the URL. |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "category", "categories" and "Categories". |
 | `navigation_icon` | None. One of the [Lucide icons](https://lucide.dev/icons), as `Icon::Folder`. |
@@ -156,6 +159,7 @@ The macro's arguments, with what each one is when left out:
 | `infolist(infolist: Infolist<M>) -> Infolist<M>` | The [entries](entries.md) that the View page shows instead of the read-only form. |
 | `query(query: Builder<M>, user: &User) -> Builder<M>` | The records that the user may reach (see [Scoping the records](#scoping-the-records)). |
 | `rules(user: &User, record: Option<&M>) -> Rules<M>` | Rules beside the fields' own, which may depend on the user and the record (see [Rules that need the user](#rules-that-need-the-user)). |
+| `form_locked(record: &M, user: &User) -> Option<String>` | Why the record's form no longer changes it, if it doesn't (see [Locking the form](#locking-the-form)). |
 | `before_create`, `after_create`, `before_save`, `after_save`, `before_delete`, `after_delete` | The [hooks](#hooks) that run before and after a write. |
 | `mutate_before_create`, `mutate_before_save`, `mutate_before_fill` | [Changes to the form's data](#changing-the-forms-data), before a write and before a page shows a record. |
 | `create_page_redirect`, `edit_page_redirect` | The pages that the create and edit pages go to once they save (see [After a save](#after-a-save)). |
@@ -169,7 +173,7 @@ The macro's arguments, with what each one is when left out:
 | `export`, `import` | The [export and the import](#exports-and-imports) of the list. |
 | `#[filter("name")]` methods | What a [`QueryFilter`](filters.md#query-filters) of that name does to the query. |
 
-The hooks, the changes to the form's data and `navigation_badge` may be `async`, since they may query the database. Every other function describes the resource rather than running anything, so none of them is `async`.
+The hooks, the changes to the form's data, `form_locked` and `navigation_badge` may be `async`, since they may query the database. Every other function describes the resource rather than running anything, so none of them is `async`.
 
 A page whose actions the resource doesn't list shows its defaults. Each row's menu offers Edit and Delete, and the toolbar a bulk delete, which checks the policy's `delete` for each selected record. The list's header shows the import and the export that the resource configures, the edit page's header View and Delete, and the View page's header Edit. The create page's header shows nothing.
 
@@ -344,12 +348,46 @@ impl StaffResource {
 
 A value that the user never chooses, such as a post's author, needs no rule: `Hidden::fill_on_create(Post::user_id, |user: &User| user.id)` writes it on the server, whatever the input holds (see [Fields](fields.md#who-sees-and-changes-a-field)).
 
+## Locking the form
+
+Some records stop changing once they reach a certain state, while the user may still open them. `form_locked(record, user)` returns the reason why the record's form no longer changes it, or `None` while it does. For as long as it gives a reason, the edit page shows every field read-only under a warning with that reason, and an update of the record answers `409` with the reason, after the policy and before anything is validated or written, so the user's toast says why. The Forge sends each issue of its newsletter once, and a sent issue stays as its readers got it:
+
+```rust
+# use app::*;
+use halogen::form::{DateTimePicker, Form, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Issue, IssuePolicy, IssueStatus, User};
+
+#[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = Issue::subject)]
+impl IssueResource {
+    fn form(form: Form<Issue>) -> Form<Issue> {
+        form.components((
+            TextInput::new(Issue::subject).required().max_length(255),
+            DateTimePicker::new(Issue::send_at).label("Send at"),
+        ))
+    }
+
+    /// The readers already have a sent issue, so its form no longer changes it.
+    fn form_locked(issue: &Issue, _user: &User) -> Option<String> {
+        (issue.status == IssueStatus::Sent).then(|| "This issue has been sent, so it can't change.".to_owned())
+    }
+
+    fn table(table: Table<Issue>) -> Table<Issue> {
+        table.columns((TextColumn::new(Issue::subject).searchable(),))
+    }
+}
+# fn main() {}
+```
+
+`form_locked` may be `async` and may read the user, so a lock can spare an admin. The lock covers the form alone: the policy still decides who opens the edit page and who deletes the record, and the record's actions run under their own authorization. A form that locks itself by its values, with no reason to give, uses [`Form::disabled_when`](fields.md#who-sees-and-changes-a-field) instead, and a [`before_save`](#hooks) hook refuses a save that depends on what the user changed.
+
 ## Hooks
 
 A create or an update goes through these steps, and the hooks have their places among them:
 
-1. The policy authorizes the write. An update also locks the record and checks its [version](#stale-saves).
-2. The form's fields and `rules` validate the input, and its uploads are stored.
+1. The policy authorizes the write. An update also refuses a record whose [form is locked](#locking-the-form), then locks the record and checks its [version](#stale-saves).
+2. The form's fields and `rules` validate the input, its [extra inputs](#extra-inputs) are decoded, and its uploads are stored.
 3. `mutate_before_create(data, user)` or `mutate_before_save(data, record, user)` [changes the form's data](#changing-the-forms-data).
 4. `before_create(user)` or `before_save(record, user)` runs; `before_save` sees the record as it stood before the save.
 5. The model's setters write the record, one for each field of the form, so the model's own hooks and events run as they do for any other write, and the relationships that the form edits are synced.
@@ -500,7 +538,84 @@ fn stamp_publication(data: &mut FormData<Post>) {
 # fn main() {}
 ```
 
-When a value depends on nothing but who creates the record, it needs no hook: [`Hidden::fill_on_create`](fields.md#who-sees-and-changes-a-field) sets it on its field.
+When a value depends on nothing but who creates the record, it needs no hook: [`Hidden::fill_on_create`](fields.md#who-sees-and-changes-a-field) sets it on its field. A change to a single field's value, such as an address stored lowercased, belongs on the field itself (see [Derived and transformed values](fields.md#derived-and-transformed-values)).
+
+## Extra inputs
+
+A form can ask for values that no column of the model holds, such as a password typed twice or whether to send an email. These are the resource's extra inputs: the fields of a struct that derives `halogen::Input`, which the macro's `input` argument names. A field binds to one of them exactly as it binds to a column, as `Toggle::new(SubscriberInput::send_confirmation)`, so the input's Rust type decides which fields take it, and its value is validated with the rest of the form and never written to the record. Once the input is valid, the write decodes the struct, and the hooks that take it receive it typed, just before the user:
+
+- `before_create(input, user)` and `after_create(record, input, user)`;
+- `before_save(record, input, user)` and `after_save(record, input, user)`;
+- `mutate_before_create(data, input, user)` and `mutate_before_save(data, record, input, user)`.
+
+The Forge's community team adds readers who signed up by phone or at a meetup's desk, some of whom confirmed their address there and need no confirmation email:
+
+```rust
+# use app::*;
+use halogen::form::{Form, Operation, Select, TextInput, Toggle, field};
+use halogen::table::{Table, TextColumn};
+use laravel::mail::{self, Message};
+use serde::{Deserialize, Serialize};
+
+use crate::http::handlers::subscriptions;
+use crate::models::{Subscriber, SubscriberPolicy, SubscriberStatus, User};
+
+/// What the create form asks besides the reader's columns.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct SubscriberInput {
+    /// Whether a reader whom the team adds gets the email that confirms their address.
+    #[serde(default)]
+    pub send_confirmation: bool,
+}
+
+#[halogen::resource(
+    model = Subscriber,
+    policy = SubscriberPolicy,
+    input = SubscriberInput,
+    database_transactions = false,
+    record_title_attribute = Subscriber::email
+)]
+impl SubscriberResource {
+    fn form(form: Form<Subscriber>) -> Form<Subscriber> {
+        form.components((
+            TextInput::new(Subscriber::email).email().required().max_length(255),
+            TextInput::new(Subscriber::first_name).required().max_length(100),
+            Select::new(Subscriber::status)
+                .enum_options()
+                .required()
+                .default(SubscriberStatus::Pending),
+            Toggle::new(SubscriberInput::send_confirmation)
+                .label("Send confirmation email")
+                .default(true)
+                .visible_on(Operation::Create)
+                .visible_when(field(Subscriber::status).eq("pending")),
+        ))
+    }
+
+    /// Mails a pending reader whom the team adds the link that confirms their address, unless the
+    /// team turned the email off.
+    async fn after_create(subscriber: &Subscriber, input: &SubscriberInput, _user: &User) -> laravel::Result<()> {
+        if subscriber.status != SubscriberStatus::Pending || !input.send_confirmation {
+            return Ok(());
+        }
+        let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
+        let message = Message::new()
+            .subject("Confirm your subscription to The Forge")
+            .text(format!(
+                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}",
+                subscriber.first_name
+            ));
+        mail::to(&subscriber.email).queue(message).await
+    }
+
+    fn table(table: Table<Subscriber>) -> Table<Subscriber> {
+        table.columns((TextColumn::new(Subscriber::email).searchable(),))
+    }
+}
+# fn main() {}
+```
+
+A field of the struct that the form may leave out, because a condition hides its field or because it shows on one page only, takes `#[serde(default)]`, as `send_confirmation` does: here the toggle is on the create page alone, and only while the reader is pending. A hook that takes the input on a resource without `input` is a compile error that names the argument, and so is a field of another struct's input. The edit and View pages show no stored value for an extra input, since none is stored, and an import column on one fails the boot, since an import writes columns. An imported row carries no extra input, so its hooks receive each one at its `#[serde(default)]`. The Forge's staff form asks for a new password twice through `StaffInput::password_confirmation`, which the password's `confirmed` rule compares (see [Validation](fields.md#validation)).
 
 ## Saving the form
 
@@ -636,54 +751,9 @@ An update that carries a version runs in a transaction whatever the settings, so
 
 `Panel::database_transactions()` runs each write of the panel in a database transaction on the model's connection, together with its hooks, its relationship syncs and the `at_dispatch` listeners of its write event, so that an error anywhere rolls the whole write back. A save that syncs a `#[belongs_to_many]` field or writes a has-many repeater's records runs in a transaction whatever the setting. A resource sets its own with `database_transactions = false` or `true`. A [resource action](actions.md#resource-actions) runs on no record, so it opens a transaction of its own when its writes need one.
 
-The Forge's subscribers opt out, because their `after_create` mails the double opt-in link, which mustn't wait on a transaction:
+The Forge's subscribers opt out with `database_transactions = false`, because their `after_create` mails the double opt-in link, which mustn't wait on a transaction (see [Extra inputs](#extra-inputs)).
 
-```rust
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::mail::{self, Message};
-
-use crate::http::handlers::subscriptions;
-use crate::models::{Subscriber, SubscriberPolicy, SubscriberStatus, User};
-
-#[halogen::resource(
-    model = Subscriber,
-    policy = SubscriberPolicy,
-    database_transactions = false,
-    record_title_attribute = Subscriber::email
-)]
-impl SubscriberResource {
-    /// A reader added by the team confirms the address before the newsletter goes to it.
-    async fn after_create(subscriber: &Subscriber, _user: &User) -> laravel::Result<()> {
-        if subscriber.status != SubscriberStatus::Pending {
-            return Ok(());
-        }
-        let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
-        let message = Message::new()
-            .subject("Confirm your subscription to The Forge")
-            .text(format!(
-                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}",
-                subscriber.first_name
-            ));
-        mail::to(&subscriber.email).queue(message).await
-    }
-
-    fn form(form: Form<Subscriber>) -> Form<Subscriber> {
-        form.components((
-            TextInput::new(Subscriber::email).email().required().max_length(255),
-            TextInput::new(Subscriber::first_name).required().max_length(255),
-        ))
-    }
-
-    fn table(table: Table<Subscriber>) -> Table<Subscriber> {
-        table.columns((TextColumn::new(Subscriber::email).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-Every write dispatches one of the events of `halogen::events`. A create, an update and a delete dispatch `RecordCreated`, `RecordUpdated` and `RecordDeleted`, an action run on a record `ActionRan`, and a bulk action a `BulkActionRan` for each record it ran on. The event holds the panel's path, the resource's slug, the record's key and the acting user's key, with the changes to the form's columns, each as its value before and after; `event.change("title")` picks out one field's change. An update that changes nothing dispatches nothing, and a secret value reads `[redacted]`: one of a `PasswordHash` or `Encrypted` column, or one that the model doesn't serialize.
+Every write dispatches one of the events of `halogen::events`. A create, an update and a delete dispatch `RecordCreated`, `RecordUpdated` and `RecordDeleted`, an action run on a record `ActionRan`, and a bulk action a `BulkActionRan` for each record it ran on. The event holds the panel's path, the resource's slug, the record's key and the acting user's key, with the changes to the form's columns, each as its value before and after; `event.change("title")` picks out one field's change. An update that changes nothing dispatches nothing, and a secret value reads `[redacted]`: one of a `PasswordHash` or `Encrypted` column, or one that the model doesn't serialize. An extra input is no column, so it is never among the changes.
 
 A listener marked `at_dispatch` runs within the write's transaction, so that whatever it stores commits or rolls back together with the write. The Forge's audit log is such a listener:
 
@@ -787,7 +857,7 @@ The header offers New and each row Edit and Delete, unless the manager lists its
 
 The `#[halogen::relation_manager]` macro requires `relationship`, and takes `user`, the tab's `label` and `icon`, `model_label` and `plural_model_label`, `record_title_attribute`, which attaching and associating search by, `foreign_key`, and four arguments of the resource's macro: `without_projection`, `database_transactions`, `version` and `without_version_check`. A manager builds its table with a resource's builders, and declares hooks, changes to the form's data, toasts, `#[filter]` methods and `rules` that work as a resource's do. Its modal's toasts say "Created." and "Saved.", unless its `created_notification` or `saved_notification` says otherwise.
 
-A manager can't declare what belongs to the related model's resource, and the compile error points to that resource: a `query` scope, an `infolist`, an export, an import and a `navigation_badge`. Nor can it declare what needs pages of its own: `create_page_redirect` and `edit_page_redirect`, since its modal stays on the owner's page, and a page's header actions, such as `index_header_actions`.
+A manager can't declare what belongs to the related model's resource, and the compile error points to that resource: a `query` scope, an `infolist`, an export, an import and a `navigation_badge`. Nor can it declare what needs pages of its own: `create_page_redirect` and `edit_page_redirect`, since its modal stays on the owner's page, and a page's header actions, such as `index_header_actions`. Its forms take the related model's columns alone, without extra inputs or a lock.
 
 ## Exports and imports
 
@@ -840,7 +910,7 @@ impl PostResource {
 
 A CSV export streams as it is written, with no queue worker, up to `max_rows` rows (50,000 by default) within `timeout` (5 minutes). It reads the records 500 at a time in the list's order, with the relations that its columns show, and each batch starts after the last record of the one before it, by the sorted columns and the key. A batch deep in a large list therefore costs what the first one does, and records that sort alike are each written once. A larger list, an export marked `queued()`, and an XLSX workbook, `format(ExportFormat::Xlsx)`, run over a queue batch instead, and a [database notification](panel.md#database-notifications) links the user who asked to the file; a panel without database notifications refuses them. `laravel make:halogen-exporter Post` writes `fn export`, with `--generate` for the model's columns that the table doesn't show and `--xlsx` for a workbook.
 
-The import's dialog reads a CSV file and maps its headers to the import's columns, matching each by its name or its label. Every row goes through the resource's form, as a write from the create or the edit page does: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks, the changes to the form's data and the write events run. With `resolve_record(Post::canonical_url)`, a row updates the record whose column matches its value, or else creates one, and `fill_on_create(Subscriber::source, "import")` sets a column on the records that the import creates alone. The import runs over a queue batch, in chunks of `chunk_size` rows (100), refuses a file of more than `max_rows` rows (10,000), and when it finishes notifies the user, with a CSV of the rows that failed and the reasons. `laravel make:halogen-importer Post` writes a `fn import` with a column for each of the form's fields.
+The import's dialog reads a CSV file and maps its headers to the import's columns, matching each by its name or its label. Every row goes through the resource's form, as a write from the create or the edit page does: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, a [locked form](#locking-the-form) refuses the row that would update its record, and the hooks, the changes to the form's data and the write events run. With `resolve_record(Post::canonical_url)`, a row updates the record whose column matches its value, or else creates one, and `fill_on_create(Subscriber::source, "import")` sets a column on the records that the import creates alone. The import runs over a queue batch, in chunks of `chunk_size` rows (100), refuses a file of more than `max_rows` rows (10,000), and when it finishes notifies the user, with a CSV of the rows that failed and the reasons. `laravel make:halogen-importer Post` writes a `fn import` with a column for each of the form's fields.
 
 A queued export's or import's files stay on the panel's [files disk](panel.md#requests-and-writes), or on the disk that `file_disk("exports")` names on the `ExportAction` or the `ImportAction`, for a week, until the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes them. Formula injection, who may download the files and which disks may hold them are in [Security](security.md#exports-and-imports).
 
@@ -883,14 +953,14 @@ pub fn add_comment(post: &Post) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-A value starts a field only when a create writes the field, the user may see and change it, and the value is one of its column's. The page ignores every other value: one for a field hidden from the user or locked by `editable_by`, for a [`fill_on_create`](fields.md#who-sees-and-changes-a-field) column, for a virtual field or for an unknown name, and one that its column doesn't take. The values are only where the form starts, so the save validates and authorizes them as it does anything that the user types.
+A value starts a field only when a create writes the field, the user may see and change it, and the value is one of its column's. The page ignores every other value: one for a field hidden from the user or locked by `editable_by`, for a [`fill_on_create`](fields.md#who-sees-and-changes-a-field) column, for an [extra input](#extra-inputs) or for an unknown name, and one that its column doesn't take. The values are only where the form starts, so the save validates and authorizes them as it does anything that the user types.
 
 ## How a request goes through Halogen
 
 The path that a request takes explains most surprises:
 
 1. The request enters the panel's own middleware stack, with its cookies, session, CSRF protection and Inertia, and never your `web` middleware.
-2. `Authenticate` sends a guest to the panel's login page, and answers a logged-in user whom the panel's access rule denies with a `403`.
+2. `Authenticate` sends a guest to the panel's login page, and answers a logged-in user whom the panel's access rule denies with a `403`. For a user it admits, it shares the panel's [form defaults](panel.md#form-defaults) with the forms that the request builds.
 3. The resource's handler asks the policy, and looks the record up within the resource's `query` scope.
-4. A write validates its input against the form's fields and your `rules`, applies the changes to the form's data, runs the `before_*` hook, calls the model's setter for each field that the page shows and the user may change, dispatches its write event and runs the `after_*` hook. It then redirects, with its toast, to the page that [After a save](#after-a-save) chooses.
+4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, applies the changes to the form's data, runs the `before_*` hook, calls the model's setter for each field that the page shows and the user may change, dispatches its write event and runs the `after_*` hook. It then redirects, with its toast, to the page that [After a save](#after-a-save) chooses.
 5. The response is an Inertia page whose props, typed in Rust, hold the resource's schema with its `v` version, and the records, each projected to what the page shows. The [renderer](renderers.md) that the panel chooses draws the page from those props: with `.renderer::<React>()`, the React bundle that the `halogen-react` crate embeds and the panel serves at `/vendor/halogen-react/`. The browser keeps the page encrypted in its history, so it can't be restored after logging out (see [Security](security.md#history-encryption)).

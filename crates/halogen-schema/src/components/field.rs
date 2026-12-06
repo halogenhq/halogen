@@ -26,6 +26,10 @@ pub struct FieldBase {
     /// The pages that leave the field out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
+    /// Whether the field keeps its value while a condition hides it: the form submits it, and the
+    /// server validates and writes it, as it does a shown field's.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub dehydrated_when_hidden: bool,
     /// Whether every page shows the field disabled. A disabled field submits nothing, and the server
     /// neither validates nor writes it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -156,7 +160,7 @@ pub struct DeriveFrom {
 }
 
 /// How a field's value follows another's, in the browser.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Derive {
@@ -166,6 +170,13 @@ pub enum Derive {
     Copy,
     /// The value in lowercase.
     Lowercase,
+    /// The value in uppercase.
+    Uppercase,
+    /// The value without the whitespace at its start and end.
+    Trim,
+    /// The template's text with each `{name}` replaced by the value of the field `name`, an empty
+    /// text for `null`, and `{{` and `}}` written as `{` and `}`, as in `"{first_name} {last_name}"`.
+    Template(String),
 }
 
 /// How many grid columns a component spans: a number, or `"full"` for every column.
@@ -233,6 +244,7 @@ mod tests {
             "hiddenLabel",
             "autofocus",
             "deriveFrom",
+            "dehydratedWhenHidden",
             "live",
             "hintActions",
             "prefixActions",
@@ -319,6 +331,28 @@ mod tests {
         );
         assert!(json.get("prefixActions").is_none());
         assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), token);
+    }
+
+    #[test]
+    fn a_template_derivation_carries_its_template() {
+        let name = FieldBase {
+            dehydrated_when_hidden: true,
+            derive_from: Some(DeriveFrom {
+                field: "first_name".into(),
+                using: Derive::Template("{first_name} {last_name}".into()),
+            }),
+            ..field("name")
+        };
+        let json = serde_json::to_value(&name).unwrap();
+        assert_eq!(json["dehydratedWhenHidden"], json!(true));
+        assert_eq!(
+            json["deriveFrom"],
+            json!({ "field": "first_name", "using": { "template": "{first_name} {last_name}" } })
+        );
+        assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), name);
+        for (using, json) in [(Derive::Uppercase, json!("uppercase")), (Derive::Trim, json!("trim"))] {
+            assert_eq!(serde_json::to_value(using).unwrap(), json);
+        }
     }
 
     #[test]

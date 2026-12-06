@@ -78,14 +78,17 @@ impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
         C: ModelColumn<M>,
         C::Value: ItemList<Item = I>,
     {
-        Self::list(column.name(), <C::Value as ItemList>::NULLABLE)
+        Self::with_field(Field::of(&column, <C::Value as ItemList>::NULLABLE))
     }
 }
 
 impl<M, I: 'static> Repeater<M, I> {
     /// A repeater of the field `name`, which starts without any item.
     pub(super) fn list(name: &'static str, nullable: bool) -> Self {
-        let mut field = Field::new(name, nullable);
+        Self::with_field(Field::new(name, nullable))
+    }
+
+    fn with_field(mut field: Field) -> Self {
         field.set_default(Value::Array(Vec::new()));
         field.rules_mut().add_custom(Rule::list());
         Self {

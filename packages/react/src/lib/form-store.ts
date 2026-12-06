@@ -190,7 +190,7 @@ export function useFormStore(
 
     const setValue: FormStore['setValue'] = (name, value) => {
         following.current.delete(name);
-        const derived = derivedValues(fields, following.current, name, value);
+        const derived = derivedValues(fields, following.current, name, { ...data, [name]: value });
         const edit = ++edits.current.count;
         for (const edited of [name, ...Object.keys(derived)]) edits.current.last.set(edited, edit);
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
@@ -215,7 +215,7 @@ export function useFormStore(
         switch (transform.type) {
             case 'set': {
                 const field = fields.find((candidate) => candidate.name === transform.field);
-                const value = field && initialValue(field, derive(transform.using, data[transform.from]));
+                const value = field && initialValue(field, derive(transform.using, data[transform.from], data));
                 if (value !== undefined && !isFieldLocked(transform.field)) setValue(transform.field, value);
                 return;
             }

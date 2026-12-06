@@ -372,8 +372,9 @@ pub(crate) struct FieldStates {
 impl FieldStates {
     /// Evaluates the conditions of `fields`, those a page shows, over `values`. A field that is
     /// `locked`, such as a disabled or read-only one, submits nothing, and so does one that a
-    /// condition hides or disables, which can change the other fields' conditions, so this repeats
-    /// until no field's state changes, as the browser does before it submits.
+    /// condition hides, unless it is `dehydrated_when_hidden`, or disables, which can change the
+    /// other fields' conditions, so this repeats until no field's state changes, as the browser does
+    /// before it submits.
     ///
     /// Conditions that read one another in a cycle may never settle (see [`condition_cycle`]): when
     /// a round per field, and one more, leave some field's state still changing, this fails with
@@ -410,7 +411,7 @@ impl FieldStates {
             states.required.clear();
             for field in fields {
                 let state = field.state(&values);
-                if state.hidden || state.disabled {
+                if (state.hidden && !field.is_dehydrated_when_hidden()) || state.disabled {
                     excluded.insert(field.name());
                 }
                 if state.required {

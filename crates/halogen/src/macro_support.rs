@@ -9,7 +9,7 @@
 
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
-pub use crate::action::input::{Normalize, decode_input};
+pub use crate::action::input::{InputOf, Normalize, decode_input};
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
@@ -39,6 +39,33 @@ use crate::schema;
 pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> {
     let panel = laravel::context::get_hidden(PANEL).unwrap_or_default();
     Ok((panel, serde_json::to_value(user.auth_id())?))
+}
+
+/// The edit page's form as `user` may see it when the record's form is locked: by the resource's
+/// `form_locked`, whose `reason` the page shows above the fields as a warning, or by the form's
+/// [`disabled_when`](Form::disabled_when) over `record`, the stored record. Every field is then
+/// read-only. `None` when neither locks it.
+pub async fn locked_form<M: 'static, U: Send + Sync + 'static>(
+    form: &Form<M>,
+    user: &U,
+    record: &Map<String, Value>,
+    reason: Option<String>,
+) -> laravel::Result<Option<(schema::Form, FieldAccess)>> {
+    if reason.is_none() && !form.is_disabled_for(record) {
+        return Ok(None);
+    }
+    let mut access = form.access(user).await?;
+    access.lock_others(form, &[]);
+    let mut locked = form.to_schema_for(&access);
+    if let Some(reason) = reason {
+        let notice = schema::Callout {
+            heading: reason,
+            status: Some(schema::Status::Warning),
+            ..schema::Callout::default()
+        };
+        locked.components.insert(0, notice.into());
+    }
+    Ok(Some((locked, access)))
 }
 
 /// The milliseconds of a resource's `autosave` delay, as its schema carries them.
@@ -74,7 +101,7 @@ pub async fn fill_form<M: 'static, U: Send + Sync + 'static>(
         };
         let fillable = fields.all(|field| {
             field.is_writable_on(Operation::Create)
-                && !field.is_virtual()
+                && !field.is_extra_input()
                 && !field.is_filled_on_create()
                 && !access.is_locked(field.name())
         });

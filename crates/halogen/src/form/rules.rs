@@ -833,7 +833,7 @@ impl<M: 'static> Form<M> {
     /// - A create can't leave out a column in `required`, the columns that the model requires a
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
-    ///   or have a `default` or `default_for`, so that the create page asks for a value that the INSERT would otherwise
+    ///   or have a `default` or `default_with`, so that the create page asks for a value that the INSERT would otherwise
     ///   fail without, unless another field of the column, such as a
     ///   [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), gives it one. A field hidden, disabled or read-only on create isn't written there, and
     ///   neither is one that a condition or a policy method can hide or lock, so its `default` only
@@ -962,6 +962,7 @@ mod tests {
 
     use super::*;
     use crate::form::{Checkbox, DateTimePicker, Select, TextInput, Textarea, Toggle, field};
+    use crate::model_column::ModelColumn;
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -1541,14 +1542,29 @@ mod tests {
         }
     }
 
+    /// An extra input of the post's resource, as `#[halogen::resource(.., input = ..)]` implements it.
+    struct SecretConfirmation;
+
+    impl ModelColumn<Post> for SecretConfirmation {
+        type Value = String;
+
+        fn name(&self) -> &'static str {
+            "secret_confirmation"
+        }
+
+        fn is_extra_input(&self) -> bool {
+            true
+        }
+    }
+
     #[test]
-    fn a_virtual_field_is_validated_but_never_written_nor_shown_on_the_view_page() {
+    fn an_extra_input_is_validated_but_never_written_nor_shown_on_the_view_page() {
         let form = Form::<Post>::new().components((
             TextInput::new(Post::SECRET).password().confirmed(),
-            TextInput::virtual_field("secret_confirmation").password(),
+            TextInput::new(SecretConfirmation).password(),
         ));
         let confirmation = form.fields().nth(1).unwrap();
-        assert!(confirmation.is_virtual() && !form.fields().next().unwrap().is_virtual());
+        assert!(confirmation.is_extra_input() && !form.fields().next().unwrap().is_extra_input());
         assert!(confirmation.is_hidden_on(Operation::View) && !confirmation.is_hidden_on(Operation::Edit));
         assert_eq!(form.writable(Operation::Create), ["secret"]);
 
@@ -1574,6 +1590,59 @@ mod tests {
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         assert_eq!(schema["components"][1]["name"], json!("secret_confirmation"));
         assert_eq!(schema["components"][1]["type"], json!("password"));
+    }
+
+    #[test]
+    fn text_is_trimmed_and_stripped_before_it_is_validated_but_a_password_is_kept_as_typed() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).required(),
+            Textarea::new(Post::BODY).strip_characters(["*"]),
+            TextInput::new(Post::SECRET).password(),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Create, json!({ "title": " \t ", "secret": " s " })),
+            Err(vec!["title".to_owned()]),
+            "a title of whitespace alone is still missing"
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Create,
+                json!({ "title": " Rust ", "body": " ** ", "secret": " s " })
+            ),
+            Ok(json!({ "title": "Rust", "body": null, "secret": " s " })),
+        );
+        let kept =
+            Form::<Post>::new().components((TextInput::new(Post::TITLE).without_trim().strip_characters([",", "."]),));
+        assert_eq!(
+            validated(&kept, Operation::Create, json!({ "title": " 1,000.5 " })),
+            Ok(json!({ "title": " 10005 " })),
+        );
+    }
+
+    #[test]
+    fn a_field_dehydrated_when_hidden_keeps_its_value_while_a_condition_hides_it() {
+        let form = Form::<Post>::new().components((
+            Toggle::new(Post::PUBLISHED),
+            DateTimePicker::new(Post::PUBLISHED_AT)
+                .required()
+                .visible_when(field(Post::PUBLISHED).is_true())
+                .dehydrated_when_hidden(),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Edit, json!({ "published": false })),
+            Err(vec!["published_at".to_owned()])
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Edit,
+                json!({ "published": false, "published_at": "2026-12-02T10:00:00Z" })
+            ),
+            Ok(json!({ "published": false, "published_at": "2026-12-02T10:00:00Z" })),
+        );
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(schema["components"][1]["dehydratedWhenHidden"], json!(true));
     }
 
     #[test]

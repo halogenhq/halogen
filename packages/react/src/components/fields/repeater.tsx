@@ -292,7 +292,11 @@ export function itemStore(
         submitted: values,
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
         setValue: (name, value) =>
-            write({ ...item, ...derivedValues(fields, followers(fields, item), name, value), [name]: value }),
+            write({
+                ...item,
+                ...derivedValues(fields, followers(fields, item), name, { ...item, [name]: value }),
+                [name]: value,
+            }),
         validate:
             validate &&
             ((only, onValid) =>

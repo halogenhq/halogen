@@ -1,0 +1,125 @@
+{
+    "description": "Fields that derive in uppercase, trimmed or from a template, and one that keeps its value while hidden.",
+    "cases": [
+        {
+            "name": "fields that derive their value in uppercase, trimmed or from a template over other fields",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "title",
+                        "label": "Title"
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "category",
+                        "label": "Category",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "deriveFrom": {
+                            "field": "title",
+                            "using": "uppercase"
+                        },
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "required": false,
+                        "deriveFrom": {
+                            "field": "title",
+                            "using": "trim"
+                        }
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false,
+                        "deriveFrom": {
+                            "field": "title",
+                            "using": {
+                                "template": "{title} | {category}"
+                            }
+                        }
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Category"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Excerpt"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                }
+            ]
+        },
+        {
+            "name": "a field that keeps its value while a condition hides it",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Toggle",
+                        "default": false,
+                        "name": "published",
+                        "label": "Published",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "visibleWhen": {
+                            "op": "isTrue",
+                            "field": "published"
+                        },
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false,
+                        "dehydratedWhenHidden": true
+                    }
+                ]
+            },
+            "record": {
+                "published": false,
+                "slug": "hello"
+            },
+            "expect": [
+                {
+                    "role": "switch",
+                    "name": "Published"
+                }
+            ]
+        }
+    ]
+}

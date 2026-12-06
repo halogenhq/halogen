@@ -63,6 +63,7 @@ impl<U: PanelUser> Middleware for Authenticate<U> {
         }
         laravel::context::add_hidden(ACTOR, user.auth_id());
         laravel::context::add_hidden(PANEL, self.0.path.clone());
+        self.0.form_defaults.share();
         let response = next.run(request).await;
         let denied_otherwise = laravel::context::get_hidden::<bool>(DENIED).unwrap_or_default();
         if response.status() == StatusCode::FORBIDDEN || denied_otherwise {

@@ -1,0 +1,5 @@
+error: `after_create` takes the resource's extra input before the user, which needs `#[halogen::resource(.., input = PostInput)]`
+  --> tests/ui/hook_with_an_input_the_resource_does_not_declare.rs:24:21
+   |
+24 |     fn after_create(_post: &Post, _input: &PostInput, _user: &User) -> laravel::Result<()> {
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
