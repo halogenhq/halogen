@@ -330,6 +330,14 @@ canView: boolean,
  */
 relationManagers: Array<RelationManagerTab>,
 /**
+ * The badges of the managers' tabs, by relation, which the page loads after it shows.
+ */
+relationManagerBadges?: { [key in string]: NavigationBadge } | null,
+/**
+ * Whether the managers' tabs follow a first tab of the record's own, in one row.
+ */
+relationManagersCombined?: boolean,
+/**
  * What the modal of the record action that the URL names shows, which the page asks for when
  * the modal opens.
  */
@@ -391,6 +399,14 @@ canView: boolean,
  */
 relationManagers: Array<RelationManagerTab>,
 /**
+ * The badges of the managers' tabs, by relation, which the page loads after it shows.
+ */
+relationManagerBadges?: { [key in string]: NavigationBadge } | null,
+/**
+ * Whether the managers' tabs follow a first tab of the record's own, in one row.
+ */
+relationManagersCombined?: boolean,
+/**
  * What the modal of the record action that the URL names shows, which the page asks for when
  * the modal opens.
  */
@@ -430,7 +446,11 @@ label: string,
 /**
  * The icon before the tab's text.
  */
-icon?: Icon | null, };
+icon?: Icon | null,
+/**
+ * A group's managers, one under the other in its tab.
+ */
+managers?: Array<RelationManagerTab>, };
 
 /**
  * A relation manager's table, the page's prop `relationManager:{relation}`: the manager's
@@ -458,6 +478,10 @@ can: RecordAbilities,
  * What each record action is on each record of the page.
  */
 recordActions: RecordActionStates,
+/**
+ * The toolbar actions that each record of the page allows, which make it selectable.
+ */
+bulkActions: BulkActionNames,
 /**
  * The table's search, sort, filters, tab and page.
  */

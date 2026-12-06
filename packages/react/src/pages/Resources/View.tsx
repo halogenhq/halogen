@@ -3,13 +3,14 @@ import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordView } from '@/components/record-view';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { Widgets } from '@/components/widgets/widget';
+import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
 type Props = ResourcesViewProps;
 
 /**
- * The record's infolist, or its form read-only, above its relation managers. A lazy section of the infolist loads its
- * entries into `lazyEntries` once it shows.
+ * The record's infolist, or its form read-only, above its relation managers, or as the first of their tabs when the
+ * resource combines them. A lazy section of the infolist loads its entries into `lazyEntries` once it shows.
  */
 export default function View({
     resource,
@@ -19,24 +20,37 @@ export default function View({
     entryUrls,
     lazyEntries,
     relationManagers,
+    relationManagersCombined,
     headerWidgets,
     footerWidgets,
 }: Props) {
+    const t = useTranslator();
+    const view = (
+        <div className="max-w-2xl rounded-lg border bg-card p-6">
+            <RecordView
+                resource={resource}
+                record={record}
+                optionLabels={optionLabels ?? undefined}
+                fileUrls={fileUrls ?? undefined}
+                entryUrls={entryUrls}
+                lazyEntries={lazyEntries ?? undefined}
+            />
+        </div>
+    );
+    // The managers' tabs follow the record's own tab when the resource combines them.
+    const combined = relationManagersCombined === true && relationManagers.length > 0;
     return (
         <div className="flex flex-col gap-8">
             <Widgets widgets={headerWidgets} />
-            <div className="max-w-2xl rounded-lg border bg-card p-6">
-                <RecordView
+            {!combined && view}
+            {relationManagers.length > 0 && (
+                <RelationManagers
+                    tabs={relationManagers}
                     resource={resource}
                     record={record}
-                    optionLabels={optionLabels ?? undefined}
-                    fileUrls={fileUrls ?? undefined}
-                    entryUrls={entryUrls}
-                    lazyEntries={lazyEntries ?? undefined}
+                    readOnly
+                    content={combined ? { label: t('actions.view'), children: view } : undefined}
                 />
-            </div>
-            {relationManagers.length > 0 && (
-                <RelationManagers tabs={relationManagers} resource={resource} record={record} readOnly />
             )}
             <Widgets widgets={footerWidgets} />
         </div>

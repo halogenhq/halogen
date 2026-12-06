@@ -10,7 +10,10 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
-use crate::{ActionItem, ActionModal, EntryStates, Filter, Icon, RecordActionState, Resource, SelectOption, Widget};
+use crate::{
+    ActionItem, ActionModal, EntryStates, Filter, Icon, NavigationBadge, RecordActionState, Resource, SelectOption,
+    Widget,
+};
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -143,6 +146,12 @@ pub struct ResourcesEditProps {
     /// The tabs of the record's relation managers, under the form.
     #[serde(default)]
     pub relation_managers: Vec<RelationManagerTab>,
+    /// The badges of the managers' tabs, by relation, which the page loads after it shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relation_manager_badges: Option<BTreeMap<String, NavigationBadge>>,
+    /// Whether the managers' tabs follow a first tab of the record's own, in one row.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub relation_managers_combined: bool,
     /// What the modal of the record action that the URL names shows, which the page asks for when
     /// the modal opens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -200,6 +209,12 @@ pub struct ResourcesViewProps {
     /// The tabs of the record's relation managers, which only show the related records here.
     #[serde(default)]
     pub relation_managers: Vec<RelationManagerTab>,
+    /// The badges of the managers' tabs, by relation, which the page loads after it shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relation_manager_badges: Option<BTreeMap<String, NavigationBadge>>,
+    /// Whether the managers' tabs follow a first tab of the record's own, in one row.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub relation_managers_combined: bool,
     /// What the modal of the record action that the URL names shows, which the page asks for when
     /// the modal opens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -288,6 +303,9 @@ pub struct RelationManagerTab {
     /// The icon before the tab's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// A group's managers, one under the other in its tab.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub managers: Vec<RelationManagerTab>,
 }
 
 /// A relation manager's table, the page's prop `relationManager:{relation}`: the manager's
@@ -308,6 +326,8 @@ pub struct RelationManagerTable {
     pub can: RecordAbilities,
     /// What each record action is on each record of the page.
     pub record_actions: RecordActionStates,
+    /// The toolbar actions that each record of the page allows, which make it selectable.
+    pub bulk_actions: BulkActionNames,
     /// The table's search, sort, filters, tab and page.
     pub query: TableQuery,
 }

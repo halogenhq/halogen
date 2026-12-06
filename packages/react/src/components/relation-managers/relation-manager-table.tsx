@@ -8,7 +8,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { http, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -30,23 +30,29 @@ type Props = {
     owner: Resource;
     record: ResourceRecord;
     readOnly: boolean;
+    /** The manager's heading, when it shows as a section, which shares the row of its header's actions. */
+    heading?: ReactNode;
 };
 
-/** The manager's create or edit modal: a create, or an edit of a record with the labels of its relationships. */
-type Opened = { record?: ResourceRecord; optionLabels?: OptionLabels };
+/**
+ * The manager's create, edit or View modal: a create, or an edit or a view of a record with the labels of its
+ * relationships, opened by `action`, whose slide-over and width it takes.
+ */
+type Opened = { action?: Action; record?: ResourceRecord; optionLabels?: OptionLabels; readOnly?: boolean };
 
 /**
  * A relation manager's table: the owner's related records in a data table whose state lives under the relation's
- * name in the page's query string, with the header's actions above it. Create and Edit open the manager's form in a
- * modal; Attach and Associate open a search of the records to link; a row's Delete, Detach and Dissociate confirm
- * first. Each write comes back to the page with the manager's table alone.
+ * name in the page's query string, with the header's actions above it, beside the manager's heading when it has one. Create, Edit and View open the manager's form
+ * in a modal, View read-only; Attach and Associate open a search of the records to link; a row's Delete, Detach and
+ * Dissociate confirm first, and the host's actions open their own modals. The selection's actions run under the
+ * manager's URL. Each write comes back to the page with the manager's table alone.
  */
 export function RelationManagerTable(props: Props) {
     const table = usePage().props[managerProp(props.name)] as Table | undefined;
     return table ? <ManagerTable {...props} table={table} /> : null;
 }
 
-function ManagerTable({ name, owner, record, readOnly, table }: Props & { table: Table }) {
+function ManagerTable({ name, owner, record, readOnly, heading, table }: Props & { table: Table }) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const resource = table.resource;
@@ -55,49 +61,65 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
     const rowRunner = useActionRunner(resource.slug, url);
     const [opened, setOpened] = useState<Opened | null>(null);
     const relatedUrl = (related: ResourceRecord) => recordUrl(url, resource, related);
+    // Every run reloads the manager's table alone.
+    const runner: ActionRunner = {
+        ...rowRunner,
+        run: (action, actionUrl, trigger, options) =>
+            rowRunner.run(action, actionUrl, trigger, { ...options, only: [prop] }),
+    };
 
-    // Edit opens the manager's form on the record, which the manager sends as JSON; every other action runs as a
-    // record action does, under the related record's URL.
-    const edit = async (related: ResourceRecord) => {
+    // Edit and View open the manager's form on the record, which the manager sends as JSON; every other action runs as
+    // a record action does, under the related record's URL.
+    const open = async (action: Action, related: ResourceRecord, viewing: boolean) => {
         try {
             const response = await http.getClient().request({
                 method: 'get',
-                url: relatedUrl(related),
+                url: viewing ? `${relatedUrl(related)}?operation=view` : relatedUrl(related),
                 headers: { Accept: 'application/json' },
             });
-            setOpened(JSON.parse(response.data) as Opened);
+            setOpened({ ...(JSON.parse(response.data) as Opened), action, readOnly: viewing });
         } catch {
             toast({ title: t('relation_managers.failed'), status: 'danger' });
         }
     };
     const runnerFor = (related: ResourceRecord): ActionRunner => ({
-        ...rowRunner,
-        run: (action, actionUrl, trigger, options) =>
-            builtinName(action) === 'edit'
-                ? void edit(related)
-                : rowRunner.run(action, actionUrl, trigger, { ...options, only: [prop] }),
+        ...runner,
+        run: (action, actionUrl, trigger, options) => {
+            const builtin = builtinName(action);
+            if (builtin === 'edit' || builtin === 'view') return void open(action, related, builtin === 'view');
+            runner.run(action, actionUrl, trigger, options);
+        },
     });
 
-    const header = actionsOf(resource.table.headerActions);
+    const header = readOnly ? [] : actionsOf(resource.table.headerActions);
 
     return (
         <div className="flex flex-col gap-3">
-            {!readOnly && header.length > 0 && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    {header.map((action) =>
-                        builtinName(action) === 'create' ? (
-                            <ActionTrigger
-                                key={action.name}
-                                action={action}
-                                state={{}}
-                                view="button"
-                                running={false}
-                                onRun={() => setOpened({ optionLabels: table.optionLabels })}
-                            />
-                        ) : (
-                            <LinkAction key={action.name} action={action} slug={resource.slug} url={url} prop={prop} />
-                        ),
-                    )}
+            {(heading || header.length > 0) && (
+                <div className="flex flex-wrap items-center gap-2">
+                    {heading}
+                    <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+                        {header.map((action) =>
+                            builtinName(action) === 'create' ? (
+                                <ActionTrigger
+                                    key={action.name}
+                                    action={action}
+                                    state={{}}
+                                    view="button"
+                                    running={false}
+                                    onRun={() => setOpened({ action, optionLabels: table.optionLabels })}
+                                />
+                            ) : (
+                                <LinkAction
+                                    key={action.name}
+                                    action={action}
+                                    slug={resource.slug}
+                                    url={url}
+                                    prop={prop}
+                                />
+                            ),
+                        )}
+                    </div>
                 </div>
             )}
             <DataTable
@@ -105,8 +127,9 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
                 records={table.records}
                 can={table.can}
                 recordActions={table.recordActions}
+                bulkActions={table.bulkActions}
                 query={table.query}
-                embedded={{ namespace: name, prop, recordUrl: relatedUrl, runnerFor }}
+                embedded={{ namespace: name, prop, recordUrl: relatedUrl, runnerFor, url, runner }}
             />
             {rowRunner.modal}
             {opened && (
@@ -117,6 +140,8 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
                     record={opened.record}
                     optionLabels={opened.optionLabels}
                     prop={prop}
+                    action={opened.action}
+                    readOnly={opened.readOnly}
                     onClosed={() => setOpened(null)}
                 />
             )}

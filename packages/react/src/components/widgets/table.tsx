@@ -25,6 +25,8 @@ export function TableWidget({ data, name, prop }: { data: RelationManagerTable; 
                 prop,
                 recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
                 runnerFor: () => runner,
+                url: base,
+                runner,
             }}
         />
     );

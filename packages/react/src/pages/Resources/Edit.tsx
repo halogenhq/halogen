@@ -3,6 +3,7 @@ import { HeaderActions } from '@/components/actions/header-actions';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { ResourceForm } from '@/components/resource-form';
 import { Widgets } from '@/components/widgets/widget';
+import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
 type Props = ResourcesEditProps;
@@ -15,22 +16,34 @@ export default function Edit({
     entryUrls,
     formActions,
     relationManagers,
+    relationManagersCombined,
     headerWidgets,
     footerWidgets,
 }: Props) {
+    const t = useTranslator();
+    const form = (
+        <ResourceForm
+            resource={resource}
+            record={record}
+            optionLabels={optionLabels}
+            fileUrls={fileUrls}
+            entryUrls={entryUrls}
+            formActions={formActions}
+        />
+    );
+    // The managers' tabs follow the form's own tab when the resource combines them.
+    const combined = relationManagersCombined === true && relationManagers.length > 0;
     return (
         <div className="flex flex-col gap-8">
             <Widgets widgets={headerWidgets} />
-            <ResourceForm
-                resource={resource}
-                record={record}
-                optionLabels={optionLabels}
-                fileUrls={fileUrls}
-                entryUrls={entryUrls}
-                formActions={formActions}
-            />
+            {!combined && form}
             {relationManagers.length > 0 && (
-                <RelationManagers tabs={relationManagers} resource={resource} record={record} />
+                <RelationManagers
+                    tabs={relationManagers}
+                    resource={resource}
+                    record={record}
+                    content={combined ? { label: t('actions.edit'), children: form } : undefined}
+                />
             )}
             <Widgets widgets={footerWidgets} />
         </div>

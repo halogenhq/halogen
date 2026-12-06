@@ -570,6 +570,10 @@ impl RecordOptions {
         self.ignore_record
     }
 
+    pub(crate) fn set_title(&mut self, title: &'static str) {
+        self.title = title;
+    }
+
     pub(crate) fn set_search(&mut self, search: Option<&str>) {
         self.search = search.map(Into::into);
     }

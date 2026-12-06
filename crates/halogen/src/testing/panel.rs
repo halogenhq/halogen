@@ -10,9 +10,7 @@ use serde_json::{Map, Value, json};
 use super::{FormData, ImportMapping, TestFormAction, TestFormState};
 use crate::action::{Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction};
 use crate::form::relation_name;
-use crate::relation_manager::{
-    LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
-};
+use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
 use crate::table::SortDirection;
 use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, Resource};
@@ -407,10 +405,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// Requests to the relation manager `M` on the edit page of the record of `R` whose route key is
     /// `key`: `relation_manager::<UserResource, PostsRelationManager>(user.id)`. A manager of
     /// another model's relation fails to compile.
-    pub fn relation_manager<R, M>(&self, key: impl Display) -> TestRelationManager<'a, U, M::Related>
+    pub fn relation_manager<R, M>(&self, key: impl Display) -> TestRelationManager<'a, U, M>
     where
         R: Resource<U> + ModelResource + Default,
-        M: ManagesRelation<U> + OwnedBy<R::Model> + Default,
+        M: ManagesRelation<U> + OwnedBy<R::Model> + ModelResource + Default,
     {
         let relation = M::default().relationship();
         let record = format!(
@@ -533,18 +531,18 @@ fn filter_pairs(name: &str, value: impl Serialize) -> Vec<(String, String)> {
 /// namespace, as `posts[search]`, which [`search`](Self::search), [`sort`](Self::sort) and
 /// [`filter`](Self::filter) add.
 ///
-/// `U` is the panel's user model, and `N` the related model, whose [`FormData`] the manager's form
-/// takes.
-pub struct TestRelationManager<'a, U, N> {
+/// `U` is the panel's user model, and `M` the manager, whose related model's [`FormData`] its form
+/// takes, and whose actions its rows and toolbar run.
+pub struct TestRelationManager<'a, U, M> {
     app: &'a Application,
     relation: &'static str,
     /// The path of the owner record, such as `/admin/users/1`.
     record: String,
     query: String,
-    types: PhantomData<fn() -> (U, N)>,
+    types: PhantomData<fn() -> (U, M)>,
 }
 
-impl<U, N> Clone for TestRelationManager<'_, U, N> {
+impl<U, M> Clone for TestRelationManager<'_, U, M> {
     fn clone(&self) -> Self {
         Self {
             app: self.app,
@@ -556,7 +554,7 @@ impl<U, N> Clone for TestRelationManager<'_, U, N> {
     }
 }
 
-impl<U, N> TestRelationManager<'_, U, N> {
+impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// Adds the manager's table state to the page's query string, under its namespace: `[("page", 2)]`
     /// is `posts[page]=2`, and `[("filter[status]", "draft")]` is `posts[filter][status]=draft`.
     pub fn query<K: AsRef<str>, V: Display>(mut self, pairs: impl IntoIterator<Item = (K, V)>) -> Self {
@@ -582,14 +580,14 @@ impl<U, N> TestRelationManager<'_, U, N> {
 
     /// Sorts the manager's table by `column` of the related model, as `sort(Post::title,
     /// SortDirection::Desc)`, which is `posts[sort]=-title`.
-    pub fn sort<C: ModelColumn<N>>(self, column: C, direction: SortDirection) -> Self {
+    pub fn sort<C: ModelColumn<M::Model>>(self, column: C, direction: SortDirection) -> Self {
         self.query([("sort", sort_value(column.name(), direction))])
     }
 
     /// Sets the manager's filter on `column` of the related model to `value`, as
     /// [`TestPanel::filter`] does: `posts[filter][published]=true`.
     #[track_caller]
-    pub fn filter<C: ModelColumn<N>>(self, column: C, value: impl Serialize) -> Self {
+    pub fn filter<C: ModelColumn<M::Model>>(self, column: C, value: impl Serialize) -> Self {
         self.query(filter_pairs(column.name(), value))
     }
 
@@ -625,7 +623,7 @@ impl<U, N> TestRelationManager<'_, U, N> {
 
     /// Creates a related record from the form's `input`, as the create modal does.
     #[track_caller]
-    pub fn store(&self, input: FormData<N>) -> TestRequest {
+    pub fn store(&self, input: FormData<M::Model>) -> TestRequest {
         self.app.post(self.url("")).json(input.into_values())
     }
 
@@ -637,17 +635,39 @@ impl<U, N> TestRelationManager<'_, U, N> {
 
     /// Updates the related record whose route key is `key` from the form's `input`.
     #[track_caller]
-    pub fn update(&self, key: impl Display, input: FormData<N>) -> TestRequest {
+    pub fn update(&self, key: impl Display, input: FormData<M::Model>) -> TestRequest {
         self.app
             .patch(self.url(&format!("/{}", key_segment(&key.to_string()))))
             .json(input.into_values())
     }
 
-    /// Runs the row action `A`, such as `DetachAction`, on the related record whose route key is `key`.
+    /// Fetches the View modal's record, whose route key is `key`, which the rows' `ViewAction` opens.
     #[track_caller]
-    pub fn call_action<A: ManagerRecordAction>(&self, key: impl Display) -> TestRequest {
-        let path = format!("/{}/actions/{}", key_segment(&key.to_string()), A::ACTION.name());
-        self.app.post(self.url(&path)).json(json!({}))
+    pub fn view(&self, key: impl Display) -> TestRequest {
+        self.app
+            .get(self.url(&format!("/{}?operation=view", key_segment(&key.to_string()))))
+    }
+
+    /// Runs the row action `A`, such as `DetachAction` or the host's `Publish`, on the related record
+    /// whose route key is `key`, with the `input` its modal collects.
+    #[track_caller]
+    pub fn call_action<A: Action<M>>(&self, key: impl Display, input: A::Input) -> TestRequest {
+        let path = format!("/{}/actions/{}", key_segment(&key.to_string()), A::NAME);
+        self.app.post(self.url(&path)).json(input_map(A::NAME, input))
+    }
+
+    /// Runs the toolbar action `A`, such as `DetachBulkAction`, on the related records whose route
+    /// keys are `keys`, with the `input` its modal collects.
+    #[track_caller]
+    pub fn call_bulk_action<A: BulkAction<M>>(
+        &self,
+        keys: impl IntoIterator<Item = impl Display>,
+        input: A::Input,
+    ) -> TestRequest {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        self.app
+            .post(self.url(&format!("/bulk-actions/{}", A::NAME)))
+            .json(json!({ "keys": keys, "input": input_map(A::NAME, input) }))
     }
 
     /// Runs the header action `A`, `AttachAction` or `AssociateAction`, on the records whose keys are

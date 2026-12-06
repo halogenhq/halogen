@@ -168,10 +168,18 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                         relation_managers::update::<U>,
                     )
                     .middleware(HandlePrecognitiveRequests);
-                route.post(
-                    "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
-                    relation_managers::actions::store::<U>,
-                );
+                route
+                    .post(
+                        "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
+                        relation_managers::actions::store::<U>,
+                    )
+                    .middleware(HandlePrecognitiveRequests);
+                route
+                    .post(
+                        "/{resource}/{key}/relations/{relation}/bulk-actions/{action}",
+                        relation_managers::bulk_actions::store::<U>,
+                    )
+                    .middleware(HandlePrecognitiveRequests);
                 route.post(
                     "/{resource}/{key}/relations/{relation}/actions/{action}",
                     relation_managers::links::store::<U>,

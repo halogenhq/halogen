@@ -19,9 +19,14 @@ pub struct Manager {
     /// The related model's column that holds the owner's key, which associating and dissociating
     /// write: `user_id` in `foreign_key = Post::user_id`.
     pub foreign_key: Option<Ident>,
-    /// Where `header_actions` and `record_actions` name `AttachAction`, `DetachAction`,
-    /// `AssociateAction` and `DissociateAction`, whose code only a relation of their kind compiles.
+    /// Where `header_actions`, `record_actions` and `toolbar_actions` name `AttachAction`,
+    /// `DetachAction`, `AssociateAction` and `DissociateAction`, or their bulk variants, whose code
+    /// only a relation of their kind compiles.
     pub uses: Uses,
+    /// The tab's `badge` function, and whether it is `async`.
+    pub badge: Option<(Ident, bool)>,
+    /// The `is_visible` function, which shows the tab for some owners only.
+    pub is_visible: Option<Ident>,
 }
 
 #[derive(Default)]
@@ -193,6 +198,24 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     }
 
     let uses = uses(block);
+    let function = |name: &str| {
+        block.items.iter().find_map(|item| match item {
+            syn::ImplItem::Fn(function) if function.sig.ident == name => Some(function),
+            _ => None,
+        })
+    };
+    let badge = function("badge").map(|badge| (badge.sig.ident.clone(), badge.sig.asyncness.is_some()));
+    let is_visible = match function("is_visible") {
+        Some(visible) if visible.sig.asyncness.is_some() => {
+            return Err(syn::Error::new_spanned(
+                visible.sig.asyncness,
+                "`is_visible` decides from the owner record alone, as its tab is listed, so it isn't `async`: \
+                 `fn is_visible(owner: &User) -> bool`",
+            ));
+        }
+        Some(visible) => Some(visible.sig.ident.clone()),
+        None => None,
+    };
     let [label, model_label, plural_model_label] = strings.map(|(_, value)| value);
     let record_title_attribute = record_title_attribute
         .map(|column| crate::args::title_column(column, &model))
@@ -251,6 +274,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             relation,
             foreign_key,
             uses,
+            badge,
+            is_visible,
         },
     ))
 }
@@ -273,7 +298,8 @@ fn headline(relation: &Ident) -> String {
         .join(" ")
 }
 
-/// Where `header_actions` and `record_actions` name the actions that depend on the relation's kind.
+/// Where `header_actions`, `record_actions` and `toolbar_actions` name the actions that depend on the
+/// relation's kind.
 fn uses(block: &ItemImpl) -> Uses {
     struct Finder(Uses);
 
@@ -283,9 +309,9 @@ fn uses(block: &ItemImpl) -> Uses {
                 let span = Some(last.ident.span());
                 match last.ident.to_string().as_str() {
                     "AttachAction" => self.0.attach = self.0.attach.or(span),
-                    "DetachAction" => self.0.detach = self.0.detach.or(span),
+                    "DetachAction" | "DetachBulkAction" => self.0.detach = self.0.detach.or(span),
                     "AssociateAction" => self.0.associate = self.0.associate.or(span),
-                    "DissociateAction" => self.0.dissociate = self.0.dissociate.or(span),
+                    "DissociateAction" | "DissociateBulkAction" => self.0.dissociate = self.0.dissociate.or(span),
                     _ => {}
                 }
             }
@@ -296,7 +322,8 @@ fn uses(block: &ItemImpl) -> Uses {
     let mut finder = Finder(Uses::default());
     for item in &block.items {
         if let ImplItem::Fn(function) = item
-            && ["header_actions", "record_actions"].contains(&function.sig.ident.to_string().as_str())
+            && ["header_actions", "record_actions", "toolbar_actions"]
+                .contains(&function.sig.ident.to_string().as_str())
         {
             finder.visit_block(&function.block);
         }
@@ -336,6 +363,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         relation,
         foreign_key,
         uses,
+        ..
     } = manager;
     let relation_name = LitStr::new(&relation.unraw().to_string(), relation.span());
 
@@ -398,7 +426,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             if !is_nullable_foreign_key() {
                 problems.push(::std::format!(
                     "{} can't dissociate a record: its foreign key holds no NULL. Make the column an `Option`, or \
-                     remove `DissociateAction`",
+                     remove `DissociateAction` and `DissociateBulkAction`",
                     ::core::stringify!(#resource),
                 ));
             }
@@ -407,16 +435,26 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
     let has_links = uses.attach.is_some() || uses.associate.is_some();
     let linkable_fn = has_links.then(|| {
         quote! {
-            /// The records of the related resource's scope for `user` that the owner isn't related to
-            /// yet, which the header's `AttachAction` and `AssociateAction` may link.
-            fn linkable(user: &#user, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
+            /// The records of the related resource's scope for `user` that the header's `action`, its
+            /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
+            /// yet, unless the action allows duplicates, as its `options_scope` narrows them.
+            fn linkable(
+                user: &#user,
+                scope: Scope<'_>,
+                action: &::halogen::relation_manager::HeaderAction,
+                options: &::halogen::macro_support::RecordOptions,
+            ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 let key = ::std::format!("{}.{}", meta.table, meta.key.name());
-                let related: ::laravel::db::Builder<ResourceModel> = scope
+                let mut related: ::laravel::db::Builder<ResourceModel> = scope
                     .related
                     .scope(user, ::halogen::relation_manager::ModelQuery::new(ResourceModel::query()))
                     .downcast();
-                related.filter(!::laravel::db::col(&key).is_in(related_query(scope.owner).select_column(key)))
+                if !action.allows_duplicates() {
+                    related = related
+                        .filter(!::laravel::db::col(&key).is_in(related_query(scope.owner).select_column(key)));
+                }
+                options.modify_query(related, user)
             }
         }
     });
@@ -442,6 +480,27 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         });
         quote!(#attach #associate)
     };
+    // The writes of the built-in actions that unlink a record from the owner, on the locked `record`
+    // that the action authorized, by the action's name: each arm is `true` once it has unlinked it.
+    let unlink_arms = {
+        let detach = uses.detach.map(|_| {
+            quote! {
+                name if name == ::halogen::schema::BuiltinActionName::Detach.as_str() => {
+                    detach(scope.owner, &record).await?;
+                    true
+                }
+            }
+        });
+        let dissociate = uses.dissociate.map(|_| {
+            quote! {
+                name if name == ::halogen::schema::BuiltinActionName::Dissociate.as_str() => {
+                    set_foreign_key(&mut record, Value::Null).await?;
+                    true
+                }
+            }
+        });
+        quote!(#detach #dissociate)
+    };
     let title = &args.record_title_attribute;
     let title = title
         .as_ref()
@@ -450,26 +509,29 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         Some(title) => quote!(::core::option::Option::Some(#title)),
         None => quote!(::core::option::Option::None),
     };
+    // The header action named `action` that links records: Attach or Associate.
+    let find_link = quote! {
+        self.header_actions.iter().find(|candidate| {
+            candidate.action().name() == action
+                && candidate.action() != ::halogen::relation_manager::ManagerAction::Create
+        })
+    };
     let link = if has_links {
         quote! {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let action = self
-                    .header_actions
-                    .iter()
-                    .find(|candidate| {
-                        candidate.name() == action && *candidate != ::halogen::relation_manager::ManagerAction::Create
-                    })
-                    .ok_or_else(|| ::laravel::abort(404))?;
+                let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
+                let action = entry.action();
                 if !scope.related.can_view_any(user).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
+                let options = entry.record_options(#title, ::core::option::Option::None);
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 transaction(#database_transactions, async || {
                     for key in keys {
                         let record = match ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
                             ::core::result::Result::Ok(key) => {
-                                first(linkable(user, scope).filter(column(meta.key.name()).eq(key)).lock_for_update()).await?
+                                first(linkable(user, scope, entry, &options)?.filter(column(meta.key.name()).eq(key)).lock_for_update()).await?
                             }
                             ::core::result::Result::Err(_) => ::core::option::Option::None,
                         };
@@ -487,7 +549,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                                 let _ = &mut record;
                             }
                         }
-                        ran(scope, user, action, &before, &record).await?;
+                        ran(scope, user, action.name(), &before, &record).await?;
                     }
                     ::core::result::Result::Ok(())
                 })
@@ -504,24 +566,26 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         quote! {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let links = self.header_actions.iter().any(|candidate| {
-                    candidate.name() == action && candidate != ::halogen::relation_manager::ManagerAction::Create
-                });
-                if !links {
-                    return ::core::result::Result::Err(::laravel::abort(404));
-                }
+                let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
                 if !scope.related.can_view_any(user).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
-                let title: &'static str = #title;
-                let matches = search.map(|term| text_matches(&qualified(title), term, true)).transpose()?;
-                let records = linkable(user, scope)
-                    .filter(matches)
-                    .order_by(column(title).order(::laravel::db::Direction::Asc))
-                    .limit(::halogen::form::OPTIONS_LIMIT)
+                let options = entry.record_options(#title, search);
+                let mut builder = linkable(user, scope, entry, &options)?;
+                if let ::core::option::Option::Some(term) = options.search() {
+                    let conditions = options
+                        .search_columns()
+                        .iter()
+                        .map(|name| text_matches(&qualified(name), term, true))
+                        .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
+                    builder = builder.filter(::laravel::db::any(conditions));
+                }
+                let records = builder
+                    .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
+                    .limit(options.limit())
                     .get()
                     .await?;
-                record_options(&records, &::halogen::macro_support::RecordOptions::new(title, ::halogen::form::OPTIONS_LIMIT))
+                record_options(&records, &options)
             })
         }
     } else {
@@ -530,54 +594,20 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
         }
     };
-    let detach_arm = uses.detach.map(|_| {
-        quote! {
-            ::halogen::relation_manager::ManagerAction::Detach => {
-                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                detach(scope.owner, &record).await?;
-                ran(scope, user, action, &record, &record).await?;
-            }
-        }
-    });
-    let dissociate_arm = uses.dissociate.map(|_| {
-        quote! {
-            ::halogen::relation_manager::ManagerAction::Dissociate => {
-                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                let before = ::core::clone::Clone::clone(&record);
-                set_foreign_key(&mut record, Value::Null).await?;
-                ran(scope, user, action, &before, &record).await?;
-            }
-        }
-    });
-    // D25: linking and unlinking a record dispatches `ActionRan`, as any run of an action does.
-    let links_or_unlinks = [uses.attach, uses.detach, uses.associate, uses.dissociate]
-        .iter()
-        .any(Option::is_some);
-    let ran_fn = links_or_unlinks.then(|| {
-        quote! {
-            /// Dispatches `ActionRan` for the run of `action` on `record`, with what it changed in the
-            /// form's columns since `before`.
-            async fn ran(
-                scope: Scope<'_>,
-                user: &#user,
-                action: ::halogen::relation_manager::ManagerAction,
-                before: &ResourceModel,
-                record: &ResourceModel,
-            ) -> ::laravel::Result<()> {
-                let (panel, actor) = ::halogen::macro_support::origin(user)?;
-                ::laravel::event::dispatch(::halogen::events::ActionRan {
-                    panel,
-                    resource: ::std::string::String::from(scope.related.slug()),
-                    key: key_value(record)?,
-                    actor,
-                    action: ::std::string::String::from(action.name()),
-                    changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
-                })
-                .await
-            }
-        }
-    });
 
+    let has_badge = manager.badge.is_some();
+    let badge_call = match &manager.badge {
+        Some((name, true)) => quote!(::std::boxed::Box::pin(#resource::#name(&self.owner))),
+        Some((name, false)) => quote!(::std::boxed::Box::pin(async move { #resource::#name(&self.owner) })),
+        None => quote!(::std::boxed::Box::pin(async {
+            ::core::result::Result::Ok(::core::option::Option::None)
+        })),
+    };
+    let has_visibility = manager.is_visible.is_some();
+    let visible_call = match &manager.is_visible {
+        Some(name) => quote!(#resource::#name(&self.owner)),
+        None => quote!(true),
+    };
     let owner_checks = quote_spanned!(relation.span()=>
         const _: fn() = || {
             fn is_model<T: ::laravel::model::Model>() {}
@@ -586,6 +616,25 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             related::<OwnerModel, ResourceModel, _>(OwnerModel::#relation);
         };
     );
+    // An action in the rows or the toolbar that changes a record needs the related policy's `update`
+    // on it, beside its own `authorize`.
+    let bulk_allows = quote! {
+        (!::halogen::relation_manager::needs_update(run.name())
+            || allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.allowed())
+    };
+    let bulk_items = resource::bulk_items(
+        context,
+        bulk_allows.clone(),
+        quote! {
+            let unlinked = match run.name() {
+                #unlink_arms
+                _ => false,
+            };
+            if !unlinked {
+                trace.write(run.run(user, &mut record)).await?;
+            }
+        },
+    );
     let items = quote! {
         type OwnerModel = #owner;
 
@@ -593,6 +642,47 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
 
         impl ::halogen::relation_manager::OwnedBy<OwnerModel> for #resource {
             type Related = #model;
+        }
+
+        // The built-in actions of the rows and the toolbar check their records under the related
+        // resource's policy, which the panel holds.
+        impl ::halogen::ModelResource for #resource {
+            type Model = #model;
+            type User = #user;
+
+            async fn check(
+                user: &#user,
+                record: &ResourceModel,
+                ability: ::halogen::RecordAbility,
+            ) -> ::laravel::Result<::laravel::auth::Access> {
+                related_resource().await?.access(user, record, ability).await
+            }
+
+            async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
+                ::core::result::Result::Ok(::laravel::auth::Access::from(related_resource().await?.can_create(user).await?))
+            }
+
+            /// A manager's records open in its modals rather than on pages of their own.
+            fn index_url() -> ::laravel::Result<::std::string::String> {
+                ::core::result::Result::Err(::laravel::abort(404))
+            }
+
+            fn record_url(
+                _record: &ResourceModel,
+                _page: ::halogen::macro_support::RecordPage,
+            ) -> ::laravel::Result<::std::string::String> {
+                ::core::result::Result::Err(::laravel::abort(404))
+            }
+
+            async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
+                let related = related_resource().await?;
+                delete_record(related.slug(), user, ::core::clone::Clone::clone(record)).await
+            }
+        }
+
+        /// The panel's resource of the related model.
+        async fn related_resource() -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
+            ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await
         }
 
         impl ::halogen::relation_manager::ManagesRelation<#user> for #resource {
@@ -618,6 +708,14 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
 
             fn icon(&self) -> ::core::option::Option<::halogen::Icon> {
                 #navigation_icon
+            }
+
+            fn has_badge(&self) -> bool {
+                #has_badge
+            }
+
+            fn has_visibility(&self) -> bool {
+                #has_visibility
             }
 
             fn bind<'a>(
@@ -716,23 +814,73 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         #detach_fn
         #foreign_key_fns
         #linkable_fn
-        #ran_fn
+
+        /// Dispatches `ActionRan` for the run of the action named `action` on `record`, with what it
+        /// changed in the form's columns since `before` (D25): linking and unlinking a record is a run
+        /// of an action too.
+        async fn ran(
+            scope: Scope<'_>,
+            user: &#user,
+            action: &str,
+            before: &ResourceModel,
+            record: &ResourceModel,
+        ) -> ::laravel::Result<()> {
+            let (panel, actor) = ::halogen::macro_support::origin(user)?;
+            ::laravel::event::dispatch(::halogen::events::ActionRan {
+                panel,
+                resource: ::std::string::String::from(scope.related.slug()),
+                key: key_value(record)?,
+                actor,
+                action: ::std::string::String::from(action),
+                changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
+            })
+            .await
+        }
+
+        /// Runs the host's `action` on `record`, which the user may run it on, and dispatches
+        /// `ActionRan` with what the action changed in the form's columns.
+        async fn run_record_action(
+            scope: Scope<'_>,
+            user: &#user,
+            action: &::halogen::action::RecordAction<#resource>,
+            record: &mut ResourceModel,
+            input: Map<String, Value>,
+            relationships: &::halogen::action::Relationships<'_, #user>,
+        ) -> ::laravel::Result<::halogen::ActionResult> {
+            let before = ::core::clone::Clone::clone(&*record);
+            let result = action.run(user, record, input, relationships).await?;
+            if result.is_pending_download() {
+                return ::core::result::Result::Ok(result);
+            }
+            ran(scope, user, action.name(), &before, record).await?;
+            ::core::result::Result::Ok(result)
+        }
+
+        #bulk_items
 
         impl ::halogen::relation_manager::BoundRelation<#user> for Bound<'_> {
+            fn badge(&self) -> ::halogen::macro_support::BoxFuture<'_, ::core::option::Option<::halogen::Badge>> {
+                #badge_call
+            }
+
+            fn is_visible(&self) -> bool {
+                #visible_call
+            }
+
             fn header_actions_for<'a>(
                 &'a self,
                 user: &'a #user,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::ActionItem>> {
                 ::std::boxed::Box::pin(async move {
                     let mut items = ::std::vec::Vec::new();
-                    for action in self.header_actions.iter() {
-                        let allowed = match action {
+                    for entry in self.header_actions.iter() {
+                        let allowed = match entry.action() {
                             ::halogen::relation_manager::ManagerAction::Create => self.related.can_create(user).await?,
                             _ => self.related.can_view_any(user).await?,
                         };
                         if allowed {
                             items.push(::halogen::schema::ActionItem::from(
-                                action.to_header_schema(&self.labels.plural_model_label, #title_option),
+                                entry.to_schema(&self.labels.plural_model_label, #title_option),
                             ));
                         }
                     }
@@ -765,37 +913,26 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         items,
         resource_items: TokenStream::new(),
         action_fields: quote! {
-            record_actions: ::halogen::relation_manager::RecordActions<#resource>,
+            record_actions: ::halogen::action::Actions<#resource>,
+            toolbar_actions: ::halogen::action::BulkActions<#resource>,
             header_actions: ::halogen::relation_manager::HeaderActions<#resource>,
         },
-        construct_fields: quote!(record_actions, header_actions,),
+        construct_fields: quote!(record_actions, toolbar_actions, header_actions,),
         table_actions_schema: quote! {
             record_actions: resource.record_actions.to_schema(),
+            toolbar_actions: resource.toolbar_actions.to_schema(),
         },
         row_states: quote! {
-            let mut actions = ::std::collections::BTreeMap::new();
-            for action in resource.record_actions.iter() {
-                let allowed = match action {
-                    ::halogen::relation_manager::ManagerAction::Edit
-                    | ::halogen::relation_manager::ManagerAction::Detach
-                    | ::halogen::relation_manager::ManagerAction::Dissociate => {
-                        allows(scope, user, model, ::halogen::RecordAbility::Update).await?.allowed()
-                    }
-                    ::halogen::relation_manager::ManagerAction::Delete => {
-                        allows(scope, user, model, ::halogen::RecordAbility::Delete).await?.allowed()
-                    }
-                    _ => true,
-                };
-                if allowed {
-                    actions.insert(
-                        ::std::string::String::from(action.name()),
-                        ::halogen::schema::RecordActionState::default(),
-                    );
-                }
+            let mut actions = resource.record_actions.states(user, model).await?;
+            let mut allowed = resource.toolbar_actions.allowed(user, model).await?;
+            if !allows(scope, user, model, ::halogen::RecordAbility::Update).await?.allowed() {
+                actions.retain(|name, _| !::halogen::relation_manager::needs_update(name));
+                allowed.retain(|name| !::halogen::relation_manager::needs_update(name));
             }
             states.insert(key.clone(), actions);
-            // A manager's table selects no records.
-            let _ = &mut bulk;
+            if !allowed.is_empty() {
+                bulk.insert(key.clone(), allowed);
+            }
         },
         form_record_actions: quote! {
             let _ = user;
@@ -821,11 +958,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             schema
         }),
         table_actions_for: quote! {
-            let _ = user;
             ::std::boxed::Box::pin(async move {
                 ::core::result::Result::Ok(::halogen::macro_support::TableActions {
-                    record_actions: self.record_actions.to_schema(),
-                    toolbar_actions: ::std::vec::Vec::new(),
+                    record_actions: self.record_actions.to_schema_for(user).await?,
+                    toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
                 })
             })
         },
@@ -841,30 +977,69 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },
-        run_bulk_action: quote! {
-            let _ = (scope, user, action, keys, input, related, database_transactions);
-            ::core::result::Result::Err(::laravel::abort(404))
-        },
-        // Edit runs as an update, so a row runs Delete, Detach and Dissociate here, on the record of
-        // the manager's records read again and locked inside the run's transaction.
+        run_bulk_action: resource::bulk_run(database_transactions, user, &bulk_allows),
+        // Edit and View open the manager's modals; Delete and the actions that unlink a record run on
+        // the record read again and locked inside the run's transaction, under their own abilities;
+        // the host's actions also need the related policy's `update`.
         run_action: quote! {
-            let _ = (input, related);
             let action = self.record_actions.find(action)?;
-            transaction(#database_transactions, async || {
-                let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                match action {
-                    ::halogen::relation_manager::ManagerAction::Delete => {
-                        allows(scope, user, &record, ::halogen::RecordAbility::Delete).await?.authorize()?;
+            let name = action.name();
+            let trace = ::halogen::macro_support::Trace::new(scope.related.slug(), name);
+            let builtin = |builtin: ::halogen::schema::BuiltinActionName| name == builtin.as_str();
+            if builtin(::halogen::schema::BuiltinActionName::Edit) || builtin(::halogen::schema::BuiltinActionName::View) {
+                return ::core::result::Result::Err(::laravel::abort(404));
+            }
+            if builtin(::halogen::schema::BuiltinActionName::Delete)
+                || builtin(::halogen::schema::BuiltinActionName::Detach)
+                || builtin(::halogen::schema::BuiltinActionName::Dissociate)
+            {
+                let _ = (input, related);
+                return transaction(#database_transactions, async || {
+                    let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
+                    trace.authorize(action.authorize(user, &record)).await?;
+                    if builtin(::halogen::schema::BuiltinActionName::Delete) {
                         delete_record(scope.related.slug(), user, record).await?;
+                        return ::core::result::Result::Ok(::halogen::ActionResult::none());
                     }
-                    #detach_arm
-                    #dissociate_arm
-                    _ => {
+                    let before = ::core::clone::Clone::clone(&record);
+                    let unlinked = match name {
+                        #unlink_arms
+                        _ => false,
+                    };
+                    if !unlinked {
                         let _ = &mut record;
                         return ::core::result::Result::Err(::laravel::abort(404));
                     }
+                    ran(scope, user, name, &before, &record).await?;
+                    ::core::result::Result::Ok(::halogen::ActionResult::none())
+                })
+                .await;
+            }
+            let record = trace.query(find(user, key, scope)).await?;
+            trace.authorize(action.authorize(user, &record)).await?;
+            allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+            action.throttle(user, scope.related.slug(), key).await?;
+            let relationships = ::halogen::action::Relationships::new(self, related);
+            let mut input = input;
+            // The selected records' keys reach the action only for the records in the scope.
+            if let ::core::option::Option::Some(field) = action.selected_records_field() {
+                let wanted: ::std::vec::Vec<RouteKey> =
+                    ::halogen::macro_support::selected_keys(input.remove(field), self.table.selection_limit())?;
+                let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                let records: ::std::vec::Vec<ResourceModel> =
+                    trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
+                let mut keys = ::std::vec::Vec::with_capacity(records.len());
+                for selected in &records {
+                    keys.push(to_json(selected)?[route_key_name].clone());
                 }
-                ::core::result::Result::Ok(::halogen::ActionResult::none())
+                input.insert(field.to_owned(), Value::Array(keys));
+            }
+            transaction(#database_transactions, async || {
+                // The locked row is authorized again, as a resource's action's is.
+                let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
+                trace.authorize(action.authorize(user, &record)).await?;
+                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                trace.write(run_record_action(scope, user, action, &mut record, input, &relationships)).await
             })
             .await
         },

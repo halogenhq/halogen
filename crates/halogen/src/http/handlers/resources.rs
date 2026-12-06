@@ -8,7 +8,7 @@ use laravel::str::Str;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::relation_managers::manager_props;
+use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs};
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls, save_alone};
@@ -325,7 +325,8 @@ async fn record_page<U: PanelUser>(
         .with("relationManagers", tabs)
         .with(
             "actionModal",
-            action_runs::modal_prop(panel, user, resource, query_string),
+            relation_managers::modal_prop(panel, user, resource, key, query_string)
+                .unwrap_or_else(|| action_runs::modal_prop(panel, user, resource, query_string)),
         );
     Ok(inertia::render(
         component,

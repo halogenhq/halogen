@@ -33,6 +33,12 @@ The first public release.
   - Columns: `TextColumn`, `BadgeColumn`, `BooleanColumn`, `DateColumn`.
   - Filters: `TernaryFilter`, `SelectFilter`, with static or relationship options.
   - Whitelisted search and sort, row selection, bulk delete with a policy check per record, a per-page selector, and cursor pagination.
+- **Relation managers**
+  - A manager's rows run the host's own actions, as `impl Action<PostsRelationManager> for Publish`, and `ViewAction` in a modal, and its toolbar runs `DetachBulkAction`, `DissociateBulkAction`, `DeleteBulkAction` and the host's bulk actions.
+  - `add_with` sets a header action's modal, `slide_over()` and `modal_width`, and Attach's and Associate's picker: `preload()`, `search_columns`, `options_scope` and Attach's `allow_duplicates()`.
+  - A manager's `badge(owner)`, which the page loads after it shows, and `is_visible(owner)`.
+  - `RelationGroup` puts several managers in one tab, `combine_with_form_tabs()` puts the record's form or infolist in the first tab, and a record with one manager shows it as a section under its heading.
+  - `TestRelationManager` gains `view` and `call_bulk_action`, and its `call_action` takes the action's input.
 - **Schema:** `halogen-schema`, a versioned JSON contract (`v: 1`) with generated TypeScript types.
 - **UI:** a prebuilt React renderer in the `halogen-react` crate, which embeds the bundle of `@halogenhq/react`, built on shadcn/ui's `ui-sdk` base over UI SDK (`@ui-sdk/react` and `@ui-sdk/core` 0.1.0-beta.24) and TanStack Table. It has a sidebar with persistent layouts, dark mode, toasts and per-page code splitting. The host app needs no Node.
 - **Commands**
@@ -52,6 +58,7 @@ The first public release.
   - `TagsInput` is a multiple `Combobox` with chips and free values.
 - **A form's inputs without a column are typed extra inputs.** A resource declares them with `input = PostInput` on a `#[derive(halogen::Input)]` struct, a field binds to one as to a column, such as `TextInput::new(StaffInput::password_confirmation)`, a write hook receives the struct typed before the user, and a test sets one with `FormData::set`. They replace `TextInput::virtual_field` and `FormData::set_virtual`.
 - **`Select::default_for` is `default_with`,** which every field takes.
+- **A relation manager's actions take the lists that a resource's take.** Its `record_actions` is an `Actions<Self>` and its `toolbar_actions` a `BulkActions<Self>`, which replace `RecordActions`, and its `header_actions` stays a `HeaderActions<Self>`.
 - **Key bindings are written in UI SDK's shortcut syntax.** An action's `key_bindings` serialize as one space-separated string, such as `p mod+shift+p`, and the panel's boot check refuses a binding that UI SDK can't match: Alt with `,`, `.` or `/`, and Shift with `,` or `.`.
 - **The panel chooses its renderer, and the framework-free half of the frontend is `@halogenhq/core` (P63, D57).** React stays the only renderer, and the panel looks and behaves as it did; what a host writes changes as follows.
   - A panel names its renderer with `.renderer::<halogen_react::React>()`, from the `halogen-react` crate beside `halogen`. A panel without one, or with a renderer built for another schema version, fails to boot.

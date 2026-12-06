@@ -11,7 +11,7 @@ use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
 use crate::resource::TableQuery;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
-use crate::{ActionResult, Notification, Panel};
+use crate::{ActionResult, Notification, Panel, Resource};
 
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
 /// table's search and filters in the query string match, as the "select all" banner offers, with
@@ -24,7 +24,34 @@ pub struct BulkActionRun {
     #[serde(default)]
     all: bool,
     #[serde(default)]
-    input: Map<String, Value>,
+    pub(super) input: Map<String, Value>,
+}
+
+/// The route keys of the records of `resource` that `run` selects: its `keys`, or with `all`, those of
+/// every record that the table's search and filters in `query` match. None when they are more than
+/// the table's `max_selectable_records`, which a danger toast then tells (D12).
+pub(super) async fn selected_keys<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    run: &BulkActionRun,
+    query: &str,
+) -> laravel::Result<Option<Vec<String>>> {
+    let max = resource.schema().table.max_selectable_records;
+    let keys: Vec<String> = if run.all {
+        resource
+            .matching_keys(user, TableQuery::parse(query), max.saturating_add(1))
+            .await?
+    } else {
+        run.keys.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect()
+    };
+    if keys.len() as u64 > max {
+        Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
+            .status(Status::Danger)
+            .send()?;
+        return Ok(None);
+    }
+    Ok(Some(keys))
 }
 
 /// Runs a bulk action, `POST {panel}/{resource}/bulk-actions/{action}`, on the selected records,
@@ -45,7 +72,6 @@ pub async fn store<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let table = resource.schema().table;
-    let max = table.max_selectable_records;
     let (run, request) = input.into_parts();
     let related = panel.related_resources(&**resource);
     if Precognition::current().is_some() {
@@ -54,18 +80,10 @@ pub async fn store<U: PanelUser>(
             .await;
         return precognition::respond(validated);
     }
-    let keys: Vec<String> = if run.all {
-        let query = TableQuery::parse(request.uri().query().unwrap_or_default());
-        resource.matching_keys(&user, query, max.saturating_add(1)).await?
-    } else {
-        run.keys.into_iter().collect::<BTreeSet<_>>().into_iter().collect()
-    };
-    if keys.len() as u64 > max {
-        Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
-            .status(Status::Danger)
-            .send()?;
+    let query = request.uri().query().unwrap_or_default();
+    let Some(keys) = selected_keys(&panel, &user, &**resource, &run, query).await? else {
         return Ok(Redirect::back().into_response());
-    }
+    };
     let mut outcome = resource
         .run_bulk_action(&user, &action, &keys, run.input, &related, panel.database_transactions)
         .await?;
@@ -85,7 +103,7 @@ pub async fn store<U: PanelUser>(
 /// it skipped or failed on, or the action's own title for either, with the records that each
 /// [`Skip`](crate::Skip) and [`Fail`](crate::Fail) reason held back in its body. It is a success when
 /// it ran on every record, a warning when it ran on some, and a danger when it ran on none.
-fn summary<U: PanelUser>(panel: &Panel<U>, action: &str, label: &str, outcome: BulkOutcome) -> Notification {
+pub(super) fn summary<U: PanelUser>(panel: &Panel<U>, action: &str, label: &str, outcome: BulkOutcome) -> Notification {
     let (succeeded, unprocessed) = (outcome.succeeded, outcome.unprocessed());
     let title = match unprocessed {
         0 => outcome.titles.success.as_ref(),

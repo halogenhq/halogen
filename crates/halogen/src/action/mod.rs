@@ -130,7 +130,9 @@ use crate::form::state::live_fields_problem;
 use crate::form::{Form, Operation};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
-pub use crate::relation_manager::{AssociateAction, AttachAction, CreateAction, DetachAction, DissociateAction};
+pub use crate::relation_manager::{
+    AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
+};
 use crate::resource::{BoxFuture, ModelResource};
 use crate::schema::BuiltinActionName;
 use crate::{Notification, Panel, schema};

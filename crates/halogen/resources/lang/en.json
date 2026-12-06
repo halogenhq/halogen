@@ -220,6 +220,7 @@
     "imports.dialog.submit": "Import",
     "relation_managers.label": "Related records",
     "relation_managers.failed": "The record could not be loaded.",
+    "relation_managers.close": "Close",
     "relation_managers.attached": "Attached.",
     "relation_managers.detached": "Detached.",
     "relation_managers.associated": "Associated.",
