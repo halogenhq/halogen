@@ -26,6 +26,8 @@ The first public release.
 - **Forms**
   - `TextInput` (`email`, `password`, `tel`, `url`, prefix/suffix), `Textarea`, `Select` (static options, searchable, multiple for JSON list columns), `Toggle`, `DateTimePicker` (dates or date and time).
   - `Select::relationship`, with server-side option search authorized by the related resource.
+  - `create_option_form()` and `edit_option_form()` open the related resource's form in a modal beside a relationship select, under that resource's policy and write path; the edit modal leaves out the fields the user may not see, and its uploads target the related record.
+  - `Select::tree(key, title, parent)` chooses a record of a nested model, and with `ignore_record()` the server refuses, under row locks in the save's transaction, a parent that is the edited record or sits under it.
   - Fields bind to typed model columns through `halogen::columns!(Model)`, so a field on the wrong column type fails to compile.
   - Validation is declared on the builders: `required`, `required_on`, `unique`, `max_length`, `regex` and more. It produces server rules and client hints.
   - Text is trimmed before validation, a default that `Panel::form_defaults(FormDefaults::new().without_trim())` or a field's `without_trim()` turns off, and `strip_characters([..])` removes characters as well.

@@ -36,9 +36,10 @@ The sections below go from what a field edits, from a line of text up to a list 
 |---|---|---|
 | `TextInput` | `String`, an integer, a float, a `Decimal`, an IP address or a `PasswordHash`, or an `Option` of any of them but `PasswordHash` | `email`, `password`, `revealable`, `current_password`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `prefix_action`, `suffix_action`, `copyable`, `autocomplete`, `mask`, `default`, `default_with`, `trim`, `without_trim`, `strip_characters`; on text, `datalist` and `autocapitalize`; on a number or a `Decimal`, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
 | `Textarea` | `String`, `Option<String>` | `rows`, `cols`, `autosize`, `disable_grammarly`, `default`, `default_with`, `trim`, `without_trim`, `strip_characters`, the text rules |
-| `Select` | Any column that a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_with`, `searchable`; on a list, `multiple`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
-| `Select::relationship(Post::user_id, User::name)` | A foreign key, of the related model's key type | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `ignore_record` |
+| `Select` | Any column that a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `descriptions`, `icons`, `disable_option_when`, `options_from`, `default`, `default_with`, `searchable`, `search_debounce`, `loading_message`, `searching_message`, `no_search_results_message`, `no_options_message`, `search_prompt`, `without_selectable_placeholder`, `position`, `without_option_label_wrapping`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`; on a list, `multiple`, `reorderable`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
+| `Select::relationship(Post::user_id, User::name)` | A foreign key, of the related model's key type | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `option_description`, `option_image`, `options_limit`, `ignore_record`, `create_option_form`, `edit_option_form`, and the search, messages and look of `Select` |
 | `Select::belongs_to_many(Post::tags, Tag::name)` | No column: a `#[belongs_to_many]` relation | Those of `Select::relationship`, and `min_items`, `max_items`, `max_items_for_processing` |
+| `Select::tree(Category::parent_id, Category::name, Category::parent_id)` | A foreign key to a model whose records nest under each other, of its key type | `expanded`, `modify_query`, `ignore_record` |
 | `CheckboxList` | A list | `options`, `enum_options`, `descriptions`, `disable_option_when`, `default`, `default_with`, `columns`, `grid_direction`, `searchable`, `bulk_toggleable`, `min_items`, `max_items`, `max_items_for_processing` |
 | `CheckboxList::belongs_to_many(User::categories, Category::name)` | No column: a `#[belongs_to_many]` relation | `columns`, `grid_direction`, `searchable`, `bulk_toggleable`, `min_items`, `max_items`, `max_items_for_processing` |
 | `Radio` | Any column that a form writes, but a list | `options`, `enum_options`, `descriptions`, `disable_option_when`, `inline`, `columns`, `grid_direction`, `default`, `default_with`; on a `bool`, `boolean` |
@@ -469,7 +470,7 @@ pub enum Visibility {
 # fn main() {}
 ```
 
-`Visibility::options()` lists the variants with their labels, for `ToggleButtons::options`, a table column's `labels` or a filter's `options`. `Visibility::colors()`, `Visibility::icons()` and `Visibility::descriptions()` list the rest in the variants' order: colors and icons for toggle buttons, badges and icon columns, descriptions for a radio or a checkbox list. `HasColor` and `HasIcon` need a color and an icon on every variant, whereas `HasDescription` leaves a variant without `#[description]` undescribed. With these lists, a value looks the same on its form's buttons, in the list and on its View page, as a post's stage does. A builder takes the lists rather than reading the enum's traits, because Rust has no specialization that could tell an enum that derives them from one that doesn't.
+`Visibility::options()` lists the variants with their labels, for `ToggleButtons::options`, a table column's `labels` or a filter's `options`. `Visibility::colors()`, `Visibility::icons()` and `Visibility::descriptions()` list the rest in the variants' order: colors and icons for toggle buttons, badges and icon columns, descriptions for a radio, a checkbox list or a select. `HasColor` and `HasIcon` need a color and an icon on every variant, whereas `HasDescription` leaves a variant without `#[description]` undescribed. With these lists, a value looks the same on its form's buttons, in the list and on its View page, as a post's stage does. A builder takes the lists rather than reading the enum's traits, because Rust has no specialization that could tell an enum that derives them from one that doesn't.
 
 The choice fields share a few options:
 
@@ -480,13 +481,14 @@ The choice fields share a few options:
 
 Each field then shows its options in its own way:
 
+- A `Select` lists them in a dropdown, which `searchable()` narrows as the user types. `descriptions([(value, "..")])` puts a line of text under an option's label and `icons([(value, Icon::..)])` an icon before it, most often from an enum's `descriptions()` and `icons()`. A pair whose value isn't one of the select's options panics as the panel builds the form, with the select's name. On a list column, `reorderable()` lets the user put the chosen options in order, with a button that moves each one up and one that moves it down, and the field writes them in that order. `reorderable` compiles only on a list column.
 - A `Radio` and a `CheckboxList` explain each option under it with `descriptions`. A radio's `inline()` lines the options up in a row. Both lay their options out in `columns(2)`, or in `Breakpoints` whose count follows the screen's width, filled row by row, or down each column in turn with `grid_direction(GridDirection::Column)`, which keeps an alphabetical list reading downwards.
 - A `CheckboxList` with `searchable()` shows a search box that narrows its options to those whose label holds what the user types, and with `bulk_toggleable()` a link that checks or unchecks every option.
 - `ToggleButtons` shows them as buttons with `icons` and `colors`, and `grouped()` joins the buttons into one control. `columns` and `grid_direction` lay them out as a radio's options, `full_width()` stretches them across the field, and `size(ActionSize::Large)` sizes them as an action's buttons, `ActionSize::Medium` by default. `tooltips([..])` gives each button a tooltip, and then `hidden_button_labels()` shows each button's icon alone, while its label still names it for a screen reader. Every option needs an icon and a tooltip for that, so `hidden_button_labels` compiles only after `tooltips`, and an option without either panics as the panel builds the form.
 - `Toggle` switches a `bool` on and off, with `on_icon`, `off_icon`, `on_color` and `off_color`.
 - `Checkbox` checks a `bool`. `accepted()` requires it checked, as terms are, and `declined()` requires it unchecked, and a `Toggle` takes both too.
 
-The meetup form picks a kind, a level, the languages spoken and the audiences invited, and a venue's amenities show as icons that name themselves on hover:
+The meetup form picks a kind, a level, the languages spoken in the order the meetup speaks them, and the audiences invited, and a venue's amenities show as icons that name themselves on hover:
 
 ```rust
 # use app::*;
@@ -516,12 +518,14 @@ impl MeetupResource {
                     ("Deep dives", vec![(Level::Advanced, "Advanced"), (Level::Masterclass, "Masterclass")]),
                 ])
                 .disable_option_when(|level| level == "masterclass"),
+            // The first language is the one the meetup is held in.
             Select::new(Meetup::languages)
                 .options(LANGUAGES)
                 .multiple()
                 .searchable()
                 .min_items(1)
                 .max_items(3)
+                .reorderable()
                 .default(["vi"]),
             CheckboxList::new(Meetup::audiences)
                 .enum_options()
@@ -557,6 +561,17 @@ impl VenueResource {
 }
 # fn main() {}
 ```
+
+### The select's search, messages and look
+
+A select words what its list says, places the list and frames itself with these options, which a [relationship select](#relationships) takes as well:
+
+- `search_debounce(Duration::from_millis(500))` sets how long a searchable relationship select waits after the user stops typing before it searches, in place of the renderer's own pause.
+- `loading_message`, `searching_message`, `no_search_results_message`, `no_options_message` and `search_prompt` replace the panel's messages for that select: while its first options load, while a search runs, when a search finds nothing, when it has no option at all, and while the search box is empty.
+- `without_selectable_placeholder()` keeps a select on a nullable column from going back to no choice once the user made one: its list offers no empty option and it shows no clear button.
+- `position(SelectPosition::Top)` opens the list above the select rather than below it, where there is room. `SelectPosition` comes from `halogen::schema`.
+- `without_option_label_wrapping()` cuts a long option label short on one line, rather than wrapping it.
+- `prefix("..")`, `suffix("..")`, `prefix_icon(Icon::..)` and `suffix_icon(Icon::..)` put text or an icon on either side of the select, as on a text input. They aren't part of the value.
 
 ### Options that follow other fields
 
@@ -630,11 +645,12 @@ A relationship select narrows and labels its records with these options:
 
 - It loads its first options as it opens, or, with `preload()`, as soon as it shows, which suits a magazine's handful of categories.
 - As the user types, it searches the related records on the server by its title column, or by the columns of `searchable_columns`.
+- A search or a preload loads 50 records, or as many as `options_limit(n)` says. A static select's options are all on the page already, so the limit concerns relationships alone.
 - `modify_query` narrows both the options and what a write may choose.
-- `option_label` labels each option from its whole record.
-- `ignore_record()` leaves out the record being edited, since a category can't be its own parent.
+- `option_label` labels each option from its whole record. `option_description(|user: &User| ..)` adds a line under the label, and `option_image(User::avatar_url)` an image before it, such as a portrait; both return an `Option<String>`.
+- `ignore_record()` leaves out the record being edited, for a relationship of a model with its own records.
 
-A read-only select shows the related record's title. A post's edit page shows its author that way, while its create page leaves the author to `Hidden::fill_on_create`:
+A read-only select shows the related record's title. A post's edit page shows its author that way, while its create page leaves the author to `Hidden::fill_on_create`. Its reviewers show with their portraits, and an editor who needs a tag that the magazine hasn't used yet adds it from the post:
 
 ```rust
 # use app::*;
@@ -655,7 +671,7 @@ impl PostResource {
                 .read_only(),
             TextInput::new(Post::title).required().max_length(255),
             Select::relationship(Post::category_id, Category::name).label("Category").preload(),
-            Select::belongs_to_many(Post::tags, Tag::name),
+            Select::belongs_to_many(Post::tags, Tag::name).create_option_form(),
             // Editors choose the reviewer among the verified staff, found by name or email.
             Select::relationship(Post::reviewer_id, User::name)
                 .label("Reviewer")
@@ -663,12 +679,63 @@ impl PostResource {
                 .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                 .searchable_columns([User::name, User::email])
                 .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                .option_image(User::avatar_url)
                 .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
         ))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
         table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+### Creating and editing the related record in place
+
+A relationship select can open the related resource's own form in a modal, so that the user adds a record that doesn't exist yet, or fixes the chosen one, without leaving the page. `create_option_form()` shows a button beside the select that opens the related resource's create form, and `edit_option_form()` one that opens the edit form of the chosen record. The Forge's meetup form does both for its venue, `Select::relationship(Meetup::venue_id, Venue::name).create_option_form().edit_option_form()`, so a moderator books a new venue, or corrects one's address, while scheduling a meetup.
+
+- **The form is the related resource's.** The modal holds that resource's form as the user may see it, with its fields, rules and hooks. Its save runs that resource's write path, so its policy, validation, unique rules and [write events](resources.md#transactions-and-write-events) all apply.
+- **The saved record is chosen.** It comes back as an option, labelled as the select labels its options, and the select chooses it: a multiple select adds it, and a single select takes it in place of its value, or relabels the record it already holds.
+- **The related policy decides.** The buttons show only to a user whom the related resource's policy allows: `view_any` and `create` for the create form, `view_any` for the edit form, whose load and save also check `update` on the chosen record. A user without the grant sees no button, and a direct request gets a `403`.
+- **The edit form shows what the user may see.** It opens on the record whose key the select holds, inside the related resource's query scope, and carries none of the values of the fields that the user may not see, such as a venue's door code for an editor who books venues but doesn't open them. It brings the labels of the record's own relationship choices and the previews of its files, and its file fields upload for the related resource and its record, as that resource's edit page does.
+
+The modal's routes are `GET` and `POST {panel}/{resource}/fields/{field}/option-form`, and `GET` and `PATCH {panel}/{resource}/fields/{field}/option-form/{key}`, where `key` is the chosen record's key as the select holds it, which the server looks up by the related resource's route key. A save goes back with its errors under their own error bag, so they never land on the page's fields, or with the saved option flashed as `option`. In tests, `halogen::testing`'s `option_form`, `create_option`, `edit_option_form` and `update_option` send the modal's four requests as the browser does.
+
+### Trees
+
+`Select::tree(key, title, parent)` chooses a record of a model whose records nest, such as a category under its parent, and shows them as a tree that the user expands:
+
+- `key` is the foreign key that the field writes, `title` the related model's column that labels each record, and `parent` the related model's column that holds the key of the record each one sits under. `parent` must hold a key of the related model, or the field fails to compile.
+- The tree loads every record that the related resource lets the user see, up to a thousand, ordered by title under each parent. Only the branches above the chosen record start expanded, and `expanded()` opens them all.
+- `modify_query(|query, user| ..)` narrows the records, as on a relationship select, and a nullable column gets a clear button.
+- `ignore_record()` leaves the record being edited, and every record under it, out of a tree over the form's own model, so a category can't sit under itself.
+
+The browser leaves those records out, and the server refuses a write that chooses one, however it was sent. The save walks up from the chosen parent through the parents of the related model's records, and a walk that reaches the record being edited is an error on the field. It locks each record it reads until its transaction ends, and a resource with a tree always runs its updates in a transaction, so two saves that each move a category under the other can't close a loop between them.
+
+The Forge's sections nest under each other:
+
+```rust
+# use app::*;
+use halogen::form::{Form, Select, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Category, CategoryPolicy};
+
+#[halogen::resource(model = Category, policy = CategoryPolicy, record_title_attribute = Category::name)]
+impl CategoryResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name).required().max_length(255),
+            // A section sits under any other but itself and those under it.
+            Select::tree(Category::parent_id, Category::name, Category::parent_id)
+                .label("Parent")
+                .ignore_record(),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((TextColumn::new(Category::name).sortable().searchable(),))
     }
 }
 # fn main() {}
@@ -1045,7 +1112,9 @@ impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.components((
             TextInput::new(Venue::name).required().max_length(255),
+            // The door code and the Wi-Fi stay with the community team, who open the venue.
             KeyValue::new(Venue::details)
+                .visible_to(VenuePolicy::view_details)
                 .key_label("Detail")
                 .value_label("Value")
                 .key_placeholder("Door code")
@@ -1455,7 +1524,7 @@ A field shows on the create, edit and View pages to everyone who opens them, and
 | `visible_to(PostPolicy::feature)` | Shows the field to the users whom the policy method allows, and to nobody else. |
 | `editable_by(PostPolicy::publish_posts)` | Shows the field to everyone, and lets only the users that the policy method allows change it; everyone else sees it read-only. |
 
-On a page that hides it, disables it or shows it read-only, a field submits nothing, and the server neither validates nor writes whatever the request sends for it. An edit keeps the record's value, and a create leaves the column to its database default or to a hook. `visible_to` and `editable_by` take a `#[policy]` method without a record, which the server calls both as it builds the page and as it validates. A user whom `visible_to` denies receives neither the field nor its value on any page. A create page's URL [fills](resources.md#linking-to-a-resources-pages) only the fields that the user sees and may change.
+On a page that hides it, disables it or shows it read-only, a field submits nothing, and the server neither validates nor writes whatever the request sends for it. An edit keeps the record's value, and a create leaves the column to its database default or to a hook. `visible_to` and `editable_by` take a `#[policy]` method without a record, which the server calls both as it builds the page and as it validates. A user whom `visible_to` denies receives neither the field nor its value on any page, nor in another resource's [option form](#creating-and-editing-the-related-record-in-place). A create page's URL [fills](resources.md#linking-to-a-resources-pages) only the fields that the user sees and may change.
 
 A post's fee, grouped as the magazine's invoices write đồng, shows to admins alone, a contributor sees the post's category without changing it, and the post's policy decides who publishes it and who features it:
 
