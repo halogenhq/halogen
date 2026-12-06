@@ -24,13 +24,13 @@ Halogen is "Filament, but type-safe and a real SPA", for applications written in
 | What a save may write | The `#[laravel::input]` structs that a resource names ([README:117][lra-readme]) | The form's fields, validated and written through the model's setters ([Fields](fields.md#validation)) |
 | Authorization | Every `authorize_*` method allows everything until you override it ([README:250][lra-readme], [src/resource.rs:268-310][lra-resource]) | The policy's `view_any`, `create`, `update` and `delete` are required: a missing one is a compile error ([Resources](resources.md#authorization)) |
 | Panel access | A panel without middleware or an `authorize` gate answers in `local` and `testing` only ([README:152][lra-readme]) | A policy method that `Panel::new` requires, and a login page of its own ([Installation](installation.md#who-may-enter-the-panel)) |
-| Frontend types | The app's types "mirror the Rust types in `src/protocol.rs` by hand" ([README:286][lra-readme]) | Generated from the schema's Rust types, and from ts-rs for your components ([Plugins](plugins.md)) |
+| Frontend types | The app's types "mirror the Rust types in `src/protocol.rs` by hand" ([README:286][lra-readme]) | Generated from the Rust types of the schema and of each page's props into `@halogenhq/core`, and from ts-rs for your components ([Renderers](renderers.md), [Plugins](plugins.md)) |
 | Relationships | "A form can't choose a related record" ([README:319][lra-readme]) | Relationship selects, relationship columns, filters and entries, and relation managers |
 | Files | "No file uploads" ([README:320][lra-readme]) | `FileUpload` and the rich editor's images, with signed private files ([Fields](fields.md#files-and-rich-content)) |
 | Languages | "English only" ([README:324][lra-readme]) | English built in; your application adds any locale's messages, chosen per request ([Panel configuration](panel.md#languages)) |
 | Selection | "the rows on the current page, not every row that matches" ([README:322][lra-readme]) | The page, or every record the list matches, capped ([Columns](columns.md#rows-and-selection)) |
 
-Both embed a prebuilt frontend in the crate, so neither needs Node in the host ([README:12][lra-readme]). laravel-rust-admin derives a resource from a model's fields with `#[derive(AdminResource)]`, while Halogen generates a starting resource with `make:halogen-resource --generate`, which you then edit as code.
+Both embed a prebuilt frontend in a crate, so neither needs Node in the host ([README:12][lra-readme]); Halogen's is the bundle of its React renderer, which the `halogen-react` crate embeds. laravel-rust-admin derives a resource from a model's fields with `#[derive(AdminResource)]`, while Halogen generates a starting resource with `make:halogen-resource --generate`, which you then edit as code.
 
 ## Filament 6
 
@@ -38,14 +38,14 @@ Filament 6 is an unreleased hardening release of Filament on Livewire 4: its `6.
 
 | | Filament 6 | Halogen |
 |---|---|---|
-| Rendering | "Built on Livewire, Alpine.js, and Tailwind CSS", as a server-driven UI ([introduction:14][f6-intro]). `spa()` makes the server-rendered panel feel like a single-page application through Livewire's `wire:navigate` ([panel configuration:181][f6-panel]) | One Inertia app: every page, resource CRUD included, is a React page of the bundle, which the schema in its props drives |
+| Rendering | "Built on Livewire, Alpine.js, and Tailwind CSS", as a server-driven UI ([introduction:14][f6-intro]). `spa()` makes the server-rendered panel feel like a single-page application through Livewire's `wire:navigate` ([panel configuration:181][f6-panel]) | One Inertia app: every page, resource CRUD included, is a page of the renderer's bundle, which the schema in its props drives. The panel chooses its renderer by type, React through `halogen-react`, and the schema names no frontend framework ([Renderers](renderers.md)) |
 | Columns and fields | Named by strings, as `TextInput::make('name')` ([resources:147][f6-resources]) | Typed columns, so a field on a column that doesn't exist, or of a type it can't edit, fails to compile ([Fields](fields.md)) |
 | Client-side conditions | `visibleJs` and `hiddenJs` take JavaScript that the browser evaluates with `eval()` ([CanBeHidden.php:209-223][f6-hidden]) | Typed conditions, as `field(Post::published).is_true()`, which the browser interprets and the server evaluates again ([Fields](fields.md#conditions)) |
 | Content Security Policy | `script-src` still needs `'unsafe-eval'` for Alpine.js and Livewire, and Filament has no strict `style-src` ([security:516][f6-security]) | A nonce-based `script-src` without `'unsafe-eval'` or `'unsafe-inline'`, on every response, a nonce-based `style-src-elem`, with `'unsafe-inline'` on `style` attributes alone, and violation reports to the panel ([Security](security.md#content-security-policy)) |
 | A missing policy method | Allows the operation, unless strict authorization mode is on ([resources:666][f6-resources]) | A compile error that names it ([Resources](resources.md#authorization)) |
 | Bulk delete | Checks `deleteAny()` once, unless `authorizeIndividualRecords()` ([resources:660][f6-resources]) | Checks `delete` on each selected record, and skips those it denies ([Actions](actions.md#bulk-actions)) |
 | Safe defaults | Filament 6 adds file-path tamper protection, spreadsheet formula protection and processing caps ([upgrade guide:112-160][f6-upgrade]) | The same protections, with no opt-out for file paths, and a selection cap of 1,000 rather than 10,000 ([Security](security.md)) |
-| Custom components | Custom fields in JavaScript, React, Vue or Svelte, whose "PHP signatures are not automatically translated into TypeScript" ([custom fields:702][f6-custom]) | React components whose props are a Rust struct that ts-rs exports, so the server and the component share one type ([Plugins](plugins.md#custom-fields-columns-and-entries)) |
+| Custom components | Custom fields in JavaScript, React, Vue or Svelte, whose "PHP signatures are not automatically translated into TypeScript" ([custom fields:702][f6-custom]) | Components of the panel's renderer, React with `halogen-react`, or the platform's custom elements, which every renderer hosts; either way the props are a Rust struct that ts-rs exports, so the server and the component share one type ([Plugins](plugins.md#custom-fields-columns-and-entries)) |
 | Deployment | `filament:optimize` caches the components and Blade icons, and `filament:upgrade` in `post-autoload-dump` keeps the assets current ([deployment:27-30, 77][f6-deploy]) | One binary: no asset step and nothing to cache ([Deployment](deployment.md)) |
 | Tests | Livewire component tests, as `livewire(ListUsers::class)` ([testing:9][f6-testing]) | HTTP feature tests through the panel's routes, with typed requests and input ([Testing](testing.md)) |
 | Coding agents | An Agent Skill for Laravel Boost ([AI-assisted development:9][f6-ai]) | An agent skill that `halogen:install --agents` writes, which reads these pages as they ship with your version ([Installation](installation.md#coding-agents)) |
@@ -60,7 +60,7 @@ Filament's Inertia work is the closest it has come to a single-page panel. The `
 
 Its pull request, [filamentphp/filament#20504][fip-pr], was closed without being merged on 2026-12-02, as was the Inertia change it waited on, [inertiajs/inertia#3259][inertia-pr]. The discussion that the pull request links says that custom fields, schema components and widgets in JavaScript ship in Filament's next minor release, independently of Inertia, and that whether JavaScript pages ship "or what shape the integration will take" isn't decided ([discussion #20644][fip-discussion]).
 
-Halogen's whole panel is one Inertia app: the resources' list, create, edit and View pages, the auth pages and your [custom pages](plugins.md#custom-pages). A panel without custom components needs no Node in the host.
+Halogen's whole panel is one Inertia app, drawn by its renderer: the resources' list, create, edit and View pages, the auth pages and your [custom pages](plugins.md#custom-pages), whose header holds the same typed actions as a schema page's. The renderer brings its own Inertia adapter in its bundle, so a panel without custom components needs no Node in the host.
 
 ## Benchmark
 
@@ -123,7 +123,7 @@ The numbers below measure Halogen at commit `a6ce806`, on 2026-12-04, on an Appl
 | Comments: list | 4 | 8.0 KB | 2.9 MB |
 | Dashboard | 5 | 5.9 KB | 214 KB |
 
-**Initial JavaScript per page:** the bundle's entry, the page's chunk and every module they import statically, which a first visit loads before it renders. The modules a page loads on demand, such as a modal, a chart or an icon that the schema names, come after.
+**Initial JavaScript per page** of the React renderer's bundle: the bundle's entry, the page's chunk and every module they import statically, which a first visit loads before it renders. The modules a page loads on demand, such as a modal, a chart or an icon that the schema names, come after.
 
 | Page | Files | Size | gzip |
 |---|--:|--:|--:|
@@ -173,6 +173,8 @@ Filament has years of features, plugins and users behind it. Halogen has no rele
 - realtime updates, saved table views and an activity log of every write;
 - lists that count and search fast at a million rows on every engine, and a list's first load under 150 KB of JavaScript, as the [benchmark](#benchmark) measures;
 - Halogen's own design system, in the Precision direction.
+
+React is Halogen's only renderer. The renderer contract and its conformance suite let another frontend stack join as a crate and an npm package, without a change to `halogen`, and renderers for Vue and Svelte are on the roadmap's backlog for after the first release. Until then, a component that must run under any renderer is written as a custom element.
 
 ## Sources
 

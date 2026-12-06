@@ -2,7 +2,7 @@
 
 Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA".
 
-You declare resources in Rust with fluent builders bound to your models' typed columns, so a field on a column that doesn't exist, or a `Toggle` on a text column, is a compile error. The builders produce a versioned JSON schema that travels to the browser as Inertia props, and a prebuilt React bundle embedded in the crate renders it. Your application needs no Node, no Vite config and no frontend code for the panel.
+You declare resources in Rust with fluent builders bound to your models' typed columns, so a field on a column that doesn't exist, or a `Toggle` on a text column, is a compile error. The builders produce a versioned JSON schema that travels to the browser as Inertia props, and a renderer draws it there. Halogen's renderer is React, from the `halogen-react` crate, which embeds the prebuilt bundle and serves it from your binary. Your application needs no Node, no Vite config and no frontend code for the panel.
 
 > **Status:** in development and not published. Nothing goes to crates.io or npm until every phase of the [roadmap](docs/roadmap/README.md) is done, and until then any change may break your code.
 
@@ -11,6 +11,7 @@ You declare resources in Rust with fluent builders bound to your models' typed c
 use halogen::form::{Form, TextInput, Toggle};
 use halogen::table::{IconColumn, Table, TextColumn};
 use halogen::Panel;
+use halogen_react::React;
 
 use crate::models::{Post, PostPolicy, User};
 use crate::policies::AdminPolicy;
@@ -34,19 +35,23 @@ impl PostResource {
 
 /// The panel, a service provider that `src/app.rs` adds with `providers.add(admin::panel())`.
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).resource::<PostResource>()
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .resource::<PostResource>()
 }
 # fn main() {}
 ```
 
 `PostPolicy` authorizes every read and write of the resource, and the macro calls its methods directly, so a missing one is a compile error. Writes go through the model's own setters, so your model hooks and events run, and each page receives only the attributes it shows. Before a release, `laravel halogen:doctor` compares your resources with the database's tables and flags the defaults that are unsafe outside local development.
 
+When the panel needs something Halogen doesn't draw, such as a map or a calendar, you write that piece as a component of the panel's renderer, or as a standard custom element that any renderer hosts, and type its props with a Rust struct that both sides read.
+
 ## Documentation
 
 The documentation is Markdown in [`crates/halogen/docs`](crates/halogen/docs/README.md). It ships inside the crate, so the copy in your Cargo registry matches the version you compile against, and every code sample in it compiles as a doctest of the reference app.
 
 - [Installation](crates/halogen/docs/installation.md), [Resources](crates/halogen/docs/resources.md) and [Panel configuration](crates/halogen/docs/panel.md)
-- [Fields](crates/halogen/docs/fields.md), [Columns](crates/halogen/docs/columns.md), [Filters](crates/halogen/docs/filters.md), [Actions](crates/halogen/docs/actions.md), [Entries](crates/halogen/docs/entries.md) and [Plugins](crates/halogen/docs/plugins.md)
+- [Fields](crates/halogen/docs/fields.md), [Columns](crates/halogen/docs/columns.md), [Filters](crates/halogen/docs/filters.md), [Actions](crates/halogen/docs/actions.md), [Entries](crates/halogen/docs/entries.md), [Plugins](crates/halogen/docs/plugins.md) and [Renderers](crates/halogen/docs/renderers.md)
 - [Security](crates/halogen/docs/security.md), [Testing](crates/halogen/docs/testing.md) and [Deployment](crates/halogen/docs/deployment.md)
 - [Upgrade guide](crates/halogen/docs/upgrade.md) and [Version support](crates/halogen/docs/version-support.md)
 - [Contributing](crates/halogen/docs/contributing.md) and [Halogen and its alternatives](crates/halogen/docs/positioning.md)
@@ -57,7 +62,7 @@ The documentation is Markdown in [`crates/halogen/docs`](crates/halogen/docs/REA
 
 - A Laravel for Rust application on `laravel-rust` 0.2.0 or later, below 0.3, with a database driver feature. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite.
 - Rust 1.99 or later.
-- No Node for the panel.
+- No Node for the panel. Node is needed only for frontend code of your own, such as a custom theme or custom components written in TypeScript.
 
 ## Security
 

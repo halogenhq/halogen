@@ -57,7 +57,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 | `Repeater::has_many(Meetup::agenda_items)` | None: a `#[has_many]` relation | as `Repeater`, and `order_column` |
 | `Builder` | A `Json<Vec<E>>` of an enum that derives `halogen::Blocks`, or an `Option` of one | `block`, and the options of `Repeater` but `schema` and `item_label` |
 
-When none of them fits, a [custom field](plugins.md#custom-fields-columns-and-entries) renders a control of your own in React.
+When none of them fits, a [custom field](plugins.md#custom-fields-columns-and-entries) draws a control of your own. Its Rust type names it and types the props it receives, and your asset module draws it either as a component of the panel's [renderer](renderers.md), a React component with `halogen-react`, or as a framework-free custom element, which every renderer hosts. Either way the server validates the field, evaluates its conditions and writes it as it does a built-in one, and the panel draws its label, helper text and error around the control.
 
 ## Options of every field
 
@@ -71,7 +71,7 @@ Whatever its kind, a field is labelled, explained and placed with the same optio
 | `autofocus()` | Puts the focus in the field as the page opens. When several fields ask, the first one gets it. |
 | `column_span(2)`, `column_span_full()`, `column_start(2)` | The field's place in the form's grid (see [Layouts](#layouts)). |
 
-`hint_icon`, `prefix_icon`, `on_icon` and every other option that shows an icon take a `halogen::Icon`, either lucide's, such as `Icon::Globe`, or `Icon::custom("forge-anvil")`, which the application's asset module draws (see [Icons](panel.md#icons)).
+`hint_icon`, `prefix_icon`, `on_icon` and every other option that shows an icon take a `halogen::Icon`, either lucide's, such as `Icon::Globe`, or `Icon::custom("forge-anvil")`, an icon that the application's asset module registers (see [Icons](panel.md#icons)).
 
 The other options that every field shares have sections of their own: the [rules](#validation) that don't depend on text, numbers or dates, [who sees and changes](#who-sees-and-changes-a-field) the field, its [conditions](#conditions), its [transforms](#derived-and-transformed-values) and its [live hook](#live-fields). The fields that the table above lists with `default` start the create page with that value, unless the page's URL [fills the field](resources.md#linking-to-a-resources-pages), and a create writes it when its input leaves the field out.
 
