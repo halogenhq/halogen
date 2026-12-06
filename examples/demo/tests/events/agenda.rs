@@ -254,6 +254,47 @@ async fn each_item_is_validated_and_its_errors_name_it(app: Application) -> lara
 }
 
 #[laravel::test]
+async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let saved = programme("Rust Hanoi", &[("Doors open", Some(15))]).await?;
+    let mut late = slot(None, "Lightning talks", 30);
+    late["starts_at"] = json!("19:07");
+    let refused = app
+        .halogen()
+        .update_raw::<MeetupResource>(saved.id, with_agenda("Rust Hanoi", json!([late])))
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(error_names(&refused), ["agenda_items.0.starts_at"]);
+    assert_eq!(
+        refused.json()["errors"]["agenda_items.0.starts_at"][0],
+        "The starts at field's minutes must be a multiple of 5."
+    );
+
+    let mut on_step = slot(None, "Lightning talks", 30);
+    on_step["starts_at"] = json!("19:05");
+    app.halogen()
+        .update_raw::<MeetupResource>(saved.id, with_agenda("Rust Hanoi", json!([on_step])))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
+    let slots = saved.agenda_items().get().await?;
+    assert_eq!(
+        slots.iter().map(|slot| slot.starts_at).collect::<Vec<_>>(),
+        [civil::time(19, 5, 0, 0)]
+    );
+
+    app.halogen()
+        .update_raw::<AgendaItemResource>(slots[0].id, json!({ "title": "Q&A", "starts_at": "20:02" }))
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["starts_at"]);
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_item_that_changes_nothing_needs_no_policy(app: Application) -> laravel::Result<()> {
     // A moderator runs the meetup's logistics, and leaves its programme to the editors.
     let moderator = staff(Role::Moderator).await?;

@@ -446,6 +446,22 @@ impl<T: FormValue> FormValue for Json<Vec<T>> {
     }
 }
 
+/// A JSON column that holds a pair, such as a range slider's low and high ends, sent as a JSON array
+/// of two values.
+impl<T: FormValue> FormValue for Json<[T; 2]> {
+    type Input = Json<[T::Input; 2]>;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        let Value::Array(items) = value else { return None };
+        let [low, high] = <[Value; 2]>::try_from(items).ok()?;
+        Some(Json([T::decode(low)?, T::decode(high)?]))
+    }
+
+    fn encode(input: Self::Input) -> Value {
+        Value::Array(input.0.into_iter().map(T::encode).collect())
+    }
+}
+
 impl<T: FormValue> List for Vec<T> {}
 impl<T: FormValue> List for Json<Vec<T>> {}
 impl<T: List> List for Option<T> {}

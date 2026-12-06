@@ -1,7 +1,8 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction};
 use halogen::form::{
-    Callout, CheckboxList, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form, FormState, Group, Repeater,
-    RichEditor, RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
+    Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form, FormState,
+    Group, Repeater, RichEditor, RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons,
+    field,
 };
 use halogen::table::{DateStyle, FilterValue, IconColumn, IconSize, QueryFilter, SortDirection, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
@@ -65,13 +66,12 @@ impl MeetupResource {
                     ])
                     .disable_option_when(|level| level == "masterclass"),
                 Group::new().columns(2).column_span_full().schema((
-                    DateTimePicker::new(Meetup::starts_at)
-                        .required()
+                    // Venues book their rooms by the quarter hour.
+                    DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+                        .label("When")
                         .timezone(TIMEZONE)
-                        .prefix_icon(Icon::Clock),
-                    DateTimePicker::new(Meetup::ends_at)
-                        .timezone(TIMEZONE)
-                        .after(Meetup::starts_at),
+                        .minutes_step(15)
+                        .column_span_full(),
                     DateTimePicker::new(Meetup::registration_closes_at)
                         .timezone(TIMEZONE)
                         .before_or_equal(Meetup::starts_at)
@@ -190,7 +190,7 @@ impl MeetupResource {
                     .schema(|slot: Form<AgendaItem>| {
                         slot.columns(3).components((
                             TextInput::new(AgendaItem::title).required().max_length(255),
-                            TimePicker::new(AgendaItem::starts_at).required(),
+                            TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
                             TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                         ))
                     })

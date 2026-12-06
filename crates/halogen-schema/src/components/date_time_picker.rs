@@ -6,8 +6,9 @@ use ts_rs::TS;
 use super::{FieldBase, is_false};
 use crate::Icon;
 
-/// A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
-/// string, or without a time, a calendar date as `YYYY-MM-DD`.
+/// A date and time input, which a date picker is too: a text input of the date with a calendar in a
+/// popup, and an input of the time, or with `native`, the browser's own input. The wire carries an
+/// instant as an RFC 3339 string, or without a time, a calendar date as `YYYY-MM-DD`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -42,6 +43,30 @@ pub struct DateTimePicker {
     /// The icon after the input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix_icon: Option<Icon>,
+    /// Whether the input is the browser's own date and time input rather than the calendar.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub native: bool,
+    /// The day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday, or the locale's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_day_of_week: Option<u8>,
+    /// The dates that can't be picked, as `YYYY-MM-DD`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_dates: Vec<String>,
+    /// The step of the hours: the time's hour is a multiple of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hours_step: Option<u8>,
+    /// The step of the minutes: the time's minute is a multiple of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minutes_step: Option<u8>,
+    /// The step of the seconds: the time's second is a multiple of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seconds_step: Option<u8>,
+    /// Whether picking a date closes the calendar, which it does unless this is `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close_on_date_selection: Option<bool>,
+    /// The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_focused_date: Option<String>,
 }
 
 builtin!(DateTimePicker);
@@ -71,6 +96,14 @@ mod tests {
             "timezone",
             "prefixIcon",
             "suffixIcon",
+            "native",
+            "firstDayOfWeek",
+            "disabledDates",
+            "hoursStep",
+            "minutesStep",
+            "secondsStep",
+            "closeOnDateSelection",
+            "defaultFocusedDate",
         ] {
             assert!(at.get(absent).is_none(), "{absent}");
         }
@@ -99,5 +132,25 @@ mod tests {
             ..DateTimePicker::default()
         }));
         assert_eq!(wall["withoutTimezone"], json!(true));
+        let stepped = round_trip(BuiltinComponent::DateTimePicker(DateTimePicker {
+            field: field("starts_at"),
+            first_day_of_week: Some(1),
+            disabled_dates: vec!["2026-12-25".into()],
+            minutes_step: Some(15),
+            close_on_date_selection: Some(false),
+            default_focused_date: Some("2027-01-04".into()),
+            ..DateTimePicker::default()
+        }));
+        assert_eq!(stepped["firstDayOfWeek"], json!(1));
+        assert_eq!(stepped["disabledDates"], json!(["2026-12-25"]));
+        assert_eq!(stepped["minutesStep"], json!(15));
+        assert_eq!(stepped["closeOnDateSelection"], json!(false));
+        assert_eq!(stepped["defaultFocusedDate"], json!("2027-01-04"));
+        let native = round_trip(BuiltinComponent::DateTimePicker(DateTimePicker {
+            field: field("at"),
+            native: true,
+            ..DateTimePicker::default()
+        }));
+        assert_eq!(native["native"], json!(true));
     }
 }

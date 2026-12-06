@@ -13,7 +13,7 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::support::staff;
-use crate::{STARTS_AT, input, meetup, saved};
+use crate::{STARTS_AT, error_names, input, meetup, saved};
 
 #[laravel::test]
 async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application) -> laravel::Result<()> {
@@ -45,8 +45,8 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     let starts = create.form_field("starts_at");
     assert_eq!(starts["component"], "DateTimePicker");
     assert_eq!(
-        (&starts["timezone"], &starts["withoutSeconds"], &starts["prefixIcon"]),
-        (&json!("Asia/Ho_Chi_Minh"), &json!(true), &json!("clock"))
+        (&starts["timezone"], &starts["withoutSeconds"], &starts["minutesStep"]),
+        (&json!("Asia/Ho_Chi_Minh"), &json!(true), &json!(15))
     );
     let online = create.form_field("online");
     assert_eq!((&online["inline"], &online["default"]), (&json!(false), &json!(false)));
@@ -112,6 +112,12 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     assert_eq!(layouts, ["Group", "Group", "Fieldset"]);
     let times = &components[3];
     assert_eq!(times["columns"], json!({ "sm": 2 }));
+    let when = &times["children"][0];
+    assert_eq!(
+        (&when["component"], &when["label"]),
+        (&json!("DateRangePicker"), &json!("When"))
+    );
+    assert_eq!(&when["children"][1], create.form_field("ends_at"));
     let stream = &components[6];
     assert_eq!(stream["visibleWhen"], json!({ "op": "isTrue", "field": "online" }));
     assert_eq!(stream["children"][0]["component"], "Callout");
@@ -182,15 +188,12 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
         .equals("record.starts_at", STARTS_AT);
 
     app.halogen()
-        .update_raw::<MeetupResource>(
-            written.id,
-            input("RustConf Hanoi", json!({ "keywords": [], "ends_at": null })),
-        )
+        .update_raw::<MeetupResource>(written.id, input("RustConf Hanoi", json!({ "keywords": [] })))
         .acting_as(&moderator)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/edit", written.id));
     let cleared = Meetup::find_or_fail(written.id).await?;
-    assert_eq!((cleared.keywords, cleared.ends_at), (None, None));
+    assert_eq!(cleared.keywords, None);
     assert_eq!(
         cleared.topics.0,
         ["rust", "async"],
@@ -217,6 +220,8 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         (json!({ "starts_at": "next Tuesday" }), "starts_at"),
         (json!({ "starts_at": null }), "starts_at"),
         (json!({ "ends_at": "2027-03-04T10:00:00Z" }), "ends_at"),
+        (json!({ "ends_at": null }), "ends_at"),
+        (json!({ "starts_at": "2027-03-04T11:10:00Z" }), "starts_at"),
         (
             json!({ "registration_closes_at": "2027-03-04T12:00:00Z" }),
             "registration_closes_at",
@@ -494,5 +499,42 @@ async fn the_community_team_organises_meetups_and_everyone_reads_them(app: Appli
             .assert_notified(Status::Danger, "The community team organises meetups.");
     }
     assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Rust Hanoi");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let off_step = app
+        .halogen()
+        .store_raw::<MeetupResource>(input("Rust Hanoi", json!({ "starts_at": "2027-03-04T11:20:00Z" })))
+        .acting_as(&moderator)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(error_names(&off_step), ["starts_at"]);
+    assert_eq!(
+        off_step.json()["errors"]["starts_at"][0],
+        "The starts at field's minutes must be a multiple of 15."
+    );
+
+    // Hanoi is seven hours ahead of UTC, so its quarter hours are UTC's too.
+    app.halogen()
+        .store_raw::<MeetupResource>(input(
+            "Rust Hanoi",
+            json!({ "starts_at": "2027-03-04T18:45:00+07:00", "ends_at": "2027-03-04T11:45:00Z" }),
+        ))
+        .acting_as(&moderator)
+        .await
+        .assert_redirect_contains("/edit");
+    let written = saved("Rust Hanoi").await?;
+    assert_eq!(Some(written.starts_at), written.ends_at);
+
+    let before = app
+        .halogen()
+        .store_raw::<MeetupResource>(input("Go Saigon", json!({ "ends_at": "2027-03-04T10:45:00Z" })))
+        .acting_as(&moderator)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(error_names(&before), ["ends_at"]);
     Ok(())
 }

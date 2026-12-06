@@ -20,7 +20,9 @@ pub(crate) use field::{OPERATIONS, derived, field, trimmed};
 pub use fields::builder::{Block, BlockList, Blocks, Builder};
 pub use fields::checkbox::Checkbox;
 pub use fields::checkbox_list::CheckboxList;
+pub use fields::code_editor::CodeEditor;
 pub use fields::color_picker::ColorPicker;
+pub use fields::date_range_picker::DateRangePicker;
 pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub(crate) use fields::file_upload::{
     FileRules, FileStorage, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, file_urls, is_older_than, keep_upload,
@@ -40,6 +42,7 @@ pub use fields::repeater_relationship::{Child, ChildPolicy, ChildWrite, ChildWri
 pub use fields::rich_editor::RichEditor;
 pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::select::{ParentValue, Parents, Select};
+pub use fields::slider::Slider;
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
@@ -71,7 +74,7 @@ use serde_json::{Map, Value};
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, entry_states};
 use crate::schema::{self, Visibility};
-pub use crate::schema::{Breakpoints, ColumnSpan, Derive, MarkdownEditorTool, Operation, RichEditorTool};
+pub use crate::schema::{Breakpoints, ColumnSpan, Derive, Language, MarkdownEditorTool, Operation, RichEditorTool};
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
 #[diagnostic::on_unimplemented(

@@ -9,6 +9,7 @@
 - [Relationships](#relationships)
 - [Dates and times](#dates-and-times)
 - [Files and rich content](#files-and-rich-content)
+- [Sliders and code](#sliders-and-code)
 - [Lists and blocks](#lists-and-blocks)
 - [Layouts](#layouts)
 - [Validation](#validation)
@@ -44,15 +45,18 @@ The sections below go from what a field edits, from a line of text up to a list 
 | `ToggleButtons` | Any column that a form writes | `options`, `colors`, `icons`, `grouped`, `default`, `default_with`; on a list, `multiple`; on a `bool`, `boolean` |
 | `Toggle` | `bool` | `on_icon`, `off_icon`, `on_color`, `off_color`, `inline`, `default`, `default_with` |
 | `Checkbox` | `bool` | `accepted`, `declined`, `default`, `default_with` |
-| `DateTimePicker` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | `without_time`, `without_seconds`, `seconds`, `timezone`, `min_date`, `max_date`, `after_date`, `before_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default`, `default_with` |
+| `DateTimePicker` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | `without_time`, `without_seconds`, `seconds`, `timezone`, `native`, `min_date`, `max_date`, `after_date`, `before_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `disabled_dates`, `first_day_of_week`, `default_focused_date`, `close_on_date_selection`, `hours_step`, `minutes_step`, `seconds_step`, `prefix_icon`, `suffix_icon`, `default`, `default_with` |
 | `DatePicker` | Those of `DateTimePicker`, which it is without the time | Those of `DateTimePicker` |
-| `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `seconds`, `default`, `default_with` |
+| `DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)` | Two columns of one kind of date, each a column that `DateTimePicker` takes | `without_time`, `without_seconds`, `seconds`, `timezone`, `min_date`, `max_date`, `after_date`, `disabled_dates`, `first_day_of_week`, `default_focused_date`, `hours_step`, `minutes_step`, `seconds_step` |
+| `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `seconds`, `native`, `min_time`, `max_time`, `minutes_step`, `default`, `default_with` |
 | `ColorPicker` | `String`, `Option<String>` | `default`, `default_with` |
+| `Slider` | An integer, a float or a `Decimal`, a `Json<[T; 2]>` pair of one, or an `Option` of either | `min_value`, `max_value`, `step` |
 | `Hidden` | Any column that a form writes | `default`, `default_with` |
 | `Hidden::fill_on_create(Post::user_id, \|user: &User\| user.id)` | Any column that a form writes | None: no page shows or sends it |
 | `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `accepted_file_types`, `max_size_kb`; on a list, `reorderable` |
 | `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
 | `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `default`, `default_with`, the text rules |
+| `CodeEditor` | `String`, `Json<Value>`, or an `Option` of one | `language`, `default` |
 | `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions`, `max_items_for_processing`, `trim`, `without_trim`, `strip_characters` |
 | `KeyValue` | `Json<BTreeMap<String, String>>`, or an `Option` of one | `key_label`, `value_label`, `key_placeholder`, `value_placeholder` |
 | `Repeater` | A `Json<Vec<T>>` of a struct that derives `halogen::Input`, or an `Option` of one | `schema`, `item_label`, `add_action_label`, `min_items`, `max_items`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `without_adding`, `without_deleting`, `max_items_for_processing`, `without_max_items_for_processing` |
@@ -583,7 +587,7 @@ impl PostResource {
 
 ## Dates and times
 
-An instant, a `Timestamp` column, is read and shown by `DateTimePicker` in the [panel's time zone](panel.md#time-zones), whose name the picker shows beside its input, and stored in UTC. `timezone("Asia/Ho_Chi_Minh")` gives one picker a zone of its own, by its IANA name. A name that the zone database doesn't know panics as the panel builds the form.
+An instant, a `Timestamp` column, is read and shown by `DateTimePicker` in the [panel's time zone](panel.md#time-zones), whose offset the picker shows beside its input, with the zone's name in its tooltip, and stored in UTC. `timezone("Asia/Ho_Chi_Minh")` gives one picker a zone of its own, by its IANA name. A name that the zone database doesn't know panics as the panel builds the form.
 
 A day and a wall time belong to no zone:
 
@@ -592,20 +596,37 @@ A day and a wall time belong to no zone:
 - `timezone` on a `civil::Date` or `civil::DateTime` column panics as the panel builds the form.
 - For a `civil::Time` column, `TimePicker` picks a time of day.
 
+A picker is an input for the date, with a button at its end that opens a calendar, and beside it, unless it picks a day alone, an input for the time. The date input reads a date typed in the user's language, such as `3/4/2027` in American English, or as an ISO date, once the user presses Enter or leaves it. The time input takes each of its parts in turn, on the clock of the user's locale, and the arrow keys step the part that has the focus. A date picked without a time takes midnight until a time is picked. Below the `sm` breakpoint, the time and the zone's offset go under the date. `native()` shows the browser's own input instead, which the browser draws and words in its own way: it takes the bounds, but neither the calendar's options nor the list of steps below, which the server still checks.
+
+The calendar takes these options:
+
+- `first_day_of_week(Weekday::Monday)` starts its weeks on that day, rather than on the day that the user's locale starts them.
+- `disabled_dates([civil::date(2026, 12, 25)])` strikes dates out of the calendar, and the server rejects them. An instant's date is read in the picker's zone. Each call adds dates.
+- `default_focused_date(date)` opens an empty picker's calendar on that date rather than on today, such as the day of the event that most entries belong to.
+- `close_on_date_selection(false)` keeps the calendar open after a pick. It closes by default, since the time has an input of its own.
+
+`hours_step(2)`, `minutes_step(15)` and `seconds_step(30)` let a time's hour, minute or second be a multiple of the step only, counted in the picker's zone, and the server rejects any other time with a message such as "The starts at field's minutes must be a multiple of 15." With an hours or a minutes step, the time input becomes a list of the times that the steps allow, in whole minutes, which also shows a stored time off the steps until the user changes it. A seconds step keeps the time's parts and shows the seconds. An hours step from 1 to 23, and a minutes or a seconds step from 1 to 59, is all a picker takes; any other panics as the panel builds the form. `TimePicker` takes `minutes_step` as well, and lists its times between `min_time` and `max_time`.
+
 The pickers take these bounds, which the server enforces as it validates:
 
 - `min_date` and `max_date` bound the days the picker offers, and hold a save to the same days: an instant's day in the picker's zone, a wall time's day as it stands, and for a picker without the time, the day it picked.
 - `after_date(Date::Now)` and `before_date(Date::Now)` require a moment after or before the one at which the server validates, and `Date::Today` a day after or before today in the picker's zone, which suits a moment to come, such as a newsletter's send time. The server reads the time from Laravel for Rust's clock, so a test that travels in time moves it too.
 - `after`, `after_or_equal`, `before` and `before_or_equal` compare the value with another date field's.
+- `TimePicker`'s `min_time` and `max_time` bound the time of day.
 
 `DateTimePicker` and `TimePicker` show the seconds unless the panel's [form defaults](#the-panels-form-defaults) leave them out. `without_seconds()` drops them from one picker, and `seconds()` shows them on one picker of a panel that drops them. A picker without seconds writes a time without any. The Forge's panel sets every picker to the minute with `FormDefaults::new().without_seconds()`, since its posts, meetups, agenda slots and issues are scheduled to the minute.
 
-Every Forge meetup takes place on Hanoi time, so its pickers keep to Hanoi's zone even for an organiser working from elsewhere, and no post is published before the day the magazine was founded:
+### Ranges
+
+`DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)` picks a range from a start to an end in one calendar: the first pick sets the first day, and the second the last. Each end has an input of its own, labelled by its column, with a time beside it unless the range picks dates only, and the range's own label names the two together. It writes each column as a `DateTimePicker` writes its own, and requires the end on or after the start. The range is whole or empty: it writes both ends or, on two nullable columns, neither, and clearing either date clears both. A start that the model requires makes the range required. Both columns hold the same kind of date, two instants, two wall times or two days, or the panel fails to boot.
+
+The range's options apply to both ends, as `timezone`, the calendar's options, the steps, `min_date`, `max_date` and `after_date` do. Like a field, it takes a label, helper text, a place in the grid, `hidden_on` and conditions.
+
+Every Forge meetup takes place on Hanoi time, so its pickers keep to Hanoi's zone even for an organiser working from elsewhere, and its venues book their rooms by the quarter hour. No post is published before the day the magazine was founded:
 
 ```rust
 # use app::*;
-use halogen::Icon;
-use halogen::form::{DatePicker, DateTimePicker, Form, Group, TextInput};
+use halogen::form::{DatePicker, DateRangePicker, DateTimePicker, Form, Group, TextInput};
 use halogen::table::{Table, TextColumn};
 use laravel::time::civil;
 
@@ -621,11 +642,12 @@ const FOUNDED_ON: civil::Date = civil::date(2019, 4, 1);
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((Group::new().columns(2).schema((
-            DateTimePicker::new(Meetup::starts_at)
-                .required()
+            // Venues book their rooms by the quarter hour.
+            DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+                .label("When")
                 .timezone(TIMEZONE)
-                .prefix_icon(Icon::Clock),
-            DateTimePicker::new(Meetup::ends_at).timezone(TIMEZONE).after(Meetup::starts_at),
+                .minutes_step(15)
+                .column_span_full(),
             DateTimePicker::new(Meetup::registration_closes_at)
                 .timezone(TIMEZONE)
                 .before_or_equal(Meetup::starts_at)
@@ -742,6 +764,33 @@ impl MeetupResource {
 # fn main() {}
 ```
 
+## Sliders and code
+
+A `Slider` picks a number by moving a thumb along a track, from `min_value` to `max_value`, which are 0 and 100 unless they say otherwise. It binds to a number column, an integer, a float or a `Decimal`, or an `Option` of one, and its bounds are written in the column's own number type, as a `TextInput`'s are: `Slider::new(column).max_value(50).step(5)`. The server rejects a value outside the bounds, while `step` only sets how far each move takes the thumb, from the lowest value up. The value shows beside the label, and the thumb moves by a step with the arrow keys, by ten steps with Page Up and Page Down, and to the bounds with Home and End.
+
+On a `Json<[T; 2]>` column of a number type, the slider picks a range, with a thumb for its low end and one for its high end, which screen readers hear as the low and the high end of the field, and it writes the pair as a JSON array. The server rejects a pair with an end outside the bounds, and one whose low end is above its high end. A nullable column's empty value shows the thumbs at the bounds until one moves.
+
+A `CodeEditor` edits code on CodeMirror, in a monospaced editor that numbers its lines. The page loads it in a chunk of its own, the first time a form shows one. It binds to a `String` column, which it writes the code into as written, or to a `Json<Value>` column, or an `Option` of either. `language(Language::Json)` highlights JSON and has the server reject text that isn't JSON. On a `Json<Value>` column, the editor shows the column's JSON as indented text, the server rejects text that isn't JSON whatever the language, and the form writes the JSON that the text holds. On a nullable column, an empty editor writes `null`.
+
+The Settings page keeps the publisher's JSON-LD, which the website embeds in every page, as text, and edits it as JSON:
+
+```rust
+# use app::*;
+use halogen::form::{CodeEditor, Form, Language, Section};
+
+use crate::admin::pages::Settings;
+
+/// The search engines' part of the Settings page.
+fn search_engines(form: Form<Settings>) -> Form<Settings> {
+    form.components((Section::new("Search engines")
+        .description("The publisher's JSON-LD, which the website embeds in every page.")
+        .schema((CodeEditor::new(Settings::structured_data)
+            .label("Structured data")
+            .language(Language::Json),)),))
+}
+# fn main() {}
+```
+
 ## Lists and blocks
 
 A `Repeater` edits a list of items, and each item fills in a small form of its own. The repeater binds to a `Json<Vec<T>>` column of a struct that derives `halogen::Input`, and the item form's fields bind to the struct's typed keys, such as `Speaker::name`. The server validates each item by its form's rules, with the item's own values in its conditions, and reports an item's errors under its path, such as `speakers.0.name`. An item form holds only fields that need nothing beyond the item. The boot therefore fails on a `unique`, file, relationship or `options_from` field inside one, on a `visible_to`, `editable_by` or live field, on a has-many repeater, and on a form action.
@@ -786,12 +835,13 @@ impl MeetupResource {
                 .max_items(8)
                 .cloneable()
                 .collapsible(),
-            // Each slot of the agenda is a record, which the meetup's save writes in order.
+            // Each slot of the agenda is a record, which the meetup's save writes in order, and
+            // starts on a five-minute mark of the printed programme.
             Repeater::has_many(Meetup::agenda_items)
                 .schema(|slot: Form<AgendaItem>| {
                     slot.columns(3).components((
                         TextInput::new(AgendaItem::title).required().max_length(255),
-                        TimePicker::new(AgendaItem::starts_at).required(),
+                        TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
                         TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                     ))
                 })

@@ -20,6 +20,7 @@ import {
     type ContentComponent,
     type CustomField,
     type CustomFieldProps,
+    type DateRangePicker,
     type FieldBase,
     type FieldComponent,
     type FieldState,
@@ -40,6 +41,7 @@ import * as builder from '@/components/fields/builder';
 import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
+import * as dateRangePicker from '@/components/fields/date-range-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
@@ -50,6 +52,7 @@ import * as radio from '@/components/fields/radio';
 import * as repeater from '@/components/fields/repeater';
 import * as section from '@/components/fields/section';
 import * as select from '@/components/fields/select';
+import * as slider from '@/components/fields/slider';
 import * as tagsInput from '@/components/fields/tags-input';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
@@ -107,6 +110,10 @@ const RichEditorField = lazy(() =>
 // Loaded on first use, with marked and DOMPurify for its preview.
 const MarkdownEditorField = lazy(() =>
     import('@/components/fields/markdown-editor').then((module) => ({ default: module.MarkdownEditorField })),
+);
+// Loaded on first use, with CodeMirror.
+const CodeEditorField = lazy(() =>
+    import('@/components/fields/code-editor').then((module) => ({ default: module.CodeEditorField })),
 );
 
 /**
@@ -345,6 +352,8 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                     processing={context.store.processing}
                 />
             );
+        case 'DateRangePicker':
+            return <RangeField component={component} context={context} />;
         // Only tabs and a wizard hold a tab and a step, so one anywhere else shows its components as they are.
         case 'Tab':
         case 'Step':
@@ -352,6 +361,30 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         default:
             return unreachable(component);
     }
+}
+
+/**
+ * A date range: the pickers of its two ends, which its `children` hold, each a field of the store that writes its own
+ * column and shows its own error.
+ */
+function RangeField({ component, context }: { component: DateRangePicker; context: Context }) {
+    const [start, end] = component.children.filter(
+        (child): child is PickerComponent => isBuiltin(child) && child.component === 'DateTimePicker',
+    );
+    const startEnd = useRangeEnd(start, context);
+    const endEnd = useRangeEnd(end, context);
+    return <dateRangePicker.DateRangePickerField component={component} start={startEnd} end={endEnd} />;
+}
+
+type PickerComponent = Extract<BuiltinComponent, { component: 'DateTimePicker' }>;
+
+/** The props of a range's end: its picker as the page shows it, with what writes its column. */
+function useRangeEnd(component: PickerComponent, context: Context) {
+    const { operation, states } = context.store;
+    const state = states.get(component.name) ?? settled;
+    const live = useLiveField(context.store, component);
+    const onPageComponent = onPage(component, operation, state.required);
+    return { component: onPageComponent, ...controlProps(onPageComponent, state, context, false, live) };
 }
 
 /** Where a built-in sits in its parent's grid. A tab and a step have no place of their own. */
@@ -420,6 +453,14 @@ function BuiltinField({
             return <colorPicker.ColorPickerField component={component} {...props} />;
         case 'TimePicker':
             return <timePicker.TimePickerField component={component} {...props} />;
+        case 'Slider':
+            return <slider.SliderField component={component} {...props} />;
+        case 'CodeEditor':
+            return (
+                <Suspense fallback={<EditorPlaceholder component={component} id={props.id} />}>
+                    <CodeEditorField component={component} {...props} />
+                </Suspense>
+            );
         case 'FileUpload':
             return (
                 <fileUpload.FileUploadField
@@ -581,6 +622,8 @@ function showsReadOnly(component: FieldComponent) {
         case 'FileUpload':
         case 'RichEditor':
         case 'MarkdownEditor':
+        case 'CodeEditor':
+        case 'Slider':
             return true;
         default:
             return false;

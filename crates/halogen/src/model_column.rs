@@ -742,6 +742,91 @@ impl<T: 'static> Ternary for Option<T> {
     }
 }
 
+/// A column type that `Slider` can write: a number, or a pair of them in a JSON array, a low end
+/// and a high end, or an `Option` of either.
+#[diagnostic::on_unimplemented(
+    message = "a slider can't write a column of type `{Self}`",
+    label = "this column is neither a number nor a pair of numbers",
+    note = "`Slider` takes an integer, `f32`, `f64` or `Decimal` column, a `Json<[T; 2]>` of one for a range, or an `Option` of either"
+)]
+pub trait SliderValue {
+    /// The type that the bounds and the step are written in, as [`Numeric::Number`].
+    type Number: Copy + Into<laravel::validation::Number> + Into<serde_json::Value> + 'static;
+
+    /// Whether the column takes `null`.
+    const NULLABLE: bool;
+
+    /// Whether the column holds a pair, a low end and a high end.
+    const RANGE: bool;
+}
+
+macro_rules! slider_value {
+    ($($ty:ty),*) => {
+        $(
+            impl SliderValue for $ty {
+                type Number = <$ty as Numeric>::Number;
+                const NULLABLE: bool = false;
+                const RANGE: bool = false;
+            }
+
+            impl SliderValue for Option<$ty> {
+                type Number = <$ty as Numeric>::Number;
+                const NULLABLE: bool = true;
+                const RANGE: bool = false;
+            }
+
+            impl SliderValue for Json<[$ty; 2]> {
+                type Number = <$ty as Numeric>::Number;
+                const NULLABLE: bool = false;
+                const RANGE: bool = true;
+            }
+
+            impl SliderValue for Option<Json<[$ty; 2]>> {
+                type Number = <$ty as Numeric>::Number;
+                const NULLABLE: bool = true;
+                const RANGE: bool = true;
+            }
+        )*
+    };
+}
+
+slider_value!(i8, i16, i32, i64, u8, u16, u32, u64, usize, f32, f64, Decimal);
+
+/// A column type that `CodeEditor` can write: the code as text, or JSON in a `Json<Value>` column,
+/// or an `Option` of either.
+#[diagnostic::on_unimplemented(
+    message = "a code editor can't write a column of type `{Self}`",
+    label = "this column holds neither text nor JSON",
+    note = "`CodeEditor` takes a `String` column, which it writes the code into as written, or a `Json<serde_json::Value>` column, which it parses JSON into, or an `Option` of one"
+)]
+pub trait Code {
+    /// Whether the column takes `null`, which an empty editor then writes.
+    const NULLABLE: bool;
+
+    /// Whether the column holds JSON, which the server parses the code into.
+    const JSON: bool;
+}
+
+impl Code for String {
+    const NULLABLE: bool = false;
+    const JSON: bool = false;
+}
+
+impl Code for Option<String> {
+    const NULLABLE: bool = true;
+    const JSON: bool = false;
+}
+
+impl Code for Json<serde_json::Value> {
+    const NULLABLE: bool = false;
+    const JSON: bool = true;
+}
+
+impl Code for Option<Json<serde_json::Value>> {
+    const NULLABLE: bool = true;
+    const JSON: bool = true;
+}
+
 /// "created_at" becomes "Created at", and "user__name" "User name", as Filament derives labels.
 pub(crate) fn label_for(name: &str) -> String {
     let words = name
@@ -879,6 +964,9 @@ pub(crate) mod fixtures {
         pub const PRICE: Column<Decimal> = Column("price", PhantomData);
         pub const SHARES: Column<u64> = Column("shares", PhantomData);
         pub const IP_ADDRESS: Column<Option<IpAddr>> = Column("ip_address", PhantomData);
+        pub const PRICES: Column<Json<[f64; 2]>> = Column("prices", PhantomData);
+        pub const PUBLISHED_UNTIL: Column<Option<Timestamp>> = Column("published_until", PhantomData);
+        pub const SCHEMA: Column<Json<serde_json::Value>> = Column("schema", PhantomData);
     }
 }
 

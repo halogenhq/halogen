@@ -51,10 +51,12 @@ mod builder;
 mod callout;
 mod checkbox;
 mod checkbox_list;
+mod code_editor;
 mod color_column;
 mod color_picker;
 mod column;
 mod custom;
+mod date_range_picker;
 mod date_time_picker;
 mod entry;
 mod field;
@@ -78,6 +80,7 @@ mod repeater;
 mod rich_editor;
 mod section;
 mod select;
+mod slider;
 mod tabs;
 mod tags_input;
 mod text_column;
@@ -97,10 +100,12 @@ pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
 pub use checkbox_list::CheckboxList;
+pub use code_editor::{CodeEditor, Language};
 pub use color_column::ColorColumn;
 pub use color_picker::ColorPicker;
 pub use column::{CELL_STATES, CellState, ColumnBase, ValueColor, ValueLabel};
 pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
+pub use date_range_picker::DateRangePicker;
 pub use date_time_picker::DateTimePicker;
 pub use entry::{EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
@@ -124,6 +129,7 @@ pub use repeater::Repeater;
 pub use rich_editor::{RichEditor, RichEditorTool};
 pub use section::{Section, SectionAction};
 pub use select::{OptionGroup, OptionsFrom, Relationship, Select, SelectOption};
+pub use slider::Slider;
 pub use tabs::{Tab, Tabs};
 pub use tags_input::TagsInput;
 pub use text_column::{DateFormat, DateStyle, FontFamily, FontWeight, NumberFormat, TextColumn, TextSize};
@@ -215,6 +221,12 @@ pub enum BuiltinComponent {
     Builder(Builder),
     /// An [`Actions`] row.
     Actions(Actions),
+    /// A [`DateRangePicker`].
+    DateRangePicker(DateRangePicker),
+    /// A [`Slider`].
+    Slider(Slider),
+    /// A [`CodeEditor`].
+    CodeEditor(CodeEditor),
 }
 
 impl From<BuiltinComponent> for Component {
