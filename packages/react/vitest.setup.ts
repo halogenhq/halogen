@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import translations from '../../crates/halogen/resources/lang/en.json';
 
 declare global {
@@ -44,4 +44,11 @@ if (typeof window !== 'undefined') {
     // jsdom's ranges have no geometry either, which ProseMirror measures to scroll the rich editor's selection into view.
     Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
     Range.prototype.getBoundingClientRect = () => new DOMRect();
+
+    // UI SDK's live regions sit on the body, outside what Testing Library's `cleanup` unmounts, and write each message
+    // 100 ms after it came, so a test would find the last test's message in them. Taken away after each test, they
+    // come back empty with the next message, and a message still on its way lands in a region that is gone.
+    afterEach(() => {
+        for (const region of document.querySelectorAll('[data-ui-sdk-announcer]')) region.remove();
+    });
 }
