@@ -87,6 +87,8 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
         .assert_halogen();
     create
         .equals("resource.form.components.0.component", "Wizard")
+        // An issue that exists has been through every step, so its edit page opens any of them.
+        .equals("resource.form.components.0.skippableOn", json!(["edit"]))
         .equals("resource.form.components.0.children.0.label", "Compose")
         .equals("resource.form.components.0.children.0.icon", "pen-line")
         .equals(
@@ -97,6 +99,10 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
         .equals("resource.form.components.0.children.2.label", "Schedule")
         .equals("resource.form.components.0.children.2.children.0.component", "Callout")
         .equals("resource.form.components.0.children.2.children.0.status", "warning")
+        .equals(
+            "resource.form.components.0.children.2.children.1.component",
+            "UnorderedList",
+        )
         .missing("resource.table.createAnother");
     assert_eq!(create.form_field("track_opens")["component"], json!("ToggleButtons"));
     assert_eq!(create.form_field("track_opens")["default"], json!(false));

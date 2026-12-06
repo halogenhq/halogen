@@ -57,6 +57,9 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .equals("page.hasSubmit", true)
         .equals("page.form.components.0.component", "Section")
         .equals("page.form.components.0.inlineLabel", true)
+        // A settings page reads down its headings, each beside its fields.
+        .equals("page.form.components.0.aside", true)
+        .equals("page.form.components.1.aside", true)
         .equals("page.form.components.0.children.0.name", "site_name")
         .missing("page.form.components.1.inlineLabel")
         .equals("page.form.components.1.children.0.name", "structured_data")

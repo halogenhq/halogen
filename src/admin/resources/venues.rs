@@ -1,7 +1,9 @@
 use halogen::action::{self, EditAction};
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
-use halogen::form::{Actions, Fieldset, FileUpload, FileVisibility, Form, KeyValue, TextInput, ToggleButtons};
+use halogen::form::{
+    Actions, Fieldset, FileUpload, FileVisibility, Form, FusedGroup, KeyValue, TextInput, ToggleButtons,
+};
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
 use halogen::table::{ImageColumn, Table, TextColumn};
@@ -36,9 +38,12 @@ impl VenueResource {
                     .required()
                     .max_length(255)
                     .column_span_full(),
-                TextInput::new(Venue::city).required().max_length(100),
-                // Vietnamese postcodes are six digits.
-                TextInput::new(Venue::postal_code).integer().length(6),
+                // Read together on an envelope, so they share one control: the postcode, then the city.
+                FusedGroup::new("Postal code and city").columns(3).schema((
+                    // Vietnamese postcodes are six digits.
+                    TextInput::new(Venue::postal_code).integer().length(6),
+                    TextInput::new(Venue::city).required().max_length(100).column_span(2),
+                )),
                 // The Forge runs meetups in three countries.
                 TextInput::new(Venue::country_code)
                     .label("Country")

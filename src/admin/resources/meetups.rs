@@ -1,14 +1,15 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction};
 use halogen::form::{
-    Callout, CheckboxList, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form, FormState, Group, Repeater,
-    RichEditor, RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
+    Actions as FormActions, Callout, CheckboxList, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form,
+    FormState, Group, Repeater, RichEditor, RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle,
+    ToggleButtons, field,
 };
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::{Dates, Timestamp, ToSpan};
 
-use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
+use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream};
 use crate::admin::navigation::Desk;
 use crate::models::{AgendaItem, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
@@ -77,7 +78,7 @@ impl MeetupResource {
                         .before_or_equal(Meetup::starts_at)
                         .helper_text("Registration closes by the start."),
                 )),
-                Toggle::new(Meetup::online).inline(false).default(false),
+                Toggle::new(Meetup::online).default(false),
                 Select::relationship(Meetup::venue_id, Venue::name)
                     .label("Venue")
                     .preload()
@@ -89,9 +90,11 @@ impl MeetupResource {
                     .visible_when(field(Meetup::online).is_true())
                     .column_span_full()
                     .schema((
+                        // The organiser checks the stream answers before sharing its address.
                         Callout::new("Online meetups are recorded")
                             .description("Attendees agree to the recording when they join the stream.")
-                            .status(Status::Info),
+                            .status(Status::Info)
+                            .footer_actions(FormActions::new().add::<TestStream>()),
                         TextInput::new(Meetup::stream_url)
                             .label("Stream URL")
                             .url()
