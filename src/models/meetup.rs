@@ -52,13 +52,27 @@ pub enum Level {
 
 /// Whom a meetup is for.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasDescription,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
+    #[description("New to the meetup's stack.")]
     Beginners,
+    #[description("Shipping it in production.")]
     Experts,
+    #[description("At university or a bootcamp.")]
     Students,
+    #[description("Companies that send a group.")]
     Teams,
 }
 

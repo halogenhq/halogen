@@ -2,7 +2,8 @@ use halogen::action::{self, EditAction};
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::{
-    Actions, Fieldset, FileUpload, FileVisibility, Form, FusedGroup, KeyValue, TextInput, ToggleButtons,
+    Actions, Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FusedGroup, KeyValue, TextInput,
+    ToggleButtons,
 };
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
@@ -42,7 +43,14 @@ impl VenueResource {
                 FusedGroup::new("Postal code and city").columns(3).schema((
                     // Vietnamese postcodes are six digits.
                     TextInput::new(Venue::postal_code).integer().length(6),
-                    TextInput::new(Venue::city).required().max_length(100).column_span(2),
+                    // The cities that already host meetups come first, written as the website writes them.
+                    TextInput::new(Venue::city)
+                        .required()
+                        .max_length(100)
+                        .datalist(["Hà Nội", "Hồ Chí Minh City", "Đà Nẵng", "Singapore", "Bangkok"])
+                        .autocapitalize(Autocapitalize::Words)
+                        .autocomplete(Autocomplete::AddressLevel2)
+                        .column_span(2),
                 )),
                 // The Forge runs meetups in three countries.
                 TextInput::new(Venue::country_code)
@@ -55,14 +63,18 @@ impl VenueResource {
                 // Fills the map's pin below from the address, which organisers then adjust by hand.
                 Actions::new().add::<LocateOnMap>(),
             )),
-            TextInput::new(Venue::phone).tel().max_length(30),
+            // Organisers paste the venue's number into their phones on the night.
+            TextInput::new(Venue::phone).tel().max_length(30).copyable(),
             TextInput::new(Venue::website)
                 .url()
                 .prefix_icon(Icon::Globe)
                 .max_length(255),
+            // The organisers know the amenities by their icons, and each one names itself on hover.
             ToggleButtons::new(Venue::amenities)
                 .options(Amenity::options())
                 .icons(Amenity::icons())
+                .tooltips(Amenity::options())
+                .hidden_button_labels()
                 .multiple()
                 .column_span_full(),
             KeyValue::new(Venue::details)

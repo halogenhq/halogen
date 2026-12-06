@@ -47,7 +47,12 @@ impl CategoryResource {
                 .label("Parent")
                 .ignore_record()
                 .preload(),
-            ColorPicker::new(Category::color).helper_text("The section's accent on the website."),
+            // The website's theme holds a palette of accents, which a new section picks from.
+            ColorPicker::new(Category::color)
+                .swatches([
+                    "#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777",
+                ])
+                .helper_text("The section's accent on the website."),
         ))
     }
 

@@ -1,7 +1,7 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::prime::UnorderedList;
 use halogen::form::{
-    Builder, Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step,
+    Builder, Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Step,
     TextInput, Textarea, ToggleButtons, Wizard, field,
 };
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
@@ -113,9 +113,12 @@ impl IssueResource {
                             .label("Track opens")
                             .required()
                             .default(false),
-                        // An issue is sent by the mailing, never by hand.
-                        Select::new(Issue::status)
-                            .options([(IssueStatus::Draft, "Draft"), (IssueStatus::Scheduled, "Scheduled")])
+                        // An issue is sent by the mailing, never by hand: the editor sees where the
+                        // issue ends up, but can't choose it.
+                        Radio::new(Issue::status)
+                            .enum_options()
+                            .disable_option_when(|status| status == "sent")
+                            .inline()
                             .required()
                             .default(IssueStatus::Draft),
                         // The newsletter goes out on Monday mornings.

@@ -26,6 +26,7 @@ use laravel::storage;
 use laravel::time::civil;
 use serde_json::Value;
 
+use crate::admin::DONG;
 use crate::admin::actions::{
     ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SyncPartnerFeed, add_comment,
     open_original,
@@ -222,6 +223,7 @@ impl PostResource {
                         .max_value(600)
                         .suffix("min"),
                     TextInput::new(Post::fee)
+                        .mask(DONG)
                         .min_value(0)
                         .suffix("₫")
                         .helper_text("What the magazine pays a freelance writer.")

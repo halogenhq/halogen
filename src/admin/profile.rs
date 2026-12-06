@@ -35,6 +35,7 @@ impl ProfilePage {
                 TextInput::new(Profile::current_password)
                     .label("Current password")
                     .password()
+                    .current_password()
                     .hint("Needed to change your email address."),
             )),
             Section::new("About you").schema((
@@ -61,15 +62,18 @@ impl ProfilePage {
         })
     }
 
-    /// Saves the profile. A new email needs the current password, mustn't be another user's, and
-    /// is unverified until the user opens the link that the panel sends it.
+    /// Saves the profile. A new email needs the current password, which the field has already
+    /// checked, mustn't be another user's, and is unverified until the user opens the link that the
+    /// panel sends it.
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
         let is_new_email = profile.email != user.email;
         if is_new_email {
-            // Counts against the budget of guesses that the panel's password update shares.
-            halogen::check_current_password(user, &profile.current_password.unwrap_or_default()).await?;
-            let input = Map::from_iter([("email".to_owned(), Value::from(profile.email.as_str()))]);
+            let input = Map::from_iter([
+                ("current_password".to_owned(), Value::from(profile.current_password)),
+                ("email".to_owned(), Value::from(profile.email.as_str())),
+            ]);
             Rules::new()
+                .field("current_password", [Rule::required()])
                 .field("email", [Rule::unique(User::email).ignore(user.id)])
                 .validate(&input)
                 .await?;

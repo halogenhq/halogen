@@ -163,6 +163,7 @@ impl StaffResource {
                     .schema((CheckboxList::belongs_to_many(User::categories, Category::name)
                         .label("Beats")
                         .helper_text("The sections they cover.")
+                        .searchable()
                         .columns(2),)),
             ),))
     }
