@@ -24,6 +24,7 @@ pub struct Tabs<C: ?Sized> {
     vertical: bool,
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
+    inline_label: bool,
     tabs: Vec<Tab<C>>,
 }
 
@@ -34,6 +35,7 @@ impl<C: ?Sized> Tabs<C> {
             vertical: false,
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
+            inline_label: false,
             tabs: Vec::new(),
         }
     }
@@ -60,6 +62,13 @@ impl<C: ?Sized> Tabs<C> {
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
         self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self
+    }
+
+    /// Puts the labels of the fields inside beside their inputs rather than above them, from the
+    /// `sm` breakpoint up, as each field's own `inline_label` does.
+    pub fn inline_label(mut self) -> Self {
+        self.inline_label = true;
         self
     }
 
@@ -133,6 +142,7 @@ impl<C: ?Sized> Tabs<C> {
             vertical: self.vertical,
             column_span: self.column_span,
             column_start: self.column_start,
+            inline_label: self.inline_label,
             children,
         }
         .into()

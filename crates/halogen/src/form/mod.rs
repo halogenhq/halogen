@@ -10,6 +10,7 @@ mod layouts;
 pub(crate) mod live;
 mod rules;
 pub(crate) mod state;
+mod text;
 
 pub use actions::Actions;
 pub use defaults::FormDefaults;
@@ -20,7 +21,7 @@ pub use fields::builder::{Block, BlockList, Blocks, Builder};
 pub use fields::checkbox::Checkbox;
 pub use fields::checkbox_list::CheckboxList;
 pub use fields::color_picker::ColorPicker;
-pub use fields::date_time_picker::{DatePicker, DateTimePicker};
+pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub(crate) use fields::file_upload::{
     FileRules, FileStorage, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, file_urls, is_older_than, keep_upload,
     pending_upload_bytes,
@@ -59,6 +60,7 @@ pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 pub(crate) use state::update_state;
 pub use state::{FormState, StateUpdated};
+pub use text::{Slot, Text};
 
 use std::any::Any;
 use std::collections::BTreeMap;

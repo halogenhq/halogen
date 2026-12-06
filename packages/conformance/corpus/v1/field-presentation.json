@@ -1,0 +1,168 @@
+{
+    "description": "Required marks, Markdown hints and helper text, slots, a character count and inline labels.",
+    "cases": [
+        {
+            "name": "a required field's mark, its Markdown hint in a color with a tooltip on its icon, and its Markdown helper text",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "liveValidation": true,
+                        "name": "title",
+                        "label": "Title",
+                        "required": true,
+                        "helperTextHtml": "Read <a href=\"https://theforge.test/style\" rel=\"noopener noreferrer nofollow\">the style guide</a>.",
+                        "hintHtml": "Starts with <code>https://</code>",
+                        "hintColor": "warning",
+                        "hintIcon": "info",
+                        "hintIconTooltip": "Readers follow this link from feeds."
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "text": "*"
+                },
+                {
+                    "text": "required"
+                },
+                {
+                    "text": "https://"
+                },
+                {
+                    "role": "link",
+                    "name": "the style guide"
+                }
+            ]
+        },
+        {
+            "name": "a required field without its mark, a slot after a label and a character count under an input",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "afterLabel": [
+                            {
+                                "type": "text",
+                                "text": "Public",
+                                "icon": "globe",
+                                "color": "info"
+                            }
+                        ],
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": true,
+                        "withoutRequiredMark": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "maxLength": 160,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "required": false,
+                        "belowContent": [
+                            {
+                                "type": "characterCount"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {
+                "slug": "rust-in-production",
+                "excerpt": "What a year of Rust services taught us."
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                },
+                {
+                    "text": "Public"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Excerpt"
+                },
+                {
+                    "text": "39 / 160"
+                }
+            ]
+        },
+        {
+            "name": "a section whose fields' labels sit beside their inputs, and a field whose label does",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "type": "email",
+                                "name": "email",
+                                "label": "Email",
+                                "required": false
+                            },
+                            {
+                                "component": "TextInput",
+                                "inputMode": "tel",
+                                "name": "phone",
+                                "label": "Phone",
+                                "required": false,
+                                "nullable": true
+                            }
+                        ],
+                        "heading": "Contact",
+                        "inlineLabel": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "inputMode": "url",
+                        "name": "website",
+                        "label": "Website",
+                        "required": false,
+                        "inlineLabel": true,
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Contact"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Email"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Phone"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Website"
+                }
+            ]
+        }
+    ]
+}

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, Visibility};
+use super::{Breakpoints, ColumnSpan, Visibility, is_false};
 use crate::Component;
 
 /// A labelled group of components in a border, laid out in its own columns.
@@ -27,6 +27,10 @@ pub struct Fieldset {
     /// When the fieldset is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
+    /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
+    /// otherwise, from the `sm` breakpoint up.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub inline_label: bool,
     /// The fields and layouts inside the fieldset.
     pub children: Vec<Component>,
 }
@@ -58,6 +62,7 @@ mod tests {
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
             visibility: Visibility::default(),
+            inline_label: false,
             children: Vec::new(),
         };
         assert_eq!(

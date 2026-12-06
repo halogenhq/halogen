@@ -15,7 +15,7 @@ pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::state::live_fields_problem;
 pub use crate::http::handlers::resources::replicated;
-pub use crate::model_column::{HasKey, HasQuery, HasUniqueRule, KeyOf};
+pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueRule, KeyOf};
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, PageHeader, PageHeaders, RecordLessPage, RecordOptions,
     RecordPage, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes,

@@ -6,9 +6,9 @@ error[E0277]: a text field can't edit a column of type `Option<i64>`
   |                                                                        |
   |                                                                        required by a bound introduced by this call
   |
-  = help: the trait `Text` is not implemented for `Option<i64>`
+  = help: the trait `halogen::Text` is not implemented for `Option<i64>`
   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
-help: the trait `Text` is implemented for `Option<String>`
+help: the trait `halogen::Text` is implemented for `Option<String>`
  --> src/model_column.rs
   |
   | impl Text for Option<String> {
@@ -31,9 +31,9 @@ error[E0277]: a text field can't edit a column of type `bool`
   |                                             |
   |                                             required by a bound introduced by this call
   |
-  = help: the trait `Text` is not implemented for `bool`
+  = help: the trait `halogen::Text` is not implemented for `bool`
   = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
-help: the following other types implement trait `Text`
+help: the following other types implement trait `halogen::Text`
  --> src/model_column.rs
   |
   | impl Text for String {

@@ -139,6 +139,7 @@ fn generate() -> String {
         DeriveFrom,
         Derive,
         LiveField,
+        FieldSlot,
         FormAction,
         FormTransform,
         Breakpoints<u8>,

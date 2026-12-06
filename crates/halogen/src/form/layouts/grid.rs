@@ -26,6 +26,7 @@ pub struct Grid<C: ?Sized> {
     columns: Breakpoints<u8>,
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
+    inline_label: bool,
     components: Vec<Box<C>>,
 }
 
@@ -36,6 +37,7 @@ impl<C: ?Sized> Grid<C> {
             columns: 2.into(),
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
+            inline_label: false,
             components: Vec::new(),
         }
     }
@@ -66,6 +68,13 @@ impl<C: ?Sized> Grid<C> {
         self
     }
 
+    /// Puts the labels of the fields inside beside their inputs rather than above them, from the
+    /// `sm` breakpoint up, as each field's own `inline_label` does.
+    pub fn inline_label(mut self) -> Self {
+        self.inline_label = true;
+        self
+    }
+
     /// Starts the grid at a column of its parent's grid: a number from the `sm` breakpoint up, or
     /// [`Breakpoints`] of them.
     pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
@@ -80,6 +89,7 @@ impl<C: ?Sized> Grid<C> {
             columns: self.columns,
             column_span: self.column_span,
             column_start: self.column_start,
+            inline_label: self.inline_label,
             children,
         }
         .into()
