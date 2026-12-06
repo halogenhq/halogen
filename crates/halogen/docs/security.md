@@ -33,11 +33,13 @@ Halogen starts strict, and its typed builders hold many of its rules, so a mista
 - one login from one IP address fails at most five times a minute;
 - one IP address fails at most five times a minute whatever the login, so that it can't spray one password across many accounts. [`Panel::login_rate_limit(Limit::per_minute(n))`](panel.md#authentication-pages) sets this bucket.
 
-Logins that succeed count in neither bucket, so colleagues behind one office address never lock each other out. An address's attempts are serialized by a lock in the application's cache, held from the check to the count, so a burst fired at once can't slip through before its first failure counts.
+Logins that succeed count in neither bucket, so colleagues behind one office address never lock each other out. An address's attempts are serialized by a lock in the application's cache, held from the check to the count, so a burst fired at once can't slip through before its first failure counts. An attempt over either bucket checks no password, even a right one: the form stays with what the user typed, and the error on the login field names the seconds to wait.
+
+A [login page of the application's own](panel.md#login-pages-of-your-own) can check a request before the password, through its `authenticate`, such as against a captcha. A refusal there counts as a failed attempt, and since it comes before the password, it tells nothing about the account either.
 
 **The client's address.** The throttles that count by address read `request.ip()`. Behind a load balancer or a CDN, that is the proxy's address until the application trusts the proxy, and then every user shares one bucket. Name the proxies' networks with `middleware.trust_proxies([..])` in `src/app.rs`, as [Laravel for Rust's middleware guide](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-proxies) shows. Don't trust `"*"` when the request passes more than one proxy, because `"*"` then reports a proxy's address as the client's. On Laravel Cloud, the framework trusts the proxy in front of the application with no setting.
 
-**Password reset.** [`Panel::password_reset`](panel.md#authentication-pages) gives every request the same answer, so it hides who has an account as well. A reset link works once and expires after 60 minutes, and the reset ends the user's other sessions.
+**Password reset.** [`Panel::password_reset`](panel.md#authentication-pages) gives every request for a link the same answer: an address that no account has, a user whom the access rule refuses, a second request within a minute of a link, and an email that fails to queue all read as a link sent. The failure to queue goes to the application's error reporting instead of the page, so neither the answer nor its timing tells who has an account. A reset link works once and expires after 60 minutes, and the reset ends the user's other sessions. Over its limit, the page keeps its form and names the wait, as the login does.
 
 **Email verification.** `Panel::email_verification` keeps a user whose address is unverified on its prompt, and gives a request that expects JSON a `403`.
 
@@ -60,7 +62,7 @@ The policy judges the record as it stands before the write. A rule about what th
 
 **Nothing is authorized once for good.** The access rule runs on each request of a logged-in user, so someone whose access is revoked is out by their next click. Every page, endpoint and action repeats its own check on each request as well: a schema page asks its `policy`, a custom page its `authorize`, a relation manager the related resource's policy, a widget its `can_view`, and a table widget its resource's `view_any`. A [live field](fields.md#live-fields)'s request passes the check that saving its page would: `create` on the create page, and on the edit page `update` of the record, which it finds within the query scope.
 
-**Every action carries its own authorization.** An action is a type whose `authorize` method is required, so none exists unauthorized. Before an action runs, the panel looks its record up within the resource's query scope and confirms that the record offers the action to the user. A [bulk action](actions.md#bulk-actions) asks for each selected record, and passes over the records it refuses instead of failing the whole selection.
+**Every action carries its own authorization.** An action is a type whose `authorize` method is required, so none exists unauthorized. Before an action runs, the panel looks its record up within the resource's query scope and confirms that the record offers the action to the user. A [bulk action](actions.md#bulk-actions) asks for each selected record, and passes over the records it refuses instead of failing the whole selection. A toast's button that [runs a record action](actions.md#notification-actions) posts to that action's own endpoint, so it passes the same checks as the record's own trigger, whoever the toast reached.
 
 **A field can belong to some users only.** [`visible_to` and `editable_by`](fields.md#who-sees-and-changes-a-field) take a policy method, which the server asks both as it builds the page and as it validates a save. For anyone else, the page omits the field and its value, or shows it read-only, and a save neither validates nor writes it.
 
@@ -86,11 +88,11 @@ A page never receives a model as it is. For each resource, `#[halogen::resource]
 
 ## Validating user input
 
-Every write is validated on the server, with Laravel for Rust's validator and the rules of the form's typed fields; checks in the browser only save the user a round trip. Each field decodes its input as its column's type, so a value of the wrong type is a field error, never a write (see [Validation](fields.md#validation)).
+Every write is validated on the server, with Laravel for Rust's validator and the rules of the form's typed fields; checks in the browser only save the user a round trip. Each field decodes its input as its column's type, so a value of the wrong type is a field error, never a write (see [Validation](fields.md#validation)). The login pages' forms are validated the same way, with their own fields' rules, before any account is looked up.
 
 Every URL the panel turns into a link passes a scheme allow-list, once in Rust and once in the browser: a URL action's, a record URL, an entry's, a notification action's, and the links and images of the rich editor. Relative URLs pass, as do `http`, `https`, `mailto` and `tel`, read the way a browser parses them, so a `javascript:` URL hidden behind spaces, tabs or capitals is still refused. The list stops script, not foreign hosts: build the links that must stay inside the application from its routes.
 
-`Panel::colors`, `Panel::font`, `Panel::theme`, `Panel::icons` and the props of custom components and render hooks are configuration. The render hooks of the document and of the login form render for guests too, so their props are public; everything else reaches only the users whom the panel admits. The builders reject values that could escape the CSS they write:
+`Panel::colors`, `Panel::font`, `Panel::theme`, `Panel::icons` and the props of custom components and render hooks are configuration. The render hooks of the document and of the login form render for guests too, so their props are public, as is everything that a login page's form shows; everything else reaches only the users whom the panel admits. The builders reject values that could escape the CSS they write:
 
 - A brand color of `Colors` must parse as an opaque CSS color, which the panel writes back as its own hex.
 - A `ThemeColor` rejects `;`, `{`, `}`, `<` and `>`.
@@ -101,6 +103,8 @@ Each of them panics on a value it rejects, so check a user's colors and fonts ag
 ## HTML sanitization
 
 Each save of the [rich editor](fields.md#files-and-rich-content) is sanitized on the server against an allow-list of the elements, attributes and URL schemes that the editor itself produces. The stored content is safe whatever the browser sends: a `<script>`, an `onerror` attribute or a `javascript:` link doesn't survive.
+
+A notification's [`markdown_body`](actions.md#results-and-notifications) renders to HTML on the server and passes the same allow-list before it leaves, so a body built from what a user wrote, such as a reader's name, can't run script in a toast or in the drawer of notifications.
 
 The Markdown editor keeps Markdown exactly as written, raw HTML and all. Its preview goes through DOMPurify; wherever the application renders that Markdown itself, it sanitizes it there.
 
@@ -149,8 +153,8 @@ Every endpoint that a user could repeat to wear down an account or the server is
 
 | What | Limit |
 |---|---|
-| Login | 5 failed attempts a minute for one login and IP address, and 5 a minute for one IP address, `Panel::login_rate_limit` |
-| Password reset | 2 requests and 2 resets a minute |
+| Login | 5 failed attempts a minute for one login and IP address, and 5 a minute for one IP address, `Panel::login_rate_limit`; past it a `422` on the login field that names the seconds to wait |
+| Password reset | 2 requests and 2 resets a minute from one IP address, and 2 resets a minute for one login; past it a `422` on the login field that names the seconds to wait |
 | Email verification | 2 links sent a minute |
 | The current password, when the profile asks for it | 5 attempts a minute |
 | Live validation (Precognition) and [live fields](fields.md#live-fields) | 60 requests a minute for each user, counted together |
@@ -159,6 +163,8 @@ Every endpoint that a user could repeat to wear down an account or the server is
 | Import starts | 5 a minute for each user, across the panel's resources; past it a `429` with a toast |
 | Uploads | 60 a minute for each user; past it a `429` |
 | [Violation reports](#violation-reports) | 60 a minute from each address, of at most 64 KB each |
+
+The login pages answer a throttled attempt as invalid input, rather than with a `429`, so that the user stays on the form with what they typed and reads the wait beside the field.
 
 ## Processing caps
 
@@ -250,7 +256,7 @@ Wherever something belongs in a security trail, the panel dispatches an event of
 
 | Event | When | Carries | Logged at |
 |---|---|---|---|
-| `LoginFailed` | A wrong password, a login that no account has, or a user whom the access rule denies | The login typed, the client's address | `warn` |
+| `LoginFailed` | A wrong password, a login that no account has, a user whom the access rule denies, or a request that the login page's `authenticate` refuses | The login typed, the client's address | `warn` |
 | `Lockout` | A login over the throttle of its login or of its address | The login typed, the client's address | `warn` |
 | `LoggedIn` | A login | The user's key, the client's address | `info` |
 | `LoggedOut` | A logout | The user's key | `info` |
@@ -264,7 +270,7 @@ A `#[listener]` hears them as it hears any event, to keep an audit trail or to a
 
 ## The boot check
 
-As the application boots, the panel inspects its resources, pages and plugins, and refuses to serve a panel that would misbehave. The boot fails with the list of every problem found: two resources or pages with one slug, a slug that a route of the panel's own takes, an empty label, a relationship whose related model has no resource to scope and authorize its records, a relationship select of a column that no relation of the model holds, a form field that its resource can't save, a create that could leave a required column out, or an invalid `regex`. The `panel_boots` test that `halogen:install` writes runs the same checks under `cargo test` (see [Testing](testing.md#the-boot-check)).
+As the application boots, the panel inspects its resources, pages and plugins, and refuses to serve a panel that would misbehave. The boot fails with the list of every problem found: two resources or pages with one slug, a slug that a route of the panel's own or one of its login pages takes, a login page's slug that isn't a single path segment, an empty label, a relationship whose related model has no resource to scope and authorize its records, a relationship select of a column that no relation of the model holds, a form field that its resource can't save, a create that could leave a required column out, or an invalid `regex`. The `panel_boots` test that `halogen:install` writes runs the same checks under `cargo test` (see [Testing](testing.md#the-boot-check)).
 
 The boot check reads the code; [`halogen:doctor`](deployment.md#checking-a-release) reads the database and the configuration. Its findings include a `.unique()` field whose column lacks a unique index of its own, which two simultaneous saves could both pass, `any_user` outside `local` and `testing`, `without_history_encryption` and `allow_public_files_disk`.
 

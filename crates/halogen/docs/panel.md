@@ -45,6 +45,7 @@ use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
 use crate::admin::actions::ClearMyDrafts;
+use crate::admin::auth::StaffLogin;
 use crate::admin::navigation::Desk;
 use crate::admin::resources::PostResource;
 use crate::admin::{dashboard, pages, plugins, profile, resources};
@@ -65,6 +66,7 @@ pub fn panel() -> Panel<User> {
         .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
         .colors(Colors::new().primary("#1447e6"))
         .icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])
+        .login::<StaffLogin>()
         .password_reset()
         .email_verification()
         .database_transactions()
@@ -135,7 +137,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The whole panel is one chain of builder calls. The renderer, the resources, the pages, the dashboard and the plugins are given by type, as in `.renderer::<React>()`, `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel constructs each of them itself. Any value that may differ from one deployment to the next takes either a `&'static str` or an owned `String`, so it can come from the configuration or the environment: the path, the brand name, the URLs of the logos, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of navigation and user menu items, and the widths of the sidebar.
+The whole panel is one chain of builder calls. The renderer, the resources, the pages, the login page, the dashboard and the plugins are given by type, as in `.renderer::<React>()`, `.resource::<PostResource>()` and `.login::<StaffLogin>()`, and the panel constructs each of them itself. Any value that may differ from one deployment to the next takes either a `&'static str` or an owned `String`, so it can come from the configuration or the environment: the path, the brand name, the URLs of the logos, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of navigation and user menu items, and the widths of the sidebar.
 
 The sections below follow a user through the panel: the renderer that draws it, logging in, how the pages look, finding the way around, working from the keyboard, what happens when something goes wrong, the language and the clock, how its forms behave, and finally the content. Every option is listed in [the reference](#reference).
 
@@ -149,13 +151,57 @@ A panel refuses to boot without a renderer, or with a renderer built for another
 
 ## Authentication pages
 
-A guest lands on the panel's own login page, `{panel}/login`. A user whom the access rule turns away gets the same answer as for a wrong password, so the page never tells anyone who has an account, and failed attempts are throttled per login and per IP address (see [Security](security.md#panel-access)). Each of the other account pages takes a single call:
+A guest lands on the panel's own login page, `{panel}/login`, whose form asks for the login, the password and whether to remember the user. The login and the password carry the `autocomplete` tokens that password managers fill in, and a button beside the password shows what was typed. A user whom the access rule turns away gets the same answer as for a wrong password, so the page never tells anyone who has an account.
 
-- `login_rate_limit(Limit::per_minute(10))` sets how many failed logins an IP address may make in a minute, whichever logins it tries. Without it, the limit is five.
+Failed attempts are throttled per login and per IP address (see [Security](security.md#panel-access)). An attempt over a limit keeps the form with what the user typed, and the error under the login says how many seconds to wait, as in "Too many attempts. Try again in 42 seconds.". `login_rate_limit(Limit::per_minute(10))` sets how many failed logins an IP address may make in a minute, whichever logins it tries. Without it, the limit is five.
+
+Each of the other account pages takes a single call:
+
 - `without_login()` removes the panel's login page and sends guests to the application's own, the handler marked `#[laravel::auth::page(login)]`.
-- `password_reset()` adds a "Forgot password?" link under the login form. At `{panel}/forgot-password`, the user asks for a link, and every address gets the same reply. laravel-rust's `ResetPasswordEmail` delivers the link to `{panel}/reset-password/{token}` through the queue, so a worker must be running. The link works once and for 60 minutes, and resetting the password logs the user out of their other sessions.
+- `password_reset()` adds a "Forgot password?" link under the login form. At `{panel}/forgot-password`, the user asks for a link, and every address gets the same reply, whether or not it has an account. laravel-rust's `ResetPasswordEmail` delivers the link to `{panel}/reset-password/{token}` through the queue, so a worker must be running. When the email fails to queue, the panel reports the error through Laravel for Rust's error reporting, and the user still gets the same reply. The link works once and for 60 minutes, and resetting the password logs the user out of their other sessions. Both pages take two requests a minute from an IP address, and past that, like the login, keep the form and name the wait.
 - `email_verification()` holds a user whose email address isn't verified at `{panel}/verify-email` until they verify it, with a button that sends a fresh link. The user model derives `MustVerifyEmail`. The link opens the application's page marked `#[laravel::auth::page(verify_email)]`, which sends the user back to the panel.
 - `profile::<ProfilePage>()` gives every user a [schema page](#schema-pages) of their own record, at the top of the user menu. Below its form, users change their password by entering the current one, which logs them out of their other sessions. With `email_verification()`, saving an unverified email address sends a link to it straight away. `laravel make:halogen-page Profile --profile` writes the page.
+
+### Login pages of your own
+
+`login::<StaffLogin>()` makes a type of the application the panel's login page, to put words above the form, lay out its fields otherwise, or check something before the password. The type implements `halogen::auth::Login`, whose `form` builds the page's form from the panel's own fields, the login, the password and "Remember me". The Forge's login page tells whoever lands on it that the panel is for the magazine's staff, and reminds new colleagues where their password comes from:
+
+```rust
+# use app::*;
+use halogen::Status;
+use halogen::auth::{Login, LoginFields};
+use halogen::form::{Callout, Form};
+
+use crate::models::User;
+
+/// The panel's login page: the login form under a notice that the panel is for the magazine's staff.
+pub struct StaffLogin;
+
+impl Login for StaffLogin {
+    type User = User;
+    type Data = ();
+
+    fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
+        form.components((Callout::new("For The Forge's staff")
+            .description("New colleagues set their password from the link in their invitation.")
+            .status(Status::Info),))
+            .components(fields)
+    }
+}
+# fn main() {}
+```
+
+The form is a Halogen form, laid out in one column, with the fields and layouts of a resource's form. `LoginFields` holds the panel's three fields as `login`, `password` and `remember`, each a field builder that takes any other modifier, such as a `helper_text`, so a page can also place them one by one. A form that leaves them out can't log anyone in.
+
+`type Data` is what the form collects beside the panel's fields: `()`, or a struct that derives `halogen::Input`, whose keys the form's own fields take, such as the token of a captcha. The form validates them with their rules first, and `authenticate(data, request)` then checks the request before the password. An error refuses the login and counts as a failed attempt, and an `InvalidInput` on a field shows by that field. Since the password hasn't been checked yet, such a refusal tells nothing about the account.
+
+`password_reset_pages::<RequestReset, NewPassword>()` adds the password reset with pages of the application's own in the same way: one type implements `RequestPasswordReset`, whose `form` lays out `RequestPasswordResetFields`, and the other `ResetPassword`, whose `form` lays out `ResetPasswordFields`, the login of the link, read-only, the new password and its confirmation. Each has a `Data` and an `authenticate` of its own. The page that asks for a link gives the same reply to every request that its `authenticate` lets through. `password_reset()` is the same call with the panel's own pages.
+
+### Paths and passwords
+
+`login_route_slug("sign-in")` moves the login page to `{panel}/sign-in`, and `request_password_reset_route_slug` and `reset_password_route_slug` move the two pages of the password reset, whose emailed link then opens `{panel}/{slug}/{token}`. A slug is a single path segment of letters, digits, `-` and `_`. The boot fails on any other, and on a resource or page whose slug is one of these, since the login pages' routes would shadow it.
+
+`without_revealable_passwords()` removes the button that shows a typed password from the panel's own password inputs: the login's, the new password of a reset, and the profile's change of password. A `TextInput` of the application's forms shows that button only with its own `revealable()`.
 
 ## Branding and theme
 
@@ -258,7 +304,7 @@ The panel's icons come from lucide and are named by `halogen::Icon`, such as `Ic
 |---|---|
 | `DashboardNavigationItem` | The dashboard's item in the sidebar. |
 | `SidebarGroupCollapseButton` | The chevron of a collapsible sidebar group. |
-| `TopbarOpenDatabaseNotificationsButton` | The bell of the [database notifications](#database-notifications). |
+| `TopbarOpenDatabaseNotificationsButton` | The bell of the [database notifications](#database-notifications), in the bar above the page or in the sidebar. |
 | `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` | The theme choices in the user menu. |
 | `UserMenuLogoutButton` | The logout in the user menu. |
 | `TablesSearchField`, `TablesFiltersTriggerButton` | A table's search field, and the button that opens its filters. |
@@ -314,7 +360,7 @@ The layout adapts from a desktop down to a phone:
 - Below the `lg` breakpoint (1024 px), the sidebar leaves the page and opens over it from its toggle, with a close button, so the page gets the full width of a tablet held upright. `sidebar(Sidebar::new().breakpoint(Breakpoint::Md))` moves that point, with a `halogen::table::Breakpoint`, whether or not the sidebar collapses.
 - The bar above the page stays at the top while the page scrolls, and a table wider than the window scrolls sideways inside its own box.
 - A heading too long for one line wraps, and the header actions move under it when they don't fit beside it. The [breadcrumbs](#errors-and-breadcrumbs) end with an ellipsis rather than wrap.
-- Below `sm` (640 px), the breadcrumbs give way to a single link back to the first crumb that leads somewhere, such as "Back to Posts". A page header with three or more actions keeps the first as a button and gathers the rest into a menu. Dialogs rise from the bottom of the screen as sheets, on a phone and in a narrow desktop window alike.
+- Below `sm` (640 px), the breadcrumbs give way to a single link back to the first crumb that leads somewhere, such as "Back to Posts". A page header with three or more actions keeps the first as a button and gathers the rest into a menu. Dialogs rise from the bottom of the screen as sheets, on a phone and in a narrow desktop window alike, and toasts center along the edge they show on.
 
 ### First paint and visits
 
@@ -351,7 +397,9 @@ The panel checks the key bindings as it boots. Two actions on one page that shar
 
 A user whom the panel admits sees a failed page inside the panel's layout, whether the record doesn't exist (`404`) or the policy refuses the edit page (`403`). The sidebar stays in place, the breadcrumbs lead to the sidebar item that the URL falls under, and the page shows a message for the status, or for a `403` the policy's own message, with links back and to the dashboard. Everyone else gets a standalone error page, which offers a guest the login.
 
-The outcome of a write appears in a toast. Toasts stack at the bottom of the window, at its right edge from `sm` up, in a region that screen readers know as Notifications. A toast has the icon of its status, a title, a body, its actions and a close button, and a danger toast is announced at once, interrupting whatever the screen reader was saying. A save that fails stays on its form and shows a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog of its own: a method that the route doesn't accept (`405`), a body over the limit (`413`) or a timeout (`503`). Failures of the network itself have the toasts of [Drafts and network failures](#drafts-and-network-failures).
+The outcome of a write appears in a toast. A toast has the icon of its status, a title, a body, its actions and a close button, and a [color](actions.md#results-and-notifications) can tint its background. A response shows every toast that its request sent, in order, such as a create's "Created." and, beside it, the toast of a hook that mailed the new subscriber, and a danger toast among them is announced at once, interrupting whatever the screen reader was saying. A save that fails stays on its form and shows a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog of its own: a method that the route doesn't accept (`405`), a body over the limit (`413`) or a timeout (`503`). Failures of the network itself have the toasts of [Drafts and network failures](#drafts-and-network-failures).
+
+Toasts stack at the bottom of the window, at its end from `sm` up, which is the right edge in a left-to-right language, in a region that screen readers know as Notifications. `notifications_position(NotificationsPosition::TopCenter)` moves them to the top or the bottom edge, at its start, its center or its end, which follow the writing direction.
 
 `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` puts the application's own words into the toast of a status, as The Forge does to tell its writers how large a photo may be. An error that carries a message for the user, such as a policy's refusal, keeps that message. The toast of a server error only says that the save failed, unless `APP_DEBUG` is on: then it adds the error's message and the file, line and column it came from, so a developer finds it without reading a log. `without_error_notifications()` turns these toasts off, and each failure renders as it would without them: a failed save as the error page, an expired page as the framework's `419`, and a refused request in Inertia's dialog.
 
@@ -374,7 +422,7 @@ A background reload, such as a widget's poll, fails silently under the banner. `
 
 ## Languages
 
-Halogen's interface is in English, from its `en` catalog, [`resources/lang/en.json`](../resources/lang/en.json). `translations(locale, json)` teaches it another locale or, given `en`, rewords some of its English messages. The JSON maps the catalog's keys to messages, as in `{ "resources.created": "Đã tạo." }`. A key that the JSON leaves out falls back to English, and a key that the catalog doesn't have, such as a misspelt one, fails the boot. A plural message takes one key per CLDR category (`key.one`, `key.other`, …), and the `layout.direction` message, `ltr` or `rtl`, sets `<html dir>`. The Forge loads its Vietnamese with `.translations("vi", include_str!("../../resources/lang/halogen/vi.json"))`.
+Halogen's interface is in English, from its `en` catalog, [`resources/lang/en.json`](../resources/lang/en.json). `translations(locale, json)` teaches it another locale or, given `en`, rewords some of its English messages. The JSON maps the catalog's keys to messages, as in `{ "resources.created": "Đã tạo." }`. A key that the JSON leaves out falls back to English, and a key that the catalog doesn't have, such as a misspelt one, fails the boot. A plural message takes one key per CLDR category (`key.one`, `key.other`, …), as the login's wait does with `auth.throttled.one` and `auth.throttled.other`, and the `layout.direction` message, `ltr` or `rtl`, sets `<html dir>`. The Forge loads its Vietnamese with `.translations("vi", include_str!("../../resources/lang/halogen/vi.json"))`.
 
 `locale("vi")` sets the panel's locale, `en` by default, which needs messages from Halogen or from `translations`. `locale_using(|request, user| ..)` chooses a locale for each request, from the user's settings, the `Accept-Language` header or anything else the request carries. When it returns `None`, or a locale without messages, the request gets the panel's locale. A regional tag without messages of its own reads its language's, so `vi-VN` reads `vi`. The Forge serves every member of staff in the language they chose, and a guest in the browser's first language.
 
@@ -424,7 +472,7 @@ The following options govern how the panel handles requests and writes:
 - `database_transactions()` wraps every write in a database transaction, around the policy check, the validation, the resource's hooks, the relationship syncs and the `at_dispatch` listeners of its write events, so a failure in any of them rolls back the whole write (see [Resources](resources.md#transactions-and-write-events)).
 - `resource_create_page_redirect(RedirectPage::Index)` and `resource_edit_page_redirect(..)` choose where the create and edit pages of every resource lead after a save; by default, it is the record's edit page (see [After a save](resources.md#after-a-save)).
 - `unsaved_changes_alerts()` asks the user to confirm before leaving a create or edit form, or an action's modal, that has unsaved changes, whether they follow a link, close the tab or reload it.
-- `middleware(..)` adds the application's middleware to every route of the panel, the login page included. It runs after Halogen's own stack, so it can read the request's CSP nonce. `auth_middleware(..)` adds middleware to the routes of logged-in users only. The Forge uses the pair to make browsers revalidate every page of the panel and never store a page of a logged-in user.
+- `middleware(..)` adds the application's middleware to every route of the panel, the login pages included. It runs after Halogen's own stack, so it can read the request's CSP nonce. `auth_middleware(..)` adds middleware to the routes of logged-in users only. The Forge uses the pair to make browsers revalidate every page of the panel and never store a page of a logged-in user.
 - `content_security_policy(|csp| ..)` adjusts the panel's strict Content Security Policy, as `csp.add(Directive::ImgSrc, ["https://cdn.example.com"])` does to allow a CDN of avatars, or as `csp.report_to_panel()` does to log what the policy refuses, which The Forge uses (see [Security](security.md#content-security-policy)).
 - `without_history_encryption()` keeps the pages in the browser's history, along with the forms' [drafts](#drafts-and-network-failures) in them, unencrypted, which a panel served over plain HTTP needs (see [Security](security.md#history-encryption)).
 - `max_pending_upload_bytes(64 * 1024 * 1024)` limits how many bytes of uploads a single user can have waiting for a save (see [Security](security.md#file-uploads-and-rich-editor-attachments)).
@@ -695,6 +743,8 @@ pub async fn tell_author(author: &User, post: &Post) -> laravel::Result<()> {
 
 A notification sent inside a write's transaction is stored only if the write commits. The bell refreshes its count every 30 seconds; `database_notifications_polling_interval` sets another interval, and `without_database_notifications_polling()` refreshes it only as pages load. Queued exports and imports tell their user that they are done the same way, with a link to the file. [Testing](testing.md#database-notifications) shows how a test asserts on the notifications it sends.
 
+`database_notifications_position(DatabaseNotificationsPosition::Sidebar)` moves the bell from the bar above the page into the sidebar, above the user menu, with the unread count beside it, and a collapsed sidebar shows only the bell, whose label still gives the count. The application's own components open the drawer with `openDatabaseNotifications()` from `@halogenhq/core`, as the bell does, such as from a widget that says something waits there.
+
 ## Reference
 
 | Method | Effect |
@@ -702,14 +752,15 @@ A notification sent inside a write's transaction is stored only if the write com
 | `Panel::new(AdminPolicy::view_panel)` | Admits the users whom the policy method allows. |
 | `renderer::<React>()` | Chooses the [renderer](#the-renderer) that draws the panel, which every panel needs. |
 | `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
-| `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
+| `login`, `without_login`, `login_rate_limit`, `password_reset`, `password_reset_pages`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
+| `login_route_slug`, `request_password_reset_route_slug`, `reset_password_route_slug`, `without_revealable_passwords` | The [paths and passwords](#paths-and-passwords) of the authentication pages. |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
 | `colors`, `font`, `mono_font`, `serif_font`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme): brand colors, fonts, and light and dark mode. |
 | `theme` | Loads the application's [custom theme](#custom-theme) in place of the renderer's stylesheet. |
 | `icons` | Replaces the panel's own [icons](#icons). |
 | `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
-| `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Errors and breadcrumbs](#errors-and-breadcrumbs). |
+| `notifications_position`, `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Errors and breadcrumbs](#errors-and-breadcrumbs). |
 | `translations`, `locale`, `locale_using`, `catalog` | [Languages](#languages). |
 | `timezone`, `timezone_using` | [Time zones](#time-zones). |
 | `database_transactions`, `resource_create_page_redirect`, `resource_edit_page_redirect`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
@@ -717,10 +768,10 @@ A notification sent inside a write's transaction is stored only if the write com
 | `dashboard` | The [dashboard](#the-dashboard). |
 | `resource::<PostResource>()` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
-| `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling` | [Database notifications](#database-notifications). |
+| `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling`, `database_notifications_position` | [Database notifications](#database-notifications). |
 | `asset_module`, `render_hook`, `plugin::<Redirects>()` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
 | `readiness_route` | Answers a deploy's [readiness probe](deployment.md#checking-a-release) at `{panel}/ready` with the checks of `halogen:doctor`. |
 
 The command palette, the keyboard shortcuts, the drafts and the handling of network failures come with every panel and take no option.
 
-As the application boots, the panel checks its renderer, resources, pages, theme, catalogs, key bindings and plugins. When any of them has a problem, it fails the boot with a list of every problem instead of serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+As the application boots, the panel checks its renderer, resources, pages, login pages, theme, catalogs, key bindings and plugins. When any of them has a problem, it fails the boot with a list of every problem instead of serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

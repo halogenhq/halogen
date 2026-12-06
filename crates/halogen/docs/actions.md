@@ -17,6 +17,8 @@
   - [Footer actions](#footer-actions)
   - [Linking to an action](#linking-to-an-action)
 - [Results and notifications](#results-and-notifications)
+  - [Toasts](#toasts)
+  - [Notification actions](#notification-actions)
   - [Leaving the page](#leaving-the-page)
   - [Downloads](#downloads)
 - [Bulk actions](#bulk-actions)
@@ -41,7 +43,7 @@
 
 An action is an operation that a user runs from the panel beyond creating, editing and deleting a record: publishing a post, approving a comment, pulling a partner's feed into the posts. Halogen declares each action as a Rust type. `#[derive(halogen::Action)]` names the action on the wire after its type, in kebab case, so `PublishSelected` is `publish-selected`, and a trait of the action's kind ties it to the resource or page that owns it.
 
-Since an action is a type, every reference to it is typed as well. A resource lists it as `actions.add::<Publish>()`, and a test runs it as `call_action::<PostResource, Publish>(..)`. Listing or calling an action that another resource or page owns is a compile error rather than a failure at run time.
+Since an action is a type, every reference to it is typed as well. A resource lists it as `actions.add::<Publish>()`, a test runs it as `call_action::<PostResource, Publish>(..)`, and a toast's button runs it as `run::<PostResource, Publish>(..)`. Listing or calling an action that another resource or page owns is a compile error rather than a failure at run time.
 
 | Kind | Declared as | Runs on | Shows in |
 |---|---|---|---|
@@ -824,9 +826,74 @@ What the user sees after a run is up to the `ActionResult` that `handle` returns
 | `ActionResult::none()` | No toast. A [schema page's](panel.md#schema-pages) `submit` shows "Saved." in its place. |
 | `ActionResult::download(download)` | A file that the browser saves while the page stays (see [Downloads](#downloads)). |
 
-A `Notification` has a title, a `body` and a `status`. The status is `Success`, `Warning`, `Danger` or `Info`, the default, and gives the notification its color and its icon, which `icon` and `icon_color` override. A toast closes by itself after the panel's usual time, or after the `duration` it sets, and `persistent()` keeps it until the user dismisses it, as The Forge's "Published." toast from Publish does, with its "View post" link.
+A `Notification` has a title, a body and a `status`. The status is `Success`, `Warning`, `Danger` or `Info`, the default, and gives the notification its icon and the icon's color, which `icon` and `icon_color` override. Its body takes one of two forms, and the later call wins:
 
-`actions([NotificationAction::new("View post").url(url)])` adds links under the body. They open in the browser and never run anything on the server. A link whose URL is neither relative nor of the `http`, `https`, `mailto` or `tel` scheme stops the notification from being sent. `send_to_database(&user).await` stores a notification among a user's [database notifications](panel.md#database-notifications), as The Forge does to tell a contributor that an editor published their post; the links of such a notification can open an action on a record (see [Linking to an action](#linking-to-an-action)).
+- `body("..")` shows text as it is written, such as a post's title.
+- `markdown_body("..")` renders Markdown, with GitHub's tables and strikethrough, into HTML on the server, as in `"The link in it confirms **mai@example.com**."`. The HTML keeps only the elements and the link schemes that a [rich editor's](fields.md#files-and-rich-content) content keeps, so a body built from what users wrote can't run script in the panel.
+
+`color(Color::Info)` tints the notification's background in a color of the panel's, which it has none of otherwise, so a toast that matters stands out from the stack. A toast closes by itself after the panel's usual time, or after the `duration` it sets, and `persistent()` keeps it until the user dismisses it, as The Forge's "Published." toast from Publish does, with its "View post" link.
+
+`send_to_database(&user).await` stores a notification among a user's [database notifications](panel.md#database-notifications), as The Forge does to tell a contributor that an editor published their post. The drawer shows it as a toast shows it, with its Markdown body and its actions.
+
+### Toasts
+
+A result's toast is one of the toasts of its response. `Notification::send()` shows a notification as a toast on the page that the response leads to, from anywhere in the request: a resource's hook, a listener, a schema page's `submit`. Every toast that a request sends shows, in the order it was sent, so a hook's toast stands beside the save's own. The Forge's subscribers' `after_create` hook mails a pending reader the link that confirms their address, and tells the community team so beside the create's "Created.":
+
+```rust
+# use app::*;
+use halogen::{Color, Notification, Status};
+
+use crate::models::Subscriber;
+
+fn tell_the_team(subscriber: &Subscriber) -> laravel::Result<()> {
+    Notification::new("Confirmation email sent")
+        .markdown_body(&format!("The link in it confirms **{}**.", subscriber.email))
+        .status(Status::Info)
+        .color(Color::Info)
+        .send()
+}
+# fn main() {}
+```
+
+`send` shows a toast only in a request whose response leads to a page. Elsewhere, such as in a queued import's job, which runs the resource's hooks row by row, no page would show it, and `send` does nothing. A notification whose actions fail the check of their URLs fails to send.
+
+The application's own React components show toasts in the panel's stack with `toast` from `@halogenhq/react`, which takes the notification's shape, as in `toast({ status: 'success', title: 'Rescheduled' })` (see [React components](plugins.md#react-components)).
+
+### Notification actions
+
+`actions([..])` puts actions under a notification's body, each a `NotificationAction` with its label:
+
+| Method | Does |
+|---|---|
+| `url(url)` | Opens a link, such as "View post". A URL that is neither relative nor of the `http`, `https`, `mailto` or `tel` scheme stops the notification from being sent. |
+| `open_url_in_new_tab()` | Opens the link in another tab, and keeps the panel's page open. |
+| `run::<CommentResource, Approve>(&comment.id)?` | Runs a record action on a record, as the record's own trigger does, without a modal. |
+| `close()` | Closes the toast once the user picks the action. A link closes it anyway. |
+| `mark_as_read()`, `mark_as_unread()` | Marks a database notification read or unread once the user picks the action. |
+
+`run::<R, A>(&key)` posts to the record action's own endpoint, `{panel}/{resource}/{key}/actions/{name}`, so the run takes every step of a [record action's run](#record-actions): the resource's scope, `authorize`, `visible` and `disabled`, the action's [rate limit](#rate-limits), and its toast and redirect as the answer. A user whom the action refuses on the record gets the refusal's toast, and the record stays as it was. Since a notification has no modal, `A` collects no input, as its `type Input = ()` declares, and the compiler holds `A` to an action of `R`, which a run names beside the action as a test's `call_action::<R, A>` does. `A` is one of the actions that `R` lists, or its endpoint answers `404`. Its URL comes from the panel of `R`'s users, so `run` fails when that panel isn't registered.
+
+A moderator who adds a reader's emailed comment could approve it from the toast that tells them, and close the toast with the run:
+
+```rust
+# use app::*;
+use halogen::{Notification, NotificationAction, Status};
+
+use crate::admin::actions::Approve;
+use crate::admin::resources::CommentResource;
+use crate::models::Comment;
+
+fn offer_approval(comment: &Comment) -> laravel::Result<()> {
+    Notification::new("Comment added")
+        .body(comment.author_name.clone())
+        .status(Status::Success)
+        .actions([NotificationAction::new("Approve").run::<CommentResource, Approve>(&comment.id)?.close()])
+        .send()
+}
+# fn main() {}
+```
+
+The links of a database notification can also open an action's modal on a record (see [Linking to an action](#linking-to-an-action)).
 
 ### Leaving the page
 
@@ -1574,7 +1641,7 @@ A field shows a client action with `hint_client_action`, a `TextInput` with `pre
 
 How the runs are counted depends on the kind of action:
 
-- A record action and a form action count each user's runs per record: Change author's `rate_limit(5)` lets an editor hand over five different posts a minute, or one post five times.
+- A record action and a form action count each user's runs per record: Change author's `rate_limit(5)` lets an editor hand over five different posts a minute, or one post five times. A toast's [run](#notification-actions) counts with the runs from the record's own trigger.
 - A bulk action counts each user's runs of it, whatever the selected records.
 - A resource action, a page action and a user menu action count each user's runs of the action.
 - A download counts the run of its link, since the link is what runs the action, and a Precognition request counts nothing.
