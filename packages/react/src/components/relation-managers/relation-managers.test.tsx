@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import type { RelationManagerTab, Resource, ResourceRecord } from '@halogenhq/core';
+import { usePage } from '@inertiajs/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import translations from '../../../../../crates/halogen/resources/lang/en.json';
+import { RelationManagers } from '@/components/relation-managers/relation-managers';
+
+afterEach(cleanup);
+
+beforeEach(() => {
+    // The tables load once they scroll into view, which these tests never wait for.
+    globalThis.IntersectionObserver = class {
+        observe() {}
+        disconnect() {}
+    } as unknown as typeof IntersectionObserver;
+    vi.mocked(usePage).mockReturnValue({
+        url: '/admin/staff/1/edit',
+        props: {
+            panel: { locale: 'en' },
+            auth: { user: null },
+            translations,
+            relationManagerBadges: {
+                posts: { label: '12' },
+                reviewed_posts: { label: '3', color: 'warning', tooltip: 'Awaiting review' },
+            },
+        },
+    } as unknown as ReturnType<typeof usePage>);
+});
+
+const resource = {} as Resource;
+const record = {} as ResourceRecord;
+const posts = { name: 'posts', label: 'Posts', icon: 'newspaper' } as RelationManagerTab;
+const reviews = { name: 'reviewed_posts', label: 'Reviews' } as RelationManagerTab;
+
+describe('RelationManagers', () => {
+    it('shows a lone manager as a section under its heading, with its badge', () => {
+        render(<RelationManagers tabs={[posts]} resource={resource} record={record} />);
+        expect(screen.queryByRole('tablist')).toBeNull();
+        const section = screen.getByRole('region', { name: /^Posts\s*12$/ });
+        expect(within(section).getByRole('heading', { level: 2 }).textContent).toBe('Posts12');
+        expect(within(section).getByText('Loading Posts…')).toBeTruthy();
+    });
+
+    it('gives each manager a tab with its badge, whose tooltip assistive technology reads', () => {
+        render(<RelationManagers tabs={[posts, reviews]} resource={resource} record={record} />);
+        expect(screen.getByRole('tab', { name: /^Posts\s*12$/ }).getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByRole('tab', { name: /^Reviews\s*3\s*Awaiting review$/ })).toBeTruthy();
+        expect(screen.queryByRole('heading')).toBeNull();
+    });
+
+    it("stacks a group's managers in its tab, each under its heading", () => {
+        const group = { name: 'writing', label: 'Writing', managers: [posts, reviews] } as RelationManagerTab;
+        render(<RelationManagers tabs={[group]} resource={resource} record={record} />);
+        expect(screen.getByRole('tab', { name: 'Writing' })).toBeTruthy();
+        const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+        expect(headings).toEqual(['Posts12', 'Reviews3 Awaiting review']);
+    });
+
+    it("opens on the record's own tab when the managers' tabs follow it", () => {
+        render(
+            <RelationManagers
+                tabs={[posts]}
+                resource={resource}
+                record={record}
+                content={{ label: 'Edit', children: <p>The form</p> }}
+            />,
+        );
+        expect(screen.getByRole('tab', { name: 'Edit' }).getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByRole('tab', { name: /^Posts\s*12$/ })).toBeTruthy();
+        expect(screen.getByText('The form')).toBeTruthy();
+    });
+});
