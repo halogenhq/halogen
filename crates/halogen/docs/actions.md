@@ -27,6 +27,7 @@
   - [Actions that read the selection](#actions-that-read-the-selection)
 - [Resource actions](#resource-actions)
 - [Page actions](#page-actions)
+  - [On a custom page](#on-a-custom-page)
 - [User menu actions](#user-menu-actions)
 - [URL actions](#url-actions)
 - [Form actions](#form-actions)
@@ -40,20 +41,22 @@
 
 Actions are the operations a user runs from the panel beyond creating, editing and deleting a record: publishing a post, approving a comment, pulling a partner's feed into the posts. In Halogen each action is a Rust type. `#[derive(halogen::Action)]` names it on the wire after the type, in kebab case, so `PublishSelected` is `publish-selected`. A trait for the action's kind then binds it to the resource or page that owns it.
 
-Because an action is a type, everything that refers to it is typed too. A resource lists it as `actions.add::<Publish>()`, and a test runs it as `call_action::<PostResource, Publish>(..)`. Listing or calling an action that belongs to another resource is a compile error, not a failure at run time.
+Because an action is a type, everything that refers to it is typed too. A resource lists it as `actions.add::<Publish>()`, and a test runs it as `call_action::<PostResource, Publish>(..)`. Listing or calling an action that belongs to another resource or page is a compile error, not a failure at run time.
 
 | Kind | Declared as | Runs on | Shows in |
 |---|---|---|---|
 | [Record action](#record-actions) | `halogen::Action<R>` | One record | A table's rows, the edit and View pages' headers |
 | [Bulk action](#bulk-actions) | `halogen::BulkAction<R>`, `halogen::BulkCollectionAction<R>` | The selected records, one at a time or all together | The table's toolbar and its selection bar |
 | [Resource action](#resource-actions) | `halogen::action::ResourceAction<R>` | No record | The header of any of the resource's pages, the table's toolbar |
-| [Page action](#page-actions) | `halogen::action::PageAction<P>` | No record | A schema page's header |
+| [Page action](#page-actions) | `halogen::action::PageAction<P>` | No record | The header of a schema page or a custom page |
 | [User menu action](#user-menu-actions) | `halogen::action::UserMenuAction<U>` | The logged-in user | The user menu |
 | [Form action](#form-actions) | `halogen::action::FormAction<M>` | A form's unsaved state | Beside a field, or in a row of the form |
 | [URL action](#url-actions) | a `halogen::action::UrlAction<M>` value | Nothing: it opens a page | A table's rows, the edit and View pages' headers |
 | [Client action](#client-actions) | a `halogen::action::ClientAction<M>` value | A form's state, in the browser | Beside a field, or in a row of the form |
 
 Every kind that runs on the server has two required parts: an `authorize` method, so no such action exists without its authorization, and a `definition` that builds on an `ActionDefinition` to set how the action shows and what its modal asks. URL and client actions write nothing on the server, so they have neither.
+
+`laravel make:halogen-action Publish --resource PostResource` writes a record action and its test, `--bulk` a bulk action, and `--page Settings` a page action of a schema or custom page (see [Generators](installation.md#actions)).
 
 ## Record actions
 
@@ -468,7 +471,7 @@ The panel has two shortcuts of its own:
 
 When the panel boots, it checks every page's bindings, and fails with a report naming the actions when:
 
-- two actions of one page share a binding. The list page holds both its rows' actions and its header's; the create, edit and View pages and each schema page hold their header's;
+- two actions of one page share a binding. The list page holds both its rows' actions and its header's; the create, edit and View pages, each schema page and each custom page hold their header's;
 - an action takes one of the panel's shortcuts: `mod+k` for the command palette, `?` for the shortcut sheet, and on the create and edit pages, `mod+s`, which saves the form;
 - Enter is bound without ⌘, Ctrl or Alt, since Enter alone also presses the focused button;
 - `,`, `.` or `/` is bound with Alt, or `,` or `.` with Shift, which the browser can't yet match on every keyboard;
@@ -1289,9 +1292,11 @@ Whether it shows in the header or the toolbar, the export downloads the records 
 
 ## Page actions
 
-A page action runs from the header of a [schema page](panel.md#schema-pages), on no record. It implements `PageAction<P>`: its `authorize` and `handle` take only the user, and its `definition` is an `ActionDefinition<(), I>`. The page lists it in `header_actions`, which takes a `PageActions<Self>`. A user whom `authorize` denies doesn't see the action, and a request that runs it anyway gets a `403`.
+A page action runs from the header of a page of the panel, on no record: a [schema page](panel.md#schema-pages), which Halogen draws from its form, or a [custom page](plugins.md#custom-pages), whose content a component of an asset module renders. It implements `PageAction<P>` for its page `P`, either kind. Its `authorize` and `handle` take only the user, and its `definition` is an `ActionDefinition<(), I>`, so its `visible` and `disabled` closures receive `&()`. The page lists it in `fn header_actions(actions: PageActions<Self>) -> PageActions<Self>`, as `actions.add::<PurgeCache>()`; an action of another page doesn't compile there.
 
 A page action's modal collects input as a record action's does, such as the repeater of colleagues that The Forge's "Invite staff" opens in a slide-over. It can't hold a relationship select, which needs a resource's form, and the page panics as it lists an action whose modal has one.
+
+The page receives its header's actions as the user may see them: an action that `visible` hides isn't there, nor is one that `authorize` denies unless it [shows the denial](#when-the-policy-denies), and one that `disabled` disables shows disabled. An action runs at `POST {panel}/{slug}/actions/{name}`, first under the page's own authorization, then under the action's `authorize`, `visible` and `disabled`. A name the page doesn't list is a `404`, and an action that is denied, hidden or disabled is a `403`, since the page never sends that request. Its modal, its Precognition requests, its [rate limit](#rate-limits) and its result work as for any other action.
 
 The Forge's Settings page purges the website's cache after a correction, once the editor confirms:
 
@@ -1335,6 +1340,16 @@ impl PageAction<SettingsPage> for PurgeCache {
 }
 # fn main() {}
 ```
+
+A schema page's authorization is the policy method of its `#[halogen::page(policy = ..)]`, so Settings' actions run only for users who may open Settings, and then only for those whom each action's `authorize` allows.
+
+### On a custom page
+
+A custom page's header is the panel's, not its component's. `CustomPage::header_actions` lists its actions, none by default, with the same `PageActions<Self>` and the same `PageAction<P>` types as a schema page, so an action moves between the two kinds of page by changing the type it names. The page's props carry them as `headerActions`, as the user may see them, and the panel's renderer draws them in its layout's header with its own action components, beside the page's title, whatever renders the content: a component written for the renderer and a [custom element](plugins.md#custom-pages) get the same header, to which an element adds nothing.
+
+The page's `authorize` stands where a schema page's policy does: a run is a `403` with its denial's message for a user it refuses, before the action's own `authorize` is asked. The boot checks a custom page's actions as it checks a schema page's: their labels, and their [key bindings](#key-bindings) against each other and the panel's own.
+
+`laravel make:halogen-action ShareCalendar --page Calendar --input` writes a page action of the custom page `CalendarPage`, whose `authorize` calls `CalendarPage::authorize(user)`, and its test, which runs it with `call_page_action::<CalendarPage, ShareCalendar>(..)` (see [Testing](testing.md#custom-pages)). For a schema page, the generated `authorize` checks the page's policy method instead.
 
 ## User menu actions
 

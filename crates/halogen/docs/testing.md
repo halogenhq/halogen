@@ -17,6 +17,7 @@
 - [Form actions](#form-actions)
 - [Relation managers](#relation-managers)
 - [Schema pages](#schema-pages)
+- [Custom pages](#custom-pages)
 - [Smoke tests](#smoke-tests)
 - [Schema snapshots](#schema-snapshots)
 - [Write events](#write-events)
@@ -27,20 +28,20 @@
 
 ## Introduction
 
-Every Halogen page is an Inertia response and every write an HTTP request, so you test a panel with the feature tests that a Laravel for Rust application already writes: send a request as some user, then assert on the answer. `halogen::testing` supplies the panel's half of those tests. It is typed by your models, resources, actions and widgets, so a test that names a column of the wrong model, an action that the resource lacks or a widget with no typed data is a compile error, not a failure at run time.
+Every Halogen page is an Inertia response and every write an HTTP request, so you test a panel with the feature tests that a Laravel for Rust application already writes: send a request as some user, then assert on the answer. `halogen::testing` supplies the panel's half of those tests. It is typed by your models, resources, pages, actions and widgets, so a test that names a column of the wrong model, an action that the resource or page lacks or a widget with no typed data is a compile error, not a failure at run time.
 
 The module holds:
 
 - request helpers named after a resource's handlers, such as `app.halogen().edit::<PostResource>(post.id)`, which build the panel's URLs and set the table's search, sort and filters by the model's columns;
 - `FormData`, the typed input of a create, an update, a live field's change and a form action's run;
 - `assert_halogen()`, which reads a Halogen page for assertions named as Filament's are, in snake case, such as `assert_can_see_table_records` and `assert_notified`, and checks that the page's props are the ones its renderer is typed by;
-- `assert_panel_boots` and `assert_plugin_conforms`, the panel's boot checks as tests;
+- `assert_panel_boots` and `assert_plugin_conforms`, the panel's boot checks as tests, and `assert_renderer_conforms`, the renderer contract as a test of a renderer's own crate;
 - `assert_resource_smoke`, which runs a resource through its list, its pages and its writes, and checks that the panel refuses what the policy denies;
 - `assert_schema_snapshot`, which keeps each role's view of a resource in a file;
 - assertions on the framework's event, notification and queue fakes, for write and security events, database notifications, and queued exports and imports;
 - `import_row` and `export_rows`, which write one import row and read an export's rows without a file or a queue.
 
-Authorization is tested end to end: sign in a user of each role and send the request through the panel's routes, as The Forge's feature tests do. What the browser does without a request, such as key bindings, the command palette and the column manager, needs a browser test instead.
+Authorization is tested end to end: sign in a user of each role and send the request through the panel's routes, as The Forge's feature tests do. What the browser does without a request, such as key bindings, the command palette, the column manager and what a custom component draws, needs a browser test instead.
 
 ## Setting up
 
@@ -69,30 +70,31 @@ async fn editors_open_the_posts(app: Application) -> laravel::Result<()> {
 
 A `#[laravel::test]` runs in its own application and, through `refresh_database()` in `src/testing.rs`, on its own database. Factories, `acting_as` and the database assertions used below are the framework's, described in the [Laravel for Rust testing guide](https://github.com/laravel/rust-framework/blob/0.x/docs/testing.md).
 
-Each generator starts the tests of what it generates, in a file under `tests/` that you extend as the code grows:
+These generators start the tests of what they generate, in a file under `tests/` that you extend as the code grows:
 
 | Command | Writes |
 |---|---|
 | `halogen:install` | `tests/panel_boots.rs`, which runs the [boot check](#the-boot-check) |
 | `make:halogen-resource --generate` | `tests/<records>_resource.rs`, as `tests/posts_resource.rs`, with the resource's [smoke test](#smoke-tests) and [schema snapshot](#schema-snapshots) |
-| `make:halogen-action` | `tests/<action>_action.rs`, which runs the action on a record, or on a selection with `--bulk`, or from a schema page's header with `--page`, and asserts on its answer |
-| `make:halogen-plugin` | `tests/<plugin>_plugin.rs`, which asserts that the plugin [conforms](#the-boot-check) with the panel's renderer |
+| `make:halogen-action` | `tests/<action>_action.rs`, which runs the action on a record, or on a selection with `--bulk`, or from the header of a schema or [custom page](#custom-pages) with `--page`, and asserts on its answer |
+| `make:halogen-plugin` | `tests/<plugin>_plugin.rs`, which asserts that the plugin [conforms](#the-boot-check) with the panel's renderer, whether its asset module is written for that renderer or, with `--element`, as custom elements |
 
-The generated resource and action tests sign in a user from the user model's factory and work on records from the resource model's factory; the command warns when one of those models has no factory yet.
+The generated resource and action tests sign in a user from the user model's factory and work on records from the resource model's factory; the command warns when one of those models has no factory yet. `make:halogen-component` and `make:halogen-page --custom`, with or without `--element`, write no test of their own: a component's props arrive in the page that shows it, which that page's tests read, and what the component draws is a browser test's to check.
 
 ## The boot check
 
 The panel examines its renderer, resources, pages and plugins while the application boots. If anything is wrong, the boot fails once, with a report of every problem:
 
 - no renderer, a renderer built for another schema version, or a renderer whose bundle lacks a file that every renderer builds (`app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`) or the entry of a module that the page's import map shares;
+- an asset module of the application written for another renderer than the panel's;
 - a slug that two resources or pages share, or that one of the panel's own routes uses, such as `login`;
-- a label or title that is empty;
+- a label or title that is empty, and a custom page whose `COMPONENT` is empty or in Halogen's own `Halogen/` namespace;
 - a relationship field, filter or relation manager whose related model has no resource in the panel;
 - whatever a resource's builder rejects, such as a form field whose column isn't written as `Post::title`, a create that could omit a required column, an invalid `regex`, or a cursor-paginated table sorted by a nullable column;
 - an action where it can't run, such as a record action in the list's header, or a form action anywhere but a resource's create and edit forms and the form of a schema page that submits;
-- [key bindings](actions.md#key-bindings) that collide on one page: two actions on one binding, an action on the panel's own `mod+k` or `?`, an action on `mod+s` on the create and edit pages, where it saves the form, Enter with no modifier, and any binding on a bulk action;
+- [key bindings](actions.md#key-bindings) that collide on one page, a schema or custom page's header included: two actions on one binding, an action on the panel's own `mod+k` or `?`, an action on `mod+s` on the create and edit pages, where it saves the form, Enter with no modifier, and any binding on a bulk action;
 - a live field anywhere but a resource's create and edit forms;
-- a plugin built for another schema version, two plugins sharing an ID, or a component that a plugin renders but none of its asset modules lists;
+- a plugin built for another schema version, two plugins sharing an ID, a component that a plugin renders but that none of its modules for the panel's renderer and none of its custom-element modules lists, and an embedded module whose namespace is Halogen's `halogen` or a renderer's `halogen-{id}`;
 - a panel locale with no messages, messages for keys that Halogen doesn't define, a time zone missing from the IANA database, and an application catalog that lacks one of the panel's locales or a message for one of its keys;
 - given the application's configuration, a files disk that isn't configured or that is public, and an asset module or host theme whose file is missing from the public directory.
 
@@ -104,7 +106,7 @@ the panel at `/admin` can't boot:
 
 `assert_panel_boots(&panel)` runs every check that depends on the code alone, which is all of them except the configuration's, and panics with the same report. It registers the panel's plugins with their default config sections. `halogen:install` puts it in `tests/panel_boots.rs`, so `cargo test` finds the mistake before a deploy does.
 
-`assert_plugin_conforms::<User, P, R>()` tests the plugin `P` alone, in a panel of its own whose user model is `User` and whose renderer is `R`, such as `halogen_react::React`. It passes when the plugin targets this Halogen's schema version, boots with its default config section, lists each component it renders in one of its asset modules, and gives every resource and render hook a schema that survives a round trip through the schema types that the renderer is generated from.
+`assert_plugin_conforms::<User, P, R>()` tests the plugin `P` alone, in a panel of its own whose user model is `User` and whose renderer is `R`, such as `halogen_react::React`. It passes when the plugin targets this Halogen's schema version, boots with its default config section, lists each component it renders in one of its modules for `R` or in one of its custom-element modules, and gives every resource and render hook a schema that survives a round trip through the schema types that the renderer is generated from. A plugin whose components are all custom elements, such as The Forge's Redirects, whose sidebar notice is one, conforms with every renderer.
 
 ```rust,no_run,test_harness
 use app::admin::plugins::Redirects;
@@ -124,9 +126,13 @@ fn the_redirects_plugin_conforms() {
 
 The boot check never touches the database. [`halogen:doctor`](deployment.md#checking-a-release) compares the resources with it, and `app.command("halogen:doctor --strict").await.assert_successful()` runs it in a test that fails on any problem it reports.
 
+### A renderer's contract
+
+A renderer's crate, which implements `halogen::Renderer`, tests that it keeps the contract with `halogen::testing::assert_renderer_conforms::<R>()`, as `halogen-react` does for `React`. It passes when the renderer's ID is a plain name, such as `react`, its `SCHEMA` is this Halogen's schema version, its bundle holds `app.js`, `app.css`, `fonts.css` and a Vite manifest that parses, every module that the import map shares, Halogen's and the renderer's own, is a file of the bundle and an entry of its manifest, it has a generator stub of each name of the contract (`component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`), and its `STYLESHEET` is a file of its npm `PACKAGE`. It panics with every way the renderer breaks the contract, so a bundle built without one of its entries fails the renderer's own tests before any panel boots with it.
+
 ## Visiting pages
 
-`app.halogen()` gives a `TestPanel` for the panel at `/admin`; `app.halogen().path("/backoffice")` gives one for a panel that `Panel::path` mounts elsewhere. Its helpers take the resource as a type parameter and return the framework's `TestRequest`, which you authenticate and send like any request.
+`app.halogen()` gives a `TestPanel` for the panel at `/admin`; `app.halogen().path("/backoffice")` gives one for a panel that `Panel::path` mounts elsewhere. Its helpers take the resource or page as a type parameter and return the framework's `TestRequest`, which you authenticate and send like any request.
 
 The table's state goes on before the request, the way its controls set it, like Filament's `searchTable`, `sortTable` and `filterTable`:
 
@@ -207,9 +213,9 @@ For the framework's `from` and for `submitted_from`, `index_url`, `create_url`, 
 
 ## Asserting on pages
 
-`response.assert_halogen()` reads the Inertia page in a response, like the framework's `assert_inertia()`, and gives an `AssertableHalogenPage`. Prefer it to `assert_inertia().component("Halogen/…")`: the framework's `component` checks for a page file under your `resources/js/pages`, and Halogen's pages ship in its renderer's bundle. A redirect has no page, so `assert_halogen()` panics on one and says what status it had and where it pointed; send such a request with `follow_redirects()` to reach the page behind it.
+`response.assert_halogen()` reads the Inertia page in a response, like the framework's `assert_inertia()`, and gives an `AssertableHalogenPage`. Prefer it to `assert_inertia().component("Halogen/…")`: the framework's `component` checks for a page file under your `resources/js/pages`, and Halogen's pages ship in the bundle of the panel's renderer. A redirect has no page, so `assert_halogen()` panics on one and says what status it had and where it pointed; send such a request with `follow_redirects()` to reach the page behind it.
 
-Reading one of Halogen's own pages also checks its props. Each page has a props type in `halogen::schema::props`, such as `ResourcesIndexProps` for `Halogen/Resources/Index`, from which the renderer's TypeScript types are generated, and the page's props must read as that type with no key besides it and the framework's own. A prop renamed on the server, or in the props type, fails the test that reads the page, as it fails the renderer's type check. A partial reload's page holds the props it asked for, and a page of your own, such as a [custom page](plugins.md#custom-pages), has props of its own and isn't checked.
+Reading one of Halogen's own pages also checks its props. Each page has a props type in `halogen::schema::props`, such as `ResourcesIndexProps` for `Halogen/Resources/Index`, from which the renderer's TypeScript types are generated, and the page's props must read as that type with no key besides it and the framework's own. A prop renamed on the server, or in the props type, fails the test that reads the page, as it fails the renderer's type check. A partial reload's page holds the props it asked for, and a page of your own, such as a [custom page](#custom-pages), has props of its own and isn't checked.
 
 `resource::<PostResource>()` checks the page's resource by its slug and types the page by that resource for the rest of the chain. From then on, the assertions that name model columns take them typed, as `assert_table_column_exists(Post::title)` and `assert_has_form_errors([Post::title])`, so a column of another model doesn't compile. Fields, filters and entries go by text: a field can be virtual, a filter can be a query filter or a relation's, and an entry can show a relation's column, as `user__name`, or a computed state.
 
@@ -247,7 +253,7 @@ Actions, toasts and widgets:
 | `assert_record_action_has_url(&open_original(), key, url)` | The record's URL action opens `url`. |
 | `assert_bulk_action_visible::<PublishSelected>()`, `assert_bulk_action_hidden::<..>()` | The list offers the bulk action for its selection, or doesn't. |
 | `assert_header_action_visible::<EditAction>()`, `assert_header_action_hidden::<..>()` | The header of the resource's list, create, edit or View page shows the action, or hides it. |
-| `assert_page_action_visible::<PurgeCache>()`, `assert_page_action_hidden::<..>()` | A schema page's header shows the action, or hides it. |
+| `assert_page_action_visible::<PurgeCache>()`, `assert_page_action_hidden::<..>()` | The header of a schema or custom page shows the action, or hides it. |
 | `assert_action_has_label::<ChangeAuthor>("Change author")`, `assert_action_has_color::<MarkAsSpam>(Color::Warning)` | The action has that label or color, wherever the page lists it. |
 | `assert_notified(Status::Success, "Post saved")`, `assert_notification(notification)`, `assert_not_notified()` | The page's toast has that status and title, or is exactly that notification, or there is no toast (see [Notifications and denied writes](#notifications-and-denied-writes)). |
 | `assert_action_halted()` | The action that led to the page halted with a danger toast (see [Halted runs](#halted-runs)). |
@@ -382,7 +388,7 @@ async fn the_view_page_shows_the_post(app: Application) -> laravel::Result<()> {
 
 For each row, the list tells its table what the policy lets the user do, which `assert_record_allowed` and `assert_record_forbidden` check. The record action assertions take the action's type and the record's route key; they read the record's row on the list, and the record's header on its edit and View pages. An action can be shown, hidden by its `visible` closure or its policy, or disabled, by its `disabled` closure or, with `authorization_tooltip`, by its policy, whose denial becomes the tooltip. `assert_record_action_disabled` takes that tooltip, or `None` when there is none. A URL action such as "Open original" is a value, not a type, so `assert_record_action_has_url` takes it as the resource's `record_actions` adds it.
 
-A bulk action counts as visible when the table's toolbar lists it, grouped or not, and some record on the page allows it, which is when the selection bar offers it. `assert_header_action_visible` covers the headers of all the resource's pages: the [resource actions](actions.md#resource-actions) of the list and the create page, and the record actions of the edit and View pages, each shown when the policy lets the user run it. `assert_page_action_visible` covers a schema page's header, which shows the actions that their `authorize` allows and their `visible` keeps. `assert_action_has_label` and `assert_action_has_color` look for the action in every list the page has, its rows, the toolbar, the table's header and the page's, inside groups too.
+A bulk action counts as visible when the table's toolbar lists it, grouped or not, and some record on the page allows it, which is when the selection bar offers it. `assert_header_action_visible` covers the headers of all the resource's pages: the [resource actions](actions.md#resource-actions) of the list and the create page, and the record actions of the edit and View pages, each shown when the policy lets the user run it. `assert_page_action_visible` covers the header of a schema page or a custom page, which shows the [page actions](actions.md#page-actions) that their `authorize` allows and their `visible` keeps. `assert_action_has_label` and `assert_action_has_color` look for the action in every list the page has, its rows, the toolbar, the table's header and the page's, inside groups too.
 
 All staff read The Forge's comment queue, but only moderators and editors moderate it, so an author sees "Mark as spam" disabled, with the reason:
 
@@ -771,7 +777,8 @@ Each other kind of action has its own helper, matching its trigger:
 
 - `call_resource_action::<R, A>(input)` runs a [resource action](actions.md#resource-actions), which takes no record, from the list's header or toolbar;
 - `call_bulk_action::<R, A>(keys, input)` runs a bulk action on the records with those route keys, like the selection bar, and `call_bulk_action_on_matching::<R, A>(input)` runs it on every record that the panel's `search` and filters match, like "select all";
-- `call_bulk_collection_action::<R, A>(keys, input)` runs a [collection action](actions.md#collection-actions) once over the selected records.
+- `call_bulk_collection_action::<R, A>(keys, input)` runs a [collection action](actions.md#collection-actions) once over the selected records;
+- `call_page_action::<P, A>(input)` runs a [page action](actions.md#page-actions) from the header of a [schema page](#schema-pages) or a [custom page](#custom-pages).
 
 A bulk run passes over the records that the action doesn't allow, and its toast reports the outcome, with the reasons of the records that `Skip` and `Fail` [held back](actions.md#skipped-and-failed-records) in its body:
 
@@ -1229,6 +1236,38 @@ async fn editors_keep_the_settings(app: Application) -> laravel::Result<()> {
 }
 ```
 
+A page action runs under the page's policy first and its own `authorize` after: a user whom either refuses gets a `403`, as does a run of an action that its `visible` hides or its `disabled` disables, and a name the page doesn't list is a `404`.
+
+## Custom pages
+
+A [custom page](plugins.md#custom-pages) takes the same helpers as a schema page, apart from those of a form, which it hasn't: `page::<CalendarPage>()` visits it at its slug, `page_url::<CalendarPage>()` gives its URL, and `call_page_action::<P, A>(input)` runs an action of its header, which [`CustomPage::header_actions`](actions.md#on-a-custom-page) lists with the same `PageAction<P>` types as a schema page's. `assert_page_action_visible` and `assert_page_action_hidden` read the actions in its `headerActions` prop, which holds those the user may see, whatever renders the page's content.
+
+The page's own props are its `CustomPage::Props`, under `props`, beside `title`, `maxContentWidth` and `headerActions`. They aren't checked against a type of Halogen's, so assert on them with `equals` and `has`. The Calendar shows the month's posts and meetups to every staff member:
+
+```rust,no_run,test_harness
+use app::admin::pages::CalendarPage;
+use app::models::User;
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn editors_open_the_calendar(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+
+    app.halogen()
+        .page::<CalendarPage>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .component("Calendar")
+        .equals("title", "Calendar")
+        .has("props.weeks");
+    Ok(())
+}
+```
+
+A run of a custom page's action is refused as a schema page's is, with the page's `authorize` in place of a schema page's policy: a user whom the page refuses gets its `403` and message before the action's own `authorize` is asked. The test that `make:halogen-action --page` writes for a custom page's action runs it from the page with `from(&app.halogen().page_url::<P>())` and follows the redirect back to the page and its toast.
+
 ## Smoke tests
 
 `assert_resource_smoke::<PostResource>(&app, &user, denied, factory)` exercises a whole resource on records from `factory`, such as `async || Post::factory().create().await`. As `user`, whom the policy must allow every ability, it:
@@ -1507,15 +1546,15 @@ Its actions:
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected`, with `{ "all": true, "input": {...} }` |
 | `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>(keys, input)` | `POST /admin/subscribers/bulk-actions/email-selected-subscribers`, with `{ "keys": [...], "input": {...} }` |
 
-Relation managers and schema pages:
+Relation managers and pages:
 
 | Helper | Sends |
 |---|---|
 | `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` for `/admin/staff/{key}/relations/posts`, with `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable`, `options`, `page_url()` and `prop()` |
-| `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) |
-| `submit::<SettingsPage>(input)` | `PATCH /admin/settings`, with `input`, a `FormData` of the page's data, as JSON |
-| `call_page_action::<SettingsPage, PurgeCache>(input)` | `POST /admin/settings/actions/purge-cache`, with `input` as JSON |
-| `call_page_form_action::<SettingsPage, SendTestEmail>(input)` | A `TestFormAction` for `POST /admin/settings/form-actions/send-test-email`, with `input`, a `FormData` of the page's data |
+| `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) or a custom page (`impl CustomPage`) |
+| `submit::<SettingsPage>(input)` | `PATCH /admin/settings`, with `input`, a `FormData` of the schema page's data, as JSON |
+| `call_page_action::<SettingsPage, PurgeCache>(input)` | `POST /admin/settings/actions/purge-cache`, with `input` as JSON, for an action in the header of a schema or custom page |
+| `call_page_form_action::<SettingsPage, SendTestEmail>(input)` | A `TestFormAction` for `POST /admin/settings/form-actions/send-test-email`, with `input`, a `FormData` of the schema page's data |
 
 `search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` extend the query string of every request, and `path` moves the panel (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` give the pages' URLs.
 
@@ -1527,6 +1566,7 @@ Relation managers and schema pages:
 | `export_rows::<R>(&user).await` | Reads the rows of `R`'s export as `user`, for the records that the query string selects. |
 | `assert_panel_boots(&panel)` | Asserts that the panel boots (see [The boot check](#the-boot-check)). |
 | `assert_plugin_conforms::<User, P, R>()` | Asserts that the plugin `P` meets the panel's contract in a panel drawn by the renderer `R`. |
+| `assert_renderer_conforms::<R>()` | Asserts that the renderer `R` keeps the renderer contract (see [A renderer's contract](#a-renderers-contract)). |
 | `assert_resource_smoke::<R>(&app, &user, denied, factory).await` | Asserts that `R` works end to end and refuses what its policy denies (see [Smoke tests](#smoke-tests)). |
 | `assert_schema_snapshot::<R>(&user, role).await` | Asserts that `role`'s view of `R` matches `tests/snapshots/<slug>.<role>.json` (see [Schema snapshots](#schema-snapshots)). |
 | `assert_write_event::<E>(&events, matches)` | Asserts that a matching write event `E` was dispatched. |
@@ -1544,4 +1584,4 @@ Relation managers and schema pages:
 | `DatabaseNotificationAssertions` | the notification fake | `assert_database_notification_sent::<T>(&user, matches)`, `assert_database_notification_not_sent::<T>(&user)` |
 | `BatchAssertions` | the queue fake | `assert_export_queued::<R, _>(jobs)`, `assert_import_queued::<R, _>(jobs)` |
 
-It also brings `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ImportMapping`, `ImportOutcome`, `SortDirection` and the functions above. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` accepts for a field, `WidgetData`, which types `widget_data` by a widget's content, and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
+It also brings `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ImportMapping`, `ImportOutcome`, `SortDirection` and the functions above but `assert_renderer_conforms`, which only a renderer's crate calls, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` accepts for a field, `WidgetData`, which types `widget_data` by a widget's content, and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
