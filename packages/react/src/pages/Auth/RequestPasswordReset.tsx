@@ -1,4 +1,4 @@
-import { loginLabel, translator, type SharedData } from '@halogenhq/core';
+import { loginLabel, translator, type SharedProps } from '@halogenhq/core';
 import { Form, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -47,7 +47,7 @@ export default function RequestPasswordReset() {
     );
 }
 
-RequestPasswordReset.layout = (props: SharedData): LayoutProps => {
+RequestPasswordReset.layout = (props: SharedProps): LayoutProps => {
     const t = translator(props);
     return {
         title: t('auth.password_reset.request.title'),

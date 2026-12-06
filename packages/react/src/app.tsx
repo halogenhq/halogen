@@ -7,7 +7,7 @@ import {
     subscribeToToasts,
     translator,
     type CustomPageProps,
-    type SharedData,
+    type SharedProps,
 } from '@halogenhq/core';
 import { loadAssetModules, registeredPage } from '@halogenhq/core/registry';
 import type { Page } from '@inertiajs/core';
@@ -15,16 +15,14 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { initializeAppearance } from '@/hooks/use-appearance';
 import type { CustomPage } from '@/lib/registry';
+import { isHalogenPage, pages } from '@/lib/pages';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
 
-const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
-
 /** Halogen's own page `name`, such as `Halogen/Resources/Index`. */
 async function halogenPage(name: string): Promise<ComponentType> {
-    const page = pages[`./pages/${name.replace(/^Halogen\//, '')}.tsx`];
-    if (!page) throw new Error(`Page not found: ${name}`);
-    return (await page()).default;
+    if (!isHalogenPage(name)) throw new Error(`Page not found: ${name}`);
+    return (await pages[name]()).default as ComponentType;
 }
 
 const layouts = {
@@ -37,7 +35,7 @@ const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutPr
  * The persistent layout of a page: it stays mounted across visits between pages that share it. A member's error page
  * renders in the panel's layout, and anyone else's on its own.
  */
-function layoutOf(name: string, page?: Page<SharedData>): keyof typeof layouts | null {
+function layoutOf(name: string, page?: Page<SharedProps>): keyof typeof layouts | null {
     if (name === 'Halogen/Error') return page && isMember(page.props) ? 'app' : null;
     return name.startsWith('Halogen/Auth/') ? 'auth' : 'app';
 }
@@ -66,10 +64,10 @@ async function hostPage(name: string): Promise<ComponentType> {
 }
 
 /** The shared props of the page shown, which a failed visit's toast is worded in. */
-let current: Partial<SharedData> = {};
+let current: Partial<SharedProps> = {};
 
 /** Keeps `<html lang dir>`, which the server writes on the first page, on the locale of the page a visit shows. */
-function followLocale({ detail: { page } }: { detail: { page: Page<SharedData> } }) {
+function followLocale({ detail: { page } }: { detail: { page: Page<SharedProps> } }) {
     current = page.props;
     const { panel, translations } = page.props;
     document.documentElement.lang = panel?.locale ?? 'en';
@@ -126,7 +124,7 @@ void createInertiaApp({
         return component;
     },
     layout: (name, page) => {
-        const layout = layoutOf(name, page as Page<SharedData>);
+        const layout = layoutOf(name, page as Page<SharedProps>);
         return layout ? loadedLayouts[layout] : null;
     },
     title: (title) => title,

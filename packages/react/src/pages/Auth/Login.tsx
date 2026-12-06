@@ -1,4 +1,4 @@
-import { loginLabel, translator, type SharedData } from '@halogenhq/core';
+import { loginLabel, translator, type SharedProps, type AuthLoginProps } from '@halogenhq/core';
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { RenderHook } from '@/components/render-hook';
 import { Button } from '@/components/ui/button';
@@ -8,10 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
-type Props = {
-    /** Whether the panel lets users reset a forgotten password. */
-    canResetPassword: boolean;
-};
+type Props = AuthLoginProps;
 
 export default function Login({ canResetPassword }: Props) {
     const { panel } = usePage().props;
@@ -83,7 +80,7 @@ export default function Login({ canResetPassword }: Props) {
     );
 }
 
-Login.layout = (props: SharedData): LayoutProps => {
+Login.layout = (props: SharedProps): LayoutProps => {
     const t = translator(props);
     return {
         title: t('auth.login.title'),

@@ -1,5 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import type { DatabaseNotification, Flash, NavigationBadge, Panel, PanelUser, Width } from './schema.gen';
+import type { Flash, SharedProps, Width } from './schema.gen';
 
 /**
  * The props of a built-in field, which a plugin's field also takes: its built-in's props, its value in the form store
@@ -15,19 +15,6 @@ export type FieldProps<C> = {
     ariaDescribedBy?: string;
     error?: string;
     disabled: boolean;
-};
-
-export type SharedData = {
-    panel: Panel;
-    /** The messages of the panel's locale, by key: Halogen's `en` catalog under the host's translations. */
-    translations: Record<string, string>;
-    auth: { user: PanelUser | null };
-    /** The badges of the sidebar's items, by URL, once they load after the page: only a panel with badges has them. */
-    navigationBadges?: Record<string, NavigationBadge>;
-    /** How many of the user's notifications are unread, which every page of a panel that keeps them carries. */
-    unreadDatabaseNotificationsCount?: number;
-    /** The user's notifications, newest first, once the drawer asks for them: the pages it has scrolled through. */
-    databaseNotifications?: { data: DatabaseNotification[] };
 };
 
 export type BreadcrumbItem = { title: string; href?: string };
@@ -47,7 +34,7 @@ export type LayoutProps<Node = unknown> = {
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
         flashDataType: Flash;
-        sharedPageProps: SharedData;
+        sharedPageProps: SharedProps;
         layoutProps: LayoutProps;
     }
 }

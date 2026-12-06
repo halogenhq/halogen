@@ -1,4 +1,4 @@
-import type { CustomPageProps, SharedData } from '@halogenhq/core';
+import type { CustomPageProps, SharedProps } from '@halogenhq/core';
 import { registeredComponent } from '@halogenhq/core/registry';
 import { lazy, type ComponentType } from 'react';
 import type { LayoutProps } from '@/types';
@@ -8,7 +8,7 @@ import type { LayoutProps } from '@/types';
  * actions through its `layout` property, which defaults to the page's title and content width.
  */
 export type CustomPage<P = unknown> = ComponentType<CustomPageProps<P>> & {
-    layout?: (props: CustomPageProps<P> & SharedData) => LayoutProps;
+    layout?: (props: CustomPageProps<P> & SharedProps) => LayoutProps;
 };
 
 // One lazy component per name, made on first use, so that the component keeps its state across renders.

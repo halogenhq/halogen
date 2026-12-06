@@ -1,38 +1,27 @@
-import {
-    linkCacheTags,
-    translator,
-    type Dashboard as DashboardSchema,
-    type FormStoreValues,
-    type SharedData,
-} from '@halogenhq/core';
+import { linkCacheTags, translator, type SharedProps, type DashboardProps } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardFilters } from '@/components/widgets/dashboard-filters';
 import { Widgets } from '@/components/widgets/widget';
 import type { LayoutProps } from '@/types';
 
-type Props = {
-    /** The panel's dashboard, when it registers one. */
-    dashboard?: DashboardSchema;
-    filters?: FormStoreValues;
-    filterErrors?: Record<string, string>;
-};
+type Props = DashboardProps;
 
 /**
  * The panel's home page: its dashboard's filters and widgets, or, for a panel without a dashboard, a card for each
  * page of its navigation.
  */
-export default function Dashboard({ dashboard, filters = {}, filterErrors = {} }: Props) {
+export default function Dashboard({ dashboard, filters, filterErrors }: Props) {
     if (!dashboard) return <NavigationCards />;
     return (
         <div className="flex flex-col gap-6">
             {dashboard.filters && (
                 // The form starts again from the values that the server read once a visit changes them.
                 <DashboardFilters
-                    key={JSON.stringify(filters)}
+                    key={JSON.stringify(filters ?? {})}
                     form={dashboard.filters}
-                    values={filters}
-                    errors={filterErrors}
+                    values={filters ?? {}}
+                    errors={filterErrors ?? {}}
                 />
             )}
             <Widgets widgets={dashboard.widgets} columns={dashboard.columns} />
@@ -59,6 +48,6 @@ function NavigationCards() {
     );
 }
 
-Dashboard.layout = (props: Props & SharedData): LayoutProps => ({
+Dashboard.layout = (props: Props & SharedProps): LayoutProps => ({
     title: props.dashboard?.title ?? translator(props)('pages.dashboard.title'),
 });

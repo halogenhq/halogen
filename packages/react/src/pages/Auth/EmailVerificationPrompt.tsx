@@ -1,13 +1,10 @@
-import { translator, type SharedData } from '@halogenhq/core';
+import { translator, type SharedProps, type AuthEmailVerificationPromptProps } from '@halogenhq/core';
 import { Form, router, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
-type Props = {
-    /** The address that the verification link goes to. */
-    email: string;
-};
+type Props = AuthEmailVerificationPromptProps;
 
 /** What a user whose email isn't verified sees instead of the panel: a new link, or a way out. */
 export default function EmailVerificationPrompt() {
@@ -33,7 +30,7 @@ export default function EmailVerificationPrompt() {
     );
 }
 
-EmailVerificationPrompt.layout = (props: Props & SharedData): LayoutProps => {
+EmailVerificationPrompt.layout = (props: Props & SharedProps): LayoutProps => {
     const t = translator(props);
     return {
         title: t('auth.email_verification.title'),

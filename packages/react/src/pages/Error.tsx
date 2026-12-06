@@ -1,11 +1,11 @@
-import { describeError, isMember, translator, type SharedData } from '@halogenhq/core';
+import { describeError, isMember, translator, type ErrorProps, type SharedProps } from '@halogenhq/core';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { matches } from '@/components/nav-main';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
-type Props = { error: { status: number; message: string } };
+type Props = ErrorProps;
 
 /**
  * The page of a visit that failed, such as to a record that doesn't exist or a page the policy denies. A member of the
@@ -14,7 +14,7 @@ type Props = { error: { status: number; message: string } };
  * the user.
  */
 export default function Error({ error }: Props) {
-    const props = usePage<SharedData>().props;
+    const props = usePage<SharedProps>().props;
     const t = useTranslator();
     const { title, description } = describeError(t, error.status);
     const member = isMember(props);
@@ -57,7 +57,7 @@ export default function Error({ error }: Props) {
 }
 
 /** A member's error page in the panel's layout, with the sidebar's item of the URL, such as Posts, before the error. */
-Error.layout = (props: Props & SharedData): LayoutProps => {
+Error.layout = (props: Props & SharedProps): LayoutProps => {
     const { title } = describeError(translator(props), props.error.status);
     const url = window.location.pathname + window.location.search;
     const item = props.panel?.navigation

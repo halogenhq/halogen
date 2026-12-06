@@ -1,6 +1,6 @@
 import { router, type Page } from '@inertiajs/core';
 import { translator, type Translator } from './i18n';
-import type { SharedData } from './types';
+import type { SharedProps } from './schema.gen';
 
 // The renderer's toaster loads with the first toast instead of with the shell, which keeps it out of the first page
 // load: `requestToaster` tells the renderer to mount it, and the renderer keeps each toast until it has.
@@ -9,8 +9,8 @@ const listeners = new Set<() => void>();
 
 // The toaster renders beside the page rather than inside it, so it can't read the page's props: they follow the
 // visits, for the panel's path, which tells an action's URL into the panel from any other, and the messages.
-let props: Partial<SharedData> = {};
-router.on('navigate', ({ detail: { page } }: { detail: { page: Page<SharedData> } }) => {
+let props: Partial<SharedProps> = {};
+router.on('navigate', ({ detail: { page } }: { detail: { page: Page<SharedProps> } }) => {
     props = page.props;
 });
 

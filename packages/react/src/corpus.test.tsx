@@ -13,7 +13,7 @@ import {
     type RecordActionStates,
     type Resource,
     type ResourceRecord,
-    type SharedData,
+    type SharedProps,
     type TableQuery,
 } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
@@ -78,7 +78,7 @@ type Corpus = { description: string; cases: Case[] };
 
 const root = join(import.meta.dirname, '../../../crates/halogen-schema/fixtures/components');
 
-const t = translator({ panel: { locale: 'en' } as SharedData['panel'], translations });
+const t = translator({ panel: { locale: 'en' } as SharedProps['panel'], translations });
 
 const versions = readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && /^v\d+$/.test(entry.name))

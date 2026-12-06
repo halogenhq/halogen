@@ -1,28 +1,11 @@
-import {
-    recordTitle,
-    translator,
-    type ActionItem,
-    type RecordActionState,
-    type RelationManagerTab,
-    type SharedData,
-    type Widget,
-} from '@halogenhq/core';
+import { recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
 import { HeaderActions } from '@/components/actions/header-actions';
-import { RecordView, type RecordViewProps } from '@/components/record-view';
+import { RecordView } from '@/components/record-view';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { Widgets } from '@/components/widgets/widget';
 import type { LayoutProps } from '@/types';
 
-type Props = RecordViewProps & {
-    /** The header's actions, by default the built-in Edit, and what each is on the record. */
-    headerActions: ActionItem[];
-    actionStates: Record<string, RecordActionState>;
-    /** The tabs of the record's relation managers, which only show the related records here. */
-    relationManagers: RelationManagerTab[];
-    /** The widgets above and below the record, which read its key. */
-    headerWidgets: Widget[];
-    footerWidgets: Widget[];
-};
+type Props = ResourcesViewProps;
 
 /**
  * The record's infolist, or its form read-only, above its relation managers. A lazy section of the infolist loads its
@@ -46,10 +29,10 @@ export default function View({
                 <RecordView
                     resource={resource}
                     record={record}
-                    optionLabels={optionLabels}
-                    fileUrls={fileUrls}
+                    optionLabels={optionLabels ?? undefined}
+                    fileUrls={fileUrls ?? undefined}
                     entryUrls={entryUrls}
-                    lazyEntries={lazyEntries}
+                    lazyEntries={lazyEntries ?? undefined}
                 />
             </div>
             {relationManagers.length > 0 && (
@@ -60,7 +43,7 @@ export default function View({
     );
 }
 
-View.layout = (props: Props & SharedData): LayoutProps => {
+View.layout = (props: Props & SharedProps): LayoutProps => {
     const { resource, record, panel, headerActions, actionStates } = props;
     const t = translator(props);
     const name = recordTitle(resource, record);

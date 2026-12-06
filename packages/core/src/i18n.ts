@@ -1,5 +1,5 @@
 import type catalog from '../../../crates/halogen/resources/lang/en.json';
-import type { SharedData } from './types';
+import type { SharedProps } from './schema.gen';
 
 type PluralCategory = Exclude<Intl.LDMLPluralRule, 'other'>;
 type CatalogKey = keyof typeof catalog;
@@ -23,7 +23,7 @@ export type Translator = (key: MessageKey, replacements?: Replacements) => strin
  * its placeholders replaced. A plural message takes the form of `count`'s CLDR plural category in the locale, such as
  * `key.one`, or else `key.other`.
  */
-export function translator({ panel, translations }: Partial<Pick<SharedData, 'panel' | 'translations'>>): Translator {
+export function translator({ panel, translations }: Partial<Pick<SharedProps, 'panel' | 'translations'>>): Translator {
     const rules = new Intl.PluralRules(panel?.locale ?? 'en');
     const messages = translations ?? {};
     return (key, replacements = {}) => {
