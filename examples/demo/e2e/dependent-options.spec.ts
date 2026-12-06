@@ -4,7 +4,7 @@
 // Tutorials has Databases and Web. It creates a draft named for the run.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, test, toast } from './support';
 
 const OPTIONS = '/admin/posts/fields/subcategory_id/options';
 
@@ -67,11 +67,9 @@ test('the subcategory offers the children of the category', async ({ page, run }
     const body = JSON.parse((await request).postData() ?? '{}');
     expect(body.category_id, 'the form submits the category').toBe(loads[2]);
     expect(typeof body.subcategory_id, 'and its subcategory').toBe('string');
-    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
+    await toast(page, 'Post created').waitFor();
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
 
-    await expect(page.locator('#subcategory_id'), 'the edit page shows the subcategory by its label').toContainText(
-        'Industry',
-    );
+    await expect(subcategory(page), 'the edit page shows the subcategory by its label').toContainText('Industry');
     expect(loads, 'the edit page loads the options of its category at once').toEqual([...loads.slice(0, 3), loads[2]]);
 });

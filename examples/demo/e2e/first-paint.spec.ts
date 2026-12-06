@@ -15,15 +15,15 @@ async function hold(page: Page, url: string | RegExp) {
     return release;
 }
 
-test('a cold load of the posts list paints the shell before the bundle runs', async ({ page }) => {
+test('a cold load of the posts list paints the shell before the bundle runs', async ({ page, renderer }) => {
     await logIn(page);
-    const release = await hold(page, /\/vendor\/halogen-react\/app\.js/);
+    const release = await hold(page, new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
     await page.goto('/admin/posts', { waitUntil: 'commit' });
 
     const shell = page.locator('[data-halogen-shell="app"]');
     await expect(shell, 'the shell shows while the bundle is on its way').toBeVisible();
     await expect(shell.getByText('Posts', { exact: true }), "the shell's sidebar names the panel's pages").toBeVisible();
-    expect(await page.locator('#app').innerHTML(), 'React has rendered nothing yet').toBe('');
+    await expect(page.getByRole('main'), 'the renderer has rendered nothing yet').toHaveCount(0);
 
     release();
     await expect(page.getByRole('table', { name: 'Posts', exact: true }), 'the bundle renders the list').toBeVisible();

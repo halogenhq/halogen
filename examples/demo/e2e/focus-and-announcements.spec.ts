@@ -5,7 +5,7 @@
 // count apart from its label. It changes nothing: every modal closes without running, and the Staff form's save fails.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, records, test } from './support';
 
 /** Whether the focus is inside `container`. */
 const holds = (container: Locator) => container.evaluate((element) => element.contains(document.activeElement));
@@ -18,7 +18,7 @@ const holds = (container: Locator) => container.evaluate((element) => element.co
  */
 async function expectContained(page: Page, modal: Locator, name: string) {
     await expect(modal).toBeVisible();
-    const heading = page.locator('h1');
+    const heading = page.getByRole('heading', { level: 1, includeHidden: true });
     expect(
         await heading.evaluate((element) => !!element.closest('[aria-hidden="true"], [inert]')),
         `the page behind the ${name} is hidden`,
@@ -50,8 +50,7 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
 
     // A draft offers Publish in its row, a dialog with a field, which Escape closes back to its trigger.
     await page.goto('/admin/posts?search=in%20practice');
-    const draft = page
-        .locator('tbody tr[data-record-row]')
+    const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
         .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
         .first();
     const publish = draft.getByRole('button', { name: 'Publish', exact: true });
@@ -92,32 +91,48 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
 test("a search announces the list's result summary once", async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/posts');
-    await page.locator('tbody tr').first().waitFor();
-    // UI SDK's polite live region, which `announce` writes to.
-    const region = page.locator('[data-ui-sdk-announcer][aria-live=polite]');
-    await region.evaluate((element) => {
+    await records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .waitFor();
+    // What the page's polite live regions read out from now on: each region's text, once for each change to it.
+    await page.evaluate(() => {
         const announced: string[] = [];
         (window as unknown as { announced: string[] }).announced = announced;
-        new MutationObserver(() => {
-            const text = element.textContent?.trim();
-            if (text) announced.push(text);
-        }).observe(element, { childList: true, characterData: true, subtree: true });
+        new MutationObserver((mutations) => {
+            const regions = new Set(
+                mutations.flatMap((mutation) => {
+                    const node = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+                    const region = node?.closest('[aria-live="polite"]');
+                    return region ? [region] : [];
+                }),
+            );
+            for (const region of regions) {
+                const text = region.textContent?.trim();
+                if (text) announced.push(text);
+            }
+        }).observe(document.body, { childList: true, characterData: true, subtree: true });
     });
+    const announced = () => page.evaluate(() => (window as unknown as { announced: string[] }).announced);
 
     // Typed a key at a time, as a person types, which the list searches once the typing pauses.
     await page.getByRole('textbox', { name: 'Search', exact: true }).pressSequentially('in practice', { delay: 40 });
     await page.waitForURL(/search=in/);
     const summary = page.getByRole('main').getByText(/^Showing 1 to \d+ of 12 results$/);
     await expect(summary, 'the search finds the twelve posts in practice').toBeVisible();
-    await expect(region, 'the live region reads the summary').toHaveText((await summary.textContent())!);
+    const text = (await summary.textContent())!;
+    await expect.poll(announced, 'a live region reads the summary').toContain(text);
     // Longer than the announcement's debounce, so that a second one would have come.
     await page.waitForTimeout(1500);
-    const announced = await page.evaluate(() => (window as unknown as { announced: string[] }).announced);
-    expect(announced, 'the summary is announced once').toEqual([await summary.textContent()]);
+    expect(
+        (await announced()).filter((each) => each.startsWith('Showing')),
+        'the summary is announced once',
+    ).toEqual([text]);
 
     // A page change announces the next page's range.
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(region, 'a page change announces its range').toHaveText(/^Showing 11 to 12 of 12 results$/);
+    await expect
+        .poll(announced, 'a page change announces its range')
+        .toContainEqual(expect.stringMatching(/^Showing 11 to 12 of 12 results$/));
 });
 
 test("a tab's name tells its errors apart from its label", async ({ page, errors, run }) => {

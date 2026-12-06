@@ -6,7 +6,7 @@
 // and switches the editor's language to English and back.
 import type { Page } from '@playwright/test';
 
-import { expect, test } from './support';
+import { expect, test, toast } from './support';
 
 test.use({ locale: 'vi-VN' });
 
@@ -19,7 +19,7 @@ async function chooseLanguage(page: Page, language: string, save: string) {
 }
 
 test("a Vietnamese browser and the editor's language", async ({ page, browser, run }) => {
-    const html = page.locator('html');
+    const html = page.getByRole('document');
     await page.goto('/admin/login');
     await expect(html, 'the login page is <html lang="vi">').toHaveAttribute('lang', 'vi');
     await expect(html, 'and dir="ltr"').toHaveAttribute('dir', 'ltr');
@@ -42,7 +42,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Approved', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await expect(page.locator('[data-slot="toast"]').getByText(/^Đã tạo comment$/i), 'the vi override changes the create toast').toBeVisible();
+    await expect(toast(page, /Đã tạo comment/i, 'Thông báo'), 'the vi override changes the create toast').toBeVisible();
 
     await page.goto('/admin/comments');
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
@@ -58,7 +58,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await admin.getByLabel('Mật khẩu').fill('password');
     await admin.getByRole('button', { name: 'Đăng nhập' }).click();
     await admin.getByRole('heading', { name: 'Dashboard' }).waitFor();
-    await expect(admin.locator('html'), "the admin's English beats the Vietnamese browser").toHaveAttribute(
+    await expect(admin.getByRole('document'), "the admin's English beats the Vietnamese browser").toHaveAttribute(
         'lang',
         'en',
     );

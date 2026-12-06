@@ -5,11 +5,19 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from '@playwright/test';
 
-// The demo serves on a free port from 8001 up, never on 8000. BASE_URL points the scenarios at a server already
-// running instead, which must hold a fresh `migrate:fresh --seed` and write its stderr to SERVER_LOG.
+/**
+ * The renderers that the panel runs on. Each has its projects, named by its ID, its server and its own screenshot
+ * baselines, under `__screenshots__/{projectName}/`. A scenario about one renderer's internals carries the renderer's
+ * tag, such as `@react`, and runs only in that renderer's projects.
+ */
+const renderers = ['react'];
+
+// The demo serves on a free port from 8001 up, never on 8000: the first renderer on E2E_PORT, the next on the port
+// after. BASE_URL points the scenarios at a server already running instead, which must hold a fresh
+// `migrate:fresh --seed` and write its stderr to SERVER_LOG.
 const port = Number(process.env.E2E_PORT ?? 8001);
 const server = process.env.BASE_URL;
-const baseURL = server ?? `http://127.0.0.1:${port}`;
+const baseURL = (index: number) => server ?? `http://127.0.0.1:${port + index}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-demo-e2e-${port}.log`);
 const target = process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../../target', import.meta.url));
@@ -34,6 +42,10 @@ function database(): string {
     return url;
 }
 
+/** The tags of the renderers other than `renderer`, whose scenarios its projects leave out. */
+const others = (renderer: string) =>
+    renderers.filter((other) => other !== renderer).map((other) => new RegExp(`@${other}\\b`));
+
 export default defineConfig({
     // The scenarios share one seed and count what they read, so they run one at a time, and the screenshots, which
     // come first, see the seed before any scenario writes to it.
@@ -41,35 +53,43 @@ export default defineConfig({
     forbidOnly: !!process.env.CI,
     timeout: 120_000,
     reporter: process.env.CI ? [['github'], ['list']] : 'list',
-    snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',
-    use: { baseURL, browserName: 'chromium', trace: 'retain-on-failure' },
+    snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
+    use: { browserName: 'chromium', trace: 'retain-on-failure' },
     projects: [
-        {
-            name: 'visual',
+        ...renderers.map((renderer, index) => ({
+            name: renderer,
             testMatch: 'visual.spec.ts',
-            use: { connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' } },
-        },
-        { name: 'chromium', testMatch: '*.spec.ts', testIgnore: 'visual.spec.ts' },
+            grepInvert: others(renderer),
+            use: {
+                baseURL: baseURL(index),
+                connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' },
+            },
+        })),
+        ...renderers.map((renderer, index) => ({
+            name: renderer,
+            testMatch: '*.spec.ts',
+            testIgnore: 'visual.spec.ts',
+            grepInvert: others(renderer),
+            use: { baseURL: baseURL(index) },
+        })),
     ],
     webServer: [
         ...(server
             ? []
-            : [
-                  {
-                      command: `"${demo}" migrate:fresh --seed --force && exec "${demo}" serve --port ${port} 2> "${process.env.SERVER_LOG}"`,
-                      // The demo's directory, for its `.env`.
-                      cwd: '..',
-                      url: `${baseURL}/admin/login`,
-                      // Without Node on its PATH, which proves that the host needs none.
-                      env: {
-                          APP_URL: baseURL,
-                          DATABASE_URL: database(),
-                          QUEUE_CONNECTION: 'sync',
-                          PATH: '/usr/bin:/bin',
-                      },
-                      timeout: 180_000,
+            : renderers.map((_, index) => ({
+                  command: `"${demo}" migrate:fresh --seed --force && exec "${demo}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
+                  // The demo's directory, for its `.env`.
+                  cwd: '..',
+                  url: `${baseURL(index)}/admin/login`,
+                  // Without Node on its PATH, which proves that the host needs none.
+                  env: {
+                      APP_URL: baseURL(index),
+                      DATABASE_URL: database(),
+                      QUEUE_CONNECTION: 'sync',
+                      PATH: '/usr/bin:/bin',
                   },
-              ]),
+                  timeout: 180_000,
+              }))),
         {
             command:
                 `docker run --rm --init -p 127.0.0.1:${browserPort}:3000 --user pwuser ` +

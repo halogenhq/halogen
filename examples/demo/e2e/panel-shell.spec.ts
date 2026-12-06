@@ -4,7 +4,7 @@
 // nothing.
 import type { Page, Route } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, test, toast } from './support';
 
 test.use({ colorScheme: 'light' });
 
@@ -36,7 +36,7 @@ test('the first paint follows the appearance cookie, with no script', async ({ b
     await still.addCookies([{ name: 'appearance', value: 'dark', url: baseURL }]);
     const page = await still.newPage();
     await page.goto('/admin/login');
-    await expect(page.locator('html'), 'the server renders <html class="dark"> from the cookie').toHaveClass(
+    await expect(page.getByRole('document'), 'the server renders <html class="dark"> from the cookie').toHaveClass(
         /\bdark\b/,
     );
     expect(await isDark(page), 'the first paint is dark, before any script runs').toBe(true);
@@ -89,7 +89,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         route.request().method() === 'POST' ? expire(route) : route.continue(),
     );
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.locator('[data-slot="toast"]').getByText('The page expired, so nothing was saved. Try again.').waitFor();
+    await toast(page, 'The page expired, so nothing was saved. Try again.').waitFor();
     await expect(page, 'an expired save stays on its page with a toast').toHaveURL('/admin/categories/create');
     await expect(categoryName, 'the form keeps what the user typed after an expired save').toHaveValue('Unsaved shell');
     await page.unroute('/admin/categories');
@@ -109,7 +109,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         {
             save: 'an expired save',
             route: (route: Route) => expire(route),
-            toast: 'The page expired, so nothing was saved.',
+            message: 'The page expired, so nothing was saved.',
         },
         {
             save: 'a save whose record is gone',
@@ -117,13 +117,13 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
                 const url = new URL(`${update}-gone`, route.request().url()).href;
                 return route.fulfill({ response: await route.fetch({ url, maxRedirects: 0 }) });
             },
-            toast: 'The record no longer exists, so nothing was saved.',
+            message: 'The record no longer exists, so nothing was saved.',
         },
     ];
-    for (const { save, route, toast } of failedSaves) {
+    for (const { save, route, message } of failedSaves) {
         await page.route(update, (each) => (each.request().method() === 'PATCH' ? route(each) : each.continue()));
         await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-        await page.locator('[data-slot="toast"]').getByText(toast).waitFor();
+        await toast(page, message).waitFor();
         await page.unroute(update);
         await expect(page, `${save} stays on the edit page with a toast`).toHaveURL(`${update}/edit`);
         await expect(name, `the edit form keeps what the user typed after ${save}`).toHaveValue('Unsaved news');

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 
 import type { Browser, Page, Request } from '@playwright/test';
 
-import { audit, expect, logIn, test } from './support';
+import { audit, expect, logIn, test, toast } from './support';
 
 const COUNT = 'unreadDatabaseNotificationsCount';
 const vi: Record<string, string> = JSON.parse(
@@ -47,9 +47,9 @@ async function publishDraft(page: Page, title: string) {
     const row = page.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) });
     await row.getByRole('button', { name: 'Publish', exact: true }).click();
     await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
-    const toast = page.locator('[data-slot="toast"]').filter({ hasText: 'Published.' });
-    await toast.waitFor();
-    return toast;
+    const published = toast(page, 'Published.');
+    await published.waitFor();
+    return published;
 }
 
 const bellOf = (page: Page) => page.getByRole('button', { name: new RegExp(`^${BELL}`) });
@@ -117,9 +117,9 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     ).toHaveAttribute('aria-label', unread(1));
     await expect(page, 'the poll reloads the count alone').toHaveURL('/admin');
     expect(polls.length, 'the poll reloads the count alone').toBeGreaterThan(0);
-    await expect(page.locator('[aria-live=polite][aria-atomic=true]'), 'the live region reads out the rise').toHaveText(
-        t('notifications.unread', 1),
-    );
+    const rise = page.getByText(t('notifications.unread', 1), { exact: true });
+    await expect(rise, 'a live region reads out the rise').toHaveAttribute('aria-live', 'polite');
+    await expect(rise).toHaveAttribute('aria-atomic', 'true');
 
     // The drawer lists it with its body, date and action, and passes axe.
     let drawer = await openDrawer(page);
@@ -129,7 +129,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
         item.getByText(`${t('notifications.unread_label')} Published`, { exact: true }),
         'the drawer shows the notification',
     ).toHaveCount(1);
-    await expect(item.locator('time'), 'with its date').toHaveCount(1);
+    await expect(item.getByRole('time'), 'with its date').toHaveCount(1);
     await expect(item.getByText(titles[0]), 'its body').toHaveCount(1);
     await expect(item.getByRole('link', { name: 'Open the post' }), 'and its action').toHaveCount(1);
     await audit(page, 'the page with the drawer open');
@@ -153,7 +153,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
     await expect(label, 'the change shows before it fails').toHaveAttribute('aria-label', unread(1));
     fail();
-    await page.locator('[data-slot="toast"]').getByText(t('notifications.failed')).waitFor();
+    await toast(page, t('notifications.failed'), t('notifications.heading')).waitFor();
     await expect(item.getByRole('button', { name: MARK_AS_UNREAD }), 'a failed change rolls the list back').toHaveCount(
         1,
     );
@@ -186,14 +186,14 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await closeDrawer(page);
 
     // Publish's toast stays until it is closed, with its action.
-    const toast = await publishDraft(editor, titles[1]);
+    const persistent = await publishDraft(editor, titles[1]);
     await editor.clock.fastForward(20_000);
-    await expect(toast, 'a persistent toast stays').toBeVisible();
-    await expect(toast.getByRole('link', { name: 'View post' }), 'with its action').toHaveCount(1);
+    await expect(persistent, 'a persistent toast stays').toBeVisible();
+    await expect(persistent.getByRole('link', { name: 'View post' }), 'with its action').toHaveCount(1);
     // The close button reaches the accessibility tree once the toasts expand, on hover or focus.
-    await toast.hover();
-    await toast.getByRole('button', { name: 'Close' }).click();
-    await expect(toast, 'closing the persistent toast dismisses it').toHaveCount(0);
+    await persistent.hover();
+    await persistent.getByRole('button', { name: 'Close' }).click();
+    await expect(persistent, 'closing the persistent toast dismisses it').toHaveCount(0);
     const next = await publishDraft(editor, titles[2]);
     await next.hover();
     await next.getByRole('button', { name: 'Close' }).click();

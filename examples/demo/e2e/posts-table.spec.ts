@@ -5,35 +5,39 @@ import { gzipSync } from 'node:zlib';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, records, test, toast } from './support';
 
 /** The posts table, apart from the header widget's table of values. */
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
-const rows = (page: Page) => table(page).locator('tbody tr');
+const rows = (page: Page) => records(table(page));
 
-/** The `nth-child` of the column headed `header`, since the selection column comes and goes. */
+/** The index of the column headed `header` among a row's cells, since the selection column comes and goes. */
 async function column(page: Page, header: string) {
-    const headers = await table(page).locator('thead th').allInnerTexts();
-    return headers.findIndex((text) => text.trim() === header) + 1;
-}
-
-/** The titles of the rows, from the column headed Title, without the excerpt under each. */
-async function titles(page: Page) {
-    const cells = await table(page)
-        .locator(`tbody tr td:nth-child(${await column(page, 'Title')})`)
-        .allInnerTexts();
-    return cells.map((text) => text.split('\n')[0].trim());
+    const headers = await table(page).getByRole('columnheader').allInnerTexts();
+    return headers.findIndex((text) => text.trim() === header);
 }
 
 /** The cell of `row` in the column headed `header`. */
 async function cell(page: Page, row: Locator, header: string) {
-    return row.locator(`td:nth-child(${await column(page, header)})`);
+    return row.getByRole('cell').nth(await column(page, header));
+}
+
+/** The cells of every row in the column headed `header`. */
+async function cells(page: Page, header: string) {
+    const index = await column(page, header);
+    return (await rows(page).all()).map((row) => row.getByRole('cell').nth(index));
+}
+
+/** The titles of the rows, from the column headed Title, without the excerpt under each. */
+async function titles(page: Page) {
+    const texts = await Promise.all((await cells(page, 'Title')).map((cell) => cell.innerText()));
+    return texts.map((text) => text.split('\n')[0].trim());
 }
 
 /** Whether the cell shows its timestamp as a date and time in the viewer's locale and time zone. */
 function showsDateTime(cell: Locator) {
     return cell
-        .locator('time')
+        .getByRole('time')
         .evaluate(
             (time: HTMLTimeElement) =>
                 time.textContent ===
@@ -60,7 +64,7 @@ async function createDraft(page: Page, title: string) {
     await page.goto('/admin/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
+    await toast(page, 'Post created').waitFor();
 }
 
 test('the posts table', async ({ page, browser, run }) => {
@@ -87,10 +91,10 @@ test('the posts table', async ({ page, browser, run }) => {
     await logIn(page);
 
     // The sidebar stays mounted across visits.
-    await page.evaluate(() => (document.querySelector<HTMLElement>('[data-slot="sidebar"]')!.dataset.e2e = 'kept'));
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+    await sidebar.evaluate((element) => (element.dataset.e2e = 'kept'));
     await visit(page, /\/admin\/posts$/, () => page.getByRole('link', { name: 'Posts' }).first().click());
-    const kept = await page.evaluate(() => document.querySelector<HTMLElement>('[data-slot="sidebar"]')!.dataset.e2e);
-    expect(kept, 'the persistent layout keeps the sidebar mounted').toBe('kept');
+    await expect(sidebar, 'the persistent layout keeps the sidebar mounted').toHaveAttribute('data-e2e', 'kept');
 
     // Number pages.
     await expect(rows(page), 'a page holds 10 posts by default').toHaveCount(10);
@@ -132,9 +136,9 @@ test('the posts table', async ({ page, browser, run }) => {
 
     // The ternary filter.
     await visit(page, /filter\[published\]=1/, () => choose(page, 'Published', 'Yes'));
-    const icons = await table(page)
-        .locator(`tbody td:nth-child(${await column(page, 'Published')}) svg[role="img"]`)
-        .evaluateAll((svgs) => svgs.map((svg) => svg.getAttribute('aria-label')));
+    const icons = await Promise.all(
+        (await cells(page, 'Published')).map((cell) => cell.getByRole('img').getAttribute('aria-label')),
+    );
     expect(icons, 'the ternary filter keeps only published posts').toEqual(Array(25).fill('Yes'));
 
     // The cells: a boolean as an icon, and timestamps in the viewer's locale and time zone.
@@ -147,7 +151,7 @@ test('the posts table', async ({ page, browser, run }) => {
     await visit(page, /filter\[published\]=0/, () => choose(page, 'Published', 'No'));
     const draft = rows(page).first();
     await expect(
-        (await cell(page, draft, 'Published')).locator('svg[role="img"][aria-label="No"]'),
+        (await cell(page, draft, 'Published')).getByRole('img', { name: 'No', exact: true }),
         'a draft shows a cross',
     ).toHaveCount(1);
     await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—');
@@ -161,9 +165,7 @@ test('the posts table', async ({ page, browser, run }) => {
         expect.arrayContaining(['An Pham', 'Bao Le', 'Minh Nguyen', 'Linh Tran']),
     );
     await visit(page, /filter\[user\]=\d+/, () => page.getByRole('option', { name: 'An Pham', exact: true }).click());
-    const authorCells = await table(page)
-        .locator(`tbody td:nth-child(${await column(page, 'Author')})`)
-        .allInnerTexts();
+    const authorCells = await Promise.all((await cells(page, 'Author')).map((cell) => cell.innerText()));
     expect(
         authorCells.length,
         "the select filter keeps An Pham's posts, fifteen of them seeded",
@@ -172,7 +174,7 @@ test('the posts table', async ({ page, browser, run }) => {
 
     // A published post may be edited but not deleted, so its menu has no Delete item. Its row still has a checkbox,
     // since "Copy category to selected" files any post that the editor may edit.
-    const published = rows(page).filter({ has: page.locator('svg[aria-label="Yes"]') });
+    const published = rows(page).filter({ has: page.getByRole('img', { name: 'Yes', exact: true }) });
     await expect(
         rows(page).getByRole('checkbox', { name: 'Select row' }),
         'every row has a checkbox, for the actions that read the selection',
@@ -190,7 +192,7 @@ test('the posts table', async ({ page, browser, run }) => {
     const viewer = await browser.newPage();
     await logIn(viewer, 'viewer@example.com');
     await viewer.goto('/admin/posts');
-    await viewer.getByRole('table', { name: 'Posts', exact: true }).locator('tbody tr').first().waitFor();
+    await rows(viewer).first().waitFor();
     await expect(viewer.getByRole('checkbox'), "a viewer's rows have no checkbox").toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
     await viewer.getByRole('button', { name: 'Open actions' }).first().click();
@@ -213,7 +215,7 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.getByText('2 selected').waitFor();
     await page.getByRole('button', { name: 'Delete selected' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await page.locator('[data-slot="toast"]').getByText('Deleted 2.').waitFor();
+    await toast(page, 'Deleted 2.').waitFor();
     await expect(page.getByText('No posts match'), 'bulk delete removes the selected drafts').toBeVisible();
 });
 
@@ -221,7 +223,19 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/posts');
     await rows(page).first().waitFor();
-    const headers = () => table(page).locator('thead th[data-column]');
+    // The columns' headers, apart from the selection's.
+    const headers = () =>
+        table(page)
+            .getByRole('columnheader')
+            .filter({ hasNot: page.getByRole('checkbox') });
+    // The height that the density gives a row, which a title and its excerpt can outgrow.
+    const rowHeight = () =>
+        rows(page)
+            .first()
+            .getByRole('cell')
+            .first()
+            .evaluate((cell) => getComputedStyle(cell).getPropertyValue('--row-h'));
+    const defaultHeight = await rowHeight();
     const manager = page.getByRole('dialog');
 
     // Hide the slug, pin the title, move the category ahead of the author, widen the stage and give the rows room, in
@@ -238,25 +252,24 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await expect(manager, 'Apply closes the manager').toHaveCount(0);
 
     const layout = async () => ({
-        order: await headers().evaluateAll((cells) => cells.map((cell) => cell.dataset.column)),
         labels: (await headers().allInnerTexts()).map((text) => text.trim()),
         titlePosition: await headers()
             .first()
             .evaluate((cell) => getComputedStyle(cell).position),
         stageWidth: await table(page)
-            .locator('thead th[data-column="stage"]')
+            .getByRole('columnheader', { name: 'Stage', exact: true })
             .evaluate((cell) => Math.round(cell.getBoundingClientRect().width)),
-        density: await page.locator('[data-density]').filter({ has: table(page) }).getAttribute('data-density'),
+        rowHeight: await rowHeight(),
     });
     const chosen = await layout();
-    expect(chosen.order.slice(0, 2), 'the pinned title comes first').toEqual(['title', 'id']);
-    expect(chosen.order, 'the slug is hidden').not.toContain('slug');
+    expect(chosen.labels.slice(0, 2), 'the pinned title comes first').toEqual(['Title', 'ID']);
+    expect(chosen.labels, 'the slug is hidden').not.toContain('Slug');
     expect(chosen.labels.indexOf('Category'), 'the category moved ahead of the author').toBe(
         chosen.labels.indexOf('Author') - 1,
     );
     expect(chosen.titlePosition, 'the pinned title sticks as the rest scroll').toBe('sticky');
     expect(chosen.stageWidth, 'the stage has its width').toBe(240);
-    expect(chosen.density, 'the rows have more room').toBe('comfortable');
+    expect(chosen.rowHeight, 'the rows have more room').not.toBe(defaultHeight);
 
     await page.reload();
     await rows(page).first().waitFor();
@@ -279,8 +292,5 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await page.getByRole('button', { name: 'Columns' }).click();
     await manager.getByRole('button', { name: 'Reset layout' }).click();
     await manager.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(headers().first(), 'Reset returns to the columns as the resource declares them').toHaveAttribute(
-        'data-column',
-        'id',
-    );
+    await expect(headers().first(), 'Reset returns to the columns as the resource declares them').toHaveText('ID');
 });

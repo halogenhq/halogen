@@ -1,6 +1,7 @@
-// What every scenario shares: the browser's errors, a name unique to the test, the seeded staff's login and axe.
+// What every scenario shares: the browser's errors, a name unique to the test, the renderer of its project, the seeded
+// staff's login, the parts of the panel that the scenarios find by role, and axe.
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export { expect };
 
@@ -33,7 +34,7 @@ export class BrowserErrors {
     }
 }
 
-export const test = base.extend<{ errors: BrowserErrors; run: string }>({
+export const test = base.extend<{ errors: BrowserErrors; run: string; renderer: string }>({
     errors: [
         async ({ browser, context }, use) => {
             const errors = new BrowserErrors();
@@ -48,6 +49,9 @@ export const test = base.extend<{ errors: BrowserErrors; run: string }>({
     ],
     // A suffix for the records a test creates, so that the scenarios share one seed.
     run: async ({}, use) => use(Date.now().toString(36)),
+    // The ID of the renderer that draws the panel, which names the test's project and the renderer's bundle path,
+    // `/vendor/halogen-{renderer}/`.
+    renderer: async ({}, use, testInfo) => use(testInfo.project.name),
 });
 
 /**
@@ -61,6 +65,27 @@ export async function logIn(page: Page, email = 'test@example.com') {
     await page.getByRole('button', { name: 'Log in' }).click();
     await page.waitForURL('/admin');
 }
+
+/** The sidebar's navigation, in the panel's language. */
+export const navigation = (page: Page, name = 'Navigation') => page.getByRole('navigation', { name });
+
+/**
+ * The toast that shows `text`, in the panel's region of toasts, named in its language, apart from the live region that
+ * reads each toast out again.
+ */
+export const toast = (page: Page, text: string | RegExp, region = 'Notifications') =>
+    page.getByRole('region', { name: region }).getByRole('listitem').filter({ hasText: text });
+
+/**
+ * The rows of `table`'s records, in its body. A record's row has a cell for each column, where the row that says the
+ * table has none has one cell across them all.
+ */
+export const records = (table: Locator) =>
+    table
+        .getByRole('rowgroup')
+        .nth(1)
+        .getByRole('row')
+        .filter({ has: table.page().getByRole('cell').nth(1) });
 
 /** Runs axe against WCAG 2.2 A and AA on `name`, and expects nothing serious or critical. */
 export async function audit(page: Page, name: string) {

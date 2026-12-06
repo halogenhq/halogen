@@ -7,9 +7,17 @@
 // and switch's boundary, and the ring of every stop that Tab reaches, stand out at 3:1. Every control is a target of
 // at least 24 px, and of 44 px on a phone's coarse pointer (WCAG 2.5.8, DS-10), and under reduced motion popups neither
 // slide nor zoom and nothing moves on the dashboard. It creates three categories named for the run, and deletes them.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-import { audit, expect, logIn, test } from './support';
+import { audit, expect, logIn, navigation, records, test } from './support';
+
+/** The href of the first record's first link in `resource`'s table, which leads to the record's edit page. */
+const editLink = async (page: Page, resource: string) =>
+    (await records(page.getByRole('table', { name: resource, exact: true }))
+        .first()
+        .getByRole('link')
+        .first()
+        .getAttribute('href'))!;
 
 /** The accessible name, or else the text, of the element that has the focus. */
 const focused = (page: Page) =>
@@ -43,7 +51,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await logIn(page);
             await page.goto('/admin/posts');
             await audit(page, 'the list');
-            const edit = (await page.locator('tbody a[href$="/edit"]').first().getAttribute('href'))!;
+            const edit = await editLink(page, 'Posts');
             await page.goto('/admin/posts/create');
             await audit(page, 'the create page');
             await page.goto(edit);
@@ -52,11 +60,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await audit(page, 'the View page');
             await page.goto('/admin/comments');
             await audit(page, 'the Comments queue');
-            for (const resource of ['venues', 'subscribers']) {
-                await page.goto(`/admin/${resource}`);
-                const view = (await page.locator('tbody a[href$="/edit"]').first().getAttribute('href'))!;
+            for (const resource of ['Venues', 'Subscribers']) {
+                await page.goto(`/admin/${resource.toLowerCase()}`);
+                const view = await editLink(page, resource);
                 await page.goto(view.replace(/\/edit$/, ''));
-                await audit(page, `a ${resource.slice(0, -1)}'s View page`);
+                await audit(page, `a ${resource.slice(0, -1).toLowerCase()}'s View page`);
             }
             await page.goto('/admin/settings');
             await audit(page, 'the Settings page');
@@ -86,7 +94,9 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, run 
 
     // The skip link is the first stop, and leads past the sidebar to the page's heading.
     await page.goto('/admin/posts');
-    await page.locator('tbody tr').first().waitFor();
+    await records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .waitFor();
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'Skip to content' });
     await expect(skip, 'the skip link takes the focus first').toBeFocused();
@@ -96,27 +106,30 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, run 
     expect(page.url(), 'the skip link leaves the URL alone').not.toContain('#');
 
     // A visit moves the focus to the new page's heading, and announces its title.
-    await page.locator('[data-slot="sidebar"]').getByRole('link', { name: 'Categories', exact: true }).click();
+    const heading = page.getByRole('heading', { level: 1 });
+    await navigation(page).getByRole('link', { name: 'Categories', exact: true }).click();
     await page.waitForURL('/admin/categories');
-    await expect(page.locator('h1'), 'a visit focuses the new heading').toBeFocused();
-    await expect(page.locator('h1')).toHaveText('Categories');
+    await expect(heading, 'a visit focuses the new heading').toBeFocused();
+    await expect(heading).toHaveText('Categories');
     await expect(
         page.getByRole('status').filter({ hasText: 'Categories · The Forge' }),
         "a visit announces the new page's title",
     ).toBeVisible();
     await page.goBack();
     await page.waitForURL('/admin/posts');
-    await expect(page.locator('h1'), 'going back focuses the heading too').toBeFocused();
-    await expect(page.locator('h1')).toHaveText('Posts');
+    await expect(heading, 'going back focuses the heading too').toBeFocused();
+    await expect(heading).toHaveText('Posts');
 
     // Sortable headers say how they sort.
-    const header = page.locator('thead th').filter({ has: page.getByRole('button', { name: 'Title' }) });
+    const header = page.getByRole('columnheader', { name: 'Title', exact: true });
     await expect(header, 'an unsorted column is aria-sort=none').toHaveAttribute('aria-sort', 'none');
     await header.getByRole('button').click();
     await page.waitForURL(/sort=title/);
     await expect(header, 'the sorted column is aria-sort=ascending').toHaveAttribute('aria-sort', 'ascending');
     expect(
-        await page.locator('thead th:not([aria-sort])').count(),
+        await page
+            .getByRole('columnheader')
+            .evaluateAll((headers) => headers.filter((header) => !header.hasAttribute('aria-sort')).length),
         'a column that does not sort has no aria-sort',
     ).toBeGreaterThan(0);
 
@@ -137,10 +150,12 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, run 
     const prefix = `a11y${run}`;
     for (const suffix of ['a', 'b', 'c']) await createCategory(page, `${prefix}${suffix}`);
     await page.goto('/admin/categories');
-    await page.locator('tbody tr').first().waitFor();
-    const names = () => page.locator('tbody tr td:nth-child(2)').allInnerTexts();
+    const categories = page.getByRole('table', { name: 'Categories', exact: true });
+    await records(categories).first().waitFor();
+    const names = async () =>
+        Promise.all((await records(categories).all()).map((row) => row.getByRole('cell').nth(1).innerText()));
     const index = (await names()).indexOf(`${prefix}a`);
-    const trigger = page.locator('tbody tr').nth(index).getByRole('button', { name: 'Open actions' });
+    const trigger = records(categories).nth(index).getByRole('button', { name: 'Open actions' });
     await trigger.click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').waitFor();
@@ -151,31 +166,31 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, run 
     await trigger.click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await expect(page.locator('tbody')).not.toContainText(`${prefix}a`);
+    await expect(categories).not.toContainText(`${prefix}a`);
     // The next row, which may come from the next page, or else the previous one.
     const after = await names();
     const expected = after[index] ?? after[index - 1];
     await expect(
-        page.locator('tr[data-record-row]:focus').locator('td:nth-child(2)'),
+        records(categories).filter({ has: page.getByRole('cell', { name: expected, exact: true }) }),
         'a delete focuses the row that took its place',
-    ).toHaveText(expected);
+    ).toBeFocused();
 
     // A bulk delete that leaves the list empty focuses its caption.
     await page.goto(`/admin/categories?search=${prefix}`);
-    await page.locator('tbody tr').nth(1).waitFor();
+    await records(categories).nth(1).waitFor();
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('button', { name: 'Delete selected' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await page.getByText('No categories match').waitFor();
-    await expect(page.locator('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();
+    await expect(categories.getByRole('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();
 });
 
 /**
- * The controls that a pointer aims at. A link in running text is exempt from WCAG 2.5.8, and so is the sidebar's
- * rail, which the top bar's toggle duplicates.
+ * The controls that a pointer aims at, the navigation's links among them. A link in running text is exempt from WCAG
+ * 2.5.8, and so is the sidebar's rail, which the top bar's toggle duplicates and Tab skips.
  */
 const CONTROLS = [
-    'button:not([data-sidebar="rail"])',
+    'button:not([tabindex="-1"][aria-label="Toggle Sidebar"])',
     'input:not([type="hidden"])',
     'select',
     'textarea',
@@ -188,17 +203,35 @@ const CONTROLS = [
     '[role="menuitemcheckbox"]',
     '[role="menuitemradio"]',
     '[role="option"]',
-    '[data-sidebar="menu-button"]',
+    'nav[aria-label="Navigation"] a[href]',
 ].join(', ');
 
 /**
  * The visible controls whose target is under `min` px either way, each named with its size, once the popups have
  * settled. A control's target is its box together with its `hit-area`, an absolutely positioned `::after` around it.
- * An input in an input group or among a combobox's chips takes the whole box, which hands it a press anywhere in it.
+ * A control in an input group or among a combobox's chips takes the whole frame, which hands it a press anywhere in it.
  */
 function smallTargets(page: Page, min: number) {
     return page.evaluate(
         async ([selector, min]) => {
+            /**
+             * The frame around `element` that takes its presses: an input group, which frames the input and the
+             * buttons inside it, or a combobox's chips, which frame its input. It is the closest group or toolbar with
+             * no name of its own and a border, around the control or around the addon that holds it.
+             */
+            const inputGroup = (element: Element) => {
+                for (
+                    let node = element.parentElement, depth = 0;
+                    node && depth < 2;
+                    node = node.parentElement, depth++
+                ) {
+                    const unnamed = node.matches(
+                        ':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])',
+                    );
+                    if (unnamed && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
+                }
+                return null;
+            };
             await Promise.all(
                 document
                     .getAnimations()
@@ -216,8 +249,7 @@ function smallTargets(page: Page, min: number) {
                     // The 1 px input that UI SDK renders beside a checkbox, switch or radio for the form is no control.
                     const own = element.getBoundingClientRect();
                     if (own.width <= 1 || own.height <= 1) return [];
-                    const group = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]');
-                    const box = group?.getBoundingClientRect() ?? own;
+                    const box = inputGroup(element)?.getBoundingClientRect() ?? own;
                     const after = getComputedStyle(element, '::after');
                     const px = (value: string) => Number.parseFloat(value) || 0;
                     const hit = after.content !== 'none' && after.position === 'absolute';
@@ -307,6 +339,20 @@ function faintIndicators(page: Page, focus = false) {
                 const [x, y] = [luminance(a), luminance(b)];
                 return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
             };
+            /** The frame around `element`, as `smallTargets` finds it, which draws the input's boundary. */
+            const inputGroup = (element: Element) => {
+                for (
+                    let node = element.parentElement, depth = 0;
+                    node && depth < 2;
+                    node = node.parentElement, depth++
+                ) {
+                    const unnamed = node.matches(
+                        ':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])',
+                    );
+                    if (unnamed && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
+                }
+                return null;
+            };
             const name = (element: Element) => {
                 const label = element.getAttribute('aria-label') || element.textContent?.trim() || element.id;
                 return `${element.getAttribute('role') ?? element.tagName.toLowerCase()} "${label.slice(0, 40)}"`;
@@ -351,7 +397,7 @@ function faintIndicators(page: Page, focus = false) {
                     // The 1 px input that UI SDK renders beside a checkbox, switch or radio for the form is no control.
                     const own = element.getBoundingClientRect();
                     if (own.width <= 1 || own.height <= 1) return [];
-                    const box = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element;
+                    const box = inputGroup(element) ?? element;
                     const style = getComputedStyle(box);
                     const back = behind(box);
                     const border = rgba(style.borderTopColor);
@@ -370,7 +416,7 @@ function faintIndicators(page: Page, focus = false) {
 /** Tabs through up to `stops` stops of the view, and returns every focus ring under 3:1 on the way. */
 async function faintFocusRings(page: Page, stops = 40) {
     const faint = new Set<string>();
-    await page.locator('body').focus();
+    await page.evaluate(() => document.body.focus());
     for (let stop = 0; stop < stops; stop++) {
         await page.keyboard.press('Tab');
         for (const finding of await faintIndicators(page, true)) faint.add(finding);
@@ -387,12 +433,10 @@ async function walkControls(page: Page, check: (view: string) => Promise<void>) 
     await page.goto('/admin');
     await check('the dashboard');
     await page.goto('/admin/posts');
-    await page.locator('tbody tr').first().waitFor();
+    const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
+    await posts.first().waitFor();
     await check("the posts' list");
-    const draft = page
-        .locator('tbody tr[data-record-row]')
-        .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
-        .first();
+    const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
     await draft.getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menu').waitFor();
     await check("a row's actions menu");
@@ -448,7 +492,7 @@ test.describe('on a phone', () => {
             expect.soft(await smallTargets(page, 44), `every control on ${view} is 44 px`).toEqual([]),
         );
         await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
-        await page.locator('[data-sidebar="sidebar"][data-mobile="true"]').waitFor();
+        await page.getByRole('dialog', { name: 'Sidebar' }).waitFor();
         expect.soft(await smallTargets(page, 44), 'every control in the sidebar is 44 px').toEqual([]);
     });
 });
@@ -457,7 +501,7 @@ test.describe('with reduced motion', () => {
     test.use({ reducedMotion: 'reduce' });
 
     /** What moves `locator` as it opens: its slide, its zoom and how long it takes. */
-    const motion = (locator: ReturnType<Page['locator']>) =>
+    const motion = (locator: Locator) =>
         locator.evaluate((element) => {
             const style = getComputedStyle(element);
             return {
@@ -474,11 +518,9 @@ test.describe('with reduced motion', () => {
     test('dialogs, menus and sheets neither slide nor zoom', async ({ page }) => {
         await logIn(page);
         await page.goto('/admin/posts');
-        await page.locator('tbody tr').first().waitFor();
-        const draft = page
-            .locator('tbody tr[data-record-row]')
-            .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
-            .first();
+        const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
+        await posts.first().waitFor();
+        const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
         await draft.getByRole('button', { name: 'Open actions' }).click();
         const menu = await motion(page.getByRole('menu'));
         expect(menu.slide, 'the menu does not slide').toEqual(['0', '0']);
@@ -498,9 +540,9 @@ test.describe('with reduced motion', () => {
 
         // The charts draw at once: no animation runs on the dashboard once it has loaded.
         await page.goto('/admin');
-        await page.locator('.recharts-surface').first().waitFor();
+        await page.getByRole('region', { name: 'New subscribers' }).getByRole('img', { includeHidden: true }).waitFor();
         // A widget that is still loading pulses its skeletons, which the page shows until each widget has drawn.
-        await expect(page.locator('[data-slot=skeleton]')).toHaveCount(0);
+        await expect(page.getByRole('status', { name: /^Loading / })).toHaveCount(0);
         expect(
             await page.evaluate(() =>
                 document.getAnimations().filter((animation) => animation.playState === 'running'),
