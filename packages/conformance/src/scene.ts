@@ -1,0 +1,87 @@
+import type {
+    ActionItem,
+    Form,
+    Infolist,
+    LiveEndpoint,
+    Operation,
+    OptionLabels,
+    RecordActionState,
+    RenderHook,
+    RenderHookComponent,
+    Resource,
+    ResourceRecord,
+    Widget,
+    Width,
+} from '@halogenhq/core';
+
+/**
+ * The page's props beside a form's, an infolist's or a list's schema: the entries' URLs, the labels of the options
+ * that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user,
+ * and the endpoint that a live field sends the form's state to.
+ */
+export type SceneProps = {
+    entryUrls?: Record<string, string>;
+    optionLabels?: OptionLabels;
+    errors?: Record<string, string>;
+    formActions?: Record<string, RecordActionState>;
+    live?: LiveEndpoint;
+};
+
+/** A resource's form, on the page of `operation`, over `record`. */
+export type FormScene = {
+    form: Form;
+    operation: Operation;
+    record: ResourceRecord;
+    props?: SceneProps;
+};
+
+/** A record's infolist, as its View page shows it. */
+export type InfolistScene = { infolist: Infolist; record: ResourceRecord; props?: SceneProps };
+
+/**
+ * A resource's list page over `records`, each of which allows everything: every ability, every record action and every
+ * bulk action, and the user may run each of the toolbar's actions that run on no record. A table with header actions
+ * is a relation manager's, which its owner's page shows.
+ */
+export type ListScene = { resource: Resource; records: ResourceRecord[]; props?: SceneProps };
+
+/** A dashboard's widgets, with each one's data by its name, as the page's `widget:{name}` props carry it. */
+export type WidgetsScene = { widgets: Widget[]; data: Record<string, unknown> };
+
+/** The panel's components of the render hook `hook`, as its shared `panel.renderHooks` lists them. */
+export type RenderHookScene = { hook: RenderHook; renderHooks: RenderHookComponent[] };
+
+/**
+ * A custom page of the panel, `component` as the server's `CustomPage` names it, at `url`, in the panel's layout, with
+ * its title, its content's width, its `Props` and the header actions that the user may see, which run at
+ * `{url}/actions/{name}`.
+ */
+export type CustomPageScene = {
+    page: {
+        component: string;
+        url: string;
+        props: {
+            title: string;
+            maxContentWidth?: Width | null;
+            props: unknown;
+            headerActions: ActionItem[];
+        };
+    };
+};
+
+/**
+ * What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: the
+ * corpus renders forms, infolists and lists, and the element cases those, widgets, a render hook's components and a
+ * custom page.
+ */
+export type Scene = FormScene | InfolistScene | ListScene | WidgetsScene | RenderHookScene | CustomPageScene;
+
+/** Unmounts what a mount rendered. */
+export type Unmount = () => void | Promise<void>;
+
+/**
+ * The renderer's binding of the suites: it renders `scene` into `container`, which is in the document, with the
+ * renderer's own components, as the panel's pages render them, and resolves once it has rendered, to the function that
+ * unmounts it.
+ */
+export type Mount = (scene: Scene, container: HTMLElement) => Unmount | Promise<Unmount>;

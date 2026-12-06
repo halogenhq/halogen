@@ -50,6 +50,7 @@
         "recharts": "^3.11.3"
     },
     "devDependencies": {
+        "@halogenhq/conformance": "0.1.0",
         "@inertiajs/core": "^3.11.0",
         "@inertiajs/react": "^3.11.0",
         "@size-limit/file": "^14.3.0",

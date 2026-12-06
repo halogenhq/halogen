@@ -1,8 +1,8 @@
-//! Generates the schema corpus, `crates/halogen-schema/fixtures/components/v{VERSION}/*.json`, from
-//! the real builders (D31): every built-in component, layout, column, filter and action, in each of
-//! its states, with the props of the page that renders it and what the page must show.
-//! Every renderer's corpus test renders every corpus that the directory holds, so that the
-//! renderer keeps rendering schema N-1.
+//! Generates the schema corpus, `packages/conformance/corpus/v{VERSION}/*.json`, from the real
+//! builders (D31): every built-in component, layout, column, filter and action, in each of its
+//! states, with the props of the page that renders it and what the page must show. The conformance
+//! package ships it, and every renderer renders every corpus that the directory holds through its
+//! `runCorpus`, so that the renderer keeps rendering schema N-1.
 //!
 //! The test rewrites a stale file and fails, so that CI catches a builder change whose corpus was not
 //! committed. It never rewrites a frozen file (`halogen-schema`'s `corpus.rs` holds the rules): a
@@ -2227,7 +2227,7 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
 }
 
 fn directory() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../halogen-schema/fixtures/components/v{}", schema::VERSION))
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../packages/conformance/corpus/v{}", schema::VERSION))
 }
 
 /// The files that a frozen corpus holds, by name, from its checksums: none while the version isn't
