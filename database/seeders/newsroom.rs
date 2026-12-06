@@ -284,6 +284,13 @@ async fn post(
         7 => Visibility::Private,
         _ => Visibility::Public,
     };
+    // The partner's copy of "A field guide to query planning" came with the script of its plan explorer, which
+    // the article keeps as the partner's feed sent it; the View page shows the article without running it.
+    let embed = if index == 22 {
+        "<script>window.planExplorer = true</script>"
+    } else {
+        ""
+    };
 
     create!(Post {
         user_id: writer.id,
@@ -292,7 +299,7 @@ async fn post(
         subcategory_id: subsection.and_then(id_of),
         seo_title: published.then(|| title.clone()),
         content: format!(
-            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>",
+            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{embed}",
         ),
         excerpt: teaser,
         cover,
