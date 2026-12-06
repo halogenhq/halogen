@@ -5,7 +5,6 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { textColor } from '@/components/columns/color';
 import { isBlank } from '@/components/columns/placeholder';
 import {
-    copyText,
     FONT_FAMILIES,
     FONT_WEIGHTS,
     TEXT_SIZES,
@@ -16,6 +15,7 @@ import {
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { copyText } from '@/lib/clipboard';
 import { useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
