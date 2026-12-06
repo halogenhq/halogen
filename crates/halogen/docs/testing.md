@@ -33,7 +33,7 @@ The module holds:
 
 - request helpers named after a resource's handlers, such as `app.halogen().edit::<PostResource>(post.id)`, which build the panel's URLs and set the table's search, sort and filters by the model's columns;
 - `FormData`, the typed input of a create, an update, a live field's change and a form action's run;
-- `assert_halogen()`, which reads a Halogen page for assertions named as Filament's are, in snake case, such as `assert_can_see_table_records` and `assert_notified`;
+- `assert_halogen()`, which reads a Halogen page for assertions named as Filament's are, in snake case, such as `assert_can_see_table_records` and `assert_notified`, and checks that the page's props are the ones its renderer is typed by;
 - `assert_panel_boots` and `assert_plugin_conforms`, the panel's boot checks as tests;
 - `assert_resource_smoke`, which runs a resource through its list, its pages and its writes, and checks that the panel refuses what the policy denies;
 - `assert_schema_snapshot`, which keeps each role's view of a resource in a file;
@@ -76,14 +76,15 @@ Each generator starts the tests of what it generates, in a file under `tests/` t
 | `halogen:install` | `tests/panel_boots.rs`, which runs the [boot check](#the-boot-check) |
 | `make:halogen-resource --generate` | `tests/<records>_resource.rs`, as `tests/posts_resource.rs`, with the resource's [smoke test](#smoke-tests) and [schema snapshot](#schema-snapshots) |
 | `make:halogen-action` | `tests/<action>_action.rs`, which runs the action on a record, or on a selection with `--bulk`, or from a schema page's header with `--page`, and asserts on its answer |
-| `make:halogen-plugin` | `tests/<plugin>_plugin.rs`, which asserts that the plugin [conforms](#the-boot-check) |
+| `make:halogen-plugin` | `tests/<plugin>_plugin.rs`, which asserts that the plugin [conforms](#the-boot-check) with the panel's renderer |
 
 The generated resource and action tests sign in a user from the user model's factory and work on records from the resource model's factory; the command warns when one of those models has no factory yet.
 
 ## The boot check
 
-The panel examines its resources, pages and plugins while the application boots. If anything is wrong, the boot fails once, with a report of every problem:
+The panel examines its renderer, resources, pages and plugins while the application boots. If anything is wrong, the boot fails once, with a report of every problem:
 
+- no renderer, a renderer built for another schema version, or a renderer whose bundle lacks a file that every renderer builds (`app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`) or the entry of a module that the page's import map shares;
 - a slug that two resources or pages share, or that one of the panel's own routes uses, such as `login`;
 - a label or title that is empty;
 - a relationship field, filter or relation manager whose related model has no resource in the panel;
@@ -103,9 +104,13 @@ the panel at `/admin` can't boot:
 
 `assert_panel_boots(&panel)` runs every check that depends on the code alone, which is all of them except the configuration's, and panics with the same report. It registers the panel's plugins with their default config sections. `halogen:install` puts it in `tests/panel_boots.rs`, so `cargo test` finds the mistake before a deploy does.
 
-`assert_plugin_conforms::<User, P>()` tests the plugin `P` alone, in a panel of its own whose user model is `User`. It passes when the plugin targets this Halogen's schema version, boots with its default config section, lists each component it renders in one of its asset modules, and gives every resource and render hook a schema that survives a round trip through the schema types that the renderer is generated from.
+`assert_plugin_conforms::<User, P, R>()` tests the plugin `P` alone, in a panel of its own whose user model is `User` and whose renderer is `R`, such as `halogen_react::React`. It passes when the plugin targets this Halogen's schema version, boots with its default config section, lists each component it renders in one of its asset modules, and gives every resource and render hook a schema that survives a round trip through the schema types that the renderer is generated from.
 
 ```rust,no_run,test_harness
+use app::admin::plugins::Redirects;
+use app::models::User;
+use halogen_react::React;
+
 #[test]
 fn panel_boots() {
     halogen::testing::assert_panel_boots(&app::admin::panel());
@@ -113,7 +118,7 @@ fn panel_boots() {
 
 #[test]
 fn the_redirects_plugin_conforms() {
-    halogen::testing::assert_plugin_conforms::<app::models::User, app::admin::plugins::Redirects>();
+    halogen::testing::assert_plugin_conforms::<User, Redirects, React>();
 }
 ```
 
@@ -202,7 +207,9 @@ For the framework's `from` and for `submitted_from`, `index_url`, `create_url`, 
 
 ## Asserting on pages
 
-`response.assert_halogen()` reads the Inertia page in a response, like the framework's `assert_inertia()`, and gives an `AssertableHalogenPage`. Prefer it to `assert_inertia().component("Halogen/…")`: the framework's `component` checks for a page file under your `resources/js/pages`, and Halogen's pages ship in its own bundle. A redirect has no page, so `assert_halogen()` panics on one and says what status it had and where it pointed; send such a request with `follow_redirects()` to reach the page behind it.
+`response.assert_halogen()` reads the Inertia page in a response, like the framework's `assert_inertia()`, and gives an `AssertableHalogenPage`. Prefer it to `assert_inertia().component("Halogen/…")`: the framework's `component` checks for a page file under your `resources/js/pages`, and Halogen's pages ship in its renderer's bundle. A redirect has no page, so `assert_halogen()` panics on one and says what status it had and where it pointed; send such a request with `follow_redirects()` to reach the page behind it.
+
+Reading one of Halogen's own pages also checks its props. Each page has a props type in `halogen::schema::props`, such as `ResourcesIndexProps` for `Halogen/Resources/Index`, from which the renderer's TypeScript types are generated, and the page's props must read as that type with no key besides it and the framework's own. A prop renamed on the server, or in the props type, fails the test that reads the page, as it fails the renderer's type check. A partial reload's page holds the props it asked for, and a page of your own, such as a [custom page](plugins.md#custom-pages), has props of its own and isn't checked.
 
 `resource::<PostResource>()` checks the page's resource by its slug and types the page by that resource for the rest of the chain. From then on, the assertions that name model columns take them typed, as `assert_table_column_exists(Post::title)` and `assert_has_form_errors([Post::title])`, so a column of another model doesn't compile. Fields, filters and entries go by text: a field can be virtual, a filter can be a query filter or a relation's, and an entry can show a relation's column, as `user__name`, or a computed state.
 
@@ -1519,7 +1526,7 @@ Relation managers and schema pages:
 | `import_row::<R>(&user, cells, mapping).await` | Writes one row of `R`'s import as `user`, and answers an `ImportOutcome` (see [Exports and imports](#exports-and-imports)). |
 | `export_rows::<R>(&user).await` | Reads the rows of `R`'s export as `user`, for the records that the query string selects. |
 | `assert_panel_boots(&panel)` | Asserts that the panel boots (see [The boot check](#the-boot-check)). |
-| `assert_plugin_conforms::<User, P>()` | Asserts that the plugin `P` meets the panel's contract. |
+| `assert_plugin_conforms::<User, P, R>()` | Asserts that the plugin `P` meets the panel's contract in a panel drawn by the renderer `R`. |
 | `assert_resource_smoke::<R>(&app, &user, denied, factory).await` | Asserts that `R` works end to end and refuses what its policy denies (see [Smoke tests](#smoke-tests)). |
 | `assert_schema_snapshot::<R>(&user, role).await` | Asserts that `role`'s view of `R` matches `tests/snapshots/<slug>.<role>.json` (see [Schema snapshots](#schema-snapshots)). |
 | `assert_write_event::<E>(&events, matches)` | Asserts that a matching write event `E` was dispatched. |
