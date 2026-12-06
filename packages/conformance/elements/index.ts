@@ -32,7 +32,7 @@ class ConformanceField extends HTMLElement {
         this.#input.value = typeof value === 'string' ? value : '';
     }
 
-    set ariaDescribedBy(ids: string | undefined) {
+    set describedBy(ids: string | undefined) {
         if (ids) this.#input.setAttribute('aria-describedby', ids);
         else this.#input.removeAttribute('aria-describedby');
     }

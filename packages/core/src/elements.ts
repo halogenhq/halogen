@@ -13,8 +13,9 @@ import type { BreadcrumbItem } from './types';
 // again in place on each render, so the element defines a property, such as a setter that renders again, for each prop
 // it reads. The element renders into its light DOM, where the panel's label and descriptions can name its control and
 // the theme's utilities style it. The platform's `connectedCallback` and `disconnectedCallback` are its mount and
-// unmount. Two props take other names than a renderer's component gets, since the element has properties of those
-// names already: a field's `id` is `controlId`, and a page's `title` is `pageTitle`.
+// unmount. Three props take other names than a renderer's component gets: a field's `id` is `controlId` and a page's
+// `title` is `pageTitle`, since the element has properties of those names already, and a field's `ariaDescribedBy` is
+// `describedBy`, since a renderer may reject a camelCase `aria` prop as a misspelt ARIA attribute.
 
 /** The event that a field element dispatches, bubbling, with its value as `detail`, which the form writes. */
 export const HALOGEN_CHANGE = 'halogen-change';
@@ -24,11 +25,15 @@ export const HALOGEN_LAYOUT = 'halogen-layout';
 
 /**
  * A field's control: the field's schema, its value, the id that its label names, as `controlId`, the ids that describe
- * it, its error and whether it is disabled. It dispatches `halogen-change` with a value, and the panel marks it touched
- * on the native `focusout`. The panel renders the label, the helper text and the error around it.
+ * it, as `describedBy`, its error and whether it is disabled. It dispatches `halogen-change` with a value, and the
+ * panel marks it touched on the native `focusout`. The panel renders the label, the helper text and the error around
+ * it.
  */
 export type HalogenFieldElement<P = unknown> = HTMLElement &
-    Omit<CustomFieldProps<P>, 'id' | 'onChange' | 'onBlur'> & { controlId: string };
+    Omit<CustomFieldProps<P>, 'id' | 'ariaDescribedBy' | 'onChange' | 'onBlur'> & {
+        controlId: string;
+        describedBy: CustomFieldProps<P>['ariaDescribedBy'];
+    };
 
 /** A table cell: its column's schema, the record's value and the record. */
 export type HalogenColumnElement<P = unknown> = HTMLElement & CustomColumnProps<P>;

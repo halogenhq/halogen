@@ -27,8 +27,8 @@ class {{ name }} extends HTMLElement {
         this.#input.id = id;
     }
 
-    /** @param {Field['ariaDescribedBy']} ids */
-    set ariaDescribedBy(ids) {
+    /** @param {Field['describedBy']} ids */
+    set describedBy(ids) {
         if (ids) this.#input.setAttribute('aria-describedby', ids);
         else this.#input.removeAttribute('aria-describedby');
     }
