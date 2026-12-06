@@ -20,7 +20,8 @@ sqlite = ["laravel-rust/database-sqlite"]
 [dependencies]
 # Quotes the lines of a writer's fee statement, which a staff action streams.
 csv = "1.4.0"
-halogen ={ path = "../../crates/halogen" }
+halogen = { path = "../../crates/halogen" }
+halogen-react = { path = "../../crates/halogen-react" }
 laravel-rust.workspace = true
 mimalloc = "0.1"
 serde.workspace = true

@@ -14,6 +14,7 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Widget, Widgets};
 use halogen::{AssetModule, Panel, Plugin};
+use halogen_react::React;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -22,7 +23,7 @@ use crate::support::staff;
 
 #[test]
 fn the_redirects_plugin_conforms() {
-    assert_plugin_conforms::<User, Redirects>();
+    assert_plugin_conforms::<User, Redirects, React>();
 }
 
 #[test]

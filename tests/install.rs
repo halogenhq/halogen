@@ -81,7 +81,7 @@ impl Skeleton {
             .for_testing(env!("CARGO_MANIFEST_DIR"))
             .with_env("APP_BASE_PATH", self.0.to_string_lossy())
             .with_providers(|providers| {
-                providers.add(halogen::HalogenServiceProvider);
+                providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
             })
             .create()
     }
@@ -121,7 +121,7 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         app_rs.contains(
             "        .with_providers(|providers| {
             providers.add(admin::panel());
-            providers.add(halogen::HalogenServiceProvider);
+            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
         })"
         ),
         "{app_rs}"
@@ -296,7 +296,7 @@ async fn lets_in(env: &str, user: &User) -> bool {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("APP_ENV", env)
         .with_providers(|providers| {
-            providers.add(halogen::HalogenServiceProvider);
+            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
         })
         .create()
         .scope(async || AdminPolicy::view_panel(user))
@@ -326,7 +326,7 @@ async fn make_halogen_widget_writes_each_kind_of_widget() {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("APP_BASE_PATH", base.to_string_lossy())
         .with_providers(|providers| {
-            providers.add(halogen::HalogenServiceProvider);
+            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
         })
         .create();
     let generated = |file: &str| fs::read_to_string(base.join("src/admin/widgets").join(file)).unwrap();
@@ -410,7 +410,7 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("APP_BASE_PATH", base.to_string_lossy())
         .with_providers(|providers| {
-            providers.add(halogen::HalogenServiceProvider);
+            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
         })
         .create();
 
