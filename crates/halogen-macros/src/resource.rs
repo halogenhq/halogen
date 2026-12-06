@@ -1103,10 +1103,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     } else {
         database_transactions.clone()
     };
+    // A form that `form_locked` locks is checked again on the row locked in the update's
+    // transaction, so that a write that locks it, such as an issue's send, can't come between.
+    let has_form_locked = function("form_locked").is_some();
     // A save that links records through a `#[belongs_to_many]` field, or writes those of a has-many
     // repeater, always runs in a transaction too, so that a sync or a related record that fails
     // rolls the whole write back.
     let (store_transactions, update_transactions) = if many.is_empty() && has_many.is_empty() {
+        let update_transactions = match has_form_locked {
+            true => quote!({
+                let _ = #update_transactions;
+                true
+            }),
+            false => update_transactions,
+        };
         (database_transactions.clone(), update_transactions)
     } else {
         (
@@ -1127,14 +1137,26 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         (false, true) => quote!(let mut checked_children = ::core::option::Option::None;),
         (false, false) => quote!(let checked_children = ::core::option::Option::None;),
     };
+    // Inside the write's transaction, the row stays locked until it ends, so that no other save
+    // comes between the checks and the write. The locked row is authorized again, since a save that
+    // came first may have taken it out of the user's reach.
+    let lock_record = quote! {
+        record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
+        trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
+    };
+    let check_form_locked = has_form_locked.then(|| {
+        quote! {
+            #lock_record
+            if let ::core::option::Option::Some(reason) = form_locked(&record, user).await {
+                return ::core::result::Result::Err(::laravel::abort_with(409, reason));
+            }
+        }
+    });
+    let lock_versioned = (!has_form_locked).then(|| lock_record.clone());
     let check_version = version_check.then(|| {
         quote! {
-            // Inside the write's transaction, the row stays locked until it ends, so that no other
-            // save comes between the check and the write. The locked row is authorized again, since
-            // a save that came first may have taken it out of the user's reach.
             if let ::core::option::Option::Some(version) = &version {
-                record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                #lock_versioned
                 let #extended_mut theirs = edit_record(self, &record)?;
                 #child_theirs
                 let current = version_of(&record, &theirs);
@@ -1755,6 +1777,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let mut files = ::halogen::form::StoredFiles::default();
                     #child_keys
                     let updated = transaction(#update_transactions, async || {
+                        #check_form_locked
                         #declare_checked
                         #check_version
                         let mut form = trace

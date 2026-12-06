@@ -4,16 +4,20 @@
 
 use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
-use app::models::{HeadingBlock, Issue, IssueSection, IssueStatus, Role, StoryBlock, Subscriber, SubscriberStatus};
-use halogen::Status;
+use app::models::{
+    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Role, StoryBlock, Subscriber, SubscriberStatus, User,
+};
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
+use halogen::{Resource, Status};
 use laravel::db::Json;
 use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::support::staff;
 
@@ -37,7 +41,7 @@ fn issue(number: i32, sections: Value) -> Value {
 }
 
 /// A wizard step's request: a Precognition request that validates only `fields`.
-fn step(request: TestRequest, user: &app::models::User, fields: &str) -> TestRequest {
+fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
     request
         .acting_as(user)
         .header("accept", "application/json")
@@ -693,5 +697,44 @@ async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application
     };
     assert_eq!(subjects(SortDirection::Asc).await, ["Unscheduled", "Sooner", "Later"]);
     assert_eq!(subjects(SortDirection::Desc).await, ["Unscheduled", "Later", "Sooner"]);
+    Ok(())
+}
+
+// A test runs on one connection, so the fixture below stands in for the send that races a save: the
+// lock's check on the issue as the save first read it sends the issue, as a concurrent "Send" would.
+// The save reads the issue again, locked, inside its transaction, and checks the lock again there.
+
+#[halogen::resource(model = Issue, policy = IssuePolicy, user = User, slug = "contested-issues")]
+impl ContestedIssueResource {
+    fn form(form: Form<Issue>) -> Form<Issue> {
+        form.components((TextInput::new(Issue::subject).required(),))
+    }
+
+    fn table(table: Table<Issue>) -> Table<Issue> {
+        table.columns((TextColumn::new(Issue::subject),))
+    }
+
+    async fn form_locked(issue: &Issue, _user: &User) -> Option<String> {
+        let mut sending = Issue::find_or_fail(issue.id).await.expect("the issue");
+        sending.update().status(IssueStatus::Sent).await.expect("the send");
+        (issue.status == IssueStatus::Sent).then(|| "This issue has been sent, so it can't change.".to_owned())
+    }
+}
+
+#[laravel::test]
+async fn a_save_without_a_version_checks_the_lock_again_once_it_holds_the_issue(
+    _app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let issue = create!(Issue::factory() { subject: "Draft", status: IssueStatus::Draft }).await?;
+    let mut input = Map::new();
+    input.insert("subject".to_owned(), json!("Changed"));
+
+    let updated = ContestedIssueResource::new()
+        .update(&editor, &issue.id.to_string(), input, &[], false)
+        .await;
+    assert_eq!(updated.err().map(|error| error.status().as_u16()), Some(409));
+    let issue = Issue::find_or_fail(issue.id).await?;
+    assert_eq!((issue.subject.as_str(), issue.status), ("Draft", IssueStatus::Sent));
     Ok(())
 }

@@ -237,7 +237,8 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// An optional `fn form_locked(record: &Post, user: &User) -> Option<String>`, which may be
 /// `async`, locks the record's form while it gives a reason: the edit page shows every field
 /// read-only under a warning with the reason, and an update answers `409` with it, before it
-/// validates anything.
+/// validates anything. The update checks it again on the record that it reads locked in its
+/// transaction, so that a write that locks the form, such as a send, can't come between.
 ///
 /// Optional `fn create_page_redirect(record: &Post) -> ResourcePage<'_, i64>` and
 /// `fn edit_page_redirect` choose the page that the create and edit pages go to once they save,
