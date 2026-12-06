@@ -75,7 +75,10 @@ test('the posts table', async ({ page, browser, run }) => {
     // follows the measured load, which grew with UI SDK's kernel, which the login form's input and checkbox read (P58
     // T58.4: 149.8 KB before the switch, 162.7 KB after), and with the renderer contract's entries of core and of
     // Inertia's core, which load with the shell (P63 T63.4: 167.9 KB), and with the login form, which the page builds
-    // from its typed schema and draws through the form renderer and its fields (P14 T14.7: 297.3 KB).
+    // from its typed schema and draws through the form renderer and its fields (P14 T14.7: 297.3 KB). The form renderer
+    // loads each control and layout beyond the basic ones from a chunk of its own, so the login form loads its text
+    // inputs and checkbox alone (P6, P28, P29, P48: about 372 KB with the wave's controls in the first load, 225.8 KB
+    // after the split).
     await page.goto('/admin/login');
     await page.getByLabel('Email address').waitFor();
     let initial = 0;
@@ -88,7 +91,7 @@ test('the posts table', async ({ page, browser, run }) => {
         [...scripts].some((url) => new URL(url).pathname === '/build/halogen-extensions.js'),
         "the first load includes the demo's asset module",
     ).toBe(true);
-    expect(initial, 'the first load needs under 300 KB of gzipped JavaScript').toBeLessThan(300 * 1024);
+    expect(initial, 'the first load needs under 240 KB of gzipped JavaScript').toBeLessThan(240 * 1024);
     await logIn(page);
 
     // The sidebar stays mounted across visits.
