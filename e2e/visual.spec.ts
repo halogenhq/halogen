@@ -3,10 +3,11 @@
 // light and dark mode, on a phone (390 px) and a tablet (834 px), both touch, and a desktop (1440 px). The browser is
 // Playwright's Linux image (playwright.config.ts), in UTC and US English, with reduced motion so that the charts draw
 // at once. The seed dates its records from the day of the run, so whatever shows a date or follows the calendar is
-// masked: every `<time>`, which `visual.css` holds at one width, a chart's dates, the audience's monthly growth and
-// this month's writer fees; the daily and weekly charts count back from the day of the run and stay. The screenshots
-// come first in the run, on the seed as it is. Each renderer has its own baselines, under its project's name, and
-// `npx playwright test --project=react visual --update-snapshots` writes React's again.
+// masked or hidden: every `<time>`, which `visual.css` holds at one width, the audience's monthly growth and this
+// month's writer fees are masked, and `visual.css` hides a chart's dates; the daily and weekly charts count back from
+// the day of the run and stay. The screenshots come first in the run, on the seed as it is. Each renderer has its own
+// baselines, under its project's name, and `npx playwright test --project=react visual --update-snapshots` writes
+// React's again.
 import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
@@ -28,10 +29,6 @@ const widget = (root: Page | Locator, heading: string) => root.getByRole('region
 /** What shows the day of the run, or follows the calendar, in `root`. */
 const dated = (root: Page | Locator): Locator[] => [
     root.getByRole('time', { includeHidden: true }),
-    // A chart's dates, which its drawing, hidden from assistive technology, writes along its axis: Recharts names the
-    // group of the axis's labels by its class, and no role reaches it.
-    // eslint-disable-next-line playwright/no-raw-locators
-    root.locator('.recharts-xAxis-tick-labels'),
     widget(root, 'Audience growth').getByRole('img', { includeHidden: true }),
     widget(root, 'Writer fees this month').getByRole('definition'),
 ];
