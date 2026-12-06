@@ -118,7 +118,7 @@ pub trait BoundRelation<U>: Resource<U> {
     ) -> BoxFuture<'a, ()>;
 
     /// The records that the header action named `action` may link, at most
-    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them: those of the related resource's query
+    /// [`OPTIONS_LIMIT`] of them: those of the related resource's query
     /// scope that the owner isn't related to yet, whose title contains `search`, labelled by it.
     fn linkable<'a>(
         &'a self,

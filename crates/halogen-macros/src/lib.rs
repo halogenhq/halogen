@@ -390,6 +390,13 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// - `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>`, the selection's, with
 ///   `DetachBulkAction`, `DissociateBulkAction`, `DeleteBulkAction` and the host's own.
 ///
+/// Two optional functions of the owner shape the tab:
+///
+/// - `async fn badge(owner: &User) -> laravel::Result<Option<Badge>>`, possibly not `async`, the tab's
+///   badge, which the page loads after it shows.
+/// - `fn is_visible(owner: &User) -> bool`, whether the owner has the tab at all. A hidden manager's
+///   endpoints are a `404`.
+///
 /// A host action runs under its own `authorize` and the related policy's `update`. Attaching and
 /// detaching compile only for a `#[belongs_to_many]` relation; associating and dissociating write the
 /// related records' foreign key, which `foreign_key` names, and dissociating needs it nullable.

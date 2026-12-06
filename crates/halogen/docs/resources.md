@@ -167,7 +167,7 @@ The macro's arguments, with what each one is when left out:
 | `record_actions(actions: Actions<Self>) -> Actions<Self>` | The [actions](actions.md#record-actions) of each row of the list. |
 | `toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` | The table's toolbar, with the [bulk actions](actions.md#bulk-actions) on the selected rows and the actions that run on no record. |
 | `index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions` | The header's actions on the list, the create page, the edit page and the View page, each as an `Actions<Self>` (see [Listing a resource's actions](actions.md#listing-a-resources-actions)). |
-| `relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>` | The [relation managers](#relation-managers) whose tabs sit under the edit and View pages. |
+| `relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>` | The [relation managers](#relation-managers) of the edit and View pages, under the record or in tabs beside it. |
 | `header_widgets`, `footer_widgets` | The [widgets](panel.md#widgets) above and below the list and the record's pages. |
 | `navigation_badge(user: &User) -> laravel::Result<Option<Badge>>` | The badge on the sidebar's item (see [Labels, URLs and navigation](#labels-urls-and-navigation)). |
 | `export`, `import` | The [export and the import](#exports-and-imports) of the list. |
@@ -787,20 +787,20 @@ The other listeners run once the transaction commits. A job that a hook dispatch
 
 ## Relation managers
 
-A relation manager shows a record's related records, such as a post's tags, in a tab under its edit and View pages. The generator writes one from the relation:
+A relation manager shows a record's related records, such as a post's tags, in a table under its edit and View pages. The generator writes one from the relation:
 
 ```shell
 laravel make:halogen-relation-manager Post tags --generate
 ```
 
-It reads the `tags` relation of `Post`, writes `TagsRelationManager` with a form and a table of `Tag` in `src/admin/relation_managers/tags.rs`, and adds it to `PostResource`. The Forge's manager attaches existing tags, creates tags and detaches them, while the tags themselves stay:
+It reads the `tags` relation of `Post`, writes `TagsRelationManager` with a form and a table of `Tag` in `src/admin/relation_managers/tags.rs`, and adds it to `PostResource`. The Forge's manager creates tags, attaches existing ones, which editors know by their handle as often as by their name, and detaches them one at a time, or several at once when a post is retagged, while the tags themselves stay:
 
 ```rust
 # use app::*;
 use halogen::Icon;
-use halogen::action::{AttachAction, CreateAction, DetachAction, EditAction};
+use halogen::action::{Actions, AttachAction, BulkActions, CreateAction, DetachAction, DetachBulkAction, EditAction};
 use halogen::form::{Form, TextInput};
-use halogen::relation_manager::{HeaderActions, RecordActions, RelationManagers};
+use halogen::relation_manager::{HeaderActions, RelationManagers};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, Tag};
@@ -821,12 +821,19 @@ impl TagsRelationManager {
         ))
     }
 
+    /// Editors know a tag by its handle as often as by its name.
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-        actions.add::<CreateAction>().add::<AttachAction>()
+        actions
+            .add::<CreateAction>()
+            .add_with::<AttachAction>(|attach| attach.preload().search_columns([Tag::handle, Tag::name]))
     }
 
-    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<EditAction>().add::<DetachAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DetachBulkAction>()
     }
 }
 
@@ -847,15 +854,72 @@ impl PostResource {
 # fn main() {}
 ```
 
-A resource's `managers.add` compiles only with a manager of its own model. The panel needs a resource of the related model, since that resource is what the manager reads through: the tab lists the post's tags that the tags resource gives the user, under that resource's `query` scope and policy, and the related policy's `view_any` authorizes the tab. Everything else follows the owner's authorization. A manager writes on the edit page, which the owner's `update` authorizes, and attaches to the post a tag created there; on the View page, it only shows its records. The tab's table loads the first time the tab shows, unless `managers.add_with::<MeetupsRelationManager>(RelationManager::eager)` sends it with the page, as a venue's meetups come.
+A resource's `managers.add` compiles only with a manager of its own model. The panel needs a resource of the related model, since that resource is what the manager reads through: the table lists the post's tags that the tags resource gives the user, under that resource's `query` scope and policy, and the related policy's `view_any` authorizes the manager. Everything else follows the owner's authorization. A manager writes on the edit page, which the owner's `update` authorizes, and attaches to the post a tag created there; on the View page, it only shows its records.
 
-The header offers New and each row Edit and Delete, unless the manager lists its own in `header_actions` and `record_actions`. Their `HeaderActions<Self>` and `RecordActions<Self>` are typed by the manager, as a resource's `Actions<Self>` is by the resource. The header takes `CreateAction`, `AttachAction` and `AssociateAction`, and the rows take `EditAction`, `DeleteAction`, `DetachAction` and `DissociateAction`:
+A manager lists its table's actions in three lists typed by the manager, as a resource's are by the resource:
 
-- Only a `#[belongs_to_many]` relation compiles with attaching and detaching.
-- Associating and dissociating write the related records' foreign key, which the macro's `foreign_key = Post::reviewer_id` names, as The Forge's editors assign a colleague the posts to review and release them. Dissociating needs the key to be nullable.
-- An edit, an attach, a detach, an associate and a dissociate each ask the related policy's `update` of the record.
+| Function | What it takes | Without it |
+|---|---|---|
+| `header_actions(actions: HeaderActions<Self>)` | `CreateAction`, `AttachAction` and `AssociateAction` | New |
+| `record_actions(actions: Actions<Self>)` | `EditAction`, `ViewAction`, `DeleteAction`, `DetachAction`, `DissociateAction` and the host's own [actions](actions.md#record-actions) | Edit and Delete |
+| `toolbar_actions(actions: BulkActions<Self>)` | `DeleteBulkAction`, `DetachBulkAction`, `DissociateBulkAction` and the host's own [bulk actions](actions.md#bulk-actions) | Nothing |
 
-The `#[halogen::relation_manager]` macro requires `relationship`, and takes `user`, the tab's `label` and `icon`, `model_label` and `plural_model_label`, `record_title_attribute`, which attaching and associating search by, `foreign_key`, and four arguments of the resource's macro: `without_projection`, `database_transactions`, `version` and `without_version_check`. A manager builds its table with a resource's builders, and declares hooks, changes to the form's data, toasts, `#[filter]` methods and `rules` that work as a resource's do. Its modal's toasts say "Created." and "Saved.", unless its `created_notification` or `saved_notification` says otherwise.
+Only a `#[belongs_to_many]` relation compiles with attaching and detaching. Associating and dissociating write the related records' foreign key, which the macro's `foreign_key = Post::reviewer_id` names, as The Forge's editors assign a colleague the posts to review and release them, and dissociating needs the key to be nullable. An edit, an attach, a detach, an associate and a dissociate each ask the related policy's `update` of the record, and a bulk detach or dissociate asks it of each selected record, while a delete asks the related policy's `delete`.
+
+A host's action runs in a manager's rows once it implements `Action` for the manager, as The Forge's `Publish` implements `Action<PostsRelationManager>` beside `Action<PostResource>`, so that an editor publishes a writer's draft from the writer's staff record. It runs on the manager's records alone, under its own `authorize` and the related policy's `update`, dispatches its `ActionRan` as it does on a resource's list, and refreshes the manager's table. A host's bulk action implements `BulkAction` for the manager the same way.
+
+`ViewAction` opens a record read-only in a modal of the manager's form, as The Forge's reviewers read a draft's title and excerpt from their own staff record. On the owner's View page, the rows keep their `ViewAction` alone, and the header and the toolbar show nothing.
+
+`add_with` sets how the modal of a header's action shows, and what Attach and Associate pick from:
+
+- `slide_over()` and `modal_width(Width::..)` show the modal as a slide-over or at a width.
+- `preload()` lists the records as the picker opens, rather than once the user types.
+- `search_columns([Tag::handle, Tag::name])` searches those columns rather than the manager's `record_title_attribute`.
+- `options_scope(|query, user| ..)` narrows the records that the picker offers, within the related resource's scope. The Forge's editors assign reviews from the unpublished posts alone.
+- `allow_duplicates()` lets Attach link a record that the owner already has, for a join table that holds a pair more than once.
+
+The panel fails to boot when Create sets one of the picker's options, or anything but Attach allows duplicates. A row's action takes its modal's options from its definition, as it does anywhere: The Forge's community team cancels a meetup in a slide-over from its venue's page, with the `CancelMeetup` action of its meetups manager. The create modal offers "Create & create another" unless the manager's table sets `without_create_another()`.
+
+A manager may give its tab a badge and decide whether the owner has the tab at all, from the owner record. `badge(owner)` returns a `laravel::Result<Option<Badge>>` and may be `async`; the page loads the badges after it shows, so a slow count never holds up a visit. `is_visible(owner)` returns whether the owner has the manager, and the endpoints of a manager that it hides answer `404`. The Forge's staff records count a writer's posts, while a moderator, who writes none, has no Posts tab:
+
+```rust
+# use app::*;
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+use halogen::{Badge, Icon};
+
+use crate::models::{Post, User};
+
+/// A writer's work, under their staff record.
+#[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title, icon = Icon::Newspaper)]
+impl PostsRelationManager {
+    async fn badge(owner: &User) -> laravel::Result<Option<Badge>> {
+        let posts = owner.posts().count().await?;
+        Ok((posts > 0).then(|| Badge::new(posts)))
+    }
+
+    fn is_visible(owner: &User) -> bool {
+        owner.role.can_edit() || owner.role.is_writer()
+    }
+
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required().max_length(255),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+A record with one manager shows it as a section under its heading, and a record with several shows a tab for each, which the URL's `relation` query names. The resource arranges them in `relation_managers`:
+
+- `managers.group(RelationGroup::new("Writing").icon(Icon::Newspaper).add::<PostsRelationManager>().add::<ReviewsRelationManager>())` puts several managers in one tab, one under the other, each under its heading, with the badges of each. The group's slug names its tab.
+- `managers.combine_with_form_tabs()` puts the record's form, or on the View page its infolist, in the first tab, so that the managers' tabs follow it in one row.
+- A tab's tables load the first time the tab shows, unless `managers.add_with::<MeetupsRelationManager>(RelationManager::eager)` sends the manager's table with the page, as a venue's meetups come. A link that names a tab gets that tab's tables with the page.
+
+The `#[halogen::relation_manager]` macro requires `relationship`, and takes `user`, the tab's `label` and `icon`, `model_label` and `plural_model_label`, `record_title_attribute`, which attaching and associating search by unless `search_columns` says otherwise, `foreign_key`, and four arguments of the resource's macro: `without_projection`, `database_transactions`, `version` and `without_version_check`. A manager builds its table with a resource's builders, and declares hooks, changes to the form's data, toasts, `#[filter]` methods and `rules` that work as a resource's do. Its modal's toasts say "Created." and "Saved.", unless its `created_notification` or `saved_notification` says otherwise.
 
 A manager can't declare what belongs to the related model's resource, and the compile error points to that resource: a `query` scope, an `infolist`, an export, an import and a `navigation_badge`. Nor can it declare what needs pages of its own: `create_page_redirect` and `edit_page_redirect`, since its modal stays on the owner's page, and a page's header actions, such as `index_header_actions`. Its forms take the related model's columns alone, without extra inputs or a lock.
 

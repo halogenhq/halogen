@@ -1134,25 +1134,30 @@ async fn locate_on_map_pins_the_address(app: Application) -> laravel::Result<()>
 
 ## Relation managers
 
-`relation_manager::<StaffResource, PostsRelationManager>(key)` returns a `TestRelationManager`, which sends its requests to a [relation manager](resources.md#relation-managers) on the edit page of the record whose route key is `key`. A manager of another model's relation fails to compile.
+`relation_manager::<StaffResource, PostsRelationManager>(key)` returns a `TestRelationManager`, which sends its requests to a [relation manager](resources.md#relation-managers) of the record whose route key is `key`. A manager of another model's relation fails to compile, and so does an action that isn't the manager's.
 
-`page()` opens the edit page on the manager's tab, so the page comes with the manager's table, under the prop that `prop()` names. `reload(version)` asks for that prop alone, as the tab's `<WhenVisible>` does, with the panel's asset version taken from a page's `page().version`. `search`, `sort`, `filter` and `query` put the table's state under the relation's name, as `posts[search]`, and `sort` and `filter` take columns of the related model, as `sort(Post::title, SortDirection::Asc)`.
+`page()` opens the edit page on the manager's tab, so the page comes with the manager's table, under the prop that `prop()` names. `reload(version)` asks for that prop alone, as the tab does when it first shows, with the panel's asset version taken from a page's `page().version`. `search`, `sort`, `filter` and `query` put the table's state under the relation's name, as `posts[search]`, and `sort` and `filter` take columns of the related model, as `sort(Post::title, SortDirection::Asc)`.
 
-Writes through the manager take a `FormData` of the related model:
+The tabs' badges come after the page, in the deferred prop `relationManagerBadges`, keyed by each manager's relation. The page leaves it out, for `missing`, and the framework's `deferred("default", &["relationManagerBadges"]).load_deferred_props()` fetches it as the browser does. A manager that its `is_visible` hides from the owner has no tab, and its requests answer `404`.
+
+The requests to the manager take a `FormData` of the related model, and the actions' input as their modals collect it:
 
 - `store(input)` creates a related record, as the create modal does;
-- `edit(key)` fetches the record of the edit modal as JSON, and `update(key, input)` saves it;
-- `call_action::<A>(key)` runs a row action, such as `DetachAction`, on a related record;
-- `link::<A>(keys)` runs `AttachAction` or `AssociateAction` on the records to link, and `linkable::<A>(search)` fetches the records that the action can link;
+- `edit(key)` fetches the record of the edit modal as JSON, `update(key, input)` saves it, and `view(key)` fetches the record that `ViewAction`'s modal shows;
+- `call_action::<A>(key, input)` runs a row action on a related record, a built-in one such as `DetachAction` or one of the host's, such as `Publish`;
+- `call_bulk_action::<A>(keys, input)` runs a toolbar action, such as `DetachBulkAction`, on the selected related records;
+- `link::<A>(keys)` runs `AttachAction` or `AssociateAction` on the records to link, and `linkable::<A>(search)` fetches the records that the action's picker offers, under its `search_columns` and `options_scope`;
 - `options(field, search)` fetches the options of a relationship select in the manager's form.
 
-Each request checks the owner record as its edit page would, so a user who may not update the owner gets a `403`.
+Each request checks the owner record as its page would: `view` as the View page does, and every other request as the edit page does, so a user who may not update the owner gets a `403` from a write. A related record outside the manager's records answers `404`, and an action that the record doesn't offer, or that the View page doesn't show, answers `403`.
 
 ```rust,no_run,test_harness
+use app::admin::actions::{Publish, PublishInput};
 use app::admin::relation_managers::{PostsRelationManager, TagsRelationManager};
 use app::admin::resources::{PostResource, StaffResource};
 use app::models::{Post, Tag, User};
-use halogen::action::{AttachAction, DeleteAction};
+use halogen::Status;
+use halogen::action::{AttachAction, DetachBulkAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -1167,14 +1172,21 @@ async fn an_editor_manages_a_writers_posts(app: Application) -> laravel::Result<
     let page = posts.clone().search("draft").page().acting_as(&editor).await.assert_halogen();
     page.equals(&format!("{}.query.search", posts.prop()), "draft");
 
-    posts.clone().store(FormData::new().set(Post::title, "Hello")).acting_as(&editor).await.assert_redirect();
-    posts.call_action::<DeleteAction>(post.id).acting_as(&editor).await.assert_redirect();
+    posts.store(FormData::new().set(Post::title, "Hello")).acting_as(&editor).await.assert_redirect();
+    posts
+        .call_action::<Publish>(post.id, PublishInput { published_at: None })
+        .acting_as(&editor)
+        .from(&posts.page_url())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Published.");
 
     let rust = create!(Tag::factory() { name: "Rust" }).await?;
     let mine = create!(Post::factory() { user: &editor }).await?;
-    app.halogen()
-        .relation_manager::<PostResource, TagsRelationManager>(mine.id)
-        .link::<AttachAction>([rust.id])
+    let tags = app.halogen().relation_manager::<PostResource, TagsRelationManager>(mine.id);
+    tags.link::<AttachAction>([rust.id]).acting_as(&editor).await.assert_redirect();
+    tags.call_bulk_action::<DetachBulkAction>([rust.id], ())
         .acting_as(&editor)
         .await
         .assert_redirect();
@@ -1564,7 +1576,7 @@ For relation managers and pages:
 
 | Helper | Sends |
 |---|---|
-| `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` for `/admin/staff/{key}/relations/posts`, with `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable`, `options`, `page_url()` and `prop()` |
+| `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` for `/admin/staff/{key}/relations/posts`, with `page()`, `reload(version)`, `store`, `edit`, `update`, `view`, `call_action`, `call_bulk_action`, `link`, `linkable`, `options`, `page_url()` and `prop()` |
 | `page::<SettingsPage>()` | `GET /admin/settings`, for a schema page (`#[halogen::page]`) or a custom page (`impl CustomPage`) |
 | `submit::<SettingsPage>(input)` | `PATCH /admin/settings`, with `input`, a `FormData` of the schema page's data, as JSON |
 | `call_page_action::<SettingsPage, PurgeCache>(input)` | `POST /admin/settings/actions/purge-cache`, with `input` as JSON, for an action in the header of a schema or custom page |
