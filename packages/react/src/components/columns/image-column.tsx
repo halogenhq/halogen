@@ -1,8 +1,8 @@
+import type { ImageColumn } from '@halogenhq/core';
 import { cn } from 'cn';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Placeholder } from '@/components/columns/placeholder';
 import { useTranslator } from '@/lib/i18n';
-import type { ImageColumn } from '@/types';
 
 /**
  * The image at the value's URL, or the images of a list of URLs, `size` pixels high (40 by default), or the image at

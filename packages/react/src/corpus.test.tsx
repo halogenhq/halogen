@@ -1,4 +1,21 @@
 // @vitest-environment jsdom
+import {
+    translator,
+    type ActionsEndpoint,
+    type BulkActionNames,
+    type Form,
+    type Infolist,
+    type MessageKey,
+    type Operation,
+    type OptionLabels,
+    type RecordAbilities,
+    type RecordActionState,
+    type RecordActionStates,
+    type Resource,
+    type ResourceRecord,
+    type SharedData,
+    type TableQuery,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, type ByRoleMatcher } from '@testing-library/react';
 import axe from 'axe-core';
@@ -6,28 +23,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useFormStore } from '@/lib/form-store';
 import translations from '../../../crates/halogen/resources/lang/en.json';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { DataTable } from '@/components/data-table';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
-import { useFormStore, type ActionsEndpoint } from '@/lib/form-store';
-import { translator, type MessageKey } from '@/lib/i18n';
-import type {
-    BulkActionNames,
-    Form,
-    Infolist,
-    OptionLabels,
-    Operation,
-    RecordAbilities,
-    RecordActionState,
-    RecordActionStates,
-    Resource,
-    ResourceRecord,
-    SharedData,
-    TableQuery,
-} from '@/types';
 
 /*
  * The schema corpus (D31): what the builders produce for every built-in component, layout, column, filter and action,

@@ -1,3 +1,36 @@
+import {
+    defaultLayout,
+    isSafeUrl,
+    linkCacheTags,
+    MAX_COLUMN_WIDTH,
+    MIN_COLUMN_WIDTH,
+    readLayout,
+    readStorage,
+    recordCacheTag,
+    recordKey,
+    recordUrl,
+    removeStorage,
+    resourceCacheTag,
+    userStorageKey,
+    writeLayout,
+    writeStorage,
+    type ActionItem,
+    type Alignment,
+    type Breakpoint,
+    type BulkActionNames,
+    type Column,
+    type Filter,
+    type FilterValue,
+    type RecordAbilities,
+    type RecordAbility,
+    type RecordActionState,
+    type RecordActionStates,
+    type Records,
+    type RecordUrls,
+    type Resource,
+    type ResourceRecord,
+    type TableQuery,
+} from '@halogenhq/core';
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
@@ -48,31 +81,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useRowNavigation } from '@/hooks/use-row-navigation';
-import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
-import { defaultLayout, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH, readLayout, writeLayout } from '@/lib/table-layout';
-import { readStorage, removeStorage, userStorageKey, writeStorage } from '@/lib/user-storage';
 import { useIsWriting } from '@/lib/writes';
-import { recordKey, recordUrl } from '@/lib/record';
-import { isSafeUrl } from '@/lib/url';
-import type {
-    ActionItem,
-    Alignment,
-    Breakpoint,
-    BulkActionNames,
-    Column,
-    Filter,
-    FilterValue,
-    RecordAbilities,
-    RecordAbility,
-    RecordActionState,
-    RecordActionStates,
-    RecordUrls,
-    Records,
-    Resource,
-    ResourceRecord,
-    TableQuery,
-} from '@/types';
 
 // The column manager's controls and the toolbar load apart from the list's own code, as the list shows.
 const ColumnManager = lazy(() =>
@@ -333,7 +343,7 @@ export function DataTable({
     }, [search]);
 
     // A list that polls reloads its records alone, so its query, and with it the selection, stays. It pauses while a
-    // save is in flight, which would otherwise race it for the save's toast (see `lib/writes`).
+    // save is in flight, which would otherwise race it for the save's toast (see `isWriting`).
     const polling = resource.table.pollingInterval;
     const poll = usePoll(
         polling ?? 0,

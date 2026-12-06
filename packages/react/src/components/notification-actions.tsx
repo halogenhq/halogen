@@ -1,3 +1,4 @@
+import { isSafeUrl, type Action } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { Button } from '@ui-sdk/react/button';
 import { cn } from 'cn';
@@ -6,8 +7,6 @@ import { isPanelUrl } from '@/components/actions/action-trigger';
 import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { buttonVariants } from '@/components/ui/button';
-import { isSafeUrl } from '@/lib/url';
-import type { Action } from '@/types';
 
 type NotificationActionsProps = {
     actions: Action[];

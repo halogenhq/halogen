@@ -1,3 +1,17 @@
+import {
+    derivedValues,
+    descriptionId,
+    errorId,
+    followers,
+    initialValues,
+    resolveForm,
+    shownFields,
+    type AnyComponent,
+    type FieldProps,
+    type FormStore,
+    type Repeater,
+    type Translator,
+} from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
@@ -7,18 +21,7 @@ import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
-import {
-    derivedValues,
-    descriptionId,
-    errorId,
-    followers,
-    initialValues,
-    resolveForm,
-    shownFields,
-    type FormStore,
-} from '@/lib/form-store';
-import { useTranslator, type Translator } from '@/lib/i18n';
-import type { AnyComponent, FieldProps, Repeater } from '@/types';
+import { useTranslator } from '@/lib/i18n';
 
 export type Item = Record<string, FormDataConvertible>;
 

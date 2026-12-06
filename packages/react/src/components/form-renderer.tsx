@@ -1,3 +1,37 @@
+import {
+    descriptionId,
+    errorId,
+    fieldState,
+    hasError,
+    hintId,
+    isBuiltin,
+    isContent,
+    isCustomEntry,
+    isCustomField,
+    isDisabled,
+    isEntry,
+    isLayout,
+    shownComponents,
+    shownFields,
+    type AnyComponent,
+    type Breakpoints,
+    type BuiltinComponent,
+    type ColumnSpan,
+    type ContentComponent,
+    type CustomField,
+    type CustomFieldProps,
+    type FieldBase,
+    type FieldComponent,
+    type FieldState,
+    type FileUrls,
+    type FormField,
+    type FormStore,
+    type LayoutComponent,
+    type Operation,
+    type OptionLabels,
+    type Step,
+    type Tab,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';
 import { lazy, Suspense, useEffect, useRef } from 'react';
@@ -30,42 +64,7 @@ import * as wizard from '@/components/layouts/wizard';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useLiveField } from '@/hooks/use-live-field';
-import { fieldState, type FieldState } from '@/lib/expr';
-import {
-    descriptionId,
-    errorId,
-    hasError,
-    hintId,
-    isDisabled,
-    shownComponents,
-    shownFields,
-    type FormStore,
-} from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { CustomFieldProps } from '@/lib/registry';
-import {
-    isBuiltin,
-    isContent,
-    isCustomEntry,
-    isCustomField,
-    isEntry,
-    isLayout,
-    type AnyComponent,
-    type Breakpoints,
-    type BuiltinComponent,
-    type ColumnSpan,
-    type ContentComponent,
-    type CustomField,
-    type FieldBase,
-    type FieldComponent,
-    type FileUrls,
-    type FormField,
-    type LayoutComponent,
-    type Operation,
-    type OptionLabels,
-    type Step,
-    type Tab,
-} from '@/types';
 
 type Props = {
     store: FormStore;

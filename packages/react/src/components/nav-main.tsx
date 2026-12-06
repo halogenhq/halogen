@@ -1,3 +1,10 @@
+import {
+    isWriting,
+    linkCacheTags,
+    type NavigationBadge,
+    type NavigationGroup,
+    type NavigationItem,
+} from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -22,10 +29,8 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { linkCacheTags } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
-import { isWriting, useIsWriting } from '@/lib/writes';
-import type { NavigationBadge, NavigationGroup, NavigationItem } from '@/types';
+import { useIsWriting } from '@/lib/writes';
 
 type NavLink = {
     url: string;
@@ -49,7 +54,7 @@ export function matches(pattern: string, url: string): boolean {
 /**
  * The badges of the items, which load after each page: until they do, the sidebar keeps showing those of the page
  * before. They wait for a save in flight, whose flashed toast the two requests would otherwise race for (see
- * `lib/writes`).
+ * `isWriting`).
  */
 function useBadges(): Record<string, NavigationBadge> {
     const { url, props } = usePage();

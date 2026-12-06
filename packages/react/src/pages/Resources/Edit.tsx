@@ -1,21 +1,22 @@
+import {
+    recordTitle,
+    recordUrl,
+    translator,
+    type ActionItem,
+    type FileUrls,
+    type OptionLabels,
+    type RecordActionState,
+    type RelationManagerTab,
+    type Resource,
+    type ResourceRecord,
+    type SharedData,
+    type Widget,
+} from '@halogenhq/core';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { ResourceForm } from '@/components/resource-form';
 import { Widgets } from '@/components/widgets/widget';
-import { translator } from '@/lib/i18n';
-import { recordTitle, recordUrl } from '@/lib/record';
-import type {
-    ActionItem,
-    FileUrls,
-    LayoutProps,
-    OptionLabels,
-    RecordActionState,
-    RelationManagerTab,
-    Resource,
-    ResourceRecord,
-    SharedData,
-    Widget,
-} from '@/types';
+import type { LayoutProps } from '@/types';
 
 type Props = {
     resource: Resource;

@@ -1,3 +1,4 @@
+import type { DatabaseNotifications as Settings } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { BellIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -7,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useUnreadDatabaseNotificationsCount } from '@/hooks/use-database-notifications';
 import { useTranslator } from '@/lib/i18n';
-import type { DatabaseNotifications as Settings } from '@/types';
 
 /** The bell in the header of a panel that keeps the users' notifications, with the unread count. */
 export function DatabaseNotificationsTrigger() {

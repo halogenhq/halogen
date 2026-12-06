@@ -1,3 +1,4 @@
+import type { Resource } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { FileTextIcon, HistoryIcon, KeyboardIcon, LayoutGridIcon, PlusIcon, ZapIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
@@ -16,7 +17,6 @@ import {
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
 import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
 import { useTranslator } from '@/lib/i18n';
-import type { Resource } from '@/types';
 
 type Props = {
     open: boolean;

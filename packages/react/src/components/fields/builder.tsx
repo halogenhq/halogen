@@ -1,3 +1,13 @@
+import {
+    descriptionId,
+    errorId,
+    initialValues,
+    shownFields,
+    type Builder,
+    type BuilderBlock,
+    type FieldProps,
+    type FormStore,
+} from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -21,9 +31,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
-import { descriptionId, errorId, initialValues, shownFields, type FormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { Builder, BuilderBlock, FieldProps } from '@/types';
 
 /** A block of the list: its type's name, and the values of that type's fields. */
 type Block = { type?: FormDataConvertible; data?: FormDataConvertible };

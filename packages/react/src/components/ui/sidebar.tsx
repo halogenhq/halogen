@@ -1,15 +1,14 @@
+import type { Breakpoint } from '@halogenhq/core';
 import * as React from 'react';
 import { mergeProps, renderElement, type RenderProp } from '@ui-sdk/react/primitive';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
-
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useTranslator } from '@/lib/i18n';
-import type { Breakpoint } from '@/types';
 import { PanelLeftIcon } from 'lucide-react';
+import { useTranslator } from '@/lib/i18n';
 
 // The server reads the cookie to render the next page's sidebar as the user left it.
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';

@@ -1,7 +1,6 @@
 import * as React from 'react';
 import * as AlertDialogPrimitive from '@ui-sdk/react/alert-dialog';
 import { cn } from 'cn';
-
 import { Button } from '@/components/ui/button';
 import { DialogFooter, DialogHandle, DialogHeader, dialogSurface } from '@/components/ui/dialog';
 import { useTranslator } from '@/lib/i18n';

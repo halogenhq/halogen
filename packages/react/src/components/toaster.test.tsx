@@ -3,9 +3,9 @@ import { settle } from '@ui-sdk/core/testing';
 import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { toast } from '@/lib/toast';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { Toaster, toaster } from '@/components/toaster';
-import { toast } from '@/lib/toast';
 
 beforeAll(() => {
     // The `Toaster` renders beside the page and reads the panel's messages from the visit that showed it.

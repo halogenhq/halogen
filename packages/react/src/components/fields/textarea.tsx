@@ -1,9 +1,8 @@
+import { descriptionId, errorId, textValue, type FieldProps, type Textarea } from '@halogenhq/core';
 import { cn } from 'cn';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Textarea as TextareaControl } from '@/components/ui/textarea';
-import { descriptionId, errorId, textValue } from '@/lib/form-store';
-import type { FieldProps, Textarea } from '@/types';
 
 /** A textarea that shows `rows` lines, and with `autosize`, grows with its text from there. */
 export function TextareaField(props: FieldProps<Textarea>) {

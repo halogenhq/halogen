@@ -1,5 +1,5 @@
+import type { ImageEntry } from '@halogenhq/core';
 import { ImageValue } from '@/components/columns/image-column';
-import type { ImageEntry } from '@/types';
 
 /**
  * The image at the value's URL, or the images of a list, as an image column shows them (see `ImageColumnCell`) but

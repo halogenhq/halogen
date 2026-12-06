@@ -1,3 +1,4 @@
+import type { FieldConflict, FormField, Translator } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useState } from 'react';
 import {
@@ -12,9 +13,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Field, FieldContent, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import type { FieldConflict } from '@/lib/form-store';
-import { useTranslator, type Translator } from '@/lib/i18n';
-import type { FormField } from '@/types';
+import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     conflicts: FieldConflict[];

@@ -1,3 +1,13 @@
+import {
+    failed,
+    recordTitle,
+    recordUrl,
+    resourceCacheTag,
+    type FormEndpoint,
+    type OptionLabels,
+    type Resource,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
@@ -5,12 +15,8 @@ import { FormRenderer } from '@/components/form-renderer';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
-import { resourceCacheTag } from '@/lib/cache-tags';
-import { useFormStore, type FormEndpoint } from '@/lib/form-store';
+import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import { recordTitle, recordUrl } from '@/lib/record';
-import { failed } from '@/lib/writes';
-import type { OptionLabels, Resource, ResourceRecord } from '@/types';
 
 type Props = {
     /** The manager's schema, whose form the modal shows. */

@@ -1,3 +1,19 @@
+import {
+    describeError,
+    failed,
+    resourceCacheTag,
+    shownFields,
+    type Action,
+    type ActionModal as RecordModal,
+    type Alignment,
+    type Component,
+    type FormStoreValues,
+    type Notification,
+    type OptionLabels,
+    type ResourceRecord,
+    type Translator,
+    type Width,
+} from '@halogenhq/core';
 import { HttpResponseError, type Page } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
@@ -33,22 +49,9 @@ import {
 import { FieldGroup } from '@/components/ui/field';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { resourceCacheTag } from '@/lib/cache-tags';
-import { describeError } from '@/lib/errors';
-import { shownFields, useFormStore, type FormStoreValues } from '@/lib/form-store';
-import { useTranslator, type Translator } from '@/lib/i18n';
+import { useFormStore } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { failed } from '@/lib/writes';
-import type {
-    Action,
-    ActionModal as RecordModal,
-    Alignment,
-    Component,
-    Notification,
-    OptionLabels,
-    ResourceRecord,
-    Width,
-} from '@/types';
 
 /** The classes of each modal width, which override the dialog's and the sheet's own from the `sm` breakpoint up. */
 const WIDTHS: Record<Width, string> = {

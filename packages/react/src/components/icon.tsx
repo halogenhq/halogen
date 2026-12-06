@@ -1,8 +1,8 @@
+import type { IconAlias, Icon as IconName } from '@halogenhq/core';
+import { registeredIcon } from '@halogenhq/core/registry';
 import { usePage } from '@inertiajs/react';
-import type { LucideIcon, LucideProps } from 'lucide-react';
+import { Icon as NodeIcon, type LucideIcon, type LucideIconNode, type LucideProps } from 'lucide-react';
 import { lazy, Suspense } from 'react';
-import { registeredIcon } from '@/lib/registry';
-import type { IconAlias, Icon as IconName, SharedData } from '@/types';
 
 // Loaded on first use, since `DynamicIcon` brings the map of every icon to its chunk.
 const DynamicIcon = lazy(() => import('lucide-react/dynamic').then((module) => ({ default: module.DynamicIcon })));
@@ -16,13 +16,14 @@ function Placeholder() {
 }
 
 /**
- * An icon by the name the schema gives: a lucide icon, loaded in its own chunk the first time a page shows it, or one
- * that the host's asset module registers (`registerHalogenIcon`), whose place stays empty when none does.
+ * An icon by the name the schema gives: a lucide icon, loaded in its own chunk the first time a page shows it, or the
+ * icon node that the host's asset module registers (`registerHalogenIcon`), drawn as lucide draws its own, whose place
+ * stays empty when none does.
  */
 export function Icon({ name, ...props }: LucideProps & { name: IconName }) {
     if (name.startsWith(CUSTOM)) {
-        const Custom = registeredIcon(name.slice(CUSTOM.length));
-        return Custom ? <Custom aria-hidden="true" {...props} /> : <Placeholder />;
+        const node = registeredIcon(name.slice(CUSTOM.length));
+        return node ? <NodeIcon iconNode={node as LucideIconNode[]} aria-hidden="true" {...props} /> : <Placeholder />;
     }
     return (
         <Suspense fallback={<Placeholder />}>
@@ -37,6 +38,6 @@ export function AliasedIcon({
     fallback: Fallback,
     ...props
 }: LucideProps & { alias: IconAlias; fallback: LucideIcon }) {
-    const icon = usePage<SharedData>().props.panel?.icons?.[alias];
+    const icon = usePage().props.panel?.icons?.[alias];
     return icon ? <Icon {...props} name={icon} /> : <Fallback {...props} />;
 }

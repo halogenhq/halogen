@@ -1,3 +1,4 @@
+import { descriptionId, errorId, type FieldProps, type TagsInput } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { useState } from 'react';
 import { FieldHeading } from '@/components/fields/field-label';
@@ -13,9 +14,7 @@ import {
     useComboboxAnchor,
 } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
-import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { FieldProps, TagsInput } from '@/types';
 
 /** Why the list closes when the person moves on from the input, which keeps the text they typed. */
 const LEAVING = new Set<ComboboxQueryChangeReason>(['focus-out', 'outside-press', 'window-blur']);

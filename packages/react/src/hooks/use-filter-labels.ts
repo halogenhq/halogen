@@ -1,9 +1,9 @@
+import type { Filter, FilterValue } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { searchesServer, selectOptions, toList, type FilterOption } from '@/components/filters/filter-select';
 import { ternaryOptions } from '@/components/filters/ternary-filter';
 import { useTranslator } from '@/lib/i18n';
-import type { Filter, FilterValue } from '@/types';
 
 /** Labels by filter name, then by value. */
 export type FilterLabels = Record<string, Record<string, string>>;

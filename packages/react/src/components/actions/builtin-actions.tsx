@@ -1,3 +1,4 @@
+import type { Action, BuiltinActionName, IconAlias, MessageKey, Translator } from '@halogenhq/core';
 import {
     DownloadIcon,
     EyeIcon,
@@ -10,8 +11,6 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { AliasedIcon, Icon } from '@/components/icon';
-import type { MessageKey, Translator } from '@/lib/i18n';
-import type { Action, BuiltinActionName, IconAlias } from '@/types';
 
 /** The built-in actions' labels, in the panel's words, on a record, on the selected records and on none. */
 const LABELS: Record<BuiltinActionName, MessageKey> = {

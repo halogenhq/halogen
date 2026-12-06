@@ -1,10 +1,9 @@
+import { describeError, isMember, translator, type SharedData } from '@halogenhq/core';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { matches } from '@/components/nav-main';
 import { Button } from '@/components/ui/button';
-import { describeError } from '@/lib/errors';
-import { translator, useTranslator } from '@/lib/i18n';
-import { isMember } from '@/lib/member';
-import type { LayoutProps, SharedData } from '@/types';
+import { useTranslator } from '@/lib/i18n';
+import type { LayoutProps } from '@/types';
 
 type Props = { error: { status: number; message: string } };
 

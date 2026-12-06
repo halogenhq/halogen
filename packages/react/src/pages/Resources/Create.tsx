@@ -1,7 +1,14 @@
+import {
+    translator,
+    type ActionItem,
+    type OptionLabels,
+    type RecordActionState,
+    type Resource,
+    type SharedData,
+} from '@halogenhq/core';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { ResourceForm } from '@/components/resource-form';
-import { translator } from '@/lib/i18n';
-import type { ActionItem, LayoutProps, OptionLabels, RecordActionState, Resource, SharedData } from '@/types';
+import type { LayoutProps } from '@/types';
 
 type Props = {
     resource: Resource;

@@ -1,10 +1,9 @@
+import { descriptionId, errorId, type FieldProps, type Radio } from '@halogenhq/core';
 import { FieldHeading } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { FieldProps, Radio } from '@/types';
 
 /**
  * Radio buttons under the field's label, stacked or, when `inline`, in a row, each with its option's description

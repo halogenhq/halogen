@@ -1,3 +1,4 @@
+import type { Section } from '@halogenhq/core';
 import { cn } from 'cn';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -14,7 +15,6 @@ import {
 } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useTranslator } from '@/lib/i18n';
-import type { Section } from '@/types';
 
 type Props = {
     component: Section;

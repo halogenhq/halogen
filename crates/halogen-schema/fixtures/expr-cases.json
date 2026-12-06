@@ -1,5 +1,5 @@
 {
-    "description": "Cases that every evaluator of halogen_schema::Expr must agree on: the Rust one in halogen and the TypeScript one in packages/react/src/lib/expr.ts. Each case evaluates `expr` over the form's live `values`, where a missing name reads as null.",
+    "description": "Cases that every evaluator of halogen_schema::Expr must agree on: the Rust one in halogen and the TypeScript one in @halogenhq/core (packages/core/src/expr.ts). Each case evaluates `expr` over the form's live `values`, where a missing name reads as null.",
     "cases": [
         { "name": "isTrue holds for true", "expr": { "op": "isTrue", "field": "published" }, "values": { "published": true }, "expected": true },
         { "name": "isTrue fails for false", "expr": { "op": "isTrue", "field": "published" }, "values": { "published": false }, "expected": false },

@@ -1,9 +1,9 @@
+import type { Callout, Color, MessageKey, Status } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, InfoIcon, type LucideIcon } from 'lucide-react';
 import { Icon } from '@/components/icon';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useTranslator, type MessageKey } from '@/lib/i18n';
-import type { Callout, Color, Status } from '@/types';
+import { useTranslator } from '@/lib/i18n';
 
 const statusIcons: Record<Status, LucideIcon> = {
     success: CircleCheckIcon,

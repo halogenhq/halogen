@@ -1,3 +1,12 @@
+import {
+    recordUrl,
+    type Action,
+    type ActionItem,
+    type ActionView,
+    type RecordActionState,
+    type Resource,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
@@ -8,9 +17,7 @@ import { builtinName } from '@/components/actions/builtin-actions';
 import { RecordActions } from '@/components/actions/record-actions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
-import { recordUrl } from '@/lib/record';
 import { toast } from '@/lib/toast';
-import type { Action, ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@/types';
 
 // Loaded when the import first opens, since it brings the CSV reader and the mapping form.
 const ImportDialog = lazy(() =>

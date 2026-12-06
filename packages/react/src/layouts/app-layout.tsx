@@ -1,3 +1,4 @@
+import { MAX_WIDTHS } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
@@ -11,7 +12,6 @@ import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
 import { useTranslator } from '@/lib/i18n';
-import { MAX_WIDTHS } from '@/lib/width';
 import type { LayoutProps } from '@/types';
 
 // Loaded when first opened, since a page shows neither until the user asks for it.

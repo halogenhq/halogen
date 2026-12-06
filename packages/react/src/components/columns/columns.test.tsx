@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
+import type { ImageColumn, ResourceRecord, TextColumn } from '@halogenhq/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { TextColumnCell } from '@/components/columns/text-column';
-import type { ImageColumn, ResourceRecord, TextColumn } from '@/types';
 
 afterEach(cleanup);
 

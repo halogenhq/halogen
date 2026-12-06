@@ -1,3 +1,4 @@
+import { forgetUserStorage, type MenuItem, type PanelUser } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { Fragment, useRef } from 'react';
@@ -21,8 +22,6 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/c
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useInitials } from '@/hooks/use-initials';
 import { useTranslator } from '@/lib/i18n';
-import { forgetUserStorage } from '@/lib/user-storage';
-import type { MenuItem, PanelUser } from '@/types';
 
 /**
  * The user menu, where the panel's `userMenu` places it: at the sidebar's foot or at the end of the bar above the

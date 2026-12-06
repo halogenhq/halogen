@@ -1,3 +1,4 @@
+import { descriptionId, errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
@@ -5,9 +6,7 @@ import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { FieldProps, KeyValue } from '@/types';
 
 type Row = { key: string; value: string };
 

@@ -1,10 +1,9 @@
+import { descriptionId, errorId, type Color, type FieldProps, type Toggle } from '@halogenhq/core';
 import { cn } from 'cn';
 import { Icon } from '@/components/icon';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Field, FieldContent, FieldDescription, FieldError } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
-import { descriptionId, errorId } from '@/lib/form-store';
-import type { Color, FieldProps, Toggle } from '@/types';
 
 /** The track's color while the switch is on: `primary` unless the field sets one. */
 const onColors: Record<Color, string> = {

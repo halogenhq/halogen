@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
+import type { AnyComponent, Infolist } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { InfolistRenderer } from '@/components/infolist-renderer';
-import type { AnyComponent, Infolist } from '@/types';
 
 // `<WhenVisible>` reads the page itself, so it stands in as the placeholders it shows, marked with the prop it loads.
 vi.mock('@inertiajs/react', async (original) => ({

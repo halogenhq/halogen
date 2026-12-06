@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
+import type { AnyComponent, FormStore, ResourceRecord } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
-import { useFormStore, type FormStore } from '@/lib/form-store';
-import type { AnyComponent, ResourceRecord } from '@/types';
+import { useFormStore } from '@/lib/form-store';
 
 afterEach(cleanup);
 

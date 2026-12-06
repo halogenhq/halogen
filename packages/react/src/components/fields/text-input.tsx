@@ -1,3 +1,4 @@
+import { descriptionId, errorId, numberValue, textValue, type FieldProps, type TextInput } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
@@ -13,9 +14,7 @@ import {
     InputGroupInput,
     InputGroupText,
 } from '@/components/ui/input-group';
-import { descriptionId, errorId, numberValue, textValue } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { FieldProps, TextInput } from '@/types';
 
 /**
  * A single-line input of text, a number or a password. A number input writes a JSON number, or `null` when it is
