@@ -1,6 +1,6 @@
 # P13: Database notifications
 
-- **Status:** review
+- **Status:** done
 - **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T13.6–T13.7, and the earlier tasks stay done.
 - **Effort:** about 8 d (estimate) (+4 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P13); `F6/packages/notifications/docs/02-database-notifications.md`; `LR/docs/notifications.md:242-360` (package channels)
