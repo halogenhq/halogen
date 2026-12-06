@@ -42,16 +42,22 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     Repeater: true,
     Builder: true,
     Actions: true,
+    DateRangePicker: true,
+    Slider: true,
+    CodeEditor: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
     return Object.hasOwn(builtins, component.component);
 }
 
-/** A built-in that lays out other components, its `children`. */
+/**
+ * A built-in that lays out other components, its `children`: a layout, or a date range, whose children are the pickers
+ * of its two ends, each a field of its own.
+ */
 export type LayoutComponent = Extract<
     BuiltinComponent,
-    { component: 'Section' | 'Grid' | 'Fieldset' | 'Group' | 'Tabs' | 'Tab' | 'Wizard' | 'Step' }
+    { component: 'Section' | 'Grid' | 'Fieldset' | 'Group' | 'Tabs' | 'Tab' | 'Wizard' | 'Step' | 'DateRangePicker' }
 >;
 
 /** A built-in entry, which shows the record's value under its `name` and writes nothing. */
@@ -75,6 +81,7 @@ const layouts: Record<LayoutComponent['component'], true> = {
     Tab: true,
     Wizard: true,
     Step: true,
+    DateRangePicker: true,
 };
 
 export function isLayout(component: BuiltinComponent): component is LayoutComponent {

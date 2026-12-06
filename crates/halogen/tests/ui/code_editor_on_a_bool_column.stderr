@@ -1,0 +1,33 @@
+error[E0277]: a code editor can't write a column of type `bool`
+ --> tests/ui/code_editor_on_a_bool_column.rs:8:61
+  |
+8 |     let _ = Form::<Post>::new().components([CodeEditor::new(Post::published)]);
+  |                                             --------------- ^^^^^^^^^^^^^^^ this column holds neither text nor JSON
+  |                                             |
+  |                                             required by a bound introduced by this call
+  |
+  = help: the trait `halogen::Code` is not implemented for `bool`
+  = note: `CodeEditor` takes a `String` column, which it writes the code into as written, or a `Json<serde_json::Value>` column, which it parses JSON into, or an `Option` of one
+help: the following other types implement trait `halogen::Code`
+ --> src/model_column.rs
+  |
+  | impl Code for String {
+  | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+  | impl Code for Option<String> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+  | impl Code for Json<serde_json::Value> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<serde_json::value::Value>`
+...
+  | impl Code for Option<Json<serde_json::Value>> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<serde_json::value::Value>>`
+note: required by a bound in `halogen::form::CodeEditor::<M>::new`
+ --> src/form/fields/code_editor.rs
+  |
+  | impl<M> CodeEditor<M> {
+...
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: Code,
+  |                   ^^^^ required by this bound in `CodeEditor::<M>::new`

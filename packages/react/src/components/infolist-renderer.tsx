@@ -174,10 +174,12 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                     renderTab={(tab) => infolistColumns(tab.children, context)}
                 />
             );
-        // An infolist has no wizard, so one shows its steps' components as they are.
+        // An infolist has no wizard and no fields, so one shows its steps' components as they are, and a date range
+        // shows nothing, as its pickers do.
         case 'Wizard':
         case 'Tab':
         case 'Step':
+        case 'DateRangePicker':
             return infolistColumns(component.children, context);
         default:
             return unreachable(component);

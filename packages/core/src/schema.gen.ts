@@ -1459,7 +1459,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor;
 
 /**
  * The props every built-in field has.
@@ -2758,8 +2758,9 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
- * A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
- * string, or without a time, a calendar date as `YYYY-MM-DD`.
+ * A date and time input, which a date picker is too: a text input of the date with a calendar in a
+ * popup, and an input of the time, or with `native`, the browser's own input. The wire carries an
+ * instant as an RFC 3339 string, or without a time, a calendar date as `YYYY-MM-DD`.
  */
 export type DateTimePicker = {
 /**
@@ -2797,6 +2798,38 @@ prefixIcon?: Icon | null,
  * The icon after the input.
  */
 suffixIcon?: Icon | null,
+/**
+ * Whether the input is the browser's own date and time input rather than the calendar.
+ */
+native?: boolean,
+/**
+ * The day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday, or the locale's.
+ */
+firstDayOfWeek?: number | null,
+/**
+ * The dates that can't be picked, as `YYYY-MM-DD`.
+ */
+disabledDates?: Array<string>,
+/**
+ * The step of the hours: the time's hour is a multiple of it.
+ */
+hoursStep?: number | null,
+/**
+ * The step of the minutes: the time's minute is a multiple of it.
+ */
+minutesStep?: number | null,
+/**
+ * The step of the seconds: the time's second is a multiple of it.
+ */
+secondsStep?: number | null,
+/**
+ * Whether picking a date closes the calendar, which it does unless this is `false`.
+ */
+closeOnDateSelection?: boolean | null,
+/**
+ * The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.
+ */
+defaultFocusedDate?: string | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -4676,14 +4709,32 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
- * A time of day input. The wire carries the time as `HH:MM:SS`, or `HH:MM` without seconds, which no
- * time zone shifts. An empty input sends `null`.
+ * A time of day input: a time input of segments for the hours, the minutes and the seconds, a list
+ * of the times its steps allow, or with `native`, the browser's own input. The wire carries the time
+ * as `HH:MM:SS`, or `HH:MM` without seconds, which no time zone shifts. An empty input sends `null`.
  */
 export type TimePicker = {
 /**
  * Whether the input picks hours and minutes only, without seconds.
  */
 withoutSeconds?: boolean,
+/**
+ * Whether the input is the browser's own time input.
+ */
+native?: boolean,
+/**
+ * The earliest time the input accepts, as `HH:MM:SS`.
+ */
+minTime?: string | null,
+/**
+ * The latest time the input accepts, as `HH:MM:SS`.
+ */
+maxTime?: string | null,
+/**
+ * The step of the minutes: the time's minute is a multiple of it, and the input lists only the
+ * times it allows.
+ */
+minutesStep?: number | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -6248,6 +6299,395 @@ visibleWhen?: Expr | null,
  * Hides the component while the condition holds.
  */
 hiddenWhen?: Expr | null, };
+
+/**
+ * A range of dates, or of dates and times, that one calendar picks from its start to its end: one
+ * control over two fields, the two [`DateTimePicker`](super::DateTimePicker)s of its `children`, each
+ * of which writes its own column as a picker does. Its fields carry its conditions too, so that a
+ * range it hides submits neither of them.
+ */
+export type DateRangePicker = {
+/**
+ * The label of the range, which names its group of inputs.
+ */
+label: string,
+/**
+ * Text shown under the inputs.
+ */
+helperText?: string | null,
+/**
+ * How many of its parent's grid columns the range spans.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the range starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The picker of the start, then the picker of the end.
+ */
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * A slider over a number, or with `range`, over a pair of numbers from a low end to a high end,
+ * whose thumbs move from `minValue` to `maxValue` by `step`. The wire carries the number, or the pair
+ * as a JSON array.
+ */
+export type Slider = {
+/**
+ * The lowest value.
+ */
+minValue: number,
+/**
+ * The highest value.
+ */
+maxValue: number,
+/**
+ * The amount each move adds or takes away: the value is `minValue` plus a multiple of it.
+ */
+step?: number | null,
+/**
+ * Whether the value is a pair, a low end and a high end, each with a thumb of its own.
+ */
+range?: boolean,
+/**
+ * Whether the column takes `null`, which a slider never sends, so that an empty value shows the
+ * thumbs at the lowest value.
+ */
+nullable?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string,
+/**
+ * The label of the input.
+ */
+label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>,
+/**
+ * The pages that leave the field out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean,
+/**
+ * Text shown in the empty input.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the input.
+ */
+helperText?: string | null,
+/**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
+/**
+ * The icon beside the hint.
+ */
+hintIcon?: Icon | null,
+/**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
+
+/**
+ * An editor of code, which highlights its `language` and keeps the text as written. The wire carries
+ * the text, which the server parses into the column's JSON on a JSON column.
+ */
+export type CodeEditor = {
+/**
+ * The language that the editor highlights, or none for plain text.
+ */
+language?: Language | null,
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty editor.
+ */
+nullable?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string,
+/**
+ * The label of the input.
+ */
+label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>,
+/**
+ * The pages that leave the field out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean,
+/**
+ * Text shown in the empty input.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the input.
+ */
+helperText?: string | null,
+/**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
+/**
+ * The icon beside the hint.
+ */
+hintIcon?: Icon | null,
+/**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
+
+/**
+ * A language that a code editor highlights and checks.
+ */
+export type Language = "json";
 
 /**
  * A form field that a component of the host's asset module renders, by the name it registers,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, Select, SelectOption } from '@halogenhq/core';
+import { EditorView } from '@codemirror/view';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
@@ -9,6 +10,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxField } from '@/components/fields/checkbox';
 import { CheckboxListField } from '@/components/fields/checkbox-list';
 import { ColorPickerField } from '@/components/fields/color-picker';
+import { CodeEditorField } from '@/components/fields/code-editor';
+import { DateRangePickerField } from '@/components/fields/date-range-picker';
 import { DateTimePickerField } from '@/components/fields/date-time-picker';
 import { FileUploadField, accepted } from '@/components/fields/file-upload';
 import { KeyValueField } from '@/components/fields/key-value';
@@ -16,6 +19,7 @@ import { MarkdownEditorField, markdownEdit, renderMarkdown } from '@/components/
 import { RadioField } from '@/components/fields/radio';
 import { RichEditorField, toContent } from '@/components/fields/rich-editor';
 import { SelectField } from '@/components/fields/select';
+import { SliderField } from '@/components/fields/slider';
 import { TagsInputField } from '@/components/fields/tags-input';
 import { TextInputField } from '@/components/fields/text-input';
 import { TextareaField } from '@/components/fields/textarea';
@@ -26,6 +30,9 @@ import { ToggleButtonsField } from '@/components/fields/toggle-buttons';
 afterEach(cleanup);
 
 const base: FieldBase = { name: 'title', label: 'Title', required: false };
+
+/** A picker that shows the browser's own input. */
+const native = { ...base, native: true };
 
 const options = [
     { value: 'draft', label: 'Draft' },
@@ -307,7 +314,7 @@ describe('DateTimePickerField', () => {
     const local = '2026-12-02T10:30:15';
 
     it('shows an instant in local time and writes it in UTC, or null when empty', () => {
-        const { onChange } = controlled(null, (props) => <DateTimePickerField component={base} {...props} />);
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={native} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '');
         fireEvent.change(input, { target: { value: local } });
@@ -319,7 +326,7 @@ describe('DateTimePickerField', () => {
 
     it('shows a value written elsewhere', () => {
         const { set } = controlled(new Date(local).toISOString(), (props) => (
-            <DateTimePickerField component={base} {...props} />
+            <DateTimePickerField component={native} {...props} />
         ));
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', local);
@@ -328,7 +335,7 @@ describe('DateTimePickerField', () => {
     });
 
     it('writes a date without a time as it is, or null when empty, within its bounds', () => {
-        const component = { ...base, withoutTime: true, minDate: '2026-01-01', maxDate: '2026-12-31' };
+        const component = { ...native, withoutTime: true, minDate: '2026-01-01', maxDate: '2026-12-31' };
         const { onChange } = controlled('2026-12-02', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
@@ -343,7 +350,7 @@ describe('DateTimePickerField', () => {
     });
 
     it("shows an instant in the field's time zone, without seconds when it asks", () => {
-        const component = { ...base, timezone: 'Asia/Ho_Chi_Minh', withoutSeconds: true };
+        const component = { ...native, timezone: 'Asia/Ho_Chi_Minh', withoutSeconds: true };
         const { onChange } = controlled('2026-12-02T03:30:15Z', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
@@ -356,7 +363,7 @@ describe('DateTimePickerField', () => {
     });
 
     it("writes a wall time at the zone's offset on its date, across daylight saving", () => {
-        const component = { ...base, timezone: 'America/New_York' };
+        const component = { ...native, timezone: 'America/New_York' };
         const { onChange } = controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
         fireEvent.change(input, { target: { value: '2026-03-08T03:30:00' } });
@@ -366,7 +373,7 @@ describe('DateTimePickerField', () => {
     });
 
     it('bounds an instant by the start and the end of its dates in the zone it shows', () => {
-        const component = { ...base, timezone: 'Asia/Ho_Chi_Minh', minDate: '2026-01-01', maxDate: '2026-12-31' };
+        const component = { ...native, timezone: 'Asia/Ho_Chi_Minh', minDate: '2026-01-01', maxDate: '2026-12-31' };
         controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
         expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([
@@ -376,7 +383,7 @@ describe('DateTimePickerField', () => {
     });
 
     it('writes a wall time as it is, without a time zone, within the bounds of its own dates', () => {
-        const component = { ...base, withoutTimezone: true, minDate: '2026-01-01', maxDate: '2026-12-31' };
+        const component = { ...native, withoutTimezone: true, minDate: '2026-01-01', maxDate: '2026-12-31' };
         const { onChange } = controlled('2026-12-02T10:30:15', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
@@ -389,6 +396,74 @@ describe('DateTimePickerField', () => {
         expect(screen.queryByText(/GMT/)).toBeNull();
         fireEvent.change(input, { target: { value: '2026-12-04T18:30' } });
         expect(onChange).toHaveBeenLastCalledWith('2026-12-04T18:30');
+    });
+});
+
+describe('DateTimePickerField, designed', () => {
+    /** Types `text` into the date's input and commits it with Enter. */
+    function typeDate(text: string) {
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: text } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+    }
+
+    it("writes a typed date at midnight in the field's zone until a time is picked, beside the zone's offset", () => {
+        const component = { ...base, timezone: 'Asia/Ho_Chi_Minh' };
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        typeDate('2026-12-02');
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-01T17:00:00.000Z');
+        expect(screen.getByRole('group', { name: 'Time of Title' })).toBeTruthy();
+        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        expect(screen.getByLabelText('Title').getAttribute('aria-describedby')).toBe('title-time-zone');
+    });
+
+    it('picks a date in the calendar, which opens on the stored month and offers no disabled date', async () => {
+        const component = { ...base, withoutTime: true, disabledDates: ['2026-12-25'], firstDayOfWeek: 1 };
+        const { onChange } = controlled('2026-12-02', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Title' }));
+        const grid = await screen.findByRole('grid', { name: 'December 2026' });
+        expect(grid.querySelector('[role="columnheader"]')?.getAttribute('aria-label') ?? grid.textContent).toMatch(
+            /^Mo/,
+        );
+        expect(screen.getByRole('gridcell', { name: /December 25, 2026/ }).getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(screen.getByRole('gridcell', { name: /December 4, 2026/ }));
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-04');
+    });
+
+    it('opens an empty calendar on its default focused date', async () => {
+        const component = { ...base, withoutTime: true, defaultFocusedDate: '2027-03-15' };
+        controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Title' }));
+        expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
+    });
+
+    it('lists the times that its minutes step allows and writes the one picked, as a wall time', async () => {
+        const component = { ...base, withoutTimezone: true, withoutSeconds: true, minutesStep: 15 };
+        const { onChange } = controlled('2026-12-02T10:30:00', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const time = screen.getByRole('combobox', { name: 'Time of Title' });
+        expect(time.textContent).toBe('10:30');
+        fireEvent.click(time);
+        const times = await screen.findAllByRole('option');
+        expect(times).toHaveLength(96);
+        expect(times.slice(0, 3).map((option) => option.textContent)).toEqual(['00:00', '00:15', '00:30']);
+        fireEvent.click(screen.getByRole('option', { name: '18:45' }));
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-02T18:45:00');
+        await act(async () => {
+            await checkPattern(time.closest('[data-slot="field"]')!, 'combobox');
+        });
+    });
+
+    it('clears to null', () => {
+        const component = { ...base, withoutTime: true };
+        const { onChange } = controlled('2026-12-02', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        typeDate('');
+        expect(onChange).toHaveBeenLastCalledWith(null);
     });
 });
 
@@ -847,7 +922,7 @@ describe('ColorPickerField', () => {
 
 describe('TimePickerField', () => {
     it('shows the time, without seconds when it asks, and writes it or null when empty', () => {
-        const component = { ...base, withoutSeconds: true };
+        const component = { ...native, withoutSeconds: true };
         const { onChange } = controlled('18:30:00', (props) => <TimePickerField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '18:30');
@@ -856,6 +931,157 @@ describe('TimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith('09:15');
         fireEvent.change(input, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('steps each part of the designed input with the arrow keys', () => {
+        const component = { ...base, withoutSeconds: true };
+        const { onChange } = controlled('18:30:00', (props) => <TimePickerField component={component} {...props} />);
+        const time = screen.getByRole('group', { name: 'Title' });
+        expect(time.id).toBe('title');
+        fireEvent.keyDown(screen.getByRole('spinbutton', { name: /minute/i }), { key: 'ArrowUp' });
+        expect(onChange).toHaveBeenLastCalledWith('18:31');
+    });
+
+    it('lists the times its steps allow within its bounds', async () => {
+        const component = { ...base, minutesStep: 30, minTime: '09:00:00', maxTime: '11:00:00' };
+        const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
+        fireEvent.click(screen.getByLabelText('Title'));
+        const times = await screen.findAllByRole('option');
+        expect(times.map((option) => option.textContent)).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00']);
+        fireEvent.click(times[1]);
+        expect(onChange).toHaveBeenLastCalledWith('09:30:00');
+    });
+});
+
+describe('DateRangePickerField', () => {
+    const range = { label: 'When', children: [] };
+    const starts = {
+        ...base,
+        name: 'starts_at',
+        label: 'Starts at',
+        timezone: 'UTC',
+        minutesStep: 15,
+        defaultFocusedDate: '2027-03-01',
+    };
+    const ends = { ...starts, name: 'ends_at', label: 'Ends at', defaultFocusedDate: null };
+
+    /** Renders a range over a value for each end in React state, and records what each end writes. */
+    function rangeOf(start: string | null, end: string | null, component = range) {
+        const writes = { start: vi.fn(), end: vi.fn() };
+        function Store() {
+            const [from, setFrom] = useState<FormDataConvertible>(start);
+            const [to, setTo] = useState<FormDataConvertible>(end);
+            const props = (
+                value: FormDataConvertible,
+                set: (value: FormDataConvertible) => void,
+                write: (value: FormDataConvertible) => void,
+                name: string,
+            ) => ({
+                value,
+                onChange: (next: FormDataConvertible) => {
+                    write(next);
+                    set(next);
+                },
+                id: name,
+                disabled: false,
+            });
+            return (
+                <DateRangePickerField
+                    component={component}
+                    start={{ component: starts, ...props(from, setFrom, writes.start, 'starts_at') }}
+                    end={{ component: ends, ...props(to, setTo, writes.end, 'ends_at') }}
+                />
+            );
+        }
+        render(<Store />);
+        return writes;
+    }
+
+    it('labels the range and an input for each end, and picks both ends in one calendar', async () => {
+        const writes = rangeOf(null, null, { ...range, helperText: 'Venues book by the quarter hour.' } as never);
+        expect(screen.getByRole('group', { name: 'When' })).toBeTruthy();
+        expect(screen.getByLabelText('Starts at').getAttribute('aria-describedby')).toContain('starts_at-range');
+        expect(screen.getByLabelText('Ends at')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for When' }));
+        await screen.findByRole('grid', { name: 'March 2027' });
+        fireEvent.click(screen.getByRole('gridcell', { name: /March 2, 2027/ }));
+        fireEvent.click(screen.getByRole('gridcell', { name: /March 4, 2027/ }));
+        const [start] = writes.start.mock.lastCall!;
+        const [end] = writes.end.mock.lastCall!;
+        expect(start).toBe('2027-03-02T00:00:00.000Z');
+        expect(end).toBe('2027-03-04T00:00:00.000Z');
+    });
+
+    it("writes each end's time from its own list of steps", async () => {
+        const writes = rangeOf('2027-03-04T11:00:00Z', '2027-03-04T14:00:00Z');
+        expect(screen.getByLabelText('Starts at')).toHaveProperty('value', expect.stringMatching(/2027|3\/4/));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Time of Ends at' }));
+        fireEvent.click(await screen.findByRole('option', { name: '15:45' }));
+        expect(writes.end).toHaveBeenLastCalledWith('2027-03-04T15:45:00.000Z');
+        expect(writes.start).not.toHaveBeenCalled();
+    });
+
+    it('clears both ends when either date is cleared', () => {
+        const writes = rangeOf('2027-03-04T11:00:00Z', '2027-03-04T14:00:00Z');
+        const end = screen.getByLabelText('Ends at');
+        fireEvent.change(end, { target: { value: '' } });
+        fireEvent.keyDown(end, { key: 'Enter' });
+        expect(writes.start).toHaveBeenLastCalledWith(null);
+        expect(writes.end).toHaveBeenLastCalledWith(null);
+    });
+});
+
+describe('SliderField', () => {
+    const slider = { ...base, label: 'Rating', minValue: 0, maxValue: 10, step: 2 };
+
+    it('shows the value and writes the next step', () => {
+        const { onChange } = controlled(4, (props) => <SliderField component={slider} {...props} />);
+        const thumb = screen.getByRole('slider', { name: 'Rating' });
+        expect(thumb).toHaveProperty('value', '4');
+        expect(screen.getByText('4')).toBeTruthy();
+        fireEvent.keyDown(thumb, { key: 'ArrowRight' });
+        expect(onChange).toHaveBeenLastCalledWith(6);
+    });
+
+    it("starts an empty value at the minimum and names each end of a range's thumbs", () => {
+        const { onChange } = controlled(null, (props) => (
+            <SliderField component={{ ...slider, range: true }} {...props} />
+        ));
+        const low = screen.getByRole('slider', { name: 'Low end of Rating' });
+        const high = screen.getByRole('slider', { name: 'High end of Rating' });
+        expect([low, high].map((thumb) => (thumb as HTMLInputElement).value)).toEqual(['0', '10']);
+        fireEvent.keyDown(high, { key: 'ArrowLeft' });
+        expect(onChange).toHaveBeenLastCalledWith([0, 8]);
+    });
+});
+
+describe('CodeEditorField', () => {
+    const editor = { ...base, label: 'Structured data', language: 'json' as const };
+
+    it('shows the text, writes what is typed, and follows a value written elsewhere', () => {
+        const { onChange, set } = controlled('{"a": 1}', (props) => <CodeEditorField component={editor} {...props} />);
+        const content = screen.getByRole('textbox', { name: 'Structured data' });
+        expect(content.id).toBe('title');
+        expect(content.textContent).toBe('{"a": 1}');
+        const view = EditorView.findFromDOM(content)!;
+        act(() => view.dispatch({ changes: { from: view.state.doc.length, insert: '\n' } }));
+        expect(onChange).toHaveBeenLastCalledWith('{"a": 1}\n');
+        set('[]');
+        expect(view.state.doc.toString()).toBe('[]');
+    });
+
+    it("writes null for a nullable column's empty editor, and edits nothing when read-only", () => {
+        const { onChange } = controlled('x', (props) => (
+            <CodeEditorField component={{ ...editor, nullable: true }} {...props} />
+        ));
+        const view = EditorView.findFromDOM(screen.getByRole('textbox', { name: 'Structured data' }))!;
+        act(() => view.dispatch({ changes: { from: 0, to: 1 } }));
+        expect(onChange).toHaveBeenLastCalledWith(null);
+        cleanup();
+        controlled('x', (props) => <CodeEditorField component={{ ...editor, readOnly: true }} {...props} />);
+        const content = screen.getByRole('textbox', { name: 'Structured data' });
+        expect(content.getAttribute('contenteditable')).toBe('false');
+        expect(content.getAttribute('aria-readonly')).toBe('true');
     });
 });
 

@@ -1,10 +1,10 @@
 use std::cmp::Ordering as Order;
 use std::marker::PhantomData;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use laravel::time::tz::TimeZone;
-use laravel::time::{Timestamp, civil};
+use laravel::time::{Timestamp, Weekday, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 use serde::Serialize;
 use serde_json::Value;
@@ -17,7 +17,8 @@ use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, Icon};
 
 /// A date and time input, bound to a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an
-/// `Option` of one.
+/// `Option` of one: a text input of the date with a calendar in a popup, which the keyboard runs
+/// alone, beside an input of the time, or with [`native`](Self::native), the browser's own input.
 ///
 /// On a `Timestamp` column, the browser shows the instant in the panel's
 /// [time zone](crate::Panel::timezone), which it names next to the input, and sends it back as an
@@ -31,7 +32,7 @@ use crate::schema::{self, Icon};
 /// DatePicker::new(Post::starts_on).default(civil::date(2026, 1, 1))
 /// ```
 pub struct DateTimePicker<M, V> {
-    field: Field,
+    pub(super) field: Field,
     without_time: bool,
     without_timezone: bool,
     seconds: Option<bool>,
@@ -42,6 +43,14 @@ pub struct DateTimePicker<M, V> {
     max_date: Option<civil::Date>,
     prefix_icon: Option<Icon>,
     suffix_icon: Option<Icon>,
+    native: bool,
+    first_day_of_week: Option<Weekday>,
+    disabled_dates: Vec<civil::Date>,
+    /// The steps of the time, which the steps' rule shares, as the picker's later modifiers set them
+    /// too.
+    steps: Arc<Steps>,
+    close_on_date_selection: Option<bool>,
+    default_focused_date: Option<civil::Date>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -85,6 +94,12 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
             max_date: None,
             prefix_icon: None,
             suffix_icon: None,
+            native: false,
+            first_day_of_week: None,
+            disabled_dates: Vec::new(),
+            steps: Arc::default(),
+            close_on_date_selection: None,
+            default_focused_date: None,
             model: PhantomData,
         }
     }
@@ -238,7 +253,107 @@ impl<M, V> DateTimePicker<M, V> {
         self
     }
 
-    fn to_builtin(&self) -> schema::DateTimePicker {
+    /// Shows the browser's own date and time input rather than the calendar and the time input,
+    /// which the browser draws and words in its own way. It takes the bounds, but neither the
+    /// calendar's options nor the steps' list, which the server still checks.
+    pub fn native(mut self) -> Self {
+        self.native = true;
+        self
+    }
+
+    /// Starts the calendar's weeks on `day`, such as `Weekday::Monday`, rather than on the day the
+    /// user's locale starts them.
+    pub fn first_day_of_week(mut self, day: Weekday) -> Self {
+        self.first_day_of_week = Some(day);
+        self
+    }
+
+    /// Rejects `dates`, which the calendar shows struck through and won't pick, as in
+    /// `disabled_dates([civil::date(2026, 12, 25)])`. An instant's date is read as
+    /// [`min_date`](Self::min_date) reads it. Each call adds dates.
+    pub fn disabled_dates(mut self, dates: impl IntoIterator<Item = civil::Date>) -> Self {
+        let dates: Vec<_> = dates.into_iter().collect();
+        let rule = Unavailable {
+            dates: dates.clone(),
+            zone: Arc::clone(&self.zone),
+        };
+        self.field.rules_mut().add(RuleKind::DisabledDates, Rule::custom(rule));
+        self.disabled_dates.extend(dates);
+        self
+    }
+
+    /// Lets the time's hour be a multiple of `step` only, such as every second hour with `2`. The
+    /// time input then lists the times that its steps allow, and the server rejects any other. A
+    /// picker with an hours or minutes step picks whole minutes, unless
+    /// [`seconds_step`](Self::seconds_step) steps the seconds too.
+    ///
+    /// # Panics
+    ///
+    /// When `step` isn't from 1 to 23, so that the panel fails to boot.
+    #[track_caller]
+    pub fn hours_step(mut self, step: u8) -> Self {
+        self.steps.set(Unit::Hours, &self.field, step);
+        self.add_steps_rule();
+        self
+    }
+
+    /// Lets the time's minute be a multiple of `step` only, such as a quarter of an hour with `15`,
+    /// as [`hours_step`](Self::hours_step) does the hour.
+    ///
+    /// # Panics
+    ///
+    /// When `step` isn't from 1 to 59, so that the panel fails to boot.
+    #[track_caller]
+    pub fn minutes_step(mut self, step: u8) -> Self {
+        self.steps.set(Unit::Minutes, &self.field, step);
+        self.add_steps_rule();
+        self
+    }
+
+    /// Lets the time's second be a multiple of `step` only, and shows the seconds, as
+    /// [`hours_step`](Self::hours_step) does the hour.
+    ///
+    /// # Panics
+    ///
+    /// When `step` isn't from 1 to 59, so that the panel fails to boot.
+    #[track_caller]
+    pub fn seconds_step(mut self, step: u8) -> Self {
+        self.steps.set(Unit::Seconds, &self.field, step);
+        self.seconds = Some(true);
+        self.add_steps_rule();
+        self
+    }
+
+    /// Whether picking a date closes the calendar, which it does unless `close` is `false`: the
+    /// time has an input of its own beside the date's, so the calendar has nothing more to pick.
+    pub fn close_on_date_selection(mut self, close: bool) -> Self {
+        self.close_on_date_selection = Some(close);
+        self
+    }
+
+    /// Opens the calendar on `date` while the input is empty, rather than on today, such as the day
+    /// of an event that most entries belong to.
+    pub fn default_focused_date(mut self, date: civil::Date) -> Self {
+        self.default_focused_date = Some(date);
+        self
+    }
+
+    /// Adds the steps' rule once. It shares the steps with the picker, whose later modifiers set
+    /// them too, since an hours or minutes step without a seconds step asks for whole minutes.
+    fn add_steps_rule(&mut self) {
+        if Arc::strong_count(&self.steps) == 1 {
+            let rule = OnSteps {
+                steps: Arc::clone(&self.steps),
+                zone: Some(Arc::clone(&self.zone)),
+            };
+            self.field.rules_mut().add(RuleKind::MultipleOf, Rule::custom(rule));
+        }
+    }
+
+    pub(super) fn to_builtin(&self) -> schema::DateTimePicker {
+        let seconds = self
+            .steps
+            .shows_seconds(self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds()));
         schema::DateTimePicker {
             field: self.field.base(),
             without_time: self.without_time,
@@ -246,10 +361,18 @@ impl<M, V> DateTimePicker<M, V> {
             without_timezone: self.without_timezone && !self.without_time,
             min_date: self.min_date.map(|date| date.to_string()),
             max_date: self.max_date.map(|date| date.to_string()),
-            without_seconds: !self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds()),
+            without_seconds: !seconds,
             timezone: self.zone.picker.get().cloned(),
             prefix_icon: self.prefix_icon,
             suffix_icon: self.suffix_icon,
+            native: self.native,
+            first_day_of_week: self.first_day_of_week.map(|day| day.to_sunday_zero_offset() as u8),
+            disabled_dates: self.disabled_dates.iter().map(ToString::to_string).collect(),
+            hours_step: self.steps.get(Unit::Hours),
+            minutes_step: self.steps.get(Unit::Minutes),
+            seconds_step: self.steps.get(Unit::Seconds),
+            close_on_date_selection: self.close_on_date_selection,
+            default_focused_date: self.default_focused_date.map(|date| date.to_string()),
         }
     }
 }
@@ -360,7 +483,7 @@ impl BoundZone {
 
 /// What a picker's bounds read an instant's date in.
 #[derive(Debug, Default)]
-struct BoundZone {
+pub(super) struct BoundZone {
     /// The zone that [`DateTimePicker::timezone`] sets.
     picker: OnceLock<String>,
     /// Whether the picker picks a date only, which it writes as midnight UTC.
@@ -380,15 +503,29 @@ impl Bound {
             zone: Arc::clone(zone),
         }
     }
+}
 
+impl BoundZone {
     /// The zone of an instant's date: UTC for a date only, which no zone shifts, or else the
     /// picker's own, or else the request's.
-    fn zone(&self) -> TimeZone {
-        if self.zone.date_only.load(Ordering::Relaxed) {
+    fn of_dates(&self) -> TimeZone {
+        if self.date_only.load(Ordering::Relaxed) {
             return TimeZone::UTC;
         }
-        self.zone.shown()
+        self.shown()
     }
+}
+
+/// The date of the picker's value `text` in `zone`: a date itself, an instant's date there, and a
+/// wall time's own date. `None` for a value that is none of them.
+fn date_of(text: &str, zone: impl FnOnce() -> TimeZone) -> Option<civil::Date> {
+    if is_date(text) {
+        return text.parse().ok();
+    }
+    text.parse::<Timestamp>()
+        .map(|at| at.to_zoned_datetime(zone()).date())
+        .or_else(|_| text.parse::<civil::DateTime>().map(|at| at.date()))
+        .ok()
 }
 
 impl ValidationRule for Bound {
@@ -396,14 +533,7 @@ impl ValidationRule for Bound {
         let Some(InputValue::String(text)) = field.value else {
             return Ok(());
         };
-        let date = if is_date(text) {
-            text.parse::<civil::Date>().ok()
-        } else {
-            text.parse::<Timestamp>()
-                .map(|at| at.to_zoned_datetime(self.zone()).date())
-                .or_else(|_| text.parse::<civil::DateTime>().map(|at| at.date()))
-                .ok()
-        };
+        let date = date_of(text, || self.zone.of_dates());
         match (self.limit, date) {
             (Limit::Min(min), Some(date)) if date < min => Err(field.reject(
                 Message::new("The :attribute field must be a date after or equal to :date.")
@@ -415,6 +545,167 @@ impl ValidationRule for Bound {
             )),
             _ => Ok(()),
         }
+    }
+}
+
+/// The dates that a picker's [`disabled_dates`](DateTimePicker::disabled_dates) rejects, each read
+/// as the bounds read a date.
+#[derive(Debug, Clone)]
+struct Unavailable {
+    dates: Vec<civil::Date>,
+    zone: Arc<BoundZone>,
+}
+
+impl ValidationRule for Unavailable {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let Some(InputValue::String(text)) = field.value else {
+            return Ok(());
+        };
+        match date_of(text, || self.zone.of_dates()) {
+            Some(date) if self.dates.contains(&date) => Err(field.reject(
+                Message::new("The :attribute field must be a date that can be picked, which :date isn't.")
+                    .with("date", date.to_string()),
+            )),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// A unit of a time that a step applies to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unit {
+    Hours,
+    Minutes,
+    Seconds,
+}
+
+impl Unit {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Hours => "hours",
+            Self::Minutes => "minutes",
+            Self::Seconds => "seconds",
+        }
+    }
+
+    /// The largest step of the unit, short of the whole of the next one.
+    fn max_step(self) -> u8 {
+        match self {
+            Self::Hours => 23,
+            Self::Minutes | Self::Seconds => 59,
+        }
+    }
+}
+
+/// The steps of a time's hours, minutes and seconds, each `0` while it has none. The steps' rule
+/// shares them with the picker, whose later modifiers set them too.
+#[derive(Debug, Default)]
+pub(super) struct Steps {
+    hours: AtomicU8,
+    minutes: AtomicU8,
+    seconds: AtomicU8,
+}
+
+impl Steps {
+    fn of(&self, unit: Unit) -> &AtomicU8 {
+        match unit {
+            Unit::Hours => &self.hours,
+            Unit::Minutes => &self.minutes,
+            Unit::Seconds => &self.seconds,
+        }
+    }
+
+    /// The step of `unit`, if it has one.
+    pub(super) fn get(&self, unit: Unit) -> Option<u8> {
+        Some(self.of(unit).load(Ordering::Relaxed)).filter(|step| *step > 0)
+    }
+
+    /// Sets the step of `unit` of `field`'s picker.
+    ///
+    /// # Panics
+    ///
+    /// When `step` isn't from 1 to the unit's largest step, so that the panel fails to boot.
+    #[track_caller]
+    pub(super) fn set(&self, unit: Unit, field: &Field, step: u8) {
+        let (name, max) = (unit.name(), unit.max_step());
+        assert!(
+            (1..=max).contains(&step),
+            "the `{}` picker's {name} step is {step}, which isn't from 1 to {max}",
+            field.name()
+        );
+        self.of(unit).store(step, Ordering::Relaxed);
+    }
+
+    /// Whether the picker shows the seconds, which `seconds` says unless a step of the hours or the
+    /// minutes asks for whole minutes, which a step of the seconds overrules.
+    pub(super) fn shows_seconds(&self, seconds: bool) -> bool {
+        match (self.get(Unit::Hours), self.get(Unit::Minutes), self.get(Unit::Seconds)) {
+            (_, _, Some(_)) => true,
+            (None, None, None) => seconds,
+            _ => false,
+        }
+    }
+
+    /// The unit of `time` that is off its step, with the step, if one is: a stepped hour or minute
+    /// without a step of the seconds asks for whole minutes.
+    fn off_step(&self, time: civil::Time) -> Option<(Unit, u8)> {
+        let whole_minutes = self.get(Unit::Hours).or(self.get(Unit::Minutes)).is_some();
+        let seconds = self.get(Unit::Seconds).or(whole_minutes.then_some(60));
+        [
+            (Unit::Hours, self.get(Unit::Hours), time.hour()),
+            (Unit::Minutes, self.get(Unit::Minutes), time.minute()),
+            (Unit::Seconds, seconds, time.second()),
+        ]
+        .into_iter()
+        .find_map(|(unit, step, value)| {
+            let step = step?;
+            (!(value as u8).is_multiple_of(step) || (unit == Unit::Seconds && time.subsec_nanosecond() != 0))
+                .then_some((unit, step))
+        })
+    }
+}
+
+/// The steps of a picker's time, as its `hours_step`, `minutes_step` and `seconds_step` set them.
+/// An instant's time is read in the zone that the picker shows, and a date only has none to check.
+/// Input that is no time is left for the column to reject.
+#[derive(Debug, Clone)]
+pub(super) struct OnSteps {
+    pub(super) steps: Arc<Steps>,
+    /// The picker's zone, which a time of day has none of.
+    pub(super) zone: Option<Arc<BoundZone>>,
+}
+
+impl OnSteps {
+    fn time_of(&self, text: &str) -> Option<civil::Time> {
+        if let Some(zone) = &self.zone {
+            if is_date(text) || zone.date_only.load(Ordering::Relaxed) {
+                return None;
+            }
+            return text
+                .parse::<Timestamp>()
+                .map(|at| at.to_zoned_datetime(zone.shown()).time())
+                .or_else(|_| text.parse::<civil::DateTime>().map(|at| at.time()))
+                .ok();
+        }
+        text.parse().ok()
+    }
+}
+
+impl ValidationRule for OnSteps {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let Some(InputValue::String(text)) = field.value else {
+            return Ok(());
+        };
+        let Some((unit, step)) = self.time_of(text).and_then(|time| self.steps.off_step(time)) else {
+            return Ok(());
+        };
+        let message = match (unit, step) {
+            (Unit::Seconds, 60) => Message::new("The :attribute field must be a time in whole minutes."),
+            _ => Message::new("The :attribute field's :unit must be a multiple of :step.")
+                .with("unit", unit.name())
+                .with("step", step.to_string()),
+        };
+        Err(field.reject(message))
     }
 }
 
@@ -730,5 +1021,97 @@ mod tests {
         let _ = DateTimePicker::new(Post::PUBLISHED_AT)
             .timezone("Asia/Ho_Chi_Minh")
             .timezone("Europe/Berlin");
+    }
+
+    #[test]
+    fn the_calendars_options_reach_the_schema() {
+        let picker = schema(
+            DateTimePicker::new(Post::PUBLISHED_AT)
+                .native()
+                .first_day_of_week(Weekday::Monday)
+                .close_on_date_selection(false)
+                .default_focused_date(civil::date(2026, 9, 1)),
+        );
+        assert_eq!(
+            (&picker["native"], &picker["firstDayOfWeek"]),
+            (&json!(true), &json!(1))
+        );
+        assert_eq!(picker["closeOnDateSelection"], json!(false));
+        assert_eq!(picker["defaultFocusedDate"], json!("2026-09-01"));
+        let plain = schema(DateTimePicker::new(Post::PUBLISHED_AT));
+        for absent in [
+            "native",
+            "firstDayOfWeek",
+            "disabledDates",
+            "minutesStep",
+            "closeOnDateSelection",
+        ] {
+            assert!(plain.get(absent).is_none(), "{absent}");
+        }
+    }
+
+    #[test]
+    fn disabled_dates_are_neither_offered_nor_accepted() {
+        let picker = DatePicker::new(Post::EXPIRES_ON)
+            .label("Expiry")
+            .disabled_dates([civil::date(2026, 12, 25), civil::date(2026, 1, 1)]);
+        assert_eq!(
+            schema(DatePicker::new(Post::EXPIRES_ON).disabled_dates([civil::date(2026, 12, 25)]))["disabledDates"],
+            json!(["2026-12-25"])
+        );
+        let form = Form::<Post>::new().components((picker,));
+        assert_eq!(
+            errors(&form, json!({ "expires_on": "2026-12-24" })),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            errors(&form, json!({ "expires_on": "2026-12-25" })),
+            ["The expiry field must be a date that can be picked, which 2026-12-25 isn't."]
+        );
+    }
+
+    #[test]
+    fn steps_list_their_times_and_reject_the_others_in_the_pickers_zone() {
+        let picker = DateTimePicker::new(Post::PUBLISHED_AT)
+            .label("Start")
+            .timezone("Asia/Ho_Chi_Minh")
+            .seconds()
+            .minutes_step(15);
+        let stepped = schema(DateTimePicker::new(Post::PUBLISHED_AT).hours_step(2).minutes_step(15));
+        assert_eq!(
+            (&stepped["hoursStep"], &stepped["minutesStep"]),
+            (&json!(2), &json!(15))
+        );
+        assert_eq!(stepped["withoutSeconds"], json!(true));
+
+        let form = Form::<Post>::new().components((picker,));
+        for valid in ["2026-12-06T11:45:00Z", "2026-12-06T18:30:00+07:00", "2026-12-06"] {
+            assert_eq!(
+                errors(&form, json!({ "published_at": valid })),
+                Vec::<String>::new(),
+                "{valid}"
+            );
+        }
+        assert_eq!(
+            errors(&form, json!({ "published_at": "2026-12-06T11:40:00Z" })),
+            ["The start field's minutes must be a multiple of 15."]
+        );
+        assert_eq!(
+            errors(&form, json!({ "published_at": "2026-12-06T11:45:30Z" })),
+            ["The start field must be a time in whole minutes."]
+        );
+
+        let seconds = Form::<Post>::new().components((DateTimePicker::new(Post::REMIND_AT).seconds_step(10),));
+        assert_eq!(
+            errors(&seconds, json!({ "remind_at": "2026-12-06T10:00:20" })),
+            Vec::<String>::new()
+        );
+        assert_eq!(errors(&seconds, json!({ "remind_at": "2026-12-06T10:00:25" })).len(), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `published_at` picker's hours step is 24, which isn't from 1 to 23")]
+    fn an_hours_step_is_less_than_a_day() {
+        let _ = DateTimePicker::new(Post::PUBLISHED_AT).hours_step(24);
     }
 }

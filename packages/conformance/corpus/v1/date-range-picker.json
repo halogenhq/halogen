@@ -1,0 +1,72 @@
+{
+    "description": "DateRangePicker.",
+    "cases": [
+        {
+            "name": "a range from a start to an end in one calendar, in 15-minute steps",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "DateRangePicker",
+                        "children": [
+                            {
+                                "component": "DateTimePicker",
+                                "minutesStep": 15,
+                                "name": "starts_at",
+                                "label": "Starts at",
+                                "required": true,
+                                "withoutSeconds": true,
+                                "timezone": "Asia/Ho_Chi_Minh"
+                            },
+                            {
+                                "component": "DateTimePicker",
+                                "minutesStep": 15,
+                                "name": "ends_at",
+                                "label": "Ends at",
+                                "required": true,
+                                "withoutSeconds": true,
+                                "timezone": "Asia/Ho_Chi_Minh"
+                            }
+                        ],
+                        "label": "When",
+                        "helperText": "Venues book their rooms by the quarter hour."
+                    }
+                ]
+            },
+            "record": {
+                "starts_at": "2027-03-04T11:00:00Z",
+                "ends_at": "2027-03-04T14:00:00Z"
+            },
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "When"
+                },
+                {
+                    "label": "Starts at"
+                },
+                {
+                    "label": "Ends at"
+                },
+                {
+                    "role": "button",
+                    "name": "Choose a date for When"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Time of Starts at"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Time of Ends at"
+                },
+                {
+                    "text": "Venues book their rooms by the quarter hour."
+                }
+            ]
+        }
+    ]
+}

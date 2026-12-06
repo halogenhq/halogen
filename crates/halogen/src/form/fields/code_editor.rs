@@ -1,0 +1,163 @@
+use std::marker::PhantomData;
+
+use laravel::validation::Rule;
+use serde_json::Value;
+use sqlx::types::Json;
+
+use crate::form::{Field, RuleKind, field};
+use crate::model_column::{Code, ModelColumn};
+use crate::schema::{self, Language};
+
+/// An editor of code, bound to a text column, which it writes the code into as written, or to a
+/// `Json<serde_json::Value>` column, or an `Option` of either. It numbers its lines and highlights
+/// its [`language`](Self::language).
+///
+/// On a JSON column, the editor shows the column's JSON as indented text, the server rejects text
+/// that isn't JSON, and the form writes the JSON that the text holds. On a nullable column, an empty
+/// editor writes `null`.
+///
+/// ```ignore
+/// CodeEditor::new(Settings::structured_data).language(Language::Json)
+/// ```
+pub struct CodeEditor<M> {
+    field: Field,
+    language: Option<Language>,
+    /// Whether the column holds JSON, which requires JSON text whatever the language.
+    json: bool,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> CodeEditor<M> {
+    /// A code editor that writes `column`, labelled from the column's name unless `label` sets
+    /// another.
+    #[track_caller]
+    pub fn new<C>(column: C) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: Code,
+    {
+        let json = <C::Value as Code>::JSON;
+        let mut field = Field::of(&column, <C::Value as Code>::NULLABLE);
+        if json {
+            field.rules_mut().add(RuleKind::Json, Rule::json());
+            field.add_format(|value| match value {
+                Value::Null => Value::Null,
+                value => serde_json::to_string_pretty(&value).map_or(Value::Null, Value::String),
+            });
+            if <C::Value as Code>::NULLABLE {
+                field.add_mutate_dehydrated_state(|value: Option<Json<Value>>| value.map(parse));
+            } else {
+                field.add_mutate_dehydrated_state(parse);
+            }
+        }
+        Self {
+            field,
+            language: None,
+            json,
+            model: PhantomData,
+        }
+    }
+
+    /// Sets the code the create page starts with, which a create also writes when the input leaves
+    /// the field out.
+    pub fn default(mut self, code: impl Into<String>) -> Self {
+        self.field.set_default(Value::String(code.into()));
+        self
+    }
+
+    /// Highlights `language`. [`Language::Json`] also requires JSON text, on the server too.
+    pub fn language(mut self, language: Language) -> Self {
+        if language == Language::Json && !self.json && self.language != Some(Language::Json) {
+            self.field.rules_mut().add(RuleKind::Json, Rule::json());
+        }
+        self.language = Some(language);
+        self
+    }
+
+    fn to_builtin(&self) -> schema::CodeEditor {
+        schema::CodeEditor {
+            field: self.field.base(),
+            language: self.language,
+            nullable: self.field.is_nullable(),
+        }
+    }
+}
+
+field!(CodeEditor);
+
+/// The JSON that the validated text holds.
+fn parse(Json(value): Json<Value>) -> Json<Value> {
+    match value {
+        Value::String(text) => Json(serde_json::from_str(&text).unwrap_or(Value::String(text))),
+        value => Json(value),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use laravel::validation::ValidationError;
+    use serde_json::json;
+
+    use super::*;
+    use crate::form::{Form, FormComponent, Operation};
+    use crate::model_column::fixtures::Post;
+
+    /// The errors of `value` for the `name` field of `form`, validated without waiting.
+    fn errors(form: &Form<Post>, name: &str, value: Value) -> Vec<String> {
+        let input = serde_json::Map::from_iter([(name.to_owned(), value)]);
+        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let mut validation = pin!(rules.validate(&input));
+        let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
+            panic!("validation waited");
+        };
+        match result {
+            Ok(_) => Vec::new(),
+            Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
+            Err(error) => panic!("validation failed to run: {error:?}"),
+        }
+    }
+
+    #[test]
+    fn a_json_editor_on_text_keeps_the_text_and_requires_json() {
+        let editor = CodeEditor::new(Post::BODY)
+            .language(Language::Json)
+            .language(Language::Json);
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&editor)).unwrap();
+        assert_eq!(schema["component"], json!("CodeEditor"));
+        assert_eq!(
+            (&schema["language"], &schema["nullable"]),
+            (&json!("json"), &json!(true))
+        );
+
+        let form = Form::<Post>::new().components((editor,));
+        assert_eq!(errors(&form, "body", json!("{\"a\": 1}")), Vec::<String>::new());
+        assert_eq!(
+            errors(&form, "body", json!("{a: 1}")),
+            ["The body field must be a valid JSON string."]
+        );
+    }
+
+    #[test]
+    fn a_json_column_shows_indented_text_and_writes_the_json_it_holds() {
+        let editor = CodeEditor::new(Post::SCHEMA);
+        let form = Form::<Post>::new().components((editor,));
+        assert_eq!(
+            errors(&form, "schema", json!("[1, 2")),
+            ["The schema field must be a valid JSON string."]
+        );
+
+        let field = form.fields().next().unwrap();
+        assert_eq!(
+            field.format_state(json!({ "a": [1] })),
+            json!("{\n  \"a\": [\n    1\n  ]\n}")
+        );
+        assert_eq!(
+            field.mutate_dehydrated_state(json!("{\"a\": 1}")).ok(),
+            Some(json!({ "a": 1 }))
+        );
+        assert_eq!(parse(Json(json!("\"text\""))).0, json!("text"));
+    }
+}

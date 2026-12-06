@@ -134,6 +134,14 @@ pub enum RuleKind {
     ProhibitedUnless,
     /// `prohibits`.
     Prohibits,
+    /// A date picker's `disabled_dates`.
+    DisabledDates,
+    /// A time picker's `min_time`.
+    MinTime,
+    /// A time picker's `max_time`.
+    MaxTime,
+    /// A slider's bounds.
+    SliderBounds,
 }
 
 /// What validates one field: whether it is required and unique, its rules in the order they were

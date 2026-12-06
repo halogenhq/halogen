@@ -23,10 +23,10 @@ use halogen::action::{
 use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::FormState;
 use halogen::form::{
-    Builder, Callout, Checkbox, CheckboxList, ColorPicker, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid,
-    Group, Hidden, KeyValue, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Repeater, RichEditor,
-    RichEditorTool, Section, Select, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle,
-    ToggleButtons, Wizard, field,
+    Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
+    Derive, FileUpload, Form, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor, MarkdownEditorTool, Operation,
+    Radio, Repeater, RichEditor, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text,
+    TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
@@ -44,7 +44,7 @@ use halogen::{
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
-use laravel::time::{Timestamp, civil};
+use laravel::time::{Timestamp, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::types::Json;
@@ -104,6 +104,8 @@ support::model!(Post {
     newsletter_at: Option<civil::Time>,
     sponsored: bool,
     launch_party_at: Option<civil::DateTime>,
+    fee_range: Option<Json<[f64; 2]>>,
+    schema_markup: Option<Json<Value>>,
 });
 
 support::model!(Staff {
@@ -118,7 +120,12 @@ support::model!(Staff {
 
 support::model!(Comment { id: i64, body: String });
 
-support::model!(Meetup { id: i64, title: String });
+support::model!(Meetup {
+    id: i64,
+    title: String,
+    starts_at: Timestamp,
+    ends_at: Timestamp
+});
 
 support::model!(Talk {
     id: i64,
@@ -955,6 +962,107 @@ fn time_picker() -> Vec<Value> {
         Form::<Post>::new().components((TimePicker::new(Post::newsletter_at).without_seconds(),)),
         json!({ "newsletter_at": "08:30:00" }),
         vec![label("Newsletter at")],
+    )]
+}
+
+fn date_time_picker_calendar() -> Vec<Value> {
+    vec![
+        form(
+            "a calendar on Monday with unavailable dates and an open month, and a time in 15-minute steps",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                DateTimePicker::new(Post::published_at)
+                    .timezone("Europe/Paris")
+                    .minutes_step(15)
+                    .prefix_icon(Icon::Calendar),
+                DatePicker::new(Post::embargo_on)
+                    .first_day_of_week(Weekday::Monday)
+                    .disabled_dates([civil::date(2026, 12, 25)])
+                    .default_focused_date(civil::date(2026, 12, 1))
+                    .close_on_date_selection(false),
+                DateTimePicker::new(Post::created_at).native().disabled(),
+            )),
+            json!({ "published_at": "2026-11-02T09:30:00Z", "embargo_on": null, "created_at": "2026-10-30T12:00:00Z" }),
+            vec![
+                label("Published at"),
+                role("button", "Choose a date for Published at"),
+                role("combobox", "Time of Published at"),
+                label("Embargo on"),
+                label("Created at"),
+            ],
+        ),
+        form(
+            "a time in seconds, typed part by part",
+            Operation::Edit,
+            Form::<Post>::new().components((DateTimePicker::new(Post::launch_party_at),)),
+            json!({ "launch_party_at": "2026-11-02T19:30:00" }),
+            vec![label("Launch party at"), role("group", "Time of Launch party at")],
+        ),
+    ]
+}
+
+fn time_picker_steps() -> Vec<Value> {
+    vec![form(
+        "a time listed in 30-minute steps between bounds",
+        Operation::Edit,
+        Form::<Post>::new().components((TimePicker::new(Post::newsletter_at)
+            .minutes_step(30)
+            .min_time(civil::time(7, 0, 0, 0))
+            .max_time(civil::time(10, 0, 0, 0)),)),
+        json!({ "newsletter_at": "08:30:00" }),
+        vec![role("combobox", "Newsletter at")],
+    )]
+}
+
+fn date_range_picker() -> Vec<Value> {
+    vec![form(
+        "a range from a start to an end in one calendar, in 15-minute steps",
+        Operation::Edit,
+        Form::<Meetup>::new().components((DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+            .label("When")
+            .helper_text("Venues book their rooms by the quarter hour.")
+            .timezone("Asia/Ho_Chi_Minh")
+            .minutes_step(15),)),
+        json!({ "starts_at": "2027-03-04T11:00:00Z", "ends_at": "2027-03-04T14:00:00Z" }),
+        vec![
+            role("group", "When"),
+            label("Starts at"),
+            label("Ends at"),
+            role("button", "Choose a date for When"),
+            role("combobox", "Time of Starts at"),
+            role("combobox", "Time of Ends at"),
+            text("Venues book their rooms by the quarter hour."),
+        ],
+    )]
+}
+
+fn slider() -> Vec<Value> {
+    vec![form(
+        "a number in steps between bounds, and a range with a thumb for each end",
+        Operation::Edit,
+        Form::<Post>::new().components((
+            Slider::new(Post::reading_time).min_value(1).max_value(60).step(1),
+            Slider::new(Post::fee_range).max_value(500.0).step(25.0),
+        )),
+        json!({ "reading_time": 12, "fee_range": [100.0, 250.0] }),
+        vec![
+            role("slider", "Reading time"),
+            role("slider", "Low end of Fee range"),
+            role("slider", "High end of Fee range"),
+        ],
+    )]
+}
+
+fn code_editor() -> Vec<Value> {
+    vec![form(
+        "JSON with its lines numbered, and plain text",
+        Operation::Edit,
+        Form::<Post>::new().components((
+            CodeEditor::new(Post::schema_markup).language(Language::Json),
+            CodeEditor::new(Post::keywords),
+        )),
+        json!({ "schema_markup": "{\n    \"@type\": \"Article\"\n}", "keywords": "rust, admin" }),
+        vec![role("textbox", "Schema markup"), role("textbox", "Keywords")],
     )]
 }
 
@@ -2299,6 +2407,19 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("key-value", "KeyValue.", key_value()),
         ("color-picker", "ColorPicker.", color_picker()),
         ("time-picker", "TimePicker.", time_picker()),
+        (
+            "date-time-picker-calendar",
+            "DateTimePicker's and DatePicker's calendar, steps and native input.",
+            date_time_picker_calendar(),
+        ),
+        (
+            "time-picker-steps",
+            "TimePicker's steps and bounds.",
+            time_picker_steps(),
+        ),
+        ("date-range-picker", "DateRangePicker.", date_range_picker()),
+        ("slider", "Slider.", slider()),
+        ("code-editor", "CodeEditor.", code_editor()),
         ("file-upload", "FileUpload.", file_upload()),
         ("rich-editor", "RichEditor.", rich_editor()),
         ("markdown-editor", "MarkdownEditor.", markdown_editor()),

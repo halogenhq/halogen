@@ -1,0 +1,35 @@
+{
+    "description": "TimePicker's steps and bounds.",
+    "cases": [
+        {
+            "name": "a time listed in 30-minute steps between bounds",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TimePicker",
+                        "minutesStep": 30,
+                        "name": "newsletter_at",
+                        "label": "Newsletter at",
+                        "required": false,
+                        "withoutSeconds": true,
+                        "minTime": "07:00:00",
+                        "maxTime": "10:00:00"
+                    }
+                ]
+            },
+            "record": {
+                "newsletter_at": "08:30:00"
+            },
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Newsletter at"
+                }
+            ]
+        }
+    ]
+}

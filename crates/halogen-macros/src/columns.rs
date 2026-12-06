@@ -283,6 +283,17 @@ fn is_entry(call: &ExprCall) -> bool {
     )
 }
 
+/// Whether `call` builds a date range, as `DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)` does.
+fn is_date_range(call: &ExprCall) -> bool {
+    let Expr::Path(function) = &*call.func else {
+        return false;
+    };
+    matches!(
+        function.path.segments.iter().collect::<Vec<_>>()[..],
+        [.., component, constructor] if component.ident == "DateRangePicker" && constructor.ident == "new"
+    )
+}
+
 impl<'ast> Visit<'ast> for Finder<'_> {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
         // An entry holds no field, so its arguments, such as a state's closure, bind no column, and a
@@ -349,6 +360,13 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                     title,
                 });
             }
+        }
+        // A date range writes its end to the column of its second argument.
+        if is_date_range(call)
+            && let Some(end) = self.column(call.args.iter().nth(1))
+            && !self.found.columns.contains(end)
+        {
+            self.found.columns.push(end.clone());
         }
         visit::visit_expr_call(self, call);
     }

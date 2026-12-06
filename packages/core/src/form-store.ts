@@ -392,7 +392,19 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
             if (component.json) return isObject(json) ? json : null;
             return typeof json === 'string' && json !== '' ? json : component.nullable ? null : '';
         case 'MarkdownEditor':
+        case 'CodeEditor':
             return typeof value === 'string' && value !== '' ? value : component.nullable ? null : '';
+        case 'Slider': {
+            const { minValue, maxValue, range, nullable } = component;
+            if (range) {
+                const ends = Array.isArray(json) && json.length === 2 ? json.map(Number) : [];
+                if (ends.length === 2 && ends.every(Number.isFinite)) return ends;
+                return nullable ? null : [minValue, maxValue];
+            }
+            const number = typeof value === 'number' || typeof value === 'string' ? Number(value) : Number.NaN;
+            if (value !== '' && Number.isFinite(number)) return number;
+            return nullable ? null : minValue;
+        }
         case 'Repeater': {
             if (!Array.isArray(json)) return [];
             const fields = shownFields(component.children);
