@@ -110,6 +110,12 @@ pub struct TextColumn {
     /// The text that splits a text value into the items of a list, as in `","`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub separator: Option<String>,
+    /// The name of the record action that a click on the cell runs, when the record offers it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    /// Whether a click on the cell does nothing, rather than what a click on its row does.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_click: bool,
 }
 
 builtin_column!(TextColumn);

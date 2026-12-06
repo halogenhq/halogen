@@ -290,6 +290,11 @@ actionStates: { [key in string]: RecordActionState },
  */
 actionModal?: ActionModal | null,
 /**
+ * The states of the table's expansion's entries on the record that the query string's `expand`
+ * names, which the page asks for as the record's row expands.
+ */
+expansion?: EntryStates | null,
+/**
  * The widgets above the table that the user may see, which read its query.
  */
 headerWidgets: Array<Widget>,
@@ -7453,7 +7458,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * The list page of a resource.
@@ -7569,7 +7586,70 @@ pollingInterval?: number | null,
 /**
  * Where the row actions show, after the other columns without one.
  */
-recordActionsPosition?: RecordActionsPosition | null, };
+recordActionsPosition?: RecordActionsPosition | null,
+/**
+ * The heading above the table.
+ */
+heading?: string | null,
+/**
+ * The text under the table's heading.
+ */
+description?: string | null,
+/**
+ * Whether every other row is tinted, which helps the eye follow a wide row.
+ */
+striped?: boolean,
+/**
+ * Whether lines part the columns as they part the rows.
+ */
+columnBorders?: boolean,
+/**
+ * Whether a phone shows the table's rows as rows of cells, which scroll sideways, rather than
+ * as cards of label and value pairs.
+ */
+withoutStackedOnMobile?: boolean,
+/**
+ * How each record lays its columns out as a card, rather than as a row of cells, on every
+ * screen. The table then has no header, and sorts through a select.
+ */
+columnsLayout?: Array<ColumnLayout>,
+/**
+ * How many cards of the columns layout show side by side at each breakpoint, one without it.
+ */
+contentGrid?: Breakpoints<number> | null,
+/**
+ * The headings over groups of the columns.
+ */
+columnGroups?: Array<ColumnGroup>,
+/**
+ * Whether the table is read-only for the user: it offers no actions, and the server refuses
+ * a run of one.
+ */
+readOnly?: boolean,
+/**
+ * The names of the list page's header actions that the empty state offers.
+ */
+emptyStateActions?: Array<string>,
+/**
+ * A host's component in the place of the empty state.
+ */
+emptyStateComponent?: EmptyStateComponent | null,
+/**
+ * What a click on a row does: it opens the row's URL without one.
+ */
+recordClick?: RecordClick | null,
+/**
+ * Whether a row's URL opens in a new tab.
+ */
+openRecordUrlInNewTab?: boolean,
+/**
+ * What an expanded row shows of its record, whose entries load as the row expands.
+ */
+expansion?: Infolist | null,
+/**
+ * Whether expanding a row collapses the one expanded before.
+ */
+expandSingle?: boolean, };
 
 /**
  * An import of a list's records from a CSV file, whose dialog maps the file's columns to the
@@ -7642,6 +7722,89 @@ export type ColumnManagerLayout = "dropdown" | "modal";
  * Where a table's row actions show. They stay in view as the other columns scroll sideways.
  */
 export type RecordActionsPosition = "afterColumns" | "beforeColumns" | "beforeCells";
+
+/**
+ * A part of a table's columns layout, which lays each record out as a card of its columns rather
+ * than as a row of cells: a column, or a layout of parts, as Filament's `Split`, `Stack` and `Panel`.
+ */
+export type ColumnLayout = { "type": "column",
+/**
+ * The column's name, as the table's `columns` hold it.
+ */
+name: string, } | { "type": "split",
+/**
+ * The parts, in order.
+ */
+components: Array<ColumnLayout>,
+/**
+ * The breakpoint from which the parts sit side by side. Without one, they always do.
+ */
+from?: Breakpoint | null, } | { "type": "stack",
+/**
+ * The parts, in order.
+ */
+components: Array<ColumnLayout>,
+/**
+ * How the parts align across the stack. It defaults to the start.
+ */
+alignment?: Alignment | null, } | { "type": "panel",
+/**
+ * The parts, in order.
+ */
+components: Array<ColumnLayout>,
+/**
+ * Whether a button collapses and expands the panel.
+ */
+collapsible?: boolean,
+/**
+ * Whether a collapsible panel starts collapsed.
+ */
+collapsed?: boolean, };
+
+/**
+ * A heading over some of a table's columns, which shows above their own headers.
+ */
+export type ColumnGroup = {
+/**
+ * The heading's text.
+ */
+label: string,
+/**
+ * The names of the columns under the heading, in order.
+ */
+columns: Array<string>,
+/**
+ * How the heading aligns over its columns. It defaults to the center.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the heading wraps onto more lines rather than widen its columns.
+ */
+wrapHeader?: boolean, };
+
+/**
+ * Where a cell's content sits within the height of its row.
+ */
+export type VerticalAlignment = "start" | "center" | "end";
+
+/**
+ * What a click on a table's row does. A table whose rows do nothing is `without_record_url`.
+ */
+export type RecordClick = "page" | "select" | "expand" | "preview";
+
+/**
+ * A host's component in the place of a table's empty state, by the name that its asset module
+ * registers it under, as a render hook's component.
+ */
+export type EmptyStateComponent = {
+/**
+ * The name that the asset module registers the component under.
+ */
+component: string,
+/**
+ * What the component receives as `props`.
+ */
+props: JsonValue, };
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
@@ -7717,7 +7880,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
  * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
@@ -7768,7 +7943,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * The color of the cells whose value is `value`, the column's value as the record carries it.
@@ -7949,6 +8136,14 @@ expandableLimitedList?: boolean,
  */
 separator?: string | null,
 /**
+ * The name of the record action that a click on the cell runs, when the record offers it.
+ */
+action?: string | null,
+/**
+ * Whether a click on the cell does nothing, rather than what a click on its row does.
+ */
+withoutClick?: boolean,
+/**
  * The column the cell shows, which is also the record's key.
  */
 name: string,
@@ -7987,7 +8182,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * How a [`TextColumn`] shows a timestamp or a date.
@@ -8124,7 +8331,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * The icon of the cells whose value is `value`, the column's value as the record carries it.
@@ -8237,7 +8456,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * A column that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color. A
@@ -8291,7 +8522,19 @@ visibleFrom?: Breakpoint | null,
 /**
  * Text shown on hover or focus of the header.
  */
-headerTooltip?: string | null, };
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
 
 /**
  * A table filter, read from `filter[name]=value`. `component` names the renderer, for example

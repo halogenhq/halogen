@@ -6,6 +6,7 @@ use serde_json::Value;
 use laravel::time::tz::TimeZone;
 
 use super::CellStates;
+use crate::action::ActionName;
 use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List};
 use crate::model_column::{
@@ -492,6 +493,22 @@ impl<M, V, S> TextColumn<M, V, S> {
         V: List,
     {
         self.builtin.limit_list = Some(items);
+        self
+    }
+
+    /// Runs the record action `A` on the record when its cell is clicked, as a moderator approves a
+    /// comment by clicking its status, where the record offers `A` to the user. A cell of a record
+    /// that doesn't offer it does what a click on its row does. `A` must be one of the resource's
+    /// `record_actions`, which the panel checks as it boots.
+    pub fn action<A: ActionName>(mut self) -> Self {
+        self.builtin.action = Some(A::NAME.to_owned());
+        self
+    }
+
+    /// Leaves a click on the cell alone, rather than doing what a click on its row does, for a cell
+    /// whose text the user selects or copies.
+    pub fn without_click(mut self) -> Self {
+        self.builtin.without_click = true;
         self
     }
 

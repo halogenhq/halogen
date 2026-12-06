@@ -73,6 +73,10 @@ pub struct ResourcesIndexProps {
     /// asks for when the modal opens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action_modal: Option<ActionModal>,
+    /// The states of the table's expansion's entries on the record that the query string's `expand`
+    /// names, which the page asks for as the record's row expands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expansion: Option<EntryStates>,
     /// The widgets above the table that the user may see, which read its query.
     #[serde(default)]
     pub header_widgets: Vec<Widget>,

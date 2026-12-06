@@ -3495,6 +3495,31 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
+                fn expansion<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    key: &'a str,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::EntryStates>> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        // The expansion belongs to the list, so it shows what the list may.
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
+                        #authorize_view_any
+                        let table = self.table.visible_to(user).await?;
+                        let model = trace.query(find(user, key, scope)).await?;
+                        let Value::Object(attributes) = to_json(&model)? else {
+                            return ::core::result::Result::Ok(::core::option::Option::None);
+                        };
+                        table.expansion_states(&model, &attributes).await
+                    })
+                }
+
+                fn is_table_read_only<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
+                    ::std::boxed::Box::pin(async move {
+                        ::core::result::Result::Ok(self.table.visible_to(user).await?.is_read_only())
+                    })
+                }
+
                 fn lazy_entries<'a>(
                     &'a self,
                     user: &'a #user,

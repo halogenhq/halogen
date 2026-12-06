@@ -300,18 +300,13 @@ async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
         .await
         .assert_forbidden();
 
+    // The list is read-only for a Viewer, so it refuses a selection's action outright.
     let panel = app.halogen();
     for request in [
         panel.call_bulk_action::<PostResource, DeleteBulkAction>([draft.id], ()),
         panel.call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(()),
     ] {
-        request
-            .acting_as(&viewer)
-            .from("/admin/posts")
-            .follow_redirects()
-            .await
-            .assert_halogen()
-            .assert_notified(Status::Danger, "Deleted 0, skipped 1.");
+        request.acting_as(&viewer).from("/admin/posts").await.assert_forbidden();
     }
     app.assert_database_has("posts", json!({ "id": draft.id })).await;
     Ok(())

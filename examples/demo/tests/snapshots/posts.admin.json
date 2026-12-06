@@ -1066,7 +1066,20 @@
     "selectable": true,
     "columnManagerLayout": "modal",
     "columnManagerColumns": 2,
-    "filtersLayout": "aboveContent"
+    "filtersLayout": "aboveContent",
+    "columnGroups": [
+      {
+        "label": "Publishing",
+        "columns": [
+          "published",
+          "published_at",
+          "expires_on"
+        ]
+      }
+    ],
+    "emptyStateActions": [
+      "sync-partner-feed"
+    ]
   },
   "maxContentWidth": "full",
   "formActionsAreSticky": true,

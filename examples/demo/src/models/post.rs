@@ -278,6 +278,11 @@ impl PostPolicy {
     pub fn view_fee(user: &User) -> bool {
         user.is_admin()
     }
+
+    /// Reads the list of posts without acting on it.
+    pub fn read_only(user: &User) -> bool {
+        user.role == Role::Viewer
+    }
 }
 
 /// Whether `user` may publish a post that `author` writes. The model's hooks ask it of every write a

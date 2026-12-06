@@ -8,7 +8,7 @@ use crate::form::FileStorage;
 use crate::i18n::Label;
 use crate::model_column::{RelationKey, RelationSource, RelationValue, label_for};
 use crate::resource::BoxAbility;
-use crate::schema::{self, Alignment, Breakpoint};
+use crate::schema::{self, Alignment, Breakpoint, VerticalAlignment};
 
 /// What every table column shares: the value it shows, its label, whether users can sort, search
 /// and hide it, and who sees it. The list query reads it to whitelist sorting and searching.
@@ -25,6 +25,9 @@ pub struct Column {
     width: Option<String>,
     visible_from: Option<Breakpoint>,
     header_tooltip: Option<String>,
+    wrap_header: bool,
+    vertical_alignment: Option<VerticalAlignment>,
+    grow: bool,
     hidden: bool,
     /// The `BoxAbility<U>` of `visible_when`. The table isn't generic over the user, so it is checked
     /// against the user type that [`Table::visible_to`](super::Table::visible_to) is called with.
@@ -109,6 +112,9 @@ impl Column {
             width: None,
             visible_from: None,
             header_tooltip: None,
+            wrap_header: false,
+            vertical_alignment: None,
+            grow: false,
             hidden: false,
             visible_when: None,
             sort_columns: Vec::new(),
@@ -198,6 +204,9 @@ impl Column {
             width: self.width.clone(),
             visible_from: self.visible_from,
             header_tooltip: self.header_tooltip.clone(),
+            wrap_header: self.wrap_header,
+            vertical_alignment: self.vertical_alignment,
+            grow: self.grow,
         }
     }
 
@@ -303,6 +312,18 @@ impl Column {
         self.header_tooltip = Some(tooltip);
     }
 
+    pub(crate) fn set_wrap_header(&mut self) {
+        self.wrap_header = true;
+    }
+
+    pub(crate) fn set_vertical_alignment(&mut self, alignment: VerticalAlignment) {
+        self.vertical_alignment = Some(alignment);
+    }
+
+    pub(crate) fn set_grow(&mut self) {
+        self.grow = true;
+    }
+
     pub(crate) fn set_description(&mut self, column: &'static str) {
         self.description = Some(column);
     }
@@ -391,6 +412,29 @@ macro_rules! column {
             /// Shows `tooltip` on hover or focus of the header.
             pub fn header_tooltip(mut self, tooltip: impl Into<String>) -> Self {
                 self.column.set_header_tooltip(tooltip.into());
+                self
+            }
+
+            /// Wraps the header onto more lines rather than widen the column for it, for a long
+            /// label over short values.
+            pub fn wrap_header(mut self) -> Self {
+                self.column.set_wrap_header();
+                self
+            }
+
+            /// Sets where the cells' content sits within the height of their rows, as in
+            /// `VerticalAlignment::Start` for a column beside one of several lines. It defaults to
+            /// the middle.
+            pub fn vertical_alignment(mut self, alignment: $crate::schema::VerticalAlignment) -> Self {
+                self.column.set_vertical_alignment(alignment);
+                self
+            }
+
+            /// Lets the column take the width that the other columns leave, in the table's rows and
+            /// in a [`Split`]($crate::table::Split) of its columns layout, where the others take
+            /// the width of their content.
+            pub fn grow(mut self) -> Self {
+                self.column.set_grow();
                 self
             }
 

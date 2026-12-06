@@ -35,9 +35,9 @@ use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
 };
 use halogen::table::{
-    ColorColumn, ColumnManagerLayout, DateFilter, DateStyle, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn,
-    QueryFilter, RecordActionsPosition, RelationKey, RelationValue, SelectFilter, Table, TableDensity, TernaryFilter,
-    TextColumn, TextSize,
+    ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FontFamily, FontWeight, IconColumn, IconSize,
+    ImageColumn, Panel, QueryFilter, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectFilter,
+    Split, Stack, Table, TableDensity, TernaryFilter, TextColumn, TextSize,
 };
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status,
@@ -2648,6 +2648,101 @@ fn table_chrome() -> Vec<Value> {
     ]
 }
 
+fn table_cards() -> Vec<Value> {
+    let cards = || {
+        Table::<Post>::new()
+            .columns_layout((
+                Split::new((
+                    Stack::new((TextColumn::new(Post::title).sortable(), TextColumn::new(Post::status))),
+                    TextColumn::new(Post::reading_time).suffix(" min").grow(),
+                ))
+                .from(Breakpoint::Md),
+                Panel::new((TextColumn::new(Post::excerpt),)).collapsed(),
+            ))
+            .content_grid(Breakpoints {
+                md: Some(2),
+                ..Breakpoints::default()
+            })
+            .to_schema()
+    };
+    vec![
+        list(
+            "a columns layout in a grid of cards, with a collapsed panel",
+            cards(),
+            posts(),
+            vec![
+                role("list", "Posts"),
+                text("Rust in production"),
+                role_named("button", "table.panel.show"),
+                role_named("combobox", "table.sort.label"),
+            ],
+        ),
+        clicking(
+            list(
+                "a card's panel, expanded",
+                cards(),
+                json!([posts()[0].clone()]),
+                vec![
+                    role_named("button", "table.panel.hide"),
+                    text("What a year of Rust services taught us."),
+                ],
+            ),
+            role_named("button", "table.panel.show"),
+        ),
+    ]
+}
+
+fn table_options() -> Vec<Value> {
+    let mut grouped = Table::<Post>::new()
+        .columns((TextColumn::new(Post::title),))
+        .column_group(
+            ColumnGroup::new(
+                "Publishing",
+                (
+                    IconColumn::new(Post::published).boolean(),
+                    TextColumn::new(Post::status).action::<Archive>(),
+                ),
+            )
+            .wrap_header(),
+        )
+        .heading("Moderation queue")
+        .description("What waits for an editor.")
+        .striped()
+        .column_borders()
+        .to_schema();
+    grouped.record_actions = Actions::<Posts>::new().add::<Archive>().to_schema();
+    let mut colored = posts();
+    colored[1]["$color"] = json!("danger");
+    let expanding = Table::<Post>::new()
+        .columns((TextColumn::new(Post::title),))
+        .record_click(RecordClick::Expand)
+        .expand(Infolist::new().components((TextEntry::new(Post::excerpt).label("Excerpt"),)))
+        .expand_single()
+        .to_schema();
+    vec![
+        list(
+            "a heading, a group over columns, stripes, borders, a tinted row and a value that runs an action",
+            grouped,
+            colored,
+            vec![
+                role("heading", "Moderation queue"),
+                text("What waits for an editor."),
+                role("columnheader", "Publishing"),
+                role("button", "published: Archive"),
+            ],
+        ),
+        list(
+            "rows that expand",
+            expanding,
+            posts(),
+            vec![
+                role("button", "Show more of Rust in production"),
+                role("button", "Show more of Draft: async traits"),
+            ],
+        ),
+    ]
+}
+
 fn relation_manager_actions() -> Vec<Value> {
     let table = |header: HeaderActions<Posts>, rows: Actions<Posts>| {
         let mut table = Table::<Post>::new()
@@ -2829,6 +2924,16 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "table-chrome",
             "A table's row actions before its checkboxes or between them and its columns, with a row selected.",
             table_chrome(),
+        ),
+        (
+            "table-cards",
+            "A table's columns layout of splits, stacks and a collapsible panel, in a grid of cards.",
+            table_cards(),
+        ),
+        (
+            "table-options",
+            "A table's heading, column groups, stripes, borders, record colors, column actions and expanding rows.",
+            table_options(),
         ),
         (
             "relation-manager-actions",

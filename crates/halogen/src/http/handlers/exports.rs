@@ -29,7 +29,8 @@ struct PendingStream {
 /// string, the same as the list page's, as `query` in the body. It selects the records as the list
 /// does: its search, filters, tab and sort, with the table's defaults (see [`crate::export`]). A
 /// write, so that a cross-site page can't start one: `PreventRequestForgery` lets every `GET`
-/// through. Each user starts at most ten a minute.
+/// through. Each user starts at most ten a minute. A table that is read-only for the user exports
+/// nothing, with a `403`, unless the list's header offers the export.
 ///
 /// A list within the export's row cap streams a CSV file during the request: the answer sends the
 /// browser to a signed link, which works once, within five minutes, for the user who started it. A
@@ -45,6 +46,7 @@ pub async fn store<U: PanelUser>(
     mut request: Request,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
+    super::resources::refuse_read_only(&**resource, &user, "export", super::resources::Run::NoRecord).await?;
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let query_string = input.get("query").and_then(Value::as_str).unwrap_or_default();

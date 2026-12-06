@@ -409,7 +409,8 @@ struct Shown<'a> {
 
 impl<'ast> Visit<'ast> for Shown<'_> {
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-        if call.method == "columns" {
+        // A columns layout and a column group add their columns as `columns` does.
+        if call.method == "columns" || call.method == "columns_layout" || call.method == "column_group" {
             let mut finder = Finder::new(self.model);
             let mut relations = Relations {
                 finder: Finder::new(self.model),

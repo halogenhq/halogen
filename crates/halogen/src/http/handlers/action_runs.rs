@@ -38,7 +38,8 @@ struct PendingDownload {
 /// record that changed since is a `409`, which shows as a danger toast, before the action runs.
 ///
 /// A request for an action that the record doesn't offer the user is a `403`: the page never sends
-/// one. An error of the action's own `handle`, such as `laravel::abort_with(409, "..")`, shows its
+/// one. So is one for a row's action of a table that is read-only for the user, unless the record's
+/// View or edit page offers it too. An error of the action's own `handle`, such as `laravel::abort_with(409, "..")`, shows its
 /// message as a danger toast on the page instead. An unknown action or record stays a `404`, and
 /// invalid input a `422` with the fields' errors, as is a modal's relationship select that chooses a
 /// record outside the related resource's scope. A run over the action's rate limit is a `429` with
@@ -60,6 +61,7 @@ pub async fn store<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let input: Map<String, Value> = request.json()?;
     let resource = panel.find(&slug)?;
+    super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::Record).await?;
     let related = panel.related_resources(&**resource);
     let version = sent_version(&request);
     let ran = resource

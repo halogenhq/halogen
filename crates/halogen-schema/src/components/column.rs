@@ -4,7 +4,7 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Alignment, Breakpoint, is_false};
+use super::{Alignment, Breakpoint, VerticalAlignment, is_false};
 use crate::{Color, Icon};
 
 /// The props every built-in column has.
@@ -37,6 +37,15 @@ pub struct ColumnBase {
     /// Text shown on hover or focus of the header.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header_tooltip: Option<String>,
+    /// Whether the header wraps onto more lines rather than widen the column.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub wrap_header: bool,
+    /// Where the cells' content sits within the height of their rows. It defaults to the middle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vertical_alignment: Option<VerticalAlignment>,
+    /// Whether the column takes the width that the others leave, in the table and in a split.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub grow: bool,
 }
 
 /// The key under which a list's row carries its cells' [`CellState`]s, by column name. No model

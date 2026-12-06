@@ -12,8 +12,8 @@ use halogen::form::{
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Alignment, Breakpoint, ColumnManagerLayout, FilterValue, FiltersLayout, FontFamily, FontWeight, IconColumn,
-    ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn, TextSize,
+    Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersLayout, FontFamily, FontWeight,
+    IconColumn, ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn, TextSize,
 };
 use halogen::widgets::Widgets;
 use halogen::{
@@ -362,6 +362,9 @@ impl PostResource {
         ))
     }
 
+    /// The editors' working list. Its "Publishing" heading gathers whether, from when and until when
+    /// a post is on the website. A viewer reads the list without acting on it, and a list that has
+    /// no posts yet offers the partners' feed.
     fn table(table: Table<Post>) -> Table<Post> {
         table
             .columns((
@@ -388,14 +391,19 @@ impl PostResource {
                 TextColumn::relationship(Post::category, Category::name)
                     .label("Category")
                     .placeholder("Uncategorized"),
-                IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
-                TextColumn::new(Post::published_at)
-                    .date_time()
-                    .since_tooltip()
-                    .sortable(),
+            ))
+            .column_group(ColumnGroup::new(
+                "Publishing",
+                (
+                    IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
+                    TextColumn::new(Post::published_at)
+                        .date_time()
+                        .since_tooltip()
+                        .sortable(),
+                    TextColumn::new(Post::expires_on).date().toggleable(),
+                ),
             ))
             .columns((
-                TextColumn::new(Post::expires_on).date().toggleable(),
                 TextColumn::new(Post::reading_time)
                     .numeric(0)
                     .suffix(" min")
@@ -446,6 +454,8 @@ impl PostResource {
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)
+            .read_only_when(PostPolicy::read_only)
+            .empty_state_action::<SyncPartnerFeed>()
     }
 
     /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners: what
