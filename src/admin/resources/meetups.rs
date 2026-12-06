@@ -236,7 +236,7 @@ impl MeetupResource {
                 TextColumn::new(Meetup::capacity).numeric(0).placeholder("Unlimited"),
                 TextColumn::new(Meetup::price).money("VND").placeholder("Free"),
                 TextColumn::new(Meetup::languages).list().limit_list(2),
-                TextColumn::exists(Meetup::agenda_items).label("Agenda"),
+                IconColumn::exists(Meetup::agenda_items).label("Agenda"),
             ))
             .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
             .default_sort(Meetup::starts_at, SortDirection::Asc)
