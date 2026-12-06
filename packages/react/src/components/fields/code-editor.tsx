@@ -6,6 +6,7 @@ import { minimalSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
+import { codeHighlighting } from '@/lib/code-highlight';
 
 /**
  * An editor of code on CodeMirror, which numbers its lines and highlights its `language`, and writes the text as it is
@@ -51,6 +52,7 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
                     }),
                     EditorView.domEventHandlers({ blur: () => latest.current.onBlur?.() }),
                     theme,
+                    codeHighlighting,
                 ],
             }),
         });

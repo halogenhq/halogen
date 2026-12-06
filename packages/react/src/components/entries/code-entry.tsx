@@ -4,6 +4,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { minimalSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
+import { codeHighlighting } from '@/lib/code-highlight';
 
 /**
  * The value as code in the panel's monospace font, highlighted as its `language` by the same CodeMirror that the code
@@ -30,6 +31,7 @@ export function CodeEntryContent({ component, value }: { component: CodeEntry; v
                     EditorView.cspNonce.of(cspNonce ?? ''),
                     EditorView.contentAttributes.of({ 'aria-label': component.label }),
                     theme,
+                    codeHighlighting,
                 ],
             }),
         });
