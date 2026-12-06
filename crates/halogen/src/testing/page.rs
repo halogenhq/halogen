@@ -1080,7 +1080,7 @@ impl<R> Display for Props<'_, R> {
 
 /// A form as its page starts it: the components it shows on the page's operation, and the values
 /// that its fields submit once their conditions settle, as the browser resolves them
-/// (`packages/react/src/lib/expr.ts`).
+/// (`packages/core/src/expr.ts`).
 struct FormState<'a> {
     operation: Operation,
     components: &'a Value,
@@ -1237,7 +1237,7 @@ fn shown_fields<'a>(components: &'a Value, operation: Operation, fields: &mut Ve
 }
 
 /// The value a field starts with, as the browser's form store gives it (`initialValue` in
-/// `packages/react/src/lib/form-store.ts`): a switch is a boolean, a number input a number, a list a
+/// `packages/core/src/form-store.ts`): a switch is a boolean, a number input a number, a list a
 /// list, a text a string, and no value `null`. A `Hidden` field without a value has none, as it
 /// submits nothing.
 fn initial_value(field: &Value, value: Option<&Value>) -> Option<Value> {
