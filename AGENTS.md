@@ -1,6 +1,6 @@
 # Halogen
 
-Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust) (crate `laravel-rust`) in the spirit of Filament: "Filament, but type-safe and a real SPA". Resources are declared in Rust with fluent builders. The builders produce a versioned JSON schema, which goes to the client as Inertia props, and a prebuilt React bundle embedded in the crate renders it.
+Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust) (crate `laravel-rust`) in the spirit of Filament: "Filament, but type-safe and a real SPA". Resources are declared in Rust with fluent builders. The builders produce a versioned JSON schema, which goes to the client as Inertia props, and a renderer draws it: an npm package whose prebuilt bundle a Rust crate embeds, chosen on the panel with `.renderer::<R>()`. v1's only renderer is React (`@halogenhq/react` and `halogen-react`), and everything framework-free lives in `@halogenhq/core` (D57).
 
 ## Layout
 
@@ -8,8 +8,11 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 |---|---|
 | `crates/halogen-schema` | Versioned serde schema types and their TypeScript generation |
 | `crates/halogen-macros` | `#[halogen::resource]` and other proc macros |
-| `crates/halogen` | Panel provider, resources, form and table builders, HTTP layer, console commands. `dist/` holds the generated bundle, which is committed. |
-| `packages/react` | `@halogenhq/react`, the renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn), `hooks/`, `types/`. It builds into `crates/halogen/dist`. |
+| `crates/halogen` | Panel provider, resources, form and table builders, HTTP layer, console commands, the `Renderer` trait and the custom-element target. It names no UI framework. |
+| `crates/halogen-react` | The React renderer's crate: `React`, which implements `halogen::Renderer`, its generator stubs (`stubs/`), and `dist/`, the bundle that `packages/react` builds, which is committed |
+| `packages/core` | `@halogenhq/core`, the framework-free half of the frontend: the generated `schema.gen.ts` and the hand-written types, the logic every renderer runs, the registry (`./registry`), the custom elements' contract, and Precision's CSS (`css/`) |
+| `packages/react` | `@halogenhq/react`, the React renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn's ui-sdk base), `hooks/`, and `lib/`'s bindings of core. It builds into `crates/halogen-react/dist`. |
+| `packages/conformance` | `@halogenhq/conformance`, the framework-free suites that say when a renderer is complete: `runCorpus` over the schema corpus (`corpus/`) and `runElements` over the element fixtures (`elements/`) |
 | `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests |
 | `docs/roadmap` | Roadmap, phase specs (`phases/*.md`) and decisions (`decisions.md`) |
 | `docs/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
@@ -20,10 +23,10 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | Area | Command |
 |---|---|
 | Rust | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros` |
-| Frontend | `npm --prefix packages/react run check`, `types:check`, `build` |
+| Frontend | `npm ci` at the root, which installs every workspace (`packages/*`, the demo and its E2E) from the root lock file; then `npm run check` (the neutrality gate, then each workspace's `check`), `types:check`, `test` and `build` at the root, or one workspace's with `--workspace @halogenhq/react` |
 | Demo | `cargo test -p halogen-demo` with `DATABASE_URL` pointing at Postgres, or another engine with its feature (`examples/demo/README.md`). `refresh_database` gives each test its own database. |
 
-Rebuild and commit `crates/halogen/dist` and the demo's theme (`npm --prefix examples/demo run build:theme`) whenever `packages/react` changes; CI fails when they drift.
+Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --prefix examples/demo run build:theme`) whenever `packages/core` or `packages/react` changes; CI fails when they drift.
 
 ## Rules
 
@@ -35,6 +38,7 @@ Rebuild and commit `crates/halogen/dist` and the demo's theme (`npm --prefix exa
 - **Don't use framework internals.** No `#[doc(hidden)]` or `__`-prefixed laravel-rust items.
 - **`laravel-rust` is a caret dependency.** CI tests the minimum version, the latest release and the `0.x` branch.
 - **Panel routes use `routing().routes()` with Halogen's own middleware stack, never `web()`.** Two nested Inertia middlewares loop on 409.
+- **No framework outside a renderer (D57).** `halogen`, `halogen-schema`, `halogen-macros`, `@halogenhq/core` and `@halogenhq/conformance` name no UI framework, framework adapter or framework-specific library, in code, comments, stubs or tests; React lives in `packages/react` and `crates/halogen-react` alone. The root `npm run check` enforces it with a `git grep` of those paths, oxlint's `no-restricted-imports` in core and the conformance package, and `npm ls`. Framework-free code moves to core and the renderer imports it from there, with no re-export or alias of an old path.
 - **The `halogen` crate builds without a database driver.** Database code lives in macro-generated code in the host crate. Driver-free `sqlx` types are allowed, such as `sqlx::types::Json` (laravel-rust's JSON column type), on laravel-rust's `sqlx` version.
 
 ## Conventions
@@ -59,9 +63,9 @@ Rebuild and commit `crates/halogen/dist` and the demo's theme (`npm --prefix exa
   - Record attributes keep their column names, and framework JSON (the paginator) is left as is.
   - Query strings are snake_case: `search`, `sort=-col`, `filter[x]`, `page`, `per_page`.
 - **Frontend:**
-  - Inertia components and page files are PascalCase (`Halogen/Resources/Index` → `pages/Resources/Index.tsx`).
+  - Inertia page names are `halogen_schema::PageComponent`'s variants, and a renderer's page files are PascalCase (`Halogen/Resources/Index` → `pages/Resources/Index.tsx`).
   - Components, layouts, hooks and lib files are kebab-case with named exports; pages and layouts are default exports.
-  - Types live in `types/`, with `global.d.ts` and the generated `schema.gen.ts`.
+  - Wire types come from Rust: ts-rs writes the schema's and the pages' props into `packages/core/src/schema.gen.ts`, beside core's hand-written types; a renderer keeps only its framework's types.
   - Flash messages use `inertia::flash("toast", ..)`.
 - **User docs and skills:**
   - This covers `crates/halogen/docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
@@ -103,9 +107,9 @@ Load the skill for an area from `.agents/skills/` before working in it. Claude C
 
 | Skill | Area |
 |---|---|
-| `writing-laravel-rust-packages` | `crates/halogen`: provider, routes, middleware, Inertia, assets, auth |
+| `writing-laravel-rust-packages` | `crates/halogen` and `crates/halogen-react`: provider, renderer, routes, middleware, Inertia, assets, auth |
 | `halogen-components` | Fields, columns, filters, actions and resources end to end |
-| `halogen-frontend` | `packages/react` and `dist` |
+| `halogen-frontend` | `packages/core`, `packages/react`, `packages/conformance`, the root workspace and `crates/halogen-react/dist` |
 | `testing-halogen` | Unit, trybuild, demo feature and E2E tests |
 | `writing-laravel-rust-apps` | Laravel for Rust docs lookup and application patterns (`examples/demo`) |
 | `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows`, `testing-laravel-rust-apps` | Framework topics, vendored from the Laravel for Rust skeleton (MIT) |

@@ -45,7 +45,7 @@
 
 **T41.3 notes**
 - **Measured on laravel-rust 0.2.0.** `routing().assets()` serves a package's embedded files from the router's fallback (`REG/laravel-rust-http-0.2.0/src/routing/table.rs:771-775`), which no route group's middleware reaches, and with no `Content-Encoding` negotiation. A host's global `layer(CompressionLayer::new())` (`LR/docs/middleware.md`, "Tower layers") would cover it, but the panel can't rely on the host's stack.
-- **A Halogen asset route.** `GET /vendor/halogen/{*path}`, registered with `routing().routes()`, takes precedence over the fallback and serves the same embedded files, behind tower-http's `CompressionLayer`, which compresses on the fly (Brotli at its default quality, or gzip). The panel still registers its files with `routing().assets()`, so that `vendor_asset` gives each its `?id=`.
+- **A Halogen asset route.** `GET /vendor/halogen-{id}/{*path}` for the panel's renderer (P63), registered with `routing().routes()`, takes precedence over the fallback and serves the same embedded files, behind tower-http's `CompressionLayer`, which compresses on the fly (Brotli at its default quality, or gzip). The panel still registers its files with `routing().assets()`, so that `vendor_asset` gives each its `?id=`.
 - **No precompressed files.** A `.br` or `.gz` that the build writes would depend on the machine: Node's gzip header names the operating system, and its Brotli is the one Node bundles, so CI's rebuild of `dist` would differ from a committed one. Serving precompressed files waits for the framework (upstream ask U12).
 
 **T41.5 notes**
