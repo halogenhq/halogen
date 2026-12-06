@@ -292,9 +292,10 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 /// Panel::new(AdminPolicy::view_panel).page::<ProfilePage>()
 /// ```
 ///
-/// The macro declares `pub struct ProfilePage;` and implements `halogen::Page` for it. The page is at
-/// `{panel}/{slug}`, renders as `Halogen/Pages/Show` in the panel's layout, and has a sidebar item for
-/// the users whom the policy method, which takes no record, allows; anyone else gets a `403`.
+/// The macro declares `pub struct ProfilePage;` and implements `halogen::PanelPage` and
+/// `halogen::Page` for it. The page is at `{panel}/{slug}`, renders as `Halogen/Pages/Show` in the
+/// panel's layout, and has a sidebar item for the users whom the policy method, which takes no
+/// record, allows; anyone else gets a `403`.
 ///
 /// - `components` lays out the page's form, typed by its data: fields, entries and layouts bound to
 ///   the typed keys of a struct that derives `halogen::Input`, or none for `Form<()>`.

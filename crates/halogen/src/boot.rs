@@ -23,7 +23,7 @@ use serde_json::{Map, Value};
 
 use crate::Panel;
 #[cfg(feature = "custom-components")]
-use crate::custom::CustomPage;
+use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::import::Importer;
 use crate::page::{Page, Registered};
@@ -122,9 +122,10 @@ impl BootChecks {
         self.problems.extend(page.problems(name));
     }
 
-    /// Notes the custom page `P`: its slug, its title, and its component's name.
+    /// Notes the custom page `P`: its slug, its title, its component's name and its header actions'
+    /// labels and key bindings.
     #[cfg(feature = "custom-components")]
-    pub(crate) fn custom_page<P: CustomPage>(&mut self) {
+    pub(crate) fn custom_page<P: CustomPage>(&mut self, page: &RegisteredPage<P>) {
         let name = short_name::<P>();
         self.slugs.push((self.owner(name), P::SLUG.to_owned()));
         if let Some(plugin) = &mut self.plugin {
@@ -134,6 +135,12 @@ impl BootChecks {
             self.problems
                 .push(format!("{name} has an empty title: give it a `TITLE`"));
         }
+        let actions = page.header_actions_schema();
+        let mut unlabeled = Vec::new();
+        unlabeled_actions(&actions, &mut unlabeled);
+        self.unlabeled(name, &unlabeled, "Title");
+        self.problems
+            .extend(crate::action::key_binding::page_problems(name, [&actions[..]]));
         if is_blank(P::COMPONENT) {
             self.problems.push(format!(
                 "{name}'s `COMPONENT` is empty: give it the name that the asset module registers"
