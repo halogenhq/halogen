@@ -136,7 +136,8 @@ impl SubscriberResource {
             TextEntry::new(Subscriber::source).label("Subscribed from"),
             TextEntry::new(Subscriber::confirmed_at)
                 .label("Confirmed")
-                .date_time()
+                .since()
+                .date_time_tooltip()
                 .placeholder("Not yet"),
         ))
     }

@@ -1,10 +1,14 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction};
+use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     Actions as FormActions, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload,
     FileVisibility, Form, FormState, Group, Repeater, RichEditor, RichEditorTool, Select, TagsInput, TextInput,
     TimePicker, Toggle, ToggleButtons, field,
 };
-use halogen::table::{DateStyle, FilterValue, IconColumn, IconSize, QueryFilter, SortDirection, Table, TextColumn};
+use halogen::table::{
+    Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, SortDirection, Table, TextColumn,
+    TextSize,
+};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::{Dates, Timestamp, ToSpan};
@@ -204,6 +208,68 @@ impl MeetupResource {
                     .cloneable()
                     .column_span_full(),
             ))
+    }
+
+    /// The meetup as its organisers read it: what it is and for whom, when on Hanoi time and where,
+    /// and its guest speakers in the order they take the stage, as the rows of a running order.
+    fn infolist(infolist: Infolist<Meetup>) -> Infolist<Meetup> {
+        infolist.columns(2).components((
+            TextEntry::new(Meetup::title)
+                .hidden_label()
+                .size(TextSize::Large)
+                .weight(FontWeight::SemiBold)
+                .column_span_full(),
+            TextEntry::new(Meetup::kind)
+                .badge()
+                .labels(MeetupKind::options())
+                .colors(MeetupKind::colors()),
+            TextEntry::new(Meetup::level).labels(Level::options()),
+            TextEntry::new(Meetup::starts_at)
+                .label("Starts")
+                .date_time()
+                .date_style(DateStyle::Long)
+                .timezone(TIMEZONE),
+            TextEntry::new(Meetup::ends_at)
+                .label("Ends")
+                .time()
+                .timezone(TIMEZONE)
+                .placeholder("Open end"),
+            TextEntry::relationship(Meetup::venue, Venue::name)
+                .label("Venue")
+                .icon(Icon::MapPin)
+                .placeholder("Online only"),
+            IconEntry::new(Meetup::online)
+                .boolean()
+                .labels([(true, "Streamed"), (false, "In the room only")]),
+            TextEntry::new(Meetup::topics).badge().placeholder("No topics"),
+            TextEntry::new(Meetup::keywords)
+                .separator(",")
+                .badge()
+                .color(Color::Gray)
+                .placeholder("No keywords"),
+            RepeatableEntry::new(Meetup::speakers)
+                .label("Speakers")
+                .placeholder("No guest speakers")
+                .schema((
+                    TextEntry::new(Speaker::name).weight(FontWeight::Medium),
+                    TextEntry::new(Speaker::topic),
+                    TextEntry::new(Speaker::minutes).suffix(" min"),
+                    IconEntry::new(Speaker::keynote)
+                        .boolean()
+                        .labels([(true, "Keynote"), (false, "Talk")])
+                        .icon_only(),
+                ))
+                .table([
+                    TableColumn::new("Speaker"),
+                    TableColumn::new("Topic"),
+                    TableColumn::new("Slot").alignment(Alignment::End).width("6rem"),
+                    TableColumn::new("Keynote")
+                        .hidden_header_label()
+                        .alignment(Alignment::Center)
+                        .width("4rem"),
+                ])
+                .column_span_full(),
+        ))
     }
 
     /// The organisers' plan of the coming meetups. A meetup called off shows its date in red, with
