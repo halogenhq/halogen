@@ -1,22 +1,25 @@
 ---
 name: halogen-components
-description: Adds or changes Halogen form fields, layouts, table columns, filters, entries, actions and resource features end to end — the typed Rust builder bound to model columns, the schema it emits, its validation, the React renderer on UI SDK through shadcn's ui-sdk base, its place in the demo, its tests and its docs. Use for any roadmap lane that adds or changes one of them.
+description: Adds or changes Halogen form fields, layouts, table columns, filters, entries, actions and resource features end to end — the typed Rust builder bound to model columns, the schema it emits, its validation, its framework-free logic and types in @halogenhq/core, its rendering in the React renderer on UI SDK through shadcn's ui-sdk base, the conformance corpus, its place in the demo, its tests and its docs — and where a host's custom component goes, as a renderer's component or a custom element. Use for any roadmap lane that adds or changes one of them.
 ---
 
 # Building Halogen components
 
-A Halogen component, whether a field, layout, column, filter, entry or action, is one feature that spans five layers: the typed Rust builder, the schema it emits, the React renderer, its place in the reference app, and its tests and docs. All five change together, in the same commit.
+A Halogen component, whether a field, layout, column, filter, entry or action, is one feature that spans the stack: the typed Rust builder, the schema it emits, the framework-free logic and types every renderer shares, its rendering in each renderer, its corpus cases, its place in the reference app, and its tests and docs. All of them change together, in the same commit.
+
+The rule that decides where the frontend half goes is D57's: no UI framework outside a renderer. Types come from Rust; a rule over data lives in `@halogenhq/core`; only what renders lives in a renderer, and v1's only renderer is React (`packages/react`).
 
 ## Where each layer lives
 
 | Layer | Location |
 |---|---|
 | Rust builder | `crates/halogen/src/form/fields/<name>.rs`, `form/layouts/`, `table/columns/`, `table/filters/`, `entries/`, `action/` |
-| Schema | `crates/halogen-schema/src/components/<name>.rs` for a field, layout, entry or column; `Filter` in `lib.rs`; the actions in `action.rs` |
-| TypeScript types | `packages/react/src/types/schema.gen.ts`, which `cargo test -p halogen-schema` writes from the schema |
-| React renderer | `packages/react/src/components/{fields,layouts,columns,filters,entries,actions}/<kebab-name>.tsx` |
+| Schema | `crates/halogen-schema/src/components/<name>.rs` for a field, layout, entry or column; `Filter` in `lib.rs`; the actions in `action.rs`; a page's props in `props/` |
+| TypeScript types | `packages/core/src/schema.gen.ts`, which `cargo test -p halogen-schema` writes from the schema |
+| Framework-free logic | `packages/core/src/`: a condition in `expr.ts`, a value's encoding or decoding in `form-store.ts`, a format in `format.ts`, with its Vitest test beside it |
+| Rendering | `packages/react/src/components/{fields,layouts,columns,filters,entries,actions}/<kebab-name>.tsx` |
 | Messages | `crates/halogen/resources/lang/en.json`, for every text the builder or the renderer shows |
-| Schema corpus | `crates/halogen/tests/corpus.rs`, which renders every built-in from the real builders (D31) |
+| Schema corpus | `crates/halogen/tests/corpus.rs`, which writes every built-in from the real builders into `packages/conformance/corpus/v{VERSION}` (D31) |
 | Reference app | `examples/demo/src/admin/**`, its tests in the domain area, and the coverage map in `examples/demo/README.md` |
 | Compile-fail tests | `crates/halogen/tests/ui/*.rs` and `crates/halogen-macros/tests/ui/*.rs` |
 | User docs | The page of `crates/halogen/docs/` that the feature belongs to |
@@ -30,8 +33,10 @@ A Halogen component, whether a field, layout, column, filter, entry or action, i
 - **Validation.** A field adds `laravel::validation::Rule`s for its column, and client hints such as `required` and `maxLength` to the schema. The server decides; the hints only help the user.
 - **Writing.** A field's input decodes through `FormValue` (`crates/halogen/src/form/input.rs`), which maps the column's type to the JSON it reads and encodes it back for `halogen::testing::FormData`. A column type with no impl fails to compile at the field.
 - **Labels.** The panel's boot check refuses an empty label, naming the resource and the control (D37).
+- **Icons** are the schema's `Icon`, whose list `crates/halogen-schema/src/icon.rs` checks against the `lucide-static` release that `LUCIDE_VERSION` names, so every renderer's lucide package draws them.
 - **Key bindings** are typed: an action's `key_bindings` take `KeyBinding` and `Key` (`crates/halogen-schema/src/components/key_binding.rs`), never a string. The schema carries an action's bindings as one string in UI SDK's shortcut syntax, such as `p mod+shift+p`, which the renderer registers as it arrives. The boot check (`crates/halogen/src/action/key_binding.rs`) refuses a binding that two actions of one page share, that takes the panel's `mod+k`, `?` or a form's `mod+s`, that is a bare Enter, or that UI SDK can't match yet: `,`, `.` or `/` with Alt, and `,` or `.` with Shift (vercel-labs/ui#1974).
 - **A heavy dependency** goes behind a default-on cargo feature of `crates/halogen/Cargo.toml`, as `xlsx`, `custom-components` and `generators` do. CI's `--no-default-features` clippy run keeps the crate building without it.
+- **No framework in the crate.** Code, comments, stubs and tests of `halogen`, `halogen-schema` and `halogen-macros` name no UI framework, which the root `npm run check` enforces; test data that needs a word picks another one.
 - **No escape hatches.** No string-typed API for what the type system can express, and no framework internals (`writing-laravel-rust-packages`).
 
 ## The schema
@@ -39,17 +44,39 @@ A Halogen component, whether a field, layout, column, filter, entry or action, i
 - A built-in has a module of its own in `crates/halogen-schema/src/components/`, with its typed props, `builtin!(Name);` (`builtin_column!(Name);` for a column) and its round-trip tests. Register it in `components/mod.rs` (its `mod` and `pub use` lines, and its `BuiltinComponent` or `BuiltinColumn` variant) and its types in `declare!` in `typescript.rs`.
 - A builder builds its typed built-in, such as `schema::TextInput` or `schema::TextColumn`, and converts it into the open `Component` or `Column`. A filter returns a `Filter`, whose `component` names its renderer.
 - Keys are camelCase, with Filament's names.
+- A page's prop is a field of its props type in `crates/halogen-schema/src/props/`, never a key added only in a handler: `halogen::testing` reads every page into its type with unknown fields denied, and `tsc` checks the renderer against the generated type. A page that is new adds its `PageComponent` variant.
 - Add the built-in's cases to `crates/halogen/tests/corpus.rs`. A released schema version's corpus is frozen (`crates/halogen-schema/src/corpus.rs`; v1 is), so renaming or removing a key breaks it, while an optional key adds its cases in a file of their own.
 
-## The React renderer
+## The frontend: core, then the renderer
 
-- **Props** are the generated schema type from `src/types/schema.gen.ts`, never a hand-written copy.
-- **A field** exports `<Name>Field`, a controlled component over `FieldProps` (`component`, `value`, `onChange`, `onBlur`, `id`, `ariaDescribedBy`, `error`, `disabled`) that writes the JSON value the server reads. It renders `Field`, `FieldHeading` (`fields/field-label.tsx`), `FieldDescription` and `FieldError`, with the `error` that the form store passes it. `initialValue` in `lib/form-store.ts` gives the value it starts with.
-- **Dispatch.** `form-renderer.tsx`, `columns/column-cell.tsx` and `infolist-renderer.tsx` narrow with `isBuiltin` and switch on `component`, so `tsc` flags a built-in until it has its case. A filter's `component` is a plain string, so a filter needs its case in `filters/table-filters.tsx` by hand: an unknown one renders nothing.
-- **Primitives.** Build from `src/components/ui`, shadcn's ui-sdk files over UI SDK, through UI SDK's documented API. Read the component's page in `packages/react/node_modules/@ui-sdk/react/docs/components/` before using a prop or part that the shadcn file doesn't already use, and never write UI SDK's API from memory. Take the behavior UI SDK provides rather than handling keys by hand: a list of tags is a multiple `Combobox` with chips and free values, options from the server load through `useAsyncOptions`, and a shortcut registers through `useKeyBindings`.
+**In `@halogenhq/core`** goes whatever a second renderer would write again otherwise:
+
+- the types, from `schema.gen.ts`, never a hand-written copy; core's hand-written `FieldProps<C>` (`types.ts`) is what every built-in field receives: `component`, `value`, `onChange`, `onBlur`, `id`, `ariaDescribedBy`, `error` and `disabled`;
+- the value a field starts with (`initialValue` in `form-store.ts`) and the JSON it writes, a condition's operator (`expr.ts`, with its cases in `crates/halogen-schema/fixtures/expr-cases.json` for both evaluators), a formatter, a URL check, a table layout rule.
+
+Core imports nothing that renders, and `@inertiajs/core` alone of Inertia; the neutrality gate fails otherwise (`halogen-frontend`).
+
+**In the React renderer** goes the component itself:
+
+- **A field** exports `<Name>Field`, a controlled component over `FieldProps` that writes the JSON value the server reads. It renders `Field`, `FieldHeading` (`fields/field-label.tsx`), `FieldDescription` and `FieldError`, with the `error` that the form store passes it.
+- **Dispatch.** `form-renderer.tsx`, `columns/column-cell.tsx` and `infolist-renderer.tsx` narrow with core's `isBuiltin` and switch on `component`, so `tsc` flags a built-in until it has its case. A filter's `component` is a plain string, so a filter needs its case in `filters/table-filters.tsx` by hand: an unknown one renders nothing.
+- **Primitives.** Build from `src/components/ui`, shadcn's ui-sdk files over UI SDK, through UI SDK's documented API. Read the component's page in `node_modules/@ui-sdk/react/docs/components/` before using a prop or part that the shadcn file doesn't already use, and never write UI SDK's API from memory. Take the behavior UI SDK provides rather than handling keys by hand: a list of tags is a multiple `Combobox` with chips and free values, options from the server load through `useAsyncOptions`, and a shortcut registers through `useKeyBindings`.
 - **Accessibility.** Label every control and keep it usable by keyboard. A composition of UI SDK's parts follows its WAI-ARIA pattern, and its test runs `checkPattern` from `@ui-sdk/core/testing`. Any text the control announces comes from the catalog.
-- **Styling.** Use the Precision tokens' utilities in light and dark mode, never a hard-coded value.
+- **Styling.** Use the Precision tokens' utilities (core's `css/`) in light and dark mode, never a hard-coded value, and keep a built-in's `data-halogen-*` hook where it has one.
 - `halogen-frontend` holds the rest: the stack, UI SDK's docs and conventions (composition with `render`, the top layer, state attributes, logical sides), toasts and shortcuts, the Content Security Policy, code splitting and the build.
+
+## A host's custom component
+
+A host's or a plugin's own component keeps one Rust type per kind, whatever renders it: `CustomField`, `CustomColumn`, `CustomEntry` and `CustomPage` (`crates/halogen/src/custom.rs`), `CustomWidget` (`widgets/widget.rs`) and `HookComponent` (`render_hook.rs`), each with its `COMPONENT` name and its typed `Props`, exported by ts-rs. The asset module that registers it decides what draws it, so a component moves between the two kinds below without a change in Rust:
+
+| Kind | Registered with | Module | Written by |
+|---|---|---|---|
+| The renderer's component, such as a React component | `registerHalogenComponent(name, () => import(..))`, `registerHalogenPage(name, load)` | `AssetModule::new::<React>(url)` or `embedded::<React>(..)`, loaded only on that renderer | `make:halogen-component Name` (`--column`, `--entry`), `make:halogen-page Name --custom`, from the renderer's stubs in `crates/halogen-react/stubs/` |
+| A custom element, which every renderer hosts | `registerHalogenElement(name, tag, load)` | `AssetModule::new::<CustomElements>(url)` or `embedded::<CustomElements>(..)`, loaded on every renderer | the same commands with `--element` (and `--widget` or `--hook`), from Halogen's `element.*.js` stubs in `crates/halogen/src/console/stubs/` |
+
+- Choose a custom element for what must run under any renderer, such as a plugin that other applications install: the demo's Redirects notice is one. Choose the renderer's component for the application's own pieces that build on the renderer's primitives, as The Forge's map picker and Calendar do.
+- The element's contract is core's `elements.ts` (`halogen-frontend`, The registry and custom elements): properties in, `halogen-change` and `focusout` out, light DOM. A custom page's header actions are typed on the server, `CustomPage::header_actions` with `PageAction<P>`, and the renderer draws them for an element's page and a renderer's page alike.
+- The boot check refuses a plugin's component that no module for the panel's renderer and no custom-element module lists, and a host module written for another renderer (D32).
 
 ## Placing the feature in the demo
 
@@ -76,7 +103,7 @@ Shared `mod.rs` and panel files take appended lines only, so that parallel lanes
 
 1. A feature test in the demo, among the tests of the domain area where the coverage map places the feature: write through the panel's routes and assert the database and the error bag (`testing-halogen`).
 2. A `trybuild` compile-fail case for each type bound.
-3. `cargo test -p halogen-schema` and `cargo test -p halogen --test corpus`, then commit the regenerated `schema.gen.ts` and corpus files.
-4. `npm --prefix packages/react run check`, `types:check`, `test` and `build`, then commit `crates/halogen/dist` and the demo's theme. The renderer's tests cover the component's `value` and `onChange` (`fields/fields.test.tsx` for a field), and `src/corpus.test.tsx` renders its corpus cases under axe.
-5. An E2E step in the demo when the behavior is visual (`testing-halogen`).
+3. `cargo test -p halogen-schema` and `cargo test -p halogen --test corpus`, then commit the regenerated `packages/core/src/schema.gen.ts` and corpus files.
+4. `npm run check`, `types:check`, `test` and `build` at the root, then commit `crates/halogen-react/dist` and the demo's theme. Core's Vitest covers the logic the feature adds there; the renderer's tests cover the component's `value` and `onChange` (`fields/fields.test.tsx` for a field), and `src/corpus.test.tsx` renders its corpus cases through `@halogenhq/conformance` under axe.
+5. An E2E step in the demo when the behavior is visual, found by role, label and text (`testing-halogen`).
 6. Docs: rewrite the user docs page or pages the feature belongs to, whole, as `AGENTS.md` (User docs and skills) has it.
