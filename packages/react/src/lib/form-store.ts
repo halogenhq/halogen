@@ -330,6 +330,13 @@ export function useFormStore(
         }
     });
 
+    // A Precognition request validates the values that the save would send.
+    const sendAsSaved = () =>
+        transform((values: FormStoreValues) => {
+            const resolved = resolveForm(fields, values, operation, patches).values;
+            return endpoint?.wrap?.(resolved) ?? resolved;
+        });
+
     return {
         components,
         operation,
@@ -395,10 +402,7 @@ export function useFormStore(
         validate:
             precognitive &&
             ((only, onValid) => {
-                transform((values: FormStoreValues) => {
-                    const resolved = resolveForm(fields, values, operation, patches).values;
-                    return endpoint?.wrap?.(resolved) ?? resolved;
-                });
+                sendAsSaved();
                 precognitive.validate({
                     only,
                     onPrecognitionSuccess: () => onValid(),
@@ -406,6 +410,19 @@ export function useFormStore(
                         void toast({ status: 'danger', title: (response.data as { message: string }).message }),
                 });
             }),
+        // Inertia's validator holds its requests back as the user moves on, and sends only a value that changed since the
+        // server last saw it. An action's modal wraps its input beside the records it runs on, under other names than
+        // its fields', so its fields wait for the run.
+        validateField:
+            precognitive && !endpoint?.wrap
+                ? (name) => {
+                      sendAsSaved();
+                      precognitive.validate(name, {
+                          onForbidden: (response) =>
+                              void toast({ status: 'danger', title: (response.data as { message: string }).message }),
+                      });
+                  }
+                : undefined,
         validating: precognitive?.validating ?? false,
         actionState,
         runAction,

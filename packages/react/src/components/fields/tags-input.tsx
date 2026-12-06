@@ -1,7 +1,7 @@
-import { descriptionId, errorId, type FieldProps, type TagsInput } from '@halogenhq/core';
+import { errorId, type FieldProps, type TagsInput } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { useState } from 'react';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
     Combobox,
     ComboboxChip,
@@ -13,7 +13,7 @@ import {
     ComboboxValue,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { Field, FieldError } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
 /** Why the list closes when the person moves on from the input, which keeps the text they typed. */
@@ -29,7 +29,7 @@ const LEAVING = new Set<ComboboxQueryChangeReason>(['focus-out', 'outside-press'
  */
 export function TagsInputField(props: FieldProps<TagsInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, placeholder, helperText, separator, suggestions, readOnly } = component;
+    const { name, placeholder, separator, suggestions, readOnly } = component;
     const t = useTranslator();
     const anchor = useComboboxAnchor();
     const tags = Array.isArray(value) ? value.map(String) : [];
@@ -98,7 +98,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                     </ComboboxList>
                 </ComboboxContent>
             </Combobox>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );

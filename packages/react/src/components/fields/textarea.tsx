@@ -1,13 +1,13 @@
-import { descriptionId, errorId, textValue, type FieldProps, type Textarea } from '@halogenhq/core';
+import { errorId, textValue, type FieldProps, type Textarea } from '@halogenhq/core';
 import { cn } from 'cn';
-import { FieldHeading } from '@/components/fields/field-label';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { Field, FieldError } from '@/components/ui/field';
 import { Textarea as TextareaControl } from '@/components/ui/textarea';
 
 /** A textarea that shows `rows` lines, and with `autosize`, grows with its text from there. */
 export function TextareaField(props: FieldProps<Textarea>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, placeholder, helperText, maxLength, minLength, autosize, readOnly } = component;
+    const { name, required, placeholder, maxLength, minLength, autosize, readOnly } = component;
     const rows = component.rows ?? 4;
 
     return (
@@ -32,7 +32,7 @@ export function TextareaField(props: FieldProps<Textarea>) {
                 style={autosize ? { minHeight: `calc(${rows}lh + 1rem + 2px)` } : undefined}
                 className={cn(autosize ? 'field-sizing-content' : 'min-h-0 field-sizing-fixed')}
             />
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );

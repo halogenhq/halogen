@@ -1,5 +1,5 @@
 import { descriptionId, errorId, type FieldProps, type Radio } from '@halogenhq/core';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -12,7 +12,7 @@ import { useTranslator } from '@/lib/i18n';
  */
 export function RadioField(props: FieldProps<Radio>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, helperText, inline, boolean } = component;
+    const { name, required, inline, boolean } = component;
     const t = useTranslator();
     const options =
         component.options ??
@@ -63,7 +63,7 @@ export function RadioField(props: FieldProps<Radio>) {
                     );
                 })}
             </RadioGroup>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );

@@ -106,7 +106,14 @@ export type FormStore = {
      * once none of them has one. A store without an `endpoint` has none.
      */
     validate?: (only: string[], onValid: () => void) => void;
-    /** Whether `validate` waits for the server. */
+    /**
+     * Validates the field `name` on the server as the user leaves it, when its value changed since the last time the
+     * server saw it, as a field with `liveValidation` does (see `validatesOnBlur`): through a Precognition request that
+     * names the fields the user has left so far, and that the store holds back while the user moves from field to field.
+     * Their errors show as a save's, and nothing is written. A store without an `endpoint` has none.
+     */
+    validateField?: (name: string) => void;
+    /** Whether `validate` or `validateField` waits for the server. */
     validating: boolean;
     /**
      * What the form's `action` is for the user on the page, or `undefined` when the page doesn't show it. An action

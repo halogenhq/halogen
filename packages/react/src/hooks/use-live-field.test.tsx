@@ -191,6 +191,48 @@ describe('a live field', () => {
     });
 });
 
+describe('a field with live validation', () => {
+    /** Renders a create form that saves to the staff's store, and returns the requests that it sends. */
+    function renderStaffForm(email: Record<string, unknown>) {
+        const sent: Request[] = [];
+        vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+            sent.push(new Request(new URL(input as string, 'https://theforge.test'), init));
+            return new Promise(() => {});
+        });
+        const schema = [
+            { component: 'TextInput', name: 'name', label: 'Name', required: true },
+            { component: 'TextInput', name: 'email', label: 'Email', required: true, ...email },
+        ] as AnyComponent[];
+        function Form() {
+            const store = useFormStore(schema, 'create', undefined, { method: 'post', url: '/admin/staff' });
+            return <FormRenderer store={store} resourceUrl="/admin/staff" />;
+        }
+        render(<Form />);
+        return sent;
+    }
+
+    it('asks the server to validate it alone once the user leaves it', async () => {
+        const sent = renderStaffForm({ liveValidation: true });
+        const email = screen.getByLabelText('Email');
+        fireEvent.change(email, { target: { value: 'ada@theforge.test' } });
+        expect(sent, 'nothing goes while the user types').toHaveLength(0);
+        await act(async () => fireEvent.blur(email));
+        expect(sent).toHaveLength(1);
+        expect(sent[0].url).toBe('https://theforge.test/admin/staff');
+        expect(sent[0].method).toBe('POST');
+        expect(sent[0].headers.get('Precognition')).toBe('true');
+        expect(sent[0].headers.get('Precognition-Validate-Only')).toBe('email');
+    });
+
+    it('leaves a field without it to the save', async () => {
+        const sent = renderStaffForm({});
+        const email = screen.getByLabelText('Email');
+        fireEvent.change(email, { target: { value: 'ada@theforge.test' } });
+        await act(async () => fireEvent.blur(email));
+        expect(sent).toHaveLength(0);
+    });
+});
+
 describe('mergePatches', () => {
     it("keeps each field's keys that a later answer leaves out", () => {
         expect(

@@ -1,8 +1,19 @@
-import { hintId, type FieldBase } from '@halogenhq/core';
+import {
+    characterCount,
+    descriptionId,
+    hintId,
+    showsRequiredMark,
+    type FieldBase,
+    type FieldSlot,
+} from '@halogenhq/core';
+import type { FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
+import { textColor } from '@/components/columns/color';
 import { HintActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
-import { FieldLabel, FieldLegend } from '@/components/ui/field';
+import { FieldDescription, FieldLabel, FieldLegend } from '@/components/ui/field';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     component: FieldBase;
@@ -17,18 +28,44 @@ type Props = {
 };
 
 /**
- * A field's label, which `hiddenLabel` leaves to screen readers, with the field's `hint`, `hintIcon` and hint actions
- * at the end of its row. The hint has the id that `hintId` gives, so that the control can be described by it.
+ * A field's label, which `hiddenLabel` leaves to screen readers, then the required mark of a field that the page
+ * requires, the `afterLabel` slots, and at the end of its row the field's `hint`, with its color, its icon and the
+ * icon's tooltip, and its hint actions. The hint has the id that `hintId` gives, so that the control can be described
+ * by it. The mark sits outside the label, so the control's name stays the label's words: the asterisk is hidden from
+ * assistive technology, which hears "required" from the visually hidden text and the control's own `required`.
  */
 export function FieldHeading({ component, id, legendId, className }: Props) {
-    const { label, hint, hintIcon, hiddenLabel, hintActions } = component;
+    const { label, hint, hintHtml, hintIcon, hintIconTooltip, hintColor, hiddenLabel, hintActions, afterLabel } =
+        component;
     const labelClass = cn(hiddenLabel && 'sr-only', className);
-    const note = (hint || hintIcon || !!hintActions?.length) && (
+    const mark = showsRequiredMark(component) && <RequiredMark />;
+    const slots = !!afterLabel?.length && (
+        <span className="flex items-center gap-1.5">
+            {afterLabel.map((slot, index) => slot.type === 'text' && <Slot key={index} slot={slot} />)}
+        </span>
+    );
+    const icon = hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />;
+    const note = (hint || hintHtml || hintIcon || !!hintActions?.length) && (
         <span className="ms-auto flex items-center gap-2">
-            {(hint || hintIcon) && (
-                <span id={hintId(id)} className="flex items-center gap-1 text-sm text-muted-foreground">
-                    {hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />}
-                    {hint}
+            {(hint || hintHtml || hintIcon) && (
+                <span
+                    id={hintId(id)}
+                    className={cn(
+                        'flex items-center gap-1 text-sm',
+                        hintColor ? textColor(hintColor) : 'text-muted-foreground',
+                    )}
+                >
+                    {icon && hintIconTooltip ? (
+                        <Tooltip toggleable type="label">
+                            <TooltipTrigger className="inline-flex rounded-sm hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                                {icon}
+                            </TooltipTrigger>
+                            <TooltipContent>{hintIconTooltip}</TooltipContent>
+                        </Tooltip>
+                    ) : (
+                        icon
+                    )}
+                    {hintHtml ? <Html html={hintHtml} /> : hint}
                 </span>
             )}
             <HintActions actions={hintActions} />
@@ -39,8 +76,15 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
             <>
                 <FieldLegend id={legendId} variant="label" className={labelClass}>
                     {label}
+                    {mark && <span aria-hidden="true">{ASTERISK}</span>}
                 </FieldLegend>
-                {note}
+                {mark && <span className="sr-only">{mark}</span>}
+                {(slots || note) && (
+                    <div className="flex items-center gap-2">
+                        {slots}
+                        {note}
+                    </div>
+                )}
             </>
         );
     }
@@ -49,12 +93,116 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
             {label}
         </FieldLabel>
     );
-    return note ? (
+    return mark || slots || note ? (
         <div className="flex items-center gap-2">
-            {text}
+            <span className="flex items-baseline">
+                {text}
+                {mark}
+            </span>
+            {slots}
             {note}
         </div>
     ) : (
         text
+    );
+}
+
+const ASTERISK = '*';
+
+/** The mark of a required field: an asterisk that assistive technology skips, and "required" for it alone. */
+function RequiredMark() {
+    const t = useTranslator();
+    return (
+        <>
+            <span aria-hidden="true" className="text-sm font-medium text-danger-text">
+                {ASTERISK}
+            </span>
+            <span className="sr-only">{t('forms.fields.required')}</span>
+        </>
+    );
+}
+
+/**
+ * What a field shows under its control: its helper text, words or the server's sanitized HTML, with the id that
+ * `descriptionId` gives so that the control is described by it, then its `belowContent` slots, such as a count of the
+ * characters that `value` holds.
+ */
+export function FieldHelperText({
+    component,
+    id,
+    value,
+}: {
+    component: FieldBase & { maxLength?: number | null };
+    id: string;
+    value?: FormDataConvertible;
+}) {
+    const { helperText, helperTextHtml, belowContent } = component;
+    return (
+        <>
+            {(helperText || helperTextHtml) && (
+                <FieldDescription id={descriptionId(id)}>
+                    {helperTextHtml ? <Html html={helperTextHtml} /> : helperText}
+                </FieldDescription>
+            )}
+            {!!belowContent?.length && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {belowContent.map((slot, index) =>
+                        slot.type === 'characterCount' ? (
+                            <CharacterCount key={index} value={value} max={component.maxLength} />
+                        ) : (
+                            <Slot key={index} slot={slot} />
+                        ),
+                    )}
+                </div>
+            )}
+        </>
+    );
+}
+
+/** Whether the field shows a helper text, words or HTML, which describes its control. */
+export function hasHelperText(component: FieldBase) {
+    return !!(component.helperText || component.helperTextHtml);
+}
+
+/** Whether the field shows a hint, words, HTML or an icon, which describes its control. */
+export function hasHint(component: FieldBase) {
+    return !!(component.hint || component.hintHtml || component.hintIcon);
+}
+
+/** A text or an icon slot, in its color. */
+function Slot({ slot }: { slot: Exclude<FieldSlot, { type: 'characterCount' }> }) {
+    return (
+        <span
+            className={cn(
+                'inline-flex items-center gap-1 text-sm',
+                slot.color ? textColor(slot.color) : 'text-muted-foreground',
+            )}
+        >
+            {slot.icon && <Icon name={slot.icon} aria-hidden="true" className="size-3.5" />}
+            {slot.html ? <Html html={slot.html} /> : slot.text}
+        </span>
+    );
+}
+
+/** How many characters the value holds, out of the field's `maxLength`, past which it turns red. */
+function CharacterCount({ value, max }: { value?: FormDataConvertible; max?: number | null }) {
+    const t = useTranslator();
+    const count = characterCount(value);
+    return (
+        <span className={cn('ms-auto tabular-nums', max != null && count > max && 'text-danger-text')}>
+            {max == null
+                ? t('forms.fields.character_count', { count })
+                : t('forms.fields.character_count_max', { count, max })}
+        </span>
+    );
+}
+
+/** HTML that the server rendered from Markdown and sanitized. */
+function Html({ html }: { html: string }) {
+    return (
+        <span
+            className="[&_a]:text-primary-text [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono"
+            dangerouslySetInnerHTML={{ __html: html }}
+        />
     );
 }

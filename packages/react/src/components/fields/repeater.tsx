@@ -1,6 +1,5 @@
 import {
     derivedValues,
-    descriptionId,
     errorId,
     followers,
     initialValues,
@@ -17,10 +16,10 @@ import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
+import { FieldError, FieldSet } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
 export type Item = Record<string, FormDataConvertible>;
@@ -41,7 +40,7 @@ type Props = FieldProps<Repeater> & {
  */
 export function RepeaterField(props: Props) {
     const { component, value, onChange, id, error, disabled, store, renderItem } = props;
-    const { label, helperText, maxItems, itemLabel, addActionLabel } = component;
+    const { label, maxItems, itemLabel, addActionLabel } = component;
     const t = useTranslator();
     const items = Array.isArray(value) ? (value as Item[]) : [];
     const [keys, setKeys, initial] = useItemKeys(items.length);
@@ -144,7 +143,7 @@ export function RepeaterField(props: Props) {
                     </Button>
                 )}
             </div>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );

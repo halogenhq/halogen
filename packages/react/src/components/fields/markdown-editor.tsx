@@ -1,6 +1,5 @@
 import DOMPurify from 'dompurify';
 import {
-    descriptionId,
     errorId,
     proseClass,
     type FieldProps,
@@ -27,8 +26,8 @@ import { marked } from 'marked';
 import { cn } from 'cn';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
-import { FieldHeading } from '@/components/fields/field-label';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { Field, FieldError } from '@/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslator } from '@/lib/i18n';
 
@@ -62,7 +61,7 @@ const tools: Record<MarkdownEditorTool, Tool> = {
  */
 export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, label, required, placeholder, helperText, maxLength, minLength, readOnly, nullable } = component;
+    const { name, label, required, placeholder, maxLength, minLength, readOnly, nullable } = component;
     const t = useTranslator();
     const text = value == null ? '' : String(value);
     const locked = disabled || !!readOnly;
@@ -160,7 +159,7 @@ export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
                     {tab === 'preview' && <Preview markdown={text} />}
                 </TabsContent>
             </Tabs>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );

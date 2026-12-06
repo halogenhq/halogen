@@ -18,6 +18,7 @@ export * from './csp';
 export * from './derive';
 export * from './errors';
 export * from './expr';
+export * from './field-text';
 export * from './form-store';
 export * from './format';
 export * from './i18n';

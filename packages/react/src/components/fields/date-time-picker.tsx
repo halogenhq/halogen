@@ -1,8 +1,8 @@
-import { descriptionId, errorId, type DateTimePicker, type FieldProps } from '@halogenhq/core';
+import { errorId, type DateTimePicker, type FieldProps } from '@halogenhq/core';
 import { useState, type ChangeEvent } from 'react';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
-import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { useTimeZone } from '@/lib/format';
@@ -19,7 +19,7 @@ import { useTimeZone } from '@/lib/format';
  */
 export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, helperText, withoutTime, minDate, maxDate, readOnly, prefixIcon, suffixIcon } = component;
+    const { name, required, withoutTime, minDate, maxDate, readOnly, prefixIcon, suffixIcon } = component;
     const zoneless = !!(withoutTime || component.withoutTimezone);
     const panelZone = useTimeZone();
     const zone = component.timezone ?? panelZone;
@@ -93,7 +93,7 @@ export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
                     </span>
                 )}
             </div>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );

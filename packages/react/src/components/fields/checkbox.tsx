@@ -1,7 +1,7 @@
-import { descriptionId, errorId, type Checkbox, type FieldProps } from '@halogenhq/core';
+import { errorId, type Checkbox, type FieldProps } from '@halogenhq/core';
 import { Checkbox as CheckboxControl } from '@/components/ui/checkbox';
-import { FieldHeading } from '@/components/fields/field-label';
-import { Field, FieldContent, FieldDescription, FieldError } from '@/components/ui/field';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { Field, FieldContent, FieldError } from '@/components/ui/field';
 
 /**
  * A checkbox with its label beside it, whose value is always a boolean. Only an `accepted` checkbox is required in
@@ -9,7 +9,7 @@ import { Field, FieldContent, FieldDescription, FieldError } from '@/components/
  */
 export function CheckboxField(props: FieldProps<Checkbox>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, helperText, accepted } = component;
+    const { name, accepted } = component;
 
     return (
         <Field orientation="horizontal" data-invalid={!!error}>
@@ -26,7 +26,7 @@ export function CheckboxField(props: FieldProps<Checkbox>) {
             />
             <FieldContent>
                 <FieldHeading component={component} id={id} />
-                {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+                <FieldHelperText component={component} id={id} value={value} />
                 <FieldError id={errorId(id)}>{error}</FieldError>
             </FieldContent>
         </Field>

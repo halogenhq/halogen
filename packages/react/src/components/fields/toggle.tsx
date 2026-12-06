@@ -1,8 +1,8 @@
-import { descriptionId, errorId, type Color, type FieldProps, type Toggle } from '@halogenhq/core';
+import { errorId, type Color, type FieldProps, type Toggle } from '@halogenhq/core';
 import { cn } from 'cn';
 import { Icon } from '@/components/icon';
-import { FieldHeading } from '@/components/fields/field-label';
-import { Field, FieldContent, FieldDescription, FieldError } from '@/components/ui/field';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { Field, FieldContent, FieldError } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 
 /** The track's color while the switch is on: `primary` unless the field sets one. */
@@ -41,7 +41,7 @@ const iconColors: Record<Color, string> = {
  */
 export function ToggleField(props: FieldProps<Toggle>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, helperText, onIcon, offIcon } = component;
+    const { name, onIcon, offIcon } = component;
     const onColor = component.onColor ?? 'primary';
     const offColor = component.offColor ?? 'gray';
     const inline = component.inline ?? true;
@@ -78,7 +78,7 @@ export function ToggleField(props: FieldProps<Toggle>) {
     );
     const description = (
         <>
-            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </>
     );
