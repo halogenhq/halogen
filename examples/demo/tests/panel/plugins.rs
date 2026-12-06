@@ -111,7 +111,7 @@ impl Plugin<User> for Meetups {
         panel
             .dashboard::<AdminDashboard>()
             .resource::<MeetupCategoryResource>()
-            .asset_module(AssetModule::new("/build/meetups.js"))
+            .asset_module(AssetModule::new::<React>("/build/meetups.js"))
     }
 }
 
@@ -125,7 +125,7 @@ fn a_widget_that_no_module_of_the_plugin_lists_fails_the_boot_naming_it() {
         assert!(
             report.contains(&format!(
                 "- the `meetups` plugin's {owner} renders the component `NextMeetup`, which none of the plugin's \
-                 asset modules lists"
+                 asset modules for the renderer `react` or for custom elements lists"
             )),
             "{report}"
         );

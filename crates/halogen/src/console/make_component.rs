@@ -137,7 +137,10 @@ pub(super) fn register_in_extensions(
         ));
         notes.push(Note::Snippet(
             "Load it in the panel".into(),
-            r#".asset_module("/build/halogen-extensions.js")"#.into(),
+            format!(
+                r#".asset_module(halogen::AssetModule::new::<{}>("/build/halogen-extensions.js"))"#,
+                renderer.path
+            ),
         ));
         HEADER.to_owned()
     });

@@ -27,7 +27,8 @@ use crate::custom::CustomPage;
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::import::Importer;
 use crate::page::{Page, Registered};
-use crate::plugin::AssetModule;
+use crate::plugin::{AssetModule, Target};
+use crate::renderer::PanelRenderer;
 use crate::resource::Resource;
 use crate::schema::{self, ActionItem};
 use crate::widgets::WidgetConfiguration;
@@ -65,9 +66,8 @@ struct PluginScope {
     problems: usize,
     /// The components and page components that it renders, as `(owner, name, is_page)`.
     renders: Vec<(String, String, bool)>,
-    /// What its asset modules list.
-    components: Vec<&'static str>,
-    pages: Vec<&'static str>,
+    /// Its asset modules: their targets, and what they list.
+    modules: Vec<(Target, Vec<&'static str>, Vec<&'static str>)>,
 }
 
 impl BootChecks {
@@ -172,11 +172,14 @@ impl BootChecks {
         }
     }
 
-    /// Notes what the asset module `module` lists, when a plugin adds it.
-    pub(crate) fn asset_module(&mut self, module: &AssetModule) {
+    /// Notes the asset module `module`'s target and what it lists, when a plugin adds it, and marks
+    /// it as the plugin's.
+    pub(crate) fn asset_module(&mut self, module: &mut AssetModule) {
         if let Some(plugin) = &mut self.plugin {
-            plugin.components.extend_from_slice(&module.components);
-            plugin.pages.extend_from_slice(&module.pages);
+            module.plugin = Some(plugin.id);
+            plugin
+                .modules
+                .push((module.target, module.components.clone(), module.pages.clone()));
         }
     }
 
@@ -206,16 +209,16 @@ impl BootChecks {
             id,
             problems: self.problems.len(),
             renders: Vec::new(),
-            components: Vec::new(),
-            pages: Vec::new(),
+            modules: Vec::new(),
         });
         true
     }
 
-    /// Ends the registration of the plugin that [`start_plugin`](Self::start_plugin) started: its
-    /// problems name it, with those of the components it renders that none of its asset modules
-    /// lists.
-    pub(crate) fn end_plugin(&mut self) {
+    /// Ends the registration of the plugin that [`start_plugin`](Self::start_plugin) started, in a
+    /// panel that `renderer` draws: its problems name it, with those of the components it renders
+    /// that none of its asset modules lists for that renderer or as custom elements. Without a
+    /// renderer, which is a problem of its own, every module counts.
+    pub(crate) fn end_plugin(&mut self, renderer: Option<&PanelRenderer>) {
         let Some(plugin) = self.plugin.take() else {
             return;
         };
@@ -223,18 +226,35 @@ impl BootChecks {
         for problem in &mut self.problems[plugin.problems..] {
             *problem = format!("the `{id}` plugin: {problem}");
         }
+        let loaded: Vec<_> = plugin
+            .modules
+            .iter()
+            .filter(|(target, ..)| renderer.is_none_or(|renderer| target.is_loaded_by(renderer.id())))
+            .collect();
         for (owner, component, is_page) in plugin.renders {
-            let (listed, method) = match is_page {
-                true => (&plugin.pages, "pages"),
-                false => (&plugin.components, "components"),
-            };
-            if !listed.contains(&component.as_str()) {
-                self.problems.push(format!(
+            let listed = loaded.iter().any(|(_, components, pages)| match is_page {
+                true => pages.contains(&component.as_str()),
+                false => components.contains(&component.as_str()),
+            });
+            if listed {
+                continue;
+            }
+            let method = if is_page { "pages" } else { "components" };
+            self.problems.push(match renderer {
+                Some(renderer) => format!(
+                    "the `{id}` plugin's {owner} renders the component `{component}`, which none of the plugin's \
+                     asset modules for the renderer `{}` or for custom elements lists: register it in one, and list \
+                     it, as in `AssetModule::new::<{}>(url).{method}([\"{component}\"])` or \
+                     `AssetModule::new::<CustomElements>(url).{method}([\"{component}\"])`",
+                    renderer.id(),
+                    renderer.name(),
+                ),
+                None => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which none of the plugin's \
                      asset modules lists: register it in one, and list it, as in \
-                     `AssetModule::new(url).{method}([\"{component}\"])`"
-                ));
-            }
+                     `AssetModule::new::<CustomElements>(url).{method}([\"{component}\"])`"
+                ),
+            });
         }
     }
 
@@ -342,7 +362,24 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     pub(crate) fn check_with(&self, config: Option<&Config>) -> Result<(), BootError> {
         let mut problems = self.checks.problems.clone();
         match &self.renderer {
-            Some(renderer) => problems.extend(renderer.problems()),
+            Some(renderer) => {
+                problems.extend(renderer.problems());
+                for module in self.asset_modules.iter().filter(|module| module.plugin.is_none()) {
+                    if let Target::Renderer { id, name } = module.target
+                        && id != renderer.id()
+                    {
+                        problems.push(format!(
+                            "the asset module `{}` is written for the renderer `{id}` ({name}), but the panel's \
+                             renderer is `{}` ({}): build it for the panel's renderer, as \
+                             `AssetModule::new::<{}>(url)`, or as custom elements",
+                            module.name(),
+                            renderer.id(),
+                            renderer.name(),
+                            renderer.name(),
+                        ));
+                    }
+                }
+            }
             None => problems.push(
                 "no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a \
                  renderer crate exports"
@@ -352,8 +389,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         if let Some(config) = config {
             problems.extend(self.files_disk_problems(&config.filesystems));
             problems.extend(
-                self.asset_modules
-                    .iter()
+                self.loaded_modules()
                     .filter_map(|module| module.file_problem(&config.app)),
             );
             problems.extend(

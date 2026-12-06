@@ -51,7 +51,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             None => renderer.hash("app.css"),
         };
         let bundle = [renderer.hash("app.js"), renderer.hash("fonts.css"), stylesheet];
-        let modules = self.0.asset_modules.iter().map(|module| module.versioned().version);
+        let modules = self.0.loaded_modules().map(|module| module.versioned().version);
         Some(version(bundle.into_iter().chain(modules)))
     }
 
@@ -156,9 +156,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 }
 
 impl<U: PanelUser> HandleInertiaRequests<U> {
-    /// The asset modules, as the page loads them.
+    /// The asset modules that the page loads, as it loads them.
     fn versioned_modules(&self) -> Vec<Versioned> {
-        self.0.asset_modules.iter().map(AssetModule::versioned).collect()
+        self.0.loaded_modules().map(AssetModule::versioned).collect()
     }
 
     /// Whether the panel's access rule lets `user` in and, with

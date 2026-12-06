@@ -68,7 +68,7 @@ impl UserProvider for Users {
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
-        .asset_module(AssetModule::embedded(
+        .asset_module(AssetModule::embedded::<Fixture>(
             "extensions",
             laravel::embed!("tests/support/renderer/extensions"),
             "extensions.js",

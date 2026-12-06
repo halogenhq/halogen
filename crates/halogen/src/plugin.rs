@@ -20,7 +20,10 @@
 //!         panel
 //!             .resource::<RedirectResource>()
 //!             .render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: config.status })
-//!             .asset_module(AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"]))
+//!             .asset_module(
+//!                 AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js")
+//!                     .components(["RedirectsNotice"]),
+//!             )
 //!     }
 //! }
 //!
@@ -80,9 +83,14 @@ pub trait Plugin<U>: Send + Sync + 'static {
 }
 
 /// The host's ES module that registers components and pages with the panel (see
-/// [`Panel::asset_module`]), with the manifest of what it registers: the names that it passes
-/// `registerHalogenComponent` and `registerHalogenPage`. A plugin's boot checks that one of its
-/// modules lists each component and page that it renders.
+/// [`Panel::asset_module`]), with its target and the manifest of what it registers: the names that
+/// it passes `registerHalogenComponent`, `registerHalogenElement` and `registerHalogenPage`.
+///
+/// Its target, a [`Renderer`](crate::Renderer) or [`CustomElements`](crate::CustomElements), is what
+/// its components are written for: the panel loads the modules of its own renderer and every
+/// custom-element module. A host's module of another renderer fails the boot, while a plugin's is
+/// left out, since a plugin may ship one module per renderer it supports. A plugin's boot checks
+/// that one of its modules that the panel loads lists each component and page that it renders.
 ///
 /// The page loads the module at a URL that carries its version as `?id=`: a hash of its contents and
 /// of every file that it imports by a relative path, such as `./chunk.js`, and that those import in
@@ -93,6 +101,9 @@ pub trait Plugin<U>: Send + Sync + 'static {
 #[derive(Debug, Clone)]
 pub struct AssetModule {
     pub(crate) source: Source,
+    pub(crate) target: Target,
+    /// The ID of the plugin that added the module, if any.
+    pub(crate) plugin: Option<&'static str>,
     pub(crate) components: Vec<&'static str>,
     pub(crate) pages: Vec<&'static str>,
     /// The files of the module and of what it imports, once read.
@@ -118,6 +129,64 @@ pub(crate) struct Versioned {
     pub(crate) imports: Vec<(String, String)>,
 }
 
+/// What an asset module's components are written for, which [`AssetModule::new`] and
+/// [`AssetModule::embedded`] take as their type parameter: a [`Renderer`](crate::Renderer), whose
+/// modules the panel loads when that renderer draws it, or [`CustomElements`](crate::CustomElements),
+/// whose modules it loads on every renderer.
+pub trait ModuleTarget: sealed::Sealed {}
+
+impl<R: crate::Renderer> ModuleTarget for R {}
+
+impl ModuleTarget for crate::CustomElements {}
+
+pub(crate) use sealed::Target;
+
+mod sealed {
+    use crate::boot::short_name;
+
+    /// Seals [`ModuleTarget`](super::ModuleTarget), so that a target is a renderer or the custom
+    /// elements, and gives its target erased of its type.
+    pub trait Sealed {
+        fn target() -> Target;
+    }
+
+    impl<R: crate::Renderer> Sealed for R {
+        fn target() -> Target {
+            Target::Renderer {
+                id: R::ID,
+                name: short_name::<R>(),
+            }
+        }
+    }
+
+    impl Sealed for crate::CustomElements {
+        fn target() -> Target {
+            Target::CustomElements
+        }
+    }
+
+    /// An asset module's target, erased of its type.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub enum Target {
+        /// The renderer whose ID is `id`, and whose type is `name`.
+        Renderer {
+            id: &'static str,
+            name: &'static str,
+        },
+        CustomElements,
+    }
+
+    impl Target {
+        /// Whether a panel that the renderer `renderer` draws loads a module of this target.
+        pub(crate) fn is_loaded_by(self, renderer: &str) -> bool {
+            match self {
+                Self::Renderer { id, .. } => id == renderer,
+                Self::CustomElements => true,
+            }
+        }
+    }
+}
+
 /// Where an asset module's file is.
 #[derive(Debug, Clone)]
 pub(crate) enum Source {
@@ -132,50 +201,69 @@ pub(crate) enum Source {
 }
 
 impl AssetModule {
-    /// The module at `url`, a file of the application's `public` directory such as
-    /// `/build/halogen-extensions.js`, with an empty manifest. The panel reads the file and those it
-    /// imports for their content hashes, once, or with `APP_DEBUG` on each request, and fails to boot
-    /// when there is none.
-    pub fn new(url: impl Into<Cow<'static, str>>) -> Self {
-        Self::of(Source::Public { url: url.into() })
-    }
-
-    /// The module at `path` of `files`, the bundle that a plugin embeds with `laravel::embed!`, with
-    /// an empty manifest. The panel serves the bundle's files at `/vendor/{namespace}/{path}`, as a
-    /// package's assets, so the module imports its chunks by relative paths, and the content hash
-    /// comes with the embedded file:
+    /// The module at `url` whose components are written for `T`, a renderer or
+    /// [`CustomElements`](crate::CustomElements), with an empty manifest: a file of the application's
+    /// `public` directory, such as `/build/halogen-extensions.js`. The panel reads the file and those
+    /// it imports for their content hashes, once, or with `APP_DEBUG` on each request, and fails to
+    /// boot when there is none.
     ///
     /// ```ignore
-    /// AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])
+    /// AssetModule::new::<React>("/build/halogen-extensions.js")
+    /// ```
+    pub fn new<T: ModuleTarget>(url: impl Into<Cow<'static, str>>) -> Self {
+        Self::of(T::target(), Source::Public { url: url.into() })
+    }
+
+    /// The module at `path` of `files` whose components are written for `T`, a renderer or
+    /// [`CustomElements`](crate::CustomElements), with an empty manifest: the bundle that a plugin
+    /// embeds with `laravel::embed!`. The panel serves the bundle's files at
+    /// `/vendor/{namespace}/{path}`, as a package's assets, so the module imports its chunks by
+    /// relative paths, and the content hash comes with the embedded file:
+    ///
+    /// ```ignore
+    /// AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js")
+    ///     .components(["RedirectsNotice"])
     /// ```
     ///
     /// The panel fails to boot when `namespace` isn't a plain name, such as `redirects`, or is
-    /// Halogen's own `halogen`, and when `files` has no `path`.
-    pub fn embedded(namespace: &'static str, files: Embedded, path: &'static str) -> Self {
-        Self::of(Source::Embedded { namespace, files, path })
+    /// Halogen's own, `halogen` or a renderer's `halogen-{id}`, and when `files` has no `path`.
+    pub fn embedded<T: ModuleTarget>(namespace: &'static str, files: Embedded, path: &'static str) -> Self {
+        Self::of(T::target(), Source::Embedded { namespace, files, path })
     }
 
-    fn of(source: Source) -> Self {
+    fn of(target: Target, source: Source) -> Self {
         Self {
             source,
+            target,
+            plugin: None,
             components: Vec::new(),
             pages: Vec::new(),
             graph: Arc::default(),
         }
     }
 
-    /// Lists the components that the module registers with `registerHalogenComponent`: those of
-    /// custom fields, columns and entries, and of render hooks.
+    /// Lists the components that the module registers with `registerHalogenComponent`, or with
+    /// `registerHalogenElement` in a custom-element module: those of custom fields, columns, entries
+    /// and widgets, and of render hooks.
     pub fn components(mut self, names: impl IntoIterator<Item = &'static str>) -> Self {
         self.components.extend(names);
         self
     }
 
-    /// Lists the page components that the module registers with `registerHalogenPage`, those of
+    /// Lists the page components that the module registers with `registerHalogenPage`, or with
+    /// `registerHalogenElement` in a custom-element module, those of
     /// [`CustomPage`](crate::custom::CustomPage)s.
     pub fn pages(mut self, names: impl IntoIterator<Item = &'static str>) -> Self {
         self.pages.extend(names);
         self
+    }
+
+    /// The module's name in the boot's problems: its URL, or its namespace and path.
+    pub(crate) fn name(&self) -> String {
+        match &self.source {
+            Source::Public { url } => url.to_string(),
+            Source::Embedded { namespace, path, .. } => format!("{namespace}/{path}"),
+        }
     }
 
     /// What keeps the module from loading, which the panel's builder notes: a URL that isn't a path
@@ -190,10 +278,13 @@ impl AssetModule {
                      whose file the panel hashes: serve it from there, or embed it with `AssetModule::embedded`"
                 )]
             }
-            Source::Embedded { namespace, .. } if !is_plain_name(namespace) || *namespace == "halogen" => {
+            Source::Embedded { namespace, .. }
+                if !is_plain_name(namespace) || *namespace == "halogen" || namespace.starts_with("halogen-") =>
+            {
                 vec![format!(
                     "the embedded asset module's namespace `{namespace}` isn't a plain name of its own, such as \
-                     `redirects`: name it after the plugin"
+                     `redirects`: name it after the plugin, outside Halogen's `halogen` and its renderers' \
+                     `halogen-{{id}}`"
                 )]
             }
             Source::Embedded { namespace, files, path } if files.get(path).is_none() => vec![format!(
@@ -377,12 +468,6 @@ pub(crate) fn content_hash(contents: &[u8]) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-impl From<&'static str> for AssetModule {
-    fn from(url: &'static str) -> Self {
-        Self::new(url)
-    }
-}
-
 /// A plugin that [`Panel::plugin`] added, erased of its type.
 pub(crate) trait AnyPlugin<U>: Send + Sync {
     /// Registers the plugin with `panel`, with its section of `config`, or its default section
@@ -412,13 +497,13 @@ impl<U, P: Plugin<U>> AnyPlugin<U> for Registered<P> {
                          it from the plugin crate's service provider",
                         short_name::<P::Config>(),
                     ));
-                    panel.checks.end_plugin();
+                    panel.checks.end_plugin(panel.renderer.as_ref());
                     return panel;
                 }
             },
         };
         panel = self.0.register(panel, section);
-        panel.checks.end_plugin();
+        panel.checks.end_plugin(panel.renderer.as_ref());
         panel
     }
 }
@@ -496,8 +581,26 @@ mod tests {
     use super::*;
     use crate::custom::CustomPage;
     use crate::render_hook::{HookComponent, RenderHook};
+    use crate::renderer::Renderer;
     use crate::renderer::fixture::Fixture;
-    use crate::{NavigationItem, any_user, schema};
+    use crate::testing::assert_plugin_conforms;
+    use crate::{CustomElements, NavigationItem, any_user, schema};
+
+    /// A renderer other than the panel's, over the fixture's bundle.
+    struct Other;
+
+    impl Renderer for Other {
+        const ID: &'static str = "other";
+        const PATH: &'static str = "support::renderer::Other";
+        const PACKAGE: &'static str = Fixture::PACKAGE;
+        const STYLESHEET: &'static str = Fixture::STYLESHEET;
+        const SCHEMA: u32 = schema::VERSION;
+        const ASSETS: Embedded = Fixture::ASSETS;
+        const DIST: &'static str = Fixture::DIST;
+        const SHARED_MODULES: &'static [(&'static str, &'static str)] = Fixture::SHARED_MODULES;
+        const EXTENSION: &'static str = Fixture::EXTENSION;
+        const STUBS: &'static [(&'static str, &'static str)] = Fixture::STUBS;
+    }
 
     #[derive(Clone, Serialize)]
     struct User;
@@ -549,17 +652,19 @@ mod tests {
     #[derive(Default)]
     struct Reports<M = Full>(PhantomData<M>);
 
-    /// What the module of a [`Reports`] lists.
+    /// What the module of a [`Reports`] is written for, and what it lists.
     trait Manifest: Default + Send + Sync + 'static {
+        type Target: ModuleTarget;
         const COMPONENTS: &'static [&'static str];
         const PAGES: &'static [&'static str];
     }
 
-    /// The module lists what the plugin renders.
+    /// The module, for the fixture renderer, lists what the plugin renders.
     #[derive(Default)]
     struct Full;
 
     impl Manifest for Full {
+        type Target = Fixture;
         const COMPONENTS: &'static [&'static str] = &["Notice"];
         const PAGES: &'static [&'static str] = &["Reports"];
     }
@@ -569,6 +674,7 @@ mod tests {
     struct WithoutNotice;
 
     impl Manifest for WithoutNotice {
+        type Target = Fixture;
         const COMPONENTS: &'static [&'static str] = &[];
         const PAGES: &'static [&'static str] = &["Reports"];
     }
@@ -578,8 +684,29 @@ mod tests {
     struct WithoutPage;
 
     impl Manifest for WithoutPage {
+        type Target = Fixture;
         const COMPONENTS: &'static [&'static str] = &["Notice"];
         const PAGES: &'static [&'static str] = &[];
+    }
+
+    /// The module lists what the plugin renders, for another renderer than the fixture.
+    #[derive(Default)]
+    struct ForOther;
+
+    impl Manifest for ForOther {
+        type Target = Other;
+        const COMPONENTS: &'static [&'static str] = Full::COMPONENTS;
+        const PAGES: &'static [&'static str] = Full::PAGES;
+    }
+
+    /// The module's components and page are custom elements.
+    #[derive(Default)]
+    struct Elements;
+
+    impl Manifest for Elements {
+        type Target = CustomElements;
+        const COMPONENTS: &'static [&'static str] = Full::COMPONENTS;
+        const PAGES: &'static [&'static str] = Full::PAGES;
     }
 
     impl<M: Manifest> Plugin<User> for Reports<M> {
@@ -592,10 +719,42 @@ mod tests {
                 .custom_page::<ReportsPage>()
                 .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
                 .asset_module(
-                    AssetModule::new("/build/reports.js")
+                    AssetModule::new::<M::Target>("/build/reports.js")
                         .components(M::COMPONENTS.iter().copied())
                         .pages(M::PAGES.iter().copied()),
                 )
+        }
+    }
+
+    /// A plugin of the fixture's module and another renderer's, as a plugin ships one module per
+    /// renderer it supports.
+    #[derive(Default)]
+    struct TwoRenderers;
+
+    impl Plugin<User> for TwoRenderers {
+        const ID: &'static str = "two-renderers";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel
+                .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
+                .asset_module(AssetModule::new::<Other>("/build/other.js").components(["Notice"]))
+                .asset_module(AssetModule::new::<Fixture>("/build/fixture.js").components(["Notice"]))
+        }
+    }
+
+    /// A plugin of a resource-free navigation item alone, which renders no component.
+    #[derive(Default)]
+    struct SchemaOnly;
+
+    impl Plugin<User> for SchemaOnly {
+        const ID: &'static str = "schema-only";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel.navigation_item(NavigationItem::new("Status").url("/status"))
         }
     }
 
@@ -627,8 +786,9 @@ mod tests {
         }
     }
 
+    /// The report that `panel`, drawn by the fixture renderer, fails to boot with, if any.
     fn boot_report(panel: Panel<User>) -> String {
-        match panel.with_plugins(None).check() {
+        match panel.renderer::<Fixture>().with_plugins(None).check() {
             Ok(()) => String::new(),
             Err(error) => error.to_string(),
         }
@@ -700,7 +860,7 @@ mod tests {
         assert!(
             report.contains(
                 "the `reports` plugin's render hook `sidebarNavEnd` renders the component `Notice`, which none \
-                 of the plugin's asset modules lists"
+                 of the plugin's asset modules for the renderer `fixture` or for custom elements lists"
             ),
             "{report}"
         );
@@ -712,9 +872,61 @@ mod tests {
             "{report}"
         );
         assert!(
-            report.contains("AssetModule::new(url).pages([\"Reports\"])"),
+            report.contains("AssetModule::new::<Fixture>(url).pages([\"Reports\"])"),
             "{report}"
         );
+    }
+
+    #[test]
+    fn a_component_with_no_module_for_the_panels_renderer_fails_the_boot() {
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Reports<ForOther>>());
+        for (owner, component) in [("render hook `sidebarNavEnd`", "Notice"), ("ReportsPage", "Reports")] {
+            assert!(
+                report.contains(&format!(
+                    "the `reports` plugin's {owner} renders the component `{component}`, which none of the plugin's \
+                     asset modules for the renderer `fixture` or for custom elements lists"
+                )),
+                "{report}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plugin_loads_its_module_for_the_panels_renderer_alone() {
+        let panel = Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .plugin::<TwoRenderers>()
+            .with_plugins(None);
+        assert!(
+            panel.check().is_ok(),
+            "{:?}",
+            panel.check().err().map(|error| error.to_string())
+        );
+        let loaded: Vec<String> = panel.loaded_modules().map(AssetModule::name).collect();
+        assert_eq!(loaded, ["/build/fixture.js"]);
+    }
+
+    #[test]
+    fn a_hosts_module_of_another_renderer_fails_the_boot() {
+        let report =
+            boot_report(Panel::new(any_user::<User>).asset_module(AssetModule::new::<Other>("/build/other.js")));
+        assert!(
+            report.contains(
+                "- the asset module `/build/other.js` is written for the renderer `other` (Other), but the panel's \
+                 renderer is `fixture` (Fixture)"
+            ),
+            "{report}"
+        );
+        let elements =
+            Panel::new(any_user::<User>).asset_module(AssetModule::new::<CustomElements>("/build/elements.js"));
+        assert_eq!(boot_report(elements), "");
+    }
+
+    #[test]
+    fn a_plugin_of_custom_elements_or_of_no_component_conforms_on_any_renderer() {
+        assert_plugin_conforms::<User, Reports<Elements>, Fixture>();
+        assert_plugin_conforms::<User, Reports<Elements>, Other>();
+        assert_plugin_conforms::<User, SchemaOnly, Fixture>();
     }
 
     #[test]
@@ -769,33 +981,33 @@ mod tests {
     fn a_module_that_the_panel_cannot_serve_or_hash_fails_the_boot() {
         const BUNDLE: Embedded = laravel::embed!("resources/views");
         let problems = |module: AssetModule| module.problems();
-        assert!(problems(AssetModule::new("/build/reports.js")).is_empty());
-        assert!(problems(AssetModule::embedded("reports", BUNDLE, "app.html")).is_empty());
+        assert!(problems(AssetModule::new::<Fixture>("/build/reports.js")).is_empty());
+        assert!(problems(AssetModule::embedded::<Fixture>("reports", BUNDLE, "app.html")).is_empty());
         for url in [
             "https://cdn.example.com/reports.js",
             "//cdn.example.com/reports.js",
             "/build/reports.js?v=2",
         ] {
             assert!(
-                problems(AssetModule::new(url))[0].contains("isn't a path of the public directory"),
+                problems(AssetModule::new::<Fixture>(url))[0].contains("isn't a path of the public directory"),
                 "{url}"
             );
         }
-        for namespace in ["halogen", "vendor/reports", ""] {
-            let problem = &problems(AssetModule::embedded(namespace, BUNDLE, "app.html"))[0];
+        for namespace in ["halogen", "halogen-fixture", "halogen-other", "vendor/reports", ""] {
+            let problem = &problems(AssetModule::embedded::<CustomElements>(namespace, BUNDLE, "app.html"))[0];
             assert!(problem.contains("isn't a plain name of its own"), "{problem}");
         }
-        let problem = &problems(AssetModule::embedded("reports", BUNDLE, "reports.js"))[0];
+        let problem = &problems(AssetModule::embedded::<Fixture>("reports", BUNDLE, "reports.js"))[0];
         assert!(
             problem.contains("`reports/reports.js` isn't in its bundle"),
             "{problem}"
         );
 
         let app = App::default();
-        let problem = AssetModule::new("/build/missing-module.js").file_problem(&app);
+        let problem = AssetModule::new::<Fixture>("/build/missing-module.js").file_problem(&app);
         assert!(problem.is_some_and(|problem| problem.contains("isn't in the public directory")));
         assert_eq!(
-            AssetModule::embedded("reports", BUNDLE, "app.html").file_problem(&app),
+            AssetModule::embedded::<Fixture>("reports", BUNDLE, "app.html").file_problem(&app),
             None
         );
     }

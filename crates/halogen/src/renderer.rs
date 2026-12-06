@@ -117,6 +117,11 @@ impl PanelRenderer {
         self.id
     }
 
+    /// The renderer's type name, such as `Fixture`.
+    pub(crate) fn name(&self) -> &'static str {
+        self.name
+    }
+
     /// The renderer's stub of the contract's `name`, such as `component.field`, by the name of the
     /// file that `halogen:stubs` publishes it as.
     pub(crate) fn stub(&self, name: &str) -> Option<(String, &'static str)> {

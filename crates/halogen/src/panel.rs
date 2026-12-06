@@ -542,8 +542,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Loads the host's ES module at `url`, such as `/build/halogen-extensions.js`, before the first
-    /// page of the panel's layout. The module registers the components of the host's
+    /// Loads the host's ES module, such as `AssetModule::new::<React>("/build/halogen-extensions.js")`,
+    /// before the first page of the panel's layout. The module registers the components of the host's
     /// [`custom`](crate::custom) fields, columns, entries and pages:
     ///
     /// ```js
@@ -558,16 +558,17 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// those left external, and its components share the panel's framework, Inertia router and
     /// registry.
     ///
-    /// `url` is a file of the application's `public` directory, whose content hash the page loads it
-    /// with, as `?id=`, and which a deploy that changes it reloads the open pages for. A [`Plugin`]
-    /// embeds its bundle with [`AssetModule::embedded`] instead, and lists what its module registers,
-    /// which its boot checks:
-    /// `AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
+    /// The module's file is in the application's `public` directory, whose content hash the page
+    /// loads it with, as `?id=`, and which a deploy that changes it reloads the open pages for. A
+    /// [`Plugin`] embeds its bundle with [`AssetModule::embedded`] instead, and lists what its module
+    /// registers, which its boot checks:
+    /// `AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
     ///
-    /// The panel fails to boot when the module's file isn't in the public directory or the bundle.
-    pub fn asset_module(mut self, module: impl Into<AssetModule>) -> Self {
-        let module = module.into();
-        self.checks.asset_module(&module);
+    /// The panel fails to boot when the module's file isn't in the public directory or the bundle,
+    /// and when the host's module is written for another renderer than the panel's. A plugin's module
+    /// for another renderer is left out.
+    pub fn asset_module(mut self, mut module: AssetModule) -> Self {
+        self.checks.asset_module(&mut module);
         for problem in module.problems() {
             self.checks.problem(problem);
         }
@@ -810,6 +811,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     }
 
     /// The panel's name, which its registration gives it.
+    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
+    /// modules. A plugin's module for another renderer is left out, and so is a host's, which fails
+    /// the boot.
+    pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
+        self.asset_modules.iter().filter(|module| {
+            self.renderer
+                .is_some_and(|renderer| module.target.is_loaded_by(renderer.id()))
+        })
+    }
+
     pub(crate) fn brand(&self) -> &str {
         self.brand_name.as_deref().unwrap_or_default()
     }
@@ -930,7 +941,7 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
             app.routing().assets(&renderer.namespace(), renderer.assets());
             app.routing().routes(renderer.routes);
         }
-        for module in &panel.asset_modules {
+        for module in panel.loaded_modules() {
             if let Source::Embedded { namespace, files, .. } = module.source {
                 app.routing().assets(namespace, files);
             }

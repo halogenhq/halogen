@@ -12,6 +12,7 @@ mod console;
 pub mod csp;
 #[cfg(feature = "custom-components")]
 pub mod custom;
+mod custom_elements;
 mod dashboard;
 mod database_notifications;
 pub mod entries;
@@ -44,6 +45,7 @@ pub mod widgets;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, Skip};
 pub use branding::{Colors, Font, ThemeColor};
+pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
@@ -62,7 +64,7 @@ pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
 pub use page::Page;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
-pub use plugin::{AssetModule, Plugin};
+pub use plugin::{AssetModule, ModuleTarget, Plugin};
 #[cfg(feature = "custom-components")]
 pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
