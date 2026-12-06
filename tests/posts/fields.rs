@@ -1,5 +1,6 @@
 //! Each field of the post form: what it tells the page, what it writes and what it refuses.
 
+use app::admin::actions::PublishNow;
 use app::admin::resources::PostResource;
 use app::models::{Post, Stage, User, Visibility};
 use halogen::testing::prelude::*;
@@ -17,6 +18,22 @@ async fn create_page(app: &Application, user: &User) -> AssertableHalogenPage {
         .acting_as(user)
         .await
         .assert_halogen()
+}
+
+/// Every layout of the page's form, inside other layouts or not, in the form's order.
+fn layouts(page: &AssertableHalogenPage) -> Vec<Value> {
+    fn walk(components: &[Value], found: &mut Vec<Value>) {
+        for component in components {
+            if let Some(children) = component["children"].as_array() {
+                found.push(component.clone());
+                walk(children, found);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    let components = page.prop("resource.form.components").and_then(Value::as_array);
+    walk(components.expect("the form's components"), &mut found);
+    found
 }
 
 #[laravel::test]
@@ -678,11 +695,8 @@ async fn the_seo_title_follows_the_title_and_the_canonical_url_is_set_on_import(
         page.form_field("seo_title")["deriveFrom"],
         json!({ "field": "title", "using": "copy" })
     );
-    let components = page
-        .prop("resource.form.components")
-        .and_then(Value::as_array)
-        .expect("the form's components");
-    let search = components
+    let layouts = layouts(&page);
+    let search = layouts
         .iter()
         .find(|component| component["heading"] == "Search engines")
         .expect("the Search engines section");
@@ -779,16 +793,26 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
     let editor = User::factory().create().await?;
 
     let page = create_page(&app, &editor).await;
-    let components = page
-        .prop("resource.form.components")
-        .and_then(Value::as_array)
-        .expect("the form's components");
-    let layout = |component: &str| {
-        components
+    let layouts = layouts(&page);
+    let layout = |component: &str, heading: Option<&str>| {
+        layouts
             .iter()
-            .find(|layout| layout["component"] == component)
+            .find(|layout| {
+                layout["component"] == component && heading.is_none_or(|heading| layout["heading"] == heading)
+            })
             .unwrap_or_else(|| panic!("the post form has no {component}"))
     };
+
+    // The content takes the room that the row leaves, beside an aside of the publishing settings.
+    let row = layout("Flex", None);
+    assert_eq!(row["from"], "xl");
+    assert_eq!(row["children"][0]["heading"], "Content");
+    assert_eq!(row["children"][1]["grow"], false);
+    assert_eq!(
+        page.prop("resource.form.tableOfContents"),
+        Some(&json!(true)),
+        "the form lists its sections"
+    );
     let children = |layout: &Value| -> Vec<String> {
         layout["children"]
             .as_array()
@@ -797,7 +821,7 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
             .map(|child| child["name"].as_str().expect("a field").to_owned())
             .collect()
     };
-    let section = layout("Section");
+    let section = layout("Section", Some("Publishing"));
     assert_eq!(section["heading"], "Publishing");
     assert_eq!(section["description"], "When and to whom readers see the post.");
     assert_eq!(section["collapsible"], true);
@@ -813,7 +837,7 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
             "featured"
         ]
     );
-    let grid = layout("Grid");
+    let grid = layout("Grid", None);
     assert_eq!(grid["columns"], json!({ "md": 2 }));
     assert!(grid.get("columnSpan").is_none());
     assert_eq!(children(grid), ["stage", "tags"]);
@@ -863,5 +887,38 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
     }
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!((post.stage, post.published), (Stage::InReview, true));
+    Ok(())
+}
+
+#[laravel::test]
+async fn publish_now_in_the_publishing_header_dates_the_post_for_its_save(app: Application) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let contributor = User::factory().contributor().create().await?;
+
+    let page = create_page(&app, &author).await;
+    let publishing = layouts(&page)
+        .into_iter()
+        .find(|layout| layout["heading"] == "Publishing")
+        .expect("the Publishing section");
+    assert_eq!(publishing["headerActions"][0]["name"], "publish-now");
+    page.equals("formActions.publish-now", json!({}));
+
+    let response = app
+        .halogen()
+        .call_form_action::<PostResource, PublishNow>(new_post(&author, "Ready"))
+        .acting_as(&author)
+        .await;
+    response.assert_ok();
+    let state = &response.patch().state;
+    assert_eq!(state["published"], true);
+    assert!(state["published_at"].is_string(), "dated now: {state:?}");
+    app.assert_database_missing("posts", json!({ "title": "Ready" })).await;
+
+    // An editor publishes a contributor's posts.
+    app.halogen()
+        .call_form_action::<PostResource, PublishNow>(new_post(&contributor, "Mine"))
+        .acting_as(&contributor)
+        .await
+        .assert_forbidden();
     Ok(())
 }

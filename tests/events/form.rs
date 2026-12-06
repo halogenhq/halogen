@@ -2,12 +2,14 @@
 //! out, the conditions between its logistics, and the stream key that never goes back to the
 //! browser.
 
+use app::admin::actions::TestStream;
 use app::admin::resources::MeetupResource;
 use app::models::{Audience, Level, Meetup, MeetupKind, Role, Venue};
 use halogen::Status;
 use halogen::events::{FieldChange, MASKED, RecordUpdated};
 use halogen::testing::prelude::*;
 use laravel::event;
+use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -49,7 +51,8 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
         (&json!("Asia/Ho_Chi_Minh"), &json!(true), &json!(15))
     );
     let online = create.form_field("online");
-    assert_eq!((&online["inline"], &online["default"]), (&json!(false), &json!(false)));
+    // A lone switch keeps its label beside it.
+    assert_eq!((online.get("inline"), &online["default"]), (None, &json!(false)));
     let languages = create.form_field("languages");
     assert_eq!(
         (&languages["multiple"], &languages["searchable"], &languages["default"]),
@@ -122,12 +125,41 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     assert_eq!(stream["visibleWhen"], json!({ "op": "isTrue", "field": "online" }));
     assert_eq!(stream["children"][0]["component"], "Callout");
     assert_eq!(stream["children"][0]["status"], "info");
+    assert_eq!(stream["children"][0]["footerActions"][0]["name"], "test-stream");
     assert_eq!(stream["children"][1]["visibleWhen"], stream["visibleWhen"]);
     let discovery = &components[13];
     assert_eq!(
         (&discovery["label"], &discovery["contained"]),
         (&json!("Discovery"), &json!(false))
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let stream = || {
+        FormData::new()
+            .set(Meetup::online, true)
+            .set(Meetup::stream_url, "https://live.theforge.example/rust")
+    };
+
+    let http = client::fake().with("live.theforge.example/*", client::sequence().push(200).push(503));
+    for status in ["success", "warning"] {
+        app.halogen()
+            .call_form_action::<MeetupResource, TestStream>(stream())
+            .acting_as(&moderator)
+            .await
+            .assert_json_path("notification.status", status);
+    }
+    http.assert_sent(|request| request.url() == "https://live.theforge.example/rust");
+
+    app.halogen()
+        .call_form_action::<MeetupResource, TestStream>(FormData::new().set(Meetup::online, true))
+        .acting_as(&moderator)
+        .await
+        .assert_status(422);
+    http.assert_sent_count(2);
     Ok(())
 }
 

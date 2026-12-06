@@ -1,4 +1,5 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
+use halogen::form::prime::UnorderedList;
 use halogen::form::{
     Builder, Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step,
     TextInput, Textarea, ToggleButtons, Wizard, field,
@@ -34,9 +35,11 @@ fn next_monday_morning() -> Option<Timestamp> {
 )]
 impl IssueResource {
     /// A campaign is built in three steps, each of which the server validates over Precognition
-    /// before the next opens.
+    /// before the next opens. An issue that exists has been through them, so its edit page opens
+    /// any step at once.
     fn form(form: Form<Issue>) -> Form<Issue> {
         form.components((Wizard::new()
+            .skippable_on(Operation::Edit)
             .step(
                 Step::new("Compose")
                     .description("The subject line and the editor's note.")
@@ -99,6 +102,12 @@ impl IssueResource {
                         Callout::new("Issues go out on Hanoi time")
                             .description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.")
                             .status(Status::Warning),
+                        // What the editor checks before scheduling, since a sent issue can't be taken back.
+                        UnorderedList::new([
+                            "Send a test issue to yourself and read it on a phone.",
+                            "Check that every story's link opens.",
+                            "Confirm the sponsor's blurb with them.",
+                        ]),
                         ToggleButtons::new(Issue::track_opens)
                             .boolean()
                             .label("Track opens")
