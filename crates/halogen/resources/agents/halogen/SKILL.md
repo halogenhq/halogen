@@ -1,16 +1,16 @@
 ---
 name: halogen
-description: Builds Halogen admin panels for Laravel for Rust, and translates Filament PHP resources, forms, live fields, tables, actions, panel configuration (colors, themes, icons, time zones, translated labels) and tests into Halogen's Rust. Use when adding or changing a resource, field, column, filter, action, relation manager, page, widget, theme or panel test, or when porting a Filament panel.
+description: Builds Halogen admin panels for Laravel for Rust, and translates Filament PHP resources, forms, live fields, tables, actions, custom fields and pages, panel configuration (renderer, colors, themes, icons, time zones, translated labels) and tests into Halogen's Rust. Use when adding or changing a resource, field, column, filter, action, relation manager, page, widget, custom component, theme or panel test, or when porting a Filament panel.
 ---
 
 # Halogen
 
-Halogen is an admin panel for Laravel for Rust, in the spirit of Filament. A resource is Rust code: an `impl` block under `#[halogen::resource]` whose fluent builders take the model's typed columns. The panel ships as a single-page React app that renders the schema those builders produce, so the application writes no frontend code for a resource.
+Halogen is an admin panel for Laravel for Rust, in the spirit of Filament. A resource is Rust code: an `impl` block under `#[halogen::resource]` whose fluent builders take the model's typed columns. The builders produce a versioned schema, and a renderer draws it in the browser as a single-page app. The panel names its renderer, `.renderer::<React>()` from the `halogen-react` crate, which embeds the prebuilt React bundle and serves it from the application's binary, so the application writes no frontend code for a resource.
 
 Three layers catch mistakes, in this order:
 
 1. The compiler catches most of them: a column of another model, a builder that doesn't fit the column's type, an action that isn't the resource's.
-2. The panel's boot check catches the rest of the code's before the panel serves a page, and reports every problem at once.
+2. The panel's boot check catches the rest of the code's before the panel serves a page, and reports every problem at once: a missing renderer among them.
 3. `laravel halogen:doctor` checks the database and the configuration against the panel.
 
 ## 1. Read the installed docs first
@@ -23,15 +23,16 @@ The `halogen` crate ships its Markdown docs for the exact version that this proj
 
 | Topic | Page |
 |---|---|
-| Installing, `halogen:install`, the first resource, and the generators with their templates | `installation.md` |
+| Installing `halogen` and `halogen-react`, `halogen:install`, the first resource, and the generators with their templates | `installation.md` |
 | Resources: the model, the policy, pages, query scopes, hooks, changes to the form's data, the form's sticky buttons and autosave, redirects and toasts after a save, links that fill the create page, View pages, relation managers, imports and exports | `resources.md` |
 | Form fields, their validation, values filled on create, layouts and sections that save alone, conditions and live fields | `fields.md` |
 | Table columns, search, sorting, pagination, tabs, rows and their keyboard, selection, and each user's column layout | `columns.md` |
 | Table filters | `filters.md` |
 | Record, resource, bulk, page, user menu, form and URL actions: where each shows, their modals, key bindings, results and downloads | `actions.md` |
 | The entries of View pages and forms | `entries.md` |
-| The panel: branding and colors, the custom theme and icons, navigation, layout, languages and the application's catalogs, time zones, auth pages, transactions, the dashboard and widgets, schema pages, notifications | `panel.md` |
-| Plugins, asset modules, custom components and pages, render hooks | `plugins.md` |
+| The panel: its renderer, branding and colors, the custom theme and icons, navigation, layout, languages and the application's catalogs, time zones, auth pages, transactions, the dashboard and widgets, schema pages, notifications | `panel.md` |
+| Plugins, asset modules, custom fields, columns, entries, widgets and pages, written for the panel's renderer or as custom elements that any renderer hosts, and render hooks | `plugins.md` |
+| What a renderer is, the bundle it serves, and the contract it keeps | `renderers.md` |
 | What the panel guards, and what stays the application's job | `security.md` |
 | Feature tests and the boot check | `testing.md` |
 | Deploying, and checking a release with `halogen:doctor` | `deployment.md` |
@@ -48,7 +49,7 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 
 - **Columns are typed.** A field, column, filter or entry takes the model's column, such as `Post::title`, never a string, and so does the resource's `record_title_attribute`. Each model with a resource needs a `halogen::columns!(Post);` line after its `#[model]` struct. A builder that doesn't fit the column's type, such as a `Toggle` on a `String`, fails to compile.
 - **Lists are tuples,** which mix components of different types, as `form.components((TextInput::new(Post::title), Toggle::new(Post::published)))`. A list of one is `(component,)`.
-- **Resources, actions and plugins are types,** not strings or instances. The panel adds `.resource::<PostResource>()` and `.plugin::<Redirects>()`; an action implements `halogen::Action<PostResource>`, and the resource's lists and the tests name it as `Publish`.
+- **Resources, actions, plugins and the renderer are types,** not strings or instances. The panel adds `.resource::<PostResource>()`, `.plugin::<Redirects>()` and `.renderer::<React>()`; an action implements `halogen::Action<PostResource>`, and the resource's lists and the tests name it as `Publish`.
 - **Enums carry their metadata.** Derives on an enum give its labels, colors, icons and descriptions, which builders take as `Stage::options()`, `Stage::colors()` and their kin.
 - **The policy guards everything.** A resource can't omit `policy`, and every page, write, option and action asks it. Filament's `canCreate()` and its kin are the policy's `create` and its kin.
 - **The server is the source of truth.** Conditions such as `visible_when` run in the browser and again on the server, which validates and writes only what the page shows the user. A live field's hook runs on the server only, and a value that the user may not choose, such as a post's author, is set on the server with `Hidden::fill_on_create`.
@@ -70,6 +71,7 @@ When a Filament feature appears neither in these tables nor in the docs, Halogen
 | `getCreatedNotification()`, `getSavedNotification()` | The resource's `fn created_notification(post: &Post) -> Option<Notification>` and `fn saved_notification`. Without them, a toast names the model and the record's title, as "Post saved", with a View link |
 | `EditRecord::stickyFormActions()` | On by default: the create and edit forms keep Save and Cancel in a bar at the bottom of the window, and ⌘S or Ctrl+S saves. `#[halogen::resource(.., without_sticky_form_actions)]` keeps them below the form. `autosave = Duration::from_secs(5)` saves the edit page on its own after a pause |
 | A create page's URL that fills its form, `CreateAction::make()->fillForm([...])` | `CommentResource::create_url_with(\|data\| data.set(Comment::post_id, post.id))`, which writes `?fill[post_id]=..`. The page ignores a value for a field that the user may not see or change |
+| A custom `Page` with its own Blade or Livewire view, and its `getHeaderActions()` | A `CustomPage`, whose component the application's asset module registers and which receives the typed `Props` that its `props(user)` computes. `header_actions` lists `PageAction`s, the same types a schema page's header takes, which the panel authorizes and runs on the server. `laravel make:halogen-page Calendar --custom` writes one |
 
 ### Forms
 
@@ -91,6 +93,7 @@ When a Filament feature appears neither in these tables nor in the docs, Halogen
 | `->hintAction(..)`, `->prefixAction(..)`, `->suffixAction(Action::make('regenerate')->action(fn (Set $set) => $set('api_token', Str::random(40))))`, `Actions::make([...])` | `.hint_action::<A>()`, `.prefix_action::<A>()`, `.suffix_action::<RegenerateApiToken>()` and `halogen::form::Actions::new().add::<A>()`, where `impl FormAction<User> for RegenerateApiToken` changes the unsaved form with `state.set(User::api_token, ..)` in its `handle`, and the save writes it |
 | `Section::make()->footerActions([Action::make('save')->action(fn ($livewire, $component) => $livewire->saveFormComponentOnly($component))])` | `Section::new("Password").footer_actions([SaveSectionAction])` |
 | `__('newsroom.headline')` as a label | `.label(Newsroom::Title)`, a key of the application's catalog: an enum that derives `halogen::i18n::Catalog`, registered with `Panel::catalog::<Newsroom>()`, whose every locale the boot checks |
+| A custom field with its own view, or a `JsField` rendered by a JavaScript framework | A type that implements `CustomField`, with its `COMPONENT` name and typed `Props`, built as `MapPicker::new(Venue::location, props)`. The application's asset module registers its control: a component of the panel's renderer with `registerHalogenComponent`, or a standard custom element with `registerHalogenElement`, which any renderer hosts. `laravel make:halogen-component MapPicker` writes one, and `--element` writes the custom element; `CustomColumn`, `CustomEntry` and `CustomWidget` work the same way |
 
 ### Tables and filters
 
@@ -128,16 +131,17 @@ When a Filament feature appears neither in these tables nor in the docs, Halogen
 
 | Filament 6 | Halogen |
 |---|---|
-| `$panel->path('admin')->resources([...])`, `->plugin(...)` | `Panel::new(AdminPolicy::view_panel).path("/admin").resource::<PostResource>()`, `.plugin::<Redirects>()` |
+| `$panel->path('admin')->resources([...])`, `->plugin(...)` | `Panel::new(AdminPolicy::view_panel).renderer::<React>().path("/admin").resource::<PostResource>()`, `.plugin::<Redirects>()`. The renderer comes from the `halogen-react` crate, and a panel without one fails to boot |
 | `->colors(['primary' => Color::Indigo])` | `.colors(Colors::new().primary("#1447e6"))`, with any opaque CSS color, such as `royalblue` or `oklch(0.505 0.2 268)`. The panel derives the shades that keep their contrast in light and dark mode |
 | `->font('Lexend')` | `.font(Font::new("Lexend").url("/fonts/lexend.css"))`, with `mono_font` and `serif_font` |
-| `php artisan make:filament-theme`, `->viteTheme('resources/css/filament/admin/theme.css')` | `laravel make:halogen-theme`, which writes `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")`. The entry imports Halogen's stylesheet (`@halogenhq/react/app.css`) and adds the application's components with `@source`; the Tailwind CLI compiles both in one pass into `public`, and the panel loads the result in place of its own stylesheet. Rebuild the theme whenever Halogen is updated |
-| The `fi-` classes that a theme targets | The `data-halogen-layout`, `data-halogen-navigation`, `data-halogen-page-header`, `data-halogen-table` and `data-halogen-form` attributes |
+| `php artisan make:filament-theme`, `->viteTheme('resources/css/filament/admin/theme.css')` | `laravel make:halogen-theme`, which writes `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")`. The entry imports the renderer's stylesheet (`@halogenhq/react/app.css`) and adds the application's components with `@source`; the Tailwind CLI compiles both in one pass into `public`, and the panel loads the result in place of its own stylesheet. Rebuild the theme whenever Halogen is updated |
+| The `fi-` classes that a theme targets | The `data-halogen-layout`, `data-halogen-navigation`, `data-halogen-page-header`, `data-halogen-table` and `data-halogen-form` attributes, which every renderer renders |
 | `Heroicon::OutlinedNewspaper` | `Icon::Newspaper`, a [lucide](https://lucide.dev/icons) icon |
-| `FilamentIcon::register([TablesIconAlias::SEARCH_FIELD => ..])` | `Panel::icons([(IconAlias::TablesSearchField, Icon::TextSearch)])`, with `Icon::custom("forge-anvil")` for an icon that an asset module registers with `registerHalogenIcon` |
+| `FilamentIcon::register([TablesIconAlias::SEARCH_FIELD => ..])` | `Panel::icons([(IconAlias::TablesSearchField, Icon::TextSearch)])`, with `Icon::custom("forge-anvil")` for an icon that an asset module registers with `registerHalogenIcon`, as lucide's icon node |
+| `FilamentAsset::register([Js::make(..)])` for a plugin's or the application's scripts | `.asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))`, an ES module typed by the renderer it is written for, or `AssetModule::new::<CustomElements>(..)` for custom elements, which every renderer loads. A plugin embeds its module with `AssetModule::embedded::<T>(..)` |
 | `FilamentTimezone::set('Asia/Ho_Chi_Minh')` | `Panel::timezone("Asia/Ho_Chi_Minh")`, with `timezone_using(\|user: &User\| user.timezone.clone())` for each user's own zone. Columns, entries, pickers, date filters and exports follow it, and the application's code reads it with `halogen::i18n::timezone()` |
 | `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`. The other generators are `make:halogen-relation-manager`, `make:halogen-exporter`, `make:halogen-importer`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-action`, `make:halogen-theme` and `make:halogen-plugin`. They share the flags `--model`, `--path`, `--generate` (`-G`) and `--force` (`-F`), and refuse the ones they have no use for |
-| A `ClassGenerator` of yours that changes what a `make:filament-*` command writes | `laravel halogen:stubs`, which copies the generators' templates to `stubs/halogen/` for you to edit |
+| A `ClassGenerator` of yours that changes what a `make:filament-*` command writes | `laravel halogen:stubs`, which copies the generators' templates, Halogen's and the renderer's, to `stubs/halogen/` for you to edit |
 
 ### Tests
 
@@ -151,6 +155,7 @@ When a Filament feature appears neither in these tables nor in the docs, Halogen
 | `->callAction('publish')` | `.call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })` |
 | `->callAction('sync')` on the list, `->selectTableRecords($posts)->callAction(TestAction::make('publish')->table()->bulk())` | `.call_resource_action::<PostResource, SyncPartnerFeed>(())`, `.call_bulk_action::<PostResource, PublishSelected>([first.id, second.id], ())` |
 | `->callAction(TestAction::make('regenerate')->schemaComponent('api_token'))` | `.call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())` |
+| `livewire(Settings::class)->callAction('purge')`, on a page's header | `.call_page_action::<SettingsPage, PurgeCache>(())`, for a schema page or a custom page |
 | `->assertActionDisabled(TestAction::make('publish')->table($post))`, `->assertActionHasLabel('publish', 'Publish')`, `->assertActionVisible(DeleteAction::class)` on the edit page | `.assert_record_action_disabled::<Publish>(post.id, Some("tooltip"))`, `.assert_action_has_label::<Publish>("Publish")`, `.assert_header_action_visible::<DeleteAction>()` |
 | `->assertNotified()`, `->assertNotified(Notification::make()->...)`, `->assertNotNotified()`, `->assertActionHalted('publish')` | `.assert_notified(Status::Success, "Post saved")` for the status and title, `.assert_notification(Notification::new("Post saved").status(..).body(..))` for the whole toast, `.assert_not_notified()`, `.assert_action_halted()` |
 | `livewire(AudienceOverview::class)`, a widget tested as a Livewire component | `.assert_widget_visible::<AudienceOverview>()` on the page that shows it, and `.widget_data::<AudienceOverview>().await`, the widget's data typed by its content |
@@ -172,6 +177,7 @@ use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBul
 use halogen::form::{DateTimePicker, Form, Hidden, Operation, Section, Select, TextInput, Toggle, field};
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{HasColor, HasOptions, Icon, Panel};
+use halogen_react::React;
 use laravel::db::Builder;
 
 use crate::admin::navigation::Desk;
@@ -245,12 +251,14 @@ impl PostResource {
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .resource::<StaffResource>()
         .resource::<PostResource>()
 }
 ```
 
 - `Stage::colors()` comes from the `HasColor` derive on `Stage`, which is why the trait is imported, and `Stage::options()` from `HasOptions`.
+- `.renderer::<React>()` is the panel's renderer, which `halogen:install` writes. The panel serves its bundle at `/vendor/halogen-react/`.
 - The author select and filter offer the users that the panel's resource for `User`, here `StaffResource`, shows the acting user, within its query scope and policy. Without such a resource the panel fails to boot.
 - A create opens the post's edit page with a "Post created" toast. `create_page_redirect`, `created_notification` and the panel's `resource_create_page_redirect` change that.
 - The browser keeps each user's last search, filters and sort of the list, and each user's arrangement of its columns, until they log out. `.without_query_persistence()` keeps no query for a list whose searches are private, as `columns.md` describes.
@@ -310,7 +318,7 @@ impl Action<PostResource> for Publish {
 
 - List it with `actions.add::<Publish>()` in the resource's `record_actions` for its rows, and in `edit_header_actions` or `view_header_actions` for a record page's header. Naming an action that isn't the resource's fails to compile wherever it is named, and placing one where it can't run, such as a record action in the list's header, fails the boot.
 - Its key binding runs it where its trigger shows, on the focused row of the list or in a record page's header, and the shortcut sheet that `?` opens lists it.
-- `laravel make:halogen-action Publish --resource PostResource --input` writes an action like this one, authorized by the resource's policy, and its test. `--bulk` writes one that runs on the selected records, and `--page Settings` one for a page's header.
+- `laravel make:halogen-action Publish --resource PostResource --input` writes an action like this one, authorized by the resource's policy, and its test. `--bulk` writes one that runs on the selected records, and `--page Settings` one for the header of a page, a schema page or a custom page.
 
 ## 5. Tests
 
@@ -365,6 +373,6 @@ async fn an_author_writes_and_publishes_a_post(app: Application) -> laravel::Res
 ## 6. Before you finish
 
 - Run `cargo clippy --all-targets -- -D warnings` and `cargo test`, which runs the `panel_boots` test.
-- An application with a theme rebuilds it whenever a component's classes change or Halogen is updated, with the command at the top of `resources/css/halogen/theme.css`: `npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify`.
+- An application with a theme rebuilds it whenever a component's classes change or Halogen is updated, with the command at the top of `resources/css/halogen/theme.css`: `npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify`. An application with an asset module written in TypeScript rebuilds it with its Vite config, which leaves the panel's shared modules external.
 - After a migration, run `laravel halogen:doctor`. It reports a table or a column that the database lacks, a field whose nullability differs from its column's, a missing index under a unique field, a relation's key or a sortable column, and the panel's defaults that are unsafe outside local development.
 - Read a compile error to its end, where Halogen names the column type, the policy method or the builder that would fit.
