@@ -5,7 +5,8 @@ import type { LayoutProps } from '@/types';
 
 /**
  * A host's page component. Like Halogen's own pages, it may pass the panel's layout its title, breadcrumbs and header
- * actions through its `layout` property, which defaults to the page's title and content width.
+ * actions through its `layout` property, which defaults to the page's title and content width. The header actions that
+ * the server gives the page follow its own.
  */
 export type CustomPage<P = unknown> = ComponentType<CustomPageProps<P>> & {
     layout?: (props: CustomPageProps<P> & SharedProps) => LayoutProps;

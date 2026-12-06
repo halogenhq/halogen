@@ -41,7 +41,7 @@ function layoutOf(name: string, page?: Page<SharedProps>): keyof typeof layouts 
     return name.startsWith('Halogen/Auth/') ? 'auth' : 'app';
 }
 
-/** The host's page components, as Inertia renders them, by name: each passes its layout its header unless it sets one. */
+/** The host's page components, as Inertia renders them, by name, each with the layout's header. */
 const hostPages = new Map<string, CustomPage<never>>();
 
 // Loaded with the first host page that has header actions, since the shell draws no action of its own.
@@ -50,51 +50,62 @@ const PageHeaderActions = lazy(() =>
 );
 
 /**
- * The header of a host's page in the panel's layout: its title, its content's width and its header actions. An arrow
- * function, since Inertia takes a `layout` that has a prototype for a layout component rather than for one that
+ * The header of a host's page in the panel's layout: what the page's own `layout` gives, such as breadcrumbs, or else
+ * its title and content width, followed by the header actions that the server gives it. Both functions are arrow
+ * functions, since Inertia takes a `layout` that has a prototype for a layout component rather than for one that
  * returns the layout's props.
  */
-const hostLayout = ({ title, maxContentWidth, headerActions }: CustomPageProps<never>): LayoutProps => ({
-    title,
-    maxContentWidth,
-    actions: headerActions?.length ? (
-        <Suspense>
-            <PageHeaderActions actions={headerActions} />
-        </Suspense>
-    ) : undefined,
-});
+const hostLayout =
+    (layout?: CustomPage<never>['layout']) =>
+    (props: CustomPageProps<never> & SharedProps): LayoutProps => {
+        const own = layout?.(props) ?? { title: props.title, maxContentWidth: props.maxContentWidth };
+        const server = props.headerActions?.length ? (
+            <Suspense>
+                <PageHeaderActions actions={props.headerActions} />
+            </Suspense>
+        ) : undefined;
+        return {
+            ...own,
+            actions:
+                own.actions && server ? (
+                    <>
+                        {own.actions}
+                        {server}
+                    </>
+                ) : (
+                    (own.actions ?? server)
+                ),
+        };
+    };
 
 /**
  * The host's page `name`, which an asset module registers as a component (`registerHalogenPage`) or a custom element
- * (`registerHalogenElement`). A page that sets no `layout` passes the panel's layout its header, with the actions that
- * the server gives it, through a wrapper made once, so that a visit back to the page keeps it mounted; an element's
- * page passes it what its `halogen-layout` says too.
+ * (`registerHalogenElement`), in a wrapper made once, so that a visit back to the page keeps it mounted. The wrapper
+ * passes the panel's layout the page's header with the actions that the server gives it; an element's page passes it
+ * what its `halogen-layout` says too.
  */
 async function hostPage(name: string): Promise<ComponentType> {
+    const made = hostPages.get(name);
+    if (made) return made as ComponentType;
+    let wrapper: CustomPage<never>;
     if (registeredElement(name)) {
-        let wrapper = hostPages.get(name);
-        if (!wrapper) {
-            wrapper = Object.assign(
-                ({ title, maxContentWidth, props }: CustomPageProps<never>) => (
-                    <Suspense>
-                        <HostElement name={name} props={{ title, maxContentWidth, props }} onLayout={setLayoutProps} />
-                    </Suspense>
-                ),
-                { layout: hostLayout },
-            );
-            hostPages.set(name, wrapper);
-        }
-        return wrapper as ComponentType;
+        wrapper = Object.assign(
+            ({ title, maxContentWidth, props }: CustomPageProps<never>) => (
+                <Suspense>
+                    <HostElement name={name} props={{ title, maxContentWidth, props }} onLayout={setLayoutProps} />
+                </Suspense>
+            ),
+            { layout: hostLayout() },
+        );
+    } else {
+        const load = registeredPage(name);
+        if (!load) throw new Error(`Page not found: ${name}`);
+        const page = (await load()).default as CustomPage<never>;
+        wrapper = Object.assign((props: CustomPageProps<never>) => createElement(page, props), {
+            layout: hostLayout(page.layout),
+        });
     }
-    const load = registeredPage(name);
-    if (!load) throw new Error(`Page not found: ${name}`);
-    const page = (await load()).default as CustomPage<never>;
-    if (page.layout) return page as ComponentType;
-    let wrapper = hostPages.get(name);
-    if (!wrapper) {
-        wrapper = Object.assign((props: CustomPageProps<never>) => createElement(page, props), { layout: hostLayout });
-        hostPages.set(name, wrapper);
-    }
+    hostPages.set(name, wrapper);
     return wrapper as ComponentType;
 }
 

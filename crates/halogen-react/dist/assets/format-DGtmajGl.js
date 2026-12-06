@@ -1,1 +1,0 @@
-import{C as e}from"./app-CidSJHNj.js";function t(){return e().props.panel.timezone}export{t};
