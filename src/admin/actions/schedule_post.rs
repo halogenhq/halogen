@@ -1,9 +1,8 @@
 use halogen::action::FooterAction;
-use halogen::form::DateTimePicker;
+use halogen::form::{Date, DateTimePicker};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
-use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
 use super::PublishInput;
@@ -31,6 +30,7 @@ impl Action<PostResource> for SchedulePost {
             .schema((DateTimePicker::new(SchedulePostInput::publish_on)
                 .label("Publish on")
                 .required()
+                .after_date(Date::Now)
                 .helper_text("The post waits in the editorial calendar until then."),))
             .modal_heading("Schedule the post")
             .modal_submit_action_label("Schedule")
@@ -42,12 +42,7 @@ impl Action<PostResource> for SchedulePost {
     }
 
     async fn handle(post: &mut Post, _user: &User, input: SchedulePostInput) -> laravel::Result<ActionResult> {
-        let publish_on = input.publish_on.filter(|at| *at > Timestamp::now()).ok_or_else(|| {
-            let mut errors = InvalidInput::new();
-            errors.add("publish_on", "The post can only be scheduled for a time to come.");
-            laravel::Error::from(errors)
-        })?;
-        post.update().stage(Stage::Ready).published_at(publish_on).await?;
+        post.update().stage(Stage::Ready).published_at(input.publish_on).await?;
         Ok(ActionResult::success("Scheduled."))
     }
 }
