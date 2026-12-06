@@ -101,7 +101,8 @@ pub struct SharedProps {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// How many of the user's notifications are unread, which every page of a panel that keeps them
-    /// carries.
+    /// carries: `null` when the store failed to count them, which the server reported, and which
+    /// hides the bell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unread_database_notifications_count: Option<u64>,
     /// The user's notifications, newest first, once the drawer asks for them: the pages it has

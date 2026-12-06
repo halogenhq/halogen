@@ -9,10 +9,14 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useUnreadDatabaseNotificationsCount } from '@/hooks/use-database-notifications';
 import { useTranslator } from '@/lib/i18n';
 
-/** The bell in the header of a panel that keeps the users' notifications, with the unread count. */
+/**
+ * The bell in the header of a panel that keeps the users' notifications, with the unread count. A count of `null` says
+ * that the store failed, which the server reported, and hides the bell until a later page counts again.
+ */
 export function DatabaseNotificationsTrigger() {
-    const settings = usePage().props.panel.databaseNotifications;
-    return settings ? <Bell settings={settings} /> : null;
+    const { panel, unreadDatabaseNotificationsCount } = usePage().props;
+    const settings = panel.databaseNotifications;
+    return settings && unreadDatabaseNotificationsCount !== null ? <Bell settings={settings} /> : null;
 }
 
 /** The bell, which opens the drawer, Filament's slide-over. */

@@ -1,0 +1,207 @@
+{
+    "description": "IconColumn::exists, a boolean TextColumn, the rows' links and a header tooltip on touch.",
+    "cases": [
+        {
+            "name": "an exists icon, a boolean as yes or no, and each row's link named by the record's title",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "id",
+                            "label": "ID",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "featured",
+                            "label": "Featured",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "IconColumn",
+                            "name": "author_exists",
+                            "label": "Credited",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "boolean": true
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "featured": true,
+                    "author_exists": true
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "featured": false,
+                    "author_exists": false
+                }
+            ],
+            "expect": [
+                {
+                    "role": "link",
+                    "name": "Rust in production"
+                },
+                {
+                    "role": "link",
+                    "name": "Draft: async traits"
+                },
+                {
+                    "text": "No"
+                },
+                {
+                    "role": "img",
+                    "name": {
+                        "message": "values.true"
+                    }
+                },
+                {
+                    "role": "img",
+                    "name": {
+                        "message": "values.false"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "a header tooltip that a press opens",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "headerTooltip": "Where the post is in its review"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "tooltip",
+                    "name": "Where the post is in its review"
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": "Where the post is in its review"
+            }
+        }
+    ]
+}

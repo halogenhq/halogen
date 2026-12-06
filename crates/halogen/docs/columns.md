@@ -37,9 +37,10 @@ While a search, a filter, a tab, a sort or another page loads, the rows already 
 | `TextColumn` | A column of any type | `sortable`, `searchable` (on text), `without_search_folding`, `sort_collation`, `description`, `limit`, `wrap`, `line_clamp`, `copyable`, `badge`, `color`, `colors`, `labels`, `prefix`, `suffix`, `placeholder`, `default`, `icon`, `tooltip`; on a number, `numeric(0)` and `money("VND")`; on a `Timestamp`, `civil::Date` or `civil::DateTime`, `date`, `date_time`, `time` and `since`; on a list such as `Json<Vec<String>>`, `list` and `limit_list(2)` |
 | `TextColumn::relationship(Post::user, User::name)` | A column of the related record | Those of `TextColumn`; `sortable` only through a `#[belongs_to]` relation |
 | `TextColumn::count(Post::comments)` | The number of related records | Those of `TextColumn` |
-| `TextColumn::exists`, `sum(User::posts, Post::fee)`, `avg` | Whether there is any related record, or the sum or the average of a column of the related records | Those of `TextColumn`, except `sortable` and `searchable` |
+| `TextColumn::exists`, `sum(User::posts, Post::fee)`, `avg` | Whether there is any related record, as Yes or No, or the sum or the average of a column of the related records | Those of `TextColumn`, except `sortable` and `searchable` |
 | `TextColumn::computed("name", \|subscriber: &Subscriber\| ..)` | A value that a closure computes from the record | Those of `TextColumn`, with `sortable_by([..])` in place of `sortable` and `searchable` |
 | `IconColumn` | A column of any type, drawn as icons | `sortable`, `icons`, `colors`; on a `bool`, `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
+| `IconColumn::exists(Meetup::agenda_items)` | Whether there is any related record, as a check or a cross | Those of a boolean `IconColumn`, except `sortable` |
 | `ImageColumn` | The URL or path of an image, a list of them, or an `Option` of one | `alt` or `decorative`, one of which is required; `sortable`, `circular`, `size`, `default_url`, `disk`, `visibility`; on a list, `stacked` and `limit` |
 
 For cells that none of these can draw, write a [custom column](plugins.md#custom-fields-columns-and-entries). Its Rust type names the component and types its props, and your asset module draws the cells, either as a component of the panel's [renderer](renderers.md), which with `halogen-react` is a React component, or as a custom element, which needs no framework and runs under every renderer. The Forge's venues list uses one to link each venue's coordinates to the map.
@@ -48,7 +49,8 @@ For cells that none of these can draw, write a [custom column](plugins.md#custom
 
 All kinds of column accept these options:
 
-- `label` sets the header, which otherwise is the column's name in sentence case. It takes plain words, or a key of the application's [catalog](panel.md#languages) for a header in the user's language. `header_tooltip` adds an explanation that shows when the pointer rests on the header.
+- `label` sets the header, which otherwise is the column's name in sentence case. It takes plain words, or a key of the application's [catalog](panel.md#languages) for a header in the user's language.
+- `header_tooltip` puts a help button beside the header, named by its explanation. The explanation shows while the pointer rests on the button or the keyboard focuses it, and a press opens and closes it, so it reads on a touch screen as well, which has no hover.
 - `toggleable()` lets each user hide the column from the column manager, and `toggleable_hidden_by_default()` keeps it hidden until a user shows it (see [The viewer's layout](#the-viewers-layout)).
 - `alignment(Alignment::Center)` aligns the cells, `width("8rem")` fixes the column's width, and `visible_from(Breakpoint::Md)` drops the column on screens narrower than that breakpoint.
 - `sort_nulls(Nulls::First)` sorts the records that have no value ahead of the others (see [Sorting](#sorting)).
@@ -60,11 +62,12 @@ A column hidden from a user is gone from their page entirely: its values are rem
 
 A `TextColumn` shows its value as text, and its options shape that text.
 
-Dates and numbers show as stored until an option formats them:
+Booleans, dates and numbers show as follows:
 
-- `date_time`, `date` and `time` format a timestamp in the viewer's locale and in the [panel's time zone](panel.md#time-zones). `since` shows how long ago the moment was or how far off it is, as in "3 days ago", with the full date and time on hover.
+- A `bool` shows as Yes or No in the viewer's language, unless `labels` names its values.
+- `date_time`, `date` and `time` format a timestamp in the viewer's locale and in the [panel's time zone](panel.md#time-zones). `since` shows how long ago the moment was or how far off it is, as in "3 days ago", with the full date and time on hover. A timestamp without one of these options shows as stored.
 - A `civil::Date` or `civil::DateTime` holds a calendar date or a wall time with no zone attached, so it reads the same wherever the viewer is.
-- `numeric(2)` shows a number with that many decimal places, in the viewer's locale. `money("VND")` shows it as an amount of an ISO 4217 currency, with the currency's own number of decimal places unless `numeric` sets another. A currency code that isn't three letters fails the panel's boot.
+- `numeric(2)` shows a number with that many decimal places, in the viewer's locale. `money("VND")` shows it as an amount of an ISO 4217 currency, with the currency's own number of decimal places unless `numeric` sets another. A currency code that isn't three letters fails the panel's boot. A number without one of these options shows as stored.
 - Once formatted, a number sits at the end of its cell.
 
 `badge()` draws the value as a badge, gray until `color` or `colors` gives it a color, and `labels` shows a label in place of each value. `colors` and `labels`, like the `icons` and `colors` of an `IconColumn`, take pairs of a value of the column's own type and what to show for it, as in `(true, Color::Success)` on a `bool` column; when two pairs name the same value, the later pair wins. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`, and each follows the panel's [brand colors](panel.md#branding-and-theme).
@@ -75,10 +78,12 @@ The remaining options shape the cell:
 
 - `description(Post::excerpt)` adds another column of the record under the value.
 - `limit(60)` cuts a long text after that many characters and shows the whole of it on hover. `wrap()` lets the text run over several lines, and `line_clamp(2)` wraps it but stops after that many lines.
-- `prefix` and `suffix` add text before and after the value, `icon` puts an icon in front of it, and `tooltip` explains each cell on hover or focus.
-- `copyable()` adds a button that copies the value, which The Forge's editors use to copy a tag's hashtag into a social post. The button sits in the cell, so a copyable cell isn't part of the row's link.
+- `prefix` and `suffix` add text before and after the value, `icon` puts an icon in front of it, and `tooltip` explains each cell on hover or focus of a button around the value.
+- `copyable()` adds a button that copies the value, which The Forge's editors use to copy a tag's hashtag into a social post.
 - `placeholder("Uncategorized")` fills an empty cell with muted text. `default(0)` instead replaces an empty value with a value of the column's type, which the column then formats like any other.
 - A list shows its items separated by commas, or one per line with `list()`, and `limit_list(2)` shows that many items and counts the rest.
+
+The buttons of `tooltip` and `copyable()` are the cell's own, so a column with either never holds its row's link (see [Opening a record](#opening-a-record)).
 
 The posts list is The Forge's widest table. It colors each post's stage, names its author and its category, and shows its fee to admins alone. Its rows can be selected for "Copy category to selected" (see [Selecting records](#selecting-records)), and its column manager opens as a modal that lists the columns side by side in two columns (see [The viewer's layout](#the-viewers-layout)):
 
@@ -139,14 +144,14 @@ impl PostResource {
 
 `TextColumn::relationship(Post::user, User::name)` follows a relation and shows a column of the related record, or nothing when there is no related record. It can be searched through any relation, but sorted only through a `#[belongs_to]` relation, whose foreign key is on the record itself. A sortable column through any other kind of relation stops the panel from booting.
 
-For a relation to many records, four constructors summarize the related records:
+For a relation to many records, these constructors summarize the related records:
 
-- `count(Post::comments)` counts them, and is the only one that can be sorted.
-- `exists` shows whether there is at least one.
-- `sum` adds up one of their columns, and shows 0 when there are none.
-- `avg` takes the average of one of their columns, and stays empty when none of them has a value.
+- `TextColumn::count(Post::comments)` counts them, and is the only one that can be sorted.
+- `TextColumn::exists` says whether there is at least one, as Yes or No in the viewer's language, and `IconColumn::exists` says it with a check or a cross, which `true_icon`, `false_icon`, `true_color` and `false_color` change.
+- `TextColumn::sum` adds up one of their columns, and shows 0 when there are none.
+- `TextColumn::avg` takes the average of one of their columns, and stays empty when none of them has a value.
 
-None of `exists`, `sum` and `avg` can be sorted or searched. The related records of a page, or their aggregates, load in one extra query for all of the page's rows together, never in one query per row. The Forge's staff list summarizes each writer's work this way:
+None of `exists`, `sum` and `avg` can be sorted or searched. The related records of a page, or their aggregates, load in one extra query for all of the page's rows together, never in one query per row. The Forge's staff list summarizes each writer's work this way, and explains under the Fees header what the sum covers:
 
 ```rust
 # use app::*;
@@ -183,7 +188,7 @@ impl StaffResource {
 
 ## Icon and image columns
 
-An `IconColumn` draws an icon for each value, choosing it with `icons` and its color with `colors`; a value that has no icon shows nothing. The icon is either one of lucide's, such as `Icon::MapPin`, or one that the application's asset module registers and that the column names as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)). On a `bool` column, `boolean()` draws `true` as a check in the success color and `false` as a cross in the danger color. `true_icon`, `false_icon`, `true_color` and `false_color` change either side, and any one of them makes the column boolean.
+An `IconColumn` draws an icon for each value, choosing it with `icons` and its color with `colors`; a value that has no icon shows nothing. The icon is either one of lucide's, such as `Icon::MapPin`, or one that the application's asset module registers and that the column names as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)). On a `bool` column, `boolean()` draws `true` as a check in the success color and `false` as a cross in the danger color, which screen readers name Yes and No in the viewer's language. `true_icon`, `false_icon`, `true_color` and `false_color` change either side, and any one of them makes the column boolean. `IconColumn::exists` draws whether a record has any related record the same way (see [Relationship columns](#relationship-columns)).
 
 An `ImageColumn` shows the image at the URL that the column holds or, with `disk`, at a path on that disk, such as the path where a `FileUpload` stored a file:
 
@@ -192,7 +197,7 @@ An `ImageColumn` shows the image at the URL that the column holds or, with `disk
 - `circular()` crops the images into circles, `size` sets their height in pixels, 40 by default, and `default_url` shows a fallback image for a record that has none.
 - A list of images shows them side by side; `stacked()` overlaps them, and `limit(3)` shows the first few and a count of the others.
 
-A meetup's row says whether it takes place online or at a venue, and a venue's row shows its photos:
+A meetup's row says whether it takes place online or at a venue, and whether its agenda is drafted yet, and a venue's row shows its photos:
 
 ```rust
 # use app::*;
@@ -219,7 +224,7 @@ impl MeetupResource {
                 .false_color(Color::Gray),
             TextColumn::relationship(Meetup::venue, Venue::name).label("Venue").icon(Icon::MapPin),
             TextColumn::new(Meetup::languages).list().limit_list(2),
-            TextColumn::exists(Meetup::agenda_items).label("Agenda"),
+            IconColumn::exists(Meetup::agenda_items).label("Agenda"),
         ))
     }
 }
@@ -412,7 +417,11 @@ A list with no records at all shows an empty state, headed by the resource's plu
 
 ### Opening a record
 
-A row opens the edit page of its record, or its View page for a user who may only view the record. The row's link covers every cell, while the row itself takes the keyboard focus (see [The keyboard](#the-keyboard)). The row starts fetching the page behind its link as soon as the mouse button goes down on it, so the page is often under way before the click completes, while a pointer that merely sweeps across the rows fetches nothing. The chosen row is tinted at once and stays tinted while its page loads.
+A row opens the edit page of its record, or its View page for a user who may only view the record. Each row holds one link, around the value of its record's title column, the column of the resource's `record_title_attribute`, so a screen reader lists each row's link by its record's title alone, as "Release notes for Rust", without the description under it. When the table doesn't show that column, the link goes in the first text column, or else the first column, that shows on every screen and holds no button of its own, since a cell with `copyable()` or `tooltip` can't hold a link.
+
+The rest of the row leads to the same page. A click anywhere else in the row's cells follows the link, with the modifier keys that open it in a new tab or window, while the cell's own buttons and links keep their clicks, and a click that ends a selection of the row's text leaves the text selected. The link is out of the page's tab order, since the row itself takes the keyboard focus (see [The keyboard](#the-keyboard)).
+
+The row starts fetching the page behind its link as soon as the mouse button goes down on it, so the page is often under way before the click completes, while a pointer that merely sweeps across the rows fetches nothing. The chosen row is tinted at once and stays tinted while its page loads.
 
 `.record_url(|post: &Post| ..)` points each row at a URL of your own, either relative or with the `http`, `https`, `mailto` or `tel` scheme. A row whose URL is `None`, or has any other scheme, isn't a link, and a URL outside the panel opens with a full page load. `.without_record_url()` leaves every row without a link, which suits the moderation queue, whose moderators work through the row actions.
 

@@ -1,7 +1,7 @@
 import { formatDate, formatNumber, type TextColumn, type Translator } from '@halogenhq/core';
 import { CopyIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import type { ColumnCellProps } from '@/components/columns/column-cell';
+import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
 import { badgeColor, forValue, textColor } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
@@ -13,18 +13,24 @@ import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
 /**
- * The value as text: its `labels[value]`, a number or an amount of money with `numeric`, or a timestamp in the
- * viewer's locale and the panel's time zone with `format`, between `prefix` and `suffix`. A list shows its items separated by
- * commas, or one per line with `list`, the first `limitList` of them. A `badge` shows each in a badge, and
- * `colors[value]` or `color` (gray by default) colors it. `limit` cuts the text with the whole text on hover, and
- * `wrap` and `lineClamp` let it run onto more lines. A missing value shows `default` as any other, or else the
- * `placeholder`. `icon` leads the value, the record's `description` attribute follows it, `tooltip` shows on hover or
- * focus of a button around the value, which keeps the cell from linking to its row, and `copyable` adds a copy button.
+ * The value as text: its `labels[value]`, a boolean as yes or no in the viewer's language, a number or an amount of
+ * money with `numeric`, or a timestamp in the viewer's locale and the panel's time zone with `format`, between `prefix`
+ * and `suffix`. A list shows its items separated by commas, or one per line with `list`, the first `limitList` of them.
+ * A `badge` shows each in a badge, and `colors[value]` or `color` (gray by default) colors it. `limit` cuts the text
+ * with the whole text on hover, and `wrap` and `lineClamp` let it run onto more lines. A missing value shows `default`
+ * as any other, or else the `placeholder`. `icon` leads the value, the record's `description` attribute follows it,
+ * `tooltip` shows on hover or focus of a button around the value, which keeps the cell from holding its row's link, and
+ * `copyable` adds a copy button. `link` wraps the value, or the placeholder, in the row's link, which the value names.
  */
-export function TextColumnCell({ column, value, record }: ColumnCellProps<TextColumn>) {
+export function TextColumnCell({
+    column,
+    value,
+    record,
+    link = (content) => content,
+}: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper }) {
     const t = useTranslator();
     const state = isBlank(value) ? column.default : value;
-    if (isBlank(state)) return <Placeholder text={column.placeholder} />;
+    if (isBlank(state)) return link(<Placeholder text={column.placeholder} />);
     const items = Array.isArray(state) ? state : [state];
     const shown = column.limitList ? items.slice(0, column.limitList) : items;
     const more = items.length - shown.length;
@@ -60,7 +66,7 @@ export function TextColumnCell({ column, value, record }: ColumnCellProps<TextCo
         <span className="inline-flex items-center gap-1.5">
             {column.icon && <Icon name={column.icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
             <span className="inline-flex flex-col">
-                {content}
+                {link(content)}
                 {!isBlank(description) && (
                     <span className="text-xs whitespace-normal text-muted-foreground">{valueText(description)}</span>
                 )}
@@ -89,12 +95,13 @@ type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 
 /** One value: in its badge, or colored text followed by a comma when it isn't the last of a list. */
 export function TextItem({ format, item, last }: ItemProps) {
+    const t = useTranslator();
     const timeZone = useTimeZone();
     const tone = forValue(format.colors, item)?.color ?? format.color ?? undefined;
     const content = (
         <>
             {format.prefix}
-            {formatted(format, item, timeZone)}
+            {formatted(format, item, timeZone, t)}
             {format.suffix}
         </>
     );
@@ -107,10 +114,11 @@ export function TextItem({ format, item, last }: ItemProps) {
     );
 }
 
-/** The value as its label, number, date in `timeZone` or text, which `limit` cuts. */
-function formatted(options: TextFormat, item: unknown, timeZone: string): ReactNode {
+/** The value as its label, yes or no, number, date in `timeZone` or text, which `limit` cuts. */
+function formatted(options: TextFormat, item: unknown, timeZone: string, t: Translator): ReactNode {
     const label = forValue(options.labels, item)?.label;
     if (label !== undefined) return <Cut text={label} limit={options.limit} />;
+    if (typeof item === 'boolean') return t(item ? 'values.true' : 'values.false');
     const number = options.numeric && formatNumber(item, options.numeric);
     if (number) return number;
     const date = options.format && typeof item === 'string' ? formatDate(options.format, item, { timeZone }) : null;
