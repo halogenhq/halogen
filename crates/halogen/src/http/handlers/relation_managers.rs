@@ -59,7 +59,11 @@ async fn bind_on<'a, U: PanelUser>(
         .ok_or_else(|| laravel::abort(404))?;
     let related = related_resource(panel, user, manager.related_model()).await?;
     let owner = resource.owner(user, key, page).await?;
-    manager.bind(owner, related)
+    let bound = manager.bind(owner, related)?;
+    if !bound.is_visible() {
+        return Err(laravel::abort(404));
+    }
+    Ok(bound)
 }
 
 /// The panel's resource of a manager's related model, which must let `user` list its records.
@@ -76,11 +80,16 @@ async fn related_resource<'a, U: PanelUser>(
 }
 
 /// The tabs of the managers that `resource`'s pages show `user`, those of the related resources that
-/// let them list their records, with each tab's table as a prop: sent with the page when the manager
-/// is eager or its tab is open (`?relation=posts`), and otherwise when a partial reload asks for it, as
-/// the tab's `<WhenVisible>` does (D33). The prop checks the owner, the related resource and its
-/// scope again whenever it resolves. On the View page the managers are read-only: their rows offer
-/// only `ViewAction`, and their tables no other action.
+/// let them list their records and whose `is_visible` shows them for the owner, with each manager's
+/// table as a prop: sent with the page when the manager is eager or its tab is open
+/// (`?relation=posts`), and otherwise when a partial reload asks for it, as the tab's
+/// `<WhenVisible>` does (D33). The prop checks the owner, the related resource and its scope again
+/// whenever it resolves. On the View page the managers are read-only: their rows offer only
+/// `ViewAction`, and their tables no other action.
+///
+/// The tabs' badges are one deferred prop, `relationManagerBadges`, which the page loads after it
+/// shows, so that counting doesn't hold up the visit; `relationManagersCombined` tells the page to
+/// show the form as the first of the tabs.
 pub(super) async fn manager_props<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -92,8 +101,10 @@ pub(super) async fn manager_props<U: PanelUser>(
     let open = form_urlencoded::parse(query_string.as_bytes())
         .find(|(name, _)| name == RELATION)
         .map(|(_, value)| value.into_owned());
-    let mut tabs = Vec::new();
+    let mut tabs: Vec<RelationManagerTab> = Vec::new();
     let mut props = Props::new();
+    let mut badged = Vec::new();
+    let mut combined = false;
     for registered in resource.relation_managers() {
         let manager = registered.manager();
         let Some(related) = panel.resource_of(manager.related_model()) else {
@@ -102,13 +113,22 @@ pub(super) async fn manager_props<U: PanelUser>(
         if !related.can_view_any(user).await? {
             continue;
         }
+        if manager.has_visibility() {
+            let owner = resource.owner(user, key, page).await?;
+            if !manager.bind(owner, &**related)?.is_visible() {
+                continue;
+            }
+        }
+        combined |= registered.is_combined_with_form_tabs();
         let name = manager.relationship();
-        tabs.push(RelationManagerTab {
-            name: name.to_owned(),
-            label: manager.label().to_owned(),
-            icon: manager.icon(),
-        });
-        let eager = registered.is_eager() || open.as_deref() == Some(name);
+        registered.add_tab(&mut tabs);
+        let group = registered.group();
+        if manager.has_badge() {
+            badged.push(registered.clone());
+        }
+        let eager = registered.is_eager()
+            || open.as_deref() == Some(name)
+            || group.is_some_and(|group| open.as_deref() == Some(group.name.as_str()));
         let (panel, user, resource, registered) =
             (panel.clone(), user.clone(), Arc::clone(resource), registered.clone());
         let (key, query_string) = (key.to_owned(), query_string.to_owned());
@@ -125,7 +145,39 @@ pub(super) async fn manager_props<U: PanelUser>(
         };
         props.insert(prop_name(name), table);
     }
+    if !badged.is_empty() {
+        let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
+        props.insert(
+            "relationManagerBadges",
+            inertia::defer(async move || badges(&panel, &user, &*resource, &key, page, &badged).await),
+        );
+    }
+    if combined {
+        props.insert("relationManagersCombined", true);
+    }
     Ok((tabs, props))
+}
+
+/// The badges of the tabs of `managers`, by relation, as each manager's `badge` counts them for the
+/// owner: none for a manager whose `badge` gives none.
+async fn badges<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    key: &str,
+    page: RecordPage,
+    managers: &[RelationManager<U>],
+) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
+    let mut badges = BTreeMap::new();
+    for registered in managers {
+        let manager = registered.manager();
+        let related = related_resource(panel, user, manager.related_model()).await?;
+        let owner = resource.owner(user, key, page).await?;
+        if let Some(badge) = manager.bind(owner, related)?.badge().await? {
+            badges.insert(manager.relationship().to_owned(), badge.into_schema());
+        }
+    }
+    Ok(badges)
 }
 
 /// The `actionModal` prop of the edit page when its query string's `relation` names one of its

@@ -8,7 +8,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { http, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -30,6 +30,8 @@ type Props = {
     owner: Resource;
     record: ResourceRecord;
     readOnly: boolean;
+    /** The manager's heading, when it shows as a section, which shares the row of its header's actions. */
+    heading?: ReactNode;
 };
 
 /**
@@ -40,7 +42,7 @@ type Opened = { action?: Action; record?: ResourceRecord; optionLabels?: OptionL
 
 /**
  * A relation manager's table: the owner's related records in a data table whose state lives under the relation's
- * name in the page's query string, with the header's actions above it. Create, Edit and View open the manager's form
+ * name in the page's query string, with the header's actions above it, beside the manager's heading when it has one. Create, Edit and View open the manager's form
  * in a modal, View read-only; Attach and Associate open a search of the records to link; a row's Delete, Detach and
  * Dissociate confirm first, and the host's actions open their own modals. The selection's actions run under the
  * manager's URL. Each write comes back to the page with the manager's table alone.
@@ -50,7 +52,7 @@ export function RelationManagerTable(props: Props) {
     return table ? <ManagerTable {...props} table={table} /> : null;
 }
 
-function ManagerTable({ name, owner, record, readOnly, table }: Props & { table: Table }) {
+function ManagerTable({ name, owner, record, readOnly, heading, table }: Props & { table: Table }) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const resource = table.resource;
@@ -89,26 +91,35 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
         },
     });
 
-    const header = actionsOf(resource.table.headerActions);
+    const header = readOnly ? [] : actionsOf(resource.table.headerActions);
 
     return (
         <div className="flex flex-col gap-3">
-            {!readOnly && header.length > 0 && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    {header.map((action) =>
-                        builtinName(action) === 'create' ? (
-                            <ActionTrigger
-                                key={action.name}
-                                action={action}
-                                state={{}}
-                                view="button"
-                                running={false}
-                                onRun={() => setOpened({ action, optionLabels: table.optionLabels })}
-                            />
-                        ) : (
-                            <LinkAction key={action.name} action={action} slug={resource.slug} url={url} prop={prop} />
-                        ),
-                    )}
+            {(heading || header.length > 0) && (
+                <div className="flex flex-wrap items-center gap-2">
+                    {heading}
+                    <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+                        {header.map((action) =>
+                            builtinName(action) === 'create' ? (
+                                <ActionTrigger
+                                    key={action.name}
+                                    action={action}
+                                    state={{}}
+                                    view="button"
+                                    running={false}
+                                    onRun={() => setOpened({ action, optionLabels: table.optionLabels })}
+                                />
+                            ) : (
+                                <LinkAction
+                                    key={action.name}
+                                    action={action}
+                                    slug={resource.slug}
+                                    url={url}
+                                    prop={prop}
+                                />
+                            ),
+                        )}
+                    </div>
                 </div>
             )}
             <DataTable

@@ -23,6 +23,10 @@ pub struct Manager {
     /// `DetachAction`, `AssociateAction` and `DissociateAction`, or their bulk variants, whose code
     /// only a relation of their kind compiles.
     pub uses: Uses,
+    /// The tab's `badge` function, and whether it is `async`.
+    pub badge: Option<(Ident, bool)>,
+    /// The `is_visible` function, which shows the tab for some owners only.
+    pub is_visible: Option<Ident>,
 }
 
 #[derive(Default)]
@@ -194,6 +198,24 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     }
 
     let uses = uses(block);
+    let function = |name: &str| {
+        block.items.iter().find_map(|item| match item {
+            syn::ImplItem::Fn(function) if function.sig.ident == name => Some(function),
+            _ => None,
+        })
+    };
+    let badge = function("badge").map(|badge| (badge.sig.ident.clone(), badge.sig.asyncness.is_some()));
+    let is_visible = match function("is_visible") {
+        Some(visible) if visible.sig.asyncness.is_some() => {
+            return Err(syn::Error::new_spanned(
+                visible.sig.asyncness,
+                "`is_visible` decides from the owner record alone, as its tab is listed, so it isn't `async`: \
+                 `fn is_visible(owner: &User) -> bool`",
+            ));
+        }
+        Some(visible) => Some(visible.sig.ident.clone()),
+        None => None,
+    };
     let [label, model_label, plural_model_label] = strings.map(|(_, value)| value);
     let record_title_attribute = record_title_attribute
         .map(|column| crate::args::title_column(column, &model))
@@ -252,6 +274,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             relation,
             foreign_key,
             uses,
+            badge,
+            is_visible,
         },
     ))
 }
@@ -339,6 +363,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         relation,
         foreign_key,
         uses,
+        ..
     } = manager;
     let relation_name = LitStr::new(&relation.unraw().to_string(), relation.span());
 
@@ -570,6 +595,19 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         }
     };
 
+    let has_badge = manager.badge.is_some();
+    let badge_call = match &manager.badge {
+        Some((name, true)) => quote!(::std::boxed::Box::pin(#resource::#name(&self.owner))),
+        Some((name, false)) => quote!(::std::boxed::Box::pin(async move { #resource::#name(&self.owner) })),
+        None => quote!(::std::boxed::Box::pin(async {
+            ::core::result::Result::Ok(::core::option::Option::None)
+        })),
+    };
+    let has_visibility = manager.is_visible.is_some();
+    let visible_call = match &manager.is_visible {
+        Some(name) => quote!(#resource::#name(&self.owner)),
+        None => quote!(true),
+    };
     let owner_checks = quote_spanned!(relation.span()=>
         const _: fn() = || {
             fn is_model<T: ::laravel::model::Model>() {}
@@ -670,6 +708,14 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
 
             fn icon(&self) -> ::core::option::Option<::halogen::Icon> {
                 #navigation_icon
+            }
+
+            fn has_badge(&self) -> bool {
+                #has_badge
+            }
+
+            fn has_visibility(&self) -> bool {
+                #has_visibility
             }
 
             fn bind<'a>(
@@ -813,6 +859,14 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         #bulk_items
 
         impl ::halogen::relation_manager::BoundRelation<#user> for Bound<'_> {
+            fn badge(&self) -> ::halogen::macro_support::BoxFuture<'_, ::core::option::Option<::halogen::Badge>> {
+                #badge_call
+            }
+
+            fn is_visible(&self) -> bool {
+                #visible_call
+            }
+
             fn header_actions_for<'a>(
                 &'a self,
                 user: &'a #user,

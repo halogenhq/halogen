@@ -1,14 +1,15 @@
-use halogen::Icon;
 use halogen::action::{Actions, AssociateAction, DissociateAction, ViewAction};
 use halogen::form::{Form, TextInput, Textarea};
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{Table, TextColumn};
+use halogen::{Badge, Color, Icon};
 
 use crate::models::{Post, User};
 
 /// The posts a staff member reviews, which their record assigns to them and releases, among the
 /// posts that the post resource gives the user, paged by cursor. A row opens the draft's title and
-/// excerpt in a modal, so the reviewer reads what they review without leaving the staff record.
+/// excerpt in a modal, so the reviewer reads what they review without leaving the staff record. The
+/// tab counts the drafts that still await their review.
 #[halogen::relation_manager(
     relationship = User::reviewed_posts,
     foreign_key = Post::reviewer_id,
@@ -17,6 +18,11 @@ use crate::models::{Post, User};
     icon = Icon::ClipboardCheck
 )]
 impl ReviewsRelationManager {
+    async fn badge(owner: &User) -> laravel::Result<Option<Badge>> {
+        let awaiting = owner.reviewed_posts().filter(Post::published.eq(false)).count().await?;
+        Ok((awaiting > 0).then(|| Badge::new(awaiting).color(Color::Warning).tooltip("Awaiting review")))
+    }
+
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             TextInput::new(Post::title).required().max_length(255),

@@ -47,7 +47,7 @@ use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption};
-use crate::{Panel, Width};
+use crate::{Badge, Panel, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
 pub const RELATION: &str = "relation";
@@ -74,6 +74,13 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// The tab's icon.
     fn icon(&self) -> Option<Icon>;
 
+    /// Whether the manager has a `badge` function, which counts on its tab: the page then loads the
+    /// badges after it.
+    fn has_badge(&self) -> bool;
+
+    /// Whether the manager has an `is_visible` function, which shows its tab for some owners only.
+    fn has_visibility(&self) -> bool;
+
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
     /// (see [`Resource::owner`]). A record of another model is a `500`.
@@ -87,6 +94,14 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
 /// A relation manager bound to its owner record: a [`Resource`] of the owner's related records,
 /// whose writes keep them related, and which links records to the owner and unlinks them.
 pub trait BoundRelation<U>: Resource<U> {
+    /// What the tab's badge shows for the owner, as the manager's `badge` function counts it: none
+    /// without one.
+    fn badge(&self) -> BoxFuture<'_, Option<Badge>>;
+
+    /// Whether the owner has the manager's tab, as the manager's `is_visible` function decides:
+    /// always without one. The endpoints of a hidden manager are a `404`.
+    fn is_visible(&self) -> bool;
+
     /// The table's header actions that `user` may run: `CreateAction` when the related resource lets
     /// them create, and `AttachAction` and `AssociateAction` when it lets them list its records.
     fn header_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Vec<ActionItem>>;
@@ -171,26 +186,48 @@ impl ModelQuery {
 }
 
 /// A relation manager's tab, as the edit and View pages list them in `relationManagers`: its
-/// relation's name, its label and its icon.
+/// relation's name, its label and its icon, or a [`RelationGroup`]'s, with its managers.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelationManagerTab {
-    /// The relation's name, which is also the tab's key.
+    /// The relation's name, or the group's, which is also the tab's key.
     pub name: String,
     /// The tab's text.
     pub label: String,
     /// The icon before the tab's text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// A group's managers, one under the other in its tab.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub managers: Vec<RelationManagerTab>,
 }
 
 /// A relation manager as its owner's resource lists it, with whether its table loads with the page.
 pub struct RelationManager<U> {
     manager: Arc<dyn ManagesRelation<U>>,
     eager: bool,
+    group: Option<Arc<Group>>,
+    combined: bool,
+}
+
+/// The tab of a [`RelationGroup`], which its managers share.
+#[derive(Debug)]
+pub(crate) struct Group {
+    pub(crate) name: String,
+    pub(crate) label: String,
+    pub(crate) icon: Option<Icon>,
 }
 
 impl<U> RelationManager<U> {
+    fn new<M: ManagesRelation<U> + Default>() -> Self {
+        Self {
+            manager: Arc::new(M::default()),
+            eager: false,
+            group: None,
+            combined: false,
+        }
+    }
+
     /// Sends the manager's table with the page, rather than when its tab first shows.
     pub fn eager(mut self) -> Self {
         self.eager = true;
@@ -206,6 +243,43 @@ impl<U> RelationManager<U> {
     pub fn manager(&self) -> &dyn ManagesRelation<U> {
         &*self.manager
     }
+
+    /// The group whose tab holds the manager.
+    pub(crate) fn group(&self) -> Option<&Arc<Group>> {
+        self.group.as_ref()
+    }
+
+    /// Whether the managers' tabs follow the form's, in one row of tabs
+    /// ([`RelationManagers::combine_with_form_tabs`]).
+    pub fn is_combined_with_form_tabs(&self) -> bool {
+        self.combined
+    }
+}
+
+impl<U: 'static> RelationManager<U> {
+    /// Adds the manager's tab to `tabs`, the tabs of the managers before it: in its group's tab, which
+    /// its first manager adds, when it has one.
+    pub(crate) fn add_tab(&self, tabs: &mut Vec<RelationManagerTab>) {
+        let manager = self.manager();
+        let tab = RelationManagerTab {
+            name: manager.relationship().to_owned(),
+            label: manager.label().to_owned(),
+            icon: manager.icon(),
+            managers: Vec::new(),
+        };
+        match (&self.group, tabs.last_mut()) {
+            (Some(group), Some(last)) if last.name == group.name && !last.managers.is_empty() => {
+                last.managers.push(tab)
+            }
+            (Some(group), _) => tabs.push(RelationManagerTab {
+                name: group.name.clone(),
+                label: group.label.clone(),
+                icon: group.icon,
+                managers: vec![tab],
+            }),
+            (None, _) => tabs.push(tab),
+        }
+    }
 }
 
 impl<U> Clone for RelationManager<U> {
@@ -213,15 +287,18 @@ impl<U> Clone for RelationManager<U> {
         Self {
             manager: Arc::clone(&self.manager),
             eager: self.eager,
+            group: self.group.clone(),
+            combined: self.combined,
         }
     }
 }
 
 /// The relation managers of the resource `R`'s edit and View pages, in the order of their tabs,
 /// which its `fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>`
-/// lists.
+/// lists. A page with one manager shows it as a section under its heading rather than in a tab.
 pub struct RelationManagers<R: ModelResource> {
     managers: Vec<RelationManager<R::User>>,
+    combined: bool,
     resource: PhantomData<fn() -> R>,
 }
 
@@ -230,6 +307,7 @@ impl<R: ModelResource> RelationManagers<R> {
     pub fn new() -> Self {
         Self {
             managers: Vec::new(),
+            combined: false,
             resource: PhantomData,
         }
     }
@@ -251,14 +329,30 @@ impl<R: ModelResource> RelationManagers<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
-    pub fn add_with<M>(mut self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
+    pub fn add_with<M>(self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
     where
         M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
     {
-        let manager = configure(RelationManager {
-            manager: Arc::new(M::default()),
-            eager: false,
-        });
+        self.push(configure(RelationManager::new::<M>()))
+    }
+
+    /// Adds the managers of `group`, in one tab.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does, for each of them.
+    pub fn group(self, group: RelationGroup<R>) -> Self {
+        group.managers.into_iter().fold(self, Self::push)
+    }
+
+    /// Shows the managers' tabs after a first tab of the form, in one row, rather than under the
+    /// form: for a record whose related records matter as much as its own fields.
+    pub fn combine_with_form_tabs(mut self) -> Self {
+        self.combined = true;
+        self
+    }
+
+    fn push(mut self, manager: RelationManager<R::User>) -> Self {
         let name = manager.manager.relationship();
         assert!(
             self.managers.iter().all(|other| other.manager.relationship() != name),
@@ -270,13 +364,68 @@ impl<R: ModelResource> RelationManagers<R> {
 
     /// The managers, in the order of their tabs.
     pub fn into_vec(self) -> Vec<RelationManager<R::User>> {
+        let combined = self.combined;
         self.managers
+            .into_iter()
+            .map(|manager| RelationManager { combined, ..manager })
+            .collect()
     }
 }
 
 impl<R: ModelResource> Default for RelationManagers<R> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Relation managers that share one tab, one under the other, each under its heading, as
+/// `managers.group(RelationGroup::new("Writing").add::<PostsRelationManager>().add::<ReviewsRelationManager>())`.
+pub struct RelationGroup<R: ModelResource> {
+    group: Arc<Group>,
+    managers: Vec<RelationManager<R::User>>,
+}
+
+impl<R: ModelResource> RelationGroup<R> {
+    /// A group whose tab says `label`.
+    pub fn new(label: impl Into<String>) -> Self {
+        let label = label.into();
+        Self {
+            group: Arc::new(Group {
+                name: label.as_str().slug(),
+                label,
+                icon: None,
+            }),
+            managers: Vec::new(),
+        }
+    }
+
+    /// The icon before the tab's text.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        Arc::get_mut(&mut self.group)
+            .expect("the group is set up before its managers")
+            .icon = Some(icon);
+        self
+    }
+
+    /// Adds the manager `M` to the group.
+    pub fn add<M>(self) -> Self
+    where
+        M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
+    {
+        self.add_with::<M>(|manager| manager)
+    }
+
+    /// Adds the manager `M` to the group as `configure` changes it.
+    pub fn add_with<M>(mut self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
+    where
+        M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
+    {
+        let manager = configure(RelationManager::new::<M>());
+        self.managers.push(RelationManager {
+            group: Some(Arc::clone(&self.group)),
+            ..manager
+        });
+        self
     }
 }
 
@@ -742,6 +891,92 @@ mod tests {
         async fn delete(_: &(), _: &Tag) -> laravel::Result<()> {
             Ok(())
         }
+    }
+
+    /// A manager of the relation `name` of a `Tag`, which binds to no owner.
+    #[derive(Default)]
+    struct Manager<const N: usize>;
+
+    impl<const N: usize> ManagesRelation<()> for Manager<N> {
+        fn relationship(&self) -> &'static str {
+            ["posts", "reviews", "tags"][N]
+        }
+
+        fn owner_model(&self) -> TypeId {
+            TypeId::of::<Tag>()
+        }
+
+        fn related_model(&self) -> TypeId {
+            TypeId::of::<Tag>()
+        }
+
+        fn problems(&self) -> &[String] {
+            &[]
+        }
+
+        fn label(&self) -> &str {
+            ["Posts", "Reviews", "Tags"][N]
+        }
+
+        fn icon(&self) -> Option<Icon> {
+            None
+        }
+
+        fn has_badge(&self) -> bool {
+            false
+        }
+
+        fn has_visibility(&self) -> bool {
+            false
+        }
+
+        fn bind<'a>(&'a self, _: Owner, _: &'a dyn Resource<()>) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
+            Err(laravel::abort(500))
+        }
+    }
+
+    impl<const N: usize> OwnedBy<Tag> for Manager<N> {
+        type Related = Tag;
+    }
+
+    #[test]
+    fn a_group_shares_one_tab_and_combining_marks_every_manager() {
+        let managers = RelationManagers::<Tags>::new()
+            .group(
+                RelationGroup::new("Writing work")
+                    .icon(Icon::Newspaper)
+                    .add::<Manager<0>>()
+                    .add::<Manager<1>>(),
+            )
+            .add::<Manager<2>>()
+            .combine_with_form_tabs()
+            .into_vec();
+        assert!(managers.iter().all(RelationManager::is_combined_with_form_tabs));
+        let mut tabs = Vec::new();
+        for manager in &managers {
+            manager.add_tab(&mut tabs);
+        }
+        let tabs = serde_json::to_value(&tabs).unwrap();
+        assert_eq!(
+            tabs,
+            serde_json::json!([
+                {
+                    "name": "writing-work",
+                    "label": "Writing work",
+                    "icon": "newspaper",
+                    "managers": [{ "name": "posts", "label": "Posts" }, { "name": "reviews", "label": "Reviews" }],
+                },
+                { "name": "tags", "label": "Tags" },
+            ])
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the relation manager of `posts` is added twice")]
+    fn a_grouped_manager_is_added_once() {
+        let _ = RelationManagers::<Tags>::new()
+            .add::<Manager<0>>()
+            .group(RelationGroup::new("Writing").add::<Manager<0>>());
     }
 
     #[test]

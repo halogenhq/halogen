@@ -844,6 +844,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(::core::option::Option::None),
     };
     let should_register_navigation = args.navigation;
+    for name in ["badge", "is_visible"] {
+        if let (Some(function), None) = (function(name), &manager) {
+            return Err(syn::Error::new_spanned(
+                &function.sig.ident,
+                format!(
+                    "`{name}` is a relation manager's, for its tab: a resource's item in the sidebar takes \
+                     `navigation_badge`"
+                ),
+            ));
+        }
+    }
     // The badge may count records, so it may be `async`; the sidebar loads it after the page.
     let navigation_badge = match function("navigation_badge") {
         Some(badge) if manager.is_some() => {
@@ -5132,7 +5143,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 32] = [
+const HOOKS: [&str; 34] = [
     "form",
     "table",
     "infolist",
@@ -5151,6 +5162,8 @@ const HOOKS: [&str; 32] = [
     "header_widgets",
     "footer_widgets",
     "navigation_badge",
+    "badge",
+    "is_visible",
     "before_create",
     "after_create",
     "before_save",
