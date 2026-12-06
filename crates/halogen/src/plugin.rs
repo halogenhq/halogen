@@ -48,6 +48,7 @@ use serde_json::{Value, json};
 use crate::Panel;
 use crate::boot::short_name;
 use crate::branding::attribute;
+use crate::renderer::PanelRenderer;
 
 /// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID. The panel
 /// builds it with `Default` as it adds it, with `.plugin::<Redirects>()`, and configures it through
@@ -361,7 +362,7 @@ fn resolve(path: &str, specifier: &str) -> Option<String> {
 }
 
 /// Whether `name` is a plain name, such as `redirects`, which an asset namespace must be.
-fn is_plain_name(name: &str) -> bool {
+pub(crate) fn is_plain_name(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('.')
         && name
@@ -440,38 +441,35 @@ impl<U> Panel<U> {
     }
 }
 
-/// The bare specifiers that a host's asset module imports, and the panel's own module of each in
-/// `dist`, which an import map resolves them to, so that the host's components share the panel's
-/// module instances: one React, one Inertia router and one registry. UI SDK isn't among them: a
-/// host composes the primitives that `@halogenhq/react` exports, which run on the panel's one copy
-/// of UI SDK's core, as UI SDK requires, and keep the host on Halogen's API rather than on a beta's.
-const SHARED_MODULES: [(&str, &str); 6] = [
-    ("react", "runtime/react.js"),
-    ("react/jsx-runtime", "runtime/react-jsx-runtime.js"),
-    ("react-dom", "runtime/react-dom.js"),
-    ("@inertiajs/react", "runtime/inertia-react.js"),
-    ("@halogenhq/react", "runtime/halogen.js"),
-    ("@halogenhq/react/registry", "runtime/halogen-registry.js"),
+/// Halogen's bare specifiers, which every renderer's bundle provides, and the bundle's entry that
+/// the import map resolves each one to, so that a host's asset module shares the panel's module
+/// instances: one core, one registry and one Inertia router. A renderer adds its framework's own
+/// ([`Renderer::SHARED_MODULES`](crate::Renderer::SHARED_MODULES)).
+pub(crate) const SHARED_MODULES: [(&str, &str); 3] = [
+    ("@halogenhq/core", "runtime/halogen-core.js"),
+    ("@halogenhq/core/registry", "runtime/halogen-core-registry.js"),
+    ("@inertiajs/core", "runtime/inertia-core.js"),
 ];
 
-/// What the first page's `<head>` adds before Halogen's script for a panel with asset `modules`:
-/// the import map, which must precede every module script, of the [`SHARED_MODULES`] and of the
-/// files that the modules import, each at its content hash, and a `modulepreload` of each module,
-/// which the renderer imports before the first page of the panel's layout, at its versioned URL.
-/// Nothing without modules.
-pub(crate) fn head(modules: &[Versioned]) -> Html {
+/// What the first page's `<head>` adds before the renderer's script for a panel with asset
+/// `modules`: the import map, which must precede every module script, of the shared modules,
+/// Halogen's and the `renderer`'s, at their entries in its bundle, and of the files that the modules
+/// import, each at its content hash, and a `modulepreload` of each module, which the renderer
+/// imports before the first page of the panel's layout, at its versioned URL. Nothing without
+/// modules.
+pub(crate) fn head(modules: &[Versioned], renderer: &PanelRenderer) -> Html {
     if modules.is_empty() {
         return Html::raw("");
     }
-    let shared = SHARED_MODULES
-        .into_iter()
-        .map(|(specifier, path)| (specifier.to_owned(), laravel::url::vendor_asset("halogen", path)));
+    let shared = renderer
+        .shared_modules()
+        .map(|(specifier, path)| (specifier.to_owned(), renderer.url(path)));
     let imported = modules.iter().flat_map(|module| module.imports.iter().cloned());
     let imports: serde_json::Map<String, Value> = shared
         .chain(imported)
         .map(|(specifier, url)| (specifier, url.into()))
         .collect();
-    // `<` would end the script early, and JSON reads `<` as `<`.
+    // `<` would end the script early, and JSON reads `\u003c` as `<`.
     let map = json!({ "imports": imports }).to_string().replace('<', "\\u003c");
     let nonce = laravel::view::csp_nonce()
         .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
@@ -498,6 +496,7 @@ mod tests {
     use super::*;
     use crate::custom::CustomPage;
     use crate::render_hook::{HookComponent, RenderHook};
+    use crate::renderer::fixture::Fixture;
     use crate::{NavigationItem, any_user, schema};
 
     #[derive(Clone, Serialize)]
@@ -637,7 +636,7 @@ mod tests {
 
     #[test]
     fn a_plugin_adds_to_the_panel_as_it_registers() {
-        let panel = Panel::new(any_user::<User>).plugin::<Reports>();
+        let panel = Panel::new(any_user::<User>).renderer::<Fixture>().plugin::<Reports>();
         assert!(panel.pages.is_empty(), "the plugin registers with the panel");
         let panel = panel.with_plugins(None);
         assert_eq!(panel.pages.len(), 1);
@@ -753,7 +752,9 @@ mod tests {
                 panel
             }
         }
-        let panel = Panel::new(any_user::<User>).plugin::<Configured>();
+        let panel = Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .plugin::<Configured>();
         let error = panel.with_plugins(Some(&Config::default())).check().unwrap_err();
         assert!(
             error
@@ -816,7 +817,7 @@ mod tests {
     fn a_module_names_the_files_it_imports_by_relative_paths() {
         let code = r#"// The demo's module, which isn't 'quoted' here: import('./commented.js')
             /* nor import "./blocked.js" */
-            import { lazy } from 'react';
+            import { lazy } from 'framework';
             import './side-effect.js';
             export { Map } from "../shared/map.js";
             const reimport = './not-an-import.js';

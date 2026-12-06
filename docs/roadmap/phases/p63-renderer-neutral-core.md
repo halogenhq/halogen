@@ -71,6 +71,10 @@
       /// Its built bundle: `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json`, and an entry for
       /// each shared module, Halogen's and its own.
       const ASSETS: Embedded;
+      /// The directory that `ASSETS` embeds, `concat!(env!("CARGO_MANIFEST_DIR"), "/dist")`, which the bundle's
+      /// route reads with `APP_DEBUG` on, as `embed!` does, so that a watching build needs no Rust rebuild: an
+      /// `Embedded`'s directory is crate-private to laravel-rust.
+      const DIST: &'static str;
       /// The framework's bare specifiers that a host's asset module imports, and the bundle's entry
       /// that the import map resolves each one to.
       const SHARED_MODULES: &'static [(&'static str, &'static str)];

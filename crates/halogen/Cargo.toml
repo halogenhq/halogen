@@ -9,13 +9,13 @@ license.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-include = ["/src", "/resources", "/dist", "/docs", "/README.md", "/LICENSE.md"]
+include = ["/src", "/resources", "/docs", "/README.md", "/LICENSE.md"]
 
 [features]
 default = ["xlsx", "custom-components", "generators"]
 # Excel workbooks for queued exports, `ExportFormat::Xlsx`.
 xlsx = ["dep:rust_xlsxwriter"]
-# Fields, columns, entries, pages, widgets and render hooks that the host's own React renders.
+# Fields, columns, entries, pages, widgets and render hooks that the host's own components render.
 custom-components = ["dep:ts-rs"]
 # `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
 generators = ["dep:syn"]

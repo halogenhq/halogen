@@ -1,0 +1,3 @@
+/* The panel's stylesheet, which `Panel::theme` loads in place of the fixture's own. Build it with `{{ build }}`. */
+
+@import '@halogenhq/fixture/app.css';

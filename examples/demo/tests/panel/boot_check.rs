@@ -17,6 +17,7 @@ use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::{Action, ActionDefinition, ActionResult, Input, Key, KeyBinding, MenuItem, Panel, any_user};
+use halogen_react::React;
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
@@ -164,6 +165,7 @@ impl Action<AssignedCategoryResource> for AssignCategory {
 #[test]
 fn every_misuse_fails_the_boot_in_one_report() {
     let panel = Panel::<User>::new(any_user)
+        .renderer::<React>()
         .resource::<UnlabeledCategoryResource>()
         .resource::<UploadsResource>()
         .resource::<CategoryTreeResource>()
@@ -225,7 +227,11 @@ impl MisplacedPostResource {
 #[test]
 fn an_action_placed_where_it_cannot_run_fails_the_boot() {
     assert_eq!(
-        boot_report(&Panel::<User>::new(any_user).resource::<MisplacedPostResource>()),
+        boot_report(
+            &Panel::<User>::new(any_user)
+                .renderer::<React>()
+                .resource::<MisplacedPostResource>()
+        ),
         "the panel at `/admin` can't boot:
 - MisplacedPostResource's `index_header_actions` shows `edit`, which runs on a record, and the page has none: show \
          it in `record_actions`, `edit_header_actions` or `view_header_actions`
@@ -264,7 +270,11 @@ fn two_resources_with_one_slug_are_one_problem_that_names_both() {
 
 #[test]
 fn a_relationship_whose_model_has_no_resource_fails_the_boot() {
-    let report = boot_report(&Panel::<User>::new(any_user).resource::<PostResource>());
+    let report = boot_report(
+        &Panel::<User>::new(any_user)
+            .renderer::<React>()
+            .resource::<PostResource>(),
+    );
 
     for relationship in ["user_id", "category_id"] {
         assert!(

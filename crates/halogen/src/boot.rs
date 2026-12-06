@@ -8,6 +8,8 @@
 //! widgets, pages and render hooks, that its asset modules don't list. With the application's final
 //! configuration, the boot also checks the disks of the panel's files, which must be configured and
 //! private, and the files of its asset modules, which must be in the public directory.
+//! The panel's [`Renderer`](crate::Renderer) must be chosen, built for this schema version, and
+//! its bundle must hold every file of the contract and every shared module's entry.
 //! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the other checks in a test.
 
 use std::borrow::Cow;
@@ -339,6 +341,14 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// its asset modules and its theme are in the public directory.
     pub(crate) fn check_with(&self, config: Option<&Config>) -> Result<(), BootError> {
         let mut problems = self.checks.problems.clone();
+        match &self.renderer {
+            Some(renderer) => problems.extend(renderer.problems()),
+            None => problems.push(
+                "no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a \
+                 renderer crate exports"
+                    .to_owned(),
+            ),
+        }
         if let Some(config) = config {
             problems.extend(self.files_disk_problems(&config.filesystems));
             problems.extend(
@@ -700,6 +710,7 @@ mod tests {
         use std::sync::LazyLock;
 
         use crate::i18n::{Catalog, Messages};
+        use crate::renderer::fixture::Fixture;
 
         #[derive(Clone, Copy)]
         enum Desk {
@@ -721,7 +732,12 @@ mod tests {
             }
         }
 
-        let panel = || Panel::new(crate::any_user::<User>).catalog::<Desk>().catalog::<Desk>();
+        let panel = || {
+            Panel::new(crate::any_user::<User>)
+                .renderer::<Fixture>()
+                .catalog::<Desk>()
+                .catalog::<Desk>()
+        };
         assert!(panel().check().is_ok(), "the panel's one locale is `en`");
         assert_eq!(
             panel().translations("vi", "{}").check().unwrap_err().problems,
