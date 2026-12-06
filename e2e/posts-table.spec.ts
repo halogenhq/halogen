@@ -68,8 +68,9 @@ test('the posts table', async ({ page, browser, run }) => {
     page.on('request', (request) => request.resourceType() === 'script' && scripts.add(request.url()));
 
     // The login page is the first load: measure the JavaScript it needs, the demo's asset module included. The budget
-    // is the measured load plus what UI SDK's kernel, which the login form's input and checkbox read, adds to it (P58
-    // T58.4: 149.8 KB before the switch, 162.7 KB after).
+    // follows the measured load, which grew with UI SDK's kernel, which the login form's input and checkbox read (P58
+    // T58.4: 149.8 KB before the switch, 162.7 KB after), and with the renderer contract's entries of core and of
+    // Inertia's core, which load with the shell (P63 T63.4: 167.9 KB).
     await page.goto('/admin/login');
     await page.getByLabel('Email address').waitFor();
     let initial = 0;
@@ -82,7 +83,7 @@ test('the posts table', async ({ page, browser, run }) => {
         [...scripts].some((url) => new URL(url).pathname === '/build/halogen-extensions.js'),
         "the first load includes the demo's asset module",
     ).toBe(true);
-    expect(initial, 'the first load needs under 163 KB of gzipped JavaScript').toBeLessThan(163 * 1024);
+    expect(initial, 'the first load needs under 169 KB of gzipped JavaScript').toBeLessThan(169 * 1024);
     await logIn(page);
 
     // The sidebar stays mounted across visits.
