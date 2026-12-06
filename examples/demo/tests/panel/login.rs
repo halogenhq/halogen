@@ -27,6 +27,12 @@ async fn staff_log_in_through_the_panel(app: Application) -> laravel::Result<()>
         .await;
     login.assert_redirect_to("/admin");
     app.get("/admin").with_cookies_from(&login).await.assert_ok();
+
+    // The address is looked up as its field trims it, as a paste with a trailing space leaves it.
+    app.post("/admin/login")
+        .json(json!({ "email": format!("  {}  ", editor.email), "password": "password" }))
+        .await
+        .assert_redirect_to("/admin");
     Ok(())
 }
 

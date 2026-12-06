@@ -55,7 +55,7 @@ pub async fn show_login<P: Login>(panel: Inject<Panel<P::User>>) -> Page {
 
 /// Logs the user in, `POST {panel}/login`: the form's fields are validated, the page's
 /// [`authenticate`](Login::authenticate) checks the request, then the password and the panel's access
-/// rule. Each failure counts against the login's and the address's limits, and a throttled attempt is
+/// rule, for the login as its field writes it, such as trimmed. Each failure counts against the login's and the address's limits, and a throttled attempt is
 /// invalid input on the login field that names the seconds to wait, so the form stays.
 pub async fn login<P: Login>(
     panel: Inject<Panel<P::User>>,
@@ -66,9 +66,9 @@ pub async fn login<P: Login>(
     request.load_input().await?;
     let credentials = request.parse::<Credentials>();
     let input: Map<String, Value> = request.parse()?;
-    let data = validate(&form::<P>(&panel), input.clone()).await?;
+    let (data, values) = validate(&form::<P>(&panel), input).await?;
     let credentials = credentials?;
-    let login = input.get(login_field).and_then(Value::as_str).unwrap_or_default();
+    let login = values.get(login_field).and_then(Value::as_str).unwrap_or_default();
 
     // One bucket for the login from the address, and one for the address whatever the login, so
     // that an address can't try one password on many accounts. The address's logins take turns

@@ -242,8 +242,12 @@ impl Default for AuthSlugs {
 pub(crate) type AuthRoutes = fn(&mut Router, &AuthSlugs);
 
 /// Validates a guest's `input` against an auth page's `form`, as a create, and decodes the page's
-/// data from it.
-pub(crate) async fn validate<D: Input>(form: &Form<D>, input: Map<String, Value>) -> laravel::Result<D> {
+/// data from the values that the form keeps, which come with it: the login as its field writes it,
+/// such as trimmed.
+pub(crate) async fn validate<D: Input>(
+    form: &Form<D>,
+    input: Map<String, Value>,
+) -> laravel::Result<(D, Map<String, Value>)> {
     if let Some(field) = form.fields().find(|field| field.is_unique()) {
         return Err(laravel::Error::msg(format!(
             "the login pages can't check `{}` as unique: a `unique` rule needs a resource's table",
@@ -263,7 +267,8 @@ pub(crate) async fn validate<D: Input>(form: &Form<D>, input: Map<String, Value>
         unique,
     )
     .await?;
-    D::decode(validated.into_values())
+    let values = validated.into_values();
+    Ok((D::decode(values.clone())?, values))
 }
 
 /// The login field's label: Halogen's for `email`, or else the column's name.

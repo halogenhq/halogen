@@ -85,8 +85,8 @@ where
     }
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
-    let data = validate(&request_form::<Q>(&panel), input.clone()).await?;
-    let login = validated_login::<Q::User>(&input).await?;
+    let (data, values) = validate(&request_form::<Q>(&panel), input).await?;
+    let login = validated_login::<Q::User>(&values).await?;
     Q::authenticate(data, &request).await?;
     dispatch_security(PasswordResetRequested {
         panel: panel.path.to_string(),
@@ -170,7 +170,8 @@ pub async fn reset_password<R: ResetPassword>(
     }
     // Validated first, so that the passwords stay out of the input flashed back with the errors.
     let form: NewPassword = request.validate().await?;
-    let data = validate(&reset_form::<R>(&panel), input.clone()).await?;
+    // The login is read-only, so the form keeps none: it is the link's, as the token was made for it.
+    let (data, _) = validate(&reset_form::<R>(&panel), input.clone()).await?;
     let login = validated_login::<R::User>(&input).await?;
     R::authenticate(data, &request).await?;
 
