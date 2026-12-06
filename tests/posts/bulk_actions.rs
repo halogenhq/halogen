@@ -32,7 +32,10 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
         .assert_bulk_action_visible::<DeleteBulkAction>()
         .assert_action_has_color::<DeleteBulkAction>(Color::Danger)
         .equals(&format!("bulkActions.{}", pitched.id), ["publish-selected", "delete"])
-        .missing(&format!("bulkActions.{}", published.id));
+        .equals("resource.table.toolbarActions.1.requiresVersion", true)
+        .equals(&format!("recordVersions.{}", pitched.id), 0)
+        .missing(&format!("bulkActions.{}", published.id))
+        .missing(&format!("recordVersions.{}", published.id));
 
     // A contributor deletes their draft but waits for an editor to publish it.
     app.halogen()
@@ -47,7 +50,7 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
 }
 
 #[laravel::test]
-async fn publish_selected_skips_the_posts_it_does_not_allow(app: Application) -> laravel::Result<()> {
+async fn publish_selected_reports_each_selected_post(app: Application) -> laravel::Result<()> {
     let author = User::factory().author().create().await?;
     let editor = User::factory().create().await?;
     let contributor = User::factory().contributor().create().await?;
@@ -58,7 +61,8 @@ async fn publish_selected_skips_the_posts_it_does_not_allow(app: Application) ->
     let events = event::fake();
 
     // The author's published post is hidden from the action, the editor's out of their reach, and
-    // the draft, which its review hasn't made ready, skipped for that reason.
+    // the draft, which its review hasn't made ready, rejected for that reason, which the toast names
+    // it by.
     app.halogen()
         .call_bulk_action::<PostResource, PublishSelected>([ready.id, draft.id, published.id, theirs.id], ())
         .acting_as(&author)
@@ -69,9 +73,14 @@ async fn publish_selected_skips_the_posts_it_does_not_allow(app: Application) ->
         .component("Halogen/Resources/Index")
         .assert_notification(
             Notification::new("Publish selected: done for 1, skipped 3.")
-                .body("1 skipped: not ready.")
+                .body("Draft skipped: not ready. 2 skipped.")
                 .status(Status::Warning),
-        );
+        )
+        .assert_partial()
+        .assert_outcome(ready.id, Outcome::Succeeded)
+        .assert_outcome(draft.id, Outcome::Rejected)
+        .assert_outcome(published.id, Outcome::Rejected)
+        .assert_outcome(theirs.id, Outcome::Rejected);
     let ready = Post::find_or_fail(ready.id).await?;
     assert!(ready.published && ready.stage == Stage::Ready);
     assert!(!Post::find_or_fail(draft.id).await?.published);
@@ -111,21 +120,65 @@ async fn publish_selected_skips_the_posts_it_does_not_allow(app: Application) ->
 }
 
 #[laravel::test]
+async fn publish_selected_rejects_a_post_changed_since_the_editor_selected_it(app: Application) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let editor = User::factory().create().await?;
+    let kept = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Kept" }).await?;
+    let rewritten = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Rewritten" }).await?;
+    let selected = [(kept.id, json!(0)), (rewritten.id, json!(0))];
+    Post::find_or_fail(rewritten.id).await?.update().lock_version(1).await?;
+
+    app.halogen()
+        .versions(selected)
+        .call_bulk_action::<PostResource, PublishSelected>([kept.id, rewritten.id], ())
+        .acting_as(&editor)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notification(
+            Notification::new("Publish selected: done for 1, skipped 1.")
+                .body("Rewritten skipped: changed since you selected it.")
+                .status(Status::Warning),
+        )
+        .assert_outcome(kept.id, Outcome::Succeeded)
+        .assert_outcome(rewritten.id, Outcome::Rejected);
+    assert!(Post::find_or_fail(kept.id).await?.published);
+    assert!(!Post::find_or_fail(rewritten.id).await?.published);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
-    let rust = create!(Post::factory().stage(Stage::Ready) { user: &editor, title: "Rust tips" }).await?;
-    let laravel = create!(Post::factory().stage(Stage::Ready) { user: &editor, title: "Laravel tips" }).await?;
+    let rust = create!(Post::factory() { user: &editor, title: "Rust tips" }).await?;
+    let laravel = create!(Post::factory() { user: &editor, title: "Laravel tips" }).await?;
 
     app.halogen()
         .search("rust")
+        .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
+        .acting_as(&editor)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Deleted 1.");
+    app.assert_database_missing("posts", json!({ "id": rust.id })).await;
+    app.assert_database_has("posts", json!({ "id": laravel.id })).await;
+
+    // Publish selected runs on the posts as the editor saw them, which only the page's rows carry.
+    app.halogen()
+        .search("laravel")
         .call_bulk_action_on_matching::<PostResource, PublishSelected>(())
         .acting_as(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Publish selected: done for 1.");
-    assert!(Post::find_or_fail(rust.id).await?.published);
+        .assert_notified(
+            Status::Danger,
+            "Select the records on this page: this action runs on the records as you saw them.",
+        );
     assert!(!Post::find_or_fail(laravel.id).await?.published);
     Ok(())
 }

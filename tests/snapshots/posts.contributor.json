@@ -905,7 +905,8 @@
             "hasRecordModal": true
           }
         ],
-        "keyBindings": "alt+shift+p"
+        "keyBindings": "alt+shift+p",
+        "requiresVersion": true
       },
       {
         "group": [
@@ -987,7 +988,8 @@
         "icon": "send",
         "requiresConfirmation": true,
         "modalDescription": "Readers see the selected posts that are ready at once.",
-        "deselectRecordsAfterCompletion": true
+        "deselectRecordsAfterCompletion": true,
+        "requiresVersion": true
       },
       {
         "name": "delete",
