@@ -1,5 +1,5 @@
+import type { Breakpoint } from '@halogenhq/core';
 import { useCallback, useSyncExternalStore } from 'react';
-import type { Breakpoint } from '@/types';
 
 /** Tailwind's breakpoints, which `Breakpoint` names. */
 const BREAKPOINTS: Record<Breakpoint, string> = { sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem' };

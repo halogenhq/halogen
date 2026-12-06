@@ -1,4 +1,4 @@
-import type { Expr, FieldBase, Operand } from '@/types';
+import type { Expr, FieldBase, Operand } from './schema.gen';
 
 /**
  * A form's live values by field name, as the form would submit them. A field that submits nothing reads as
@@ -6,7 +6,7 @@ import type { Expr, FieldBase, Operand } from '@/types';
  */
 export type FormValues = Record<string, unknown>;
 
-/** The props that make a field react to the form's values. */
+/** The props that make a field respond to the form's values. */
 export type Conditions = Pick<FieldBase, 'visibleWhen' | 'hiddenWhen' | 'requiredWhen' | 'disabledWhen'>;
 
 /** What a field's conditions make of it: `required` only says whether `requiredWhen` holds. */

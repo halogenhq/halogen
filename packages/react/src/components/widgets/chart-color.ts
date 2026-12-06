@@ -1,4 +1,4 @@
-import type { Color } from '@/types';
+import type { Color } from '@halogenhq/core';
 
 // Each mark at 3:1 or more on a card (`css/app.css`). The warning solid is a fill beside its label only, so a warning
 // series takes the palette's amber.

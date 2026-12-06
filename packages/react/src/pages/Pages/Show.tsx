@@ -1,3 +1,13 @@
+import type {
+    Action,
+    ActionsEndpoint,
+    FormEndpoint,
+    Operation,
+    Page,
+    RecordActionState,
+    ResourceRecord,
+    SharedData,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -11,9 +21,9 @@ import { FieldGroup } from '@/components/ui/field';
 import { UpdatePasswordForm } from '@/components/update-password-form';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { useFormStore, type ActionsEndpoint, type FormEndpoint } from '@/lib/form-store';
+import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { Action, LayoutProps, Operation, Page, RecordActionState, ResourceRecord, SharedData } from '@/types';
+import type { LayoutProps } from '@/types';
 
 type Props = {
     page: Page;

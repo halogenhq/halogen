@@ -1,6 +1,6 @@
-import { router } from '@inertiajs/react';
-import { shownFields, type FormStoreValues } from '@/lib/form-store';
-import { isCustomField, type FormField } from '@/types';
+import { router } from '@inertiajs/core';
+import { isCustomField, type FormField } from './components';
+import { shownFields, type FormStoreValues } from './form-store';
 
 /** A form's unsaved values, and the version of the record they were edited from. */
 type Draft = { version: unknown; values: FormStoreValues };

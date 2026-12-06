@@ -1,7 +1,6 @@
+import { recordKey, recordTitle, type Resource, type ResourceRecord } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { recordKey, recordTitle } from '@/lib/record';
-import type { Resource, ResourceRecord } from '@/types';
 
 /** A record that the user opened: its resource, its key and its title, and none of its values. */
 export type RecentRecord = {

@@ -1,6 +1,5 @@
+import type { FormField, FormStore } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import type { FormStore } from '@/lib/form-store';
-import type { FormField } from '@/types';
 
 /**
  * The `onChange` and `onBlur` of a field's control, which write its value into the store. A live field also sends the

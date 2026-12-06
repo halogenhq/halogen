@@ -1,7 +1,8 @@
-import { router } from '@inertiajs/react';
+import { router } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { draftKey, isSecret, rememberDraft, restoreDraft } from '@/lib/remember';
-import type { AnyComponent, FieldBase, FieldComponent } from '@/types';
+import { draftKey, isSecret, rememberDraft, restoreDraft } from './remember';
+import type { AnyComponent, FieldComponent } from './components';
+import type { FieldBase } from './schema.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 

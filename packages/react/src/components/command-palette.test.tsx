@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { forgetUserStorage } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { checkPattern, setPlatform, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -7,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { CommandPalette } from '@/components/command-palette';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
-import { forgetUserStorage } from '@/lib/user-storage';
 
 beforeEach(() => setPlatform('other'));
 

@@ -1,8 +1,8 @@
+import type { KeyValueEntry } from '@halogenhq/core';
 import { isBlank } from '@/components/columns/placeholder';
 import { valueText } from '@/components/columns/text-column';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslator } from '@/lib/i18n';
-import type { KeyValueEntry } from '@/types';
 
 /**
  * A map's keys and values in a table of two columns, headed by `keyLabel` and `valueLabel`, as a key-value field

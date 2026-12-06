@@ -1,7 +1,7 @@
+import type { Filter, FilterValue, Translator } from '@halogenhq/core';
 import { cn } from 'cn';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useTranslator, type Translator } from '@/lib/i18n';
-import type { Filter, FilterValue } from '@/types';
+import { useTranslator } from '@/lib/i18n';
 
 export type FilterProps = {
     filter: Filter;

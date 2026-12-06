@@ -1,3 +1,4 @@
+import { isWriting, type RelationManagerTab, type Resource, type ResourceRecord } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
@@ -6,8 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
-import { isWriting, useIsWriting } from '@/lib/writes';
-import type { RelationManagerTab, Resource, ResourceRecord } from '@/types';
+import { useIsWriting } from '@/lib/writes';
 
 /** The query string key that names the open manager's tab, whose table the server sends with the page. */
 const RELATION = 'relation';
@@ -68,7 +68,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false }: P
 /**
  * `children` once the page has `prop`, and `fallback` until then, which asks for `prop` alone when it shows. Inertia's
  * `<WhenVisible>` does the same, but asks even while a save is in flight, whose flashed toast the two requests then
- * race for (see `lib/writes`); this waits for the save to finish.
+ * race for (see `isWriting`); this waits for the save to finish.
  */
 function WhenShown({ prop, fallback, children }: { prop: string; fallback: ReactNode; children: ReactNode }) {
     const loaded = usePage().props[prop] !== undefined;

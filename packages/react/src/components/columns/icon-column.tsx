@@ -1,3 +1,4 @@
+import type { IconColumn } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CircleCheckIcon, CircleXIcon } from 'lucide-react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
@@ -5,7 +6,6 @@ import { forValue, textColor } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { useTranslator } from '@/lib/i18n';
-import type { IconColumn } from '@/types';
 
 /**
  * A `boolean` column shows `true` as `trueIcon` (a check) in `trueColor` (success) and `false` as `falseIcon`

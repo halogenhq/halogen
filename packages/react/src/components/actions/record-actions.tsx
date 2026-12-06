@@ -1,3 +1,14 @@
+import {
+    recordTitle,
+    type Action,
+    type ActionGroup,
+    type ActionItem,
+    type ActionView,
+    type RecordActionState,
+    type Resource,
+    type ResourceRecord,
+    type Translator,
+} from '@halogenhq/core';
 import { cn } from 'cn';
 import { useRef, type ReactNode } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
@@ -5,10 +16,8 @@ import type { ActionRunner, RunOptions } from '@/components/actions/action-runne
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
-import { useTranslator, type Translator } from '@/lib/i18n';
-import { recordTitle } from '@/lib/record';
+import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import type { Action, ActionGroup, ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@/types';
 
 type Props = {
     /** The schema's actions, such as the table's `recordActions`. */

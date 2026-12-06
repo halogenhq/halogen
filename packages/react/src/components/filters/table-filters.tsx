@@ -1,3 +1,4 @@
+import type { Filter, FiltersLayout, FilterValue } from '@halogenhq/core';
 import { FilterIcon } from 'lucide-react';
 import { DateFilter } from '@/components/filters/date-filter';
 import type { FilterProps } from '@/components/filters/filter-select';
@@ -10,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { FilterLabels } from '@/hooks/use-filter-labels';
 import { useTranslator } from '@/lib/i18n';
-import type { Filter, FiltersLayout, FilterValue } from '@/types';
 
 type Props = {
     filters: Filter[];

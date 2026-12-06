@@ -1,6 +1,6 @@
+import { formatDate, formatNumber, type TextColumn, type Translator } from '@halogenhq/core';
 import { CopyIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { toast } from '@/lib/toast';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { badgeColor, forValue, textColor } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
@@ -8,9 +8,9 @@ import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { formatDate, formatNumber, useTimeZone } from '@/lib/format';
-import { useTranslator, type Translator } from '@/lib/i18n';
-import type { TextColumn } from '@/types';
+import { useTimeZone } from '@/lib/format';
+import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 
 /**
  * The value as text: its `labels[value]`, a number or an amount of money with `numeric`, or a timestamp in the

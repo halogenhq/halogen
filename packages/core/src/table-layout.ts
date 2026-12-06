@@ -1,4 +1,4 @@
-import type { Column, TableDensity } from '@/types';
+import type { Column, TableDensity } from './schema.gen';
 
 /**
  * How a viewer lays a table out: which columns show, in which order, which stay pinned at the start while the rest

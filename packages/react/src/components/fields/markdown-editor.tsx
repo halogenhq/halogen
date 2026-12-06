@@ -1,5 +1,14 @@
 import DOMPurify from 'dompurify';
 import {
+    descriptionId,
+    errorId,
+    proseClass,
+    type FieldProps,
+    type MarkdownEditor,
+    type MarkdownEditorTool,
+    type MessageKey,
+} from '@halogenhq/core';
+import {
     BoldIcon,
     CodeXmlIcon,
     HeadingIcon,
@@ -21,10 +30,7 @@ import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { descriptionId, errorId } from '@/lib/form-store';
-import { useTranslator, type MessageKey } from '@/lib/i18n';
-import { proseClass } from '@/lib/prose';
-import type { FieldProps, MarkdownEditor, MarkdownEditorTool } from '@/types';
+import { useTranslator } from '@/lib/i18n';
 
 /** A change to the text: `insert` replaces `from..to`, then the selection is `select`. */
 export type Edit = { from: number; to: number; insert: string; select: [number, number] };

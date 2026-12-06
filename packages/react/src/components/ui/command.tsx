@@ -1,11 +1,10 @@
 import * as React from 'react';
 import * as CommandPrimitive from '@ui-sdk/react/command';
 import { cn } from 'cn';
-
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
-import { useTranslator } from '@/lib/i18n';
 import { SearchIcon, CheckIcon } from 'lucide-react';
+import { useTranslator } from '@/lib/i18n';
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Command>) {
     const t = useTranslator();

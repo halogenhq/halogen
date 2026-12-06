@@ -1,3 +1,18 @@
+import {
+    isBuiltin,
+    isCustomEntry,
+    isEntry,
+    isLayout,
+    shownComponents,
+    type AnyComponent,
+    type BuiltinComponent,
+    type ColumnSpan,
+    type EntryStates,
+    type Infolist,
+    type LayoutComponent,
+    type ResourceRecord,
+    type Tab,
+} from '@halogenhq/core';
 import { WhenVisible } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
@@ -8,23 +23,8 @@ import { SectionLayout } from '@/components/fields/section';
 import { FieldsetLayout } from '@/components/layouts/fieldset';
 import { TabsLayout } from '@/components/layouts/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
-import { shownComponents } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
-import {
-    isBuiltin,
-    isCustomEntry,
-    isEntry,
-    isLayout,
-    type AnyComponent,
-    type BuiltinComponent,
-    type ColumnSpan,
-    type EntryStates,
-    type Infolist,
-    type LayoutComponent,
-    type ResourceRecord,
-    type Tab,
-} from '@/types';
 
 type Props = {
     infolist: Infolist;
@@ -186,7 +186,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
 
 /**
  * The components of the lazy section `section` once their states have loaded, and placeholders until then, which ask
- * for them when they scroll into view. A write in flight holds the request back (see `lib/writes`).
+ * for them when they scroll into view. A write in flight holds the request back (see `isWriting`).
  */
 function LazySection({
     section,

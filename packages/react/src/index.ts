@@ -1,10 +1,11 @@
 /**
- * The library entry of `@halogenhq/react`, for host code that renders inside the panel: the persistent layout and the
- * contract of what a page passes it, the server-driven table, the form renderer with its store, the hooks, the
- * translator, the formatter of dates and numbers that the panel's columns and entries use, the schema types that
- * `halogen-schema` generates, and the panel's own UI primitives in the Precision tokens, which are stable API: a host
+ * The library entry of `@halogenhq/react`, the React renderer, for host code that renders inside the panel: the
+ * persistent layout and the contract of what a page passes it, the server-driven table, the form renderer with the hook
+ * of its store, the hooks, and the panel's own UI primitives in the Precision tokens, which are stable API: a host
  * component composes them as the panel's pages do, and styles itself with utilities that its theme compiles with the
- * panel's own stylesheet (`@halogenhq/react/app.css`), against the same tokens.
+ * panel's own stylesheet (`@halogenhq/react/app.css`), against the same tokens. The schema types, the props that the
+ * host's components receive, the translator and the formatters of dates and numbers are `@halogenhq/core`'s, and the
+ * registry is `@halogenhq/core/registry`.
  */
 
 export { DataTable, type EmbeddedTable } from '@/components/data-table';
@@ -130,17 +131,8 @@ export { useQueryKey } from '@/hooks/use-query-key';
 export { useRouteFocus } from '@/hooks/use-route-focus';
 export { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 export { default as AppLayout } from '@/layouts/app-layout';
-export { useFormStore, type FormEndpoint, type FormStore, type FormStoreValues } from '@/lib/form-store';
-export { formatDate, formatNumber, useTimeZone, type DateOptions, type FormattedDate } from '@/lib/format';
-export { translator, useTranslator, type MessageKey, type Replacements, type Translator } from '@/lib/i18n';
-export type {
-    CustomColumnProps,
-    CustomComponent,
-    CustomEntryProps,
-    CustomFieldProps,
-    CustomPage,
-    CustomPageProps,
-    CustomWidgetProps,
-    RenderHookProps,
-} from '@/lib/registry';
-export * from '@/types';
+export { useFormStore } from '@/lib/form-store';
+export { useTimeZone } from '@/lib/format';
+export { useTranslator } from '@/lib/i18n';
+export type { CustomPage } from '@/lib/registry';
+export type { LayoutProps } from '@/types';

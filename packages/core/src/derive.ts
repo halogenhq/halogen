@@ -1,4 +1,4 @@
-import type { Derive } from '@/types';
+import type { Derive } from './schema.gen';
 
 /** The value that a field with `deriveFrom` takes from the other field's `value`, as `using` turns it. */
 export function derive(using: Derive, value: unknown): string {

@@ -1,4 +1,4 @@
-import type { Translator } from '@/lib/i18n';
+import type { Translator } from './i18n';
 
 /** The label of the login field: Halogen's for `email`, or else the column's name, such as "Username". */
 export function loginLabel(login: string, t: Translator) {

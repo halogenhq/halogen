@@ -1,12 +1,12 @@
+import { loginLabel, translator, type SharedData } from '@halogenhq/core';
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { RenderHook } from '@/components/render-hook';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { translator, useTranslator } from '@/lib/i18n';
-import { loginLabel } from '@/lib/login';
-import type { LayoutProps, SharedData } from '@/types';
+import { useTranslator } from '@/lib/i18n';
+import type { LayoutProps } from '@/types';
 
 type Props = {
     /** Whether the panel lets users reset a forgotten password. */

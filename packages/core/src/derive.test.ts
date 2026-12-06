@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { derive, slug } from '@/lib/derive';
+import { derive, slug } from './derive';
 
 describe('slug', () => {
     // The cases of laravel-rust's `slugs_keep_letters_and_digits_in_separated_words` with the `-` separator.

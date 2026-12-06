@@ -1,3 +1,11 @@
+import {
+    descriptionId,
+    errorId,
+    type FieldProps,
+    type OptionLabels,
+    type Select,
+    type SelectOption,
+} from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
@@ -31,9 +39,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { FieldProps, OptionLabels, Select, SelectOption } from '@/types';
 
 /**
  * The props of a select beside the field contract: the resource's URL, under which a relationship select searches its

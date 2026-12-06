@@ -1,8 +1,8 @@
+import type { EntryStates, FileUrls, OptionLabels, Resource, ResourceRecord } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { useFormStore } from '@/lib/form-store';
-import type { EntryStates, FileUrls, OptionLabels, Resource, ResourceRecord } from '@/types';
 
 export type RecordViewProps = {
     resource: Resource;

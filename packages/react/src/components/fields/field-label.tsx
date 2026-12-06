@@ -1,9 +1,8 @@
+import { hintId, type FieldBase } from '@halogenhq/core';
 import { cn } from 'cn';
 import { HintActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { FieldLabel, FieldLegend } from '@/components/ui/field';
-import { hintId } from '@/lib/form-store';
-import type { FieldBase } from '@/types';
 
 type Props = {
     component: FieldBase;

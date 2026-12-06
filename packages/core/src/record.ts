@@ -1,4 +1,5 @@
-import type { Resource, ResourceRecord } from '@/types';
+import type { Resource } from './schema.gen';
+import type { ResourceRecord } from './types';
 
 /** The record's route key, which its URLs and the list page's `can` props use. */
 export function recordKey(resource: Resource, record: ResourceRecord) {

@@ -1,10 +1,17 @@
+import {
+    recordTitle,
+    translator,
+    type ActionItem,
+    type RecordActionState,
+    type RelationManagerTab,
+    type SharedData,
+    type Widget,
+} from '@halogenhq/core';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordView, type RecordViewProps } from '@/components/record-view';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { Widgets } from '@/components/widgets/widget';
-import { translator } from '@/lib/i18n';
-import { recordTitle } from '@/lib/record';
-import type { ActionItem, LayoutProps, RecordActionState, RelationManagerTab, SharedData, Widget } from '@/types';
+import type { LayoutProps } from '@/types';
 
 type Props = RecordViewProps & {
     /** The header's actions, by default the built-in Edit, and what each is on the record. */

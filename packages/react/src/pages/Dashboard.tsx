@@ -1,11 +1,15 @@
+import {
+    linkCacheTags,
+    translator,
+    type Dashboard as DashboardSchema,
+    type FormStoreValues,
+    type SharedData,
+} from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardFilters } from '@/components/widgets/dashboard-filters';
 import { Widgets } from '@/components/widgets/widget';
-import { linkCacheTags } from '@/lib/cache-tags';
-import type { FormStoreValues } from '@/lib/form-store';
-import { translator } from '@/lib/i18n';
-import type { Dashboard as DashboardSchema, LayoutProps, SharedData } from '@/types';
+import type { LayoutProps } from '@/types';
 
 type Props = {
     /** The panel's dashboard, when it registers one. */

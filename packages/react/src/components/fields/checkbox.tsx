@@ -1,8 +1,7 @@
+import { descriptionId, errorId, type Checkbox, type FieldProps } from '@halogenhq/core';
 import { Checkbox as CheckboxControl } from '@/components/ui/checkbox';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Field, FieldContent, FieldDescription, FieldError } from '@/components/ui/field';
-import { descriptionId, errorId } from '@/lib/form-store';
-import type { Checkbox, FieldProps } from '@/types';
 
 /**
  * A checkbox with its label beside it, whose value is always a boolean. Only an `accepted` checkbox is required in

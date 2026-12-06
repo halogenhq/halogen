@@ -1,7 +1,8 @@
+import { translator, type SharedData } from '@halogenhq/core';
 import { Form, router, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
-import { translator, useTranslator } from '@/lib/i18n';
-import type { LayoutProps, SharedData } from '@/types';
+import { useTranslator } from '@/lib/i18n';
+import type { LayoutProps } from '@/types';
 
 type Props = {
     /** The address that the verification link goes to. */

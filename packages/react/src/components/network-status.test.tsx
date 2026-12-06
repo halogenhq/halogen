@@ -3,9 +3,9 @@ import { HttpNetworkError } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { toast } from '@/lib/toast';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { NetworkStatus } from '@/components/network-status';
-import { toast } from '@/lib/toast';
 
 vi.mock('@/lib/toast', async (original) => ({
     ...(await original<typeof import('@/lib/toast')>()),

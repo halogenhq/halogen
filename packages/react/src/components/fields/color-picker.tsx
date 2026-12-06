@@ -1,9 +1,8 @@
+import { descriptionId, errorId, type ColorPicker, type FieldProps } from '@halogenhq/core';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { ColorPicker, FieldProps } from '@/types';
 
 /** A hex color, as the server's `hex_color` rule checks it. */
 const HEX = '#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})';

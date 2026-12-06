@@ -1,4 +1,4 @@
-import type { SharedData } from '@/types';
+import type { SharedData } from './types';
 
 /**
  * Whether the page's user is a member of the panel: the server sends its navigation only to a user that the panel lets

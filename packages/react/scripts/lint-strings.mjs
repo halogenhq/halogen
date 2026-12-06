@@ -1,10 +1,10 @@
-// Fails when a user-facing string is written outside the `en` catalog, when the server looks up a key that the
-// catalog lacks, or when the catalog has a message that nothing looks up. It reads the renderer's sources with
+// Fails when a user-facing string is written outside the `en` catalog, when the server looks up a key that the catalog
+// lacks, or when the catalog has a message that nothing looks up. It reads the sources of the renderer and of core with
 // TypeScript's parser, and the panel's HTTP layer and builders with a regular expression, so it sees text, not types: a
 // string is user-facing when it is JSX text, the value of a naming attribute such as `aria-label`, or a literal that
 // reads as English words, outside a type, a comparison or a `case`. TypeScript itself checks the renderer's keys
-// (`MessageKey`), so a key counts as looked up wherever a literal spells it. Validation messages wait for laravel-rust's
-// translations (U7), so that a form never mixes languages, and the console speaks to the developer.
+// (`MessageKey`), so a key counts as looked up wherever a literal spells it. Validation messages wait for
+// laravel-rust's translations (U7), so that a form never mixes languages, and the console speaks to the developer.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,10 @@ import ts from 'typescript';
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const catalogPath = join(root, 'crates/halogen/resources/lang/en.json');
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
-const sources = { react: join(root, 'packages/react/src'), rust: join(root, 'crates/halogen/src') };
+const sources = {
+    typescript: [join(root, 'packages/react/src'), join(root, 'packages/core/src')],
+    rust: join(root, 'crates/halogen/src'),
+};
 // The parts of the crate whose text reaches the panel's pages: its HTTP layer, its messages and its builders' defaults.
 const panelModules = ['http', 'i18n', 'form', 'table', 'entries', 'export', 'import'];
 // Modules whose messages are the host's, such as an action's label, but which look up the panel's too.
@@ -120,7 +123,8 @@ function lintRust(file, checkProse = true) {
     });
 }
 
-files(sources.react, ['.ts', '.tsx'])
+sources.typescript
+    .flatMap((dir) => files(dir, ['.ts', '.tsx']))
     .filter((file) => !/\.test\.tsx?$|schema\.gen\.ts$/.test(file))
     .forEach(lintReact);
 panelModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach((file) => lintRust(file)));

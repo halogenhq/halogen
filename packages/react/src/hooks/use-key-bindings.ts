@@ -1,11 +1,10 @@
+import { isSafeUrl, type Action, type RecordActionState } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { isPanelUrl, pathOf } from '@/components/actions/action-trigger';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { useTranslator } from '@/lib/i18n';
-import { isSafeUrl } from '@/lib/url';
-import type { Action, RecordActionState } from '@/types';
 
 /** A keyboard shortcut that the page offers while the component that declares it is mounted. */
 export type KeyBinding = {

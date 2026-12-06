@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkCacheTags } from '@/lib/cache-tags';
+import { linkCacheTags } from './cache-tags';
 
 const page = 'https://panel.test/admin/posts';
 

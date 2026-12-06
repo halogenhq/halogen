@@ -1,9 +1,9 @@
+import type { TableTab } from '@halogenhq/core';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslator } from '@/lib/i18n';
-import type { TableTab } from '@/types';
 
 type Props = {
     tabs: TableTab[];

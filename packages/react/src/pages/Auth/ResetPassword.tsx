@@ -1,10 +1,10 @@
+import { loginLabel, translator, type SharedData } from '@halogenhq/core';
 import { Form, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { translator, useTranslator } from '@/lib/i18n';
-import { loginLabel } from '@/lib/login';
-import type { LayoutProps, SharedData } from '@/types';
+import { useTranslator } from '@/lib/i18n';
+import type { LayoutProps } from '@/types';
 
 type Props = {
     /** The token of the link that opened the page. */

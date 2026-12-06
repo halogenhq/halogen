@@ -1,3 +1,4 @@
+import type { TextEntry } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
@@ -6,7 +7,6 @@ import { copyText, TextItem, valueText, type TextFormat } from '@/components/col
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
-import type { TextEntry } from '@/types';
 
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 

@@ -5,4 +5,5 @@ node_modules/
 .claude/target-seed/
 .claude/references/
 .claude/audit/
+/packages/core/dist/
 /packages/react/dist/

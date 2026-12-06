@@ -1,10 +1,8 @@
+import { failed, resourceCacheTag, type Action, type ActionItem } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
-import { resourceCacheTag } from '@/lib/cache-tags';
-import { failed } from '@/lib/writes';
-import type { Action, ActionItem } from '@/types';
 
 // Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
 const ActionModal = lazy(() =>

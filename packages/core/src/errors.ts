@@ -1,5 +1,5 @@
-import type { MessageKey, Translator } from '@/lib/i18n';
-import type { Notification, Panel } from '@/types';
+import type { MessageKey, Translator } from './i18n';
+import type { Notification, Panel } from './schema.gen';
 
 const statuses: Record<number, { title: MessageKey; description: MessageKey }> = {
     403: { title: 'errors.forbidden', description: 'errors.descriptions.forbidden' },

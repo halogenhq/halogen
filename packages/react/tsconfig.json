@@ -4,6 +4,7 @@
         "lib": ["ES2022", "ES2023.Intl", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
         "module": "ESNext",
         "moduleResolution": "bundler",
+        "customConditions": ["@halogenhq/source"],
         "jsx": "react-jsx",
         "strict": true,
         "resolveJsonModule": true,

@@ -1,15 +1,22 @@
+import {
+    cspNonce,
+    hasToasts,
+    isMember,
+    isSafeUrl,
+    refusalToast,
+    subscribeToToasts,
+    translator,
+    type CustomPageProps,
+    type SharedData,
+} from '@halogenhq/core';
+import { loadAssetModules, registeredPage } from '@halogenhq/core/registry';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { initializeAppearance } from '@/hooks/use-appearance';
-import { cspNonce } from '@/lib/csp';
-import { refusalToast } from '@/lib/errors';
-import { translator } from '@/lib/i18n';
-import { isMember } from '@/lib/member';
-import { loadAssetModules, registeredPage, type CustomPage, type CustomPageProps } from '@/lib/registry';
-import { hasToasts, subscribeToToasts, toast } from '@/lib/toast';
-import { isSafeUrl } from '@/lib/url';
-import type { LayoutProps, SharedData } from '@/types';
+import type { CustomPage } from '@/lib/registry';
+import { toast } from '@/lib/toast';
+import type { LayoutProps } from '@/types';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
@@ -39,14 +46,14 @@ function layoutOf(name: string, page?: Page<SharedData>): keyof typeof layouts |
 const hostPages = new Map<string, CustomPage<never>>();
 
 /**
- * The host's page `name`, which an asset module registers (`lib/registry`). A page that sets no `layout` passes the
- * panel's layout its title and content width, through a wrapper made once, so that a visit back to the page keeps it
- * mounted.
+ * The host's page `name`, which an asset module registers (`registerHalogenPage`). A page that sets no `layout`
+ * passes the panel's layout its title and content width, through a wrapper made once, so that a visit back to the page
+ * keeps it mounted.
  */
 async function hostPage(name: string): Promise<ComponentType> {
     const load = registeredPage(name);
     if (!load) throw new Error(`Page not found: ${name}`);
-    const page = (await load()).default;
+    const page = (await load()).default as CustomPage<never>;
     if (page.layout) return page as ComponentType;
     let wrapper = hostPages.get(name);
     if (!wrapper) {
@@ -91,7 +98,7 @@ router.on('httpException', ({ detail: { response } }) => {
 
 const Toaster = lazy(() => import('@/components/toaster').then(({ Toaster }) => ({ default: Toaster })));
 
-/** The `Toaster`, mounted with the first toast (`lib/toast`). */
+/** The `Toaster`, mounted with the first toast (`requestToaster`). */
 function Toasts() {
     const shown = useSyncExternalStore(subscribeToToasts, hasToasts);
     return shown ? (

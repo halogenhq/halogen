@@ -13,10 +13,6 @@
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
         },
-        "./registry": {
-            "types": "./dist/registry.d.ts",
-            "import": "./dist/registry.js"
-        },
         "./app.css": "./src/css/app.css"
     },
     "scripts": {
@@ -27,14 +23,13 @@
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
         "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs && npm run bundle:check && npm run tree:check",
-        "bundle:check": "git grep --untracked -a -l -F data-agent- -- ':/crates/halogen/dist'; test $? -eq 1",
-        "tree:check": "git grep --untracked -a -n -o -E -e '@base[-]ui' -e 'Base[ ]UI' -e 'cmd[k]' -e 'tinyke[y]s' -- src package.json ':/crates/halogen/dist' ':/examples/demo/e2e' ':/crates/halogen/docs' ':/.agents/skills' ':/crates/halogen/resources/agents' ':/README.md' ':/SECURITY.md' ':/crates/*/README.md' ':/examples/demo/README.md' ':(top,exclude)*.png' ':(top,exclude)*.woff2'; test $? -eq 1",
+        "bundle:check": "git grep --untracked -a -l -F data-agent- -- ':/crates/halogen-react/dist'; test $? -eq 1",
+        "tree:check": "git grep --untracked -a -n -o -E -e '@base[-]ui' -e 'Base[ ]UI' -e 'cmd[k]' -e 'tinyke[y]s' -- src package.json ':/packages/core' ':/crates/halogen-react/dist' ':/examples/demo/e2e' ':/crates/halogen/docs' ':/.agents/skills' ':/crates/halogen/resources/agents' ':/README.md' ':/SECURITY.md' ':/crates/*/README.md' ':/examples/demo/README.md' ':(top,exclude)*.png' ':(top,exclude)*.woff2'; test $? -eq 1",
         "test": "vitest run",
         "size": "size-limit"
     },
     "dependencies": {
-        "@fontsource-variable/inter": "^5.3.0",
-        "@fontsource-variable/jetbrains-mono": "^5.3.0",
+        "@halogenhq/core": "0.1.0",
         "@tanstack/react-table": "9.3.1",
         "@tiptap/extension-image": "^3.35.1",
         "@tiptap/extension-subscript": "^3.35.1",
@@ -52,9 +47,7 @@
         "lucide-react": "^1.85.0",
         "marked": "^18.4.0",
         "react-is": "^19.3.1",
-        "recharts": "^3.11.3",
-        "shadcn": "^4.24.1",
-        "tw-animate-css": "^1.4.0"
+        "recharts": "^3.11.3"
     },
     "devDependencies": {
         "@inertiajs/core": "^3.11.0",
@@ -63,13 +56,11 @@
         "@tailwindcss/vite": "^4.3.3",
         "@testing-library/dom": "^10.4.2",
         "@testing-library/react": "^16.3.3",
-        "@types/culori": "^4.0.1",
         "@types/node": "^24.19.4",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.1.1",
         "axe-core": "^4.14.1",
-        "culori": "^4.0.2",
         "jsdom": "^31.0.1",
         "oxfmt": "^0.81.0",
         "oxlint": "^1.96.0",
@@ -92,10 +83,10 @@
         {
             "name": "The shell, which every page loads",
             "path": [
-                "../../crates/halogen/dist/app.js",
-                "../../crates/halogen/dist/assets/app-????????.js",
-                "../../crates/halogen/dist/assets/rolldown-runtime-*.js",
-                "../../crates/halogen/dist/assets/icon-runtime-*.js"
+                "../../crates/halogen-react/dist/app.js",
+                "../../crates/halogen-react/dist/assets/app-????????.js",
+                "../../crates/halogen-react/dist/assets/rolldown-runtime-*.js",
+                "../../crates/halogen-react/dist/assets/icon-runtime-*.js"
             ],
             "gzip": true,
             "limit": "130 kB"
@@ -103,8 +94,8 @@
         {
             "name": "The posts list's page and table",
             "path": [
-                "../../crates/halogen/dist/assets/Index-*.js",
-                "../../crates/halogen/dist/assets/data-table-????????.js"
+                "../../crates/halogen-react/dist/assets/Index-*.js",
+                "../../crates/halogen-react/dist/assets/data-table-????????.js"
             ],
             "gzip": true,
             "limit": "25 kB"
@@ -112,10 +103,10 @@
         {
             "name": "The posts list's whole first load: the shell, the layout, the page, and every chunk and icon they import",
             "path": [
-                "../../crates/halogen/dist/app.js",
-                "../../crates/halogen/dist/assets/{app,rolldown-runtime,icon-runtime,app-layout,Index,data-table}-????????.js",
-                "../../crates/halogen/dist/assets/{action-trigger,announce,button,card,checkbox,collapsible,dialog,field,format,grid,header-actions,host-component,icon,keyboard,live,nav-main,notification-actions,popup,presence,record-actions,render-hook,sheet,skeleton,switch,tooltip,use-list-announcement,use-mobile,use-row-navigation,user-storage,widget,width,with-selector}-????????.js",
-                "../../crates/halogen/dist/assets/icons/{arrow-down,arrow-left,arrow-up,arrow-up-down,bell,bell-off,check,chevron-down,chevron-left,chevron-right,chevrons-up-down,circle-check,circle-question-mark,circle-x,columns-3,copy,download,ellipsis,eye,file-text,funnel,inbox,info,layout-grid,link,link-broken,loader-circle,log-out,monitor,moon,panel-left,pencil,plus,search,search-x,sun,trash,triangle-exclamation-point,upload,wifi-off,x}-????????.js"
+                "../../crates/halogen-react/dist/app.js",
+                "../../crates/halogen-react/dist/assets/{app,rolldown-runtime,icon-runtime,app-layout,Index,data-table}-????????.js",
+                "../../crates/halogen-react/dist/assets/{action-trigger,announce,button,card,checkbox,collapsible,dialog,field,format,grid,header-actions,host-component,icon,keyboard,live,nav-main,notification-actions,popup,presence,record-actions,render-hook,sheet,skeleton,switch,tooltip,use-list-announcement,use-mobile,use-row-navigation,user-storage,widget,width,with-selector}-????????.js",
+                "../../crates/halogen-react/dist/assets/icons/{arrow-down,arrow-left,arrow-up,arrow-up-down,bell,bell-off,check,chevron-down,chevron-left,chevron-right,chevrons-up-down,circle-check,circle-question-mark,circle-x,columns-3,copy,download,ellipsis,eye,file-text,funnel,inbox,info,layout-grid,link,link-broken,loader-circle,log-out,monitor,moon,panel-left,pencil,plus,search,search-x,sun,trash,triangle-exclamation-point,upload,wifi-off,x}-????????.js"
             ],
             "gzip": true,
             "limit": "320 kB"

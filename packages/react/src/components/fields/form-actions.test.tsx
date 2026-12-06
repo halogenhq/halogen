@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
+import type {
+    ActionsEndpoint,
+    AnyComponent,
+    FormActionResult,
+    FormStore,
+    Operation,
+    RecordActionState,
+} from '@halogenhq/core';
 import { HttpResponseError } from '@inertiajs/core';
 import { http, router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
-import { useFormStore, type ActionsEndpoint, type FormStore } from '@/lib/form-store';
+import { useFormStore } from '@/lib/form-store';
 import * as toasts from '@/lib/toast';
-import type { AnyComponent, FormActionResult, Operation, RecordActionState } from '@/types';
 
 /** A request that the test answers when it chooses. */
 type Pending = {

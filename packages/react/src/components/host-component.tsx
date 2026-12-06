@@ -1,21 +1,21 @@
-import { Suspense, type ComponentType, type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { useTranslator } from '@/lib/i18n';
-import { registeredComponent } from '@/lib/registry';
+import { hostComponent } from '@/lib/registry';
 
 type Props<P> = {
     /** The name that the host's asset module registers the component under. */
     name: string;
     props: P;
-    /** What shows while a lazy component's chunk loads. */
+    /** What shows while the component's chunk loads. */
     fallback?: ReactNode;
 };
 
 /**
- * The host's component registered as `name` (`lib/registry`), with `props`, or a notice when no asset module
- * registers it.
+ * The host's component registered as `name` (`registerHalogenComponent`), with `props`, loaded on its first render,
+ * or a notice when no asset module registers it.
  */
 export function HostComponent<P extends object>({ name, props, fallback = null }: Props<P>) {
-    const Component = registeredComponent(name) as ComponentType<P> | undefined;
+    const Component = hostComponent<P>(name);
     if (!Component) return <UnknownComponent name={name} />;
     return (
         <Suspense fallback={fallback}>

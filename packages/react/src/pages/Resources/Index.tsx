@@ -1,3 +1,18 @@
+import {
+    translator,
+    type ActionItem,
+    type BulkActionNames,
+    type Filter,
+    type RecordAbilities,
+    type RecordActionState,
+    type RecordActionStates,
+    type Records,
+    type RecordUrls,
+    type Resource,
+    type SharedData,
+    type TableQuery,
+    type Widget,
+} from '@halogenhq/core';
 import { PlusIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
@@ -5,22 +20,7 @@ import { CreateLink } from '@/components/create-link';
 import { DataTable } from '@/components/data-table';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
-import { translator } from '@/lib/i18n';
-import type {
-    ActionItem,
-    BulkActionNames,
-    Filter,
-    LayoutProps,
-    RecordAbilities,
-    RecordActionState,
-    RecordActionStates,
-    RecordUrls,
-    Records,
-    Resource,
-    SharedData,
-    TableQuery,
-    Widget,
-} from '@/types';
+import type { LayoutProps } from '@/types';
 
 type Props = {
     resource: Resource;

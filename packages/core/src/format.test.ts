@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber } from './format';
 
 const number = (value: number, options: Intl.NumberFormatOptions) =>
     new Intl.NumberFormat(undefined, options).format(value);

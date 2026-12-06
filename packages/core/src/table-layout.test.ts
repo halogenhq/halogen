@@ -8,8 +8,8 @@ import {
     withVisibility,
     withWidth,
     writeLayout,
-} from '@/lib/table-layout';
-import type { Column } from '@/types';
+} from './table-layout';
+import type { Column } from './schema.gen';
 
 const column = (name: string, props: Partial<Column> = {}): Column => ({
     component: 'TextColumn',

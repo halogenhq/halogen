@@ -1,11 +1,11 @@
+import type { Filter, FilterValue, Translator } from '@halogenhq/core';
 import { XIcon } from 'lucide-react';
 import { dateRange } from '@/components/filters/date-filter';
 import { placeholder, toList } from '@/components/filters/filter-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { FilterLabels } from '@/hooks/use-filter-labels';
-import { useTranslator, type Translator } from '@/lib/i18n';
-import type { Filter, FilterValue } from '@/types';
+import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     filters: Filter[];

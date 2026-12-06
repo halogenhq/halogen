@@ -1,3 +1,13 @@
+import {
+    isSafeUrl,
+    type Action,
+    type ActionGroup,
+    type ActionSize,
+    type ActionView,
+    type Breakpoint,
+    type NavigationBadge,
+    type RecordActionState,
+} from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -9,16 +19,6 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
-import { isSafeUrl } from '@/lib/url';
-import type {
-    Action,
-    ActionGroup,
-    ActionSize,
-    ActionView,
-    Breakpoint,
-    NavigationBadge,
-    RecordActionState,
-} from '@/types';
 
 type TriggerProps = {
     action: Action;

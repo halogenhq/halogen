@@ -11,8 +11,9 @@ import {
     resolveForm,
     shownFields,
     textValue,
-} from '@/lib/form-store';
-import type { AnyComponent, FieldBase, FieldComponent } from '@/types';
+} from './form-store';
+import type { AnyComponent, FieldComponent } from './components';
+import type { FieldBase } from './schema.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 

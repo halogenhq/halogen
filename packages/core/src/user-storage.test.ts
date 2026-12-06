@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetUserStorage, readStorage, userStorageKey, writeStorage } from '@/lib/user-storage';
+import { forgetUserStorage, readStorage, userStorageKey, writeStorage } from './user-storage';
 
 describe('the storage of the user at the browser', () => {
     let stored: Map<string, string>;

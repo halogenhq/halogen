@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
+import type { AnyComponent, CustomFieldProps, FormStore, ResourceRecord } from '@halogenhq/core';
+import { registerHalogenComponent, registerHalogenIcon } from '@halogenhq/core/registry';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
-import { useFormStore, type FormStore } from '@/lib/form-store';
-import {
-    registerHalogenComponent,
-    registerHalogenIcon,
-    registerHalogenPage,
-    type CustomFieldProps,
-} from '@/lib/registry';
-import type { AnyComponent, ResourceRecord } from '@/types';
+import { useFormStore } from '@/lib/form-store';
 
 afterEach(cleanup);
 
@@ -28,7 +23,7 @@ function PointPicker({ component, value, onChange, id }: CustomFieldProps<{ cent
         </button>
     );
 }
-registerHalogenComponent('PointPicker', PointPicker);
+registerHalogenComponent('PointPicker', () => Promise.resolve({ default: PointPicker }));
 
 const picker = {
     component: 'PointPicker',
@@ -51,9 +46,9 @@ function renderForm(schema: AnyComponent[], record?: ResourceRecord) {
 }
 
 describe('the host registry', () => {
-    it('renders a host field with its typed props, and writes its value to the form store', () => {
+    it('renders a host field by its loader with its typed props, and writes its value to the form store', async () => {
         const store = renderForm([picker]);
-        const control = screen.getByLabelText('Location');
+        const control = await screen.findByLabelText('Location');
         expect(screen.getByText('Where it takes place.')).toBeTruthy();
         expect(store.current.values.location).toBeNull();
 
@@ -62,9 +57,9 @@ describe('the host registry', () => {
         expect(control.textContent).toBe('21,105');
     });
 
-    it("starts a host field from the record's value", () => {
+    it("starts a host field from the record's value", async () => {
         renderForm([picker], { id: 1, location: { lat: 10, lng: 106 } } as ResourceRecord);
-        expect(screen.getByLabelText('Location').textContent).toBe('10,106');
+        expect((await screen.findByLabelText('Location')).textContent).toBe('10,106');
     });
 
     it('shows a component that no asset module registers as unknown', () => {
@@ -72,25 +67,19 @@ describe('the host registry', () => {
         expect(screen.getByRole('alert').textContent).toBe('Unknown component Missing');
     });
 
-    it("refuses a built-in's name, Halogen's page namespace and a second registration", () => {
-        expect(() => registerHalogenComponent('TextInput', PointPicker)).toThrow();
-        expect(() => registerHalogenComponent('PointPicker', PointPicker)).toThrow();
-        const page = () => Promise.resolve({ default: () => null });
-        expect(() => registerHalogenPage('Halogen/Reports', page)).toThrow();
-        registerHalogenPage('Reports', page);
-        expect(() => registerHalogenPage('Reports', page)).toThrow();
-    });
-
-    it('draws a custom icon with what its asset module registers, and leaves an unregistered one empty', () => {
-        registerHalogenIcon('forge-anvil', (props) => <svg data-testid="anvil" {...props} />);
+    it('draws a custom icon from the node that its asset module registers, and leaves an unregistered one empty', () => {
+        registerHalogenIcon('forge-anvil', [['path', { d: 'M4.5 7.5h15v3h-15z', fill: 'currentColor' }]]);
         const { container } = render(
             <>
                 <Icon name="custom:forge-anvil" className="size-4" />
                 <Icon name="custom:missing" />
             </>,
         );
-        expect(screen.getByTestId('anvil').getAttribute('class')).toBe('size-4');
-        expect(container.querySelectorAll('svg')).toHaveLength(2);
-        expect(() => registerHalogenIcon('forge-anvil', () => null)).toThrow();
+        const [anvil, missing] = container.querySelectorAll('svg');
+        expect(anvil.getAttribute('aria-hidden')).toBe('true');
+        expect(anvil.classList.contains('size-4')).toBe(true);
+        expect(anvil.getAttribute('viewBox')).toBe('0 0 24 24');
+        expect(anvil.querySelector('path')?.getAttribute('d')).toBe('M4.5 7.5h15v3h-15z');
+        expect(missing.childElementCount).toBe(0);
     });
 });

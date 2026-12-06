@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { isSafeUrl } from '@/lib/url';
+import { isSafeUrl } from './url';
 
 describe('isSafeUrl', () => {
     it('allows relative URLs and the web, mail and phone schemes', () => {

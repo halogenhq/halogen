@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
+import type { AnyComponent, FormStore } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
-import { useFormStore, type FormStore } from '@/lib/form-store';
-import type { AnyComponent } from '@/types';
+import { useFormStore } from '@/lib/form-store';
 
 const text = (name: string, label: string) => ({ component: 'TextInput', name, label, required: false });
 

@@ -1,10 +1,9 @@
+import { formatNumber, type Stat, type StatsOverview } from '@halogenhq/core';
 import { cn } from 'cn';
 import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Card, CardContent } from '@/components/ui/card';
 import { chartColor } from '@/components/widgets/chart-color';
-import { formatNumber } from '@/lib/format';
-import type { Stat, StatsOverview } from '@/types';
 
 /** A stats overview's figures, side by side: each its label, value, description and sparkline. */
 export function StatsOverviewWidget({ data }: { data: StatsOverview }) {

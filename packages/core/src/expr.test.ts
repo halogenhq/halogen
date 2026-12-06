@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { evaluate, fieldState, resolveFields, type FieldState, type FormValues } from '@/lib/expr';
-import type { Expr } from '@/types';
+import { evaluate, fieldState, resolveFields, type FieldState, type FormValues } from './expr';
+import type { Expr } from './schema.gen';
 
 type Case = { name: string; expr: Expr; values: FormValues; expected: boolean };
 
@@ -15,7 +15,7 @@ type StateCase = {
 };
 
 const fixture = (name: string) =>
-    readFileSync(new URL(`../../../../crates/halogen-schema/fixtures/${name}`, import.meta.url), 'utf8');
+    readFileSync(new URL(`../../../crates/halogen-schema/fixtures/${name}`, import.meta.url), 'utf8');
 const { cases } = JSON.parse(fixture('expr-cases.json')) as { cases: Case[] };
 const { cases: stateCases } = JSON.parse(fixture('field-state-cases.json')) as { cases: StateCase[] };
 

@@ -1,3 +1,4 @@
+import type { Tab, Tabs as TabsComponent } from '@halogenhq/core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '@/components/icon';
@@ -5,7 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
-import type { Tab, Tabs as TabsComponent } from '@/types';
 
 type Props = {
     component: TabsComponent;

@@ -1,5 +1,4 @@
-import { HttpResponseError } from '@inertiajs/core';
-import { http } from '@inertiajs/react';
+import { http, HttpResponseError } from '@inertiajs/core';
 
 type Upload = {
     /** The panel's path, whose `uploads` route takes the file. */

@@ -1,3 +1,15 @@
+import {
+    cspNonce,
+    descriptionId,
+    errorId,
+    proseClass,
+    uploadError,
+    uploadFile,
+    type FieldProps,
+    type MessageKey,
+    type RichEditor,
+    type RichEditorTool,
+} from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import Image from '@tiptap/extension-image';
@@ -44,12 +56,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cspNonce } from '@/lib/csp';
-import { descriptionId, errorId } from '@/lib/form-store';
-import { useTranslator, type MessageKey } from '@/lib/i18n';
-import { proseClass } from '@/lib/prose';
-import { uploadError, uploadFile } from '@/lib/upload';
-import type { FieldProps, RichEditor, RichEditorTool } from '@/types';
+import { useTranslator } from '@/lib/i18n';
 
 type Props = FieldProps<RichEditor> & {
     /** The slug of the resource whose form holds the field, which an attachment's upload names. */

@@ -1,3 +1,4 @@
+import { formatNumber, type Chart } from '@halogenhq/core';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import {
     ChartContainer,
@@ -9,9 +10,7 @@ import {
 } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { chartColor } from '@/components/widgets/chart-color';
-import { formatNumber } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
-import type { Chart } from '@/types';
 
 /**
  * A chart widget's chart, drawn with Recharts through shadcn's chart, and its values as a table under a disclosure,

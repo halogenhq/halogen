@@ -1,3 +1,4 @@
+import type { Actions, FormAction, FormStore, RecordActionState } from '@halogenhq/core';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, useContext, useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -14,10 +15,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { FormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import type { Actions, FormAction, RecordActionState } from '@/types';
 
 /**
  * The store of the form whose fields render, which their actions run on. A repeater's and a builder's items show no
