@@ -15,6 +15,16 @@ use crate::schema;
 /// its stylesheet, the fonts' stylesheet and Vite's manifest of every chunk.
 pub(crate) const BUNDLE: [&str; 4] = ["app.js", "app.css", "fonts.css", "manifest.json"];
 
+/// The names of the stubs that every renderer has, which the generators write from.
+pub(crate) const STUBS: [&str; 6] = [
+    "component.field",
+    "component.column",
+    "component.entry",
+    "page.custom",
+    "extensions.vite.config",
+    "theme.css",
+];
+
 /// A frontend that renders the panel's schema: an npm package's built bundle, which a crate embeds,
 /// and what Halogen's generators and import map need to know of it. The panel chooses one with
 /// [`Panel::renderer`](crate::Panel::renderer), and serves its bundle at `/vendor/halogen-{ID}/`.
