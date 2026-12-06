@@ -639,7 +639,8 @@
         "sortable": true,
         "searchable": true,
         "toggleable": false,
-        "description": "excerpt"
+        "description": "excerpt",
+        "weight": "semibold"
       },
       {
         "component": "TextColumn",
@@ -647,7 +648,9 @@
         "label": "Slug",
         "sortable": false,
         "searchable": false,
-        "toggleable": true
+        "toggleable": true,
+        "size": "xs",
+        "fontFamily": "mono"
       },
       {
         "component": "TextColumn",
@@ -728,7 +731,8 @@
         "sortable": true,
         "searchable": false,
         "toggleable": false,
-        "format": "dateTime"
+        "format": "dateTime",
+        "dateTooltip": "since"
       },
       {
         "component": "TextColumn",
@@ -752,7 +756,8 @@
         "numeric": {
           "decimalPlaces": 0
         },
-        "suffix": " min"
+        "suffix": " min",
+        "tooltip": "Counted from the content"
       },
       {
         "component": "TextColumn",
@@ -763,7 +768,8 @@
         "toggleable": false,
         "alignment": "end",
         "numeric": {
-          "currency": "VND"
+          "currency": "VND",
+          "locale": "vi-VN"
         },
         "default": 0
       },
@@ -787,7 +793,8 @@
         "searchable": false,
         "toggleable": false,
         "alt": "Cover",
-        "size": 32
+        "size": 32,
+        "imageWidth": 48
       },
       {
         "component": "TextColumn",

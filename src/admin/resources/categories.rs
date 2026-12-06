@@ -1,7 +1,7 @@
 use halogen::Icon;
 use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, ViewAction};
 use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{ColorColumn, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
 use crate::models::{Category, CategoryPolicy};
@@ -51,10 +51,12 @@ impl CategoryResource {
         ))
     }
 
+    /// The section's accent shows as its swatch, and a designer copies it into the website's theme.
     fn table(table: Table<Category>) -> Table<Category> {
         table.columns((
             TextColumn::new(Category::name).sortable().searchable(),
             TextColumn::new(Category::slug),
+            ColorColumn::new(Category::color).label("Accent").copyable(),
             TextColumn::count(Category::posts).label("Posts").sortable(),
         ))
     }

@@ -169,7 +169,7 @@ impl StaffResource {
                     .decorative()
                     .disk("public")
                     .circular()
-                    .size(32)
+                    .image_size(32)
                     .default_url("/avatars/default.svg"),
                 TextColumn::new(User::name).sortable().searchable(),
                 TextColumn::new(User::email).sortable().searchable().toggleable(),

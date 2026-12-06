@@ -11,8 +11,8 @@ use halogen::form::{
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Alignment, Breakpoint, ColumnManagerLayout, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter,
-    SelectFilter, Table, TernaryFilter, TextColumn,
+    Alignment, Breakpoint, ColumnManagerLayout, FilterValue, FiltersLayout, FontFamily, FontWeight, IconColumn,
+    ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn, TextSize,
 };
 use halogen::widgets::Widgets;
 use halogen::{
@@ -351,9 +351,14 @@ impl PostResource {
                 TextColumn::new(Post::id).label("ID").sortable().toggleable(),
                 TextColumn::new(Post::title)
                     .description(Post::excerpt)
+                    .weight(FontWeight::SemiBold)
+                    .icon_using(|post: &Post| post.featured.then_some(Icon::Pin))
                     .sortable()
                     .searchable(),
-                TextColumn::new(Post::slug).toggleable(),
+                TextColumn::new(Post::slug)
+                    .font_family(FontFamily::Mono)
+                    .size(TextSize::ExtraSmall)
+                    .toggleable(),
                 TextColumn::new(Post::stage)
                     .badge()
                     .labels(Stage::options())
@@ -367,22 +372,33 @@ impl PostResource {
                     .label("Category")
                     .placeholder("Uncategorized"),
                 IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
-                TextColumn::new(Post::published_at).date_time().sortable(),
+                TextColumn::new(Post::published_at)
+                    .date_time()
+                    .since_tooltip()
+                    .sortable(),
             ))
             .columns((
                 TextColumn::new(Post::expires_on).date().toggleable(),
                 TextColumn::new(Post::reading_time)
                     .numeric(0)
                     .suffix(" min")
+                    .tooltip("Counted from the content")
                     .visible_from(Breakpoint::Md)
                     .toggleable_hidden_by_default(),
-                // Staff writers' posts carry no fee, and show ₫0.
+                // Staff writers' posts carry no fee, and show ₫0. The magazine pays in Vietnam, so
+                // the fee reads as its writers' invoices write it.
                 TextColumn::new(Post::fee)
                     .money("VND")
+                    .locale("vi-VN")
                     .default(0)
                     .visible_when(PostPolicy::view_fee),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
-                ImageColumn::new(Post::cover).alt("Cover").disk("local").size(32),
+                // Covers are landscape, as the website crops them.
+                ImageColumn::new(Post::cover)
+                    .alt("Cover")
+                    .disk("local")
+                    .image_width(48)
+                    .image_height(32),
                 TextColumn::new(Post::created_at)
                     .date_time()
                     .label("Created")
