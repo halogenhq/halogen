@@ -223,8 +223,9 @@ pub trait Resource<U>: Send + Sync {
         user: &'a U,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::Resource>;
-    /// The page of the records that the query's search, filters and tab match, in its sort.
-    fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, IndexRecords>;
+    /// The page of the records that the query's search, filters and tab match, in its sort, within
+    /// what `narrowing` keeps of them, which only a table widget narrows.
+    fn index<'a>(&'a self, user: &'a U, query: TableQuery, narrowing: Narrowing) -> BoxFuture<'a, IndexRecords>;
 
     /// How many records the query's search, filters and tab match, which one count query reads without
     /// listing any. None when the table doesn't count its records, because it pages without a total.
@@ -812,6 +813,48 @@ pub enum RecordPage {
 /// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when
 /// the policy allows them.
 pub type Abilities = Vec<&'static str>;
+
+/// What a table widget keeps of its resource's list: the records that its query narrows the list's
+/// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
+/// The list itself narrows nothing.
+#[derive(Default)]
+pub struct Narrowing {
+    query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
+    limit: Option<u64>,
+}
+
+impl Narrowing {
+    pub(crate) fn new(query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>, limit: Option<u64>) -> Self {
+        Self { query, limit }
+    }
+
+    /// `query`, a query of the resource's model, narrowed.
+    ///
+    /// # Panics
+    ///
+    /// When `query` is a query of another model than the one the narrowing was written for.
+    pub fn narrow<Q: Send + 'static>(&self, query: Q) -> Q {
+        match &self.query {
+            Some(narrow) => narrow(ModelQuery::new(query)).downcast(),
+            None => query,
+        }
+    }
+
+    /// At most how many records the list reads, on one page without a pager.
+    pub fn limit(&self) -> Option<u64> {
+        self.limit
+    }
+}
+
+impl fmt::Debug for Narrowing {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Narrowing")
+            .field("query", &self.query.is_some())
+            .field("limit", &self.limit)
+            .finish()
+    }
+}
 
 /// A page of the list, which [`Resource::index`] returns.
 #[derive(Debug, Clone, PartialEq)]

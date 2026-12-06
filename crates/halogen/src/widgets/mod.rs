@@ -19,13 +19,16 @@ mod stats;
 mod table;
 mod widget;
 
-pub use aggregate::{Aggregate, Aggregates, Function, Interval, Number, StatAggregate, Summable, Trend, TrendValue};
-pub use chart::{ChartWidget, Dataset};
-pub use stats::{Stat, StatsOverviewWidget};
-pub use table::TableWidget;
+pub use aggregate::{
+    Aggregate, Aggregates, Function, Number, Partition, PartitionLabels, PartitionValue, StatAggregate, Summable,
+    Trend, TrendRow, TrendValue,
+};
+pub use chart::{ChartFilter, ChartWidget, Dataset};
+pub use stats::{EmptyState, ListUrl, Stat, StatsOverviewWidget};
+pub use table::{ModelQueryOf, TableWidget};
 #[cfg(feature = "custom-components")]
 pub use widget::CustomWidget;
 pub use widget::{Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetOptions, Widgets};
 pub(crate) use widget::{Location, name, prop_name, props, resource_props};
 
-pub use crate::schema::ChartType;
+pub use crate::schema::{ChartType, Curve, Interval};

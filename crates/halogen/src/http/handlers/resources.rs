@@ -16,7 +16,8 @@ use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::resource::{
-    FormRecord, IndexRecords, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update, key_segment,
+    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update,
+    key_segment,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
@@ -112,7 +113,7 @@ fn records<U: PanelUser>(
     memo::once(
         resource.slug().to_owned(),
         inputs,
-        |(resource, user, query)| async move { resource.index(&user, query).await.map(Arc::new) },
+        |(resource, user, query)| async move { resource.index(&user, query, Narrowing::default()).await.map(Arc::new) },
     )
 }
 

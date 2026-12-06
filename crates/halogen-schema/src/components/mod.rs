@@ -157,7 +157,10 @@ pub use time_picker::TimePicker;
 pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
 pub use tree_select::TreeSelect;
-pub use widget::{Chart, ChartDataset, ChartType, Dashboard, Stat, StatsOverview, Widget};
+pub use widget::{
+    Chart, ChartDataset, ChartFilter, ChartFilterOption, ChartPoint, ChartType, Curve, Dashboard, Interval, Stat,
+    StatComparison, StatsOverview, Widget, WidgetEmptyState, WidgetLink,
+};
 pub use wizard::{Step, Wizard};
 
 /// The static content that a form shows among its components, which writes nothing: Filament's primes.

@@ -1,11 +1,16 @@
+use std::marker::PhantomData;
+
 use serde::Serialize;
 use serde_json::Value;
 
 use super::widget::{Data, WidgetContent, sealed};
-use crate::schema::{self, Breakpoints, Color, ColumnSpan, Icon};
+use crate::ModelResource;
+use crate::model_column::ModelColumn;
+use crate::schema::{self, Breakpoints, Color, ColumnSpan, Icon, StatComparison};
+use crate::table::{FilterValue, TAB};
 
 /// A widget's labelled figures, side by side, such as the number of posts and the revenue, each with
-/// an optional description and sparkline.
+/// an optional icon, link, description, comparison and sparkline.
 ///
 /// ```ignore
 /// StatsOverviewWidget::new([
@@ -14,16 +19,21 @@ use crate::schema::{self, Breakpoints, Color, ColumnSpan, Icon};
 /// ])
 /// ```
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct StatsOverviewWidget {
-    stats: Vec<Stat>,
-}
+pub struct StatsOverviewWidget(schema::StatsOverview);
 
 impl StatsOverviewWidget {
     /// An overview of `stats`, in order.
     pub fn new(stats: impl IntoIterator<Item = Stat>) -> Self {
-        Self {
-            stats: stats.into_iter().collect(),
-        }
+        Self(schema::StatsOverview {
+            stats: stats.into_iter().map(|stat| stat.0).collect(),
+            empty_state: None,
+        })
+    }
+
+    /// What shows in the stats' place when there are none.
+    pub fn empty_state(mut self, empty_state: EmptyState) -> Self {
+        self.0.empty_state = Some(empty_state.into_schema());
+        self
     }
 }
 
@@ -38,9 +48,7 @@ impl WidgetContent for StatsOverviewWidget {
     }
 
     fn into_data(self) -> laravel::Result<Data> {
-        Data::json(schema::StatsOverview {
-            stats: self.stats.into_iter().map(|stat| stat.0).collect(),
-        })
+        Data::json(self.0)
     }
 }
 
@@ -59,6 +67,19 @@ impl Stat {
             value: value.into(),
             ..schema::Stat::default()
         })
+    }
+
+    /// The icon beside the label.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.0.icon = Some(icon);
+        self
+    }
+
+    /// Leads the stat to `url`, such as the list of the records it counts, which
+    /// [`ListUrl`] gives typed by the resource.
+    pub fn url(mut self, url: impl Into<String>) -> Self {
+        self.0.url = Some(url.into());
+        self
     }
 
     /// The text under the figure, such as "32k increase".
@@ -93,9 +114,23 @@ impl Stat {
         self
     }
 
-    /// The color of the description and the sparkline.
+    /// The color of the description and of the sparkline, unless
+    /// [`description_color`](Self::description_color) or [`chart_color`](Self::chart_color) sets
+    /// one of them apart.
     pub fn color(mut self, color: Color) -> Self {
         self.0.color = Some(color);
+        self
+    }
+
+    /// The color of the description and its icon.
+    pub fn description_color(mut self, color: Color) -> Self {
+        self.0.description_color = Some(color);
+        self
+    }
+
+    /// The color of the sparkline.
+    pub fn chart_color(mut self, color: Color) -> Self {
+        self.0.chart_color = Some(color);
         self
     }
 
@@ -103,6 +138,123 @@ impl Stat {
     pub fn chart(mut self, points: impl IntoIterator<Item = f64>) -> Self {
         self.0.chart = points.into_iter().collect();
         self
+    }
+
+    pub(crate) fn comparison(mut self, comparison: StatComparison) -> Self {
+        self.0.comparison = Some(comparison);
+        self
+    }
+}
+
+/// The URL of the list of the resource `R`, with the tab and the filters that it opens with, which a
+/// [`Stat`] leads to: `ListUrl::<CommentResource>::new().tab("pending").url()?`.
+pub struct ListUrl<R> {
+    query: form_urlencoded::Serializer<'static, String>,
+    resource: PhantomData<fn() -> R>,
+}
+
+impl<R: ModelResource> ListUrl<R> {
+    /// The list, as it opens by default.
+    pub fn new() -> Self {
+        Self {
+            query: form_urlencoded::Serializer::new(String::new()),
+            resource: PhantomData,
+        }
+    }
+
+    /// Opens the list's tab `name`.
+    pub fn tab(mut self, name: &str) -> Self {
+        self.query.append_pair(&format!("filter[{TAB}]"), name);
+        self
+    }
+
+    /// Sets the list's filter on `column` to `value`.
+    pub fn filter<C: ModelColumn<R::Model>>(self, column: C, value: impl Into<FilterValue>) -> Self {
+        self.filter_named(column.name(), value)
+    }
+
+    /// Sets the list's filter `name` to `value`, for a filter named apart from a column, such as a
+    /// query filter.
+    pub fn filter_named(mut self, name: &str, value: impl Into<FilterValue>) -> Self {
+        match value.into() {
+            FilterValue::One(value) => {
+                self.query.append_pair(&format!("filter[{name}]"), &value);
+            }
+            FilterValue::Many(values) => {
+                for value in values {
+                    self.query.append_pair(&format!("filter[{name}][]"), &value);
+                }
+            }
+        }
+        self
+    }
+
+    /// The absolute URL of the list.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel of the resource's users is registered.
+    pub fn url(mut self) -> laravel::Result<String> {
+        let index = R::index_url()?;
+        let query = self.query.finish();
+        Ok(match query.is_empty() {
+            true => index,
+            false => format!("{index}?{query}"),
+        })
+    }
+}
+
+impl<R: ModelResource> Default for ListUrl<R> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// What a chart or a stats overview shows when it has nothing to show: a heading, with a
+/// description, an icon and a link to the page where its data comes from.
+///
+/// ```ignore
+/// EmptyState::new("No meetups held yet")
+///     .description("The venue's meetups show here once they have taken place.")
+///     .icon(Icon::CalendarDays)
+///     .action("Plan a meetup", MeetupResource::url(ResourcePage::Create)?)
+/// ```
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EmptyState(schema::WidgetEmptyState);
+
+impl EmptyState {
+    /// An empty state headed `heading`.
+    pub fn new(heading: impl Into<String>) -> Self {
+        Self(schema::WidgetEmptyState {
+            heading: heading.into(),
+            ..schema::WidgetEmptyState::default()
+        })
+    }
+
+    /// The text under the heading, such as what to do next.
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.0.description = Some(description.into());
+        self
+    }
+
+    /// The icon above the heading.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.0.icon = Some(icon);
+        self
+    }
+
+    /// A link labelled `label` to `url`, a page of the panel, such as a resource's create page that
+    /// `PostResource::url(ResourcePage::Create)` gives.
+    pub fn action(mut self, label: impl Into<String>, url: impl Into<String>) -> Self {
+        self.0.action = Some(schema::WidgetLink {
+            label: label.into(),
+            url: url.into(),
+        });
+        self
+    }
+
+    pub(crate) fn into_schema(self) -> schema::WidgetEmptyState {
+        self.0
     }
 }
 
@@ -123,23 +275,60 @@ mod tests {
     #[test]
     fn a_stats_overview_lists_its_stats_in_order() {
         let overview = StatsOverviewWidget::new([
-            Stat::new("Posts", 12).description("Published").color(Color::Success),
+            Stat::new("Posts", 12)
+                .icon(Icon::Newspaper)
+                .url("/admin/posts?filter%5Btab%5D=published")
+                .description("Published")
+                .color(Color::Success),
             Stat::new("Bounce rate", "21%")
                 .description_icon(Icon::TrendingDown)
-                .chart([3.0, 1.5]),
+                .description_color(Color::Danger)
+                .chart([3.0, 1.5])
+                .chart_color(Color::Gray),
         ]);
         assert_eq!(
             data(overview),
             json!({
                 "stats": [
-                    { "label": "Posts", "value": 12, "description": "Published", "color": "success" },
+                    {
+                        "label": "Posts",
+                        "value": 12,
+                        "icon": "newspaper",
+                        "url": "/admin/posts?filter%5Btab%5D=published",
+                        "description": "Published",
+                        "color": "success",
+                    },
                     {
                         "label": "Bounce rate",
                         "value": "21%",
                         "descriptionIcon": "trending-down",
+                        "descriptionColor": "danger",
                         "chart": [3.0, 1.5],
+                        "chartColor": "gray",
                     },
                 ],
+            })
+        );
+    }
+
+    #[test]
+    fn an_overview_without_stats_shows_its_empty_state() {
+        let overview = StatsOverviewWidget::new([]).empty_state(
+            EmptyState::new("No meetups held yet")
+                .description("They show here once they have taken place.")
+                .icon(Icon::CalendarDays)
+                .action("Plan a meetup", "/admin/meetups/create"),
+        );
+        assert_eq!(
+            data(overview),
+            json!({
+                "stats": [],
+                "emptyState": {
+                    "heading": "No meetups held yet",
+                    "description": "They show here once they have taken place.",
+                    "icon": "calendar-days",
+                    "action": { "label": "Plan a meetup", "url": "/admin/meetups/create" },
+                },
             })
         );
     }

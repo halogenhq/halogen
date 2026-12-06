@@ -7,19 +7,20 @@ use serde_json::Value;
 
 use super::widget::{Data, DataKind, WidgetContent, sealed};
 use crate::http::PanelUser;
-use crate::model_column::ModelColumn;
-use crate::resource::{IndexRecords, TableQuery};
+use crate::model_column::{HasQuery, IntoModelColumns, ModelColumn};
+use crate::relation_manager::ModelQuery;
+use crate::resource::{IndexRecords, Narrowing, TableQuery};
 use crate::schema::{self, Breakpoints, ColumnSpan};
 use crate::table::{FilterValue, SortDirection};
 use crate::{ModelResource, Panel};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
-/// filters and pagination, read-only, and its records those of `R`'s query scope for the user, whom
-/// `R`'s policy must let list them. The widget shows only to such a user.
+/// filters and pagination, and its records those of `R`'s query scope for the user, whom `R`'s policy
+/// must let list them. The widget shows only to such a user.
 ///
 /// The table's state lives in the page's query string under the widget's name, as
 /// `latest-orders[page]=2`, so that it keeps apart from the page's own and other widgets' tables.
-/// The widget's content sets what a query that sets nothing reads:
+/// The widget's content sets what a query that sets nothing reads, and narrows the table:
 ///
 /// ```ignore
 /// impl Widget for LatestOrders {
@@ -28,7 +29,12 @@ use crate::{ModelResource, Panel};
 ///     type Content = TableWidget<OrderResource>;
 ///
 ///     async fn content(context: &Context<'_, Self>) -> laravel::Result<TableWidget<OrderResource>> {
-///         Ok(TableWidget::new().default_sort(Order::created_at, SortDirection::Desc).per_page(25))
+///         Ok(TableWidget::new()
+///             .columns((Order::number, Order::total))
+///             .query(|query| query.filter(Order::status.eq(Status::Open)))
+///             .default_sort(Order::created_at, SortDirection::Desc)
+///             .limit(5)
+///             .with_actions())
 ///     }
 /// }
 /// ```
@@ -37,13 +43,18 @@ pub struct TableWidget<R> {
     resource: PhantomData<fn() -> R>,
 }
 
-/// What a table widget's query reads when the page's query string sets nothing of it, and the model
-/// of its resource.
+/// What a table widget's query reads when the page's query string sets nothing of it, the model of
+/// its resource, and what the widget keeps of the resource's table.
 pub(crate) struct TableDefaults {
     model: TypeId,
     sort: Option<(&'static str, SortDirection)>,
     per_page: Option<u64>,
     filters: BTreeMap<String, FilterValue>,
+    columns: Option<Vec<&'static str>>,
+    query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
+    limit: Option<u64>,
+    paginated: bool,
+    with_actions: bool,
 }
 
 impl<R: ModelResource> TableWidget<R> {
@@ -55,9 +66,35 @@ impl<R: ModelResource> TableWidget<R> {
                 sort: None,
                 per_page: None,
                 filters: BTreeMap::new(),
+                columns: None,
+                query: None,
+                limit: None,
+                paginated: true,
+                with_actions: false,
             },
             resource: PhantomData,
         }
+    }
+
+    /// Shows only `columns` of the table, in this order, such as `(Comment::body, Comment::created_at)`.
+    /// A column that the table doesn't show the user stays hidden.
+    pub fn columns(mut self, columns: impl IntoModelColumns<R::Model>) -> Self {
+        self.defaults.columns = Some(columns.into_names());
+        self
+    }
+
+    /// Narrows the records to those that `query` keeps of the resource's query scope for the user,
+    /// such as `|query| query.filter(Comment::status.eq(Status::Pending))`. The table's search,
+    /// filters and sort apply within them. The closure captures what it reads of the widget's
+    /// context.
+    pub fn query(mut self, query: impl Fn(ModelQueryOf<R>) -> ModelQueryOf<R> + Send + Sync + 'static) -> Self
+    where
+        R::Model: HasQuery,
+    {
+        self.defaults.query = Some(Box::new(move |model_query: ModelQuery| {
+            ModelQuery::new(query(model_query.downcast()))
+        }));
+        self
     }
 
     /// Sorts the records by `column`, a sortable column of the table, rather than by the table's
@@ -79,6 +116,28 @@ impl<R: ModelResource> TableWidget<R> {
         self
     }
 
+    /// Shows the first page of the records alone, without a pager: as many as
+    /// [`limit`](Self::limit) says, or else a page of the table's default size.
+    pub fn without_pagination(mut self) -> Self {
+        self.defaults.paginated = false;
+        self
+    }
+
+    /// Shows at most `limit` records, the first of the sort, without a pager, such as the five
+    /// latest orders.
+    pub fn limit(mut self, limit: u64) -> Self {
+        self.defaults.limit = Some(limit);
+        self.defaults.paginated = false;
+        self
+    }
+
+    /// Offers the table's record actions on each row, which run and are authorized as they are on
+    /// the resource's list.
+    pub fn with_actions(mut self) -> Self {
+        self.defaults.with_actions = true;
+        self
+    }
+
     /// Sets the table's filter named `name` to `value`, such as from the dashboard's filters, unless
     /// the query string sets the table's filters.
     pub fn filter(mut self, name: &str, value: impl Into<FilterValue>) -> Self {
@@ -86,6 +145,9 @@ impl<R: ModelResource> TableWidget<R> {
         self
     }
 }
+
+/// The query of the model of the resource `R`, `laravel::db::Builder<R::Model>`.
+pub type ModelQueryOf<R> = <<R as ModelResource>::Model as HasQuery>::Query;
 
 impl<R: ModelResource> Default for TableWidget<R> {
     fn default() -> Self {
@@ -113,15 +175,16 @@ impl<R: ModelResource> WidgetContent for TableWidget<R> {
 }
 
 /// A table widget's data: its resource's schema and a page of its records, as a relation manager's
-/// tab receives them, without actions.
+/// tab receives them, with the record actions that the widget offers, and whether it has a pager.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TablePage {
     resource: schema::Resource,
     records: Value,
     can: BTreeMap<String, crate::resource::Abilities>,
-    record_actions: BTreeMap<String, ()>,
+    record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
     query: TableQuery,
+    paginated: bool,
 }
 
 /// The page of the table widget's records for `user` that `query_string`, its own query string, asks
@@ -144,9 +207,21 @@ pub(crate) async fn page<U: PanelUser>(
         }
     }
     let mut schema = resource.index_schema(user, &related).await?;
-    schema.table.record_actions.clear();
+    if !defaults.with_actions {
+        schema.table.record_actions.clear();
+    }
     schema.table.toolbar_actions.clear();
     schema.table.header_actions.clear();
+    if let Some(names) = &defaults.columns {
+        let mut columns = std::mem::take(&mut schema.table.columns);
+        schema.table.columns = names
+            .iter()
+            .filter_map(|name| {
+                let index = columns.iter().position(|column| column.name == *name)?;
+                Some(columns.remove(index))
+            })
+            .collect();
+    }
     let asked = TableQuery::parse(query_string);
     let (asks_sort, asks_per_page) = (asked.sort.is_some(), asked.per_page.is_some());
     let mut query = asked.with_defaults(&schema.table, query_string);
@@ -163,13 +238,31 @@ pub(crate) async fn page<U: PanelUser>(
     if !form_urlencoded::parse(query_string.as_bytes()).any(|(key, _)| key.starts_with("filter[")) {
         query.filters.extend(defaults.filters);
     }
-    let IndexRecords { records, can, .. } = resource.index(user, query.clone()).await?;
+    let limit = match defaults.paginated {
+        true => None,
+        false => Some(
+            defaults
+                .limit
+                .unwrap_or_else(|| query.per_page.unwrap_or(schema.table.default_pagination_page_option)),
+        ),
+    };
+    let narrowing = Narrowing::new(defaults.query, limit);
+    let IndexRecords {
+        records,
+        can,
+        record_actions,
+        ..
+    } = resource.index(user, query.clone(), narrowing).await?;
     Ok(TablePage {
         resource: schema,
         records,
         can,
-        record_actions: BTreeMap::new(),
+        record_actions: match defaults.with_actions {
+            true => record_actions,
+            false => BTreeMap::new(),
+        },
         query,
+        paginated: defaults.paginated,
     })
 }
 

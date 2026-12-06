@@ -1,11 +1,11 @@
-use halogen::widgets::{ChartWidget, Context, Dataset, Widget};
+use halogen::widgets::{ChartWidget, Context, Partition, Widget};
 use laravel::time::{Timestamp, civil};
 
 use crate::admin::dashboard::DashboardFilters;
 use crate::models::{Category, Post, User};
 
-/// The published posts of each top-level section, of those that the user may list: all of them, or
-/// those published on the days that the filters name.
+/// The published posts of each section that has any, of those that the user may list: all of them,
+/// or those published on the days that the filters name, counted in one grouped query.
 pub struct PostsByCategory;
 
 impl Widget for PostsByCategory {
@@ -24,26 +24,16 @@ impl Widget for PostsByCategory {
                 Some((start_of(from)?, start_of(to.tomorrow()?)?))
             }
         };
-        let sections = Category::query()
-            .filter(Category::parent_id.is_null())
-            .order_by(Category::name.asc())
-            .get()
+        let posts = context.scope::<Post>(Post::query()).filter(Post::published.eq(true));
+        let posts = match days {
+            Some((from, to)) => posts.filter(Post::published_at.ge(from) & Post::published_at.lt(to)),
+            None => posts,
+        };
+        // A post's section is its category; its subsection is apart, in `subcategory_id`.
+        let sections = Partition::count(posts, Post::category_id)
+            .labels(Category::name)
             .await?;
-        let mut counts = Vec::with_capacity(sections.len());
-        for section in &sections {
-            let posts = context
-                .scope::<Post>(Post::query())
-                .filter(Post::category_id.eq(section.id))
-                .filter(Post::published.eq(true));
-            let posts = match days {
-                Some((from, to)) => posts.filter(Post::published_at.ge(from) & Post::published_at.lt(to)),
-                None => posts,
-            };
-            counts.push(posts.count().await? as f64);
-        }
-        Ok(ChartWidget::doughnut()
-            .labels(sections.into_iter().map(|section| section.name))
-            .dataset(Dataset::new("Posts", counts)))
+        Ok(ChartWidget::doughnut().partition("Posts", &sections))
     }
 }
 

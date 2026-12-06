@@ -23,7 +23,7 @@ use crate::http::precognition::{self, Precognition};
 use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
-use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQuery, Update};
+use crate::resource::{FormRecord, IndexRecords, Narrowing, RecordPage, SavedRecord, TableQuery, Update};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::{Notification, Panel, Resource};
@@ -275,7 +275,7 @@ async fn manager_page<U: PanelUser>(
         bulk_actions,
         record_versions,
         ..
-    } = manager.index(user, query.clone()).await?;
+    } = manager.index(user, query.clone(), Narrowing::default()).await?;
     if read_only {
         schema.table.record_actions = schema
             .table

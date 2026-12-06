@@ -5,7 +5,8 @@ use crate::admin::dashboard::DashboardFilters;
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, User};
 
-/// The comments waiting for a moderator, newest first, in the moderation queue's own table.
+/// The comments waiting for a moderator, newest first, in the moderation queue's own table, with its
+/// row actions, so that a moderator approves one from the dashboard as from the queue.
 pub struct PendingComments;
 
 impl Widget for PendingComments {
@@ -18,6 +19,7 @@ impl Widget for PendingComments {
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<CommentResource>> {
         Ok(TableWidget::new()
             .filter(TAB, "pending")
-            .default_sort(Comment::created_at, SortDirection::Desc))
+            .default_sort(Comment::created_at, SortDirection::Desc)
+            .with_actions())
     }
 }

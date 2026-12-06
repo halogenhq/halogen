@@ -1,12 +1,14 @@
-use halogen::widgets::{Context, Interval, Stat, StatsOverviewWidget, Trend, Widget};
+use halogen::widgets::{Context, Interval, ListUrl, Stat, StatsOverviewWidget, Trend, Widget};
 use halogen::{Color, Icon};
 use laravel::time::Timestamp;
 
 use crate::admin::dashboard::DashboardFilters;
+use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentStatus, Meetup, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
-/// The editor-in-chief's morning: the subscribers with their 30-day trend, for those who may see
-/// the readers, the comments waiting for a moderator, and the meetups ahead.
+/// The editor-in-chief's morning: the readers who subscribed over the last 30 days against the 30
+/// before, with their daily trend, for those who may see the readers; the comments waiting for a
+/// moderator, which lead to the moderation queue's Pending tab; and the meetups ahead.
 pub struct AudienceOverview;
 
 impl Widget for AudienceOverview {
@@ -25,10 +27,10 @@ impl Widget for AudienceOverview {
             stats.push(
                 Stat::count::<Subscriber>()
                     .query(subscribed())
-                    .label("Subscribers")
+                    .label("New subscribers")
+                    .compare_previous(Subscriber::created_at, 30)
                     .await?
-                    .description("New each day over 30 days")
-                    .description_icon(Icon::TrendingUp)
+                    .icon(Icon::Users)
                     .color(Color::Success)
                     .chart(trend.iter().map(|day| day.aggregate)),
             );
@@ -37,7 +39,9 @@ impl Widget for AudienceOverview {
             Stat::count::<Comment>()
                 .query(Comment::query().filter(Comment::status.eq(CommentStatus::Pending)))
                 .label("Pending comments")
-                .await?,
+                .await?
+                .icon(Icon::MessageSquare)
+                .url(ListUrl::<CommentResource>::new().tab("pending").url()?),
         );
         stats.push(
             Stat::count::<Meetup>()

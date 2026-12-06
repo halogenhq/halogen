@@ -14,6 +14,7 @@ use serde_json::Value;
 #[cfg(feature = "custom-components")]
 use ts_rs::TS;
 
+use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
 use crate::action::Input;
 use crate::http::PanelUser;
@@ -73,6 +74,14 @@ pub trait Widget: Send + Sync + 'static {
 
     /// The text under its heading.
     const DESCRIPTION: Option<&'static str> = None;
+
+    /// The heading above it for the user of `context`, with the page's filters, such as one that
+    /// names the days they count: [`HEADING`](Self::HEADING) unless implemented. It runs with the
+    /// page, before the widget's content.
+    fn heading(context: &Context<'_, Self>) -> Option<String> {
+        let _ = context;
+        Self::HEADING.map(Into::into)
+    }
 
     /// What the widget shows to the user of `context`, with the page's filters, and on a resource's
     /// page, its table's query or its record's key.
@@ -184,9 +193,20 @@ pub struct Context<'a, W: Widget + ?Sized> {
     user: &'a W::User,
     filters: &'a W::Filters,
     location: &'a Location,
+    query: &'a str,
 }
 
 impl<W: Widget + ?Sized> Context<'_, W> {
+    /// The option of the chart's filter `F` that the viewer picked, which the query string carries
+    /// as `{widget}[filter]=value`, or `F`'s default when they picked none, or one that `F` doesn't
+    /// have. The chart offers `F`'s options through [`ChartWidget::filter`](super::ChartWidget::filter).
+    pub fn chart_filter<F: ChartFilter>(&self) -> F {
+        form_urlencoded::parse(self.query.as_bytes())
+            .find(|(key, _)| key == "filter")
+            .and_then(|(_, value)| F::VALUES.iter().find(|option| filter_value(*option) == value).cloned())
+            .unwrap_or_default()
+    }
+
     /// The user the widget shows to.
     pub fn user(&self) -> &W::User {
         self.user
@@ -231,9 +251,17 @@ pub struct WidgetOptions<U> {
     cache: Option<(Span, Span)>,
     eager: bool,
     column_span: Breakpoints<ColumnSpan>,
+    placeholder_height: Option<u32>,
 }
 
 impl<U: Send + Sync + 'static> WidgetOptions<U> {
+    /// Holds the widget's place at `pixels` tall while its data loads, rather than at the height
+    /// that its kind takes, so that the page doesn't move when the data comes.
+    pub fn placeholder_height(mut self, pixels: u32) -> Self {
+        self.placeholder_height = Some(pixels);
+        self
+    }
+
     /// Shows the widget only to the users whom `ability`, a policy method such as
     /// `AdminPolicy::view_revenue`, allows. A user it denies neither sees the widget nor receives its
     /// data, and its content never runs for them, which every reload of its data checks again.
@@ -280,7 +308,9 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     }
 }
 
-type ContentFn<U, F> = fn(Arc<Panel<U>>, U, Arc<F>, Location) -> BoxFuture<'static, Data>;
+type ContentFn<U, F> = fn(Arc<Panel<U>>, U, Arc<F>, Location, String) -> BoxFuture<'static, Data>;
+
+type HeadingFn<U, F> = fn(&Panel<U>, &U, &F, &Location, &str) -> Option<String>;
 
 /// A widget as [`Widgets`] lists it, with its options and its type erased.
 pub struct WidgetConfiguration<U, F = ()> {
@@ -288,7 +318,7 @@ pub struct WidgetConfiguration<U, F = ()> {
     type_name: &'static str,
     component: &'static str,
     custom: bool,
-    heading: Option<&'static str>,
+    heading: HeadingFn<U, F>,
     description: Option<&'static str>,
     model: Option<TypeId>,
     options: WidgetOptions<U>,
@@ -319,6 +349,7 @@ impl<U> Clone for WidgetOptions<U> {
             cache: self.cache,
             eager: self.eager,
             column_span: self.column_span,
+            placeholder_height: self.placeholder_height,
         }
     }
 }
@@ -374,13 +405,14 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
             cache: None,
             eager: false,
             column_span: W::Content::column_span(),
+            placeholder_height: None,
         });
         self.widgets.push(WidgetConfiguration {
             name,
             type_name,
             component: W::Content::COMPONENT,
             custom: <W::Content as sealed::Sealed>::CUSTOM,
-            heading: W::HEADING,
+            heading: heading::<W>,
             description: W::DESCRIPTION,
             model: W::Content::model(),
             options,
@@ -406,6 +438,7 @@ fn content<W: Widget>(
     user: W::User,
     filters: Arc<W::Filters>,
     location: Location,
+    query: String,
 ) -> BoxFuture<'static, Data> {
     Box::pin(async move {
         let context = Context::<W> {
@@ -413,8 +446,25 @@ fn content<W: Widget>(
             user: &user,
             filters: &filters,
             location: &location,
+            query: &query,
         };
         W::content(&context).await?.into_data()
+    })
+}
+
+fn heading<W: Widget>(
+    panel: &Panel<W::User>,
+    user: &W::User,
+    filters: &W::Filters,
+    location: &Location,
+    query: &str,
+) -> Option<String> {
+    W::heading(&Context::<W> {
+        panel,
+        user,
+        filters,
+        location,
+        query,
     })
 }
 
@@ -459,15 +509,24 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
     }
 
-    fn schema(&self) -> schema::Widget {
+    fn schema(
+        &self,
+        panel: &Panel<U>,
+        user: &U,
+        filters: &F,
+        location: &Location,
+        query_string: &str,
+    ) -> schema::Widget {
+        let query = scoped_query(query_string, &self.name);
         schema::Widget {
             name: self.name.clone(),
             component: self.component.into(),
-            heading: self.heading.map(Into::into),
+            heading: (self.heading)(panel, user, filters, location, &query),
             description: self.description.map(Into::into),
             column_span: self.options.column_span,
             polling_interval: self.options.poll.map(|interval| interval.as_millis() as u64),
             eager: self.options.eager,
+            placeholder_height: self.options.placeholder_height,
         }
     }
 
@@ -511,10 +570,13 @@ async fn resolve<U: PanelUser, F>(
     location: Location,
     query_string: String,
 ) -> laravel::Result<Value> {
-    match content(Arc::clone(&panel), user.clone(), filters, location).await?.0 {
+    let query = scoped_query(&query_string, name);
+    match content(Arc::clone(&panel), user.clone(), filters, location, query.clone())
+        .await?
+        .0
+    {
         DataKind::Json(value) => Ok(value),
         DataKind::Table(defaults) => {
-            let query = scoped_query(&query_string, name);
             serde_json::to_value(table::page(&panel, &user, defaults, &query).await?).map_err(Into::into)
         }
     }
@@ -543,7 +605,7 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
         if !widget.can_view(panel, user).await? {
             continue;
         }
-        schemas.push(widget.schema());
+        schemas.push(widget.schema(panel, user, &filters, &location, query_string));
         let (widget_, panel, user) = (widget.clone(), Arc::clone(&shared), user.clone());
         let (filters, location, query_string) = (Arc::clone(&filters), location.clone(), query_string.to_owned());
         let prop = inertia::lazy(async move || widget_.data(panel, user, filters, location, query_string).await);
