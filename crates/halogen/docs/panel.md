@@ -16,6 +16,7 @@
 - [Languages](#languages)
 - [Time zones](#time-zones)
 - [Requests and writes](#requests-and-writes)
+- [Form defaults](#form-defaults)
 - [The dashboard](#the-dashboard)
 - [Widgets](#widgets)
 - [Schema pages](#schema-pages)
@@ -34,6 +35,7 @@ The Forge, Halogen's reference application, is a software magazine whose staff r
 
 ```rust
 # use app::*;
+use halogen::form::FormDefaults;
 use halogen::{
     AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
     ThemeColor,
@@ -97,6 +99,7 @@ pub fn panel() -> Panel<User> {
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar(User::avatar_url)
         .unsaved_changes_alerts()
+        .form_defaults(FormDefaults::new().without_seconds())
         .error_notification(
             StatusCode::PAYLOAD_TOO_LARGE,
             "Too large to save",
@@ -134,7 +137,7 @@ pub fn panel() -> Panel<User> {
 
 The whole panel is one chain of builder calls. The renderer, the resources, the pages, the dashboard and the plugins are given by type, as in `.renderer::<React>()`, `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel constructs each of them itself. Any value that may differ from one deployment to the next takes either a `&'static str` or an owned `String`, so it can come from the configuration or the environment: the path, the brand name, the URLs of the logos, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of navigation and user menu items, and the widths of the sidebar.
 
-The sections below follow a user through the panel: the renderer that draws it, logging in, how the pages look, finding the way around, working from the keyboard, what happens when something goes wrong, the language and the clock, and finally the content. Every option is listed in [the reference](#reference).
+The sections below follow a user through the panel: the renderer that draws it, logging in, how the pages look, finding the way around, working from the keyboard, what happens when something goes wrong, the language and the clock, how its forms behave, and finally the content. Every option is listed in [the reference](#reference).
 
 ## The renderer
 
@@ -428,6 +431,15 @@ The following options govern how the panel handles requests and writes:
 - `files_disk("local")` names the private disk for the panel's own files, the uploads waiting for a save and the files of exports and imports, in place of the default disk. `allow_public_files_disk()` accepts a public disk (see [Security](security.md#exports-and-imports)).
 - `path("/backoffice")` mounts the panel under another path than `/admin`.
 
+## Form defaults
+
+`form_defaults(FormDefaults::new()..)` sets how the fields of the panel's forms behave unless a field says otherwise: the forms of resources and relation managers, of schema pages and the profile, of action modals and of the dashboard's filters. `FormDefaults::new()` holds the defaults that a panel has without the call, and each method changes one of them:
+
+- `without_seconds()` leaves the seconds out of every `DateTimePicker` and `TimePicker`, so users set times to the minute. A picker's `seconds()` puts them back, and its `without_seconds()` leaves them out of a single picker in a panel that shows them (see [Dates and times](fields.md#dates-and-times)). The Forge schedules its posts, meetups, agenda slots and issues to the minute.
+- `without_trim()` keeps the whitespace at the start and end of what users type. Otherwise, a `TextInput`, a `Textarea` and a `TagsInput` trim their text before the form validates it, so that a value of spaces alone fails `required` and the spaces around a pasted value aren't stored. A field's `trim()` and `without_trim()` override the panel, and a password is never trimmed (see [Trimming and stripping](fields.md#trimming-and-stripping)).
+
+A field's own modifier always wins over the panel's default, and a form built outside a request, such as one that a test or a console command builds, takes the defaults of `FormDefaults::new()`.
+
 ## The dashboard
 
 The panel's home page is its dashboard: a grid of [widgets](#widgets), optionally with a form of filters above them that the widgets read. A panel without a dashboard shows links to its pages there instead. A dashboard is a type that implements `Dashboard`, registered with `.dashboard::<AdminDashboard>()`. Its filters are a struct that derives `halogen::Input`, like an action's input. The Forge's filters narrow its charts to a range of days:
@@ -701,6 +713,7 @@ A notification sent inside a write's transaction is stored only if the write com
 | `translations`, `locale`, `locale_using`, `catalog` | [Languages](#languages). |
 | `timezone`, `timezone_using` | [Time zones](#time-zones). |
 | `database_transactions`, `resource_create_page_redirect`, `resource_edit_page_redirect`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
+| `form_defaults` | The [defaults](#form-defaults) of the fields of every form. |
 | `dashboard` | The [dashboard](#the-dashboard). |
 | `resource::<PostResource>()` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |

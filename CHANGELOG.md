@@ -23,6 +23,12 @@ The first public release.
   - `Select::relationship`, with server-side option search authorized by the related resource.
   - Fields bind to typed model columns through `halogen::columns!(Model)`, so a field on the wrong column type fails to compile.
   - Validation is declared on the builders: `required`, `required_on`, `unique`, `max_length`, `regex` and more. It produces server rules and client hints.
+  - Text is trimmed before validation, a default that `Panel::form_defaults(FormDefaults::new().without_trim())` or a field's `without_trim()` turns off, and `strip_characters([..])` removes characters as well.
+  - `Panel::form_defaults(FormDefaults::new()..)` sets the panel's form defaults, such as pickers `without_seconds()`, which a picker's `seconds()` overrides.
+  - Every field takes `default_with(|user| ..)`, a default for the user who opens the create page.
+  - `after_state_hydrated` and `mutate_dehydrated_state` change a field's value as the form fills and once it validates, typed by the column; `dehydrated_when_hidden()` keeps a hidden field's value.
+  - `Derive::Uppercase`, `Derive::Trim` and `derive_from_template(columns, "{} | {}")` join the derivations.
+  - `Form::disabled_when(..)` makes an edit form read-only over its stored record, and a resource's `form_locked(record, user)` does so with a reason, refusing a save with `409`.
 - **Tables**
   - Columns: `TextColumn`, `BadgeColumn`, `BooleanColumn`, `DateColumn`.
   - Filters: `TernaryFilter`, `SelectFilter`, with static or relationship options.
@@ -44,6 +50,8 @@ The first public release.
   - The command palette is UI SDK's `Command`, with fuzzy matching on labels and keywords.
   - Keyboard shortcuts run on UI SDK's shortcuts. The shortcut sheet lists them from its registry, and they pause while a dialog is open.
   - `TagsInput` is a multiple `Combobox` with chips and free values.
+- **A form's inputs without a column are typed extra inputs.** A resource declares them with `input = PostInput` on a `#[derive(halogen::Input)]` struct, a field binds to one as to a column, such as `TextInput::new(StaffInput::password_confirmation)`, a write hook receives the struct typed before the user, and a test sets one with `FormData::set`. They replace `TextInput::virtual_field` and `FormData::set_virtual`.
+- **`Select::default_for` is `default_with`,** which every field takes.
 - **Key bindings are written in UI SDK's shortcut syntax.** An action's `key_bindings` serialize as one space-separated string, such as `p mod+shift+p`, and the panel's boot check refuses a binding that UI SDK can't match: Alt with `,`, `.` or `/`, and Shift with `,` or `.`.
 - **The panel chooses its renderer, and the framework-free half of the frontend is `@halogenhq/core` (P63, D57).** React stays the only renderer, and the panel looks and behaves as it did; what a host writes changes as follows.
   - A panel names its renderer with `.renderer::<halogen_react::React>()`, from the `halogen-react` crate beside `halogen`. A panel without one, or with a renderer built for another schema version, fails to boot.
