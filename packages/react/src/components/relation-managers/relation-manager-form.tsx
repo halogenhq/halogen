@@ -3,104 +3,206 @@ import {
     recordTitle,
     recordUrl,
     resourceCacheTag,
+    type Action,
     type FormEndpoint,
     type OptionLabels,
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
+import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
+import { modalWidth } from '@/lib/modal-width';
+
+/** The name of the submit button that saves the record and starts the form over for the next. */
+const ANOTHER = 'another';
 
 type Props = {
     /** The manager's schema, whose form the modal shows. */
     resource: Resource;
     /** The manager's URL, under which it creates and updates records and its relationship selects search. */
     managerUrl: string;
-    /** The record to edit, with its version, or none to create one. */
+    /** The record to edit or view, with its version, or none to create one. */
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
     /** The page prop of the manager's table, which a save reloads alone. */
     prop: string;
+    /** The action that opened the modal, Create or a row's Edit or View, whose slide-over and width it takes. */
+    action?: Action;
+    /** Whether the modal shows the record without saving it, as `ViewAction` opens it. */
+    readOnly?: boolean;
     /** Runs once the modal has closed and its animation has ended. */
     onClosed: () => void;
 };
 
 /**
- * A relation manager's create or edit modal: its form on a store of its own, which saves to the manager and comes back
- * to the page with the manager's table alone. It stays open with the fields' errors when the save fails, and a save
- * that another overtook asks which values to keep, as the edit page does.
+ * A relation manager's create, edit or View modal: its form on a store of its own, in a dialog or, when its action
+ * slides over, in a sheet at the side of the page. A save goes to the manager and comes back to the page with the
+ * manager's table alone. The modal stays open with the fields' errors when the save fails, and a save that another
+ * overtook asks which values to keep, as the edit page does. A create offers "Create & create another" unless the
+ * manager's table turns it off, which starts the form over, blank, once the record is saved. The View modal shows the
+ * form read-only.
  */
-export function RelationManagerForm({ resource, managerUrl, record, optionLabels, prop, onClosed }: Props) {
+export function RelationManagerForm({ action, readOnly = false, onClosed, ...props }: Props) {
+    const { resource, record } = props;
     const t = useTranslator();
     const [open, setOpen] = useState(true);
-    const endpoint: FormEndpoint = record
-        ? { method: 'patch', url: recordUrl(managerUrl, resource, record) }
-        : { method: 'post', url: managerUrl };
-    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint);
-    const title = record
-        ? t('resources.pages.edit.title', { title: recordTitle(resource, record) })
-        : t('resources.pages.create.title', { label: resource.modelLabel });
+    const [busy, setBusy] = useState(false);
+    // Each "Create & create another" starts the form over in the same modal.
+    const [round, setRound] = useState(0);
+    const title = !record
+        ? t('resources.pages.create.title', { label: resource.modelLabel })
+        : t(readOnly ? 'resources.pages.view.title' : 'resources.pages.edit.title', {
+              title: recordTitle(resource, record),
+          });
+    const root = {
+        open,
+        onOpenChange: (next: boolean) => !busy && setOpen(next),
+        onOpenChangeComplete: (next: boolean) => !next && onClosed(),
+    };
+    const form = (footer: (buttons: ReactNode) => ReactNode, className?: string) => (
+        <ManagerForm
+            key={round}
+            {...props}
+            readOnly={readOnly}
+            className={className}
+            footer={footer}
+            onBusy={setBusy}
+            onSaved={(another) => (another ? setRound((round) => round + 1) : setOpen(false))}
+            onCancel={() => setOpen(false)}
+        />
+    );
 
+    if (action?.slideOver) {
+        const rtl = document.documentElement.dir === 'rtl';
+        const side = (action.slideOverPosition === 'start') !== rtl ? 'left' : 'right';
+        return (
+            <Sheet {...root}>
+                <SheetContent side={side} className={modalWidth(action.modalWidth, 'md')}>
+                    <SheetHeader className="pe-12">
+                        <SheetTitle>{title}</SheetTitle>
+                    </SheetHeader>
+                    {form(
+                        (buttons) => (
+                            <SheetFooter className="flex-row justify-end">{buttons}</SheetFooter>
+                        ),
+                        'px-4',
+                    )}
+                </SheetContent>
+            </Sheet>
+        );
+    }
     return (
-        <Dialog
-            open={open}
-            onOpenChange={(next) => !store.processing && setOpen(next)}
-            onOpenChangeComplete={(next) => !next && onClosed()}
-        >
-            <DialogContent className="sm:max-w-2xl!">
+        <Dialog {...root}>
+            <DialogContent className={modalWidth(action?.modalWidth, '2xl')}>
                 <DialogHeader className="pe-8">
                     <DialogTitle>{title}</DialogTitle>
                 </DialogHeader>
-                <form
-                    className="contents"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        store.submit(endpoint.method, endpoint.url, {
-                            only: [prop],
-                            preserveScroll: true,
-                            invalidateCacheTags: resourceCacheTag(resource.slug),
-                            onSuccess: (page) => !failed(page) && setOpen(false),
-                        });
-                    }}
-                >
-                    <FieldGroup className="min-h-0 flex-1 overflow-y-auto">
-                        <FormRenderer
-                            store={store}
-                            resourceUrl={managerUrl}
-                            optionLabels={optionLabels}
-                            columns={resource.form.columns}
-                        />
-                    </FieldGroup>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={store.processing}
-                            onClick={() => setOpen(false)}
-                        >
-                            {t('actions.cancel')}
-                        </Button>
-                        <Button type="submit" disabled={store.processing} aria-busy={store.processing || undefined}>
-                            {store.processing && <LoaderCircleIcon className="animate-spin" />}
-                            {t(record ? 'resources.form.save' : 'resources.form.create')}
-                        </Button>
-                    </DialogFooter>
-                </form>
-                {store.conflicts.length > 0 && (
-                    <ConflictDialog
-                        conflicts={store.conflicts}
-                        onResolve={store.resolveConflicts}
-                        onDismiss={store.dismissConflicts}
-                    />
-                )}
+                {form((buttons) => (
+                    <DialogFooter>{buttons}</DialogFooter>
+                ))}
             </DialogContent>
         </Dialog>
+    );
+}
+
+type FormProps = Omit<Props, 'action' | 'onClosed'> & {
+    readOnly: boolean;
+    /** The classes of the fields' area. */
+    className?: string;
+    /** The modal's footer around the form's buttons. */
+    footer: (buttons: ReactNode) => ReactNode;
+    /** Tells the modal whether a save runs, which keeps it open meanwhile. */
+    onBusy: (busy: boolean) => void;
+    /** Runs once the record is saved, with whether the user asked to create another. */
+    onSaved: (another: boolean) => void;
+    onCancel: () => void;
+};
+
+/** The modal's form and its buttons, on a store that starts from the record, or blank for a create. */
+function ManagerForm({
+    resource,
+    managerUrl,
+    record,
+    optionLabels,
+    prop,
+    readOnly,
+    className,
+    footer,
+    onBusy,
+    onSaved,
+    onCancel,
+}: FormProps) {
+    const t = useTranslator();
+    const endpoint: FormEndpoint = record
+        ? { method: 'patch', url: recordUrl(managerUrl, resource, record) }
+        : { method: 'post', url: managerUrl };
+    const operation = readOnly ? 'view' : record ? 'edit' : 'create';
+    const store = useFormStore(resource.form.components, operation, record, readOnly ? undefined : endpoint);
+    useEffect(() => onBusy(store.processing), [store.processing]);
+    const another = !record && !readOnly && resource.table.createAnother === true;
+
+    const buttons = readOnly ? (
+        <Button type="button" variant="outline" onClick={onCancel}>
+            {t('relation_managers.close')}
+        </Button>
+    ) : (
+        <>
+            <Button type="button" variant="outline" disabled={store.processing} onClick={onCancel}>
+                {t('actions.cancel')}
+            </Button>
+            {another && (
+                <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing}>
+                    {t('resources.form.create_another')}
+                </Button>
+            )}
+            <Button type="submit" disabled={store.processing} aria-busy={store.processing || undefined}>
+                {store.processing && <LoaderCircleIcon className="animate-spin" />}
+                {t(record ? 'resources.form.save' : 'resources.form.create')}
+            </Button>
+        </>
+    );
+
+    return (
+        <form
+            className="contents"
+            onSubmit={(event) => {
+                event.preventDefault();
+                if (readOnly) return;
+                const submitter = (event.nativeEvent as SubmitEvent).submitter;
+                const again = submitter?.getAttribute('name') === ANOTHER;
+                store.submit(endpoint.method, endpoint.url, {
+                    only: [prop],
+                    preserveScroll: true,
+                    invalidateCacheTags: resourceCacheTag(resource.slug),
+                    onSuccess: (page) => !failed(page) && onSaved(again),
+                });
+            }}
+        >
+            <FieldGroup className={cn('min-h-0 flex-1 overflow-y-auto', className)}>
+                <FormRenderer
+                    store={store}
+                    resourceUrl={managerUrl}
+                    optionLabels={optionLabels}
+                    columns={resource.form.columns}
+                />
+            </FieldGroup>
+            {footer(buttons)}
+            {store.conflicts.length > 0 && (
+                <ConflictDialog
+                    conflicts={store.conflicts}
+                    onResolve={store.resolveConflicts}
+                    onDismiss={store.dismissConflicts}
+                />
+            )}
+        </form>
     );
 }

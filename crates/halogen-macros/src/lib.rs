@@ -380,12 +380,19 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// The owner is authorized as its page is, by its resource: `update` on the edit page, and `view` on
 /// the View page, whose managers are read-only.
 ///
-/// Optional functions list the table's actions: `fn header_actions(actions: HeaderActions<Self>) ->
-/// HeaderActions<Self>`, with `CreateAction` by default, and `AttachAction` and `AssociateAction`; and
-/// `fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self>`, with `EditAction` and
-/// `DeleteAction` by default, and `DetachAction` and `DissociateAction`. Attaching and detaching
-/// compile only for a `#[belongs_to_many]` relation; associating and dissociating write the related
-/// records' foreign key, which `foreign_key` names, and dissociating needs it nullable.
+/// Optional functions list the table's actions:
+///
+/// - `fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self>`, with `CreateAction` by
+///   default, and `AttachAction` and `AssociateAction`, whose modals `add_with` sets.
+/// - `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, the rows' `halogen::Actions`, with
+///   `EditAction` and `DeleteAction` by default, and `ViewAction`, `DetachAction`, `DissociateAction`
+///   and the host's own, as `impl Action<PostsRelationManager> for Publish`.
+/// - `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>`, the selection's, with
+///   `DetachBulkAction`, `DissociateBulkAction`, `DeleteBulkAction` and the host's own.
+///
+/// A host action runs under its own `authorize` and the related policy's `update`. Attaching and
+/// detaching compile only for a `#[belongs_to_many]` relation; associating and dissociating write the
+/// related records' foreign key, which `foreign_key` names, and dissociating needs it nullable.
 ///
 /// Arguments:
 ///

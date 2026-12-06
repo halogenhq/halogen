@@ -198,8 +198,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     };
     // Without its own lists, a resource shows Edit and Delete in each row's menu, offers Delete on
     // the selected records, View and Delete in the edit page's header, Edit in the View page's, and
-    // its import and export in the list's. A relation manager shows Edit and Delete in each row, and
-    // Create in its header.
+    // its import and export in the list's. A relation manager shows Edit and Delete in each row,
+    // nothing to select, and Create in its header.
     let lists = |name: &str, kind: &str, module: &str, generic: &str, default: TokenStream| match function(name) {
         Some(actions) if manager.is_some() && name.ends_with("_header_actions") => Err(syn::Error::new_spanned(
             &actions.sig.ident,
@@ -387,14 +387,21 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(_) => {
             let record_actions = lists(
                 "record_actions",
-                "RecordActions",
-                "relation_manager",
+                "Actions",
+                "action",
                 "<Self>",
                 quote!(
-                    ::halogen::relation_manager::RecordActions::new()
+                    ::halogen::action::Actions::new()
                         .add::<::halogen::action::EditAction>()
                         .add::<::halogen::action::DeleteAction>()
                 ),
+            )?;
+            let toolbar_actions = lists(
+                "toolbar_actions",
+                "BulkActions",
+                "action",
+                "<Self>",
+                quote!(::halogen::action::BulkActions::new()),
             )?;
             let header_actions = lists(
                 "header_actions",
@@ -405,7 +412,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             )?;
             quote! {
                 let record_actions = #record_actions;
+                let toolbar_actions = #toolbar_actions;
                 let header_actions = #header_actions;
+                // A manager's rows run actions on their records, and its header runs its own.
+                for name in record_actions.record_less_names() {
+                    problems.push(::std::format!(
+                        "{}'s `record_actions` shows `{name}`, which runs on no record: a relation manager's rows \
+                         run actions on their records",
+                        ::core::stringify!(#resource),
+                    ));
+                }
             }
         }
     };
@@ -1012,7 +1028,31 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 })
             }
         },
-        Some(_) => quote!(),
+        // A manager's rows open their modals on the related records that it reaches, as a resource's
+        // rows do on its own; a host action that changes the record needs the related policy's
+        // `update` on it too.
+        Some(_) => quote! {
+            fn action_modal<'a>(
+                &'a self,
+                user: &'a #user,
+                key: &'a str,
+                action: &'a str,
+                input: ::core::option::Option<Map<String, Value>>,
+                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::ActionModal> {
+                ::std::boxed::Box::pin(async move {
+                    let scope = self.current_scope();
+                    let first = action.split('.').next().unwrap_or_default();
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), first);
+                    let record = trace.query(find(user, key, scope)).await?;
+                    if ::halogen::relation_manager::needs_update(first) {
+                        allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                    }
+                    let relationships = ::halogen::action::Relationships::new(self, related);
+                    self.record_actions.modal(user, &record, &to_json(&record)?, action, input, &relationships).await
+                })
+            }
+        },
     };
 
     let construct_fields = quote!(#construct_fields infolist, export, import, problems,);
@@ -3580,6 +3620,150 @@ pub struct Mode {
     pub doctor: TokenStream,
 }
 
+/// The functions that run a bulk action on the selected records, which a resource and a relation
+/// manager share: beside the action's own `authorize`, `allows` is whether the user may run it on
+/// `record`, and `write` runs it on the locked `record`.
+pub(crate) fn bulk_items(context: &Context, allows: TokenStream, write: TokenStream) -> TokenStream {
+    let Context { resource, user, .. } = *context;
+    quote! {
+        /// Runs a bulk action on the selected record whose route key is `key`, read again, locked,
+        /// and authorized again inside its run's transaction, as a record action's is: `false` when
+        /// it is gone, or the action no longer allows it.
+        async fn run_bulk_key(
+            slug: &str,
+            user: &#user,
+            run: &::halogen::macro_support::BulkRun<'_, #resource>,
+            trace: ::halogen::macro_support::Trace<'_>,
+            key: &str,
+            scope: Scope<'_>,
+        ) -> ::laravel::Result<bool> {
+            let ::core::option::Option::Some(mut record) = find_locked(user, key, scope).await? else {
+                return ::core::result::Result::Ok(false);
+            };
+            if !trace.authorize(run.allows(user, &record)).await? || !#allows {
+                return ::core::result::Result::Ok(false);
+            }
+            let before = ::core::clone::Clone::clone(&record);
+            #write
+            bulk_action_ran(slug, user, run.name(), &before, &record).await?;
+            ::core::result::Result::Ok(true)
+        }
+
+        /// Dispatches `BulkActionRan` with what the bulk action named `action` changed in the form's
+        /// columns of `record`, which was `before`.
+        async fn bulk_action_ran(
+            slug: &str,
+            user: &#user,
+            action: &str,
+            before: &ResourceModel,
+            record: &ResourceModel,
+        ) -> ::laravel::Result<()> {
+            let (panel, actor) = ::halogen::macro_support::origin(user)?;
+            ::laravel::event::dispatch(::halogen::events::BulkActionRan {
+                panel,
+                resource: ::std::string::String::from(slug),
+                key: key_value(record)?,
+                actor,
+                action: ::std::string::String::from(action),
+                changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
+            })
+            .await
+        }
+    }
+}
+
+/// The body of `run_bulk_action`, which a resource and a relation manager share: each runs its
+/// `toolbar_actions` on the records of its scope, with `bulk_items`' functions.
+pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, allows: &TokenStream) -> TokenStream {
+    quote! {
+        let bulk_action = self.toolbar_actions.find(action)?;
+        let slug = ::halogen::Resource::<#user>::slug(self);
+        let trace = ::halogen::macro_support::Trace::new(slug, bulk_action.name());
+        bulk_action.throttle(user, slug).await?;
+        let relationships = ::halogen::action::Relationships::new(self, related);
+        let run = bulk_action.prepare(user, input, &relationships).await?;
+        let enabled = #database_transactions;
+        let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+        let mut outcome = run.outcome(keys.len());
+        // An atomic run and a collection's run take the records that the action allows together,
+        // in one transaction, once the selection is read.
+        let together = run.is_atomic() || run.handles_all();
+        let mut allowed = ::std::vec::Vec::new();
+        for chunk in keys.chunks(::halogen::macro_support::BULK_CHUNK) {
+            let keys: ::std::vec::Vec<RouteKey> =
+                chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
+            let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
+            for record in records {
+                if !trace.authorize(run.allows(user, &record)).await? || !#allows {
+                    continue;
+                }
+                let key = route_key(&to_json(&record)?)?;
+                if together {
+                    allowed.push(key);
+                    continue;
+                }
+                // A run that fails, such as a delete that a foreign key restricts, rolls its
+                // record back, so that the summary still tells what the others did.
+                let ran = transaction(enabled, async || run_bulk_key(slug, user, &run, trace, &key, scope).await).await;
+                outcome.record(ran);
+            }
+        }
+        if allowed.is_empty() {
+            return ::core::result::Result::Ok(outcome);
+        }
+        if run.handles_all() {
+            let ran = transaction(enabled, async || {
+                let mut records = ::std::vec::Vec::with_capacity(allowed.len());
+                for key in &allowed {
+                    let ::core::option::Option::Some(record) = find_locked(user, key, scope).await? else {
+                        continue;
+                    };
+                    if trace.authorize(run.allows(user, &record)).await? && #allows {
+                        records.push(record);
+                    }
+                }
+                let before = ::core::clone::Clone::clone(&records);
+                let result = trace.write(run.run_all(user, &mut records)).await?;
+                for (before, record) in before.iter().zip(&records) {
+                    bulk_action_ran(slug, user, run.name(), before, record).await?;
+                }
+                ::core::result::Result::Ok((records.len(), result))
+            })
+            .await;
+            match ran {
+                ::core::result::Result::Ok((count, result)) => outcome.collect(count, result),
+                ::core::result::Result::Err(error) => outcome.roll_back(allowed.len() as u64, &error),
+            }
+            return ::core::result::Result::Ok(outcome);
+        }
+        // Each record of an atomic run writes in a savepoint of the run's transaction, so that a
+        // `Skip` rolls back its record alone, and any other error the whole run, which then
+        // fails every record that it didn't skip. The run promises that, so it takes its
+        // transaction even where the resource's writes run without one.
+        let mut skipped = 0;
+        let ran = transaction(true, async || {
+            for key in &allowed {
+                match transaction(true, async || run_bulk_key(slug, user, &run, trace, key, scope).await).await {
+                    ::core::result::Result::Err(error) if !error.is::<::halogen::action::Skip>() => {
+                        return ::core::result::Result::Err(error);
+                    }
+                    ::core::result::Result::Ok(true) => outcome.record(::core::result::Result::Ok(true)),
+                    ran => {
+                        skipped += 1;
+                        outcome.record(ran);
+                    }
+                }
+            }
+            ::core::result::Result::Ok(())
+        })
+        .await;
+        if let ::core::result::Result::Err(error) = ran {
+            outcome.roll_back(allowed.len() as u64 - skipped, &error);
+        }
+        ::core::result::Result::Ok(outcome)
+    }
+}
+
 /// A resource reaches the records of its `query`, under its policy, whose methods the macro calls
 /// directly.
 fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
@@ -3633,6 +3817,11 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     } else {
         (update_ability.clone(), quote!(update))
     };
+    let bulk_items = bulk_items(
+        context,
+        quote!(true),
+        quote!(trace.write(run.run(user, &mut record)).await?;),
+    );
     let items = quote! {
         impl ::halogen::ModelResource for #resource {
             type Model = #model;
@@ -3801,49 +3990,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             ::core::result::Result::Ok(result)
         }
 
-        /// Runs a bulk action on the selected record whose route key is `key`, read again, locked,
-        /// and authorized again inside its run's transaction, as a record action's is: `false` when
-        /// it is gone, or the action no longer allows it.
-        async fn run_bulk_key(
-            resource: &#resource,
-            user: &#user,
-            run: &::halogen::macro_support::BulkRun<'_, #resource>,
-            trace: ::halogen::macro_support::Trace<'_>,
-            key: &str,
-            scope: Scope<'_>,
-        ) -> ::laravel::Result<bool> {
-            let ::core::option::Option::Some(mut record) = find_locked(user, key, scope).await? else {
-                return ::core::result::Result::Ok(false);
-            };
-            if !trace.authorize(run.allows(user, &record)).await? {
-                return ::core::result::Result::Ok(false);
-            }
-            let before = ::core::clone::Clone::clone(&record);
-            trace.write(run.run(user, &mut record)).await?;
-            bulk_action_ran(resource, user, run, &before, &record).await?;
-            ::core::result::Result::Ok(true)
-        }
-
-        /// Dispatches `BulkActionRan` with what a bulk action changed in the form's columns of
-        /// `record`, which was `before`.
-        async fn bulk_action_ran(
-            resource: &#resource,
-            user: &#user,
-            run: &::halogen::macro_support::BulkRun<'_, #resource>,
-            before: &ResourceModel,
-            record: &ResourceModel,
-        ) -> ::laravel::Result<()> {
-            let (panel, actor) = ::halogen::macro_support::origin(user)?;
-            ::laravel::event::dispatch(::halogen::events::BulkActionRan {
-                panel,
-                resource: resource.labels.slug.clone(),
-                key: key_value(record)?,
-                actor,
-                action: run.name().into(),
-                changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
-            })
-            .await
-        }
+        #bulk_items
     };
     Mode {
         items,
@@ -3953,92 +4100,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         }),
         authorize_view_any: quote!(trace.authorize(#view_any).await?.authorize()?;),
         authorize_create: quote!(trace.authorize(#create_ability).await?.authorize()?;),
-        run_bulk_action: quote! {
-            let bulk_action = self.toolbar_actions.find(action)?;
-            let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), bulk_action.name());
-            bulk_action.throttle(user, &self.labels.slug).await?;
-            let relationships = ::halogen::action::Relationships::new(self, related);
-            let run = bulk_action.prepare(user, input, &relationships).await?;
-            let enabled = #database_transactions;
-            let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-            let mut outcome = run.outcome(keys.len());
-            // An atomic run and a collection's run take the records that the action allows together,
-            // in one transaction, once the selection is read.
-            let together = run.is_atomic() || run.handles_all();
-            let mut allowed = ::std::vec::Vec::new();
-            for chunk in keys.chunks(::halogen::macro_support::BULK_CHUNK) {
-                let keys: ::std::vec::Vec<RouteKey> =
-                    chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
-                let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
-                for record in records {
-                    if !trace.authorize(run.allows(user, &record)).await? {
-                        continue;
-                    }
-                    let key = route_key(&to_json(&record)?)?;
-                    if together {
-                        allowed.push(key);
-                        continue;
-                    }
-                    // A run that fails, such as a delete that a foreign key restricts, rolls its
-                    // record back, so that the summary still tells what the others did.
-                    let ran = transaction(enabled, async || run_bulk_key(self, user, &run, trace, &key, scope).await).await;
-                    outcome.record(ran);
-                }
-            }
-            if allowed.is_empty() {
-                return ::core::result::Result::Ok(outcome);
-            }
-            if run.handles_all() {
-                let ran = transaction(enabled, async || {
-                    let mut records = ::std::vec::Vec::with_capacity(allowed.len());
-                    for key in &allowed {
-                        let ::core::option::Option::Some(record) = find_locked(user, key, scope).await? else {
-                            continue;
-                        };
-                        if trace.authorize(run.allows(user, &record)).await? {
-                            records.push(record);
-                        }
-                    }
-                    let before = ::core::clone::Clone::clone(&records);
-                    let result = trace.write(run.run_all(user, &mut records)).await?;
-                    for (before, record) in before.iter().zip(&records) {
-                        bulk_action_ran(self, user, &run, before, record).await?;
-                    }
-                    ::core::result::Result::Ok((records.len(), result))
-                })
-                .await;
-                match ran {
-                    ::core::result::Result::Ok((count, result)) => outcome.collect(count, result),
-                    ::core::result::Result::Err(error) => outcome.roll_back(allowed.len() as u64, &error),
-                }
-                return ::core::result::Result::Ok(outcome);
-            }
-            // Each record of an atomic run writes in a savepoint of the run's transaction, so that a
-            // `Skip` rolls back its record alone, and any other error the whole run, which then
-            // fails every record that it didn't skip. The run promises that, so it takes its
-            // transaction even where the resource's writes run without one.
-            let mut skipped = 0;
-            let ran = transaction(true, async || {
-                for key in &allowed {
-                    match transaction(true, async || run_bulk_key(self, user, &run, trace, key, scope).await).await {
-                        ::core::result::Result::Err(error) if !error.is::<::halogen::action::Skip>() => {
-                            return ::core::result::Result::Err(error);
-                        }
-                        ::core::result::Result::Ok(true) => outcome.record(::core::result::Result::Ok(true)),
-                        ran => {
-                            skipped += 1;
-                            outcome.record(ran);
-                        }
-                    }
-                }
-                ::core::result::Result::Ok(())
-            })
-            .await;
-            if let ::core::result::Result::Err(error) = ran {
-                outcome.roll_back(allowed.len() as u64 - skipped, &error);
-            }
-            ::core::result::Result::Ok(outcome)
-        },
+        run_bulk_action: bulk_run(database_transactions, user, &quote!(true)),
         run_action: quote! {
             // The pages' header actions run here too, such as the edit page's Delete.
             let action = self

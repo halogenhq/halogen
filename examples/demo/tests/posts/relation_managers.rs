@@ -1,12 +1,13 @@
-//! A post's Tags tab: the editors attach, create, edit and detach its tags, which outlive it, while a
-//! writer sees them and changes none, and the View page's tab is read-only.
+//! A post's Tags tab: the editors attach, create, edit and detach its tags, one by one or several at
+//! once, and the tags outlive it, while a writer sees them and changes none, and the View page's tab
+//! is read-only.
 
 use app::admin::relation_managers::TagsRelationManager;
 use app::admin::resources::PostResource;
 use app::models::{Post, Tag, User};
 use halogen::Status;
-use halogen::action::{AttachAction, DetachAction};
-use halogen::events::ActionRan;
+use halogen::action::{AttachAction, DetachAction, DetachBulkAction};
+use halogen::events::{ActionRan, BulkActionRan};
 use halogen::testing::prelude::*;
 use laravel::event;
 use laravel::model::create;
@@ -100,7 +101,7 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
         .assert_status(422);
 
     let events = event::fake();
-    tags.call_action::<DetachAction>(rust.id)
+    tags.call_action::<DetachAction>(rust.id, ())
         .acting_as(&editor)
         .submitted_from(&from)
         .await
@@ -147,7 +148,7 @@ async fn the_view_pages_tags_are_read_only(app: Application) -> laravel::Result<
     // The viewer reads the post but updates nothing, so the manager's writes are forbidden.
     app.halogen()
         .relation_manager::<PostResource, TagsRelationManager>(post.id)
-        .call_action::<DetachAction>(rust.id)
+        .call_action::<DetachAction>(rust.id, ())
         .acting_as(&viewer)
         .await
         .assert_status(403);
@@ -182,7 +183,7 @@ async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> larav
     assert_eq!(states[rust.id.to_string()], json!({}));
 
     let events = event::fake();
-    tags.call_action::<DetachAction>(rust.id)
+    tags.call_action::<DetachAction>(rust.id, ())
         .acting_as(&author)
         .from(&from)
         .follow_redirects()
@@ -198,5 +199,59 @@ async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> larav
         .assert_notified(Status::Danger, "The editors curate the tags.");
     assert_eq!(linked(&post).await?, ["Rust"], "the join table is unchanged");
     events.assert_not_dispatched::<ActionRan>();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let author = User::factory().author().create().await?;
+    let post = draft(&author, "Retagged").await?;
+    let mut attached = Vec::new();
+    for (name, handle) in [("Rust", "rust"), ("Laravel", "laravel"), ("React", "react")] {
+        attached.push(
+            create!(Tag {
+                name: name,
+                handle: handle
+            })
+            .await?,
+        );
+    }
+    post.tags().attach(&attached).await?;
+    let [rust, laravel, react] = [&attached[0], &attached[1], &attached[2]];
+    let tags = app
+        .halogen()
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+
+    // The toolbar detaches the selection, which each editor's row allows.
+    let page = tags.page().acting_as(&editor).await.assert_halogen();
+    page.equals(
+        &format!("{}.resource.table.toolbarActions.0.name", tags.prop()),
+        "detach",
+    )
+    .equals(&format!("{}.bulkActions.{}", tags.prop(), rust.id), json!(["detach"]));
+
+    // A writer's selection is refused row by row, and nothing is detached.
+    tags.call_bulk_action::<DetachBulkAction>([rust.id, laravel.id], ())
+        .acting_as(&author)
+        .submitted_from(&tags.page_url())
+        .await
+        .assert_redirect();
+    assert_eq!(linked(&post).await?, ["Laravel", "React", "Rust"]);
+
+    let events = event::fake();
+    tags.call_bulk_action::<DetachBulkAction>([rust.id, laravel.id], ())
+        .acting_as(&editor)
+        .submitted_from(&tags.page_url())
+        .await
+        .assert_redirect();
+    assert_eq!(linked(&post).await?, ["React"]);
+    for detached in [rust, laravel] {
+        assert_write_event::<BulkActionRan>(&events, |event| {
+            event.resource == "tags" && event.action == "detach" && event.key == json!(detached.id)
+        });
+        assert!(Tag::find(detached.id).await?.is_some(), "a detached tag stays");
+    }
+    assert!(Tag::find(react.id).await?.is_some());
     Ok(())
 }

@@ -106,13 +106,15 @@ const helper = createColumnHelper<typeof features, ResourceRecord>();
  * A table that another page embeds, such as a relation manager's under a record's edit page. Its state lives in the
  * page's query string under `namespace`, as `posts[page]`, its visits reload the page's prop `prop` alone, and its
  * rows link nowhere: their actions run under `recordUrl`, through `runnerFor`'s runner, which also renders their
- * modal.
+ * modal. Its selection's actions run under `url`, through `runner`.
  */
 export type EmbeddedTable = {
     namespace: string;
     prop: string;
     recordUrl: (record: ResourceRecord) => string;
     runnerFor: (record: ResourceRecord) => ActionRunner;
+    url: string;
+    runner: ActionRunner;
 };
 
 type Props = {
@@ -591,8 +593,8 @@ export function DataTable({
                         resource={resource}
                         records={records}
                         query={query}
-                        base={base}
-                        runner={listRunner}
+                        base={embedded?.url ?? base}
+                        runner={embedded?.runner ?? listRunner}
                         states={toolbarStates}
                         onDeselected={() => tableElement.current?.caption?.focus()}
                     />

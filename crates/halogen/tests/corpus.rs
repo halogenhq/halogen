@@ -30,7 +30,7 @@ use halogen::form::{
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
-use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions, RecordActions};
+use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
 };
@@ -2157,11 +2157,11 @@ fn table_layout() -> Vec<Value> {
 }
 
 fn relation_manager_actions() -> Vec<Value> {
-    let table = |header: HeaderActions<()>, rows: RecordActions<()>| {
+    let table = |header: HeaderActions<()>, rows: Actions<Posts>| {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();
-        table.header_actions = header.iter().map(|action| action.to_schema().into()).collect();
+        table.header_actions = header.iter().map(|action| action.action().to_schema().into()).collect();
         table.record_actions = rows.to_schema();
         table
     };
@@ -2170,7 +2170,7 @@ fn relation_manager_actions() -> Vec<Value> {
             "a many-to-many manager's create, attach, edit and detach",
             table(
                 HeaderActions::new().add::<CreateAction>().add::<AttachAction>(),
-                RecordActions::new().add::<EditAction>().add::<DetachAction>(),
+                Actions::new().add::<EditAction>().add::<DetachAction>(),
             ),
             json!([posts()[0].clone()]),
             vec![
@@ -2184,7 +2184,7 @@ fn relation_manager_actions() -> Vec<Value> {
             "a one-to-many manager's associate, delete and dissociate",
             table(
                 HeaderActions::new().add::<AssociateAction>(),
-                RecordActions::new().add::<DeleteAction>().add::<DissociateAction>(),
+                Actions::new().add::<DeleteAction>().add::<DissociateAction>(),
             ),
             json!([posts()[0].clone()]),
             vec![

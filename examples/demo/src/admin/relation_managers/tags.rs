@@ -1,12 +1,13 @@
 use halogen::Icon;
-use halogen::action::{AttachAction, CreateAction, DetachAction, EditAction};
+use halogen::action::{Actions, AttachAction, BulkActions, CreateAction, DetachAction, DetachBulkAction, EditAction};
 use halogen::form::{Form, TextInput};
-use halogen::relation_manager::{HeaderActions, RecordActions};
+use halogen::relation_manager::HeaderActions;
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, Tag};
 
-/// A post's tags, which its edit page attaches, creates and detaches, keeping the tags themselves.
+/// A post's tags, which its edit page attaches, creates and detaches, one by one or several at once
+/// when a post is retagged, keeping the tags themselves.
 #[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name, icon = Icon::Tags)]
 impl TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
@@ -27,7 +28,11 @@ impl TagsRelationManager {
         actions.add::<CreateAction>().add::<AttachAction>()
     }
 
-    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<EditAction>().add::<DetachAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DetachBulkAction>()
     }
 }

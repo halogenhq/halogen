@@ -308,6 +308,8 @@ pub struct RelationManagerTable {
     pub can: RecordAbilities,
     /// What each record action is on each record of the page.
     pub record_actions: RecordActionStates,
+    /// The toolbar actions that each record of the page allows, which make it selectable.
+    pub bulk_actions: BulkActionNames,
     /// The table's search, sort, filters, tab and page.
     pub query: TableQuery,
 }

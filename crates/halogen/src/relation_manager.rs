@@ -42,9 +42,10 @@ use std::sync::Arc;
 use laravel::str::Str;
 use serde::Serialize;
 
-use crate::action::{DeleteAction, EditAction};
+use crate::http::PanelUser;
 use crate::resource::{BoxFuture, ModelResource, Resource};
-use crate::schema::{self, ActionItem, BuiltinActionName, Color, Icon, SelectOption};
+use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption};
+use crate::{Panel, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
 pub const RELATION: &str = "relation";
@@ -277,7 +278,7 @@ impl<R: ModelResource> Default for RelationManagers<R> {
     }
 }
 
-/// One of a relation manager's built-in actions, which its table shows in the panel's own words.
+/// One of a relation manager's header actions, which its table shows in the panel's own words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ManagerAction {
     /// Creates a related record in a modal of the manager's form, with the owner's key filled in.
@@ -286,14 +287,6 @@ pub enum ManagerAction {
     Attach,
     /// Links existing records to the owner, by setting their foreign key.
     Associate,
-    /// Edits the record in a modal of the manager's form, under the related policy's `update`.
-    Edit,
-    /// Deletes the record, under the related policy's `delete`.
-    Delete,
-    /// Unlinks the record from the owner, deleting its row of the join table.
-    Detach,
-    /// Unlinks the record from the owner, by clearing its foreign key.
-    Dissociate,
 }
 
 impl ManagerAction {
@@ -303,41 +296,73 @@ impl ManagerAction {
             Self::Create => BuiltinActionName::Create.as_str(),
             Self::Attach => BuiltinActionName::Attach.as_str(),
             Self::Associate => BuiltinActionName::Associate.as_str(),
-            Self::Edit => BuiltinActionName::Edit.as_str(),
-            Self::Delete => BuiltinActionName::Delete.as_str(),
-            Self::Detach => BuiltinActionName::Detach.as_str(),
-            Self::Dissociate => BuiltinActionName::Dissociate.as_str(),
         }
     }
 
     /// The action's schema. The renderer labels a built-in action in the panel's own words; the label
     /// here is its English one.
     pub fn to_schema(self) -> schema::Action {
-        let (label, icon, color, requires_confirmation) = match self {
-            Self::Create => ("New", Icon::Plus, None, false),
-            Self::Attach => ("Attach", Icon::Link, None, false),
-            Self::Associate => ("Associate", Icon::Link, None, false),
-            Self::Edit => ("Edit", Icon::Pencil, None, false),
-            Self::Delete => ("Delete", Icon::Trash, Some(Color::Danger), true),
-            Self::Detach => ("Detach", Icon::LinkOff, Some(Color::Danger), true),
-            Self::Dissociate => ("Dissociate", Icon::LinkOff, Some(Color::Danger), true),
+        let (label, icon) = match self {
+            Self::Create => ("New", Icon::Plus),
+            Self::Attach => ("Attach", Icon::Link),
+            Self::Associate => ("Associate", Icon::Link),
         };
         schema::Action {
             name: self.name().to_owned(),
             label: label.to_owned(),
             icon: Some(icon),
-            color,
-            requires_confirmation,
             ..schema::Action::default()
         }
     }
+}
 
-    /// A header action's schema, with the modal that `AttachAction` and `AssociateAction` open: a
-    /// select of the records to link, labelled `records` and searched by their `title` attribute,
-    /// whose options the action's own endpoint gives (`.../actions/attach/fields/records/options`).
-    pub fn to_header_schema(self, records: &str, title: Option<&str>) -> schema::Action {
-        let mut action = self.to_schema();
-        if let (Self::Attach | Self::Associate, Some(title)) = (self, title) {
+/// How the modal of a manager's header action shows, which [`HeaderActions::add_with`] sets, as in
+/// `actions.add_with::<CreateAction>(|modal| modal.slide_over())`. A row's `EditAction` and
+/// `ViewAction` take the same options from their definitions, as any action does. The create modal
+/// offers "Create & create another" unless the manager's table turns it off
+/// ([`Table::without_create_another`](crate::table::Table::without_create_another)).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ManagerModal {
+    slide_over: bool,
+    width: Option<Width>,
+}
+
+impl ManagerModal {
+    /// Opens the modal as a panel that slides over from the side of the page.
+    pub fn slide_over(mut self) -> Self {
+        self.slide_over = true;
+        self
+    }
+
+    /// How wide the modal is at most, which defaults to [`Width::TwoExtraLarge`].
+    pub fn modal_width(mut self, width: Width) -> Self {
+        self.width = Some(width);
+        self
+    }
+}
+
+/// A header action of a relation manager, with its modal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeaderAction {
+    action: ManagerAction,
+    modal: ManagerModal,
+}
+
+impl HeaderAction {
+    /// The action.
+    pub fn action(&self) -> ManagerAction {
+        self.action
+    }
+
+    /// The action's schema, with its modal: `AttachAction`'s and `AssociateAction`'s holds a select
+    /// of the records to link, labelled `records` and searched by their `title` attribute, whose
+    /// options the action's own endpoint gives (`.../actions/attach/fields/records/options`), then
+    /// `pivot`, the fields of the join row's values that an attach writes.
+    pub fn to_schema(&self, records: &str, title: Option<&str>, pivot: Vec<schema::Component>) -> schema::Action {
+        let mut action = self.action.to_schema();
+        action.slide_over = self.modal.slide_over;
+        action.modal_width = self.modal.width;
+        if let (ManagerAction::Attach | ManagerAction::Associate, Some(title)) = (self.action, title) {
             let select = schema::Select {
                 field: schema::FieldBase {
                     name: LINKED.to_owned(),
@@ -352,7 +377,7 @@ impl ManagerAction {
                 }),
                 ..schema::Select::default()
             };
-            action.schema = Some(vec![select.into()]);
+            action.schema = Some(std::iter::once(select.into()).chain(pivot).collect());
         }
         action
     }
@@ -362,8 +387,8 @@ impl ManagerAction {
 /// link.
 pub const LINKED: &str = "records";
 
-/// An action of a relation manager's table header: [`CreateAction`],
-/// [`AttachAction`] or [`AssociateAction`].
+/// An action of a relation manager's table header: [`CreateAction`], [`AttachAction`] or
+/// [`AssociateAction`].
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an action of a relation manager's header",
     label = "not a header action",
@@ -374,34 +399,17 @@ pub trait ManagerHeaderAction {
     const ACTION: ManagerAction;
 }
 
-/// An action of a relation manager's rows: [`EditAction`],
-/// [`DeleteAction`], [`DetachAction`] or
-/// [`DissociateAction`].
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` isn't an action of a relation manager's rows",
-    label = "not a row action",
-    note = "a relation manager's rows take `EditAction`, `DeleteAction`, `DetachAction` and `DissociateAction`"
-)]
-pub trait ManagerRecordAction {
-    /// The row action it adds.
-    const ACTION: ManagerAction;
-}
-
 /// Creates a related record from a relation manager's header, in a modal of the manager's form, with
 /// the owner's key filled in, for the users whom the related policy's `create` allows. A record
-/// created through a `#[belongs_to_many]` relation is attached to the owner.
+/// created through a `#[belongs_to_many]` relation is attached to the owner. Its button says "New",
+/// then the related model's label, as "New post".
 pub struct CreateAction;
 
 /// Attaches existing records to the owner from a relation manager's header, through its
 /// `#[belongs_to_many]` relation's join table, for the users whom the related policy's `update`
 /// allows on each record. A modal searches the related resource's records that the owner has none of
-/// yet, by the manager's `record_title_attribute`.
+/// yet, by the manager's `record_title_attribute`, and collects the values of the join row.
 pub struct AttachAction;
-
-/// Detaches a record from the owner, after the user confirms, by deleting its row of the
-/// `#[belongs_to_many]` relation's join table, for the users whom the related policy's `update`
-/// allows. The record itself stays.
-pub struct DetachAction;
 
 /// Associates existing records with the owner from a relation manager's header, by setting their
 /// foreign key, which the manager names as `foreign_key = Post::user_id`, for the users whom the
@@ -409,33 +417,43 @@ pub struct DetachAction;
 /// that the owner has none of yet, by the manager's `record_title_attribute`.
 pub struct AssociateAction;
 
-/// Dissociates a record from the owner, after the user confirms, by clearing its foreign key, which
-/// must be nullable, for the users whom the related policy's `update` allows. The record itself stays.
+/// Detaches a record from the owner, in a relation manager's rows, after the user confirms, by
+/// deleting its row of the `#[belongs_to_many]` relation's join table, for the users whom the related
+/// policy's `update` allows. The record itself stays.
+pub struct DetachAction;
+
+/// Dissociates a record from the owner, in a relation manager's rows, after the user confirms, by
+/// clearing its foreign key, which must be nullable, for the users whom the related policy's `update`
+/// allows. The record itself stays.
 pub struct DissociateAction;
 
-macro_rules! manager_actions {
-    ($($trait:ident for $action:ty => $variant:ident;)*) => {
-        $(impl $trait for $action {
-            const ACTION: ManagerAction = ManagerAction::$variant;
-        })*
-    };
+/// Detaches the selected records from the owner, as [`DetachAction`] detaches one, each under the
+/// related policy's `update`. It is named `detach` among a relation manager's toolbar actions.
+pub struct DetachBulkAction;
+
+/// Dissociates the selected records from the owner, as [`DissociateAction`] dissociates one, each
+/// under the related policy's `update`. It is named `dissociate` among a relation manager's toolbar
+/// actions.
+pub struct DissociateBulkAction;
+
+impl ManagerHeaderAction for CreateAction {
+    const ACTION: ManagerAction = ManagerAction::Create;
 }
 
-manager_actions! {
-    ManagerHeaderAction for CreateAction => Create;
-    ManagerHeaderAction for AttachAction => Attach;
-    ManagerHeaderAction for AssociateAction => Associate;
-    ManagerRecordAction for EditAction => Edit;
-    ManagerRecordAction for DeleteAction => Delete;
-    ManagerRecordAction for DetachAction => Detach;
-    ManagerRecordAction for DissociateAction => Dissociate;
+impl ManagerHeaderAction for AttachAction {
+    const ACTION: ManagerAction = ManagerAction::Attach;
+}
+
+impl ManagerHeaderAction for AssociateAction {
+    const ACTION: ManagerAction = ManagerAction::Associate;
 }
 
 /// The actions of the table header of the relation manager `M`, which its
 /// `fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self>` lists, as
 /// `actions.add::<CreateAction>().add::<AttachAction>()`, in the shape of every action list. Without
-/// it, the header has `CreateAction`.
-pub struct HeaderActions<M>(Vec<ManagerAction>, PhantomData<fn() -> M>);
+/// it, the header has `CreateAction`. The rows' actions are an [`Actions<M>`](crate::action::Actions)
+/// and the toolbar's a [`BulkActions<M>`](crate::action::BulkActions), as a resource's are.
+pub struct HeaderActions<M>(Vec<HeaderAction>, PhantomData<fn() -> M>);
 
 impl<M> HeaderActions<M> {
     /// No header actions.
@@ -448,100 +466,71 @@ impl<M> HeaderActions<M> {
     /// # Panics
     ///
     /// When the header has it already.
-    pub fn add<A: ManagerHeaderAction>(mut self) -> Self {
-        add(&mut self.0, A::ACTION);
+    pub fn add<A: ManagerHeaderAction>(self) -> Self {
+        self.add_with::<A>(|modal| modal)
+    }
+
+    /// Adds the action `A`, whose modal `configure` shapes, as in
+    /// `add_with::<CreateAction>(|modal| modal.slide_over())`.
+    ///
+    /// # Panics
+    ///
+    /// When the header has it already.
+    pub fn add_with<A: ManagerHeaderAction>(mut self, configure: impl FnOnce(ManagerModal) -> ManagerModal) -> Self {
+        let action = A::ACTION;
+        assert!(
+            self.0.iter().all(|other| other.action != action),
+            "the action `{}` is added twice",
+            action.name()
+        );
+        let modal = configure(ManagerModal::default());
+        self.0.push(HeaderAction { action, modal });
         self
     }
 
     /// Whether the header offers `action`.
     pub fn contains(&self, action: ManagerAction) -> bool {
-        self.0.contains(&action)
+        self.0.iter().any(|entry| entry.action == action)
     }
 
     /// The header's actions, in order.
-    pub fn iter(&self) -> impl Iterator<Item = ManagerAction> + '_ {
-        self.0.iter().copied()
+    pub fn iter(&self) -> impl Iterator<Item = &HeaderAction> + '_ {
+        self.0.iter()
     }
 }
 
-/// The actions of the rows of the relation manager `M`, which its
-/// `fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self>` lists, as
-/// `actions.add::<EditAction>().add::<DetachAction>()`. Without it, the rows have `EditAction` and
-/// `DeleteAction`.
-pub struct RecordActions<M>(Vec<ManagerAction>, PhantomData<fn() -> M>);
-
-impl<M> RecordActions<M> {
-    /// No row actions.
-    pub fn new() -> Self {
-        Self(Vec::new(), PhantomData)
-    }
-
-    /// Adds the action `A`.
-    ///
-    /// # Panics
-    ///
-    /// When the rows have it already.
-    pub fn add<A: ManagerRecordAction>(mut self) -> Self {
-        add(&mut self.0, A::ACTION);
-        self
-    }
-
-    /// Whether each row offers `action`.
-    pub fn contains(&self, action: ManagerAction) -> bool {
-        self.0.contains(&action)
-    }
-
-    /// The rows' actions, in order.
-    pub fn iter(&self) -> impl Iterator<Item = ManagerAction> + '_ {
-        self.0.iter().copied()
-    }
-
-    /// The actions as the table's `recordActions`.
-    pub fn to_schema(&self) -> Vec<ActionItem> {
-        self.0.iter().map(|action| action.to_schema().into()).collect()
-    }
-
-    /// The action named `name`. Any other name is a `404`.
-    pub fn find(&self, name: &str) -> laravel::Result<ManagerAction> {
-        self.iter()
-            .find(|action| action.name() == name)
-            .ok_or_else(|| laravel::abort(404))
+impl<M> Default for HeaderActions<M> {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
-macro_rules! action_list {
-    ($($list:ident),*) => {
-        $(
-            impl<M> Default for $list<M> {
-                fn default() -> Self {
-                    Self::new()
-                }
-            }
-
-            impl<M> Clone for $list<M> {
-                fn clone(&self) -> Self {
-                    Self(self.0.clone(), PhantomData)
-                }
-            }
-
-            impl<M> fmt::Debug for $list<M> {
-                fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                    formatter.debug_tuple(stringify!($list)).field(&self.0).finish()
-                }
-            }
-        )*
-    };
+impl<M> Clone for HeaderActions<M> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone(), PhantomData)
+    }
 }
 
-action_list!(HeaderActions, RecordActions);
+impl<M> fmt::Debug for HeaderActions<M> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("HeaderActions").field(&self.0).finish()
+    }
+}
 
-fn add(actions: &mut Vec<ManagerAction>, action: ManagerAction) {
-    assert!(
-        !actions.contains(&action),
-        "the action `{}` is added twice",
-        action.name()
-    );
-    actions.push(action);
+/// The panel's resource of a manager's related model, whose `TypeId` is `model`: its scope and
+/// policy bound the manager's records, and the static checks of the built-in actions in the manager's
+/// rows and toolbar, such as `EditAction`'s, reach it here. A model without a resource in the panel
+/// is a `404`, as the manager's tab is then absent.
+pub async fn related_resource<U: PanelUser>(model: TypeId) -> laravel::Result<Arc<dyn Resource<U>>> {
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    panel.resource_of(model).cloned().ok_or_else(|| laravel::abort(404))
+}
+
+/// Whether the action named `name` in a manager's rows or toolbar needs the related policy's `update`
+/// on its record beside its own `authorize`: every action that changes the record does, which is
+/// all but `ViewAction` and the deletes, whose own abilities are `view` and `delete`.
+pub fn needs_update(name: &str) -> bool {
+    ![BuiltinActionName::View.as_str(), BuiltinActionName::Delete.as_str()].contains(&name)
 }
 
 /// The prop of the edit and View pages that holds the table of the manager of `relation`, such as
@@ -596,26 +585,27 @@ mod tests {
     }
 
     #[test]
-    fn a_manager_lists_each_action_once() {
-        use crate::action::{AttachAction, CreateAction, DetachAction, EditAction};
+    fn a_manager_lists_each_header_action_once() {
+        use crate::action::{AttachAction, CreateAction};
 
-        let header = HeaderActions::<()>::new().add::<CreateAction>().add::<AttachAction>();
-        assert_eq!(
-            header.iter().collect::<Vec<_>>(),
-            [ManagerAction::Create, ManagerAction::Attach]
-        );
-        let rows = RecordActions::<()>::new().add::<EditAction>().add::<DetachAction>();
-        assert_eq!(rows.find("detach").unwrap(), ManagerAction::Detach);
-        assert_eq!(rows.find("delete").unwrap_err().status(), 404);
-        let names: Vec<String> = rows
-            .to_schema()
-            .into_iter()
-            .map(|item| match item {
-                ActionItem::Action(action) => action.name,
-                ActionItem::Group(_) => unreachable!(),
-            })
-            .collect();
-        assert_eq!(names, ["edit", "detach"]);
+        let header = HeaderActions::<()>::new()
+            .add_with::<CreateAction>(|modal| modal.slide_over().modal_width(Width::ThreeExtraLarge))
+            .add::<AttachAction>();
+        let actions: Vec<ManagerAction> = header.iter().map(HeaderAction::action).collect();
+        assert_eq!(actions, [ManagerAction::Create, ManagerAction::Attach]);
+        let create = header
+            .iter()
+            .next()
+            .unwrap()
+            .to_schema("tags", Some("name"), Vec::new());
+        assert!(create.slide_over);
+        assert_eq!(create.modal_width, Some(Width::ThreeExtraLarge));
+        let attach = header
+            .iter()
+            .nth(1)
+            .unwrap()
+            .to_schema("tags", Some("name"), Vec::new());
+        assert_eq!(attach.schema.as_ref().map(Vec::len), Some(1));
     }
 
     #[test]

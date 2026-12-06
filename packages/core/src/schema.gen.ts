@@ -459,6 +459,10 @@ can: RecordAbilities,
  */
 recordActions: RecordActionStates,
 /**
+ * The toolbar actions that each record of the page allows, which make it selectable.
+ */
+bulkActions: BulkActionNames,
+/**
  * The table's search, sort, filters, tab and page.
  */
 query: TableQuery, };

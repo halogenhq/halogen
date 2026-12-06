@@ -125,18 +125,28 @@ impl RelationManager<'_> {
 
         let actions = match links {
             true => {
-                for action in ["AttachAction", "CreateAction", "DetachAction", "EditAction"] {
-                    body.uses("halogen::action", action);
+                for item in [
+                    "Actions",
+                    "AttachAction",
+                    "BulkActions",
+                    "CreateAction",
+                    "DetachAction",
+                    "DetachBulkAction",
+                    "EditAction",
+                ] {
+                    body.uses("halogen::action", item);
                 }
-                for list in ["HeaderActions", "RecordActions"] {
-                    body.uses("halogen::relation_manager", list);
-                }
+                body.uses("halogen::relation_manager", "HeaderActions");
                 "\n    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<CreateAction>().add::<AttachAction>()
     }
 
-    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<EditAction>().add::<DetachAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DetachBulkAction>()
     }
 "
             }
