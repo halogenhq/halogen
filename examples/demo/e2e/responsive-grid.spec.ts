@@ -15,8 +15,11 @@ function boxes(page: Page, ...labels: string[]) {
             const label = [...document.querySelectorAll('form label, form legend')].find(
                 (label) => label.textContent === text,
             );
-            const item = label?.closest('[data-slot="grid"] > *');
-            if (!item) throw new Error(`No grid item holds the field ${text}`);
+            let item = label;
+            while (item?.parentElement && getComputedStyle(item.parentElement).display !== 'grid') {
+                item = item.parentElement;
+            }
+            if (!item?.parentElement) throw new Error(`No grid item holds the field ${text}`);
             const { left, top, width } = item.getBoundingClientRect();
             return { left, top, width };
         });

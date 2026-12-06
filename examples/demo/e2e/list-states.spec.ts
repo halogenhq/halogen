@@ -6,12 +6,13 @@
 // queue at the bottom of the screen, where it stays as the queue scrolls, and selecting a row moves no row.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, navigation, records, test, toast } from './support';
 
-const sidebarLink = (page: Page, name: string) =>
-    page.locator('[data-slot="sidebar"]').getByRole('link', { name, exact: true });
-const rows = (page: Page) => page.getByRole('table', { name: 'Comments' }).locator('tbody tr[data-record-row]');
-const authors = (page: Page) => rows(page).locator('td:nth-child(2)').allInnerTexts();
+const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
+const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
+/** The authors of the rows, from the column after the selection's. */
+const authors = async (page: Page) =>
+    Promise.all((await rows(page).all()).map((row) => row.getByRole('cell').nth(1).innerText()));
 const number = (text: string) => Number(text.match(/\d+/)![0]);
 
 /** The number of records that the pagination counts. */
@@ -66,7 +67,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.getByRole('menuitem', { name: 'Edit' }).click();
     await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await page.locator('[data-slot="toast"]').getByText('Comment saved').waitFor();
+    await toast(page, 'Comment saved').waitFor();
     await sidebarLink(page, 'Comments').click();
     await page.waitForURL((url) => url.search.includes('page=2'));
     const returned = new URL(page.url()).searchParams;
@@ -93,7 +94,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     expect(await spam(page), 'the Spam badge counts the new spam').toBe(seededSpam + 2);
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('region', { name: 'Selected comments' }).getByRole('button', { name: 'Approve' }).click();
-    await page.locator('[data-slot="toast"]').getByText('Approve: done for 2.', { exact: true }).waitFor();
+    await toast(page, 'Approve: done for 2.').waitFor();
     await expect(page.getByText('No comments match'), 'the approved comments leave the Spam tab').toBeVisible();
     await expect(
         page.getByRole('tab', { name: `Spam ${seededSpam}`, exact: true }),
@@ -107,7 +108,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.waitForURL(/tab=pending/);
     await page.getByRole('button', { name: 'Post: All', exact: true }).click();
     // The search box is in the popup, which focuses it once it opens: keys typed before then are lost.
-    await page.locator('input[aria-label="Post"]:focus').waitFor();
+    await expect(page.getByRole('combobox', { name: 'Post', exact: true })).toBeFocused();
     await page.keyboard.type('Rust 1.92 in');
     await page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true }).click();
     await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);

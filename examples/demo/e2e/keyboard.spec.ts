@@ -5,10 +5,10 @@
 // from readers named for the run, and approves one.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, records, test, toast } from './support';
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Command palette' });
-const rows = (page: Page) => page.getByRole('table', { name: 'Comments' }).locator('tbody tr[data-record-row]');
+const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
 /** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
 async function filePending(page: Page, name: string) {
@@ -82,10 +82,10 @@ test('a moderator approves the focused comment with A, until they turn single-ke
         'the modal, which has nothing to fill, opens on its button',
     ).toBeFocused();
     await page.keyboard.press('Enter');
-    await page.locator('[data-slot="toast"]').filter({ hasText: 'Comment approved.' }).waitFor();
+    await toast(page, 'Comment approved.').waitFor();
     await expect(rows(page), 'the approved comment leaves the Pending tab').toHaveCount(1);
 
-    await page.locator('body').click();
+    await rows(page).first().focus();
     await page.keyboard.press('Shift+Slash');
     const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(sheet.getByText('Approve')).toBeVisible();

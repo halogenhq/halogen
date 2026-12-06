@@ -35,7 +35,7 @@ test("a post's rich content", async ({ page, run }) => {
     // The toolbar's toggle takes the focus as it is pressed, and the editor's command takes it back on the next frame.
     await expect(editor, 'the editor keeps the focus').toBeFocused();
     await page.keyboard.type('everyone');
-    await expect(editor.locator('strong'), 'the typed text is bold').toHaveText('everyone');
+    await expect(editor.getByRole('strong'), 'the typed text is bold').toHaveText('everyone');
     await bold.focus();
     await page.keyboard.press('ArrowRight');
     await expect(
@@ -52,7 +52,7 @@ test("a post's rich content", async ({ page, run }) => {
     await toolbar.getByRole('button', { name: 'Link', exact: true }).click();
     await page.getByLabel('Link address').fill('https://theforge.example/guides');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(editor.locator('a'), 'the link applies to the selection').toHaveAttribute(
+    await expect(editor.getByRole('link'), 'the link applies to the selection').toHaveAttribute(
         'href',
         'https://theforge.example/guides',
     );
@@ -60,21 +60,19 @@ test("a post's rich content", async ({ page, run }) => {
     // An attached image uploads, then shows in the content with its token.
     await editor.click();
     await page.keyboard.press('End');
-    await page.locator('input[type=file][multiple]').setInputFiles({
-        name: 'diagram.png',
-        mimeType: 'image/png',
-        buffer: png,
-    });
-    await expect(editor.locator('img[data-id]'), 'the attached image shows in the editor').toBeVisible();
+    const chooser = page.waitForEvent('filechooser');
+    await toolbar.getByRole('button', { name: 'Attach images', exact: true }).click();
+    await (await chooser).setFiles({ name: 'diagram.png', mimeType: 'image/png', buffer: png });
+    await expect(editor.getByRole('img'), 'the attached image shows in the editor').toBeVisible();
 
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
-    const image = editor.locator('img[data-id^="posts/"]');
+    const image = editor.getByRole('img');
+    await expect(image, 'the saved image is stored under the post').toHaveAttribute('data-id', /^posts\//);
     await expect(image, 'the saved image shows through a signed URL').toHaveAttribute('src', /signature=/);
-    await expect(
-        editor.locator('a[href="https://theforge.example/guides"] strong'),
-        'the saved content keeps its formatting and link',
-    ).toHaveText('everyone');
+    const link = editor.getByRole('link', { name: 'everyone', exact: true });
+    await expect(link, 'the saved content keeps its link').toHaveAttribute('href', 'https://theforge.example/guides');
+    await expect(link.getByRole('strong'), 'and its formatting').toHaveText('everyone');
     await expect
         .poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0), {
             message: 'the signed URL serves the image',
