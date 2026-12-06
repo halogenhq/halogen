@@ -58,6 +58,7 @@ import {
     useRef,
     useState,
     type CSSProperties,
+    type MouseEvent as ReactMouseEvent,
     type ReactNode,
 } from 'react';
 import { announce } from '@ui-sdk/core';
@@ -164,7 +165,7 @@ const NO_QUERY_PROPS: string[] = [];
 
 /**
  * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
- * the row's link, which reaches into the next cell's padding.
+ * the next cell, where a click follows the row's link.
  */
 const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pe-2';
 
@@ -496,8 +497,10 @@ export function DataTable({
         !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
     const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };
     const selected = Object.keys(selection.rowSelection).filter((id) => selection.rowSelection[id]);
+    const shownColumns = table.getVisibleLeafColumns().flatMap((column) => schemaColumns.get(column.id) ?? []);
     const rowsContext: RowsContextValue = {
         target: rowTarget,
+        linkColumn: rowLinkColumn(shownColumns, resource.recordTitleAttribute),
         panelPath: panel.path,
         actions: (record) => (
             <RowActions
@@ -659,11 +662,16 @@ export function DataTable({
                                         key={row.id}
                                         data-record-row=""
                                         {...navigation.rowProps(index)}
-                                        className="group/row outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle"
+                                        onMouseDown={forwardToRowLink}
+                                        onClick={forwardToRowLink}
+                                        className="group/row outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle has-[[data-row-link]]:cursor-pointer"
                                     >
                                         {row.getVisibleCells().map((cell) => (
                                             <TableCell
                                                 key={cell.id}
+                                                data-column={
+                                                    schemaColumns.has(cell.column.id) ? cell.column.id : undefined
+                                                }
                                                 className={cn(
                                                     cellClassName(cell.column),
                                                     pinnedClassName(cell.column, PINNED_CELL),
@@ -739,23 +747,29 @@ const PINNED_CELL = 'bg-background group-hover/row:bg-inset group-has-[[data-loa
 /** What a row's cells need beyond their column and record, which changes with each visit while the columns don't. */
 type RowsContextValue = {
     target: (record: ResourceRecord) => RowTarget | null;
+    /** The column whose cells hold their rows' links (see `rowLinkColumn`). */
+    linkColumn: string | undefined;
     actions: (record: ResourceRecord) => ReactNode;
     panelPath: string;
 };
 const RowsContext = createContext<RowsContextValue | null>(null);
 
-/** A cell of a schema column, which links to its row's page unless it has a button of its own. */
+/**
+ * A cell of a schema column, which holds the link to its row's page in the row's link column. The row takes the focus,
+ * and Enter on it follows the link, as a click elsewhere in the row does.
+ */
 function DataCell({ column, value, record }: { column: Column; value: unknown; record: ResourceRecord }) {
     const rows = use(RowsContext)!;
-    const content = <ColumnCell column={column} value={value} record={record} />;
     const target = rows.target(record);
-    if (!target || !isLinkable(column)) return content;
-    // Each cell links, so that the whole row is a target. The row takes the focus, and Enter on it follows the link.
-    return (
-        <RowLink target={target} panelPath={rows.panelPath}>
-            {content}
-        </RowLink>
-    );
+    const link =
+        target && column.name === rows.linkColumn
+            ? (content: ReactNode) => (
+                  <RowLink target={target} panelPath={rows.panelPath}>
+                      {content}
+                  </RowLink>
+              )
+            : undefined;
+    return <ColumnCell column={column} value={value} record={record} link={link} />;
 }
 
 function ActionsCell({ record }: { record: ResourceRecord }) {
@@ -863,14 +877,15 @@ function columnClassName(column: Column | undefined) {
     return cn(column.alignment && ALIGNMENTS[column.alignment], column.visibleFrom && VISIBLE_FROM[column.visibleFrom]);
 }
 
+/**
+ * The header's explanation, which names its help button. It shows on hover and focus, and a press opens and closes it,
+ * as on a touch screen, which has no hover (UI SDK's toggleable tooltip).
+ */
 function HeaderTooltip({ text }: { text: string }) {
     return (
-        <Tooltip>
-            <TooltipTrigger
-                aria-label={text}
-                className="ms-1 inline-flex rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-                <CircleHelpIcon className="size-3.5" />
+        <Tooltip toggleable type="label">
+            <TooltipTrigger className="ms-1 inline-flex rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <CircleHelpIcon className="size-3.5" aria-hidden />
             </TooltipTrigger>
             <TooltipContent>{text}</TooltipContent>
         </Tooltip>
@@ -891,6 +906,41 @@ function isLinkable(column: Column) {
     return column.copyable !== true && !column.tooltip;
 }
 
+/**
+ * The column whose cells hold their rows' links, of the `columns` that the table shows, so that a screen reader names
+ * each row's one link after its record: the record's title column, or else the first text column, or else the first
+ * column, of those that show on every screen and may hold a link.
+ */
+function rowLinkColumn(columns: Column[], titleAttribute: string | null | undefined) {
+    const linkable = columns.filter(isLinkable);
+    const everywhere = linkable.filter((column) => !column.visibleFrom);
+    return (
+        everywhere.find((column) => column.name === titleAttribute) ??
+        everywhere.find((column) => column.component === 'TextColumn') ??
+        everywhere[0] ??
+        linkable[0]
+    )?.name;
+}
+
+/** What a cell holds that a click works on, rather than following the row's link. */
+const CONTROLS = 'a[href], button, input, select, textarea, label, [role=button], [role=checkbox], [tabindex]';
+
+/**
+ * A press or a click elsewhere in a row's cells goes to the row's link, with its modifier keys, so that the whole row
+ * is a target for a pointer while assistive technology lists one link (Inclusive Components' redundant click): the
+ * press prefetches the link's page and the click follows it. A control of the cell's own, and a click that ends a
+ * selection of the row's text, keep theirs.
+ */
+function forwardToRowLink(event: ReactMouseEvent<HTMLTableRowElement>) {
+    const row = event.currentTarget;
+    const target = event.target as Element;
+    const cell = target.closest('td[data-column]');
+    const control = target.closest(CONTROLS);
+    if (!cell || !row.contains(cell) || (control && cell.contains(control))) return;
+    if (event.type === 'click' && document.getSelection()?.isCollapsed === false) return;
+    row.querySelector('a[data-row-link]')?.dispatchEvent(new MouseEvent(event.type, event.nativeEvent));
+}
+
 /** Where a row leads, and the cache tags of its prefetch. */
 type RowTarget = { url: string; cacheTags: string[] };
 
@@ -901,20 +951,19 @@ type RowLinkProps = {
 };
 
 /**
- * A cell's content as a link to its row's URL, filling the cell, out of the tab order, since the row takes the focus. A
+ * What names the record in a cell, as the link to its row's URL, out of the tab order, since the row takes the focus. A
  * URL into the panel is an Inertia link that prefetches on mousedown, which a pointer sweeping across the rows never
  * starts; any other is a plain link, since it may lead to a page that isn't Inertia's.
  */
 function RowLink({ target, panelPath, children }: RowLinkProps) {
-    const className = '-m-2 block p-2';
     if (!isPanelUrl(target.url, panelPath))
         return (
-            <a href={target.url} className={className} tabIndex={-1}>
+            <a href={target.url} tabIndex={-1} data-row-link="">
                 {children}
             </a>
         );
     return (
-        <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} className={className} tabIndex={-1}>
+        <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} tabIndex={-1} data-row-link="">
             {children}
         </Link>
     );

@@ -1688,6 +1688,47 @@ fn icon_column() -> Vec<Value> {
     )]
 }
 
+fn column_details() -> Vec<Value> {
+    vec![
+        list(
+            "an exists icon, a boolean as yes or no, and each row's link named by the record's title",
+            Table::<Post>::with_relation_keys([RelationKey::new(author, RelationValue::Exists, "author_exists")])
+                .columns((
+                    TextColumn::new(Post::id).label("ID"),
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::featured),
+                    IconColumn::exists(author).label("Credited"),
+                ))
+                .to_schema(),
+            json!([
+                { "id": 1, "title": "Rust in production", "featured": true, "author_exists": true },
+                { "id": 2, "title": "Draft: async traits", "featured": false, "author_exists": false },
+            ]),
+            vec![
+                role("link", "Rust in production"),
+                role("link", "Draft: async traits"),
+                text("No"),
+                role_named("img", "values.true"),
+                role_named("img", "values.false"),
+            ],
+        ),
+        clicking(
+            list(
+                "a header tooltip that a press opens",
+                Table::<Post>::new()
+                    .columns((
+                        TextColumn::new(Post::title),
+                        TextColumn::new(Post::status).header_tooltip("Where the post is in its review"),
+                    ))
+                    .to_schema(),
+                posts(),
+                vec![role("tooltip", "Where the post is in its review")],
+            ),
+            role("button", "Where the post is in its review"),
+        ),
+    ]
+}
+
 fn image_column() -> Vec<Value> {
     vec![list(
         "an image with its text alternative, and stacked decorative images",
@@ -2187,6 +2228,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("infolist-layouts", "An infolist's layouts.", infolist_layouts()),
         ("text-column", "TextColumn.", text_column()),
         ("icon-column", "IconColumn.", icon_column()),
+        (
+            "column-details",
+            "IconColumn::exists, a boolean TextColumn, the rows' links and a header tooltip on touch.",
+            column_details(),
+        ),
         ("image-column", "ImageColumn.", image_column()),
         (
             "filters",

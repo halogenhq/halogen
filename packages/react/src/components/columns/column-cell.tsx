@@ -1,4 +1,5 @@
 import type { BuiltinColumn, Column, CustomColumn, CustomColumnProps, ResourceRecord } from '@halogenhq/core';
+import type { ReactNode } from 'react';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { TextColumnCell } from '@/components/columns/text-column';
@@ -24,24 +25,29 @@ function isCustomColumn(column: AnyColumn): column is CustomColumn {
     return !isBuiltin(column) && column.custom === 'column';
 }
 
+/** Wraps what names the record in a cell in its row's link. */
+export type RowLinkWrapper = (content: ReactNode) => ReactNode;
+
 /**
  * Renders a cell with its column's built-in, or the component that the host's asset module registers for it, or as
- * text when neither renders it.
+ * text when neither renders it. `link` wraps a text cell's value in its row's link, which its description and buttons
+ * stay out of, and any other cell whole.
  */
-export function ColumnCell({ column, ...cell }: ColumnCellProps<AnyColumn>) {
+export function ColumnCell({ column, link, ...cell }: ColumnCellProps<AnyColumn> & { link?: RowLinkWrapper }) {
+    const whole = (content: ReactNode) => (link ? link(content) : content);
     if (isCustomColumn(column)) {
-        return <HostComponent<CustomColumnProps> name={column.component} props={{ column, ...cell }} />;
+        return whole(<HostComponent<CustomColumnProps> name={column.component} props={{ column, ...cell }} />);
     }
     if (!isBuiltin(column)) {
         const { name, label, sortable, searchable, toggleable } = column;
-        return <TextColumnCell column={{ name, label, sortable, searchable, toggleable }} {...cell} />;
+        return <TextColumnCell column={{ name, label, sortable, searchable, toggleable }} link={link} {...cell} />;
     }
     switch (column.component) {
         case 'TextColumn':
-            return <TextColumnCell column={column} {...cell} />;
+            return <TextColumnCell column={column} link={link} {...cell} />;
         case 'IconColumn':
-            return <IconColumnCell column={column} {...cell} />;
+            return whole(<IconColumnCell column={column} {...cell} />);
         case 'ImageColumn':
-            return <ImageColumnCell column={column} {...cell} />;
+            return whole(<ImageColumnCell column={column} {...cell} />);
     }
 }

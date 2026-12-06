@@ -24,14 +24,8 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
     if (!items.length) return <p className="text-sm text-muted-foreground">{component.placeholder ?? '—'}</p>;
     const shown = component.limitList ? items.slice(0, component.limitList) : items;
     const more = items.length - shown.length;
-    const labels = [
-        ...(component.labels ?? []),
-        { value: true, label: t('values.true') },
-        { value: false, label: t('values.false') },
-    ];
     const format = (item: unknown): TextFormat => ({
         ...component,
-        labels,
         format: component.format ?? (typeof item === 'string' && instant.test(item) ? 'dateTime' : null),
     });
     const moreText = more > 0 && <span>{t('table.list.more', { count: more })}</span>;

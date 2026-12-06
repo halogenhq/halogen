@@ -50,6 +50,16 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
         .equals("records.data.1.price", 150_000);
     let filter = index.prop("resource.table.filters.0").expect("the filter");
     assert_eq!((&filter["toggle"], &filter["default"]), (&json!(true), &json!("1")));
+    // The Agenda column shows whether a meetup has a programme as a check or a cross.
+    let agenda = index
+        .prop("resource.table.columns")
+        .and_then(|columns| columns.as_array())
+        .and_then(|columns| columns.iter().find(|column| column["name"] == "agenda_items_exists"))
+        .expect("the Agenda column");
+    assert_eq!(
+        (&agenda["component"], &agenda["label"], &agenda["boolean"]),
+        (&json!("IconColumn"), &json!("Agenda"), &json!(true))
+    );
 
     // Turning the filter off lists the past meetups too.
     app.halogen()

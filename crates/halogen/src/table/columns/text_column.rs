@@ -47,7 +47,7 @@ pub struct TextColumn<M, V, S = Stored> {
     value: PhantomData<fn() -> (V, S)>,
 }
 
-/// A [`TextColumn`] of a model column.
+/// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of a model column.
 #[derive(Debug)]
 pub enum Stored {}
 
@@ -63,8 +63,8 @@ pub enum Related {}
 #[derive(Debug)]
 pub enum Counted {}
 
-/// A [`TextColumn`] of whether there are related records, or of the sum or average of their
-/// column.
+/// A [`TextColumn`] or an [`IconColumn`](crate::table::IconColumn) of whether there are related
+/// records, or a [`TextColumn`] of the sum or average of their column.
 #[derive(Debug)]
 pub enum Aggregated {}
 
@@ -208,8 +208,9 @@ impl<M> TextColumn<M, i64, Counted> {
 }
 
 impl<M> TextColumn<M, bool, Aggregated> {
-    /// Shows whether `relation` relates any record to each record, as in
-    /// `TextColumn::exists(Post::comments)`.
+    /// Shows whether `relation` relates any record to each record, as Yes or No in the viewer's
+    /// language, as in `TextColumn::exists(Post::comments)`.
+    /// [`IconColumn::exists`](crate::table::IconColumn::exists) shows it as a check or a cross.
     pub fn exists<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
