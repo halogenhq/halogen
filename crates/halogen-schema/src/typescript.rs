@@ -95,6 +95,8 @@ fn generate() -> String {
         FileUrls,
         Panel,
         DatabaseNotifications,
+        DatabaseNotificationsPosition,
+        NotificationsPosition,
         ErrorNotification,
         NavigationGroup,
         NavigationItem,

@@ -75,9 +75,16 @@ fn assert_throttled(response: &TestResponse) {
         .assert_header_present("retry-after")
         .assert_error::<TooManyAttempts>();
     let page = response.assert_halogen();
-    let toast = &page.page().flash["toast"];
+    let toast = &page.page().flash["toasts"][0];
     assert_eq!(toast["status"], "danger");
     assert_eq!(toast["title"], "Too many attempts");
+}
+
+/// Asserts that `response` refuses a request over its limit as invalid input on the login field that
+/// names the seconds to wait, so that the page keeps its form.
+#[track_caller]
+fn assert_waits(response: &TestResponse) {
+    response.assert_invalid_messages(&[("email", "Too many attempts. Try again in")]);
 }
 
 #[laravel::test]
@@ -86,11 +93,35 @@ async fn the_login_page_links_to_the_password_reset(app: Application) -> laravel
         .await
         .assert_halogen()
         .component("Halogen/Auth/Login")
-        .equals("canResetPassword", true);
+        .equals("requestPasswordResetUrl", "http://localhost/admin/forgot-password");
     app.get("/admin/forgot-password")
         .await
         .assert_halogen()
-        .component("Halogen/Auth/RequestPasswordReset");
+        .component("Halogen/Auth/RequestPasswordReset")
+        .equals("url", "http://localhost/admin/forgot-password")
+        .equals("loginUrl", "http://localhost/admin/login")
+        .equals("form.components.0.name", "email")
+        .equals("form.components.0.type", "email");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_link_that_fails_to_queue_gets_the_answer_of_an_unknown_login(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    // A display name with a line break is no mail header, so the mailer refuses the address.
+    create!(User::factory() { name: "Ada\nLovelace", email: "ada@example.test" }).await?;
+    let version = version(&app).await;
+
+    for (ip, email) in [(1, "ada@example.test"), (2, "nobody@example.test")] {
+        let response = request_link(&app, &version, email, ip).await;
+        response.assert_status(302).assert_redirect_to("/admin/forgot-password");
+        app.get("/admin/forgot-password")
+            .with_cookies_from(&response)
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Success, LINK_SENT);
+    }
+    mail.assert_nothing_sent();
     Ok(())
 }
 
@@ -208,7 +239,7 @@ async fn a_reset_leads_to_the_login_page_and_ends_the_users_sessions(app: Applic
 }
 
 #[laravel::test]
-async fn link_requests_and_resets_are_throttled_with_a_toast(app: Application) -> laravel::Result<()> {
+async fn link_requests_and_resets_over_their_limits_name_the_wait(app: Application) -> laravel::Result<()> {
     let version = version(&app).await;
     let reset_from = |email: &str, ip: u8| {
         let request = app.post("/admin/reset-password").json(json!({
@@ -226,7 +257,7 @@ async fn link_requests_and_resets_are_throttled_with_a_toast(app: Application) -
             .await
             .assert_redirect();
     }
-    assert_throttled(&request_link(&app, &version, "ada@example.test", 1).await);
+    assert_waits(&request_link(&app, &version, "ada@example.test", 1).await);
     request_link(&app, &version, "ada@example.test", 2)
         .await
         .assert_redirect();
@@ -235,13 +266,13 @@ async fn link_requests_and_resets_are_throttled_with_a_toast(app: Application) -
     for ip in 1..=2 {
         reset_from("ada@example.test", ip).await.assert_redirect();
     }
-    assert_throttled(&reset_from("ada@example.test", 3).await);
+    assert_waits(&reset_from("ada@example.test", 3).await);
 
     // Two resets a minute from one IP address, for any login.
     for email in ["bob@example.test", "cy@example.test"] {
         reset_from(email, 4).await.assert_redirect();
     }
-    assert_throttled(&reset_from("dee@example.test", 4).await);
+    assert_waits(&reset_from("dee@example.test", 4).await);
 
     app.travel(1.minutes());
     reset_from("ada@example.test", 3).await.assert_redirect();

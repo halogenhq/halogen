@@ -499,41 +499,44 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert the status and the title of the notification that the page shows as a toast, such as
-    /// `assert_notified(Status::Success, "Post saved")`, whatever its body and links, which
-    /// [`assert_notification`](Self::assert_notification) checks. A write flashes its notification for
-    /// the page it redirects to.
+    /// Assert the status and the title of a notification that the page shows as a toast, such as
+    /// `assert_notified(Status::Success, "Post saved")`, whatever its body and actions, which
+    /// [`assert_notification`](Self::assert_notification) checks. A write flashes its notifications
+    /// for the page it redirects to.
     #[track_caller]
     pub fn assert_notified(&self, status: Status, title: &str) -> &Self {
-        let actual = self.page.page().flash.get("toast");
-        let shown = actual.is_some_and(|toast| toast["status"] == self.json(status) && toast["title"] == title);
-        self.check(shown, || match actual {
-            Some(actual) => format!("expected the {status:?} toast {title:?}, but the page shows {actual}"),
-            None => format!("expected the {status:?} toast {title:?}, but the page shows none"),
+        let toasts = self.toasts();
+        let shown = toasts
+            .iter()
+            .any(|toast| toast["status"] == self.json(status) && toast["title"] == title);
+        self.check(shown, || {
+            format!(
+                "expected the {status:?} toast {title:?}, but the page shows {}",
+                Value::from(toasts.clone())
+            )
         })
     }
 
-    /// Assert the whole notification that the page shows as a toast: its title, body, status and
-    /// links.
+    /// Assert a whole notification that the page shows as a toast: its title, body, status, color and
+    /// actions.
     #[track_caller]
     pub fn assert_notification(&self, notification: impl Into<Notification>) -> &Self {
         let expected = self.json(schema::Notification::from(notification.into()));
-        let actual = self.page.page().flash.get("toast");
-        self.check(actual == Some(&expected), || match actual {
-            Some(actual) => format!("expected the toast {expected}, but the page shows {actual}"),
-            None => format!("expected the toast {expected}, but the page shows none"),
+        let toasts = self.toasts();
+        self.check(toasts.contains(&expected), || {
+            format!(
+                "expected the toast {expected}, but the page shows {}",
+                Value::from(toasts.clone())
+            )
         })
     }
 
     /// Assert that the page shows no toast: the write it followed notified nobody.
     #[track_caller]
     pub fn assert_not_notified(&self) -> &Self {
-        let actual = self.page.page().flash.get("toast");
-        self.check(actual.is_none(), || {
-            format!(
-                "expected no toast, but the page shows {}",
-                actual.unwrap_or(&Value::Null)
-            )
+        let toasts = self.toasts();
+        self.check(toasts.is_empty(), || {
+            format!("expected no toast, but the page shows {}", Value::from(toasts.clone()))
         })
     }
 
@@ -543,12 +546,22 @@ impl<R> AssertableHalogenPage<R> {
     /// result is `ActionResult::danger`.
     #[track_caller]
     pub fn assert_action_halted(&self) -> &Self {
-        let toast = self.page.page().flash.get("toast");
-        let halted = toast.is_some_and(|toast| toast["status"] == "danger");
-        self.check(halted, || match toast {
-            Some(toast) => format!("expected the action to halt with a danger toast, but the page shows {toast}"),
-            None => "expected the action to halt with a danger toast, but the page shows none".to_owned(),
+        let toasts = self.toasts();
+        let halted = toasts.iter().any(|toast| toast["status"] == "danger");
+        self.check(halted, || {
+            format!(
+                "expected the action to halt with a danger toast, but the page shows {}",
+                Value::from(toasts.clone())
+            )
         })
+    }
+
+    /// The notifications that the page shows as toasts, in the order they were sent.
+    fn toasts(&self) -> Vec<Value> {
+        match self.page.page().flash.get("toasts") {
+            Some(Value::Array(toasts)) => toasts.clone(),
+            _ => Vec::new(),
+        }
     }
 
     /// Assert that the page shows the widget `W`: the dashboard's or a resource page's, which its
@@ -1049,7 +1062,7 @@ impl<R> Display for Summary<'_, R> {
             .props
             .get("error")
             .and_then(|error| error["message"].as_str())
-            .or_else(|| page.flash.get("toast").and_then(|toast| toast["title"].as_str()));
+            .or_else(|| page.flash.get("toasts").and_then(|toasts| toasts[0]["title"].as_str()));
         if let Some(message) = message {
             write!(f, ": {message}")?;
         }
@@ -1740,7 +1753,7 @@ mod tests {
     fn a_page_reads_as_its_props_type_beside_the_frameworks_props() {
         read(
             "Halogen/Auth/Login",
-            json!({ "canResetPassword": true, "auth": { "user": null }, "errors": {}, "head": ["<title>Log in</title>"] }),
+            json!({ "url": "/admin/login", "auth": { "user": null }, "errors": {}, "head": ["<title>Log in</title>"] }),
         );
         read(
             "Halogen/Resources/Index",
@@ -1751,10 +1764,13 @@ mod tests {
 
     #[test]
     #[should_panic(
-        expected = "expected the page's props as `AuthLoginProps` names them, but unknown field `canResetPasswords`"
+        expected = "expected the page's props as `AuthLoginProps` names them, but unknown field `requestPasswordResetUri`"
     )]
     fn a_renamed_prop_fails_the_page() {
-        read("Halogen/Auth/Login", json!({ "canResetPasswords": true }));
+        read(
+            "Halogen/Auth/Login",
+            json!({ "requestPasswordResetUri": "/admin/forgot-password" }),
+        );
     }
 
     #[test]
@@ -1772,13 +1788,15 @@ mod tests {
     }
 
     #[test]
-    fn a_toast_is_asserted_by_its_status_and_title_or_its_absence() {
+    fn a_toast_is_asserted_by_its_status_and_title_among_the_others_or_its_absence() {
         let body = |flash: Value| json!({ "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1", "flash": flash });
         let page = |flash| {
             AssertableHalogenPage::unchecked(AssertablePage::from_body(&body(flash).to_string()), StatusCode::OK)
         };
-        page(json!({ "toast": { "title": "Saved.", "status": "success" } })).assert_notified(Status::Success, "Saved.");
-        page(json!({ "toast": { "title": "Gone.", "status": "danger" } })).assert_action_halted();
+        page(json!({ "toasts": [{ "title": "Sent.", "status": "info" }, { "title": "Saved.", "status": "success" }] }))
+            .assert_notified(Status::Info, "Sent.")
+            .assert_notified(Status::Success, "Saved.");
+        page(json!({ "toasts": [{ "title": "Gone.", "status": "danger" }] })).assert_action_halted();
         page(json!({})).assert_not_notified();
     }
 
@@ -1787,7 +1805,7 @@ mod tests {
     fn a_success_is_not_a_halt() {
         let body = json!({
             "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1",
-            "flash": { "toast": { "title": "Saved.", "status": "success" } },
+            "flash": { "toasts": [{ "title": "Saved.", "status": "success" }] },
         });
         AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
             .assert_action_halted();

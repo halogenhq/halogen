@@ -122,8 +122,9 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedProps> 
 initializeAppearance();
 router.on('navigate', followLocale);
 router.on('success', followLocale);
+// Every toast that the request sent, in its order, such as a save's and its hook's.
 router.on('flash', ({ detail: { flash } }) => {
-    if (flash.toast) void toast(flash.toast);
+    flash.toasts?.forEach((notification) => void toast(notification));
     // An action's run that opens its URL in a new tab, which the server checked as it checks every URL it leads to.
     if (flash.openUrl && isSafeUrl(flash.openUrl)) window.open(flash.openUrl, '_blank', 'noopener,noreferrer');
 });
@@ -131,12 +132,10 @@ router.on('flash', ({ detail: { flash } }) => {
 // rather than the error page that the response renders.
 router.on('httpException', ({ detail: { response } }) => {
     const flash = typeof response.data === 'object' ? (response.data as Partial<Page>).flash : undefined;
-    const notification =
-        response.status === 429 && flash?.toast
-            ? flash.toast
-            : refusalToast(current.panel, translator(current), response.status);
-    if (!notification) return;
-    void toast(notification);
+    const refusal = refusalToast(current.panel, translator(current), response.status);
+    const notifications = response.status === 429 && flash?.toasts?.length ? flash.toasts : refusal ? [refusal] : [];
+    if (notifications.length === 0) return;
+    notifications.forEach((notification) => void toast(notification));
     return false;
 });
 

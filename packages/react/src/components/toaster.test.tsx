@@ -149,6 +149,22 @@ describe('Toaster', () => {
         expect(screen.queryByText('Published')).toBeNull();
     });
 
+    it("tints a toast in its color and shows its body as the server's HTML", async () => {
+        render(<Toaster />);
+        await show({
+            status: 'info',
+            title: 'Confirmation email sent',
+            bodyHtml: '<p>The link in it confirms <strong>mai@example.com</strong>.</p>',
+            color: 'info',
+        });
+        const item = screen.getByText('Confirmation email sent').closest('[data-slot="toast"]') as HTMLElement;
+        expect(item.className).toContain('bg-info-subtle');
+        expect(within(item).getByText('mai@example.com').tagName).toBe('STRONG');
+        expect(document.getElementById(item.getAttribute('aria-describedby')!)?.textContent).toBe(
+            'The link in it confirms mai@example.com.',
+        );
+    });
+
     it('keeps a persistent toast until the user closes it, and closes another after its duration', async () => {
         vi.useFakeTimers();
         try {

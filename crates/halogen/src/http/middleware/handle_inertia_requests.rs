@@ -108,6 +108,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                         .0
                         .database_notifications_polling_interval
                         .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
+                    position: self.0.database_notifications_position,
                 }),
             login_url: user.is_none().then(|| self.0.login_url()),
             without_breadcrumbs: self.0.shell.without_breadcrumbs,
@@ -115,6 +116,8 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             simple_page_max_content_width: self.0.simple_page_max_content_width,
             error_notifications: self.0.error_notifications.statuses().clone(),
             without_error_notifications: !self.0.error_notifications.is_enabled(),
+            notifications_position: self.0.notifications_position,
+            without_revealable_passwords: !self.0.revealable_passwords,
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.

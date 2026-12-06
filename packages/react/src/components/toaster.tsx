@@ -1,4 +1,4 @@
-import { toastTranslator, type Status } from '@halogenhq/core';
+import { toastPlacement, toastTranslator, type Color, type Status } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -29,24 +29,39 @@ const statuses: Record<Status, { icon: typeof InfoIcon; color: string }> = {
     info: { icon: InfoIcon, color: 'text-info' },
 };
 
+/** The tint of a toast's background and border in its color, on which its text keeps 4.5:1. */
+const tints: Record<Color, string> = {
+    primary: 'border-primary/30 bg-primary-subtle',
+    gray: 'bg-gray-subtle',
+    success: 'border-success/30 bg-success-subtle',
+    warning: 'border-warning/40 bg-warning-subtle',
+    danger: 'border-danger/30 bg-danger-subtle',
+    info: 'border-info/30 bg-info-subtle',
+};
+
 /**
- * The panel's toasts, bottom end on a popover surface: the status's icon or the notification's own in its color, the
- * title, the body, the actions, the renderer's own button, such as Retry, and the close button. The region is named
- * and its pending work announced in the panel's language.
+ * The panel's toasts, where the panel places them (`Panel::notifications_position`), the bottom end unless it says, on a
+ * popover surface or tinted in the notification's color: the status's icon or the notification's own in its color, the
+ * title, the body, as text or as the HTML that the server rendered from Markdown and sanitized, the actions, the
+ * renderer's own button, such as Retry, and the close button. The region is named and its pending work announced in
+ * the panel's language.
  */
 export function Toaster() {
     const t = toastTranslator();
+    const { side, align } = toastPlacement();
     return (
         <ToastRegion
             toaster={toaster}
+            side={side}
+            align={align}
             aria-label={t('notifications.heading')}
             pendingAnnouncement={t('controls.pending')}
         >
             {(item) => {
-                const { status, icon, iconColor, actions } = item.data as ToastData;
+                const { status, icon, iconColor, color, actions } = item.data as ToastData;
                 const StatusIcon = statuses[status].icon;
                 return (
-                    <Toast>
+                    <Toast className={cn(color && tints[color])}>
                         <ToastContent className="items-start">
                             <span
                                 data-slot="toast-icon"
@@ -59,7 +74,8 @@ export function Toaster() {
                             </span>
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
                                 <ToastTitle className="font-semibold" />
-                                <ToastDescription />
+                                {/* The muted gray loses 4.5:1 against a tinted background. */}
+                                <ToastDescription className={cn(color && 'text-foreground/80')} />
                                 {actions}
                             </div>
                             <ToastAction />

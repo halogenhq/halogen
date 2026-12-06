@@ -11,9 +11,10 @@ use crate::Notification;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Flash {
-    /// The toast to show, such as "Saved.".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub toast: Option<Notification>,
+    /// The toasts to show, in the order the request sent them, such as a save's "Created." and the
+    /// toast of the resource's `after_create` hook beside it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub toasts: Vec<Notification>,
     /// The save that another save overtook, which the form merges.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<Conflict>,
@@ -42,21 +43,33 @@ mod tests {
     use crate::Status;
     use crate::tests::round_trip;
 
+    fn toast(title: &str) -> Notification {
+        Notification {
+            title: title.into(),
+            body: None,
+            body_html: None,
+            status: Status::Success,
+            color: None,
+            icon: None,
+            icon_color: None,
+            duration: None,
+            actions: Vec::new(),
+        }
+    }
+
     #[test]
-    fn a_toast_leaves_out_an_empty_body() {
-        let toast = round_trip(Flash {
-            toast: Some(Notification {
-                title: "Saved.".into(),
-                body: None,
-                status: Status::Success,
-                icon: None,
-                icon_color: None,
-                duration: None,
-                actions: Vec::new(),
-            }),
+    fn the_toasts_keep_their_order_and_leave_out_an_empty_body() {
+        let toasts = round_trip(Flash {
+            toasts: vec![toast("Created."), toast("Confirmation email sent")],
             ..Flash::default()
         });
-        assert_eq!(toast, json!({ "toast": { "title": "Saved.", "status": "success" } }));
+        assert_eq!(
+            toasts,
+            json!({ "toasts": [
+                { "title": "Created.", "status": "success" },
+                { "title": "Confirmation email sent", "status": "success" },
+            ] })
+        );
     }
 
     #[test]
@@ -64,7 +77,6 @@ mod tests {
         let mut theirs = Map::new();
         theirs.insert("title".into(), json!("Theirs"));
         let flash = round_trip(Flash {
-            toast: None,
             conflict: Some(Conflict {
                 theirs,
                 version: json!(4),

@@ -1,83 +1,53 @@
-import { loginLabel, translator, type SharedProps, type AuthResetPasswordProps } from '@halogenhq/core';
-import { Form, Link, usePage } from '@inertiajs/react';
+import { translator, type AuthResetPasswordProps, type SharedProps } from '@halogenhq/core';
+import { Link, usePage } from '@inertiajs/react';
+import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { FieldGroup } from '@/components/ui/field';
+import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
 type Props = AuthResetPasswordProps;
 
-/** Sets a new password through the link that the password reset emailed, or offers a new link for one that expired. */
-export default function ResetPassword({ token, login, isExpired }: Props) {
+/**
+ * Sets a new password through the link that the password reset emailed, with the form that the page builds: the
+ * login from the link, read-only, and the new password twice, which the user may reveal unless the panel says
+ * otherwise. A link that expired offers a new one instead.
+ */
+export default function ResetPassword(props: Props) {
+    return props.isExpired ? <Expired url={props.requestPasswordResetUrl} /> : <NewPassword {...props} />;
+}
+
+function Expired({ url }: { url: string }) {
+    const t = useTranslator();
+    return (
+        <Button className="w-full" render={<Link href={url} />}>
+            {t('auth.password_reset.expired.action')}
+        </Button>
+    );
+}
+
+function NewPassword({ form, url, token, login }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
-    const field = panel.loginField;
-
-    if (isExpired) {
-        return (
-            <Button className="w-full" render={<Link href={`${panel.path}/forgot-password`} />}>
-                {t('auth.password_reset.expired.action')}
-            </Button>
-        );
-    }
+    const store = useFormStore(form.components, 'create', { [panel.loginField]: login });
 
     return (
-        <Form
-            action={`${panel.path}/reset-password`}
-            method="post"
-            transform={(data) => ({ ...data, token, [field]: login })}
-            resetOnError={['password', 'password_confirmation']}
+        <form
             noValidate
+            onSubmit={(event) => {
+                event.preventDefault();
+                store.submit('post', url, undefined, (values) => ({ ...values, token, [panel.loginField]: login }));
+            }}
         >
-            {({ errors, processing }) => (
-                <FieldGroup>
-                    <Field data-invalid={!!errors[field]}>
-                        <FieldLabel htmlFor={field}>{loginLabel(field, t)}</FieldLabel>
-                        <Input
-                            id={field}
-                            type={field === 'email' ? 'email' : 'text'}
-                            autoComplete="username"
-                            value={login}
-                            readOnly
-                            aria-invalid={!!errors[field]}
-                        />
-                        <FieldError>{errors[field]}</FieldError>
-                    </Field>
-                    <Field data-invalid={!!errors.password}>
-                        <FieldLabel htmlFor="password">{t('auth.password_reset.reset.fields.password')}</FieldLabel>
-                        <Input
-                            id="password"
-                            name="password"
-                            type="password"
-                            autoComplete="new-password"
-                            autoFocus
-                            required
-                            aria-invalid={!!errors.password}
-                        />
-                        <FieldError>{errors.password}</FieldError>
-                    </Field>
-                    <Field data-invalid={!!errors.password_confirmation}>
-                        <FieldLabel htmlFor="password_confirmation">
-                            {t('auth.password_reset.reset.fields.password_confirmation')}
-                        </FieldLabel>
-                        <Input
-                            id="password_confirmation"
-                            name="password_confirmation"
-                            type="password"
-                            autoComplete="new-password"
-                            required
-                            aria-invalid={!!errors.password_confirmation}
-                        />
-                        <FieldError>{errors.password_confirmation}</FieldError>
-                    </Field>
-                    <SubmitButton pending={processing} className="w-full">
-                        {t('auth.password_reset.reset.action')}
-                    </SubmitButton>
-                </FieldGroup>
-            )}
-        </Form>
+            <FieldGroup>
+                <FormRenderer store={store} resourceUrl={url} columns={form.columns} />
+                <SubmitButton pending={store.processing} className="w-full">
+                    {t('auth.password_reset.reset.action')}
+                </SubmitButton>
+            </FieldGroup>
+        </form>
     );
 }
 

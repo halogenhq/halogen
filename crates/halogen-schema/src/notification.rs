@@ -18,8 +18,14 @@ pub struct Notification {
     /// The text under the heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
+    /// The body as HTML, which the server rendered from Markdown and sanitized, instead of `body`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_html: Option<String>,
     /// How the notification shows: its color and icon.
     pub status: Status,
+    /// The color that tints the notification's background, which has none unless set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
     /// The icon beside the title, instead of the status's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
@@ -47,6 +53,53 @@ pub enum Status {
     Danger,
     /// Something to know.
     Info,
+}
+
+/// Where the toasts show: on the top or the bottom edge of the page, at its start, its center or its
+/// end, which follow the writing direction.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum NotificationsPosition {
+    /// The top edge, at its start.
+    TopStart,
+    /// The top edge, in its center.
+    TopCenter,
+    /// The top edge, at its end.
+    TopEnd,
+    /// The bottom edge, at its start.
+    BottomStart,
+    /// The bottom edge, in its center.
+    BottomCenter,
+    /// The bottom edge, at its end.
+    #[default]
+    BottomEnd,
+}
+
+impl NotificationsPosition {
+    /// Whether this is the bottom end, where the toasts show unless the panel moves them.
+    pub fn is_bottom_end(&self) -> bool {
+        *self == Self::BottomEnd
+    }
+}
+
+/// Where the bell that opens the users' notifications sits: in the header, or in the sidebar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum DatabaseNotificationsPosition {
+    /// The header above the page's content.
+    #[default]
+    Topbar,
+    /// The sidebar, above the user menu.
+    Sidebar,
+}
+
+impl DatabaseNotificationsPosition {
+    /// Whether this is the header, where the bell sits unless the panel moves it.
+    pub fn is_topbar(&self) -> bool {
+        *self == Self::Topbar
+    }
 }
 
 /// How long a toast shows: a number of milliseconds, or `"persistent"` until the user dismisses it.
@@ -126,7 +179,9 @@ mod tests {
         let notification = round_trip(Notification {
             title: "Export ready".into(),
             body: None,
+            body_html: Some("<p>Your <strong>posts</strong></p>".into()),
             status: Status::Success,
+            color: Some(Color::Success),
             icon: Some(Icon::Download),
             icon_color: Some(Color::Primary),
             duration: Some(NotificationDuration::Persistent),
@@ -142,7 +197,9 @@ mod tests {
             notification,
             json!({
                 "title": "Export ready",
+                "bodyHtml": "<p>Your <strong>posts</strong></p>",
                 "status": "success",
+                "color": "success",
                 "icon": "download",
                 "iconColor": "primary",
                 "duration": "persistent",
@@ -171,7 +228,9 @@ mod tests {
         let notification = Notification {
             title: "Hi".into(),
             body: None,
+            body_html: None,
             status: Status::Info,
+            color: None,
             icon: None,
             icon_color: None,
             duration: None,

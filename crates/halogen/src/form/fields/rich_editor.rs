@@ -329,8 +329,8 @@ pub(crate) fn attach(
 
 static HTML: LazyLock<Builder<'static>> = LazyLock::new(html_builder);
 
-/// `html` with only what the editor's allow-list keeps, as a field's Markdown hint and helper text
-/// reach the browser.
+/// `html` with only what the editor's allow-list keeps, as a field's Markdown hint and helper text and a
+/// notification's Markdown body reach the browser.
 pub(crate) fn sanitize_html(html: &str) -> String {
     HTML.clean(html).to_string()
 }

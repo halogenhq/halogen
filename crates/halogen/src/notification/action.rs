@@ -1,32 +1,43 @@
+use laravel::url::RouteParam;
+
 use crate::action::kebab_case;
 use crate::action::trigger::{Trigger, trigger_methods};
-use crate::schema;
+use crate::resource::key_segment;
+use crate::{Action, ModelResource, schema};
 
-/// A link under a notification's body, such as "View" for the record that the notification is
-/// about. It opens its URL in the browser and never runs on the server, so it needs no action type
-/// (D26):
+/// An action under a notification's body: a link, such as "View" for the record that the
+/// notification is about, or the run of one of a resource's record actions on a record, such as
+/// "Approve" on the comment that a toast reports:
 ///
 /// ```ignore
 /// Notification::new("Export ready")
 ///     .actions([NotificationAction::new("Download").url(export.url()).mark_as_read()])
 ///     .send_to_database(&user)
 ///     .await?;
+///
+/// Notification::new("New comment on “Hello”")
+///     .actions([NotificationAction::new("Approve").run::<CommentResource, Approve>(&comment.id)?.close()])
+///     .send()?;
 /// ```
 ///
-/// Its URL is relative to the panel's page, or has the scheme `http`, `https`, `mailto` or `tel`:
-/// a notification with any other fails to send. Its name is its label in kebab case, such as
-/// `download`.
+/// A link's URL is relative to the panel's page, or has the scheme `http`, `https`, `mailto` or
+/// `tel`: a notification with any other fails to send. A run posts to the record action's own
+/// endpoint, which authorizes, throttles and runs it as the record's own trigger does, so it is a
+/// type that the server knows rather than a string (D26). Its name is its label in kebab case, such
+/// as `download`.
 pub struct NotificationAction {
     name: String,
     trigger: Trigger,
     url: Option<String>,
+    run_url: Option<String>,
     open_url_in_new_tab: bool,
     mark_as_read: bool,
     mark_as_unread: bool,
+    close: bool,
 }
 
 impl NotificationAction {
-    /// A link labelled `label`, which `url` points somewhere.
+    /// An action labelled `label`, which `url` points somewhere or `run` runs on the server.
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         Self {
@@ -36,9 +47,11 @@ impl NotificationAction {
                 ..Trigger::default()
             },
             url: None,
+            run_url: None,
             open_url_in_new_tab: false,
             mark_as_read: false,
             mark_as_unread: false,
+            close: false,
         }
     }
 
@@ -48,6 +61,32 @@ impl NotificationAction {
     pub fn url(mut self, url: impl Into<String>) -> Self {
         self.url = Some(url.into());
         self
+    }
+
+    /// Runs the record action `A` of the resource `R` on the record whose route key is `key`, as the
+    /// record's own trigger runs it, without a modal: at `{panel}/{resource}/{key}/actions/{name}`,
+    /// under `A`'s `authorize` and rate limit, with `A`'s toast and redirect as the answer. A user
+    /// whom `A` refuses on the record gets the panel's refusal toast, and the record stays as it is.
+    ///
+    /// `A` collects no input, since a notification has no modal, and is one of `R`'s record actions,
+    /// or else its endpoint answers `404`. `R` is named beside `A`, as `call_action::<R, A>` names
+    /// it in a test, since an action may serve more than one resource.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel of `R`'s users isn't registered, as the resource's URLs do.
+    pub fn run<R, A>(mut self, key: &(impl RouteParam + ?Sized)) -> laravel::Result<Self>
+    where
+        R: ModelResource,
+        A: Action<R, Input = ()>,
+    {
+        let index = R::index_url()?;
+        self.run_url = Some(format!(
+            "{index}/{}/actions/{}",
+            key_segment(&key.to_route_param()),
+            A::NAME
+        ));
+        Ok(self)
     }
 
     /// Opens the URL in a new tab, which keeps the panel's page open.
@@ -68,6 +107,12 @@ impl NotificationAction {
         self
     }
 
+    /// Closes the toast once the user picks the action.
+    pub fn close(mut self) -> Self {
+        self.close = true;
+        self
+    }
+
     pub(super) fn into_schema(self) -> schema::Action {
         schema::Action {
             name: self.name,
@@ -82,9 +127,11 @@ impl NotificationAction {
             view: self.trigger.view,
             tooltip: self.trigger.tooltip,
             url: self.url,
+            run_url: self.run_url,
             should_open_url_in_new_tab: self.open_url_in_new_tab,
             should_mark_as_read: self.mark_as_read,
             should_mark_as_unread: self.mark_as_unread,
+            should_close: self.close,
             ..schema::Action::default()
         }
     }
@@ -123,5 +170,12 @@ mod tests {
         let unread = NotificationAction::new("Later").mark_as_unread().button().into_schema();
         assert!(unread.should_mark_as_unread && !unread.should_mark_as_read);
         assert_eq!(unread.view, Some(schema::ActionView::Button));
+    }
+
+    #[test]
+    fn an_action_may_close_its_toast() {
+        let action = NotificationAction::new("Dismiss").close().into_schema();
+        assert!(action.should_close && action.url.is_none() && action.run_url.is_none());
+        assert_eq!(serde_json::to_value(action).unwrap()["shouldClose"], json!(true));
     }
 }

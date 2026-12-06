@@ -63,6 +63,13 @@ pub struct Action {
     /// Whether a notification's action marks the notification as unread.
     #[serde(default, skip_serializing_if = "is_false")]
     pub should_mark_as_unread: bool,
+    /// The endpoint that a notification's action posts to, which runs a record action there under its
+    /// authorization and rate limit, instead of opening a URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_url: Option<String>,
+    /// Whether a notification's action closes the toast once the user picks it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub should_close: bool,
     /// The modal's heading, which defaults to the action's label, followed by the record's title for a
     /// record action, as `Publish “Hello”`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

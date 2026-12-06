@@ -1,6 +1,6 @@
 import { router, type Page } from '@inertiajs/core';
 import { translator, type Translator } from './i18n';
-import type { SharedProps } from './schema.gen';
+import type { NotificationsPosition, SharedProps } from './schema.gen';
 
 // The renderer's toaster loads with the first toast instead of with the shell, which keeps it out of the first page
 // load: `requestToaster` tells the renderer to mount it, and the renderer keeps each toast until it has.
@@ -43,4 +43,29 @@ export function toastTranslator(): Translator {
 /** The path of the panel shown, which a toast's actions resolve their URLs against. */
 export function toastPanelPath(): string | undefined {
     return props.panel?.path;
+}
+
+/** The edge of the page that the toasts show on, and where along it, which the writing direction orders. */
+export type ToastPlacement = { side: 'top' | 'bottom'; align: 'start' | 'center' | 'end' };
+
+/** Where the panel shown puts its toasts (`Panel::notifications_position`), the bottom end unless it says. */
+export function toastPlacement(position: NotificationsPosition = props.panel?.notificationsPosition ?? 'bottom-end') {
+    const [side, align] = position.split('-') as [ToastPlacement['side'], ToastPlacement['align']];
+    return { side, align } satisfies ToastPlacement;
+}
+
+const openRequests = new Set<() => void>();
+
+/**
+ * Opens the drawer of the user's notifications, as the bell does, such as from a host's component that tells the user
+ * something waits there. A panel without database notifications has no drawer, and nothing opens.
+ */
+export function openDatabaseNotifications(): void {
+    openRequests.forEach((open) => open());
+}
+
+/** Calls `open` whenever `openDatabaseNotifications()` runs, until the returned function unsubscribes it. */
+export function subscribeToDatabaseNotificationsOpen(open: () => void): () => void {
+    openRequests.add(open);
+    return () => openRequests.delete(open);
 }

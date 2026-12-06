@@ -264,7 +264,7 @@ For actions, toasts and widgets:
 | `assert_header_action_visible::<EditAction>()`, `assert_header_action_hidden::<..>()` | The header of the resource's list, create, edit or View page shows the action, or hides it. |
 | `assert_page_action_visible::<PurgeCache>()`, `assert_page_action_hidden::<..>()` | The header of a schema or custom page shows the action, or hides it. |
 | `assert_action_has_label::<ChangeAuthor>("Change author")`, `assert_action_has_color::<MarkAsSpam>(Color::Warning)` | The action has that label or color, wherever the page lists it. |
-| `assert_notified(Status::Success, "Post saved")`, `assert_notification(notification)`, `assert_not_notified()` | The page's toast has that status and title, or is exactly that notification, or the page has no toast (see [Notifications and denied writes](#notifications-and-denied-writes)). |
+| `assert_notified(Status::Success, "Post saved")`, `assert_notification(notification)`, `assert_not_notified()` | One of the page's toasts has that status and title, or is exactly that notification, or the page has no toast (see [Notifications and denied writes](#notifications-and-denied-writes)). |
 | `assert_action_halted()` | The action that led to the page halted with a danger toast (see [Halted runs](#halted-runs)). |
 | `assert_widget_visible::<WriterFees>()`, `assert_widget_hidden::<..>()`, `widget_data::<W>().await` | The page shows the widget, or hides it; the last returns the widget's data, typed by its content (see [Widgets](#widgets)). |
 
@@ -297,7 +297,7 @@ async fn the_title_is_required_and_short(app: Application) -> laravel::Result<()
 
 ### Readable failures
 
-A failed assertion panics with the response first and the expectation after it. The first line gives the status, followed by the message of an error page or, when there is none, the title of the page's toast. Next come the component and the URL, then what was expected, and last the page's props, without `translations`, `panel` and `head`, which every page shares. So a page that the policy refused shows it from the first line:
+A failed assertion panics with the response first and the expectation after it. The first line gives the status, followed by the message of an error page or, when there is none, the title of the page's first toast. Next come the component and the URL, then what was expected, and last the page's props, without `translations`, `panel` and `head`, which every page shares. So a page that the policy refused shows it from the first line:
 
 ```text
 403 Forbidden: Only editors change the settings.
@@ -648,9 +648,9 @@ The page that a successful write leads to has no errors, which `assert_has_no_fo
 
 ## Notifications and denied writes
 
-Every write flashes a notification, which the page it redirects to shows as a toast. A create or a save from a resource's page names the model, as "Post created" or "Post saved", with the record's title as the body and a View action when the user may view the record, unless the resource's [`created_notification` or `saved_notification`](resources.md#after-a-save) gives its own. A delete says "Deleted.", and a relation manager's modal says "Created." or "Saved.". A write that the policy refuses shows the policy's message.
+Every write flashes a notification, which the page it redirects to shows as a toast. A create or a save from a resource's page names the model, as "Post created" or "Post saved", with the record's title as the body and a View action when the user may view the record, unless the resource's [`created_notification` or `saved_notification`](resources.md#after-a-save) gives its own. A delete says "Deleted.", and a relation manager's modal says "Created." or "Saved.". A write that the policy refuses shows the policy's message. A request can send several notifications, such as a hook's beside the save's, and the page shows them all, in the order they were sent.
 
-`assert_notified(status, title)` checks a toast's status and title, whatever its body and actions. `assert_notification(notification)` checks the whole toast, given as a `halogen::Notification` with its status, title, body, icon and actions, in which a link to one of the panel's pages is absolute, as `laravel::url::to` gives it. `assert_not_notified()` checks that the page has no toast, as after a form that came back with errors, or after an autosave.
+`assert_notified(status, title)` checks that one of the page's toasts has that status and title, whatever its body and actions. `assert_notification(notification)` checks one whole toast, given as a `halogen::Notification` with its status, title, body, icon and actions, in which a link to one of the panel's pages is absolute, as `laravel::url::to` gives it. `assert_not_notified()` checks that the page has no toast, as after a form that came back with errors, or after an autosave.
 
 The Forge's community team enters readers one after the other, so creating a subscriber returns to the list, whose toast links to the reader:
 

@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
+import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
@@ -16,7 +17,8 @@ import {
 } from '@/components/ui/sidebar';
 
 /**
- * The panel's sidebar: the brand, the navigation and the user menu, on the page's chrome tone apart from it by a
+ * The panel's sidebar: the brand, the navigation, the bell when the panel places it here, and the user menu, on the
+ * page's chrome tone apart from it by a
  * hairline (D45). It collapses as the panel's `sidebar` says. Collapsed to its icons, it shows the
  * `brandLogoCollapsed` instead of a logo it has no room for, or else the brand's monogram, which also stands beside
  * the brand name of a panel without a logo.
@@ -59,6 +61,7 @@ export function AppSidebar() {
                 <RenderHook hook="sidebarNavEnd" />
             </SidebarContent>
             <SidebarFooter>
+                <DatabaseNotificationsTrigger placement="sidebar" />
                 <RenderHook hook="userMenuBefore" />
                 <NavUser placement="sidebar" />
                 <RenderHook hook="userMenuAfter" />
