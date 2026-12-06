@@ -994,6 +994,12 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 || builtin(::halogen::schema::BuiltinActionName::Dissociate)
             {
                 let _ = (input, related);
+                // A Precognition request is authorized as the run is, and stops before it writes.
+                if ::halogen::macro_support::is_precognitive() {
+                    let record = trace.query(find(user, key, scope)).await?;
+                    trace.authorize(action.authorize(user, &record)).await?;
+                    ::halogen::macro_support::stop_precognition()?;
+                }
                 return transaction(#database_transactions, async || {
                     let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                     trace.authorize(action.authorize(user, &record)).await?;

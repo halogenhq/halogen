@@ -31,6 +31,7 @@ use serde_json::{Map, Value};
 
 use crate::events::PANEL;
 use crate::form::{FieldAccess, Form, FormData, FormValue, Operation};
+use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
 use crate::schema;
 
@@ -39,6 +40,17 @@ use crate::schema;
 pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> {
     let panel = laravel::context::get_hidden(PANEL).unwrap_or_default();
     Ok((panel, serde_json::to_value(user.auth_id())?))
+}
+
+/// Whether the current request is a Precognition request (D29), which validates and writes nothing.
+pub fn is_precognitive() -> bool {
+    Precognition::current().is_some()
+}
+
+/// Stops a Precognition request before its write, with the `204` that its endpoint answers. Any
+/// other request goes on.
+pub fn stop_precognition() -> laravel::Result<()> {
+    Precognition::stop()
 }
 
 /// The edit page's form as `user` may see it when the record's form is locked: by the resource's
