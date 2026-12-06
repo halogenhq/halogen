@@ -6341,6 +6341,10 @@ hiddenWhen?: Expr | null, };
  * A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the
  * field submits in the file's place; a file the record already holds is submitted as its stored
  * path. The value is a path or a token, or `null`, or with `multiple`, a list of them.
+ *
+ * An image may pass through the browser before it uploads: turned upright by its EXIF orientation,
+ * cropped by the user in the image editor or to `automaticallyCropTo`, and scaled down to
+ * `automaticallyResizeToWidth`.
  */
 export type FileUpload = {
 /**
@@ -6356,14 +6360,97 @@ reorderable?: boolean,
  */
 image?: boolean,
 /**
+ * Whether the field is a round portrait: one image, shown in a circle, which a square crop
+ * fills.
+ */
+avatar?: boolean,
+/**
  * The MIME types, such as `application/pdf` or `image/*`, or the extensions, such as `pdf`, that
  * the file picker offers. The server checks each upload's content against them.
  */
 acceptedFileTypes?: Array<string>,
 /**
+ * The smallest file the field takes, in kilobytes of 1,024 bytes.
+ */
+minSize?: number | null,
+/**
  * The largest file the field takes, in kilobytes of 1,024 bytes.
  */
 maxSize?: number | null,
+/**
+ * How many files a list holds at least.
+ */
+minFiles?: number | null,
+/**
+ * How many files a list holds at most.
+ */
+maxFiles?: number | null,
+/**
+ * The bounds of an image's width and height, in pixels.
+ */
+imageDimensions?: ImageDimensions | null,
+/**
+ * The shape that an image must have.
+ */
+imageAspectRatio?: AspectRatio | null,
+/**
+ * Whether the user crops, turns and flips an image before it uploads.
+ */
+imageEditor?: boolean,
+/**
+ * The shapes that the image editor offers, the first chosen at first. Empty, the crop is free,
+ * unless the field has an `imageAspectRatio`, which the editor then keeps.
+ */
+imageEditorAspectRatios?: Array<AspectRatio>,
+/**
+ * Whether the image editor crops a circle, which leaves the image's corners transparent.
+ */
+circleCropper?: boolean,
+/**
+ * The shape that the browser crops an image to, about its middle, before it uploads.
+ */
+automaticallyCropTo?: AspectRatio | null,
+/**
+ * The width that the browser scales a wider image down to before it uploads, in pixels.
+ */
+automaticallyResizeToWidth?: number | null,
+/**
+ * Whether each stored file offers a link that downloads it.
+ */
+downloadable?: boolean,
+/**
+ * Whether each stored file offers a link that opens it in a new tab.
+ */
+openable?: boolean,
+/**
+ * Whether the field shows its files by name alone, without an image's preview.
+ */
+withoutPreviews?: boolean,
+/**
+ * Whether the user can't remove a file once it is chosen, only replace one or add others.
+ */
+withoutDeleting?: boolean,
+/**
+ * Whether pasting a file into the drop zone leaves it alone, rather than uploading it.
+ */
+withoutPasting?: boolean,
+/**
+ * How the files are laid out: a list, unless set.
+ */
+panelLayout?: PanelLayout | null,
+/**
+ * Whether new files join the end of a list rather than its start.
+ */
+appendFiles?: boolean,
+/**
+ * How many files of the field upload at once at most; the others wait their turn.
+ */
+maxParallelUploads?: number | null,
+/**
+ * The field of the form whose value holds the names that the files had on the user's
+ * computer, by path, which the field shows and downloads them under.
+ */
+fileNamesField?: string | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -6515,6 +6602,45 @@ prefixActions?: Array<FormAction>,
  * The actions after the input, inside its box.
  */
 suffixActions?: Array<FormAction>, };
+
+/**
+ * A shape, as its width over its height, such as 16:9.
+ */
+export type AspectRatio = {
+/**
+ * The width's share.
+ */
+width: number,
+/**
+ * The height's share.
+ */
+height: number, };
+
+/**
+ * The bounds of an image's width and height, in pixels, each optional.
+ */
+export type ImageDimensions = {
+/**
+ * How wide the image is at least.
+ */
+minWidth?: number | null,
+/**
+ * How wide the image is at most.
+ */
+maxWidth?: number | null,
+/**
+ * How tall the image is at least.
+ */
+minHeight?: number | null,
+/**
+ * How tall the image is at most.
+ */
+maxHeight?: number | null, };
+
+/**
+ * How a file upload lays out its files.
+ */
+export type PanelLayout = "list" | "grid";
 
 /**
  * A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the

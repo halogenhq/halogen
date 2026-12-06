@@ -1004,6 +1004,35 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 })
             }
 
+            fn action_upload<'a>(
+                &'a self,
+                user: &'a #user,
+                key: ::core::option::Option<&'a str>,
+                action: &'a str,
+                path: &'a str,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::form::FileRules> {
+                ::std::boxed::Box::pin(async move {
+                    let ::core::option::Option::Some(key) = key else {
+                        let headers = [&self.index_actions, &self.create_actions, &self.edit_actions, &self.view_actions];
+                        let found = match headers.into_iter().find_map(|actions| actions.find_record_less(action).ok()) {
+                            ::core::option::Option::Some(found) => found,
+                            ::core::option::Option::None => self.toolbar_actions.find_record_less(action)?,
+                        };
+                        return found.upload_rules(user, path).await;
+                    };
+                    let scope = self.current_scope();
+                    // As a run finds it: the rows' actions, or else the edit or View page's header actions.
+                    let first = action.split('.').next().unwrap_or_default();
+                    let actions = [&self.record_actions, &self.edit_actions, &self.view_actions]
+                        .into_iter()
+                        .find(|actions| actions.find(first).is_ok())
+                        .ok_or_else(|| ::laravel::abort(404))?;
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), first);
+                    let record = trace.query(find(user, key, scope)).await?;
+                    actions.upload(user, &record, action, path).await
+                })
+            }
+
             fn page_header_for<'a>(
                 &'a self,
                 user: &'a #user,
@@ -1051,7 +1080,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
                     trace.authorize(action.authorize(user)).await?;
                     action.throttle(user, &self.labels.slug).await?;
-                    let relationships = ::halogen::action::Relationships::new(self, related);
+                    let relationships = ::halogen::action::Relationships::new(self, related).for_action(action.name());
                     trace.write(action.run(user, input, &relationships)).await
                 })
             }
@@ -4318,6 +4347,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         authorize_create: quote!(trace.authorize(#create_ability).await?.authorize()?;),
         run_bulk_action: bulk_run(database_transactions, user, &quote!(true)),
         run_action: quote! {
+            let name = action;
             // The pages' header actions run here too, such as the edit page's Delete.
             let action = self
                 .record_actions
@@ -4338,7 +4368,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 let saved = self.store_input(user, input, related, database_transactions, ::core::option::Option::None).await?;
                 return ::halogen::macro_support::replicated(self, saved).await;
             }
-            let relationships = ::halogen::action::Relationships::new(self, related);
+            let relationships = ::halogen::action::Relationships::new(self, related).for_action(name);
             let mut input = input;
             // The selected records' keys reach the action only for the records in the scope.
             if let ::core::option::Option::Some(field) = action.selected_records_field() {

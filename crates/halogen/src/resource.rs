@@ -17,7 +17,7 @@ use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
 use crate::console::doctor::Inspection;
 use crate::export::{Export, QueuedExport};
-use crate::form::{Field, FieldAccess};
+use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
@@ -415,6 +415,24 @@ pub trait Resource<U>: Send + Sync {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::ActionModal> {
         let _ = (user, key, action, input, related);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// The rules of the file field at `path` of the modal of the action named `action`, for which
+    /// `user` uploads a file: a record action's on the record whose route key is `key`, or without
+    /// `key`, one that runs on no record, of a page's header or of the table's toolbar. The record and
+    /// the action are found and authorized as for [`run_action`](Self::run_action) and
+    /// [`run_record_less_action`](Self::run_record_less_action), and a path that names no file field of
+    /// the modal is a `404`. A `404` by default, as for a relation manager, whose actions take no
+    /// uploads.
+    fn action_upload<'a>(
+        &'a self,
+        user: &'a U,
+        key: Option<&'a str>,
+        action: &'a str,
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        let _ = (user, key, action, path);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 

@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::Panel;
 use crate::export::owner;
-use crate::form::{FileRules, Operation, keep_upload, pending_upload_bytes};
+use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_upload_bytes, upload_rules};
 use crate::http::PanelUser;
 use crate::resource::RecordPage;
 
@@ -21,12 +21,20 @@ const UPLOAD_LIMIT: Limit = Limit::per_minute(60);
 /// How long one of a user's uploads holds their quota's lock at most, and how long the next waits.
 const QUOTA_LOCK_SECONDS: i64 = 30;
 
-/// Which file field of which resource an upload is for, and on the edit page, which record.
+/// What an upload is for: the file field at `field`, such as `cover` or a repeater item's
+/// `speakers.photo`, of a resource's form, of a schema page's form, or of the modal of one of their
+/// actions.
 #[laravel::input]
-pub struct UploadTarget {
-    resource: String,
+pub struct UploadFor {
+    /// The resource's slug, for a resource's form or one of its actions.
+    resource: Option<String>,
+    /// The page's slug, for a schema page's form or one of its header actions.
+    page: Option<String>,
+    /// The action's name, such as `upload-slides` or a footer's `publish.schedule-post`, for its modal.
+    action: Option<String>,
     field: String,
-    /// The route key of the record that the edit page edits. None on the create page.
+    /// The route key of the record that the edit page edits or that the action runs on. None on the
+    /// create page and for an action that runs on no record.
     record: Option<String>,
 }
 
@@ -55,19 +63,26 @@ pub struct UploadToken {
     token: String,
 }
 
-/// Uploads a file for a file field: `POST {panel}/uploads`, a multipart form of `resource`, the
-/// resource's slug, `field`, the field's name, `record`, the route key of the record that the edit
-/// page edits, and `file`, answers `{ "token" }` (see [`FileUpload`](crate::form::FileUpload)). The
-/// field's rules validate the file, which waits on the panel's files disk until a save of this session
-/// stores it.
+/// Uploads a file for a file field: `POST {panel}/uploads`, a multipart form of what the upload is
+/// for (see [`UploadFor`]) and `file`, answers `{ "token" }` (see
+/// [`FileUpload`](crate::form::FileUpload)). The field's rules validate the file, which waits on the
+/// panel's files disk until the save or the run that takes it, in this session.
 ///
-/// The upload is for a create, which the policy's `create` must allow, or with `record`, for an
-/// update of that record, which must be in the user's query scope (a `404` otherwise) and which the
-/// policy's `update` must allow. The user must also be allowed to change the field on that page: a
-/// field hidden from them, or one they may not change, is a `403`. Any other field is a `404`. Each
-/// user uploads at most 60 files a minute, and with [`Panel::max_pending_upload_bytes`], holds at
-/// most that many bytes in uploads that no save has taken yet: the user's uploads then count and
-/// store their files one at a time, through a lock of the application's cache.
+/// - **A resource's form**, with `resource` and `field`: the upload is for a create, which the policy's
+///   `create` must allow, or with `record`, for an update of that record, which must be in the user's
+///   query scope (a `404` otherwise) and which the policy's `update` must allow.
+/// - **A resource's action**, with `action` too: the action must be one that the record of `record`
+///   offers the user, or without `record`, one that runs on no record and that the user may run, as
+///   for its run.
+/// - **A schema page**, with `page` and `field`, and with `action`, one of its header actions: the
+///   page's policy, and the action's `authorize`, must allow the user.
+///
+/// The user must also be allowed to change the field: a field hidden from them, or one they may not
+/// change, is a `403`. Any other field is a `404`. The token binds to what the upload is for and to
+/// the field's path, so that no other form or modal takes it. Each user uploads at most 60 files a
+/// minute, and with [`Panel::max_pending_upload_bytes`], holds at most that many bytes in uploads
+/// that no save has taken yet: the user's uploads then count and store their files one at a time,
+/// through a lock of the application's cache.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -76,32 +91,55 @@ pub async fn store<U: PanelUser>(
     let owner = owner(&user);
     rate_limit::attempt(&format!("halogen.uploads:{owner}"), UPLOAD_LIMIT).await??;
     request.load_input().await?;
-    let target: UploadTarget = request.parse()?;
-    let resource = panel.find(&target.resource)?;
-    let Some(field) = resource
-        .form_fields()
-        .into_iter()
-        .find(|field| field.name() == target.field && field.upload().is_some())
-    else {
-        return Err(laravel::abort(404));
-    };
-    let operation = match &target.record {
-        Some(key) => {
-            resource.owner(&user, key, RecordPage::Edit).await?;
-            Operation::Edit
+    let upload: UploadFor = request.parse()?;
+    let (target, rules) = match (&upload.resource, &upload.page) {
+        (Some(slug), None) => {
+            let resource = panel.find(slug)?;
+            let rules = match &upload.action {
+                Some(action) => {
+                    let key = upload.record.as_deref();
+                    resource.action_upload(&user, key, action, &upload.field).await?
+                }
+                None => {
+                    let operation = match &upload.record {
+                        Some(key) => {
+                            resource.owner(&user, key, RecordPage::Edit).await?;
+                            Operation::Edit
+                        }
+                        None if resource.can_create(&user).await? => Operation::Create,
+                        None => return Err(laravel::abort(403)),
+                    };
+                    let (_, access) = resource.form_for(&user).await?;
+                    upload_rules(&resource.form_fields(), &access, &upload.field, operation)?
+                }
+            };
+            let target = match upload.action {
+                Some(action) => UploadTarget::ResourceAction(slug.clone(), action),
+                None => UploadTarget::Resource(slug.clone()),
+            };
+            (target, rules)
         }
-        None if resource.can_create(&user).await? => Operation::Create,
-        None => return Err(laravel::abort(403)),
+        (None, Some(slug)) => {
+            let page = panel
+                .pages
+                .iter()
+                .find(|page| page.slug() == slug)
+                .ok_or_else(|| laravel::abort(404))?;
+            let rules = page
+                .upload_rules(&user, upload.action.as_deref(), &upload.field)
+                .await?;
+            let target = match upload.action {
+                Some(action) => UploadTarget::PageAction(slug.clone(), action),
+                None => UploadTarget::Page(slug.clone()),
+            };
+            (target, rules)
+        }
+        _ => return Err(laravel::abort(404)),
     };
-    let (_, access) = resource.form_for(&user).await?;
-    if access.is_hidden(field.name()) || access.is_read_only(field.name()) || !field.is_writable_on(operation) {
-        return Err(laravel::abort(403));
-    }
-    let rules = field.upload().map(|upload| upload.rules().clone()).unwrap_or_default();
     laravel::context::add_hidden(FILE_RULES, rules);
-    let upload: StoreUpload = request.validate().await?;
+    let file: StoreUpload = request.validate().await?;
     let files = panel.files_disk.as_deref();
-    let keep = async || keep_upload(files, &owner, resource.slug(), field.name(), &upload.file).await;
+    let keep = async || keep_upload(files, &owner, &target, &upload.field, &file.file).await;
     let Some(max) = panel.max_pending_upload_bytes else {
         return Ok(Json(UploadToken { token: keep().await? }));
     };
@@ -110,7 +148,7 @@ pub async fn store<U: PanelUser>(
     let token = cache::lock(&format!("halogen.uploads.quota:{owner}"), QUOTA_LOCK_SECONDS.seconds())?
         .block(QUOTA_LOCK_SECONDS.seconds())
         .get(async || {
-            if pending_upload_bytes(files, &owner).await? + upload.file.size() > max {
+            if pending_upload_bytes(files, &owner).await? + file.file.size() > max {
                 let message = panel.trans("uploads.quota", &[]);
                 return Err(InvalidInput::new().with("file", message).into());
             }

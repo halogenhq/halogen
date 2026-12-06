@@ -102,7 +102,7 @@ pub async fn update<P: Page>(
 }
 
 /// Validates `input` against the page's form, starting from the data that `mount` gives, and hands
-/// the data to the page's `submit`.
+/// the data to the page's `submit`, which commits the files that the form uploaded once it succeeds.
 async fn submit<P: Page>(
     page: &Registered<P>,
     user: &P::User,
@@ -112,8 +112,8 @@ async fn submit<P: Page>(
         Some(data) => Some(object(serde_json::to_value(&data)?)?),
         None => None,
     };
-    let data = page.validate(user, input, mounted).await?;
-    P::submit(user, data).await
+    let (data, files) = page.validate(user, input, mounted).await?;
+    files.settle(P::submit(user, data).await).await
 }
 
 /// A page's data as a JSON object, which a struct that derives `halogen::Input` always is.

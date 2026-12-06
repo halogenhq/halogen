@@ -132,8 +132,10 @@ impl<M, V> RichEditor<M, V> {
                 image: true,
                 accepted_file_types: ACCEPTED_FILE_TYPES.map(String::from).into(),
                 max_size: Some(MAX_SIZE_KB),
+                ..FileRules::default()
             },
             content: Some(format),
+            ..Upload::default()
         });
         let nullable = V::NULLABLE;
         field.add_dehydrate(move |value| sanitize(format, nullable, value));

@@ -676,6 +676,29 @@ impl<T: Numeric> Numeric for Option<T> {
 )]
 pub trait FilePath {}
 
+/// A column type that holds the names that a file field's files had on the user's computer, which
+/// `FileUpload::store_file_names_in` writes: the name of one file in an `Option<String>`, or the
+/// names of a list's files by path in a JSON object.
+#[diagnostic::on_unimplemented(
+    message = "`store_file_names_in` can't write the file names into a column of type `{Self}`",
+    label = "this column holds neither a file's name nor the names of a list's files",
+    note = "take an `Option<String>` column for one file, or a `Json<BTreeMap<String, String>>` column, by path, for a list"
+)]
+pub trait FileNames {
+    /// Whether the column holds the names of a list's files.
+    const LIST: bool;
+}
+
+impl FileNames for Option<String> {
+    const LIST: bool = false;
+}
+impl FileNames for Json<BTreeMap<String, String>> {
+    const LIST: bool = true;
+}
+impl FileNames for Option<Json<BTreeMap<String, String>>> {
+    const LIST: bool = true;
+}
+
 impl FilePath for String {}
 impl FilePath for Option<String> {}
 impl FilePath for Json<Vec<String>> {}
