@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
 
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
 // resolves to these entries, so that the host's components share the panel's module instances: one core, one registry,
@@ -77,7 +77,11 @@ export default defineConfig({
     base: '/vendor/halogen-react/',
     publicDir: false,
     plugins: [react(), tailwindcss(), reactEntries()],
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    resolve: {
+        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+        // `@halogenhq/core` resolves to its sources, so the panel bundles core's modules rather than its library build.
+        conditions: ['@halogenhq/source', ...defaultClientConditions],
+    },
     build: {
         outDir: '../../crates/halogen-react/dist',
         emptyOutDir: true,
