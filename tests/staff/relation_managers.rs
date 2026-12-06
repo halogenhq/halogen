@@ -558,6 +558,66 @@ async fn a_reviewer_is_assigned_only_unpublished_posts(app: Application) -> lara
     Ok(())
 }
 
+#[laravel::test]
+async fn the_tabs_count_a_writers_posts_and_reviews_after_the_page(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let other = staff(Role::Author).await?;
+    for n in 1..=12 {
+        draft(&author, &format!("Draft {n:02}")).await?;
+    }
+    for n in 1..=3 {
+        review(&other, &author, &format!("To review {n}")).await?;
+    }
+
+    // The first response lists the tabs without their badges, which load once the page shows.
+    let page = app
+        .halogen()
+        .edit::<StaffResource>(author.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .missing("relationManagerBadges")
+        .clone();
+    page.deferred("default", &["relationManagerBadges"])
+        .load_deferred_props()
+        .await
+        .equals(
+            "relationManagerBadges",
+            json!({
+                "posts": { "label": "12" },
+                "reviewed_posts": { "label": "3", "color": "warning", "tooltip": "Awaiting review" },
+            }),
+        );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let moderator = staff(Role::Moderator).await?;
+
+    app.halogen()
+        .edit::<StaffResource>(moderator.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals(
+            "relationManagers",
+            json!([{ "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" }]),
+        )
+        .missing("relationManager:posts");
+    let posts = app
+        .halogen::<User>()
+        .relation_manager::<StaffResource, PostsRelationManager>(moderator.id);
+    posts
+        .store(FormData::new().set(Post::title, "Ghost-written"))
+        .acting_as(&admin)
+        .await
+        .assert_status(404);
+    assert!(Post::first_where(Post::title.eq("Ghost-written")).await?.is_none());
+    Ok(())
+}
+
 /// A modal step's request: a Precognition request that validates only `fields`.
 fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
     request
