@@ -151,7 +151,7 @@ A panel refuses to boot without a renderer, or with a renderer built for another
 
 ## Authentication pages
 
-A guest lands on the panel's own login page, `{panel}/login`, whose form asks for the login, the password and whether to remember the user. The login and the password carry the `autocomplete` tokens that password managers fill in, and a button beside the password shows what was typed. A user whom the access rule turns away gets the same answer as for a wrong password, so the page never tells anyone who has an account.
+A guest lands on the panel's own login page, `{panel}/login`, whose form asks for the login, the password and whether to remember the user. The login and the password carry the `autocomplete` tokens that password managers fill in, and a button beside the password shows what was typed. The login is checked as its field writes it, trimmed like any text a user types (see [Form defaults](#form-defaults)), so an address pasted with a space around it still logs its user in. A user whom the access rule turns away gets the same answer as for a wrong password, so the page never tells anyone who has an account.
 
 Failed attempts are throttled per login and per IP address (see [Security](security.md#panel-access)). An attempt over a limit keeps the form with what the user typed, and the error under the login says how many seconds to wait, as in "Too many attempts. Try again in 42 seconds.". `login_rate_limit(Limit::per_minute(10))` sets how many failed logins an IP address may make in a minute, whichever logins it tries. Without it, the limit is five.
 
@@ -191,11 +191,11 @@ impl Login for StaffLogin {
 # fn main() {}
 ```
 
-The form is a Halogen form, laid out in one column, with the fields and layouts of a resource's form. `LoginFields` holds the panel's three fields as `login`, `password` and `remember`, each a field builder that takes any other modifier, such as a `helper_text`, so a page can also place them one by one. A form that leaves them out can't log anyone in.
+The form is a Halogen form, laid out in one column, with the fields and layouts of a resource's form. `LoginFields` holds the panel's three fields as `login`, `password` and `remember`, each a field builder that takes any other modifier, such as a `helper_text`, so a page can also place them one by one. A form that leaves them out can't log anyone in. The login that the form validates is the one that the password is checked against and that the throttle counts, so a modifier that changes how its field writes its value, such as a `dehydrate_state` that lowercases an address, changes the login that logs in.
 
 `type Data` is what the form collects beside the panel's fields: `()`, or a struct that derives `halogen::Input`, whose keys the form's own fields take, such as the token of a captcha. The form validates them with their rules first, and `authenticate(data, request)` then checks the request before the password. An error refuses the login and counts as a failed attempt, and an `InvalidInput` on a field shows by that field. Since the password hasn't been checked yet, such a refusal tells nothing about the account.
 
-`password_reset_pages::<RequestReset, NewPassword>()` adds the password reset with pages of the application's own in the same way: one type implements `RequestPasswordReset`, whose `form` lays out `RequestPasswordResetFields`, and the other `ResetPassword`, whose `form` lays out `ResetPasswordFields`, the login of the link, read-only, the new password and its confirmation. Each has a `Data` and an `authenticate` of its own. The page that asks for a link gives the same reply to every request that its `authenticate` lets through. `password_reset()` is the same call with the panel's own pages.
+`password_reset_pages::<RequestReset, NewPassword>()` adds the password reset with pages of the application's own in the same way: one type implements `RequestPasswordReset`, whose `form` lays out `RequestPasswordResetFields`, and the other `ResetPassword`, whose `form` lays out `ResetPasswordFields`, the login of the link, read-only, the new password and its confirmation. Each has a `Data` and an `authenticate` of its own. The page that asks for a link looks up the login as its field writes it, and gives the same reply to every request that its `authenticate` lets through. The page that sets the password keeps the login exactly as the link carries it, since the link's token was made for it. `password_reset()` is the same call with the panel's own pages.
 
 ### Paths and passwords
 
@@ -481,10 +481,11 @@ The following options govern how the panel handles requests and writes:
 
 ## Form defaults
 
-`form_defaults(FormDefaults::new()..)` sets how the fields of the panel's forms behave unless a field says otherwise: the forms of resources and relation managers, of schema pages and the profile, of action modals and of the dashboard's filters. `FormDefaults::new()` holds the defaults that a panel has without the call, and each method changes one of them:
+`form_defaults(FormDefaults::new()..)` sets how the fields of the panel's forms behave unless a field says otherwise: the forms of resources and relation managers, of schema pages and the profile, of action modals, of the login pages and of the dashboard's filters. `FormDefaults::new()` holds the defaults that a panel has without the call, and each method changes one of them:
 
 - `without_seconds()` leaves the seconds out of every `DateTimePicker` and `TimePicker`, so users set times to the minute. A picker's `seconds()` puts them back, and its `without_seconds()` leaves them out of a single picker in a panel that shows them (see [Dates and times](fields.md#dates-and-times)). The Forge schedules its posts, meetups, agenda slots and issues to the minute.
 - `without_trim()` keeps the whitespace at the start and end of what users type. Otherwise, a `TextInput`, a `Textarea` and a `TagsInput` trim their text before the form validates it, so that a value of spaces alone fails `required` and the spaces around a pasted value aren't stored. A field's `trim()` and `without_trim()` override the panel, and a password is never trimmed (see [Trimming and stripping](fields.md#trimming-and-stripping)).
+- `live_validation()` validates every field on the server as soon as the user leaves it after changing it, through a Precognition request that writes nothing, so its error shows before the form is submitted. A field's `without_live_validation()` leaves it to the save, and its `live_validation()` validates a single field this way in a panel that doesn't. It reaches the forms of resources, relation managers and schema pages, while an action's modal leaves its fields to the run (see [Validating as the user goes](fields.md#validating-as-the-user-goes)). The Forge checks only its two unique values as the user goes, a category's slug and a staff member's email, so it keeps the default and sets them one by one.
 
 A field's own modifier always wins over the panel's default, and a form built outside a request, such as one that a test or a console command builds, takes the defaults of `FormDefaults::new()`.
 
@@ -741,6 +742,8 @@ pub async fn tell_author(author: &User, post: &Post) -> laravel::Result<()> {
 # fn main() {}
 ```
 
+A notification's actions work in the drawer as they do in a toast: a link opens its URL, and a run of a record action, `NotificationAction::run`, goes through that action's own endpoint, policy and throttle (see [Results and notifications](actions.md#results-and-notifications)). `mark_as_read()` and `mark_as_unread()` mark the notification first, and only then open the URL or send the run, so that leaving the page can't cut the mark short; a link that opens in a new tab goes at once. Picking a link closes the drawer, and so does a run whose action says `close()`.
+
 A notification sent inside a write's transaction is stored only if the write commits. The bell refreshes its count every 30 seconds; `database_notifications_polling_interval` sets another interval, and `without_database_notifications_polling()` refreshes it only as pages load. Queued exports and imports tell their user that they are done the same way, with a link to the file. [Testing](testing.md#database-notifications) shows how a test asserts on the notifications it sends.
 
 `database_notifications_position(DatabaseNotificationsPosition::Sidebar)` moves the bell from the bar above the page into the sidebar, above the user menu, with the unread count beside it, and a collapsed sidebar shows only the bell, whose label still gives the count. The application's own components open the drawer with `openDatabaseNotifications()` from `@halogenhq/core`, as the bell does, such as from a widget that says something waits there.
@@ -764,7 +767,7 @@ A notification sent inside a write's transaction is stored only if the write com
 | `translations`, `locale`, `locale_using`, `catalog` | [Languages](#languages). |
 | `timezone`, `timezone_using` | [Time zones](#time-zones). |
 | `database_transactions`, `resource_create_page_redirect`, `resource_edit_page_redirect`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
-| `form_defaults` | The [defaults](#form-defaults) of the fields of every form. |
+| `form_defaults` | The [defaults](#form-defaults) of the fields of every form: seconds, trimming and live validation. |
 | `dashboard` | The [dashboard](#the-dashboard). |
 | `resource::<PostResource>()` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
