@@ -1,0 +1,1 @@
+import{C as e}from"./app-BiMgSJ5a.js";function t(){return e().props.panel.timezone}export{t};

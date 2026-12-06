@@ -1,4 +1,11 @@
-import { descriptionId, errorId, type CheckboxList, type FieldProps, type SelectOption } from '@halogenhq/core';
+import {
+    afterWrites,
+    descriptionId,
+    errorId,
+    type CheckboxList,
+    type FieldProps,
+    type SelectOption,
+} from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -128,16 +135,26 @@ export function CheckboxListField(props: Props) {
 
 type RelatedOptions = { options: SelectOption[]; loaded: boolean; failed: boolean };
 
-/** The related records that a relationship's list offers, from the field-options endpoint at `url`. */
+/**
+ * The related records that a relationship's list offers, from the field-options endpoint at `url`, once no save is in
+ * flight, whose flashed errors the two requests would otherwise race for (see `afterWrites`).
+ */
 function useRelatedOptions(url: string | null): RelatedOptions | null {
     const [state, setState] = useState<RelatedOptions>({ options: [], loaded: false, failed: false });
 
     useEffect(() => {
         if (url === null) return;
         const controller = new AbortController();
-        // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-        http.getClient()
-            .request({ method: 'get', url, headers: { Accept: 'application/json' }, signal: controller.signal })
+        afterWrites()
+            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
+            .then(() =>
+                http.getClient().request({
+                    method: 'get',
+                    url,
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                }),
+            )
             .then((response) =>
                 setState({ options: JSON.parse(response.data) as SelectOption[], loaded: true, failed: false }),
             )

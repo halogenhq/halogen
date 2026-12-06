@@ -1,4 +1,4 @@
-import { errorId, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
+import { afterWrites, errorId, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
 import { ChevronDownIcon, ChevronRightIcon, XIcon } from 'lucide-react';
@@ -179,7 +179,10 @@ function ancestors(options: SelectOption[], value: string | null): string[] {
     return above;
 }
 
-/** Every option of the tree, which it loads from `url` once, with `params`. */
+/**
+ * Every option of the tree, which it loads from `url` once, with `params`, once no save is in flight (see
+ * `afterWrites`).
+ */
 function useTreeOptions(url: string, params: Record<string, string>) {
     const [state, setState] = useState<{ items: SelectOption[]; loading: boolean; failed: boolean }>({
         items: [],
@@ -189,15 +192,17 @@ function useTreeOptions(url: string, params: Record<string, string>) {
     const query = JSON.stringify(params);
     useEffect(() => {
         const controller = new AbortController();
-        // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-        http.getClient()
-            .request({
-                method: 'get',
-                url,
-                params: JSON.parse(query) as Record<string, string>,
-                headers: { Accept: 'application/json' },
-                signal: controller.signal,
-            })
+        afterWrites()
+            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
+            .then(() =>
+                http.getClient().request({
+                    method: 'get',
+                    url,
+                    params: JSON.parse(query) as Record<string, string>,
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                }),
+            )
             .then((response) => {
                 const items: unknown = JSON.parse(response.data);
                 if (!Array.isArray(items)) throw new TypeError('The options are not a list.');

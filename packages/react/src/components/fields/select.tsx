@@ -1,4 +1,11 @@
-import { errorId, type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
+import {
+    afterWrites,
+    errorId,
+    type FieldProps,
+    type OptionLabels,
+    type Select,
+    type SelectOption,
+} from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
@@ -213,7 +220,7 @@ type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boo
  * sends as `?parent=3`, or for the values of its parents, which it sends as `?parent[]=3&parent[]=en`: at once for the
  * values the form starts with, and a moment after a parent changes, which drops the choices that the new options don't
  * include. While a parent has no value, `parents` is `null` and there are no options. `null` for a select whose
- * options don't depend on a field.
+ * options don't depend on a field. A request waits for a save in flight (see `afterWrites`).
  */
 function useDependentOptions(
     url: string | null,
@@ -255,6 +262,7 @@ function useDependentOptions(
         const timer = setTimeout(
             async () => {
                 try {
+                    await afterWrites();
                     // Inertia's client, which sends the XSRF token and runs the app's request handlers.
                     const response = await http.getClient().request({
                         method: 'get',
@@ -582,13 +590,15 @@ function RelationshipMultiple({
 /**
  * The options of a relationship's combobox, through UI SDK's async options: `initial` until it first opens, or with
  * `preload` until it shows, which loads the first records from its field-options endpoint, and then the records that
- * the typed search finds. The server filters them, so the combobox keeps every one it gets.
+ * the typed search finds, each once no save is in flight (see `afterWrites`). The server filters them, so the combobox
+ * keeps every one it gets.
  */
 function useRelatedSearch({ url, preload, params, debounce }: Related, initial: SelectOption[]) {
     const [opened, setOpened] = useState(preload);
     const [searched, setSearched] = useState(false);
     const async = useAsyncOptions<SelectOption>(
         async (search, { signal }) => {
+            await afterWrites();
             // Inertia's client, which sends the XSRF token and runs the app's request handlers.
             const response = await http.getClient().request({
                 method: 'get',
