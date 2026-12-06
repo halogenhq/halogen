@@ -24,8 +24,8 @@ export const HALOGEN_LAYOUT = 'halogen-layout';
 
 /**
  * A field's control: the field's schema, its value, the id that its label names, as `controlId`, the ids that describe
- * it, its error and whether it is disabled. It dispatches `halogen-change` with a value, and the panel takes its blur
- * from the native `focusout`. The panel renders the label, the helper text and the error around it.
+ * it, its error and whether it is disabled. It dispatches `halogen-change` with a value, and the panel marks it touched
+ * on the native `focusout`. The panel renders the label, the helper text and the error around it.
  */
 export type HalogenFieldElement<P = unknown> = HTMLElement &
     Omit<CustomFieldProps<P>, 'id' | 'onChange' | 'onBlur'> & { controlId: string };
