@@ -529,7 +529,8 @@ impl FormInput {
     /// input holds. An edit of a record over which the form's
     /// [`disabled_when`](crate::form::Form::disabled_when) holds writes no field.
     ///
-    /// Each valid value then goes through its field's `mutate_dehydrated_state`. The values of the
+    /// Each valid value then goes through its field's `mutate_dehydrated_state`, and on a Precognition
+    /// request only those of the fields it validates. The values of the
     /// resource's extra inputs are kept apart, for [`take_input`](Self::take_input).
     #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
     pub async fn validate<M: 'static, U: Send + Sync + 'static, R: Into<Rule>>(
@@ -579,11 +580,11 @@ impl FormInput {
                 writable.push(name);
             }
         }
-        for field in form.fields() {
-            if let Some(value) = input.remove(field.name()) {
-                input.insert(field.name().to_owned(), field.mutate_dehydrated_state(value)?);
-            }
-        }
+        mutate_dehydrated(form, &mut input, |field| {
+            precognition
+                .as_ref()
+                .is_none_or(|precognition| precognition.validates(field))
+        })?;
         let inputs: Vec<&str> = form
             .fields()
             .filter(|field| field.is_extra_input())
@@ -833,11 +834,28 @@ impl<M> Default for FormData<M> {
     }
 }
 
+/// Runs the field's `mutate_dehydrated_state` on each value of `input` whose field `validates`. A
+/// Precognition request doesn't validate the other fields, whose values may not decode yet.
+fn mutate_dehydrated<M: 'static>(
+    form: &Form<M>,
+    input: &mut Map<String, Value>,
+    validates: impl Fn(&str) -> bool,
+) -> laravel::Result<()> {
+    for field in form.fields().filter(|field| validates(field.name())) {
+        if let Some(value) = input.remove(field.name()) {
+            input.insert(field.name().to_owned(), field.mutate_dehydrated_state(value)?);
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::form::TextInput;
+    use crate::model_column::fixtures::Post;
 
     fn input(value: Value, writable: &[&str]) -> FormInput {
         let Value::Object(values) = value else { unreachable!() };
@@ -850,6 +868,26 @@ mod tests {
         assert_eq!(form.take::<String>("title").as_deref(), Some("A"));
         assert_eq!(form.take::<String>("slug"), None);
         assert!(form.finish().is_ok());
+    }
+
+    #[test]
+    fn only_the_validated_fields_go_through_their_typed_mutations() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).mutate_dehydrated_state(|title: String| title.to_uppercase()),
+            TextInput::new(Post::VIEWS).mutate_dehydrated_state(|views: i32| views + 1),
+        ));
+        let Value::Object(mut values) = json!({ "title": "rust", "views": "not yet a number" }) else {
+            unreachable!()
+        };
+        mutate_dehydrated(&form, &mut values, |field| field == "title").unwrap();
+        assert_eq!(
+            Value::Object(values.clone()),
+            json!({ "title": "RUST", "views": "not yet a number" })
+        );
+        assert_eq!(
+            mutate_dehydrated(&form, &mut values, |_| true).unwrap_err().status(),
+            500
+        );
     }
 
     #[test]
