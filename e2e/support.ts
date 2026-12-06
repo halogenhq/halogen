@@ -61,7 +61,7 @@ export const test = base.extend<{ errors: BrowserErrors; run: string; renderer: 
 export async function logIn(page: Page, email = 'test@example.com') {
     await page.goto('/admin/login');
     await page.getByLabel('Email address').fill(email);
-    await page.getByLabel('Password').fill('password');
+    await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Log in' }).click();
     await page.waitForURL('/admin');
 }

@@ -28,9 +28,12 @@ async fn the_mailing_list_is_exported_over_a_queue_batch(app: Application) -> la
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .flash("toast.title", "Export started")
-        .flash("toast.body", "You'll get a notification with the file once it's ready.")
-        .flash("toast.status", "info");
+        .flash("toasts.0.title", "Export started")
+        .flash(
+            "toasts.0.body",
+            "You'll get a notification with the file once it's ready.",
+        )
+        .flash("toasts.0.status", "info");
     queue.assert_export_queued::<SubscriberResource, _>(1);
     Ok(())
 }
