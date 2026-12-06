@@ -200,6 +200,15 @@ pub(crate) fn make(
             }
         }
         true => {
+            // The renderer's crate, by the name its path starts with, which `cargo add` translates to the
+            // package's own, whichever of `-` and `_` it is spelt with.
+            if !element {
+                let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
+                notes.push(Note::Snippet(
+                    "Add the panel's renderer, which the plugin's asset module is built for, to the crate".into(),
+                    format!("cargo add --manifest-path packages/{kebab}/Cargo.toml {renderer_crate}"),
+                ));
+            }
             notes.push(Note::Snippet(
                 "Add the crate to the application".into(),
                 format!("cargo add --path packages/{kebab}"),
@@ -428,6 +437,12 @@ mod tests {
         assert!(test.contains("use link_checker::LinkChecker;"), "{test}");
         assert!(!project.0.join("src/admin/plugins").exists());
         assert!(!project.read("src/admin/mod.rs").contains("plugin"));
+        // The asset module targets the panel's renderer, whose crate the plugin's crate adds.
+        assert!(!manifest.contains("support"), "{manifest}");
+        assert!(notes.contains(&Note::Snippet(
+            "Add the panel's renderer, which the plugin's asset module is built for, to the crate".into(),
+            "cargo add --manifest-path packages/link-checker/Cargo.toml support".into()
+        )));
         assert!(notes.contains(&Note::Snippet(
             "Add the crate to the application".into(),
             "cargo add --path packages/link-checker".into()
@@ -514,5 +529,12 @@ mod tests {
                 .contains("import('../resources/js/halogen/shop-notice.gen').ShopNoticeProps")
         );
         assert!(notes.contains(&Note::Done("Created packages/shop/dist/shop-notice.js.".into())));
+        // Its custom elements run on every renderer, so it needs none.
+        assert!(
+            !notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains("--manifest-path"))),
+            "{notes:?}"
+        );
     }
 }
