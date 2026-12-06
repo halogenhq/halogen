@@ -160,7 +160,8 @@ for (let w = 0; w < plan.waves.length; w++) {
 
   phase('Implement')
   const results = await parallel(plan.waves[w].map((lane) => () => {
-    const laneBranch = `${branch}-${lane.id.toLowerCase()}`
+    // Lane ids repeat across waves, and a later wave's lane starts from the integrated branch, not an earlier lane's.
+    const laneBranch = `${branch}-${w ? `w${w + 1}-` : ''}${lane.id.toLowerCase()}`
     return agent(
       `Implement lane ${lane.id} (${lane.title}) of Halogen phase(s) ${P}: tasks ${lane.tasks.join(', ')}, in order.
 ${RULES}
@@ -200,6 +201,29 @@ Fix integration breakage only. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
   )
   integrations.push(integration)
+  if (integration && !integration.checksPassed && !lastWave) {
+    // A wave may leave failures in files that a later wave's lane owns and rewrites, such as doc samples of an API
+    // that the later docs lane rewrites. Those don't stop the phase; anything else does.
+    const later = plan.waves.slice(w + 1).flat()
+    const triage = await agent(
+      `The integration of wave ${w + 1} of Halogen phase(s) ${P} on ${branch} reported failing checks:
+${integration.failures.map((f) => `- ${f}`).join('\n')}
+The later waves' lanes own these files and tasks:
+${later.map((lane) => `- ${lane.id} (${lane.tasks.join(', ')}): ${lane.owns.join(', ')}`).join('\n')}
+Read the failures against the specs. Answer deferred=true only if every failure is in a file that a later lane owns and is fixed by that lane's tasks as specified; otherwise deferred=false. Change nothing.`,
+      {
+        label: `triage:${P}:w${w + 1}`,
+        phase: 'Integrate',
+        schema: {
+          type: 'object',
+          properties: { deferred: { type: 'boolean' }, reason: { type: 'string' } },
+          required: ['deferred', 'reason'],
+        },
+      },
+    )
+    log(`wave ${w + 1} failures ${triage?.deferred ? 'deferred to later waves' : 'not deferrable'}: ${triage?.reason ?? 'no answer'}`)
+    if (triage?.deferred) continue
+  }
   if (!integration || !integration.checksPassed) {
     log(`integration of wave ${w + 1} failed; stopping`)
     break
