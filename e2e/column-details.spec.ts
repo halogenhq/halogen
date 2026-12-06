@@ -3,11 +3,11 @@
 // tooltip, which a tap opens on a touch screen. It changes nothing.
 import type { Locator } from '@playwright/test';
 
-import { expect, logIn, records, test } from './support';
+import { columnHeaders, expect, logIn, records, test } from './support';
 
 /** The cells of `table`'s rows in the column headed `header`, since the selection column comes and goes. */
 async function cells(table: Locator, header: string) {
-    const index = (await table.getByRole('columnheader').allInnerTexts()).findIndex((text) => text.trim() === header);
+    const index = (await columnHeaders(table).allInnerTexts()).findIndex((text) => text.trim() === header);
     expect(index, `the table has a column headed ${header}`).toBeGreaterThanOrEqual(0);
     return (await records(table).all()).map((row) => row.getByRole('cell').nth(index));
 }
@@ -56,7 +56,8 @@ test("the meetups' Agenda shows a check or a cross", async ({ page }) => {
 });
 
 test("a tap opens the Staff list's Fees tooltip on a touch screen", async ({ browser }) => {
-    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
+    // A tablet, wide enough for the list's table, whose headers hold the help buttons that a phone's cards leave out.
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 834, height: 1112 } });
     const page = await context.newPage();
     await logIn(page);
     await page.goto('/admin/staff');

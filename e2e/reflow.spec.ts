@@ -6,7 +6,7 @@
 // nothing.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, records, test } from './support';
+import { cards, expect, logIn, test } from './support';
 
 const WIDTHS = [1280, 1024, 834, 390];
 /** Reports every page that overflows, rather than the first. */
@@ -113,7 +113,8 @@ test('the top bar stays on screen and the header folds on a phone', async ({ pag
     await logIn(page);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/admin/posts');
-    const post = await records(page.getByRole('table', { name: 'Posts', exact: true }))
+    // A phone shows the posts as cards.
+    const post = await cards(page, 'Posts')
         .first()
         .getByRole('link')
         .first()

@@ -10,368 +10,400 @@
     "columns": {
       "sm": 2
     },
+    "tableOfContents": true,
     "components": [
       {
-        "component": "Select",
-        "relationship": {
-          "titleAttribute": "name"
-        },
-        "name": "user_id",
-        "label": "Author",
-        "required": false,
-        "hiddenOn": [
-          "create"
-        ],
-        "readOnly": true
-      },
-      {
-        "component": "TextInput",
-        "maxLength": 255,
-        "name": "title",
-        "label": "Title",
-        "required": true,
-        "autofocus": true
-      },
-      {
-        "component": "Grid",
+        "component": "Flex",
         "children": [
           {
-            "component": "ToggleButtons",
-            "grouped": true,
-            "name": "stage",
-            "label": "Stage",
-            "required": false,
-            "default": "draft",
-            "options": [
+            "component": "Section",
+            "children": [
               {
-                "value": "pitch",
-                "label": "Pitch"
+                "component": "Select",
+                "relationship": {
+                  "titleAttribute": "name"
+                },
+                "name": "user_id",
+                "label": "Author",
+                "required": false,
+                "hiddenOn": [
+                  "create"
+                ],
+                "readOnly": true
               },
               {
-                "value": "draft",
-                "label": "Draft"
+                "component": "TextInput",
+                "maxLength": 255,
+                "name": "title",
+                "label": "Title",
+                "required": true,
+                "autofocus": true
               },
               {
-                "value": "in_review",
-                "label": "In review"
+                "component": "Grid",
+                "children": [
+                  {
+                    "component": "ToggleButtons",
+                    "grouped": true,
+                    "name": "stage",
+                    "label": "Stage",
+                    "required": false,
+                    "default": "draft",
+                    "options": [
+                      {
+                        "value": "pitch",
+                        "label": "Pitch"
+                      },
+                      {
+                        "value": "draft",
+                        "label": "Draft"
+                      },
+                      {
+                        "value": "in_review",
+                        "label": "In review"
+                      },
+                      {
+                        "value": "ready",
+                        "label": "Ready"
+                      }
+                    ],
+                    "colors": {
+                      "draft": "gray",
+                      "in_review": "warning",
+                      "pitch": "gray",
+                      "ready": "success"
+                    },
+                    "icons": {
+                      "draft": "pencil-line",
+                      "in_review": "scan-eye",
+                      "pitch": "lightbulb",
+                      "ready": "circle-check"
+                    }
+                  },
+                  {
+                    "component": "Select",
+                    "relationship": {
+                      "titleAttribute": "name"
+                    },
+                    "name": "tags",
+                    "label": "Tags",
+                    "required": false,
+                    "default": [],
+                    "multiple": true
+                  }
+                ],
+                "columns": {
+                  "md": 2
+                }
               },
               {
-                "value": "ready",
-                "label": "Ready"
+                "component": "Grid",
+                "children": [
+                  {
+                    "component": "Select",
+                    "relationship": {
+                      "titleAttribute": "name"
+                    },
+                    "name": "category_id",
+                    "label": "Category",
+                    "required": false,
+                    "nullable": true
+                  },
+                  {
+                    "component": "Select",
+                    "optionsFrom": "category_id",
+                    "name": "subcategory_id",
+                    "label": "Subcategory",
+                    "required": false,
+                    "nullable": true
+                  }
+                ],
+                "columns": {
+                  "md": 2
+                }
+              },
+              {
+                "component": "Select",
+                "relationship": {
+                  "titleAttribute": "name"
+                },
+                "name": "reviewer_id",
+                "label": "Reviewer",
+                "required": false,
+                "readOnly": true,
+                "visibleWhen": {
+                  "op": "isIn",
+                  "field": "stage",
+                  "values": [
+                    "in_review",
+                    "ready"
+                  ]
+                },
+                "nullable": true
+              },
+              {
+                "component": "Textarea",
+                "autosize": true,
+                "name": "excerpt",
+                "label": "Excerpt",
+                "required": false,
+                "helperText": "The teaser under the headline, which a post needs before it's ready.",
+                "belowContent": [
+                  {
+                    "type": "characterCount"
+                  }
+                ],
+                "columnSpan": {
+                  "default": "full"
+                },
+                "requiredWhen": {
+                  "op": "eq",
+                  "field": "stage",
+                  "value": "ready"
+                },
+                "nullable": true,
+                "maxLength": 500,
+                "rows": 3
+              },
+              {
+                "component": "RichEditor",
+                "fileAttachmentsMaxSize": 4096,
+                "name": "content",
+                "label": "Content",
+                "required": false,
+                "columnSpan": {
+                  "default": "full"
+                },
+                "nullable": true,
+                "toolbarButtons": [
+                  [
+                    "bold",
+                    "italic",
+                    "underline",
+                    "strike",
+                    "subscript",
+                    "superscript",
+                    "link"
+                  ],
+                  [
+                    "h2",
+                    "h3"
+                  ],
+                  [
+                    "alignStart",
+                    "alignCenter",
+                    "alignEnd"
+                  ],
+                  [
+                    "blockquote",
+                    "codeBlock",
+                    "bulletList",
+                    "orderedList"
+                  ],
+                  [
+                    "attachFiles"
+                  ],
+                  [
+                    "undo",
+                    "redo"
+                  ]
+                ],
+                "fileAttachmentsAcceptedFileTypes": [
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp"
+                ]
+              },
+              {
+                "component": "FileUpload",
+                "maxSize": 2048,
+                "name": "cover",
+                "label": "Cover",
+                "required": false,
+                "columnSpan": {
+                  "default": "full"
+                },
+                "image": true,
+                "acceptedFileTypes": [
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp"
+                ]
+              },
+              {
+                "component": "Checkbox",
+                "accepted": true,
+                "name": "cover_licensed",
+                "label": "Licensed cover",
+                "required": false,
+                "helperText": "The magazine holds the rights to this cover.",
+                "default": false,
+                "visibleWhen": {
+                  "op": "filled",
+                  "field": "cover"
+                }
+              },
+              {
+                "component": "TextInput",
+                "suffix": "min",
+                "name": "reading_time",
+                "label": "Reading time",
+                "required": false,
+                "type": "number",
+                "nullable": true,
+                "inputMode": "numeric",
+                "minValue": 1,
+                "maxValue": 600
+              },
+              {
+                "component": "TextEntry",
+                "format": "dateTime",
+                "name": "created_at",
+                "label": "Created",
+                "hiddenOn": [
+                  "create"
+                ]
+              },
+              {
+                "component": "TextEntry",
+                "hiddenOn": [
+                  "create"
+                ],
+                "name": "word_count",
+                "label": "Words"
               }
             ],
-            "colors": {
-              "draft": "gray",
-              "in_review": "warning",
-              "pitch": "gray",
-              "ready": "success"
-            },
-            "icons": {
-              "draft": "pencil-line",
-              "in_review": "scan-eye",
-              "pitch": "lightbulb",
-              "ready": "circle-check"
-            }
+            "heading": "Content"
           },
           {
-            "component": "Select",
-            "relationship": {
-              "titleAttribute": "name"
-            },
-            "name": "tags",
-            "label": "Tags",
-            "required": false,
-            "default": [],
-            "multiple": true
-          }
-        ],
-        "columns": {
-          "md": 2
-        }
-      },
-      {
-        "component": "Grid",
-        "children": [
-          {
-            "component": "Select",
-            "relationship": {
-              "titleAttribute": "name"
-            },
-            "name": "category_id",
-            "label": "Category",
-            "required": false,
-            "nullable": true
-          },
-          {
-            "component": "Select",
-            "optionsFrom": "category_id",
-            "name": "subcategory_id",
-            "label": "Subcategory",
-            "required": false,
-            "nullable": true
-          }
-        ],
-        "columns": {
-          "md": 2
-        }
-      },
-      {
-        "component": "Select",
-        "relationship": {
-          "titleAttribute": "name"
-        },
-        "name": "reviewer_id",
-        "label": "Reviewer",
-        "required": false,
-        "readOnly": true,
-        "visibleWhen": {
-          "op": "isIn",
-          "field": "stage",
-          "values": [
-            "in_review",
-            "ready"
-          ]
-        },
-        "nullable": true
-      },
-      {
-        "component": "Textarea",
-        "autosize": true,
-        "name": "excerpt",
-        "label": "Excerpt",
-        "required": false,
-        "helperText": "The teaser under the headline, which a post needs before it's ready.",
-        "belowContent": [
-          {
-            "type": "characterCount"
-          }
-        ],
-        "columnSpan": {
-          "default": "full"
-        },
-        "requiredWhen": {
-          "op": "eq",
-          "field": "stage",
-          "value": "ready"
-        },
-        "nullable": true,
-        "maxLength": 500,
-        "rows": 3
-      },
-      {
-        "component": "RichEditor",
-        "fileAttachmentsMaxSize": 4096,
-        "name": "content",
-        "label": "Content",
-        "required": false,
-        "columnSpan": {
-          "default": "full"
-        },
-        "nullable": true,
-        "toolbarButtons": [
-          [
-            "bold",
-            "italic",
-            "underline",
-            "strike",
-            "subscript",
-            "superscript",
-            "link"
-          ],
-          [
-            "h2",
-            "h3"
-          ],
-          [
-            "alignStart",
-            "alignCenter",
-            "alignEnd"
-          ],
-          [
-            "blockquote",
-            "codeBlock",
-            "bulletList",
-            "orderedList"
-          ],
-          [
-            "attachFiles"
-          ],
-          [
-            "undo",
-            "redo"
-          ]
-        ],
-        "fileAttachmentsAcceptedFileTypes": [
-          "image/jpeg",
-          "image/png",
-          "image/webp"
-        ]
-      },
-      {
-        "component": "FileUpload",
-        "maxSize": 2048,
-        "name": "cover",
-        "label": "Cover",
-        "required": false,
-        "columnSpan": {
-          "default": "full"
-        },
-        "image": true,
-        "acceptedFileTypes": [
-          "image/jpeg",
-          "image/png",
-          "image/webp"
-        ]
-      },
-      {
-        "component": "Checkbox",
-        "accepted": true,
-        "name": "cover_licensed",
-        "label": "Licensed cover",
-        "required": false,
-        "helperText": "The magazine holds the rights to this cover.",
-        "default": false,
-        "visibleWhen": {
-          "op": "filled",
-          "field": "cover"
-        }
-      },
-      {
-        "component": "TextInput",
-        "suffix": "min",
-        "name": "reading_time",
-        "label": "Reading time",
-        "required": false,
-        "type": "number",
-        "nullable": true,
-        "inputMode": "numeric",
-        "minValue": 1,
-        "maxValue": 600
-      },
-      {
-        "component": "Section",
-        "children": [
-          {
-            "component": "Toggle",
-            "onColor": "success",
-            "name": "published",
-            "label": "Published",
-            "required": false,
-            "readOnly": true,
-            "default": false,
-            "onIcon": "eye",
-            "offIcon": "eye-off"
-          },
-          {
-            "component": "DateTimePicker",
-            "minDate": "2019-04-01",
-            "name": "published_at",
-            "label": "Published at",
-            "required": false,
-            "readOnly": true,
-            "visibleWhen": {
-              "op": "isTrue",
-              "field": "published"
-            }
-          },
-          {
-            "component": "DateTimePicker",
-            "withoutTime": true,
-            "name": "expires_on",
-            "label": "Expires on",
-            "required": false,
-            "helperText": "The last day the post is shown."
-          },
-          {
-            "component": "Radio",
-            "inline": true,
-            "name": "visibility",
-            "label": "Visibility",
-            "required": false,
-            "default": "public",
-            "options": [
+            "component": "Group",
+            "children": [
               {
-                "value": "public",
-                "label": "Public"
+                "component": "Section",
+                "children": [
+                  {
+                    "component": "Toggle",
+                    "onColor": "success",
+                    "name": "published",
+                    "label": "Published",
+                    "required": false,
+                    "readOnly": true,
+                    "default": false,
+                    "onIcon": "eye",
+                    "offIcon": "eye-off"
+                  },
+                  {
+                    "component": "DateTimePicker",
+                    "minDate": "2019-04-01",
+                    "name": "published_at",
+                    "label": "Published at",
+                    "required": false,
+                    "readOnly": true,
+                    "visibleWhen": {
+                      "op": "isTrue",
+                      "field": "published"
+                    }
+                  },
+                  {
+                    "component": "DateTimePicker",
+                    "withoutTime": true,
+                    "name": "expires_on",
+                    "label": "Expires on",
+                    "required": false,
+                    "helperText": "The last day the post is shown."
+                  },
+                  {
+                    "component": "Radio",
+                    "inline": true,
+                    "name": "visibility",
+                    "label": "Visibility",
+                    "required": false,
+                    "default": "public",
+                    "options": [
+                      {
+                        "value": "public",
+                        "label": "Public"
+                      },
+                      {
+                        "value": "members",
+                        "label": "Members"
+                      },
+                      {
+                        "value": "private",
+                        "label": "Private"
+                      }
+                    ],
+                    "descriptions": {
+                      "members": "Readers who are signed in.",
+                      "private": "Only the staff.",
+                      "public": "Anyone on the website."
+                    }
+                  },
+                  {
+                    "component": "Radio",
+                    "boolean": true,
+                    "name": "comments_enabled",
+                    "label": "Comments",
+                    "required": false,
+                    "default": true
+                  }
+                ],
+                "heading": "Publishing",
+                "description": "When and to whom readers see the post.",
+                "icon": "send",
+                "compact": true,
+                "collapsible": true,
+                "headerActions": [
+                  {
+                    "name": "publish-now",
+                    "label": "Publish now",
+                    "icon": "send",
+                    "view": "link",
+                    "requiresConfirmation": false
+                  }
+                ]
               },
               {
-                "value": "members",
-                "label": "Members"
-              },
-              {
-                "value": "private",
-                "label": "Private"
+                "component": "Section",
+                "children": [
+                  {
+                    "component": "TextInput",
+                    "maxLength": 255,
+                    "name": "seo_title",
+                    "label": "SEO title",
+                    "required": false,
+                    "helperText": "Follows the title until edited.",
+                    "deriveFrom": {
+                      "field": "title",
+                      "using": "copy"
+                    },
+                    "nullable": true
+                  },
+                  {
+                    "component": "TextInput",
+                    "inputMode": "url",
+                    "name": "canonical_url",
+                    "label": "Canonical URL",
+                    "required": false,
+                    "disabled": true,
+                    "hintHtml": "Set on <strong>import</strong>",
+                    "hintColor": "info",
+                    "hintIcon": "lock",
+                    "hintIconTooltip": "An imported post points search engines at the address where it first ran.",
+                    "nullable": true
+                  }
+                ],
+                "heading": "Search engines",
+                "icon": "search",
+                "compact": true,
+                "collapsible": true,
+                "collapsed": true
               }
             ],
-            "descriptions": {
-              "members": "Readers who are signed in.",
-              "private": "Only the staff.",
-              "public": "Anyone on the website."
-            }
-          },
-          {
-            "component": "Radio",
-            "boolean": true,
-            "name": "comments_enabled",
-            "label": "Comments",
-            "required": false,
-            "default": true
+            "grow": false
           }
         ],
-        "heading": "Publishing",
-        "description": "When and to whom readers see the post.",
-        "collapsible": true
-      },
-      {
-        "component": "Section",
-        "children": [
-          {
-            "component": "TextInput",
-            "maxLength": 255,
-            "name": "seo_title",
-            "label": "SEO title",
-            "required": false,
-            "helperText": "Follows the title until edited.",
-            "deriveFrom": {
-              "field": "title",
-              "using": "copy"
-            },
-            "nullable": true
-          },
-          {
-            "component": "TextInput",
-            "inputMode": "url",
-            "name": "canonical_url",
-            "label": "Canonical URL",
-            "required": false,
-            "disabled": true,
-            "hintHtml": "Set on <strong>import</strong>",
-            "hintColor": "info",
-            "hintIcon": "lock",
-            "hintIconTooltip": "An imported post points search engines at the address where it first ran.",
-            "nullable": true
-          }
-        ],
-        "heading": "Search engines",
-        "collapsible": true,
-        "collapsed": true
-      },
-      {
-        "component": "TextEntry",
-        "format": "dateTime",
-        "name": "created_at",
-        "label": "Created",
-        "hiddenOn": [
-          "create"
-        ]
-      },
-      {
-        "component": "TextEntry",
-        "hiddenOn": [
-          "create"
-        ],
-        "name": "word_count",
-        "label": "Words"
+        "from": "xl"
       }
     ]
   },
@@ -382,11 +414,14 @@
     "components": [
       {
         "component": "TextEntry",
+        "weight": "semibold",
+        "name": "title",
+        "label": "Title",
+        "hiddenLabel": true,
         "columnSpan": {
           "default": "full"
         },
-        "name": "title",
-        "label": "Title"
+        "size": "lg"
       },
       {
         "component": "TextEntry",
@@ -437,12 +472,13 @@
       },
       {
         "component": "TextEntry",
-        "limitList": 5,
+        "expandableLimitedList": true,
         "name": "tags__handle",
         "label": "Tags",
         "placeholder": "No tags",
         "badge": true,
-        "prefix": "#"
+        "prefix": "#",
+        "limitList": 5
       },
       {
         "component": "IconEntry",
@@ -494,6 +530,16 @@
         }
       },
       {
+        "component": "TextEntry",
+        "html": true,
+        "name": "content",
+        "label": "Article",
+        "placeholder": "Not written yet",
+        "columnSpan": {
+          "default": "full"
+        }
+      },
+      {
         "component": "ImageEntry",
         "alt": "Cover",
         "name": "cover",
@@ -512,21 +558,28 @@
       },
       {
         "component": "TextEntry",
+        "fontFamily": "mono",
+        "name": "slug",
+        "label": "Slug",
+        "copyable": true
+      },
+      {
+        "component": "TextEntry",
         "copyable": true,
         "name": "canonical_url",
         "label": "Canonical URL",
-        "placeholder": "Written here",
-        "shouldOpenUrlInNewTab": true
+        "placeholder": "Written here"
       },
       {
         "component": "Section",
         "children": [
           {
             "component": "TextEntry",
-            "format": "dateTime",
+            "dateTooltip": "dateTime",
             "name": "published_at",
             "label": "Published at",
-            "placeholder": "Not published"
+            "placeholder": "Not published",
+            "format": "since"
           },
           {
             "component": "TextEntry",
@@ -622,7 +675,8 @@
         "sortable": true,
         "searchable": true,
         "toggleable": false,
-        "description": "excerpt"
+        "description": "excerpt",
+        "weight": "semibold"
       },
       {
         "component": "TextColumn",
@@ -630,7 +684,9 @@
         "label": "Slug",
         "sortable": false,
         "searchable": false,
-        "toggleable": true
+        "toggleable": true,
+        "size": "xs",
+        "fontFamily": "mono"
       },
       {
         "component": "TextColumn",
@@ -711,7 +767,8 @@
         "sortable": true,
         "searchable": false,
         "toggleable": false,
-        "format": "dateTime"
+        "format": "dateTime",
+        "dateTooltip": "since"
       },
       {
         "component": "TextColumn",
@@ -735,7 +792,8 @@
         "numeric": {
           "decimalPlaces": 0
         },
-        "suffix": " min"
+        "suffix": " min",
+        "tooltip": "Counted from the content"
       },
       {
         "component": "TextColumn",
@@ -757,7 +815,8 @@
         "searchable": false,
         "toggleable": false,
         "alt": "Cover",
-        "size": 32
+        "size": 32,
+        "imageWidth": 48
       },
       {
         "component": "TextColumn",
@@ -865,7 +924,8 @@
             "hasRecordModal": true
           }
         ],
-        "keyBindings": "alt+shift+p"
+        "keyBindings": "alt+shift+p",
+        "requiresVersion": true
       },
       {
         "group": [
@@ -947,7 +1007,8 @@
         "icon": "send",
         "requiresConfirmation": true,
         "modalDescription": "Readers see the selected posts that are ready at once.",
-        "deselectRecordsAfterCompletion": true
+        "deselectRecordsAfterCompletion": true,
+        "requiresVersion": true
       },
       {
         "name": "delete",
@@ -995,7 +1056,20 @@
     "selectable": true,
     "columnManagerLayout": "modal",
     "columnManagerColumns": 2,
-    "filtersLayout": "aboveContent"
+    "filtersLayout": "aboveContent",
+    "columnGroups": [
+      {
+        "label": "Publishing",
+        "columns": [
+          "published",
+          "published_at",
+          "expires_on"
+        ]
+      }
+    ],
+    "emptyStateActions": [
+      "sync-partner-feed"
+    ]
   },
   "maxContentWidth": "full",
   "formActionsAreSticky": true,

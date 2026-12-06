@@ -1,12 +1,12 @@
 //! Categories: found by their slug, which follows the name and keeps clear of the website's reserved
-//! paths, a name unique among the top-level sections, the parent, the accent color, the View modal
-//! and the posts count. The editors keep them.
+//! paths, a name unique among the top-level sections, the parent, which never nests a section under
+//! one of its own, the accent color, the View modal and the posts count. The editors keep them.
 
 use app::admin::resources::CategoryResource;
 use app::models::{Category, Post, Role};
-use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
+use halogen::{Resource, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -198,9 +198,10 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
     }
     assert_eq!(Category::find_or_fail(news.id).await?.parent_id, None);
 
-    // The few categories load as the select shows, without the one being edited.
+    // The few categories load as a tree as the field shows, without the one being edited.
     let edit = app.halogen().edit::<CategoryResource>("news").acting_as(&editor).await;
     let page = edit.assert_halogen();
+    assert_eq!(page.form_field("parent_id")["component"], "TreeSelect");
     assert_eq!(
         page.form_field("parent_id")["relationship"],
         json!({ "titleAttribute": "name", "preload": true, "ignoreRecord": true })
@@ -231,6 +232,85 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
         .assert_halogen()
         .equals("record.parent_id", news.id)
         .equals("optionLabels", json!({ "parent_id": "News" }));
+
+    // Each category sits under its parent in the tree.
+    let releases = Category::first_where(Category::slug.eq("releases"))
+        .await?
+        .expect("created");
+    let options = app
+        .halogen()
+        .query([("record", "reviews")])
+        .options::<CategoryResource>("parent_id")
+        .acting_as(&editor)
+        .await
+        .json();
+    assert_eq!(
+        options,
+        json!([
+            { "value": news.id.to_string(), "label": "News" },
+            { "value": releases.id.to_string(), "label": "Releases", "parent": news.id.to_string() },
+        ])
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let releases = create!(Category::factory() { name: "Releases", slug: "releases", parent_id: news.id }).await?;
+    let archive = create!(Category::factory() { name: "Archive", slug: "archive", parent_id: releases.id }).await?;
+    let reviews = create!(Category::factory() { name: "Reviews", slug: "reviews" }).await?;
+
+    // The tree leaves them out in the browser, and the server refuses a crafted write that names a
+    // section under the category, however deep, since it would close a loop out of the tree.
+    for below in [releases.id, archive.id] {
+        app.halogen()
+            .update::<CategoryResource>("news", section("News", "news").set(Category::parent_id, Some(below)))
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["parent_id"]);
+    }
+    assert_eq!(Category::find_or_fail(news.id).await?.parent_id, None);
+
+    // A section moves under any other, and one that sits under it moves out from under it.
+    app.halogen()
+        .update::<CategoryResource>(
+            "news",
+            section("News", "news").set(Category::parent_id, Some(reviews.id)),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/news/edit");
+    app.halogen()
+        .update::<CategoryResource>(
+            "archive",
+            section("Archive", "archive").set(Category::parent_id, Some(news.id)),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/archive/edit");
+    assert_eq!(Category::find_or_fail(news.id).await?.parent_id, Some(reviews.id));
+    assert_eq!(Category::find_or_fail(archive.id).await?.parent_id, Some(news.id));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_select_finds_a_category_by_its_key_and_its_pages_by_its_slug(_app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let categories = CategoryResource::new();
+
+    // A relationship select holds a category's key, which an option form's URL carries, and the
+    // resource finds the category's pages by its slug.
+    assert_eq!(
+        categories.route_key_of(&editor, &news.id.to_string()).await?.as_deref(),
+        Some("news")
+    );
+    assert_eq!(categories.route_key_of(&editor, "424242").await?, None);
+    assert_eq!(categories.route_key_of(&editor, "news").await?, None);
     Ok(())
 }
 
@@ -244,7 +324,10 @@ async fn the_accent_is_a_hex_color(app: Application) -> laravel::Result<()> {
         .acting_as(&editor)
         .await
         .assert_halogen();
-    assert_eq!(create.form_field("color")["component"], "ColorPicker");
+    let color = create.form_field("color");
+    assert_eq!(color["component"], "ColorPicker");
+    // The website theme's accents, which a section picks from.
+    assert_eq!(color["swatches"][0], "#1d4ed8");
 
     app.halogen()
         .store::<CategoryResource>(section("Guides", "guides").set(Category::color, Some("orange".to_owned())))
@@ -264,9 +347,11 @@ async fn the_accent_is_a_hex_color(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn a_category_shows_in_a_modal_from_its_row_with_its_posts_count(app: Application) -> laravel::Result<()> {
+async fn a_category_shows_in_a_modal_from_its_row_with_its_accent_and_posts_count(
+    app: Application,
+) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news", color: Some("#2563eb".to_owned()) }).await?;
     let author = staff(Role::Author).await?;
     for title in ["One", "Two"] {
         create!(Post::factory() { user: &author, title: title, category_id: news.id }).await?;
@@ -284,7 +369,10 @@ async fn a_category_shows_in_a_modal_from_its_row_with_its_posts_count(app: Appl
             "recordActions.news.view",
             json!({ "url": "http://localhost/admin/categories/news" }),
         )
-        .equals("resource.table.columns.2.name", "posts_count")
+        .equals("resource.table.columns.2.component", "ColorColumn")
+        .equals("resource.table.columns.2.copyable", true)
+        .equals("records.data.0.color", "#2563eb")
+        .equals("resource.table.columns.3.name", "posts_count")
         .equals("records.data.0.posts_count", 2);
     Ok(())
 }

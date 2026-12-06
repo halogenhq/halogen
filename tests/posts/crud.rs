@@ -273,12 +273,12 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
         .chain(["not-a-key".to_owned()])
         .collect();
     let outcome = PostResource::new()
-        .run_bulk_action(&editor, "delete", &keys, Map::new(), &[], true)
+        .run_bulk_action(&editor, "delete", &keys, Default::default(), Map::new(), &[], true)
         .await?;
     assert_eq!(
-        (outcome.total, outcome.succeeded, outcome.failed),
+        (outcome.total(), outcome.succeeded(), outcome.failed()),
         (5, 2, 0),
-        "the published post and the bad keys are skipped"
+        "the published post and the bad keys are rejected"
     );
     events.assert_dispatched_times::<Deleted<Post>>(2);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
@@ -300,18 +300,13 @@ async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
         .await
         .assert_forbidden();
 
+    // The list is read-only for a Viewer, so it refuses a selection's action outright.
     let panel = app.halogen();
     for request in [
         panel.call_bulk_action::<PostResource, DeleteBulkAction>([draft.id], ()),
         panel.call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(()),
     ] {
-        request
-            .acting_as(&viewer)
-            .from("/admin/posts")
-            .follow_redirects()
-            .await
-            .assert_halogen()
-            .assert_notified(Status::Danger, "Deleted 0, skipped 1.");
+        request.acting_as(&viewer).from("/admin/posts").await.assert_forbidden();
     }
     app.assert_database_has("posts", json!({ "id": draft.id })).await;
     Ok(())

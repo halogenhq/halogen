@@ -87,6 +87,8 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
         .assert_halogen();
     create
         .equals("resource.form.components.0.component", "Wizard")
+        // An issue that exists has been through every step, so its edit page opens any of them.
+        .equals("resource.form.components.0.skippableOn", json!(["edit"]))
         .equals("resource.form.components.0.children.0.label", "Compose")
         .equals("resource.form.components.0.children.0.icon", "pen-line")
         .equals(
@@ -97,10 +99,18 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
         .equals("resource.form.components.0.children.2.label", "Schedule")
         .equals("resource.form.components.0.children.2.children.0.component", "Callout")
         .equals("resource.form.components.0.children.2.children.0.status", "warning")
+        .equals(
+            "resource.form.components.0.children.2.children.1.component",
+            "UnorderedList",
+        )
         .missing("resource.table.createAnother");
     assert_eq!(create.form_field("track_opens")["component"], json!("ToggleButtons"));
     assert_eq!(create.form_field("track_opens")["default"], json!(false));
     assert_eq!(create.form_field("send_at")["timezone"], json!("Asia/Ho_Chi_Minh"));
+    // The list reads the send time in the zone that the form sets it in.
+    create
+        .equals("resource.table.columns.3.name", "send_at")
+        .equals("resource.table.columns.3.timezone", "Asia/Ho_Chi_Minh");
 
     // An issue keeps its number.
     let saved = create!(Issue::factory() { number: 7 }).await?;
@@ -455,8 +465,17 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
             "This issue has been sent, so it can't change.",
         )
         .equals("resource.form.components.0.status", "warning")
+        // The page offers no save to press, nor its shortcut.
+        .equals("resource.form.locked", true)
         .assert_form_field_read_only("subject")
         .assert_form_field_read_only("send_at");
+
+    // A save forced through all the same meets the lock, which the page then shows as a toast.
+    let input = Map::from_iter([("subject".to_owned(), json!("Changed"))]);
+    let forced = IssueResource::new()
+        .update(&editor, &sent.id.to_string(), input, &[], false)
+        .await;
+    assert_eq!(forced.err().map(|error| error.status().as_u16()), Some(409));
 
     app.halogen()
         .update::<IssueResource>(
@@ -481,7 +500,50 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("resource.form.components.0.component", "Wizard");
+        .equals("resource.form.components.0.component", "Wizard")
+        .missing("resource.form.locked");
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_mailing_marks_an_issue_sent(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let draft = create!(Issue::factory() { subject: "Draft", status: IssueStatus::Draft }).await?;
+    let edit = app.halogen().edit_url::<IssueResource>(draft.id);
+
+    // The status shows every step of the issue's way, and the last one can't be chosen.
+    let page = app
+        .halogen()
+        .edit::<IssueResource>(draft.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    let status = page.form_field("status");
+    assert_eq!(status["component"], json!("Radio"));
+    assert_eq!(
+        status["options"],
+        json!([
+            { "value": "draft", "label": "Draft" },
+            { "value": "scheduled", "label": "Scheduled" },
+            { "value": "sent", "label": "Sent" },
+        ])
+    );
+    assert_eq!(status["disabledOptions"], json!(["sent"]));
+
+    // A request that sends it anyway is refused.
+    app.halogen()
+        .update::<IssueResource>(
+            draft.id,
+            FormData::new()
+                .set(Issue::subject, "Draft")
+                .set(Issue::status, IssueStatus::Sent)
+                .set(Issue::track_opens, false),
+        )
+        .acting_as(&editor)
+        .submitted_from(&edit)
+        .await
+        .assert_redirect_back_with_errors(&["status"]);
+    assert_eq!(Issue::find_or_fail(draft.id).await?.status, IssueStatus::Draft);
     Ok(())
 }
 

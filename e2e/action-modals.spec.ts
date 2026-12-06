@@ -76,11 +76,11 @@ test("a draft's actions and their modals", async ({ page, run }) => {
         confirmation.getByText(`Readers see “${title}” on the website.`),
         'the modal describes the run on the post',
     ).toHaveCount(1);
-    await expect(confirmation.getByLabel('Publish at'), 'the modal shows the fields').toHaveCount(1);
+    await expect(confirmation.getByLabel('Publish at', { exact: true }), 'the modal shows the fields').toHaveCount(1);
     const scheduleInstead = confirmation.getByRole('button', { name: 'Schedule instead' });
     await scheduleInstead.click();
     const schedule = page.getByRole('dialog', { name: 'Schedule the post' });
-    await expect(schedule.getByLabel('Publish on'), 'the footer action opens its modal over Publish').toHaveCount(1);
+    await expect(schedule.getByLabel('Publish on', { exact: true }), 'the footer action opens its modal over Publish').toHaveCount(1);
     await schedule.getByRole('button', { name: 'Cancel' }).click();
     await schedule.waitFor({ state: 'detached' });
     await expect(scheduleInstead, 'the focus returns to the footer action').toBeFocused();

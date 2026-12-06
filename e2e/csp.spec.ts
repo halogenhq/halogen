@@ -5,10 +5,11 @@
 // the venue's map, the Redirects plugin's list and page with its notice, a custom element of the plugin's module, the
 // Issue wizard, Settings, a 404 and a viewer's 403 inside the layout, the bell's drawer, an action's modal, the import
 // dialog, the collapsed sidebar's menus, a toast and dark mode.
-// A script that the page didn't nonce is refused and reported. It creates a category under the run's name.
+// A script that the page didn't nonce is refused and reported, and the script that a seeded article keeps never reaches
+// its View page. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { expect, logIn, navigation, records, test, toast } from './support';
+import { cards, expect, logIn, navigation, records, test, toast } from './support';
 
 type Violation = { directive: string; blocked: string; source: string; page: string };
 
@@ -148,7 +149,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await page.getByRole('tab', { name: 'Preview' }).click();
     // A venue's View page, whose map entry is the asset module's component.
     await visit(page, '/admin/venues');
-    await records(page.getByRole('table', { name: 'Venues', exact: true }))
+    await cards(page, 'Venues')
         .first()
         .getByRole('link')
         .first()
@@ -181,4 +182,26 @@ test('a script that the page did not nonce is refused and reported', async ({ pa
 
     expect(ran, 'the inline handler never runs').toBe(false);
     await expect.poll(() => reported.map((violation) => violation.directive)).toContain('script-src-attr');
+});
+
+test("an article's script never runs on its View page", async ({ page, context }) => {
+    const reported = await violations(context);
+    await logIn(page);
+    // The seed's "A field guide to query planning" keeps the script that its partner's copy came with.
+    await visit(page, '/admin/posts?search=a-field-guide-to-query-planning');
+    const href = await records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .getByRole('link')
+        .first()
+        .getAttribute('href');
+    await visit(page, new URL(href!, page.url()).pathname.replace(/\/edit$/, ''));
+
+    await expect(page.getByText('Article', { exact: true }), 'the View page shows the article').toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Where to start' }), 'with its markup').toBeVisible();
+    const embedded = await page.evaluate(() => ({
+        ran: (window as { planExplorer?: boolean }).planExplorer ?? false,
+        scripts: document.querySelectorAll('main script').length,
+    }));
+    expect(embedded, 'the server took the script out of the article').toEqual({ ran: false, scripts: 0 });
+    expect(reported, 'nothing on the page tried to run it').toEqual([]);
 });

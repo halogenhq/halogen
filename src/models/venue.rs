@@ -7,7 +7,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::models::{Meetup, User};
+use crate::models::{Meetup, Role, User};
 
 /// What a venue offers the meetups held there, each with the icon of its button in the form.
 #[derive(
@@ -71,7 +71,8 @@ pub struct Venue {
 
 halogen::columns!(Venue);
 
-/// Moderators, editors and admins book venues; everyone reads them.
+/// Moderators, editors and admins book venues; everyone reads them, but the door codes and the
+/// Wi-Fi stay with the community team who open the venue on the night.
 pub struct VenuePolicy;
 
 #[policy]
@@ -94,6 +95,11 @@ impl VenuePolicy {
 
     pub fn delete(user: &User, _venue: &Venue) -> Access {
         books(user)
+    }
+
+    /// Reads a venue's details: its door code, its Wi-Fi and who to call on the night.
+    pub fn view_details(user: &User) -> bool {
+        matches!(user.role, Role::Admin | Role::Moderator)
     }
 }
 

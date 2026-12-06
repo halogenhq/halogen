@@ -1,7 +1,7 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
-use laravel::time::{Dates, Timestamp, ToSpan};
+use laravel::time::{Dates, Timestamp, ToSpan, Unit};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -52,13 +52,27 @@ pub enum Level {
 
 /// Whom a meetup is for.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasDescription,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
+    #[description("New to the meetup's stack.")]
     Beginners,
+    #[description("Shipping it in production.")]
     Experts,
+    #[description("At university or a bootcamp.")]
     Students,
+    #[description("Companies that send a group.")]
     Teams,
 }
 
@@ -194,12 +208,19 @@ fn organises(user: &User) -> Access {
 #[factory(Meetup)]
 pub struct MeetupFactory;
 
-/// An in-person talk in Vietnamese a week from now.
+/// An in-person talk in Vietnamese a week from now, on the quarter hour that venues book by, for
+/// three hours.
 impl MeetupFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Meetup> {
+        let starts_at = laravel::now()
+            .plus(1.week())
+            .timestamp()
+            .round((Unit::Minute, 15))
+            .expect("a week from now rounds to a quarter hour");
         create!(Meetup {
             title: fake.sentence(),
-            starts_at: laravel::now().plus(1.week()).timestamp(),
+            starts_at: starts_at,
+            ends_at: starts_at + 3.hours(),
             languages: Json(vec!["vi".to_owned()]),
         })
     }

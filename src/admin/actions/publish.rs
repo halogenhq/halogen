@@ -16,6 +16,10 @@ use crate::models::{Post, PostPolicy, Stage, User};
 /// posts on their staff record. When an editor publishes a contributor's post, its author finds it in
 /// their notifications. On the posts list, its modal offers to schedule the post instead
 /// ([`SchedulePost`]), which plans it into the editorial calendar without publishing it.
+///
+/// An editor publishes the post they reviewed: the run carries the version of the post as the page
+/// showed it, and a post that its writer changed since is refused with "The post changed since you
+/// opened it", publishing nothing.
 #[derive(Action)]
 pub struct Publish;
 
@@ -38,6 +42,7 @@ impl Publish {
                 .min_date(PostResource::FOUNDED_ON)
                 .helper_text("Leave it empty to publish now."),))
             .visible(|post| !post.published)
+            .requires_version()
     }
 
     async fn publish(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {

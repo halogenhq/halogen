@@ -1,5 +1,6 @@
-//! The API token on the Security tab, which an admin regenerates beside its field before a departing
-//! writer's token stops working, and copies for a new colleague. The fee statement that an admin
+//! The API token in the Security tab's "API access" section, which only admins get: an admin
+//! regenerates it beside its field before a departing writer's token stops working, and copies it for
+//! a new colleague. The fee statement that an admin
 //! downloads for a freelance writer.
 
 use app::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
@@ -12,12 +13,20 @@ use serde_json::Value;
 
 use crate::support::staff;
 
-/// The API token's field among the components of the Security tab, as `user` receives the edit page
-/// of `member`.
-fn api_token_field(page: &AssertableHalogenPage) -> Option<Value> {
+/// The "API access" section of the Security tab, as the page gives it.
+fn api_access_section(page: &AssertableHalogenPage) -> Option<Value> {
     page.prop("resource.form.components.0.children.1.children")
         .and_then(Value::as_array)
-        .and_then(|components| components.iter().find(|component| component["name"] == "api_token"))
+        .and_then(|components| components.iter().find(|component| component["heading"] == "API access"))
+        .cloned()
+}
+
+/// The API token's field in the "API access" section, as the page gives it.
+fn api_token_field(page: &AssertableHalogenPage) -> Option<Value> {
+    api_access_section(page)?["children"]
+        .as_array()?
+        .iter()
+        .find(|component| component["name"] == "api_token")
         .cloned()
 }
 
@@ -109,7 +118,10 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
         .assert_halogen();
     page.missing("record.api_token")
         .missing("formActions.regenerate-api-token");
-    assert!(api_token_field(&page).is_none(), "the field is the admins'");
+    assert!(
+        api_access_section(&page).is_none(),
+        "the section is the admins', with its field"
+    );
 
     app.halogen()
         .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())
@@ -118,7 +130,8 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
         .await
         .assert_not_found();
 
-    // A forged token in an editor's save is no field of theirs, so it writes nothing.
+    // A forged token in an editor's save is no field of theirs: the section that holds it is the
+    // admins', so the token is neither validated, as short as it is, nor written.
     app.halogen()
         .update_raw::<StaffResource>(
             writer.id,
@@ -126,7 +139,7 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
                 "name": writer.name,
                 "email": writer.email,
                 "role": "author",
-                "api_token": "tok_forged_by_an_editor_who_may_not",
+                "api_token": "tok_forged",
             }),
         )
         .acting_as(&editor)

@@ -1,6 +1,7 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
+use halogen::form::prime::UnorderedList;
 use halogen::form::{
-    Builder, Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step,
+    Builder, Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Step,
     TextInput, Textarea, ToggleButtons, Wizard, field,
 };
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
@@ -34,9 +35,11 @@ fn next_monday_morning() -> Option<Timestamp> {
 )]
 impl IssueResource {
     /// A campaign is built in three steps, each of which the server validates over Precognition
-    /// before the next opens.
+    /// before the next opens. An issue that exists has been through them, so its edit page opens
+    /// any step at once.
     fn form(form: Form<Issue>) -> Form<Issue> {
         form.components((Wizard::new()
+            .skippable_on(Operation::Edit)
             .step(
                 Step::new("Compose")
                     .description("The subject line and the editor's note.")
@@ -99,14 +102,23 @@ impl IssueResource {
                         Callout::new("Issues go out on Hanoi time")
                             .description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.")
                             .status(Status::Warning),
+                        // What the editor checks before scheduling, since a sent issue can't be taken back.
+                        UnorderedList::new([
+                            "Send a test issue to yourself and read it on a phone.",
+                            "Check that every story's link opens.",
+                            "Confirm the sponsor's blurb with them.",
+                        ]),
                         ToggleButtons::new(Issue::track_opens)
                             .boolean()
                             .label("Track opens")
                             .required()
                             .default(false),
-                        // An issue is sent by the mailing, never by hand.
-                        Select::new(Issue::status)
-                            .options([(IssueStatus::Draft, "Draft"), (IssueStatus::Scheduled, "Scheduled")])
+                        // An issue is sent by the mailing, never by hand: the editor sees where the
+                        // issue ends up, but can't choose it.
+                        Radio::new(Issue::status)
+                            .enum_options()
+                            .disable_option_when(|status| status == "sent")
+                            .inline()
                             .required()
                             .default(IssueStatus::Draft),
                         // The newsletter goes out on Monday mornings.
@@ -138,10 +150,12 @@ impl IssueResource {
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),
                     ]),
-                // The issues that no one has scheduled yet come first, either way.
+                // The issues that no one has scheduled yet come first, either way. The send time
+                // reads in the newsletter's zone, as the form sets it, wherever the editor is.
                 TextColumn::new(Issue::send_at)
                     .label("Sends")
                     .date_time()
+                    .timezone(SEND_ZONE)
                     .sortable()
                     .sort_nulls(Nulls::First),
                 TextColumn::new(Issue::sent_at).label("Sent").date_time().sortable(),

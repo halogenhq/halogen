@@ -27,6 +27,11 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
         "a person's settings read down a vertical list of tabs",
     ).toHaveAttribute('aria-orientation', 'vertical');
     await expect(tab(page, 'Profile'), 'the first tab opens').toHaveAttribute('aria-selected', 'true');
+    await tab(page, 'Profile').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(tab(page, 'Security'), 'ArrowDown moves down the vertical list').toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(tab(page, 'Profile'), 'and ArrowUp back up it').toBeFocused();
     await tab(page, 'Beats').click();
     await page.waitForURL('/admin/staff/create?tab=beats');
     await expect(
