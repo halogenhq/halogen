@@ -127,6 +127,12 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         "{app_rs}"
     );
     assert!(app_rs.contains("use crate::admin;\n"), "{app_rs}");
+    // The panel is drawn by the renderer that the provider names.
+    let panel = skeleton.read("src/admin/mod.rs");
+    assert!(
+        panel.contains("Panel::new(AdminPolicy::view_panel).renderer::<halogen_react::React>()"),
+        "{panel}"
+    );
     // The test that the panel boots, which the demo's panel passes in `tests/panel/boot_check.rs`.
     assert_eq!(
         skeleton.read("tests/panel_boots.rs"),
@@ -196,7 +202,7 @@ const GENERATORS: [&str; 14] = [
     "make:halogen-importer --model User -F",
     "make:halogen-relation-manager User posts --model User -F --path src/models/user.rs",
     "make:halogen-page Reports -F",
-    "make:halogen-page Calendar --react -F",
+    "make:halogen-page Calendar --custom -F",
     "make:halogen-widget UsersOverview -F",
     "make:halogen-component MapPicker -F",
     "make:halogen-action Verify --resource UserResource --input -F",
@@ -287,6 +293,68 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         .map(|file| file.strip_prefix(&skeleton.0).unwrap().display().to_string())
         .collect();
     assert!(unformatted.is_empty(), "rustfmt would change {unformatted:?}");
+
+    // The React renderer's templates: components in TypeScript, typed by core's props, registered by
+    // loaders that import nothing of a framework, and a theme over the renderer's stylesheet.
+    let control = skeleton.read("resources/js/halogen/components/map-picker.tsx");
+    assert!(
+        control.contains("import type { CustomFieldProps } from '@halogenhq/core';"),
+        "{control}"
+    );
+    let page = skeleton.read("resources/js/halogen/pages/calendar.tsx");
+    assert!(
+        page.contains("import type { CustomPageProps } from '@halogenhq/core';"),
+        "{page}"
+    );
+    let extensions = skeleton.read("resources/js/halogen-extensions.ts");
+    assert!(
+        extensions
+            .contains("import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';"),
+        "{extensions}"
+    );
+    assert!(
+        extensions.contains("registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'));")
+    );
+    assert!(extensions.contains("registerHalogenPage('Calendar', () => import('./halogen/pages/calendar'));"));
+    assert!(!extensions.contains("react"), "{extensions}");
+    // One compile of the renderer's stylesheet and the host's sources, with no second `tailwindcss` import,
+    // whose utilities would come after Halogen's and beat its variants.
+    let theme = skeleton.read("resources/css/halogen/theme.css");
+    assert!(theme.contains("@import '@halogenhq/react/app.css';"), "{theme}");
+    assert!(theme.contains("@source '../../js/halogen';"), "{theme}");
+    assert!(!theme.contains("@import 'tailwindcss"), "{theme}");
+}
+
+#[laravel::test]
+async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
+    let skeleton = Skeleton::new("stubs");
+    let app = skeleton.app();
+    app.command("halogen:stubs")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Copied 27 templates to stubs/halogen.");
+    assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
+    for stub in [
+        "component.field.tsx.stub",
+        "component.column.tsx.stub",
+        "component.entry.tsx.stub",
+        "page.custom.tsx.stub",
+        "extensions.vite.config.stub",
+        "theme.css.stub",
+    ] {
+        assert!(skeleton.0.join("stubs/halogen").join(stub).exists(), "{stub}");
+    }
+    // The generators write from the application's copy.
+    fs::write(
+        skeleton.0.join("stubs/halogen/component.field.tsx.stub"),
+        "// ours: {{ name }}\n",
+    )
+    .unwrap();
+    app.command("make:halogen-component Rating").await.assert_successful();
+    assert_eq!(
+        skeleton.read("resources/js/halogen/components/rating.tsx"),
+        "// ours: Rating\n"
+    );
 }
 
 /// Whether the installed policy lets `user` into the panel of an application whose `APP_ENV` is `env`.
