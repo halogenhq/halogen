@@ -534,7 +534,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
         .acting_as(&editor)
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("publish_on", "The post can only be scheduled for a time to come.")]);
+        .assert_invalid_messages(&[("publish_on", "The publish on field must be a date after now.")]);
     app.post(&url)
         .json(json!({ "publish_on": next_year }))
         .acting_as(&editor)
