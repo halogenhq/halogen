@@ -6,7 +6,8 @@
     "files": [
         "dist",
         "src",
-        "corpus"
+        "corpus",
+        "elements"
     ],
     "type": "module",
     "exports": {
@@ -14,6 +15,11 @@
             "@halogenhq/source": "./src/index.ts",
             "types": "./dist/src/index.d.ts",
             "import": "./dist/index.js"
+        },
+        "./elements": {
+            "@halogenhq/source": "./elements/index.ts",
+            "types": "./dist/elements/index.d.ts",
+            "import": "./dist/elements.js"
         }
     },
     "scripts": {

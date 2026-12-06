@@ -1,10 +1,23 @@
 /**
  * The entry of `@halogenhq/conformance`, the suites that say when a renderer is complete, after Refine's
  * `@refinedev/ui-tests`: a renderer's Vitest file passes its `mount` to `runCorpus`, which renders every case of the
- * schema corpus that the package ships, clicks with Testing Library, queries by role, label and text, and fails on a
- * console error or an axe violation.
+ * schema corpus that the package ships, and to `runElements`, which renders a custom element of each kind from
+ * `@halogenhq/conformance/elements` in the places the panel hosts them. Both click with Testing Library, query by role,
+ * label and text, and fail on a console error or an axe violation.
  */
 
 export { runCorpus, type CorpusCase, type CorpusOptions } from './corpus';
+export { runElements, type ElementsOptions } from './elements';
 export type { Message, Query, RoleQuery } from './harness';
-export type { FormScene, InfolistScene, ListScene, Mount, Scene, SceneProps, Unmount } from './scene';
+export type {
+    CustomPageScene,
+    FormScene,
+    InfolistScene,
+    ListScene,
+    Mount,
+    RenderHookScene,
+    Scene,
+    SceneProps,
+    Unmount,
+    WidgetsScene,
+} from './scene';

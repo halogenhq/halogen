@@ -1,23 +1,30 @@
 import type {
+    ActionItem,
     Form,
     Infolist,
+    LiveEndpoint,
     Operation,
     OptionLabels,
     RecordActionState,
+    RenderHook,
+    RenderHookComponent,
     Resource,
     ResourceRecord,
+    Widget,
+    Width,
 } from '@halogenhq/core';
 
 /**
  * The page's props beside a form's, an infolist's or a list's schema: the entries' URLs, the labels of the options
- * that a select shows, the errors of a failed save, and what the form's actions that run on the server are for the
- * user.
+ * that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user,
+ * and the endpoint that a live field sends the form's state to.
  */
 export type SceneProps = {
     entryUrls?: Record<string, string>;
     optionLabels?: OptionLabels;
     errors?: Record<string, string>;
     formActions?: Record<string, RecordActionState>;
+    live?: LiveEndpoint;
 };
 
 /** A resource's form, on the page of `operation`, over `record`. */
@@ -38,11 +45,36 @@ export type InfolistScene = { infolist: Infolist; record: ResourceRecord; props?
  */
 export type ListScene = { resource: Resource; records: ResourceRecord[]; props?: SceneProps };
 
+/** A dashboard's widgets, with each one's data by its name, as the page's `widget:{name}` props carry it. */
+export type WidgetsScene = { widgets: Widget[]; data: Record<string, unknown> };
+
+/** The panel's components of the render hook `hook`, as its shared `panel.renderHooks` lists them. */
+export type RenderHookScene = { hook: RenderHook; renderHooks: RenderHookComponent[] };
+
 /**
- * What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: a
- * form, an infolist or a list.
+ * A custom page of the panel, `component` as the server's `CustomPage` names it, at `url`, in the panel's layout, with
+ * its title, its content's width, its `Props` and the header actions that the user may see, which run at
+ * `{url}/actions/{name}`.
  */
-export type Scene = FormScene | InfolistScene | ListScene;
+export type CustomPageScene = {
+    page: {
+        component: string;
+        url: string;
+        props: {
+            title: string;
+            maxContentWidth?: Width | null;
+            props: unknown;
+            headerActions: ActionItem[];
+        };
+    };
+};
+
+/**
+ * What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: the
+ * corpus renders forms, infolists and lists, and the element cases those, widgets, a render hook's components and a
+ * custom page.
+ */
+export type Scene = FormScene | InfolistScene | ListScene | WidgetsScene | RenderHookScene | CustomPageScene;
 
 /** Unmounts what a mount rendered. */
 export type Unmount = () => void | Promise<void>;

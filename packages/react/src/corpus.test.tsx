@@ -2,43 +2,71 @@
 import type {
     ActionsEndpoint,
     BulkActionNames,
+    CustomPageProps,
+    HalogenLayoutDetail,
     RecordAbilities,
     RecordActionStates,
     ResourceRecord,
     TableQuery,
 } from '@halogenhq/core';
-import { runCorpus, type FormScene, type ListScene, type Scene } from '@halogenhq/conformance';
+import {
+    runCorpus,
+    runElements,
+    type CustomPageScene,
+    type FormScene,
+    type ListScene,
+    type Scene,
+} from '@halogenhq/conformance';
 import { router } from '@inertiajs/react';
 import { act, render } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
 import translations from '../../../crates/halogen/resources/lang/en.json';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { DataTable } from '@/components/data-table';
 import { FormRenderer } from '@/components/form-renderer';
+import { HostElement } from '@/components/host-element';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
+import { RenderHook } from '@/components/render-hook';
+import { Widgets } from '@/components/widgets/widget';
+import AppLayout from '@/layouts/app-layout';
 import { useFormStore } from '@/lib/form-store';
+import type { LayoutProps } from '@/types';
 
 /*
- * The React renderer's binding of `@halogenhq/conformance`: it mounts each scene of the schema corpus with the
- * components that the panel's pages render it with, on a page of the panel without a server.
+ * The React renderer's binding of `@halogenhq/conformance`: it mounts each scene of the schema corpus and of the
+ * element cases with the components that the panel's pages render it with, on a page of the panel without a server.
  */
 
 /** The props of the page that every scene renders on, which the components read through `usePage`. */
-const page: { props: Record<string, unknown> } = { props: {} };
+const page: { props: Record<string, unknown>; url: string } = { props: {}, url: '/admin' };
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => page,
     // `<WhenVisible>` loads its prop once it scrolls into view, which a page without a server never does.
     WhenVisible: ({ fallback }: { fallback: ReactNode }) => fallback,
+    // The document's title is the app's, which a scene renders none of.
+    Head: () => null,
+    // A deferred prop shows once the page has it, which a scene gives it from the start.
+    Deferred: ({ data, children, fallback }: { data: string; children: ReactNode; fallback: ReactNode }) =>
+        page.props[data] === undefined ? fallback : children,
 }));
 
 beforeEach(() => {
+    page.url = '/admin';
     page.props = {
-        panel: { path: '/admin', locale: 'en', brandName: 'The Forge' },
+        panel: {
+            path: '/admin',
+            locale: 'en',
+            timezone: 'UTC',
+            brandName: 'The Forge',
+            loginField: 'email',
+            navigation: [],
+            sidebar: {},
+        },
         auth: { user: null },
         translations,
     };
@@ -60,6 +88,7 @@ async function mount(scene: Scene, container: HTMLElement) {
 }
 
 runCorpus({ mount, lucide: pkg.dependencies['lucide-react'] });
+runElements({ mount });
 
 function Page({ scene }: { scene: Scene }) {
     if ('form' in scene) return <FormPage scene={scene} />;
@@ -72,7 +101,16 @@ function Page({ scene }: { scene: Scene }) {
             />
         );
     }
-    return <ListPage scene={scene} />;
+    if ('resource' in scene) return <ListPage scene={scene} />;
+    if ('widgets' in scene) {
+        for (const [name, data] of Object.entries(scene.data)) page.props[`widget:${name}`] = data;
+        return <Widgets widgets={scene.widgets} />;
+    }
+    if ('renderHooks' in scene) {
+        page.props.panel = { ...(page.props.panel as object), renderHooks: scene.renderHooks };
+        return <RenderHook hook={scene.hook} />;
+    }
+    return <CustomPage scene={scene} />;
 }
 
 function FormPage({ scene }: { scene: FormScene }) {
@@ -87,7 +125,7 @@ function FormPage({ scene }: { scene: FormScene }) {
         operation,
         operation === 'create' ? undefined : record,
         undefined,
-        undefined,
+        scene.props?.live,
         actions,
     );
     const errors = scene.props?.errors;
@@ -170,5 +208,24 @@ function ListPage({ scene: { resource, records } }: { scene: ListScene }) {
             toolbarStates={toolbarStates}
             query={query}
         />
+    );
+}
+
+/** A custom element's page in the panel's layout, which takes its title from the element's `halogen-layout`. */
+function CustomPage({ scene: { page: custom } }: { scene: CustomPageScene }) {
+    page.url = custom.url;
+    const { title, maxContentWidth } = custom.props;
+    const [layout, setLayout] = useState<LayoutProps>({ title, maxContentWidth });
+    const props: CustomPageProps = custom.props;
+    return (
+        <AppLayout {...layout}>
+            <Suspense>
+                <HostElement
+                    name={custom.component}
+                    props={props}
+                    onLayout={(detail: HalogenLayoutDetail) => setLayout((current) => ({ ...current, ...detail }))}
+                />
+            </Suspense>
+        </AppLayout>
     );
 }
