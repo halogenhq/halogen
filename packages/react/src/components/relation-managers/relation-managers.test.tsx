@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import type { RelationManagerTab, Resource, ResourceRecord } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { router, usePage } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../../crates/halogen/resources/lang/en.json';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
 
 beforeEach(() => {
     // The tables load once they scroll into view, which these tests never wait for.
@@ -55,6 +58,18 @@ describe('RelationManagers', () => {
         expect(screen.getByRole('tab', { name: 'Writing' })).toBeTruthy();
         const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
         expect(headings).toEqual(['Posts12', 'Reviews3 Awaiting review']);
+    });
+
+    it('loads the table of a tab that opens at once, wherever the page is scrolled', async () => {
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        vi.spyOn(router, 'replace').mockImplementation(() => {});
+        render(<RelationManagers tabs={[posts, reviews]} resource={resource} record={record} />);
+        expect(reload).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('tab', { name: /^Reviews/ }));
+        await waitFor(() =>
+            expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relationManager:reviewed_posts'] })),
+        );
+        expect(reload).toHaveBeenCalledTimes(1);
     });
 
     it("opens on the record's own tab when the managers' tabs follow it", () => {

@@ -41,22 +41,27 @@ type Props = {
 /**
  * The record's relation managers, under its form: a tab for each manager or group of managers, as the form's tabs
  * are, of which the URL's `relation` names the open one, with the badges that load after the page. A manager's table
- * loads when it first shows (D33), asking for its prop alone, with skeleton rows in its place meanwhile. A link to the
- * page that names a tab gets that tab's tables with the page. A group's tab holds its managers one under the other,
- * each under its heading, and a page with a single manager shows it as a section under its heading. With `content`,
- * the record's own form or infolist is the first tab.
+ * loads when it first shows (D33), asking for its prop alone, with skeleton rows in its place meanwhile. A tab that the
+ * user opens loads its tables at once, wherever the page is scrolled, as a link to the page that names the tab gets
+ * them with the page: a short tab that replaces a long one at the bottom of the page shortens it, which can leave the
+ * tab's panel below the fold. A group's tab holds its managers one under the other, each under its heading, and a page
+ * with a single manager shows it as a section under its heading. With `content`, the record's own form or infolist is
+ * the first tab.
  */
 export function RelationManagers({ tabs, resource, record, readOnly = false, content }: Props) {
     const t = useTranslator();
     const badges = usePage().props.relationManagerBadges as Record<string, NavigationBadge> | null | undefined;
     const keys = [...(content ? [CONTENT] : []), ...tabs.map((tab) => tab.name)];
     const [open, setOpen] = useQueryKey(RELATION, keys);
-    const manager = (tab: RelationManagerTab, heading?: boolean) => (
+    // Whether the user has opened a tab, whose managers then load at once.
+    const [opened, setOpened] = useState(false);
+    const manager = (tab: RelationManagerTab, heading?: boolean, eager = false) => (
         <ManagerSection
             key={tab.name}
             tab={tab}
             badge={badges?.[tab.name]}
             heading={heading}
+            eager={eager}
             resource={resource}
             record={record}
             readOnly={readOnly}
@@ -67,7 +72,14 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
 
     return (
         <section aria-label={t('relation_managers.label')} className="min-w-0">
-            <Tabs value={open} onValueChange={(value) => value !== null && setOpen(value)}>
+            <Tabs
+                value={open}
+                onValueChange={(value) => {
+                    if (value === null) return;
+                    setOpened(true);
+                    setOpen(value);
+                }}
+            >
                 <TabsList className="max-w-full justify-start overflow-x-auto">
                     {content && <TabsTrigger value={CONTENT}>{content.label}</TabsTrigger>}
                     {tabs.map((tab) => (
@@ -85,7 +97,9 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                 )}
                 {tabs.map((tab) => (
                     <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-8 pt-2">
-                        {tab.managers?.length ? tab.managers.map((member) => manager(member, true)) : manager(tab)}
+                        {tab.managers?.length
+                            ? tab.managers.map((member) => manager(member, true, opened && open === tab.name))
+                            : manager(tab, false, opened && open === tab.name)}
                     </TabsContent>
                 ))}
             </Tabs>
@@ -98,13 +112,15 @@ type SectionProps = {
     badge?: NavigationBadge;
     /** Whether the manager shows under its own heading, rather than under its tab's. */
     heading?: boolean;
+    /** Whether the table loads as it mounts, in a tab that the user opened, rather than once it shows. */
+    eager?: boolean;
     resource: Resource;
     record: ResourceRecord;
     readOnly: boolean;
 };
 
 /** One manager's table, under its heading when it has one, which loads when it first shows. */
-function ManagerSection({ tab, badge, heading, resource, record, readOnly }: SectionProps) {
+function ManagerSection({ tab, badge, heading, eager = false, resource, record, readOnly }: SectionProps) {
     const id = useId();
     const title = heading && (
         <h2 id={id} className="flex items-center gap-2 text-base font-semibold">
@@ -116,6 +132,7 @@ function ManagerSection({ tab, badge, heading, resource, record, readOnly }: Sec
     const table = (
         <WhenShown
             prop={managerProp(tab.name)}
+            eager={eager}
             fallback={
                 <div className="flex flex-col gap-3">
                     {title}
@@ -155,12 +172,14 @@ function TabBadge({ badge }: { badge: NavigationBadge }) {
     );
 }
 
+type WhenShownProps = { prop: string; eager: boolean; fallback: ReactNode; children: ReactNode };
+
 /**
- * `children` once the page has `prop`, and `fallback` until then, which asks for `prop` alone when it shows. Inertia's
- * `<WhenVisible>` does the same, but asks even while a save is in flight, whose flashed toast the two requests then
- * race for (see `isWriting`); this waits for the save to finish.
+ * `children` once the page has `prop`, and `fallback` until then, which asks for `prop` alone when it shows, or at once
+ * when `eager`. Inertia's `<WhenVisible>` does the same, but asks even while a save is in flight, whose flashed toast
+ * the two requests then race for (see `isWriting`); this waits for the save to finish.
  */
-function WhenShown({ prop, fallback, children }: { prop: string; fallback: ReactNode; children: ReactNode }) {
+function WhenShown({ prop, eager, fallback, children }: WhenShownProps) {
     const loaded = usePage().props[prop] !== undefined;
     const writing = useIsWriting();
     const ref = useRef<HTMLDivElement>(null);
@@ -168,17 +187,17 @@ function WhenShown({ prop, fallback, children }: { prop: string; fallback: React
     const fetching = useRef(false);
 
     useEffect(() => {
-        if (loaded || !ref.current) return;
+        if (loaded || eager || !ref.current) return;
         const observer = new IntersectionObserver(([entry]) => setShown(entry.isIntersecting));
         observer.observe(ref.current);
         return () => observer.disconnect();
-    }, [loaded]);
+    }, [loaded, eager]);
 
     useEffect(() => {
-        if (loaded || !shown || writing || isWriting() || fetching.current) return;
+        if (loaded || !(shown || eager) || writing || isWriting() || fetching.current) return;
         fetching.current = true;
         router.reload({ only: [prop], preserveErrors: true, onFinish: () => (fetching.current = false) });
-    }, [loaded, shown, writing, prop]);
+    }, [loaded, shown, eager, writing, prop]);
 
     return loaded ? children : <div ref={ref}>{fallback}</div>;
 }
