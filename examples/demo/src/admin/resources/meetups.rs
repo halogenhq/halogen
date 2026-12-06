@@ -1,14 +1,16 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction};
 use halogen::form::{
     Actions as FormActions, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload,
-    FileVisibility, Form, FormState, Group, Repeater, RichEditor, RichEditorTool, Select, TagsInput, TextInput,
-    TimePicker, Toggle, ToggleButtons, field,
+    FileVisibility, Form, FormState, Group, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
+    TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{DateStyle, FilterValue, IconColumn, IconSize, QueryFilter, SortDirection, Table, TextColumn};
-use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
+use halogen::{Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::{Dates, Timestamp, ToSpan};
+use laravel::validation::Rule;
 
+use crate::admin::DONG;
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream};
 use crate::admin::navigation::Desk;
 use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
@@ -122,9 +124,9 @@ impl MeetupResource {
                     .column_span_full(),
                 Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
                 TextInput::new(Meetup::price)
+                    .mask(DONG)
                     .min_value(10_000)
                     .multiple_of(1_000)
-                    .step(10_000)
                     .suffix("₫")
                     .required_when(field(Meetup::paid).is_true())
                     .disabled_when(field(Meetup::paid).is_true().not())
@@ -132,7 +134,14 @@ impl MeetupResource {
             ))
             .components((
                 Fieldset::new("Discovery").without_border().column_span_full().schema((
-                    TagsInput::new(Meetup::topics).suggestions(["rust", "laravel", "react", "postgres", "ai"]),
+                    // Topics read as the website's hashtags: one word each, split as they're typed.
+                    TagsInput::new(Meetup::topics)
+                        .suggestions(["rust", "laravel", "react", "postgres", "ai"])
+                        .tag_prefix("#")
+                        .split_keys([SplitKey::Space, SplitKey::Comma])
+                        .color(Color::Info)
+                        .max_items(6)
+                        .tag_rules([Rule::alpha_dash(), Rule::max_length(30)]),
                     TagsInput::separated(Meetup::keywords, ",").helper_text("The event page's meta keywords."),
                 )),
                 Select::new(Meetup::languages)
@@ -144,6 +153,7 @@ impl MeetupResource {
                     .default(["vi"]),
                 CheckboxList::new(Meetup::audiences)
                     .enum_options()
+                    .descriptions(Audience::descriptions())
                     .columns(2)
                     .bulk_toggleable(),
                 // The website shows the blurb, so its images keep their public URLs.

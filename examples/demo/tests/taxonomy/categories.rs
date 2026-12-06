@@ -244,7 +244,10 @@ async fn the_accent_is_a_hex_color(app: Application) -> laravel::Result<()> {
         .acting_as(&editor)
         .await
         .assert_halogen();
-    assert_eq!(create.form_field("color")["component"], "ColorPicker");
+    let color = create.form_field("color");
+    assert_eq!(color["component"], "ColorPicker");
+    // The website theme's accents, which a section picks from.
+    assert_eq!(color["swatches"][0], "#1d4ed8");
 
     app.halogen()
         .store::<CategoryResource>(section("Guides", "guides").set(Category::color, Some("orange".to_owned())))
