@@ -11,6 +11,10 @@ use self::installed_policy::AdminPolicy;
 #[path = "fixtures/installed/src/policies/admin.rs"]
 mod installed_policy;
 
+/// The dashboard that `halogen:install` writes for the skeleton, compiled against the demo's `User`.
+#[path = "fixtures/installed/src/admin/dashboard.rs"]
+mod installed_dashboard;
+
 // The widgets that `make:halogen-widget` writes, compiled against the demo's models and resources.
 #[path = "fixtures/widgets/recent_posts.rs"]
 mod recent_posts;
@@ -127,12 +131,23 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         "{app_rs}"
     );
     assert!(app_rs.contains("use crate::admin;\n"), "{app_rs}");
-    // The panel is drawn by the renderer that the provider names.
+    // The panel is drawn by the renderer that the provider names, and opens on its dashboard.
     let panel = skeleton.read("src/admin/mod.rs");
     assert!(
-        panel.contains("Panel::new(AdminPolicy::view_panel).renderer::<halogen_react::React>()"),
+        panel.contains(
+            "    Panel::new(AdminPolicy::view_panel)
+        .renderer::<halogen_react::React>()
+        .dashboard::<dashboard::AdminDashboard>()"
+        ),
         "{panel}"
     );
+    assert_eq!(
+        skeleton.read("src/admin/dashboard.rs"),
+        include_str!("fixtures/installed/src/admin/dashboard.rs")
+    );
+    let widgets =
+        <installed_dashboard::AdminDashboard as halogen::Dashboard>::widgets(halogen::widgets::Widgets::new());
+    assert!(widgets.into_vec().is_empty());
     // The test that the panel boots, which the demo's panel passes in `tests/panel/boot_check.rs`.
     assert_eq!(
         skeleton.read("tests/panel_boots.rs"),
@@ -204,7 +219,7 @@ const GENERATORS: [&str; 22] = [
     "make:halogen-page Reports -F",
     "make:halogen-page Calendar --custom -F",
     "make:halogen-page Agenda --custom --element -F",
-    "make:halogen-widget UsersOverview -F",
+    "make:halogen-widget UsersOverview --model User -F",
     "make:halogen-component MapPicker -F",
     "make:halogen-component Rating --element -F",
     "make:halogen-component Location --column --element -F",
@@ -257,7 +272,6 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
     // The generators that write no model's code refuse the model flags, which they parse as the others do.
     for generator in [
         "make:halogen-page Reports -F --model User",
-        "make:halogen-widget UsersOverview -F --path src/models/user.rs",
         "make:halogen-component MapPicker -F -G",
         "make:halogen-action Reindex --page Reports -F --model User",
         "make:halogen-plugin Redirects -F --model User",
@@ -405,7 +419,7 @@ async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
     app.command("halogen:stubs")
         .await
         .assert_successful()
-        .assert_error_output_contains("Copied 34 templates to stubs/halogen.");
+        .assert_error_output_contains("Copied 37 templates to stubs/halogen.");
     assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
     assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
     for stub in [
