@@ -79,7 +79,8 @@ function DraftedForm({
     formActions = {},
     onDiscard,
 }: Props & { onDiscard: () => void }) {
-    const { panel } = usePage().props;
+    const page = usePage();
+    const { panel } = page.props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const invalidateCacheTags = resourceCacheTag(resource.slug);
@@ -110,14 +111,16 @@ function DraftedForm({
     const wizard = hasWizard(resource.form.components);
     const [autosave, setAutosave] = useState<AutosaveStatus | null>(null);
 
-    // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again.
+    // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again. A visit
+    // that stays on the page, such as the sidebar's badges or a tab written to the URL, writes the remembered state it
+    // read before it landed, so the draft is remembered again after each new page.
     const unsaved = store.isDirty && !store.processing;
     const remembered = useRef(!!draft);
     useEffect(() => {
         if (!unsaved && !remembered.current) return;
         remembered.current = unsaved;
         rememberDraft(key, store.fields, unsaved ? store.values : null, record?.version);
-    }, [unsaved, store.values]);
+    }, [unsaved, store.values, page]);
 
     // The store as it is when the autosave's delay ends, rather than when the change that started it was made.
     const latest = useRef(store);

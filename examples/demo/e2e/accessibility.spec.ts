@@ -499,6 +499,8 @@ test.describe('with reduced motion', () => {
         // The charts draw at once: no animation runs on the dashboard once it has loaded.
         await page.goto('/admin');
         await page.locator('.recharts-surface').first().waitFor();
+        // A widget that is still loading pulses its skeletons, which the page shows until each widget has drawn.
+        await expect(page.locator('[data-slot=skeleton]')).toHaveCount(0);
         expect(
             await page.evaluate(() =>
                 document.getAnimations().filter((animation) => animation.playState === 'running'),
