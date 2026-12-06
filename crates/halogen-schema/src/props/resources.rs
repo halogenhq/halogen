@@ -435,7 +435,7 @@ mod tests {
     fn a_record_page_reads_its_keyed_props_and_refuses_any_other() {
         let table = json!({
             "resource": serde_json::to_value(crate::tests::resource()).unwrap(), "optionLabels": {}, "records": { "data": [] }, "can": {},
-            "recordActions": {},
+            "recordActions": {}, "bulkActions": {},
             "query": { "search": null, "sort": null, "descending": false, "page": null, "cursor": null,
                 "perPage": null, "filters": {} },
         });
