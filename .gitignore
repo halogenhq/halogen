@@ -6,4 +6,5 @@ node_modules/
 .claude/references/
 .claude/audit/
 /packages/core/dist/
+/packages/conformance/dist/
 /packages/react/dist/
