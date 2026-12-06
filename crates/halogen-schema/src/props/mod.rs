@@ -1,0 +1,244 @@
+//! The props of the panel's pages: what every page shares, [`SharedProps`], and what each
+//! [`PageComponent`](crate::PageComponent) receives besides, such as [`ResourcesIndexProps`].
+//!
+//! They are the wire's contract, from one source: the TypeScript that a renderer reads is generated
+//! from them, and `halogen::testing` reads every page that a test receives into its page's type, so
+//! that a key renamed on either side fails a build or a test. Each page type flattens
+//! [`SharedProps`] and names each of its own props, those that the server computes lazily included;
+//! its TypeScript holds its own props alone, since Inertia adds the shared ones that
+//! `sharedPageProps` types. A prop that a visit leaves out reads as its default: a partial reload
+//! sends the props it asks for, a deferred or optional prop comes with a later request, and the
+//! browser keeps a `once` prop it has. Record attributes are a JSON map ([`ResourceRecord`]), and a
+//! table's records are the framework's paginator as it emits it, which the TypeScript names
+//! `Records`.
+
+/// The TypeScript of a map of props keyed by name, `$map`, which a page flattens by its name.
+#[cfg(test)]
+macro_rules! keyed_props_ts {
+    ($map:ident, $key:ty, $value:ty, $docs:literal) => {
+        impl ts_rs::TS for $map {
+            type WithoutGenerics = Self;
+            type OptionInnerType = Self;
+
+            fn docs() -> Option<String> {
+                Some(concat!("/**\n * ", $docs, "\n */\n").into())
+            }
+
+            fn name(_: &ts_rs::Config) -> String {
+                stringify!($map).into()
+            }
+
+            fn inline(cfg: &ts_rs::Config) -> String {
+                <std::collections::BTreeMap<$key, $value> as ts_rs::TS>::name(cfg)
+            }
+
+            fn inline_flattened(cfg: &ts_rs::Config) -> String {
+                Self::name(cfg)
+            }
+
+            fn decl(cfg: &ts_rs::Config) -> String {
+                format!("type {} = {};", Self::name(cfg), Self::inline(cfg))
+            }
+
+            fn decl_concrete(cfg: &ts_rs::Config) -> String {
+                Self::decl(cfg)
+            }
+
+            fn visit_dependencies(visitor: &mut impl ts_rs::TypeVisitor) {
+                visitor.visit::<$key>();
+                visitor.visit::<$value>();
+            }
+
+            fn output_path() -> Option<std::path::PathBuf> {
+                Some(concat!(stringify!($map), ".ts").into())
+            }
+        }
+    };
+}
+
+mod auth;
+mod pages;
+mod resources;
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use serde::de::{self, Deserializer};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+#[cfg(test)]
+use ts_rs::TS;
+
+pub use auth::{
+    AuthEmailVerificationPromptProps, AuthLoginProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+};
+pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
+pub use resources::{
+    BulkActionNames, FileUrls, FilterValue, OptionLabel, OptionLabels, RecordAbilities, RecordAbility,
+    RecordActionStates, RecordKeyedProps, RecordUrls, RelationManagerTab, RelationManagerTable, RelationManagerTables,
+    ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps, ResourcesViewProps, TableQuery,
+};
+
+use crate::{DatabaseNotification, NavigationBadge, Panel, PanelUser};
+
+/// The props that every page of the panel shares.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SharedProps {
+    /// The panel, with the sidebar and the user menu of a member.
+    #[serde(default)]
+    pub panel: Panel,
+    /// The messages of the panel's locale, by key: Halogen's `en` catalog under the host's
+    /// translations.
+    #[serde(default)]
+    pub translations: BTreeMap<String, String>,
+    /// The logged-in user.
+    #[serde(default)]
+    pub auth: Auth,
+    /// The badges of the sidebar's items, by URL, once they load after the page: only a panel with
+    /// badges has them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
+    /// How many of the user's notifications are unread, which every page of a panel that keeps them
+    /// carries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread_database_notifications_count: Option<u64>,
+    /// The user's notifications, newest first, once the drawer asks for them: the pages it has
+    /// scrolled through.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database_notifications: Option<DatabaseNotificationPage>,
+}
+
+/// The logged-in user, as every page shares them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct Auth {
+    /// The user, or none for a guest.
+    pub user: Option<PanelUser>,
+}
+
+/// A page of the user's notifications, an infinite scroll prop whose cursors travel apart from it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct DatabaseNotificationPage {
+    /// The page's notifications, newest first.
+    pub data: Vec<DatabaseNotification>,
+}
+
+/// A record's attributes, by column name, as the record's pages and tables receive them (D11).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct ResourceRecord(pub Map<String, Value>);
+
+/// The name of the prop that holds a widget's data, `widget:{name}`, such as
+/// `widget:posts-overview`. Each widget's data is a prop of its own, which loads apart from the page.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[cfg_attr(test, ts(type = "`widget:${string}`"))]
+pub struct WidgetProp(String);
+
+/// The name of the prop that holds a relation manager's table, `relationManager:{relation}`, such
+/// as `relationManager:posts`. Each manager's table is a prop of its own, so that a partial reload
+/// of one replaces it whole.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[cfg_attr(test, ts(type = "`relationManager:${string}`"))]
+pub struct RelationManagerProp(String);
+
+/// The data of a page's widgets, each under its prop, which loads apart from the page.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WidgetData(pub BTreeMap<WidgetProp, Value>);
+
+#[cfg(test)]
+keyed_props_ts!(
+    WidgetData,
+    WidgetProp,
+    Value,
+    "The data of a page's widgets, each under its prop, which loads apart from the page."
+);
+
+macro_rules! keyed_prop {
+    ($prop:ident, $prefix:literal, $placeholder:literal, $what:literal) => {
+        impl $prop {
+            const PREFIX: &str = $prefix;
+            const EXPECTED: &[&str] = &[concat!($prefix, $placeholder)];
+
+            #[doc = concat!("The prop of the ", $what, " `name`.")]
+            pub fn new(name: &str) -> Self {
+                Self(format!("{}{name}", Self::PREFIX))
+            }
+
+            #[doc = concat!("The name of the ", $what, " whose prop it is.")]
+            pub fn name(&self) -> &str {
+                &self.0[Self::PREFIX.len()..]
+            }
+
+            /// The prop named `key`, when it is one.
+            fn parse(key: &str) -> Option<Self> {
+                key.strip_prefix(Self::PREFIX)
+                    .filter(|name| !name.is_empty())
+                    .map(Self::new)
+            }
+        }
+
+        impl fmt::Display for $prop {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str(&self.0)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $prop {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let key = String::deserialize(deserializer)?;
+                Self::parse(&key).ok_or_else(|| de::Error::unknown_field(&key, Self::EXPECTED))
+            }
+        }
+    };
+}
+
+keyed_prop!(WidgetProp, "widget:", "{name}", "widget");
+keyed_prop!(RelationManagerProp, "relationManager:", "{relation}", "relation");
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::tests::round_trip;
+
+    #[test]
+    fn a_keyed_prop_is_named_by_its_prefix() {
+        let prop = WidgetProp::new("posts-overview");
+        assert_eq!(round_trip(prop.clone()), json!("widget:posts-overview"));
+        assert_eq!(prop.name(), "posts-overview");
+        assert_eq!(RelationManagerProp::new("posts").to_string(), "relationManager:posts");
+        for key in ["posts-overview", "widget:", "relationManager:posts"] {
+            let error = serde_json::from_value::<WidgetProp>(json!(key)).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!("unknown field `{key}`, expected `widget:{{name}}`")
+            );
+        }
+    }
+
+    #[test]
+    fn a_page_reads_its_shared_props_and_denies_any_other() {
+        let props = json!({
+            "panel": { "path": "/admin", "brandName": "The Forge", "loginField": "email", "locale": "en",
+                "timezone": "UTC", "navigation": [] },
+            "auth": { "user": null },
+            "canResetPassword": true,
+        });
+        let login: AuthLoginProps = serde_json::from_value(props.clone()).unwrap();
+        assert_eq!(login.shared.panel.brand_name, "The Forge");
+        assert!(login.can_reset_password);
+        let mut renamed = props;
+        let value = renamed.as_object_mut().unwrap().remove("canResetPassword").unwrap();
+        renamed["canResetPasswords"] = value;
+        let error = serde_json::from_value::<AuthLoginProps>(renamed).unwrap_err();
+        assert_eq!(error.to_string(), "unknown field `canResetPasswords`");
+    }
+}

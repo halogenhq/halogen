@@ -1,7 +1,8 @@
 //! Versioned UI schema types shared by Halogen and its frontend renderers.
 //!
-//! The builders in `halogen` produce these types, they travel to the browser as Inertia props, and
-//! `@halogenhq/react` renders them from the TypeScript generated into `packages/react/src/types/schema.gen.ts`.
+//! The builders in `halogen` produce these types, and they travel to the browser as the props of the
+//! panel's pages, which [`PageComponent`] names and [`props`] types. A renderer renders them from the
+//! TypeScript generated into `@halogenhq/core`'s `src/schema.gen.ts`.
 //!
 //! # Versions
 //!
@@ -42,6 +43,8 @@ mod form_state;
 mod icon;
 mod navigation;
 mod notification;
+mod page;
+pub mod props;
 mod render_hook;
 #[cfg(test)]
 mod typescript;
@@ -62,6 +65,7 @@ pub use navigation::{
     UserMenuPosition,
 };
 pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
+pub use page::PageComponent;
 pub use render_hook::{RenderHook, RenderHookComponent};
 pub use width::Width;
 
@@ -118,7 +122,9 @@ pub struct Panel {
     /// The IANA name of the time zone that the page shows dates in and its pickers read them in,
     /// such as `Asia/Ho_Chi_Minh`, whatever the browser's.
     pub timezone: String,
-    /// The sidebar: the links to the resources the current user can view, in groups.
+    /// The sidebar: the links to the resources the current user can view, in groups. The browser
+    /// keeps it from page to page, so a visit from a page that has it leaves it out.
+    #[serde(default)]
     pub navigation: Vec<NavigationGroup>,
     /// How the sidebar collapses, and whether it is collapsed.
     #[serde(default)]
@@ -170,11 +176,38 @@ pub struct Panel {
     /// The panel's own wording of the toast of a request that failed outside a page, by status, such
     /// as a save that the server refused with a `413` before the panel saw it. The renderer words the
     /// statuses this leaves out.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", with = "by_status")]
+    #[cfg_attr(test, ts(as = "BTreeMap<u16, ErrorNotification>"))]
     pub error_notifications: BTreeMap<u16, ErrorNotification>,
     /// Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_error_notifications: bool,
+}
+
+/// A map by status, whose JSON keys are strings, which serde reads as numbers only from the JSON
+/// itself: a page's props type that flattens the shared ones buffers them first.
+mod by_status {
+    use std::collections::BTreeMap;
+
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+
+    pub fn serialize<S: Serializer, V: Serialize>(map: &BTreeMap<u16, V>, serializer: S) -> Result<S::Ok, S::Error> {
+        map.serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>, V: Deserialize<'de>>(
+        deserializer: D,
+    ) -> Result<BTreeMap<u16, V>, D::Error> {
+        BTreeMap::<String, V>::deserialize(deserializer)?
+            .into_iter()
+            .map(|(status, value)| {
+                let status = status
+                    .parse()
+                    .map_err(|_| de::Error::custom(format_args!("`{status}` isn't a status")))?;
+                Ok((status, value))
+            })
+            .collect()
+    }
 }
 
 /// The wording of the toast of a failed request.
@@ -612,7 +645,7 @@ mod tests {
         }
     }
 
-    fn resource() -> Resource {
+    pub(crate) fn resource() -> Resource {
         Resource {
             v: Version,
             slug: "users".into(),

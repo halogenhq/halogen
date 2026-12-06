@@ -1,0 +1,88 @@
+//! The props of the panel's home page, its error page and its schema pages.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+#[cfg(test)]
+use ts_rs::TS;
+
+use super::{ResourceRecord, SharedProps, WidgetData};
+use crate::{Dashboard, Page, RecordActionState};
+
+/// The props of the panel's home page, `Halogen/Dashboard`: a panel without a dashboard sends the
+/// shared ones alone.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The panel's dashboard, with the widgets that the user may see.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dashboard: Option<Dashboard>,
+    /// The values of the dashboard's filters that the query string sets, by field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filters: Option<Map<String, Value>>,
+    /// The errors of the filters' values that their rules refuse, by field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter_errors: Option<BTreeMap<String, String>>,
+    /// The data of each widget, under its prop; a prop of any other name is refused.
+    #[serde(flatten)]
+    pub widgets: WidgetData,
+}
+
+/// The props of the page of a visit that failed, `Halogen/Error`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct ErrorProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The failure.
+    #[serde(default)]
+    pub error: PageError,
+}
+
+/// Why a visit failed, as the error page tells it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct PageError {
+    /// The response's status, such as `404`.
+    pub status: u16,
+    /// The error's message, which a `403` shows, since the policy writes it for the user.
+    pub message: String,
+}
+
+/// The props of a schema page, `Halogen/Pages/Show`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PagesShowProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The page, with its form as the user may see it and the header actions they may run.
+    #[serde(default)]
+    pub page: Page,
+    /// The data that the page's `mount` gives its form, with only the form's fields and its entries'
+    /// states, or none when it mounts nothing.
+    #[serde(default)]
+    pub record: Option<ResourceRecord>,
+    /// The URLs that the entries link to, by name.
+    #[serde(default)]
+    pub entry_urls: BTreeMap<String, String>,
+    /// What each of the form's actions that run on the server is for the user, by name.
+    #[serde(default)]
+    pub form_actions: BTreeMap<String, RecordActionState>,
+    /// Whether the page is the panel's profile, which the form that changes the user's password
+    /// follows.
+    #[serde(default)]
+    pub is_profile: bool,
+}
