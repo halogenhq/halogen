@@ -1,4 +1,5 @@
 use std::any::Any;
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -11,7 +12,7 @@ use super::record_less::{RecordLessAction, ResourceAction};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_new, check_modal,
-    find_record_less, modal_for, record_less_states, throttle, validate,
+    find_record_less, modal_for, record_less_states, throttle, validate, version_text,
 };
 use crate::form::Form;
 use crate::http::PanelUser;
@@ -136,15 +137,17 @@ pub trait BulkCollectionAction<R: ModelResource>: ActionName + Send + Sync + 'st
 }
 
 /// Skips one record of a bulk action's run, for its `reason`, as a [`BulkAction`]'s `handle` returns
-/// it: `return Err(Skip("not ready".into()).into())`. The record's writes roll back, and the toast
-/// counts the records each reason skipped, such as "3 not ready". The reason reads after a count.
+/// it: `return Err(Skip("not ready".into()).into())`. The record's writes roll back, and its outcome
+/// is [`RecordOutcome::Rejected`] with the reason, which the toast groups the records by, as in
+/// "1 skipped: not ready (Draft)". The reason reads after a count.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Skip(pub String);
 
 /// Fails one record of a bulk action's run, for its `reason`, as [`Skip`] skips one: its writes roll
-/// back, and the toast counts the records each reason failed, such as "1 failed: the mail server
-/// refused it". Any other error of `handle` fails its record too, without a reason. In an
-/// [`atomic`](ActionDefinition::atomic) run, a failure rolls every record back.
+/// back, and its outcome is [`RecordOutcome::Failed`] with the reason, as in "1 failed: the mail
+/// server refused it (Weekly digest)". Any other error of `handle` fails its record too, without a
+/// reason. In an [`atomic`](ActionDefinition::atomic) run, a failure rolls every record back, and
+/// the others' outcome is [`RecordOutcome::NotAttempted`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fail(pub String);
 
@@ -164,33 +167,91 @@ impl std::fmt::Display for Fail {
 
 impl std::error::Error for Fail {}
 
-/// How a run of a bulk action went: of the `total` selected records, how many it ran on and how many
-/// failed, and why. The others were skipped.
+/// What a bulk action's run did with one selected record, and why, when it says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RecordOutcome {
+    /// The action ran on the record, and its writes stay.
+    Succeeded,
+    /// The action didn't run on the record: its key is invalid or out of the user's reach, the
+    /// action's `authorize` denied it, with the denial's message, its definition's `visible` hides
+    /// it or `disabled` disables it, the record changed since the user selected it, or `handle`
+    /// returned a [`Skip`].
+    Rejected(Option<String>),
+    /// The action failed on the record, whose writes rolled back: `handle` returned a [`Fail`], or
+    /// another error.
+    Failed(Option<String>),
+    /// The action didn't get to the record, or rolled the record's writes back with the rest of an
+    /// [`atomic`](ActionDefinition::atomic) run that failed on another, for the reason that failed it.
+    NotAttempted(Option<String>),
+}
+
+impl RecordOutcome {
+    /// The outcome without its reason, as the page and the test assertions name it.
+    pub fn outcome(&self) -> schema::Outcome {
+        match self {
+            Self::Succeeded => schema::Outcome::Succeeded,
+            Self::Rejected(_) => schema::Outcome::Rejected,
+            Self::Failed(_) => schema::Outcome::Failed,
+            Self::NotAttempted(_) => schema::Outcome::NotAttempted,
+        }
+    }
+
+    /// Why the run rejected the record, failed on it or didn't attempt it, when it says.
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            Self::Succeeded => None,
+            Self::Rejected(reason) | Self::Failed(reason) | Self::NotAttempted(reason) => reason.as_deref(),
+        }
+    }
+
+    /// The outcome of `handle`'s run on one record: `Ok(true)` when the action ran on it, `Ok(false)`
+    /// when it doesn't allow it, a [`Skip`] or a [`Fail`] with its reason, and any other error as a
+    /// failure without one.
+    fn of(ran: laravel::Result<bool>) -> Self {
+        match ran {
+            Ok(true) => Self::Succeeded,
+            Ok(false) => Self::Rejected(None),
+            Err(error) => match (error.downcast_ref::<Skip>(), error.downcast_ref::<Fail>()) {
+                (Some(Skip(reason)), _) => Self::Rejected(Some(reason.clone())),
+                (_, Some(Fail(reason))) => Self::Failed(Some(reason.clone())),
+                _ => Self::Failed(None),
+            },
+        }
+    }
+}
+
+/// One selected record of a bulk action's run, and what the run did with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BulkRecord {
+    /// The record's route key, as the selection sent it.
+    pub key: String,
+    /// The record's title, when the run found the record.
+    pub title: Option<String>,
+    /// What the run did with it.
+    pub outcome: RecordOutcome,
+}
+
+/// How a run of a bulk action went: one [`RecordOutcome`] for each selected route key, in the
+/// order of the selection. The toast's counts and its grouped reasons derive from them.
 #[derive(Debug, Default)]
 pub struct BulkOutcome {
-    /// How many records were selected.
-    pub total: u64,
-    /// How many records the action ran on.
-    pub succeeded: u64,
-    /// How many records the action failed on.
-    pub failed: u64,
-    /// How many records each [`Skip`] and [`Fail`] reason held back, in the order the run first gave
-    /// them.
-    pub reasons: Vec<BulkReason>,
+    records: Vec<BulkRecord>,
     /// The result of a [`BulkCollectionAction`]'s `handle`, which words the run's toast.
     pub(crate) result: Option<ActionResult>,
     pub(crate) titles: Titles,
 }
 
-/// How many records of a bulk action's run one reason skipped or failed.
+/// The records of a bulk action's run that one outcome and one reason hold, as the toast groups them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BulkReason {
-    /// Whether the reason failed its records, rather than skipping them.
-    pub failed: bool,
-    /// The reason, as [`Skip`] or [`Fail`] gave it.
-    pub reason: String,
-    /// How many records it held back.
+    /// What the run did with the records.
+    pub outcome: schema::Outcome,
+    /// Why, when the run says.
+    pub reason: Option<String>,
+    /// How many records it holds.
     pub count: u64,
+    /// The titles of those that the run found, in the order of the selection.
+    pub titles: Vec<String>,
 }
 
 /// The titles of a bulk action's toast, which its definition's
@@ -210,75 +271,175 @@ impl Titles {
 }
 
 impl BulkOutcome {
-    /// The outcome of a run on `total` selected records, before it runs on any.
-    pub fn new(total: usize) -> Self {
+    /// The outcome of a run on the selected route keys `keys`, before it runs on any: each is
+    /// rejected until the run finds its record in the user's reach.
+    pub fn new(keys: &[String]) -> Self {
         Self {
-            total: total as u64,
+            records: keys
+                .iter()
+                .map(|key| BulkRecord {
+                    key: key.clone(),
+                    title: None,
+                    outcome: RecordOutcome::Rejected(None),
+                })
+                .collect(),
             ..Self::default()
         }
     }
 
-    /// The records that the run didn't write: those it skipped, because their keys were invalid or
-    /// out of the user's reach, the action doesn't allow them, or `handle` skipped them, and those it
-    /// failed on.
-    pub fn unprocessed(&self) -> u64 {
-        self.total - self.succeeded
+    /// Each selected record, with what the run did with it, in the order of the selection.
+    pub fn records(&self) -> &[BulkRecord] {
+        &self.records
     }
 
-    /// Counts the run on one record: `Ok(true)` when the action ran on it, `Ok(false)` when it
-    /// doesn't allow it, and an error, a [`Skip`] or a [`Fail`] with its reason, or any other as a
-    /// failure without one.
-    pub fn record(&mut self, ran: laravel::Result<bool>) {
-        match ran {
-            Ok(true) => self.succeeded += 1,
-            Ok(false) => {}
-            Err(error) => match (error.downcast_ref::<Skip>(), error.downcast_ref::<Fail>()) {
-                (Some(Skip(reason)), _) => self.add_reason(false, reason, 1),
-                (_, Some(Fail(reason))) => {
-                    self.failed += 1;
-                    self.add_reason(true, reason, 1);
+    /// What the run did with the record whose route key is `key`, if it was selected.
+    pub fn outcome(&self, key: &str) -> Option<&RecordOutcome> {
+        self.records
+            .iter()
+            .find(|record| record.key == key)
+            .map(|record| &record.outcome)
+    }
+
+    /// How many records were selected.
+    pub fn total(&self) -> u64 {
+        self.records.len() as u64
+    }
+
+    /// How many records the action ran on.
+    pub fn succeeded(&self) -> u64 {
+        self.count(schema::Outcome::Succeeded)
+    }
+
+    /// How many records the action failed on.
+    pub fn failed(&self) -> u64 {
+        self.count(schema::Outcome::Failed)
+    }
+
+    /// How many records the run didn't write: those it rejected, failed on or didn't attempt.
+    pub fn unprocessed(&self) -> u64 {
+        self.total() - self.succeeded()
+    }
+
+    fn count(&self, outcome: schema::Outcome) -> u64 {
+        self.records
+            .iter()
+            .filter(|record| record.outcome.outcome() == outcome)
+            .count() as u64
+    }
+
+    /// Sets what the run did with the record whose route key is `key`, titled `title`.
+    pub fn set(&mut self, key: &str, title: Option<String>, outcome: RecordOutcome) {
+        match self.records.iter_mut().find(|record| record.key == key) {
+            Some(record) => {
+                if title.is_some() {
+                    record.title = title;
                 }
-                _ => self.failed += 1,
-            },
+                record.outcome = outcome;
+            }
+            None => self.records.push(BulkRecord {
+                key: key.to_owned(),
+                title,
+                outcome,
+            }),
         }
     }
 
-    /// Counts a [`BulkCollectionAction`]'s run, whose `handle` ran on `count` records together and
-    /// gave `result`.
-    pub fn collect(&mut self, count: usize, result: ActionResult) {
-        self.succeeded = count as u64;
+    /// Counts the run of `handle` on the record whose route key is `key`: `Ok(true)` when the action
+    /// ran on it, `Ok(false)` when it doesn't allow it, and an error, a [`Skip`] or a [`Fail`] with
+    /// its reason, or any other as a failure without one.
+    pub fn record(&mut self, key: &str, title: Option<String>, ran: laravel::Result<bool>) {
+        self.set(key, title, RecordOutcome::of(ran));
+    }
+
+    /// Counts a [`BulkCollectionAction`]'s run, whose `handle` ran on the records of `keys` together
+    /// and gave `result`.
+    pub fn collect(&mut self, keys: &[String], result: ActionResult) {
+        for key in keys {
+            self.set(key, None, RecordOutcome::Succeeded);
+        }
         self.result = Some(result);
     }
 
-    /// Counts an [`atomic`](ActionDefinition::atomic) run that `error` rolled back, or a collection
-    /// run whose `handle` failed: none of its records was written, and the `count` records that it
-    /// didn't skip failed, for `error`'s reason when it is a [`Fail`] or a client error, such as
-    /// `abort_with(409, "..")`.
-    pub fn roll_back(&mut self, count: u64, error: &laravel::Error) {
-        self.succeeded = 0;
-        self.failed += count;
-        let reason = match error.downcast_ref::<Fail>() {
-            Some(Fail(reason)) => Some(reason.clone()),
-            None => error.status().is_client_error().then(|| error.to_string()),
-        };
-        if let Some(reason) = reason {
-            self.add_reason(true, &reason, count.max(1));
+    /// Counts a [`BulkCollectionAction`]'s run whose `handle` failed with `error` on the records of
+    /// `keys`, which it rolled back: each failed, for `error`'s reason when it is a [`Fail`] or a
+    /// client error, such as `abort_with(409, "..")`.
+    pub fn fail_all(&mut self, keys: &[String], error: &laravel::Error) {
+        let reason = reason_of(error);
+        for key in keys {
+            self.set(key, None, RecordOutcome::Failed(reason.clone()));
         }
     }
 
-    fn add_reason(&mut self, failed: bool, reason: &str, count: u64) {
-        match self
-            .reasons
-            .iter_mut()
-            .find(|known| known.failed == failed && known.reason == reason)
-        {
-            Some(known) => known.count += count,
-            None => self.reasons.push(BulkReason {
-                failed,
-                reason: reason.to_owned(),
-                count,
-            }),
+    /// Counts an [`atomic`](ActionDefinition::atomic) run that `error` rolled back: the record whose
+    /// key is `failed`, which `error` came from, failed for its reason, and the run's other records
+    /// of `keys`, those it ran on and those it didn't get to, weren't attempted, for that reason. The
+    /// records it skipped stay rejected.
+    pub fn roll_back(&mut self, keys: &[String], failed: Option<&str>, error: &laravel::Error) {
+        let reason = reason_of(error);
+        for key in keys {
+            let outcome = match (Some(key.as_str()) == failed, self.outcome(key)) {
+                (true, _) => RecordOutcome::Failed(reason.clone()),
+                (false, Some(RecordOutcome::Rejected(_))) => continue,
+                (false, _) => RecordOutcome::NotAttempted(reason.clone()),
+            };
+            self.set(key, None, outcome);
         }
+    }
+
+    /// The records that the run didn't write, grouped by outcome and reason, in the order the run
+    /// first gave each: those it rejected, failed on and didn't attempt.
+    pub fn reasons(&self) -> Vec<BulkReason> {
+        let mut reasons: Vec<BulkReason> = Vec::new();
+        for record in &self.records {
+            let outcome = record.outcome.outcome();
+            if outcome == schema::Outcome::Succeeded {
+                continue;
+            }
+            let reason = record.outcome.reason();
+            let index = match reasons
+                .iter()
+                .position(|known| known.outcome == outcome && known.reason.as_deref() == reason)
+            {
+                Some(index) => index,
+                None => {
+                    reasons.push(BulkReason {
+                        outcome,
+                        reason: reason.map(str::to_owned),
+                        count: 0,
+                        titles: Vec::new(),
+                    });
+                    reasons.len() - 1
+                }
+            };
+            reasons[index].count += 1;
+            reasons[index].titles.extend(record.title.clone());
+        }
+        reasons
+    }
+
+    /// The outcome as the page receives it, in the run's flash.
+    pub fn to_schema(&self) -> schema::BulkOutcome {
+        schema::BulkOutcome {
+            records: self
+                .records
+                .iter()
+                .map(|record| schema::RecordOutcome {
+                    key: record.key.clone(),
+                    title: record.title.clone(),
+                    outcome: record.outcome.outcome(),
+                    reason: record.outcome.reason().map(str::to_owned),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The reason that `error` gives a record: a [`Fail`]'s, or a client error's message, such as
+/// `abort_with(409, "..")`'s.
+fn reason_of(error: &laravel::Error) -> Option<String> {
+    match error.downcast_ref::<Fail>() {
+        Some(Fail(reason)) => Some(reason.clone()),
+        None => error.status().is_client_error().then(|| error.to_string()),
     }
 }
 
@@ -425,6 +586,12 @@ impl<R: ModelResource> BulkActions<R> {
         Ok(names)
     }
 
+    /// Whether a bulk action of the toolbar runs on the records as the list showed them (see
+    /// [`ActionDefinition::requires_version`]), so that the list carries each row's version.
+    pub fn requires_version(&self) -> bool {
+        self.actions().any(BulkRecordAction::requires_version)
+    }
+
     /// What each action of the toolbar that runs on no record is for `user`, by name: those that the
     /// user may not run are left out.
     pub async fn record_less_states(
@@ -554,6 +721,7 @@ pub struct BulkRecordAction<R: ModelResource> {
     rate_limit: Option<RateLimit>,
     atomic: bool,
     titles: Titles,
+    requires_version: bool,
     runner: Box<dyn BulkRunner<R>>,
 }
 
@@ -605,6 +773,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
             rate_limit: definition.rate_limit,
             atomic: definition.atomic,
             titles: definition.titles,
+            requires_version: definition.requires_version,
             runner,
         }
     }
@@ -621,12 +790,38 @@ impl<R: ModelResource> BulkRecordAction<R> {
         Ok(schema)
     }
 
+    /// Whether a run carries each selected row's version (see
+    /// [`ActionDefinition::requires_version`]).
+    pub fn requires_version(&self) -> bool {
+        self.requires_version
+    }
+
     /// Whether `user` may run the action on `record`: its `visible` closure shows it, its
     /// `disabled` closure doesn't disable it, and `authorize` allows it.
     pub async fn allows(&self, user: &R::User, record: &R::Model) -> laravel::Result<bool> {
+        Ok(self.rejection(user, record).await?.is_none())
+    }
+
+    /// Why `user` may not run the action on `record`, as its outcome: rejected when its `visible`
+    /// closure hides it or its `disabled` closure disables it, or with the denial's message when
+    /// `authorize` denies it. None when the user may run it.
+    pub async fn rejection(&self, user: &R::User, record: &R::Model) -> laravel::Result<Option<RecordOutcome>> {
         let shown = self.visible.as_ref().is_none_or(|visible| visible(record))
             && !self.disabled.as_ref().is_some_and(|disabled| disabled(record));
-        Ok(shown && self.runner.authorize(user, record).await?.allowed())
+        if !shown {
+            return Ok(Some(RecordOutcome::Rejected(None)));
+        }
+        let access = self.runner.authorize(user, record).await?;
+        if access.allowed() {
+            return Ok(None);
+        }
+        // A policy that returned `false`, or denied with a status rather than words, gives no reason.
+        let reason = (access != Access::from(false))
+            .then(|| access.authorize().err())
+            .flatten()
+            .filter(|denial| denial.status().as_u16() == 403)
+            .map(|denial| denial.to_string());
+        Ok(Some(RecordOutcome::Rejected(reason)))
     }
 
     /// Validates `input` against the action's modal, and checks its relationship selects against
@@ -640,6 +835,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
         Ok(BulkRun {
             action: self,
             input: self.runner.prepare(user, input, relationships).await?,
+            versions: BTreeMap::new(),
         })
     }
 }
@@ -649,6 +845,19 @@ impl<R: ModelResource<User: PanelUser>> BulkRecordAction<R> {
     /// against the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
     pub async fn throttle(&self, user: &R::User, slug: &str) -> laravel::Result<()> {
         throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}", self.name())).await
+    }
+}
+
+impl<R: ModelResource<User: PanelUser>> BulkRun<'_, R> {
+    /// Skips the record whose route key is `key`, whose version is `current`, when it changed since
+    /// the user selected it (see [`is_stale`](Self::is_stale)): a [`Skip`] that rejects it as
+    /// "changed since you selected it", before the action runs on it.
+    pub async fn check_version(&self, key: &str, current: Option<&Value>) -> laravel::Result<()> {
+        if !self.is_stale(key, current) {
+            return Ok(());
+        }
+        let panel = laravel::resolve::<crate::Panel<R::User>>().await?;
+        Err(Skip(panel.trans("bulk_actions.changed_since_selected", &[])).into())
     }
 }
 
@@ -666,6 +875,9 @@ fn checked_schema<M: 'static, I: 'static>(name: &str, definition: &ActionDefinit
 pub struct BulkRun<'a, R: ModelResource> {
     action: &'a BulkRecordAction<R>,
     input: Box<dyn Any + Send + Sync>,
+    /// The selected rows' versions as the list showed them, by route key, for an action that
+    /// requires them.
+    versions: BTreeMap<String, String>,
 }
 
 impl<R: ModelResource> BulkRun<'_, R> {
@@ -686,18 +898,45 @@ impl<R: ModelResource> BulkRun<'_, R> {
         self.action.atomic
     }
 
-    /// The outcome of the run on `total` selected records, before it runs on any, with the
+    /// The run with `versions`, the selected rows' versions as the list showed them, by route key,
+    /// which an action that requires them compares with each locked record's.
+    pub fn with_versions(mut self, versions: BTreeMap<String, String>) -> Self {
+        self.versions = versions;
+        self
+    }
+
+    /// Whether the action compares each record's version with the one the list showed.
+    pub fn requires_version(&self) -> bool {
+        self.action.requires_version
+    }
+
+    /// Whether the record whose route key is `key`, whose version is `current`, changed since the
+    /// user selected it: its row's version isn't `current`, for an action that requires versions.
+    /// A row that sent no version isn't checked.
+    pub fn is_stale(&self, key: &str, current: Option<&Value>) -> bool {
+        let (true, Some(sent)) = (self.action.requires_version, self.versions.get(key)) else {
+            return false;
+        };
+        current.is_none_or(|current| version_text(current) != *sent)
+    }
+
+    /// The outcome of the run on the selected route keys `keys`, before it runs on any, with the
     /// action's toast titles.
-    pub fn outcome(&self, total: usize) -> BulkOutcome {
+    pub fn outcome(&self, keys: &[String]) -> BulkOutcome {
         BulkOutcome {
             titles: self.action.titles.clone(),
-            ..BulkOutcome::new(total)
+            ..BulkOutcome::new(keys)
         }
     }
 
     /// Whether `user` may run the action on `record`.
     pub async fn allows(&self, user: &R::User, record: &R::Model) -> laravel::Result<bool> {
         self.action.allows(user, record).await
+    }
+
+    /// Why `user` may not run the action on `record`, as its outcome, or none.
+    pub async fn rejection(&self, user: &R::User, record: &R::Model) -> laravel::Result<Option<RecordOutcome>> {
+        self.action.rejection(user, record).await
     }
 
     /// Runs the action on `record`, which [`allows`](Self::allows) it.
@@ -866,47 +1105,120 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A
 mod tests {
     use super::*;
 
+    fn keys(count: usize) -> Vec<String> {
+        (1..=count).map(|key| key.to_string()).collect()
+    }
+
+    fn title(key: &str) -> Option<String> {
+        Some(format!("Post {key}"))
+    }
+
     #[test]
-    fn an_outcome_groups_the_reasons_that_skipped_and_failed_records() {
-        let mut outcome = BulkOutcome::new(6);
-        outcome.record(Ok(true));
-        outcome.record(Ok(false));
-        outcome.record(Err(Skip("not ready".into()).into()));
-        outcome.record(Err(Skip("not ready".into()).into()));
-        outcome.record(Err(Fail("refused by the mail server".into()).into()));
-        outcome.record(Err(laravel::Error::msg("connection reset")));
-        assert_eq!((outcome.succeeded, outcome.failed, outcome.unprocessed()), (1, 2, 5));
+    fn an_outcome_holds_each_selected_key_once_and_groups_the_reasons() {
+        let mut outcome = BulkOutcome::new(&keys(7));
+        outcome.record("1", title("1"), Ok(true));
+        outcome.record("2", title("2"), Ok(false));
+        outcome.record("3", title("3"), Err(Skip("not ready".into()).into()));
+        outcome.record("4", title("4"), Err(Skip("not ready".into()).into()));
+        outcome.record("5", title("5"), Err(Fail("refused by the mail server".into()).into()));
+        outcome.record("6", title("6"), Err(laravel::Error::msg("connection reset")));
+        // The seventh key found no record, so the run never got to it.
+        assert_eq!(outcome.records().len(), 7);
         assert_eq!(
-            outcome.reasons,
+            (outcome.succeeded(), outcome.failed(), outcome.unprocessed()),
+            (1, 2, 6)
+        );
+        assert_eq!(
+            outcome.outcome("3"),
+            Some(&RecordOutcome::Rejected(Some("not ready".into())))
+        );
+        assert_eq!(outcome.outcome("7"), Some(&RecordOutcome::Rejected(None)));
+        assert_eq!(
+            outcome.reasons(),
             [
                 BulkReason {
-                    failed: false,
-                    reason: "not ready".into(),
-                    count: 2
+                    outcome: schema::Outcome::Rejected,
+                    reason: None,
+                    count: 2,
+                    titles: vec!["Post 2".into()],
                 },
                 BulkReason {
-                    failed: true,
-                    reason: "refused by the mail server".into(),
-                    count: 1
+                    outcome: schema::Outcome::Rejected,
+                    reason: Some("not ready".into()),
+                    count: 2,
+                    titles: vec!["Post 3".into(), "Post 4".into()],
+                },
+                BulkReason {
+                    outcome: schema::Outcome::Failed,
+                    reason: Some("refused by the mail server".into()),
+                    count: 1,
+                    titles: vec!["Post 5".into()],
+                },
+                BulkReason {
+                    outcome: schema::Outcome::Failed,
+                    reason: None,
+                    count: 1,
+                    titles: vec!["Post 6".into()],
                 },
             ]
         );
     }
 
     #[test]
-    fn a_rolled_back_run_fails_every_record_it_ran_on() {
-        let mut outcome = BulkOutcome::new(5);
-        outcome.record(Ok(true));
-        outcome.record(Ok(true));
-        outcome.record(Err(Skip("not ready".into()).into()));
-        outcome.roll_back(3, &Fail("the feed is down".into()).into());
-        assert_eq!((outcome.succeeded, outcome.failed), (0, 3));
-        assert_eq!(outcome.reasons.len(), 2);
-        assert_eq!(outcome.reasons[1].reason, "the feed is down");
-        assert_eq!(outcome.reasons[1].count, 3);
+    fn a_rolled_back_run_fails_its_record_and_leaves_the_others_not_attempted() {
+        let mut outcome = BulkOutcome::new(&keys(5));
+        for key in ["1", "2", "3", "4"] {
+            outcome.set(key, title(key), RecordOutcome::NotAttempted(None));
+        }
+        outcome.record("1", None, Ok(true));
+        outcome.record("2", None, Err(Skip("not ready".into()).into()));
+        outcome.roll_back(&keys(4), Some("3"), &Fail("the feed is down".into()).into());
+        let reason = Some(String::from("the feed is down"));
+        assert_eq!(outcome.outcome("1"), Some(&RecordOutcome::NotAttempted(reason.clone())));
+        assert_eq!(
+            outcome.outcome("2"),
+            Some(&RecordOutcome::Rejected(Some("not ready".into())))
+        );
+        assert_eq!(outcome.outcome("3"), Some(&RecordOutcome::Failed(reason.clone())));
+        assert_eq!(outcome.outcome("4"), Some(&RecordOutcome::NotAttempted(reason)));
+        assert_eq!(outcome.outcome("5"), Some(&RecordOutcome::Rejected(None)));
+        assert_eq!(outcome.records()[0].title.as_deref(), Some("Post 1"));
+        assert_eq!((outcome.succeeded(), outcome.failed()), (0, 1));
 
-        let mut unexplained = BulkOutcome::new(2);
-        unexplained.roll_back(2, &laravel::Error::msg("a deadlock"));
-        assert_eq!((unexplained.failed, unexplained.reasons.len()), (2, 0));
+        let mut unexplained = BulkOutcome::new(&keys(2));
+        for key in keys(2) {
+            unexplained.set(&key, None, RecordOutcome::NotAttempted(None));
+        }
+        unexplained.roll_back(&keys(2), Some("1"), &laravel::Error::msg("a deadlock"));
+        assert_eq!(unexplained.outcome("1"), Some(&RecordOutcome::Failed(None)));
+        assert_eq!(unexplained.outcome("2"), Some(&RecordOutcome::NotAttempted(None)));
+    }
+
+    #[test]
+    fn the_page_receives_each_record_with_its_outcome_and_reason() {
+        let mut outcome = BulkOutcome::new(&keys(2));
+        outcome.record("1", title("1"), Ok(true));
+        outcome.record(
+            "2",
+            title("2"),
+            Err(Skip("changed since you selected it".into()).into()),
+        );
+        assert_eq!(
+            outcome.to_schema().records,
+            [
+                schema::RecordOutcome {
+                    key: "1".into(),
+                    title: title("1"),
+                    outcome: schema::Outcome::Succeeded,
+                    reason: None,
+                },
+                schema::RecordOutcome {
+                    key: "2".into(),
+                    title: title("2"),
+                    outcome: schema::Outcome::Rejected,
+                    reason: Some("changed since you selected it".into()),
+                },
+            ]
+        );
     }
 }

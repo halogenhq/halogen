@@ -86,6 +86,7 @@ pub mod prelude {
         TestFormState, TestPanel, TestRelationManager, assert_panel_boots, assert_plugin_conforms,
         assert_resource_smoke, assert_schema_snapshot, assert_security_event, assert_write_event,
     };
+    pub use crate::action::Outcome;
     pub use crate::table::SortDirection;
 }
 

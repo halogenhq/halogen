@@ -149,6 +149,11 @@ pub struct Action {
     )]
     #[cfg_attr(test, ts(type = "string"))]
     pub key_bindings: Vec<KeyBinding>,
+    /// Whether a run carries the version of the record as the page or the row showed it, which the
+    /// server compares with the record's current one before the action runs: a record action's in
+    /// its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub requires_version: bool,
 }
 
 /// The side of the page that a slide-over enters from: its start, the left in a left-to-right
@@ -449,6 +454,56 @@ pub struct RecordActionState {
     /// action, for an action that the user may not run on the record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub authorization_notification: Option<String>,
+    /// The record's version as the page or the row shows it, which the run of an action that
+    /// requires one sends back as `?version=`: an integer, or text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "number | string"))]
+    pub version: Option<Value>,
+}
+
+/// How a bulk action's run went on each selected record, which the page receives in the run's
+/// flash as `bulkOutcome`, each selected route key once, in the order of the selection.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct BulkOutcome {
+    /// The outcome of each selected record.
+    pub records: Vec<RecordOutcome>,
+}
+
+/// How a bulk action's run went on one selected record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct RecordOutcome {
+    /// The record's route key, as the selection sent it.
+    pub key: String,
+    /// The record's title, when the run found the record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// What the run did with the record.
+    pub outcome: Outcome,
+    /// Why the run rejected the record, failed on it or didn't attempt it, when it says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// What a bulk action's run did with one selected record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Outcome {
+    /// The action ran on the record, and its writes stay.
+    Succeeded,
+    /// The action didn't run on the record: it isn't in the user's reach, the action's `authorize`,
+    /// `visible` or `disabled` refused it, it changed since the user selected it, or the action
+    /// skipped it.
+    Rejected,
+    /// The action failed on the record, whose writes rolled back.
+    Failed,
+    /// The run stopped before the record, or rolled the record's writes back with the rest of an
+    /// atomic run.
+    NotAttempted,
 }
 
 #[cfg(test)]
@@ -688,6 +743,47 @@ mod tests {
                 "badge": { "label": "2" },
                 "authorizationNotification": "An editor features posts.",
             })
+        );
+    }
+
+    #[test]
+    fn a_state_carries_the_version_that_a_run_sends_back() {
+        let state = RecordActionState {
+            version: Some(json!("2026-12-01 09:30:00")),
+            ..RecordActionState::default()
+        };
+        assert_eq!(round_trip(state), json!({ "version": "2026-12-01 09:30:00" }));
+        let action = round_trip(ActionItem::from(Action {
+            requires_version: true,
+            ..publish()
+        }));
+        assert_eq!(action["requiresVersion"], json!(true));
+    }
+
+    #[test]
+    fn a_bulk_outcome_lists_each_selected_record_once() {
+        let outcome = BulkOutcome {
+            records: vec![
+                RecordOutcome {
+                    key: "1".into(),
+                    title: Some("Ready".into()),
+                    outcome: Outcome::Succeeded,
+                    reason: None,
+                },
+                RecordOutcome {
+                    key: "2".into(),
+                    title: None,
+                    outcome: Outcome::NotAttempted,
+                    reason: Some("The feed is down".into()),
+                },
+            ],
+        };
+        assert_eq!(
+            round_trip(outcome),
+            json!({ "records": [
+                { "key": "1", "title": "Ready", "outcome": "succeeded" },
+                { "key": "2", "outcome": "notAttempted", "reason": "The feed is down" },
+            ] })
         );
     }
 }

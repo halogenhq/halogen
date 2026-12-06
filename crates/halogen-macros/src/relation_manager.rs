@@ -634,6 +634,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 trace.write(run.run(user, &mut record)).await?;
             }
         },
+        title_option.clone(),
     );
     let items = quote! {
         type OwnerModel = #owner;
@@ -929,6 +930,11 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 actions.retain(|name, _| !::halogen::relation_manager::needs_update(name));
                 allowed.retain(|name| !::halogen::relation_manager::needs_update(name));
             }
+            if resource.record_actions.requires_version() {
+                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
+                    resource.record_actions.with_version(&mut actions, version);
+                }
+            }
             states.insert(key.clone(), actions);
             if !allowed.is_empty() {
                 bulk.insert(key.clone(), allowed);
@@ -1045,6 +1051,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 trace.authorize(action.authorize(user, &record)).await?;
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                if action.requires_version() {
+                    let current = current_version(self, &record)?;
+                    action.check_version(version, current.as_ref(), &self.labels.model_label).await?;
+                }
                 trace.write(run_record_action(scope, user, action, &mut record, input, &relationships)).await
             })
             .await

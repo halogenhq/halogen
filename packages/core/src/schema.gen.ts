@@ -259,6 +259,10 @@ recordActions?: RecordActionStates | null,
  */
 bulkActions?: BulkActionNames | null,
 /**
+ * The version of each record that a bulk action requiring versions may select.
+ */
+recordVersions?: RecordVersions | null,
+/**
  * The table's search, sort, filters, tab and page.
  */
 query: TableQuery,
@@ -517,6 +521,10 @@ recordActions: RecordActionStates,
  */
 bulkActions: BulkActionNames,
 /**
+ * The version of each record that a toolbar action requiring versions may select.
+ */
+recordVersions?: RecordVersions | null,
+/**
  * The table's search, sort, filters, tab and page.
  */
 query: TableQuery, };
@@ -587,6 +595,12 @@ export type RecordActionStates = { [key in string]: { [key in string]: RecordAct
  * record without any can't be selected.
  */
 export type BulkActionNames = { [key in string]: Array<string> };
+
+/**
+ * The version token (D24) of each record of a table's page that a bulk action requiring versions
+ * may select, by route key, which the action's run sends back for the selected records.
+ */
+export type RecordVersions = Record<string, number | string>;
 
 /**
  * The labels of the records that a record's relationship fields have chosen, by field, which the
@@ -1084,7 +1098,12 @@ conflict?: Conflict | null,
 /**
  * The URL that an action's run opens in a new tab, while the page stays.
  */
-openUrl?: string | null, };
+openUrl?: string | null,
+/**
+ * How a bulk action's run went on each selected record, beside its toast, for what reads a
+ * run's outcome rather than its words, such as the test kit's `assert_outcome`.
+ */
+bulkOutcome?: BulkOutcome | null, };
 
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's
@@ -1853,7 +1872,13 @@ queued?: boolean,
  * The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
  * takes them: `mod+s`, or `p mod+shift+p`.
  */
-keyBindings?: string, };
+keyBindings?: string,
+/**
+ * Whether a run carries the version of the record as the page or the row showed it, which the
+ * server compares with the record's current one before the action runs: a record action's in
+ * its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
+ */
+requiresVersion?: boolean, };
 
 /**
  * What an action that runs in the browser alone does with the form's state.
@@ -7374,7 +7399,13 @@ queued?: boolean,
  * The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
  * takes them: `mod+s`, or `p mod+shift+p`.
  */
-keyBindings?: string, };
+keyBindings?: string,
+/**
+ * Whether a run carries the version of the record as the page or the row showed it, which the
+ * server compares with the record's current one before the action runs: a record action's in
+ * its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
+ */
+requiresVersion?: boolean, };
 
 /**
  * How an action's trigger shows, as Filament's `button()`, `link()`, `iconButton()` and `badge()`
@@ -7526,7 +7557,48 @@ badge?: NavigationBadge | null,
  * The policy's denial, which the trigger shows as a danger toast instead of running the
  * action, for an action that the user may not run on the record.
  */
-authorizationNotification?: string | null, };
+authorizationNotification?: string | null,
+/**
+ * The record's version as the page or the row shows it, which the run of an action that
+ * requires one sends back as `?version=`: an integer, or text.
+ */
+version?: number | string, };
+
+/**
+ * How a bulk action's run went on each selected record, which the page receives in the run's
+ * flash as `bulkOutcome`, each selected route key once, in the order of the selection.
+ */
+export type BulkOutcome = {
+/**
+ * The outcome of each selected record.
+ */
+records: Array<RecordOutcome>, };
+
+/**
+ * How a bulk action's run went on one selected record.
+ */
+export type RecordOutcome = {
+/**
+ * The record's route key, as the selection sent it.
+ */
+key: string,
+/**
+ * The record's title, when the run found the record.
+ */
+title?: string | null,
+/**
+ * What the run did with the record.
+ */
+outcome: Outcome,
+/**
+ * Why the run rejected the record, failed on it or didn't attempt it, when it says.
+ */
+reason?: string | null, };
+
+/**
+ * What a bulk action's run did with one selected record.
+ */
+export type Outcome = "succeeded" | "rejected" | "failed" | "notAttempted";
 
 /**
  * The side of the page that a slide-over enters from: its start, the left in a left-to-right

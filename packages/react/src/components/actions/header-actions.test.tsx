@@ -100,7 +100,15 @@ describe('HeaderActions', () => {
 });
 
 describe('DataTableBulkBar', () => {
-    function Toolbar({ selected, table = resource.table }: { selected: string[]; table?: Resource['table'] }) {
+    function Toolbar({
+        selected,
+        table = resource.table,
+        allMatching = false,
+    }: {
+        selected: string[];
+        table?: Resource['table'];
+        allMatching?: boolean;
+    }) {
         const runner = useActionRunner('posts', '/admin/posts');
         return (
             <DataTableBulkBar
@@ -112,16 +120,17 @@ describe('DataTableBulkBar', () => {
                 selection={{
                     rowSelection: {},
                     onRowSelectionChange: () => {},
-                    allMatching: false,
+                    allMatching,
                     setAllMatching: () => {},
                     clear: () => {},
                 }}
                 resource={{ ...resource, table }}
-                records={records}
+                records={allMatching ? { ...records, total: 40 } : records}
                 query={query}
                 base="/admin/posts"
                 runner={runner}
                 states={{ 'sync-partner-feed': {} }}
+                versions={{ '1': 3, '2': '2026-12-06 09:00:00' }}
                 onDeselected={() => {}}
             />
         );
@@ -144,6 +153,25 @@ describe('DataTableBulkBar', () => {
         render(<Toolbar selected={['1']} />);
         expect(screen.getByRole('button', { name: 'Publish selected' }).getAttribute('aria-disabled')).not.toBe('true');
         expect(screen.getByText('1 selected')).not.toBeNull();
+    });
+
+    it("sends the selected rows' versions for a bulk action that requires them, which every match can't", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const reviewed = { ...publishSelected, requiresVersion: true };
+        const table = { ...resource.table, toolbarActions: [reviewed] };
+        render(<Toolbar selected={['1', '3']} table={table} />);
+        const bar = screen.getByRole('region', { name: 'Selected posts' });
+        fireEvent.click(within(bar).getByRole('button', { name: 'Publish selected' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/bulk-actions/publish-selected',
+            { keys: ['1', '3'], versions: { '1': 3 }, input: {} },
+            expect.anything(),
+        );
+        cleanup();
+
+        render(<Toolbar selected={['1', '2']} table={table} allMatching />);
+        const all = within(screen.getByRole('region', { name: 'Selected posts' }));
+        expect(all.getByRole('button', { name: 'Publish selected' }).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('takes the bulk actions into the selection bar, as two buttons and a menu once there are more than three', () => {

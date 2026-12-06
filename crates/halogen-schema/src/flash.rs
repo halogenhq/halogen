@@ -21,6 +21,10 @@ pub struct Flash {
     /// The URL that an action's run opens in a new tab, while the page stays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_url: Option<String>,
+    /// How a bulk action's run went on each selected record, beside its toast, for what reads a
+    /// run's outcome rather than its words, such as the test kit's `assert_outcome`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bulk_outcome: Option<crate::BulkOutcome>,
 }
 
 /// A save that another user's save overtook: nothing was written, and the form merges the record's

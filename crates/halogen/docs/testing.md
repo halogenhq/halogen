@@ -910,10 +910,10 @@ Every other kind of action has a helper that matches its trigger:
 - `call_bulk_collection_action::<R, A>(keys, input)` runs a [collection action](actions.md#collection-actions) a single time over the selected records;
 - `call_page_action::<P, A>(input)` runs a [page action](actions.md#page-actions) from the header of a [schema page](#schema-pages) or of a [custom page](#custom-pages).
 
-A bulk run skips the records that the action doesn't allow, and its toast sums up the outcome, with the reasons of the records that `Skip` and `Fail` [held back](actions.md#skipped-and-failed-records) in its body:
+A bulk run rejects the records that the action doesn't allow, and its toast sums up [each record's outcome](actions.md#each-records-outcome), with the records that the run didn't write, by reason, in its body:
 
 ```rust,no_run,test_harness
-use app::admin::actions::{Publish, PublishInput, PublishSelected};
+use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
 use app::models::{Post, Stage, User};
 use halogen::Status;
@@ -955,11 +955,59 @@ async fn editors_publish_and_delete_drafts(app: Application) -> laravel::Result<
 
     app.halogen()
         .filter(Post::stage, Stage::Draft)
-        .call_bulk_action_on_matching::<PostResource, PublishSelected>(())
+        .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
         .acting_as(&editor)
         .from("/admin/posts")
         .await
         .assert_redirect();
+    Ok(())
+}
+```
+
+The page that a bulk run redirects to carries the run's outcome for each selected record in its flash. `assert_outcome(key, Outcome::Rejected)` asserts what the run did with one record, `Outcome::Succeeded`, `Rejected`, `Failed` or `NotAttempted`, and `bulk_outcome()` returns every record's, in the order of the selection, with its title and reason. `assert_partial()` asserts that the run did part of its work: its toast is a warning, as a bulk run's that wrote some of its records is, and as an [`ActionResult::partial`](actions.md#partial-work-and-data) result's is.
+
+An action that [requires the version](actions.md#the-record-as-the-user-saw-it) is checked only when its run sends one. `versions([(post.id, version)])` sends the records' versions as the page showed them: a record action's run sends its record's, and a bulk action's those of its selected records. The version comes from the page, as the row's action state's `version` or the edit page's `record.version`. At The Forge, an editor's publish of a post that its writer changed since writes nothing:
+
+```rust,no_run,test_harness
+use app::admin::actions::{Publish, PublishInput, PublishSelected};
+use app::admin::resources::PostResource;
+use app::models::{Post, Stage, User};
+use halogen::Status;
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn editors_publish_what_they_reviewed(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+    let post = create!(Post::factory().stage(Stage::Ready) { user: &editor, title: "Reviewed" }).await?;
+    let list = app.halogen().index::<PostResource>().acting_as(&editor).await;
+    let reviewed = list
+        .assert_halogen()
+        .prop(&format!("recordActions.{}.publish.version", post.id))
+        .cloned()
+        .unwrap_or_default();
+    Post::find_or_fail(post.id).await?.update().lock_version(1).await?;
+
+    app.halogen()
+        .versions([(post.id, reviewed.clone())])
+        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+        .acting_as(&editor)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The post changed since you opened it.");
+
+    app.halogen()
+        .versions([(post.id, reviewed)])
+        .call_bulk_action::<PostResource, PublishSelected>([post.id], ())
+        .acting_as(&editor)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_outcome(post.id, Outcome::Rejected);
     Ok(())
 }
 ```

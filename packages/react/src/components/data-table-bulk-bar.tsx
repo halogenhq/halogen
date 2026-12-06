@@ -1,8 +1,16 @@
-import type { Action, ActionItem, RecordActionState, Records, Resource, TableQuery } from '@halogenhq/core';
+import type {
+    Action,
+    ActionItem,
+    RecordActionState,
+    Records,
+    RecordVersions,
+    Resource,
+    TableQuery,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -31,6 +39,8 @@ type Props = {
     runner: ActionRunner;
     /** What each of the toolbar's actions that run on no record is for the user, by name. */
     states: Record<string, RecordActionState>;
+    /** The version of each record of the page that a bulk action requiring versions may select. */
+    versions: RecordVersions;
     /** Moves the focus once a bulk action clears the selection, since the selection's count and Clear are gone. */
     onDeselected: () => void;
 };
@@ -51,7 +61,11 @@ const SHOWN_BULK_ACTIONS = 3;
  * screen or a phone it sits at the bottom of the screen. It counts the selection, offers to extend a selected page to
  * every matching record, unless the table selects the current page only or more records match than it may select, and
  * shows two or three bulk actions as buttons, with the rest in a menu. The server runs a bulk action record by record,
- * skipping those it doesn't allow, and flashes how many it ran on and skipped.
+ * rejecting those it doesn't allow, and flashes how many it ran on and which it didn't.
+ *
+ * A bulk action that requires versions sends each selected row's version as its page showed it, so that the server
+ * rejects a record changed since. Every matching record carries none, so such an action stays disabled, with a hint,
+ * while every matching record is selected.
  */
 export function DataTableBulkBar({
     table,
@@ -62,6 +76,7 @@ export function DataTableBulkBar({
     base,
     runner,
     states,
+    versions,
     onDeselected,
 }: Props) {
     const t = useTranslator();
@@ -69,6 +84,9 @@ export function DataTableBulkBar({
     const resourceActions = useResourceActions(resource, runner);
     const { allMatching, setAllMatching, clear } = selection;
     const selected = table.getSelectedRowIds();
+    // The versions of the rows of each page the selection went through, which a selection on another page keeps.
+    const seen = useRef<RecordVersions>({});
+    Object.assign(seen.current, versions);
     const total = recordsTotal(records);
     const count = allMatching && total !== null ? total : selected.length;
     // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
@@ -99,8 +117,12 @@ export function DataTableBulkBar({
             if (denial) return void toast({ status: 'danger', title: denial });
             return resourceActions.run(action, trigger);
         }
+        const keys = { keys: selected };
+        const chosen = action.requiresVersion
+            ? { ...keys, versions: Object.fromEntries(selected.flatMap((key) => versionOf(seen.current, key))) }
+            : keys;
         const options: RunOptions = {
-            selection: allMatching ? { all: true } : { keys: selected },
+            selection: allMatching ? { all: true } : chosen,
             // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
             heading: action.modalHeading
                 ? undefined
@@ -122,8 +144,10 @@ export function DataTableBulkBar({
         action.isResourceAction ? resourceActions.isRunning(action) : runner.running === url(action);
     // A bulk action waits for a selection; an action that runs on no record shows when the user may run it.
     const waiting: RecordActionState = { disabled: true, tooltip: t('table.selection.none') };
+    const rowsOnly: RecordActionState = { disabled: true, tooltip: t('table.selection.rows_only') };
+    const selectedState = (action: Action) => (allMatching && action.requiresVersion ? rowsOnly : NO_STATE);
     const stateOf = (action: Action) =>
-        action.isResourceAction ? states[action.name] : count === 0 ? waiting : NO_STATE;
+        action.isResourceAction ? states[action.name] : count === 0 ? waiting : selectedState(action);
     const shown = (item: ActionItem) => ('group' in item ? actionsOf(item.group).some(stateOf) : !!stateOf(item));
     const items = resource.table.toolbarActions.filter(shown);
     const isBulk = (item: ActionItem) =>
@@ -212,7 +236,7 @@ export function DataTableBulkBar({
                                 <ActionTrigger
                                     key={action.name}
                                     action={action}
-                                    state={NO_STATE}
+                                    state={selectedState(action)}
                                     view="button"
                                     bulk
                                     running={isRunning(action)}
@@ -222,7 +246,9 @@ export function DataTableBulkBar({
                             {overflow.length > 0 && (
                                 <ActionGroupMenu
                                     group={{ group: overflow, label: t('table.selection.more') }}
-                                    states={Object.fromEntries(overflow.map((action) => [action.name, NO_STATE]))}
+                                    states={Object.fromEntries(
+                                        overflow.map((action) => [action.name, selectedState(action)]),
+                                    )}
                                     running={overflow.find(isRunning)?.name}
                                     onRun={run}
                                     bulk
@@ -245,4 +271,9 @@ export function DataTableBulkBar({
             </div>
         </>
     );
+}
+
+/** The version of the record `key`, as an entry, when its row showed one. */
+function versionOf(versions: RecordVersions, key: string): [string, number | string][] {
+    return Object.hasOwn(versions, key) ? [[key, versions[key]]] : [];
 }

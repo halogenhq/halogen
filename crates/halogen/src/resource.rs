@@ -344,13 +344,18 @@ pub trait Resource<U>: Send + Sync {
     ///
     /// The action runs in a transaction when `database_transactions` is set, on the record read
     /// again, locked until the transaction ends, and authorized again, so that a run that came
-    /// first, such as a change of owner, can't leave it to a user who may no longer run it.
+    /// first, such as a change of owner, can't leave it to a user who may no longer run it. For an
+    /// action that [requires the version](crate::action::ActionDefinition::requires_version),
+    /// `version` is the record's version as the page or the row showed it: a record whose version
+    /// differs is a `409` before the action runs, and a run without one isn't checked.
+    #[expect(clippy::too_many_arguments, reason = "the run's record, action, input and version, its relations' resources and its transaction")]
     fn run_action<'a>(
         &'a self,
         user: &'a U,
         key: &'a str,
         action: &'a str,
         input: Map<String, Value>,
+        version: Option<&'a str>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, ActionResult>;
@@ -396,14 +401,18 @@ pub trait Resource<U>: Send + Sync {
     /// action, as [`run_action`](Self::run_action) does, and its own
     /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
     /// others written. An unknown action is a `404`, a run over the action's rate limit a `429`, and
-    /// invalid input a `422`, as for `run_action`. Invalid keys, keys outside the query scope, records
-    /// that the action doesn't allow and records whose run fails are counted in the outcome rather
-    /// than failing the run.
+    /// invalid input a `422`, as for `run_action`. The outcome holds each of `keys` once: invalid keys,
+    /// keys outside the query scope and records that the action doesn't allow are rejected, and
+    /// records whose run fails failed, rather than failing the run. For an action that requires
+    /// versions, `versions` holds the rows' versions as the list showed them, by route key, and a
+    /// record whose version differs is rejected as changed since the user selected it.
+    #[expect(clippy::too_many_arguments, reason = "the run's action, selection, versions and input, its relations' resources and its transaction")]
     fn run_bulk_action<'a>(
         &'a self,
         user: &'a U,
         action: &'a str,
         keys: &'a [String],
+        versions: BTreeMap<String, String>,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
@@ -727,6 +736,9 @@ pub struct IndexRecords {
     /// The names of the bulk actions that each record of the page allows, by route key. Only a
     /// record that allows one can be selected.
     pub bulk_actions: BTreeMap<String, Vec<String>>,
+    /// The version of each record that a bulk action requiring versions may select, by route key,
+    /// which the run of that action sends back.
+    pub record_versions: BTreeMap<String, Value>,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]

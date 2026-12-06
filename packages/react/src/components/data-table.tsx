@@ -18,6 +18,7 @@ import {
     type Alignment,
     type Breakpoint,
     type BulkActionNames,
+    type RecordVersions,
     type Column,
     type Filter,
     type FilterValue,
@@ -124,6 +125,8 @@ type Props = {
     recordUrls?: RecordUrls;
     recordActions?: RecordActionStates;
     bulkActions?: BulkActionNames;
+    /** The version of each record that a bulk action requiring versions may select. */
+    recordVersions?: RecordVersions;
     /** What each of the toolbar's actions that run on no record is for the user, by name. */
     toolbarStates?: Record<string, RecordActionState>;
     query: TableQuery;
@@ -137,7 +140,7 @@ type Props = {
 type Params = Record<string, FilterValue | number | undefined>;
 
 /** The props that change with the list's query: its records, and what they allow. */
-const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions'];
+const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'recordVersions'];
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */
 const TAB = 'tab';
@@ -163,6 +166,7 @@ const NO_RECORD_URLS: RecordUrls = {};
 const NO_RECORD_ACTIONS: RecordActionStates = {};
 const NO_STATES: RecordActionStates[string] = {};
 const NO_BULK_ACTIONS: BulkActionNames = {};
+const NO_RECORD_VERSIONS: RecordVersions = {};
 const NO_QUERY_PROPS: string[] = [];
 
 /**
@@ -188,6 +192,7 @@ export function DataTable({
     recordUrls = NO_RECORD_URLS,
     recordActions = NO_RECORD_ACTIONS,
     bulkActions = NO_BULK_ACTIONS,
+    recordVersions = NO_RECORD_VERSIONS,
     toolbarStates = NO_STATES,
     query,
     tabCounts,
@@ -596,6 +601,7 @@ export function DataTable({
                         base={embedded?.url ?? base}
                         runner={embedded?.runner ?? listRunner}
                         states={toolbarStates}
+                        versions={recordVersions}
                         onDeselected={() => tableElement.current?.caption?.focus()}
                     />
                 </Suspense>

@@ -17,7 +17,7 @@ use crate::schema::props::{
     DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
     ResourcesViewProps,
 };
-use crate::schema::{self, Color, Expr, Operation, PageComponent, Status};
+use crate::schema::{self, Color, Expr, Operation, Outcome, PageComponent, Status};
 use crate::widgets::{self, Widget};
 use crate::{IntoModelColumns, ModelColumn, ModelResource, Notification, RecordAbility, Resource};
 
@@ -554,6 +554,52 @@ impl<R> AssertableHalogenPage<R> {
                 Value::from(toasts.clone())
             )
         })
+    }
+
+    /// Assert that the run that the page followed did part of its work: its toast is a warning, as
+    /// an `ActionResult::partial`'s is, or a bulk action's that ran on some of its records but not
+    /// on all.
+    #[track_caller]
+    pub fn assert_partial(&self) -> &Self {
+        let toasts = self.toasts();
+        let partial = toasts.iter().any(|toast| toast["status"] == "warning");
+        self.check(partial, || {
+            format!(
+                "expected the run to report that it did part of its work with a warning toast, but the page shows {}",
+                Value::from(toasts.clone())
+            )
+        })
+    }
+
+    /// Assert what the bulk action's run that the page followed did with the selected record whose
+    /// route key is `key`: `assert_outcome(post.id, Outcome::Rejected)`.
+    #[track_caller]
+    pub fn assert_outcome(&self, key: impl Display, outcome: Outcome) -> &Self {
+        let key = key.to_string();
+        let records = self.bulk_outcome().records;
+        let actual = records
+            .iter()
+            .find(|record| record.key == key)
+            .map(|record| record.outcome);
+        self.check(actual == Some(outcome), || match actual {
+            Some(actual) => format!("expected the record `{key}` to be {outcome:?}, but it's {actual:?}"),
+            None => format!("expected the record `{key}` to be {outcome:?}, but the run didn't select it"),
+        })
+    }
+
+    /// How the bulk action's run that the page followed went on each selected record, in the order
+    /// of the selection, with its title and its reason.
+    ///
+    /// # Panics
+    ///
+    /// When the page didn't follow a bulk action's run.
+    #[track_caller]
+    pub fn bulk_outcome(&self) -> schema::BulkOutcome {
+        let Some(outcome) = self.page.page().flash.get("bulkOutcome") else {
+            panic!("expected the page to follow a bulk action's run, but its flash has no `bulkOutcome`");
+        };
+        serde_json::from_value(outcome.clone())
+            .unwrap_or_else(|error| panic!("the flash's `bulkOutcome` doesn't read as one: {error}"))
     }
 
     /// The notifications that the page shows as toasts, in the order they were sent.

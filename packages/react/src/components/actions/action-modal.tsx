@@ -17,7 +17,7 @@ import { http, router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { LoaderCircleIcon, TriangleExclamationPointIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { body, type RunOptions } from '@/components/actions/action-runner';
+import { body, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { badgeColor } from '@/components/columns/color';
 import { FormRenderer } from '@/components/form-renderer';
@@ -204,7 +204,7 @@ function ConfirmationModal(props: ModalProps) {
     const alignment = alignmentOf(action);
     const danger = action.color === 'danger';
     const run = () =>
-        router.post(url, body(options.selection, options.input ?? {}), {
+        router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
@@ -512,7 +512,7 @@ function ActionForm(props: ActionFormProps) {
                     event.preventDefault();
                     store.submit(
                         'post',
-                        url,
+                        runUrl(url, options.version),
                         {
                             ...(options.only && { only: options.only }),
                             preserveScroll: true,

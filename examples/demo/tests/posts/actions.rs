@@ -9,7 +9,7 @@ use app::admin::actions::{
 };
 use app::admin::resources::{PostResource, StaffResource};
 use app::models::{Category, Post, PostPolicy, Stage, User};
-use halogen::action::{Actions, BulkActions};
+use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -25,6 +25,8 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+
+use crate::edit_of;
 
 #[laravel::test]
 async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result<()> {
@@ -81,6 +83,66 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
                     new: json!(true),
                 })
     });
+    Ok(())
+}
+
+#[laravel::test]
+async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: Application) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Reviewed" }).await?;
+    let events = event::fake();
+
+    // The editor reviews the post in the list, whose row carries the version that Publish sends.
+    let list = app
+        .halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    let reviewed = list
+        .prop(&format!("recordActions.{}.publish.version", post.id))
+        .cloned()
+        .expect("the row's Publish carries the post's version");
+    assert_eq!(reviewed, json!(0), "the version is the save counter");
+
+    // The writer saves a change after the editor opened the post.
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            edit_of(&post).set(Post::title, "Rewritten").version(reviewed.clone()),
+        )
+        .acting_as(&author)
+        .from(&app.halogen().edit_url::<PostResource>(post.id))
+        .await
+        .assert_redirect();
+
+    let publish = |version: Value| {
+        app.halogen()
+            .versions([(post.id, version)])
+            .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+            .acting_as(&editor)
+            .from("/admin/posts")
+            .follow_redirects()
+    };
+    publish(reviewed)
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Index")
+        .assert_action_halted()
+        .assert_notified(Status::Danger, "The post changed since you opened it.");
+    assert!(
+        !Post::find_or_fail(post.id).await?.published,
+        "the stale publish writes nothing"
+    );
+    assert!(events.dispatched::<ActionRan>().is_empty());
+
+    // Once the editor reads the rewrite, the post publishes.
+    publish(json!(1))
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Published.");
+    assert!(Post::find_or_fail(post.id).await?.published);
     Ok(())
 }
 
@@ -726,7 +788,7 @@ async fn run_handover(user: &User, post: &Post, action: &str, input: Value) -> l
     let staff = StaffResource::new();
     let related: [(&str, &dyn Resource<User>); 1] = [("user_id", &staff)];
     HandedPostResource::new()
-        .run_action(user, &post.id.to_string(), action, input, &related, true)
+        .run_action(user, &post.id.to_string(), action, input, None, &related, true)
         .await
 }
 
@@ -854,6 +916,7 @@ async fn a_record_action_checks_the_record_again_once_it_holds_its_lock(_app: Ap
             &post.id.to_string(),
             "publish-contested",
             Map::new(),
+            None,
             &[],
             true,
         )
@@ -873,12 +936,17 @@ async fn a_bulk_action_skips_a_record_that_no_longer_allows_it_once_locked(_app:
             &author,
             "publish-contested-selected",
             &[post.id.to_string()],
+            Default::default(),
             Map::new(),
             &[],
             true,
         )
         .await?;
-    assert_eq!((outcome.total, outcome.succeeded, outcome.failed), (1, 0, 0));
+    assert_eq!(outcome.records().len(), 1);
+    assert_eq!(
+        outcome.outcome(&post.id.to_string()),
+        Some(&RecordOutcome::Rejected(None))
+    );
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!((post.user_id, post.published), (editor.id, false));
     Ok(())

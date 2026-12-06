@@ -18,6 +18,7 @@ export default function Index({
     recordUrls,
     recordActions,
     bulkActions,
+    recordVersions,
     query,
     tabCounts,
     canCreate,
@@ -41,6 +42,7 @@ export default function Index({
                 recordUrls={recordUrls ?? undefined}
                 recordActions={recordActions ?? undefined}
                 bulkActions={bulkActions ?? undefined}
+                recordVersions={recordVersions ?? undefined}
                 toolbarStates={actionStates}
                 query={query}
                 tabCounts={tabCounts}

@@ -15,7 +15,8 @@ use laravel::validation::{Rule, Rules, ValidRequest};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::bulk_action_runs::{BulkActionRun, selected_keys, summary};
+use super::action_runs::sent_version;
+use super::bulk_action_runs::{BulkActionRun, bulk_response, refuses_all, selected_keys};
 use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
@@ -25,7 +26,7 @@ use crate::relation_manager::{
 use crate::resource::{IndexRecords, RecordPage, SavedRecord, TableQuery, Update};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
-use crate::{ActionResult, Notification, Panel, Resource};
+use crate::{Notification, Panel, Resource};
 
 /// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
 /// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
@@ -232,6 +233,9 @@ struct ManagerPage {
     record_actions: BTreeMap<String, BTreeMap<String, RecordActionState>>,
     /// The toolbar actions that each record allows, by route key, which make it selectable.
     bulk_actions: BTreeMap<String, Vec<String>>,
+    /// The version of each record that a toolbar action requiring versions may select.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    record_versions: BTreeMap<String, Value>,
     query: TableQuery,
 }
 
@@ -269,6 +273,7 @@ async fn manager_page<U: PanelUser>(
         can,
         record_actions,
         bulk_actions,
+        record_versions,
         ..
     } = manager.index(user, query.clone()).await?;
     if read_only {
@@ -301,6 +306,10 @@ async fn manager_page<U: PanelUser>(
         bulk_actions: match read_only {
             true => BTreeMap::new(),
             false => bulk_actions,
+        },
+        record_versions: match read_only {
+            true => BTreeMap::new(),
+            false => record_versions,
         },
         query,
     })
@@ -446,12 +455,14 @@ pub mod actions {
         let input: Map<String, Value> = request.json()?;
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
         let related = panel.related_resources(&*manager);
+        let version = sent_version(&request);
         let ran = manager
             .run_action(
                 &user,
                 &related_key,
                 &action,
                 input,
+                version.as_deref(),
                 &related,
                 panel.database_transactions,
             )
@@ -469,7 +480,7 @@ pub mod actions {
             return respond(&panel, ran, panel.trans(message, &[]), |_| Redirect::back());
         }
         match ran {
-            Ok(result) => result.respond(request.header("referer")),
+            Ok(result) => result.respond(&*panel, request.header("referer")),
             Err(error) if shows_as_toast(&error) => {
                 Notification::new(error.to_string()).status(Status::Danger).send()?;
                 Ok(Redirect::back().into_response())
@@ -497,11 +508,12 @@ pub mod bulk_actions {
     use super::*;
 
     /// Runs a toolbar action on the selected related records, `POST .../relations/{relation}/bulk-actions/{action}`,
-    /// with `{ "keys": [..], "input": {..} }`, or `{ "all": true }` for every record that the
-    /// manager's search and filters in the query string match, then goes back with the toast that
-    /// sums the run up, as a resource's bulk action does. Each record is one of the owner's related
-    /// records in the related resource's scope, and the action's own `authorize` and, for one that
-    /// changes it, the related policy's `update` must allow it; the others are skipped.
+    /// with `{ "keys": [..], "versions": {..}, "input": {..} }`, or `{ "all": true }` for every
+    /// record that the manager's search and filters in the query string match, then goes back with
+    /// the toast that sums the run up and its outcome in the flash, as a resource's bulk action does.
+    /// Each record is one of the owner's related records in the related resource's scope, and the
+    /// action's own `authorize` and, for one that changes it, the related policy's `update` must
+    /// allow it; the others are rejected.
     pub async fn store<U: PanelUser>(
         panel: Inject<Panel<U>>,
         Authenticated(user): Authenticated<U>,
@@ -513,27 +525,47 @@ pub mod bulk_actions {
         let (run, request) = input.into_parts();
         if Precognition::current().is_some() {
             let validated = manager
-                .run_bulk_action(&user, &action, &[], run.input, &related, panel.database_transactions)
+                .run_bulk_action(
+                    &user,
+                    &action,
+                    &[],
+                    BTreeMap::new(),
+                    run.input,
+                    &related,
+                    panel.database_transactions,
+                )
                 .await;
             return precognition::respond(validated);
+        }
+        let actions = manager.table_actions_for(&user).await?.toolbar_actions;
+        let Some(definition) = actions
+            .iter()
+            .flat_map(schema::ActionItem::actions)
+            .find(|candidate| candidate.name == action)
+            .cloned()
+        else {
+            return Err(laravel::abort(404));
+        };
+        if refuses_all(&panel, &run, &definition)? {
+            return Ok(Redirect::back().into_response());
         }
         let query = request.uri().query().unwrap_or_default();
         let Some(keys) = selected_keys(&panel, &user, &*manager, &run, query).await? else {
             return Ok(Redirect::back().into_response());
         };
-        let mut outcome = manager
-            .run_bulk_action(&user, &action, &keys, run.input, &related, panel.database_transactions)
+        let versions = run.versions();
+        let outcome = manager
+            .run_bulk_action(
+                &user,
+                &action,
+                &keys,
+                versions,
+                run.input,
+                &related,
+                panel.database_transactions,
+            )
             .await?;
-        let actions = manager.table_actions_for(&user).await?.toolbar_actions;
-        let label = actions
-            .iter()
-            .flat_map(schema::ActionItem::actions)
-            .find_map(|candidate| (candidate.name == action).then(|| candidate.label.clone()))
-            .unwrap_or_default();
-        let result = outcome.result.take().unwrap_or_else(ActionResult::none);
-        result
-            .or_notify(|| summary(&panel, &action, &label, outcome))
-            .respond(request.header("referer"))
+        bulk_response(&panel, &action, &definition.label, outcome, request.header("referer"))
     }
 }
 

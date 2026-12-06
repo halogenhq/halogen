@@ -128,6 +128,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 can={table.can}
                 recordActions={table.recordActions}
                 bulkActions={table.bulkActions}
+                recordVersions={table.recordVersions ?? undefined}
                 query={table.query}
                 embedded={{ namespace: name, prop, recordUrl: relatedUrl, runnerFor, url, runner }}
             />
