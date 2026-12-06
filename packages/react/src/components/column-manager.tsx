@@ -62,6 +62,8 @@ type Props = {
     /** The width that a column renders at, in pixels, which pinning it keeps. */
     measure: (id: string) => number | undefined;
     onApply: (layout: TableLayout) => void;
+    /** Whether it mounts open, as it does when its trigger was pressed while its code loaded. */
+    defaultOpen?: boolean;
     className?: string;
 };
 
@@ -80,10 +82,11 @@ export function ColumnManager({
     managerColumns = 1,
     measure,
     onApply,
+    defaultOpen = false,
     className,
 }: Props) {
     const t = useTranslator();
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(defaultOpen);
     const [draft, setDraft] = useState(layout);
     const change = (next: boolean) => {
         if (next) setDraft(layout);

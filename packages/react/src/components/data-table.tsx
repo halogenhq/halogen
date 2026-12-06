@@ -313,6 +313,8 @@ export function DataTable({
         [resource.table.columns, density],
     );
     const [layout, setLayout] = useState(() => readLayout(layoutKey, resource.table.columns, density));
+    // A press on the column manager's trigger while its code loads opens it once it has.
+    const [managerPressed, setManagerPressed] = useState(false);
     useEffect(() => writeLayout(layoutKey, layout), [layoutKey, layout]);
     // The columns the viewer shows, in their order, of which the one that names each row holds its link.
     const shownColumns = orderedColumns(
@@ -808,7 +810,7 @@ export function DataTable({
                 {resource.table.columns.some((column) => column.toggleable) && (
                     <Suspense
                         fallback={
-                            <Button variant="outline" className="ms-auto">
+                            <Button variant="outline" className="ms-auto" onClick={() => setManagerPressed(true)}>
                                 <Columns3Icon />
                                 {t('table.columns')}
                             </Button>
@@ -823,6 +825,7 @@ export function DataTable({
                             managerColumns={resource.table.columnManagerColumns ?? undefined}
                             measure={widthOf}
                             onApply={setLayout}
+                            defaultOpen={managerPressed}
                         />
                     </Suspense>
                 )}
