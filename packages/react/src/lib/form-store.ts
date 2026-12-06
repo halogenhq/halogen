@@ -72,6 +72,7 @@ export function useFormStore(
     // `FormDataConvertible`, so the form's own type stays loose and the store types its values.
     const form = useForm<Record<string, any>>(draft ? { ...initial, ...draft } : initial);
     const precognitive = endpoint && form.withPrecognition(endpoint.method, endpoint.url);
+    const validating = precognitive?.validating ?? false;
     const { data, errors, isDirty, processing, setData, transform } = form;
     const [patches, setPatches] = useState<Record<string, FieldPatch>>({});
     const {
@@ -263,9 +264,10 @@ export function useFormStore(
     const send = (submission: Submission) => {
         const { method, url, options, wrap, only, keep } = submission;
         if (uploads > 0) return;
-        // A live change that waits, or one that waits for its answer, goes first, as the two requests would race for
-        // the session: the save follows once the form shows the answers.
-        if (flushState() || changed || asking > 0) {
+        // A live change that waits, or one that waits for its answer, goes first, and so does a field's validation as
+        // the user left it, as the two requests would race for the session: the save follows once the form shows the
+        // answers.
+        if (flushState() || changed || asking > 0 || validating) {
             setResubmit(submission);
             return;
         }
@@ -321,10 +323,10 @@ export function useFormStore(
     };
     const submit: FormStore['submit'] = (method, url, options, wrap) => send({ method, url, options, wrap });
 
-    // A save that waits goes once the save it merged has finished, or the live changes before it were answered, and the
-    // form shows the values they left.
+    // A save that waits goes once the save it merged has finished, or the live changes and validations before it were
+    // answered, and the form shows the values they left.
     useEffect(() => {
-        if (resubmit && !processing && !changed && asking === 0) {
+        if (resubmit && !processing && !changed && asking === 0 && !validating) {
             setResubmit(null);
             send(resubmit);
         }
@@ -423,7 +425,7 @@ export function useFormStore(
                       });
                   }
                 : undefined,
-        validating: precognitive?.validating ?? false,
+        validating,
         actionState,
         runAction,
         runningAction,
