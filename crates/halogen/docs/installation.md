@@ -14,17 +14,17 @@
 - **A Laravel for Rust application** on `laravel-rust` 0.2.0 or later, below 0.3, with the database driver feature of PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres`. This page starts from the application that `laravel new example-app --rust` creates, as described in the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md): a library named `app`, a `User` model in `src/models/user.rs`, and session authentication configured in `src/app.rs`.
 - **Rust 1.99** or later, the version that Laravel for Rust requires too, with **rustfmt**, which ships with Rust and formats the code that the generators write.
 - **On PostgreSQL, the `unaccent` extension**, which lets the tables' search ignore accents. A migration of the application creates it, as [Search](columns.md#search) shows.
-- **No Node for the panel itself.** The panel's frontend is built into its renderer's crate, so it needs no Vite configuration and no frontend build. Node is needed only for frontend code of your own: a [custom theme](panel.md#custom-theme), which the Tailwind CLI compiles, and custom components written in TypeScript.
+- **No Node for the panel itself.** The panel's frontend is built into its renderer's crate, so it needs no Vite configuration and no frontend build. Node is needed only for frontend code of your own that needs a build: a [custom theme](panel.md#custom-theme), which the Tailwind CLI compiles, and components written in TypeScript. Components written as [custom elements](plugins.md#custom-elements) in plain JavaScript need none.
 
 ## Installing Halogen
 
-Halogen comes in two crates. `halogen` describes the panel in Rust and serves it, and a renderer draws it in the browser. The renderer is `halogen-react`, which embeds the panel's bundle, built with React. Both are installed from Halogen's repository, as they aren't published on crates.io yet:
+Halogen comes in two crates. `halogen` describes the panel in Rust and serves it, and a [renderer](renderers.md) draws it in the browser. Halogen's renderer is `halogen-react`, which embeds the panel's bundle, built with React, so the application serves the panel from its binary. Both are installed from Halogen's repository, as they aren't published on crates.io yet:
 
 ```shell
 cargo add --git https://github.com/halogenhq/halogen halogen halogen-react
 ```
 
-Then register `HalogenServiceProvider` in `src/app.rs`, with a `with_providers` call at the end of the builder in `configure`. The provider registers Halogen's console commands and nothing else, and its type parameter names the renderer that `halogen:install` scaffolds the panel with:
+Then register `HalogenServiceProvider` in `src/app.rs`, with a `with_providers` call at the end of the builder in `configure`. The provider registers Halogen's console commands and nothing else, and its type parameter names the renderer that `halogen:install` scaffolds the panel with and the generators write their frontend code for:
 
 ```rust
 use laravel::Application;
@@ -53,7 +53,7 @@ The `halogen` crate has three features, all on by default, each covering a part 
 | `custom-components` | The [fields, columns, entries, pages, widgets and render hooks](plugins.md) that components of your own render, and `halogen::TS`, which types their props |
 | `generators` | `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands |
 
-An application that doesn't use all three compiles fewer crates by turning the defaults off and naming the features it uses:
+An application that doesn't use all three compiles fewer crates by turning the defaults off and naming the features it uses. `halogen-react` has no features of its own:
 
 ```toml
 [dependencies]
@@ -126,23 +126,22 @@ impl AdminPolicy {
 
 The installed rule admits every user with a verified email address, but only while `APP_ENV` is `local`, which is enough to try the panel out, or `testing`, which feature tests run in, so a test's verified user can reach the panel. In every other environment it admits no one. When `User` has no `email_verified_at` column, the rule checks the environment alone. Replace it with your own rule before you deploy. The Forge admits every staff member, and holds those who haven't verified their address on the panel's [email verification](panel.md#authentication-pages) prompt.
 
-The panel itself lives in `src/admin/mod.rs`. A panel is a [service provider](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) that mounts its pages, its login page and its renderer's bundle at `/admin`:
+The panel itself lives in `src/admin/mod.rs`. A panel is a [service provider](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) that mounts its pages, its login page and its renderer's bundle at `/admin`, and the installer writes it with the renderer that the provider names:
 
 ```rust
 # use app::*;
 use halogen::Panel;
-use halogen_react::React;
 
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).renderer::<React>()
+    Panel::new(AdminPolicy::view_panel).renderer::<halogen_react::React>()
 }
 # fn main() {}
 ```
 
-`.renderer::<React>()` chooses the renderer that draws the panel's pages. The panel serves its bundle at `/vendor/halogen-react/`, and won't boot without a renderer. The panel brings its own routes and middleware stack, so it doesn't belong in the application's `web` routes. It logs users in through the application's session guard, with the user model's login field (`email` in the skeleton) and password. [Panel configuration](panel.md) covers everything else that a panel takes.
+`.renderer::<halogen_react::React>()` chooses the renderer that draws the panel's pages. The panel serves its bundle at `/vendor/halogen-react/`, and won't boot without a renderer, or with one built for another schema version than its `halogen`. The panel brings its own routes and middleware stack, so it doesn't belong in the application's `web` routes. It logs users in through the application's session guard, with the user model's login field (`email` in the skeleton) and password. [Panel configuration](panel.md) covers everything else that a panel takes.
 
 ## Your first resource
 
@@ -330,7 +329,7 @@ The panel's script and stylesheets come from the renderer's crate, so the panel 
 
 ## Generators
 
-Each generator writes a starting point that becomes your own code to edit. A generator that writes frontend code, such as a component, a custom page or the theme, writes it for the panel's renderer, from the renderer's own templates: with `halogen-react`, a component is a React component in TypeScript, and the theme imports `@halogenhq/react/app.css`.
+Each generator writes a starting point that becomes your own code to edit. A generator that writes frontend code, such as a component, a custom page or the theme, writes it for the panel's renderer, from the renderer's own templates: with `halogen-react`, a component is a React component in TypeScript, and the theme imports `@halogenhq/react/app.css`. With `--element`, the component and page generators write a framework-free [custom element](plugins.md#custom-elements) instead, from Halogen's own templates, which runs on every renderer and needs no build.
 
 | Command | What it writes |
 |---|---|
@@ -338,12 +337,12 @@ Each generator writes a starting point that becomes your own code to edit. A gen
 | `make:halogen-relation-manager Post tags` | A [relation manager](resources.md#relation-managers) of the model's relation, added to its resource |
 | `make:halogen-exporter Post` | The resource's [`fn export`](resources.md#exports-and-imports), with `--xlsx` for an Excel workbook |
 | `make:halogen-importer Post` | The resource's [`fn import`](resources.md#exports-and-imports), with a column for each model column that a field of the form writes, including the fields of the functions that `fn form` calls |
-| `make:halogen-page Settings` | A [schema page](panel.md#schema-pages), or with `--custom` a [custom page](plugins.md#custom-pages) and its component, or with `--profile` the user's profile |
+| `make:halogen-page Settings` | A [schema page](panel.md#schema-pages), or with `--custom` a [custom page](plugins.md#custom-pages) and its component, with `--custom --element` its custom element, or with `--profile` the user's profile |
 | `make:halogen-widget PostsOverview` | A stats overview [widget](panel.md#widgets), or with `--chart` a chart, or with `--table --resource PostResource` a table |
-| `make:halogen-component MapPicker` | A [custom field](plugins.md#custom-fields-columns-and-entries) and its component, or with `--column` or `--entry` a column or an entry |
-| `make:halogen-action Publish --resource PostResource` | An [action](actions.md) of the resource's rows, or with `--bulk` of its selected records, or with `--page Settings` of a page's header, and its test |
+| `make:halogen-component MapPicker` | A [custom field](plugins.md#custom-fields-columns-and-entries) and its component, or with `--column` or `--entry` a column or an entry; with `--element`, its custom element, and with `--element --widget` or `--element --hook` a widget's content or a render hook's component |
+| `make:halogen-action Publish --resource PostResource` | An [action](actions.md) of the resource's rows, or with `--bulk` of its selected records, or with `--page Settings` of a schema or custom page's header, and its test |
 | `make:halogen-theme` | A [custom theme](panel.md#custom-theme): its Tailwind entry, `resources/css/halogen/theme.css`, which compiles the renderer's stylesheet with your components' utilities, and `.theme("/build/halogen/theme.css")` in the panel. It prints the commands that install the Tailwind CLI and the renderer's package and build the theme |
-| `make:halogen-plugin Redirects` | A [plugin](plugins.md#writing-a-plugin) of the application, or with `--crate` a plugin crate under `packages/`, and its conformance test |
+| `make:halogen-plugin Redirects` | A [plugin](plugins.md#writing-a-plugin) of the application with its embedded asset module for the panel's renderer, or with `--element` a module of custom elements and a notice, or with `--crate` a plugin crate under `packages/`, and its conformance test |
 
 ### The flags they share
 
@@ -367,7 +366,14 @@ laravel make:halogen-page Calendar --custom
 
 The first command writes the field's Rust type, with its typed props, in `src/admin/components/map_picker.rs`, and its component in `resources/js/halogen/components/map-picker.tsx`. The second writes the `CustomPage` in `src/admin/pages/calendar.rs`, adds it to the panel with `.custom_page::<pages::CalendarPage>()`, and writes its component in `resources/js/halogen/pages/calendar.tsx`. The components take their props' types from `@halogenhq/core`, beside the `.gen.ts` file that `cargo test` exports for each Rust props type.
 
-Both register the component in `resources/js/halogen-extensions.ts`, the application's asset module, by a loader that the panel calls the first time a page shows it, as in `registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'))`, with the register functions from `@halogenhq/core/registry`. When the module doesn't exist yet, the command creates it and prints a Vite config that builds it into `public/build` with every module of the panel's import map left external, and the line that loads it in the panel. [Plugins and custom components](plugins.md) covers the components' props and the asset module.
+Both register the component in `resources/js/halogen-extensions.ts`, the application's asset module for the panel's renderer, by a loader that the renderer calls the first time a page shows it, as in `registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'))`, with the register functions from `@halogenhq/core/registry`. When the module doesn't exist yet, the command creates it and prints a Vite config that builds it into `public/build` with every module of the panel's import map left external, and the line that loads it in the panel, `.asset_module(halogen::AssetModule::new::<halogen_react::React>("/build/halogen-extensions.js"))`.
+
+```shell
+laravel make:halogen-component MapPicker --element
+laravel make:halogen-page Calendar --custom --element
+```
+
+With `--element`, the component is a custom element in plain JavaScript, in `public/halogen/components/map-picker.js` or `public/halogen/pages/calendar.js`, under a tag with the `app-` prefix, such as `app-map-picker` and `app-calendar-page`. The command registers it with `registerHalogenElement` in `public/halogen/elements.js`, a module that needs no build, and when that module doesn't exist yet, prints the line that loads it on any renderer, `.asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js"))`. `--widget` and `--hook`, which need `--element`, write the content of a widget or the component of a render hook. [Plugins and custom components](plugins.md) covers the components' props, the element contract and the asset modules.
 
 ### Actions
 
@@ -375,18 +381,20 @@ Both register the component in `resources/js/halogen-extensions.ts`, the applica
 laravel make:halogen-action Feature --resource PostResource --input
 ```
 
-The command writes `Feature` in `src/admin/actions/feature.rs`, exports it from `src/admin/actions/mod.rs`, and writes its test in `tests/feature_action.rs`. It reads the model and the policy from the resource's `#[halogen::resource(..)]`, so the action runs on a `Post` for the users whom `PostPolicy::update` allows. `--bulk` writes a `BulkAction` of the records selected in the resource's table, and `--page Settings` a `PageAction` of the page's header, which the page's own policy authorizes. `--input` gives the action an input struct, which its modal asks for with a `Textarea`.
+The command writes `Feature` in `src/admin/actions/feature.rs`, exports it from `src/admin/actions/mod.rs`, and writes its test in `tests/feature_action.rs`. It reads the model and the policy from the resource's `#[halogen::resource(..)]`, so the action runs on a `Post` for the users whom `PostPolicy::update` allows. `--bulk` writes a `BulkAction` of the records selected in the resource's table, and `--page Settings` a `PageAction` of the page's header: a schema page's, which the page's own policy authorizes, or a custom page's, which the page's `authorize` does, as `--page CalendarPage` writes. `--input` gives the action an input struct, which its modal asks for with a `Textarea`.
 
-The test runs the action as a user that `User::factory()` creates, on a record from `Post::factory()`, and expects the action's success notification; the command warns when a model has no factory. Only you know where the action belongs among the others, so the command prints the method to list it in, such as the resource's `record_actions`, rather than adding it.
+The test runs the action as a user that `User::factory()` creates, on a record from `Post::factory()`, and expects the action's success notification; the command warns when a model has no factory. Only you know where the action belongs among the others, so the command prints the method to list it in, such as the resource's `record_actions` or the page's `header_actions`, rather than adding it.
 
 ### Plugins
 
 ```shell
 laravel make:halogen-plugin Redirects
-laravel make:halogen-plugin LinkChecker --crate
+laravel make:halogen-plugin LinkChecker --crate --element
 ```
 
-The first command writes the `Redirects` plugin, with its config section, in `src/admin/plugins/redirects.rs`, exports it from `src/admin/plugins/mod.rs`, and adds it to the panel with `.plugin::<plugins::Redirects>()`. The second writes a library crate in `packages/link-checker`, whose service provider discovers its config section and whose plugin serves a panel of any user type; it prints the commands that add the crate to the application, register its provider and add the plugin to the panel. Both write `tests/<name>_plugin.rs`, which runs [`assert_plugin_conforms`](plugins.md#what-the-boot-checks) on the plugin.
+The first command writes the `Redirects` plugin, with its config section, in `src/admin/plugins/redirects.rs`, exports it from `src/admin/plugins/mod.rs`, and adds it to the panel with `.plugin::<plugins::Redirects>()`. The second writes a library crate in `packages/link-checker`, whose service provider discovers its config section and whose plugin serves a panel of any user type; it prints the commands that add the crate to the application, register its provider and add the plugin to the panel. Both write `tests/<name>_plugin.rs`, which runs [`assert_plugin_conforms`](plugins.md#what-the-boot-checks) on the plugin with the panel's renderer.
+
+The plugin embeds a `dist` directory beside its code, which holds its asset module, `redirects.js` or `link-checker.js`. By default, the module is written for the panel's renderer, as `AssetModule::embedded::<halogen_react::React>(..)`, and registers nothing yet: build the plugin's components into the directory, register each in the module and list it in `.components([..])`. With `--element`, the module is `AssetModule::embedded::<CustomElements>(..)`, and the plugin starts with a notice at the end of the sidebar's navigation, a render hook whose custom element the module registers, so the plugin runs on every renderer.
 
 ### Customizing what they write
 
@@ -394,7 +402,7 @@ The first command writes the `Redirects` plugin, with its config section, in `sr
 laravel halogen:stubs
 ```
 
-The command copies the templates that the generators write from into `stubs/halogen/`, one file each: Halogen's own, which write Rust, such as `resource.rs.stub` and `action.rs.stub`, and the renderer's, which write its components and pages, the asset module's Vite config and the theme, such as `component.field.tsx.stub`, `page.custom.tsx.stub`, `extensions.vite.config.stub` and `theme.css.stub`. A generator uses your copy of a template when there is one and the original otherwise, so edit the templates you want to change and delete the copies you don't. A `{{ key }}` in a template is a value that the generator fills in. Running the command again copies only the templates you don't have, and `--force` replaces your copies with the originals.
+The command copies the templates that the generators write from into `stubs/halogen/`, one file each. Halogen's own write Rust and custom elements, such as `resource.rs.stub`, `action.rs.stub` and `element.field.js.stub`. The renderer's write its components and pages, the asset module's Vite config and the theme, such as `component.field.tsx.stub`, `page.custom.tsx.stub`, `extensions.vite.config.stub` and `theme.css.stub`. A generator uses your copy of a template when there is one and the original otherwise, so edit the templates you want to change and delete the copies you don't. A `{{ key }}` in a template is a value that the generator fills in. Running the command again copies only the templates you don't have, and `--force` replaces your copies with the originals.
 
 ## Troubleshooting
 
@@ -402,6 +410,8 @@ The command copies the templates that the generators write from into `stubs/halo
 - **"a text input can't edit a column of type `bool`"**, or "a boolean component can't show a column of type `String`": the field or column doesn't suit the column's type. The error's note names the ones that do, such as `Toggle` for a `bool`.
 - **"the panel at `/admin` can't boot"** when the application starts, followed by a list such as "PostResource: a create could leave out `title`, whose column the model requires": the panel reports every problem of its resources and pages at once. In this example, a column that is neither an `Option` nor `#[default]` needs a field that the create page requires, with `required()` or `required_on(Operation::Create)`, or that has a `default(..)`, so the mistake can't reach a user as a failed `INSERT`. The `panel_boots` test runs the same checks under `cargo test`.
 - **"no renderer draws its pages"** in that list: the panel has no `.renderer::<React>()`. Add it, with `halogen-react` among the application's dependencies.
+- **"the renderer `react` (React) was built for schema version …"** in that list: `halogen` and `halogen-react` come from different releases. Update both to the same one, as `cargo update -p halogen -p halogen-react` does.
+- **"the asset module `/build/halogen-extensions.js` is written for the renderer …"** in that list: the module's `AssetModule::new::<..>` names another renderer than the panel's. Build it for the panel's renderer, or write its components as custom elements.
 - **"the theme `/build/halogen/theme.css` isn't in the public directory"** in that list: the panel loads a [custom theme](panel.md#custom-theme) that hasn't been compiled. Build it with the Tailwind CLI command that `make:halogen-theme` printed, and build it again whenever Halogen or your components change.
 - **"`PostPolicy` lacks a method that `#[halogen::resource]` authorizes with"**: the policy needs `view_any`, `create`, `update` and `delete`, as [the policy](#the-policy) shows.
 - **The login page says the credentials don't match** for a user whose password is right: `AdminPolicy::view_panel` denies the user. The login page doesn't distinguish a denied user from a wrong password.
