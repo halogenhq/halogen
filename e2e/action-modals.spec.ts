@@ -4,17 +4,17 @@
 // and "Schedule instead" opens its own modal over it. Closing a modal returns the focus to its trigger. It creates a
 // draft named for the run, as Linh Tran, the seeded admin, hands it over to An Pham, the seeded author, and publishes
 // it.
-import { expect, logIn, test } from './support';
+import { expect, logIn, records, test, toast } from './support';
 
 test("a draft's actions and their modals", async ({ page, run }) => {
     const title = `Handed over ${run}`;
-    const row = page.locator('tbody tr[data-record-row]').filter({ hasText: title });
+    const row = records(page.getByRole('table', { name: 'Posts', exact: true })).filter({ hasText: title });
     await logIn(page);
 
     await page.goto('/admin/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
+    await toast(page, 'Post created').waitFor();
 
     // A draft's row: Publish as a link, and its menu with Change author, then Edit and Delete.
     await page.goto(`/admin/posts?search=${run}`);
@@ -38,7 +38,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     const author = modal.getByRole('combobox', { name: 'New author' });
     await expect(author, 'the modal opens on the current author').toHaveValue('Linh Tran');
     await modal.getByRole('button', { name: 'Change author' }).click();
-    await page.locator('[data-slot="toast"]').getByText('Linh Tran already writes this post.').waitFor();
+    await toast(page, 'Linh Tran already writes this post.').waitFor();
     await expect(modal, 'the modal stays open when the run halts').toBeVisible();
 
     // A half-filled modal asks before it closes, and keeping on editing keeps the user's choice.
@@ -50,7 +50,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await discard.waitFor({ state: 'detached' });
     await expect(author, 'the modal keeps the choice').toHaveValue('An Pham');
     await modal.getByRole('button', { name: 'Change author' }).click();
-    await page.locator('[data-slot="toast"]').getByText('Author changed.').waitFor();
+    await toast(page, 'Author changed.').waitFor();
     await expect(modal, 'the run closes the modal and toasts its result').toHaveCount(0);
     await expect(row, 'the row shows the new author').toContainText('An Pham');
     await expect(menu, "the focus returns to the row's menu").toBeFocused();
@@ -74,7 +74,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     const confirmation = page.getByRole('dialog', { name: 'Publish' });
     await expect(
         confirmation.getByText(`Readers see “${title}” on the website.`),
-        "the modal describes the run on the post",
+        'the modal describes the run on the post',
     ).toHaveCount(1);
     await expect(confirmation.getByLabel('Publish at'), 'the modal shows the fields').toHaveCount(1);
     const scheduleInstead = confirmation.getByRole('button', { name: 'Schedule instead' });
@@ -93,6 +93,6 @@ test("a draft's actions and their modals", async ({ page, run }) => {
         .getByRole('dialog', { name: `Publish “${title}”` })
         .getByRole('button', { name: 'Publish', exact: true })
         .click();
-    await page.locator('[data-slot="toast"]').getByText('Published.').waitFor();
+    await toast(page, 'Published.').waitFor();
     await expect(publish, 'Publish runs once confirmed, and a published post no longer offers it').toHaveCount(0);
 });

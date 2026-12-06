@@ -5,10 +5,10 @@
 // draft and a published post, named for the run, and no meetup.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, test, toast } from './support';
 
 // The form's only switch: the Toggle for `published`, in the Publishing section.
-const published = (page: Page) => page.locator('form').getByRole('switch');
+const published = (page: Page) => page.getByRole('main').getByRole('switch');
 const publishedAt = (page: Page) => page.getByLabel('Published at', { exact: true });
 
 /** Opens the create page, which leaves the author to the server, and fills in the title. */
@@ -31,7 +31,7 @@ async function send(page: Page) {
 /** Creates the post and returns the JSON the form submitted. */
 async function submit(page: Page) {
     const body = await send(page);
-    await page.locator('[data-slot="toast"]').getByText('Post created').waitFor();
+    await toast(page, 'Post created').waitFor();
     return body;
 }
 
@@ -83,7 +83,7 @@ test('the post form shows, hides and submits its fields by their conditions', as
     await page.getByLabel('Title', { exact: true }).evaluate((input) => input.removeAttribute('required'));
     const rejected = await send(page);
     expect(rejected.reading_time, 'a number input submits a JSON number').toBe(5);
-    await page.locator('#title-error').waitFor();
+    await expect(page.getByLabel('Title', { exact: true })).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByLabel('Title', { exact: true }), "the title's error describes it").toHaveAttribute(
         'aria-describedby',
         'title-error',

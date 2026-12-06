@@ -4,10 +4,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
-import { audit, expect, logIn, test } from './support';
+import { audit, expect, logIn, records, test } from './support';
 
-const sidebar = (page: Page) => page.locator('[data-slot="sidebar"]');
-const toggle = (page: Page) => page.locator('header').getByRole('button', { name: 'Toggle Sidebar' });
+const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' });
+const toggle = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+/** The sidebar's width, which its icons alone take when it is collapsed. */
+const width = async (page: Page) => (await sidebar(page).boundingBox())?.width ?? 0;
 const group = (page: Page, name: string) => sidebar(page).getByRole('button', { name, exact: true });
 
 test('the collapsed sidebar and a folded group survive a reload', async ({ page }) => {
@@ -31,7 +33,7 @@ test('the collapsed sidebar and a folded group survive a reload', async ({ page 
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
     await page.reload();
     await expect(toggle(page), 'the sidebar comes back collapsed').toHaveAttribute('aria-expanded', 'false');
-    await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed');
+    await expect.poll(() => width(page), 'the sidebar shows only its icons').toBeLessThan(64);
 
     // Collapsed to its icons, a group with an icon is one menu of its items.
     await group(page, 'Newsroom').click();
@@ -42,7 +44,7 @@ test('the collapsed sidebar and a folded group survive a reload', async ({ page 
     await expect(group(page, 'Administration'), 'the opened group stays open').toHaveAttribute('aria-expanded', 'true');
     await expect(group(page, 'Audience'), 'the folded group stays folded').toHaveAttribute('aria-expanded', 'false');
     await page.reload();
-    await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded');
+    await expect.poll(() => width(page), 'the sidebar comes back expanded').toBeGreaterThan(200);
     await expect(group(page, 'Audience')).toHaveAttribute('aria-expanded', 'false');
 });
 
@@ -51,7 +53,11 @@ test("a viewer's 403 renders inside the panel's layout", async ({ browser, error
     const page = await context.newPage();
     await logIn(page, 'viewer@example.com');
     await page.goto('/admin/posts');
-    const view = await page.locator('tbody a[href*="/admin/posts/"]').first().getAttribute('href');
+    const view = await records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .getByRole('link')
+        .first()
+        .getAttribute('href');
     errors.allow(/403/);
 
     const response = await page.goto(`${new URL(view!, page.url()).pathname}/edit`);
