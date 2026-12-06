@@ -100,7 +100,8 @@ impl CommentResource {
                 SelectFilter::relationship(Comment::post, Post::title)
                     .label("Post")
                     .searchable(),
-                DateFilter::new(Comment::created_at).label("Received"),
+                // The moderators narrow a burst of spam to the minutes it arrived in.
+                DateFilter::new(Comment::created_at).label("Received").time(),
             ))
             .tabs([
                 Tab::new("pending")
