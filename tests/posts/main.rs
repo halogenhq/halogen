@@ -17,6 +17,7 @@ mod infolist;
 mod notifications;
 mod page_actions;
 mod query_counts;
+mod read_only;
 mod redirects;
 mod relation_managers;
 mod scoping;

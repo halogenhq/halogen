@@ -167,7 +167,8 @@ impl StaffResource {
             ),))
     }
 
-    /// Each member's portrait, role and output. Only admins see what the magazine paid them.
+    /// Each member's portrait, role and output, with lines between the figures that are read
+    /// across. Only admins see what the magazine paid them.
     fn table(table: Table<User>) -> Table<User> {
         table
             .columns((
@@ -189,10 +190,12 @@ impl StaffResource {
                     .visible_when(PostPolicy::view_fee),
                 TextColumn::avg(User::posts, Post::reading_time)
                     .label("Average reading time")
+                    .wrap_header()
                     .numeric(1)
                     .suffix(" min")
                     .toggleable(),
             ))
+            .column_borders()
             .filters([TernaryFilter::new(User::email_verified_at)
                 .name("verified")
                 .label("Email verified")])
