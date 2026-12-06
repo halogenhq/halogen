@@ -32,6 +32,7 @@ mod panel;
 mod plugin;
 pub mod relation_manager;
 mod render_hook;
+mod renderer;
 mod resource;
 mod resource_url;
 mod routes;
@@ -65,6 +66,7 @@ pub use plugin::{AssetModule, Plugin};
 #[cfg(feature = "custom-components")]
 pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
+pub use renderer::Renderer;
 pub use resource::{ModelResource, RecordAbility, Resource};
 pub use resource_url::{RedirectPage, ResourcePage};
 #[cfg(feature = "custom-components")]

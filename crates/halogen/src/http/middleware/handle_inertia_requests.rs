@@ -6,6 +6,7 @@ use laravel::inertia::{self, Config, IntoProps, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::{Value, json};
 
+use crate::branding::attribute;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark, panel_access};
@@ -16,32 +17,40 @@ pub struct HandleInertiaRequests<U>(pub Panel<U>);
 
 impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
+        // A panel without a renderer fails its boot and registers no routes.
+        let renderer = self
+            .0
+            .renderer
+            .ok_or_else(|| laravel::Error::msg("the panel has no renderer"))?;
         // The theme's class, which `HandleAppearance` picks, so that a dark page paints dark.
         let class = if is_dark() { "h-full dark" } else { "h-full" };
+        let url = |file| Html::raw(attribute(&renderer.url(file)));
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
-            .with_html("stylesheet", self.0.branding.stylesheet())
+            .with_html("fonts", url("fonts.css"))
+            .with_html("stylesheet", self.0.branding.stylesheet(&renderer))
             .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
-            .with_html("asset_modules", crate::plugin::head(&self.versioned_modules()))
+            .with_html(
+                "asset_modules",
+                crate::plugin::head(&self.versioned_modules(), &renderer),
+            )
             .with_html("shell", Html::raw(shell(&page.page().component)))
+            .with_html("script", url("app.js"))
             .render()
     }
 
-    /// The content hashes of Halogen's script and fonts, of the page's stylesheet, Halogen's or the
-    /// host's theme that replaces it, and of the asset modules, folded into one: a deploy that changes
-    /// any of them reloads the pages that browsers have open. It holds no origin, so that every host
-    /// name of the application agrees on it.
+    /// The content hashes of the renderer's script and fonts, of the page's stylesheet, the
+    /// renderer's or the host's theme that replaces it, and of the asset modules, folded into one: a
+    /// deploy that changes any of them reloads the pages that browsers have open. It holds no origin,
+    /// so that every host name of the application agrees on it.
     fn version(&self) -> Option<String> {
-        let halogen = |file| {
-            let url = laravel::url::vendor_asset("halogen", file);
-            url.split_once("?id=").map(|(_, hash)| hash.to_owned())
-        };
+        let renderer = self.0.renderer?;
         let stylesheet = match &self.0.branding.host_theme {
             Some(theme) => theme.version(),
-            None => halogen("app.css"),
+            None => renderer.hash("app.css"),
         };
-        let bundle = [halogen("app.js"), halogen("fonts.css"), stylesheet];
+        let bundle = [renderer.hash("app.js"), renderer.hash("fonts.css"), stylesheet];
         let modules = self.0.asset_modules.iter().map(|module| module.versioned().version);
         Some(version(bundle.into_iter().chain(modules)))
     }

@@ -16,7 +16,7 @@ async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::
 
     let html = app.get("/admin").acting_as(&editor).await.text();
     let fonts = html
-        .find("/vendor/halogen/fonts.css?id=")
+        .find("/vendor/halogen-react/fonts.css?id=")
         .expect("the page loads Halogen's fonts");
     let theme = html
         .find(r#"<link rel="stylesheet" href="/build/halogen/theme.css?id="#)
@@ -24,7 +24,7 @@ async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::
     assert!(fonts < theme, "{html}");
     // Both compiles' utilities on one page would let the theme's `border` beat Halogen's variants.
     assert!(
-        !html.contains("/vendor/halogen/app.css"),
+        !html.contains("/vendor/halogen-react/app.css"),
         "the theme holds Halogen's styles: {html}"
     );
     Ok(())

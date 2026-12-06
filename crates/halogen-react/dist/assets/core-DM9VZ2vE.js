@@ -1,0 +1,1 @@
+var e={};throw Error(`Could not resolve "axios" imported by "@inertiajs/core". Is it installed?`);export{e as default};

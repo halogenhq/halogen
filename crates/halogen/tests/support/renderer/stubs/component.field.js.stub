@@ -1,0 +1,4 @@
+/** The control of the `{{ name }}` field. */
+export default function {{ name }}(props) {
+    return props.value;
+}

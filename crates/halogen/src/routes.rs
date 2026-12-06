@@ -18,13 +18,14 @@ use crate::http::middleware::{
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::navigation::SIDEBAR_COOKIE;
-use crate::{Panel, csp};
+use crate::renderer::namespace;
+use crate::{Panel, Renderer, csp};
 
-/// The panel's bundle, compressed, at `/vendor/halogen/*`. A route answers before the framework's
-/// asset route, which serves a package's files only when no route matches.
-pub fn assets(route: &mut Router) {
+/// The renderer `R`'s bundle, compressed, at `/vendor/halogen-{id}/*`. A route answers before the
+/// framework's asset route, which serves a package's files only when no route matches.
+pub fn assets<R: Renderer>(route: &mut Router) {
     route
-        .get("/vendor/halogen/{*path}", assets::show)
+        .get(&format!("/vendor/{}/{{*path}}", namespace(R::ID)), assets::show::<R>)
         .middleware(compression());
 }
 

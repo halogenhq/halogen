@@ -5,23 +5,25 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta property="csp-nonce" nonce="{{ csp_nonce() }}">
         {{ asset_modules }}
-        <link rel="stylesheet" href="{{ vendor_asset("halogen", "fonts.css") }}">
+        <link rel="stylesheet" href="{{ fonts }}">
         {{ stylesheet }}
         {{ branding }}
         {% if shell %}
         {#
-            The shell that the page paints before the bundle runs: the panel's layout, from the props that the page
-            already holds, with placeholders where the page will be. React renders into `#app`, which hides it.
+            The shell that the page paints before the renderer's bundle runs: the panel's layout, from the props that
+            the page already holds, with placeholders where the page will be. The renderer draws into `#app`, which
+            hides it. Its rules read only the tokens of Halogen's core, which every renderer's stylesheet and a host's
+            theme carry, and the widths that the shell sets itself.
         #}
         <style nonce="{{ csp_nonce() }}">
             #app:not(:empty) ~ [data-halogen-shell] { display: none; }
             [data-halogen-shell] { display: flex; min-height: 100svh; background: var(--background); color: var(--foreground); }
             [data-halogen-shell] .bar { border-radius: var(--radius); background: var(--inset); animation: halogen-shell-pulse 1.6s ease-in-out infinite; }
-            [data-halogen-shell="app"] .sidebar { display: none; flex-direction: column; gap: 0.25rem; flex: none; width: var(--sidebar-width, 14.5rem); padding: 0.5rem; border-inline-end: 1px solid var(--sidebar-border); background: var(--sidebar); color: var(--sidebar-foreground); font-size: 0.875rem; }
+            [data-halogen-shell="app"] .sidebar { display: none; flex-direction: column; gap: 0.25rem; flex: none; width: var(--shell-width, 14.5rem); padding: 0.5rem; border-inline-end: 1px solid var(--sidebar-border); background: var(--background); color: var(--sidebar-foreground); font-size: 0.875rem; }
             [data-halogen-shell="app"] .brand { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; font-weight: 600; color: var(--foreground); }
             [data-halogen-shell="app"] .group { padding: 0.75rem 0.5rem 0.25rem; font-size: 0.75rem; font-weight: 500; color: var(--sidebar-muted); }
             [data-halogen-shell="app"] .item { display: flex; align-items: center; height: var(--nav-item-h); padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
-            [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--sidebar-width-icon, 3rem); }
+            [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--shell-width-collapsed, 3rem); }
             [data-halogen-shell="app"][data-collapsed] :is(.brand, .group, .item) { visibility: hidden; }
             [data-halogen-shell="app"] .main { flex: 1; min-width: 0; }
             [data-halogen-shell="app"] .header { height: 3.5rem; border-bottom: 1px solid var(--border); }
@@ -36,14 +38,14 @@
             @media (prefers-reduced-motion: reduce) { [data-halogen-shell] .bar { animation: none; } }
         </style>
         {% endif %}
-        <script type="module" src="{{ vendor_asset("halogen", "app.js") }}" nonce="{{ csp_nonce() }}"></script>
+        <script type="module" src="{{ script }}" nonce="{{ csp_nonce() }}"></script>
         {{ inertia_head }}
     </head>
     <body class="h-full antialiased">
         {{ inertia }}
         {% if shell == "app" %}
         {% set sidebar = page.props.panel.sidebar or {} %}
-        <div data-halogen-shell="app" data-breakpoint="{{ sidebar.breakpoint or "lg" }}" {% if sidebar.isCollapsed %}data-collapsed{% endif %} aria-hidden="true" style="{% if sidebar.width %}--sidebar-width: {{ sidebar.width }};{% endif %}{% if sidebar.collapsedWidth %}--sidebar-width-icon: {{ sidebar.collapsedWidth }};{% endif %}">
+        <div data-halogen-shell="app" data-breakpoint="{{ sidebar.breakpoint or "lg" }}" {% if sidebar.isCollapsed %}data-collapsed{% endif %} aria-hidden="true" style="{% if sidebar.width %}--shell-width: {{ sidebar.width }};{% endif %}{% if sidebar.collapsedWidth %}--shell-width-collapsed: {{ sidebar.collapsedWidth }};{% endif %}">
             <div class="sidebar">
                 <div class="brand">{{ page.props.panel.brandName }}</div>
                 {% for group in page.props.panel.navigation or [] %}

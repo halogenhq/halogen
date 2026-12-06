@@ -2,6 +2,7 @@ use std::any::TypeId;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Display;
+use std::marker::PhantomData;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,13 +26,13 @@ use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
-use crate::http::handlers::assets::ASSETS;
 use crate::http::handlers::password_resets;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
+use crate::renderer::{PanelRenderer, Renderer};
 use crate::resource::{BoxAbility, Resource};
 use crate::resource_url::RedirectPage;
 use crate::schema::{self, Icon, IconAlias, Width};
@@ -49,6 +50,8 @@ pub struct Panel<U> {
     /// The panel's name, or until it registers without one, none: it then takes the application's.
     pub(crate) brand_name: Option<Cow<'static, str>>,
     pub(crate) branding: Branding,
+    /// The renderer that draws the panel's pages, which [`renderer`](Self::renderer) chooses.
+    pub(crate) renderer: Option<PanelRenderer>,
     pub(crate) login: bool,
     /// The guest routes of the password reset, which [`password_reset`](Self::password_reset) adds.
     pub(crate) password_reset: Option<fn(&mut Router)>,
@@ -148,6 +151,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             path: Cow::Borrowed("/admin"),
             brand_name: None,
             branding: Branding::default(),
+            renderer: None,
             login: true,
             password_reset: None,
             verification: None,
@@ -201,6 +205,19 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Draws the panel's pages with the renderer `R`, the type that a renderer crate exports (see
+    /// [`Renderer`]). The panel serves `R`'s bundle at `/vendor/halogen-{id}/`, links its script and
+    /// stylesheets from every page, and resolves the shared imports of its asset modules to the
+    /// bundle's entries.
+    ///
+    /// The panel fails to boot without a renderer, when `R` was built for another
+    /// [`schema::VERSION`], and when its bundle lacks a file of the contract (`app.js`, `app.css`,
+    /// `fonts.css` and Vite's `manifest.json`) or the entry of a shared module.
+    pub fn renderer<R: Renderer>(mut self) -> Self {
+        self.renderer = Some(PanelRenderer::of::<R>());
+        self
+    }
+
     /// Names the panel in the sidebar and the page titles. It defaults to the application's name,
     /// `APP_NAME`, as the panel reads it from the configuration when it registers.
     pub fn brand_name(mut self, brand_name: impl Into<Cow<'static, str>>) -> Self {
@@ -240,14 +257,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Replaces Halogen's stylesheet with the host's theme, the stylesheet at `url` that
+    /// Replaces the renderer's stylesheet with the host's theme, the stylesheet at `url` that
     /// `make:halogen-theme`'s entry compiles into the public directory, such as
-    /// `/build/halogen/theme.css`, as Filament's `viteTheme`. The entry imports Halogen's stylesheet
-    /// (`@halogenhq/react/app.css`), with its tokens and the sources of Halogen's components, and adds
-    /// the host's components as sources, so that Tailwind compiles the panel's utilities and the host's
-    /// in one pass and in its own order, against the same tokens. It may override any of the tokens
-    /// under `:root` and `.dark`, such as `--radius`. Halogen's fonts load from a stylesheet of their
-    /// own beside it, and the [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
+    /// `/build/halogen/theme.css`, as Filament's `viteTheme`. The entry imports the renderer's
+    /// stylesheet ([`Renderer::STYLESHEET`]), with its tokens and the sources of its components, and
+    /// adds the host's components as sources, so that Tailwind compiles the panel's utilities and the
+    /// host's in one pass and in its own order, against the same tokens. It may override any of the
+    /// tokens under `:root` and `.dark`, such as `--radius`. The renderer's fonts load from a
+    /// stylesheet of their own beside it, and the [`colors`](Self::colors) and the [`font`](Self::font)s
+    /// apply after it.
     ///
     /// The page loads the file at its content hash, which joins the panel's Inertia version, as an
     /// [`asset_module`](Self::asset_module)'s does. The panel fails to boot when `url` isn't a path of
@@ -529,17 +547,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// [`custom`](crate::custom) fields, columns, entries and pages:
     ///
     /// ```js
-    /// import { lazy } from 'react';
-    /// import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/react/registry';
+    /// import { registerHalogenPage } from '@halogenhq/core/registry';
     ///
-    /// registerHalogenComponent('MapPicker', lazy(() => import('./map-picker')));
     /// registerHalogenPage('Reports', () => import('./reports'));
     /// ```
     ///
-    /// The page maps `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`,
-    /// `@halogenhq/react` and `@halogenhq/react/registry` to the panel's own copies with an import
-    /// map, so the host builds the module with those left external, and its components share the
-    /// panel's React, Inertia and form state.
+    /// The page's import map resolves Halogen's specifiers, `@halogenhq/core`,
+    /// `@halogenhq/core/registry` and `@inertiajs/core`, and those of the panel's
+    /// [`renderer`](Self::renderer) to the entries of its bundle, so the host builds the module with
+    /// those left external, and its components share the panel's framework, Inertia router and
+    /// registry.
     ///
     /// `url` is a file of the application's `public` directory, whose content hash the page loads it
     /// with, as `?id=`, and which a deploy that changes it reloads the open pages for. A [`Plugin`]
@@ -892,8 +909,9 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
             .get_or_insert_with(|| app.config().app.name.clone().into());
         app.discover(env!("CARGO_CRATE_NAME"));
         app.views().namespace("halogen", laravel::embed!("resources/views"));
-        app.routing().assets("halogen", ASSETS);
-        app.routing().routes(crate::routes::assets);
+        if let Some(renderer) = panel.renderer {
+            app.instance(renderer);
+        }
         app.instance(panel.clone());
         app.instance(PanelFiles::of(&panel));
         app.instance(PanelDoctor::of(&panel));
@@ -905,6 +923,12 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         // every problem at once.
         if panel.check().is_err() {
             return;
+        }
+        if let Some(renderer) = panel.renderer {
+            // The namespace that `vendor_asset` hashes the bundle's files under, which the renderer's
+            // route serves before the framework's asset route.
+            app.routing().assets(&renderer.namespace(), renderer.assets());
+            app.routing().routes(renderer.routes);
         }
         for module in &panel.asset_modules {
             if let Source::Embedded { namespace, files, .. } = module.source {
@@ -933,14 +957,30 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     }
 }
 
-/// Registers Halogen's commands, `halogen:install` and the `make:halogen-*` generators, without a
-/// panel. Add it to a new application's providers to run `halogen:install`, which scaffolds the panel. The panel registers the same commands, so this
-/// provider is optional once the panel is registered.
-pub struct HalogenServiceProvider;
+/// Registers Halogen's commands, `halogen:install` and the `make:halogen-*` generators, with the
+/// renderer `R`, without a panel. Add it to a new application's providers to run `halogen:install`,
+/// which scaffolds the panel with `R`, as in `HalogenServiceProvider::<R>::new()`. The panel
+/// registers the same commands with its own renderer, so this provider is optional once the panel
+/// is registered.
+pub struct HalogenServiceProvider<R>(PhantomData<fn() -> R>);
 
-impl ServiceProvider for HalogenServiceProvider {
+impl<R: Renderer> HalogenServiceProvider<R> {
+    /// The provider of the commands with the renderer `R`.
+    pub fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<R: Renderer> Default for HalogenServiceProvider<R> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<R: Renderer> ServiceProvider for HalogenServiceProvider<R> {
     fn register(&self, app: &mut Registrar) {
         app.discover(env!("CARGO_CRATE_NAME"));
+        app.instance(PanelRenderer::of::<R>());
     }
 }
 
@@ -950,6 +990,7 @@ impl<U> Clone for Panel<U> {
             path: self.path.clone(),
             brand_name: self.brand_name.clone(),
             branding: self.branding.clone(),
+            renderer: self.renderer,
             login: self.login,
             password_reset: self.password_reset,
             verification: self.verification,

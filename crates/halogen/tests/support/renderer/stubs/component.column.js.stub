@@ -1,0 +1,4 @@
+/** A cell of the `{{ name }}` column. */
+export default function {{ name }}(props) {
+    return String(props.value ?? '');
+}
