@@ -665,6 +665,7 @@ export function DataTable({
                                         data-record-row=""
                                         {...navigation.rowProps(index)}
                                         onMouseDown={forwardToRowLink}
+                                        onMouseUp={forwardToRowLink}
                                         onClick={forwardToRowLink}
                                         className="group/row outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle has-[[data-row-link]]:cursor-pointer"
                                     >
@@ -928,10 +929,11 @@ function rowLinkColumn(columns: Column[], titleAttribute: string | null | undefi
 const CONTROLS = 'a[href], button, input, select, textarea, label, [role=button], [role=checkbox], [tabindex]';
 
 /**
- * A press or a click elsewhere in a row's cells goes to the row's link, with its modifier keys, so that the whole row
- * is a target for a pointer while assistive technology lists one link (Inclusive Components' redundant click): the
- * press prefetches the link's page and the click follows it. A control of the cell's own, and a click that ends a
- * selection of the row's text, keep theirs.
+ * A press, its release or a click elsewhere in a row's cells goes to the row's link, with its modifier keys, so that
+ * the whole row is a target for a pointer while assistive technology lists one link (Inclusive Components' redundant
+ * click): the press prefetches the link's page, and the release follows an Inertia link, as Inertia's `prefetch="click"`
+ * visits on mouseup, while the click follows a plain one. A control of the cell's own, and a release or a click that
+ * ends a selection of the row's text, keep theirs.
  */
 function forwardToRowLink(event: ReactMouseEvent<HTMLTableRowElement>) {
     const row = event.currentTarget;
@@ -939,7 +941,7 @@ function forwardToRowLink(event: ReactMouseEvent<HTMLTableRowElement>) {
     const cell = target.closest('td[data-column]');
     const control = target.closest(CONTROLS);
     if (!cell || !row.contains(cell) || (control && cell.contains(control))) return;
-    if (event.type === 'click' && document.getSelection()?.isCollapsed === false) return;
+    if (event.type !== 'mousedown' && document.getSelection()?.isCollapsed === false) return;
     row.querySelector('a[data-row-link]')?.dispatchEvent(new MouseEvent(event.type, event.nativeEvent));
 }
 
