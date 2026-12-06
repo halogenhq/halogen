@@ -95,13 +95,13 @@ impl NotificationAction {
         self
     }
 
-    /// Marks the notification as read in the user's notifications before the URL opens.
+    /// Marks the notification as read in the user's notifications before the URL opens or the run is sent.
     pub fn mark_as_read(mut self) -> Self {
         self.mark_as_read = true;
         self
     }
 
-    /// Marks the notification as unread in the user's notifications.
+    /// Marks the notification as unread in the user's notifications before the URL opens or the run is sent.
     pub fn mark_as_unread(mut self) -> Self {
         self.mark_as_unread = true;
         self

@@ -25,32 +25,70 @@ describe('NotificationActions', () => {
         expect(screen.queryByText('Open')).toBeNull();
     });
 
-    it('opens a new tab when the action says so, and reports the action picked', () => {
+    it('opens a new tab when the action says so, and reports the action picked and closes', () => {
         const onAction = vi.fn();
+        const onClose = vi.fn();
         const download = { ...action('download', 'Download', 'https://example.com/1'), shouldOpenUrlInNewTab: true };
-        render(<NotificationActions actions={[download, action('later', 'Later')]} onAction={onAction} />);
+        render(
+            <NotificationActions
+                actions={[download, action('later', 'Later')]}
+                onAction={onAction}
+                onClose={onClose}
+            />,
+        );
 
         const link = screen.getByRole('link', { name: 'Download' });
         expect(link.getAttribute('target')).toBe('_blank');
         expect(link.getAttribute('rel')).toBe('noopener noreferrer');
         fireEvent.click(screen.getByRole('button', { name: 'Later' }));
         expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ name: 'later' }), expect.anything());
+        expect(onClose).toHaveBeenCalledOnce();
     });
 
     it("posts a run to the record action's endpoint, and closes the notification only when the action says so", () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         try {
-            const onAction = vi.fn();
+            const onClose = vi.fn();
             const approve = { ...action('approve', 'Approve'), runUrl: '/admin/comments/7/actions/approve' };
             const spam = { ...action('spam', 'Spam'), runUrl: '/admin/comments/7/actions/spam', shouldClose: true };
-            render(<NotificationActions actions={[approve, spam]} onAction={onAction} />);
+            render(<NotificationActions actions={[approve, spam]} onClose={onClose} />);
 
             fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
             expect(post).toHaveBeenLastCalledWith('/admin/comments/7/actions/approve', {}, { preserveScroll: true });
-            expect(onAction).not.toHaveBeenCalled();
+            expect(onClose).not.toHaveBeenCalled();
             fireEvent.click(screen.getByRole('button', { name: 'Spam' }));
             expect(post).toHaveBeenLastCalledWith('/admin/comments/7/actions/spam', {}, { preserveScroll: true });
-            expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ name: 'spam' }), expect.anything());
+            expect(onClose).toHaveBeenCalledOnce();
+        } finally {
+            post.mockRestore();
+        }
+    });
+
+    it('sends a run once the callback that marks the notification is done with it', () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        try {
+            let marked: (() => void) | undefined;
+            const onAction = vi.fn((_action: Action, _event: unknown, run?: () => void) => {
+                marked = run;
+            });
+            const onClose = vi.fn();
+            const approve = {
+                ...action('approve', 'Approve'),
+                runUrl: '/admin/comments/7/actions/approve',
+                shouldMarkAsRead: true,
+            };
+            render(<NotificationActions actions={[approve]} onAction={onAction} onClose={onClose} />);
+
+            fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+            expect(onAction).toHaveBeenCalledWith(
+                expect.objectContaining({ name: 'approve' }),
+                expect.anything(),
+                expect.any(Function),
+            );
+            expect(post).not.toHaveBeenCalled();
+            expect(onClose).not.toHaveBeenCalled();
+            marked?.();
+            expect(post).toHaveBeenCalledWith('/admin/comments/7/actions/approve', {}, { preserveScroll: true });
         } finally {
             post.mockRestore();
         }

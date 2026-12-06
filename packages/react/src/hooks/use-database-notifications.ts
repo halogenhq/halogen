@@ -155,12 +155,14 @@ export function useDatabaseNotifications(open: boolean) {
         },
         clear: () => write({ method: 'delete', url: base, update: () => [], all: true }),
         /**
-         * Marks the notification as its action asks, then opens the action's URL: after the write when the URL
-         * replaces the page, which would otherwise cut the write short, and at once in a new tab.
+         * Marks the notification as its action asks, then opens the action's URL or sends its `run`: after the write
+         * when the URL replaces the page or the run visits, either of which would otherwise cut the write short, and
+         * at once in a new tab.
          */
-        open: (target: DatabaseNotification, action: Action, event: MouseEvent) => {
+        open: (target: DatabaseNotification, action: Action, event: MouseEvent, run?: () => void) => {
             const read = action.shouldMarkAsRead ? true : action.shouldMarkAsUnread ? false : null;
-            if (read === null || read === !!target.readAt) return;
+            if (read === null || read === !!target.readAt) return run?.();
+            if (run) return mark(target, read, run);
             const url = action.url;
             if (!url || action.shouldOpenUrlInNewTab) return mark(target, read);
             event.preventDefault();

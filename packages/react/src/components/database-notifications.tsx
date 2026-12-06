@@ -51,10 +51,8 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
             panelPath={panelPath}
             onMark={() => mark(stored, !stored.readAt)}
             onRemove={() => remove(stored)}
-            onAction={(action, event) => {
-                openAction(stored, action, event);
-                onClose();
-            }}
+            onAction={(action, event, run) => openAction(stored, action, event, run)}
+            onClose={onClose}
         />
     ));
 
@@ -107,9 +105,10 @@ type ItemProps = {
     onMark: () => void;
     onRemove: () => void;
     onAction: Parameters<typeof NotificationActions>[0]['onAction'];
+    onClose: () => void;
 };
 
-function Item({ stored, panelPath, onMark, onRemove, onAction }: ItemProps) {
+function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemProps) {
     const t = useTranslator();
     const title = useId();
     const { notification, readAt } = stored;
@@ -148,7 +147,12 @@ function Item({ stored, panelPath, onMark, onRemove, onAction }: ItemProps) {
                     </time>
                 )}
                 {notification.actions && (
-                    <NotificationActions actions={notification.actions} panelPath={panelPath} onAction={onAction} />
+                    <NotificationActions
+                        actions={notification.actions}
+                        panelPath={panelPath}
+                        onAction={onAction}
+                        onClose={onClose}
+                    />
                 )}
                 {/* Each control names its notification, as the list repeats their labels. */}
                 <div className="mt-2 flex gap-4">

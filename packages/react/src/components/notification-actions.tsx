@@ -13,10 +13,13 @@ type NotificationActionsProps = {
     /** The panel's path: an action's URL into the panel is an Inertia visit, any other a plain link. */
     panelPath?: string;
     /**
-     * Runs when the user picks an action, before its URL opens, such as to close the toast. Preventing the click's
-     * default keeps the URL from opening.
+     * Runs when the user picks an action, such as to mark the notification as read. A link's URL opens after it, unless
+     * it prevents the click's default. A run of a record action passes `run`, which sends the run: the callback calls
+     * it once its own request is done, since the run's visit would cancel a visit still on its way.
      */
-    onAction?: (action: Action, event: MouseEvent) => void;
+    onAction?: (action: Action, event: MouseEvent, run?: () => void) => void;
+    /** Closes the notification once the user picks a link, or a run whose action says to close. */
+    onClose?: () => void;
 };
 
 /**
@@ -26,13 +29,19 @@ type NotificationActionsProps = {
  * The server refuses a notification whose action opens a URL outside the allowed schemes, and the renderer leaves such
  * an action out too.
  */
-export function NotificationActions({ actions, panelPath, onAction }: NotificationActionsProps) {
+export function NotificationActions({ actions, panelPath, onAction, onClose }: NotificationActionsProps) {
     const shown = actions.filter((action) => !action.url || isSafeUrl(action.url));
     if (shown.length === 0) return null;
     return (
         <div className="mt-2 flex flex-wrap items-center gap-3">
             {shown.map((action) => (
-                <NotificationAction key={action.name} action={action} panelPath={panelPath} onAction={onAction} />
+                <NotificationAction
+                    key={action.name}
+                    action={action}
+                    panelPath={panelPath}
+                    onAction={onAction}
+                    onClose={onClose}
+                />
             ))}
         </div>
     );
@@ -42,6 +51,7 @@ function NotificationAction({
     action,
     panelPath,
     onAction,
+    onClose,
 }: { action: Action } & Omit<NotificationActionsProps, 'actions'>) {
     const view = action.view ?? 'link';
     const props = {
@@ -55,7 +65,10 @@ function NotificationAction({
         ),
         'aria-label': view === 'iconButton' ? action.label : undefined,
         title: action.tooltip ?? (view === 'iconButton' ? action.label : undefined),
-        onClick: (event: MouseEvent) => onAction?.(action, event),
+        onClick: (event: MouseEvent) => {
+            onAction?.(action, event);
+            onClose?.();
+        },
     };
     const content = (
         <>
@@ -68,8 +81,10 @@ function NotificationAction({
         // The record action's own endpoint authorizes and throttles the run as its button on the record would, and the
         // page shows its toast. The notification stays unless it says to close.
         const run = (event: MouseEvent) => {
-            if (action.shouldClose) onAction?.(action, event);
-            router.post(runUrl, {}, { preserveScroll: true });
+            const send = () => router.post(runUrl, {}, { preserveScroll: true });
+            if (action.shouldClose) onClose?.();
+            if (onAction) onAction(action, event, send);
+            else send();
         };
         return (
             <Button {...props} onClick={run}>

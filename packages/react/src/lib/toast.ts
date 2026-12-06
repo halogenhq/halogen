@@ -69,7 +69,7 @@ export async function toast({
                 ? createElement(actionsModule.NotificationActions, {
                       actions,
                       panelPath: toastPanelPath(),
-                      onAction: () => toaster.dismiss(id),
+                      onClose: () => toaster.dismiss(id),
                   })
                 : undefined,
     };
