@@ -10,7 +10,6 @@ import {
     type FormStoreValues,
     type Notification,
     type OptionLabels,
-    type ResourceRecord,
     type Translator,
     type Width,
 } from '@halogenhq/core';
@@ -585,7 +584,7 @@ function ActionForm(props: ActionFormProps) {
 }
 
 /** The values that the modal's fields start from: the fill's, and the defaults of the fields that it leaves out. */
-function filled(components: Component[], fill: Record<string, unknown>): ResourceRecord {
+function filled(components: Component[], fill: Record<string, unknown>): Record<string, unknown> {
     return Object.fromEntries(
         shownFields(components, 'create').map((field) => [
             field.name,

@@ -60,7 +60,7 @@ type Submission = {
 export function useFormStore(
     components: AnyComponent[],
     operation: Operation,
-    record?: ResourceRecord,
+    record?: Record<string, unknown>,
     endpoint?: FormEndpoint,
     live?: LiveEndpoint,
     actions?: ActionsEndpoint,

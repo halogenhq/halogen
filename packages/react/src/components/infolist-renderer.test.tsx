@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, Infolist } from '@halogenhq/core';
+import type { AnyComponent, Infolist, ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -93,7 +93,7 @@ describe('InfolistRenderer', () => {
                 },
             ] as AnyComponent[],
         };
-        const record = {
+        const record: ResourceRecord = {
             comments: [
                 { values: { body: 'First!' }, urls: { body: '/comments/1' } },
                 { values: { body: 'Second' }, urls: {} },

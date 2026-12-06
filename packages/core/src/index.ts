@@ -10,6 +10,7 @@
 export * from './schema.gen';
 export * from './components';
 export * from './types';
+export * from './paginator';
 export * from './custom';
 export * from './cache-tags';
 export * from './csp';

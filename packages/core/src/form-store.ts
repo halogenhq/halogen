@@ -20,7 +20,6 @@ import type {
     TextInput,
     Textarea,
 } from './schema.gen';
-import type { ResourceRecord } from './types';
 
 /** The form's values by field name, as the JSON the server receives. */
 export type FormStoreValues = Record<string, FormDataConvertible>;
@@ -32,7 +31,8 @@ export type FormStoreValues = Record<string, FormDataConvertible>;
 export type FormStore = {
     components: AnyComponent[];
     operation: Operation;
-    record?: ResourceRecord;
+    /** The values that the form's entries show: the record's, or a repeater item's or a modal's fill. */
+    record?: Record<string, unknown>;
     /** The fields the page shows, inside layouts or not: built-ins and the host's. */
     fields: FormField[];
     values: FormStoreValues;
@@ -315,8 +315,11 @@ export function derivedValues(
     );
 }
 
-/** The values the fields start with: the record's, or on the create page, the fields' defaults. */
-export function initialValues(fields: FormField[], record?: ResourceRecord): FormStoreValues {
+/**
+ * The values the fields start with: the record's, a repeater item's or a block's, or on the create page, the fields'
+ * defaults.
+ */
+export function initialValues(fields: FormField[], record?: Record<string, unknown>): FormStoreValues {
     return Object.fromEntries(
         fields.flatMap((component) => {
             const value = initialValue(component, record ? record[component.name] : component.default);

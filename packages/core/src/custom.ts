@@ -1,5 +1,5 @@
-import type { CustomColumn, CustomEntry, CustomField, Widget, Width } from './schema.gen';
-import type { FieldProps, ResourceRecord } from './types';
+import type { CustomColumn, CustomEntry, CustomField, ResourceRecord, Widget, Width } from './schema.gen';
+import type { FieldProps } from './types';
 
 // What the host's own components receive from the server's `CustomField`, `CustomColumn`, `CustomEntry`,
 // `CustomWidget`, `HookComponent` and `CustomPage`: data and callbacks, the same whatever renders them.
