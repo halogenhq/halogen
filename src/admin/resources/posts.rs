@@ -298,7 +298,11 @@ impl PostResource {
     /// comments load once their section shows.
     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
         infolist.components((
-            TextEntry::new(Post::title).column_span_full(),
+            TextEntry::new(Post::title)
+                .hidden_label()
+                .size(TextSize::Large)
+                .weight(FontWeight::SemiBold)
+                .column_span_full(),
             TextEntry::relationship(Post::user, User::name).label("Author"),
             TextEntry::new(Post::stage)
                 .badge()
@@ -309,6 +313,7 @@ impl PostResource {
                 .badge()
                 .prefix("#")
                 .limit_list(5)
+                .expandable_limited_list()
                 .placeholder("No tags"),
             IconEntry::new(Post::published).boolean(),
             IconEntry::new(Post::visibility)
@@ -317,6 +322,13 @@ impl PostResource {
             TextEntry::new(Post::excerpt)
                 .line_clamp(3)
                 .placeholder("No excerpt yet")
+                .column_span_full(),
+            // The server sanitizes the article with the rich editor's allow-list, so a `<script>` that
+            // reached the database never runs on the page.
+            TextEntry::new(Post::content)
+                .html()
+                .label("Article")
+                .placeholder("Not written yet")
                 .column_span_full(),
             // The `local` disk is private: the cover shows by a signed URL that expires.
             ImageEntry::new(Post::cover)
@@ -328,16 +340,23 @@ impl PostResource {
                 .label("SEO title")
                 .limit(60)
                 .placeholder("The title"),
+            TextEntry::new(Post::slug).font_family(FontFamily::Mono).copyable(),
             TextEntry::new(Post::canonical_url)
                 .label("Canonical URL")
                 .placeholder("Written here")
-                .url(|post: &Post| post.canonical_url.clone())
-                .open_url_in_new_tab()
-                .copyable(),
+                .copyable()
+                .suffix_url_action(open_original()),
+            // Only the admins who pay the writers see what a post earns, and the others never receive it.
+            TextEntry::new(Post::fee)
+                .money("VND")
+                .placeholder("No fee")
+                .visible_to(PostPolicy::view_fee),
             Section::new("Publishing").schema((
                 TextEntry::new(Post::published_at)
-                    .date_time()
-                    .placeholder("Not published"),
+                    .since()
+                    .date_time_tooltip()
+                    .placeholder("Not published")
+                    .suffix_action::<Publish>(),
                 TextEntry::new(Post::expires_on).date().placeholder("Never"),
                 TextEntry::new(Post::reading_time)
                     .numeric(0)
