@@ -82,6 +82,13 @@ pub(crate) struct PanelRenderer {
     id: &'static str,
     /// The type's name, which the boot's problems name it by.
     name: &'static str,
+    /// The path that the host's code names it by, which `halogen:install` writes.
+    pub(crate) path: &'static str,
+    /// Its npm package, which `make:halogen-theme` installs.
+    pub(crate) package: &'static str,
+    /// The file extension of its components, which the generators write them in.
+    pub(crate) extension: &'static str,
+    stubs: &'static [(&'static str, &'static str)],
     schema: u32,
     assets: Embedded,
     shared_modules: &'static [(&'static str, &'static str)],
@@ -94,11 +101,38 @@ impl PanelRenderer {
         Self {
             id: R::ID,
             name: short_name::<R>(),
+            path: R::PATH,
+            package: R::PACKAGE,
+            extension: R::EXTENSION,
+            stubs: R::STUBS,
             schema: R::SCHEMA,
             assets: R::ASSETS,
             shared_modules: R::SHARED_MODULES,
             routes: crate::routes::assets::<R>,
         }
+    }
+
+    /// The renderer's ID, such as `fixture`.
+    pub(crate) fn id(&self) -> &'static str {
+        self.id
+    }
+
+    /// The renderer's stub of the contract's `name`, such as `component.field`, by the name of the
+    /// file that `halogen:stubs` publishes it as.
+    pub(crate) fn stub(&self, name: &str) -> Option<(String, &'static str)> {
+        self.stubs().find(|(file, _)| file.starts_with(&format!("{name}.")))
+    }
+
+    /// Every stub of the renderer, by the name of its published file: `{name}.{extension}.stub` for a
+    /// component or a page, such as `component.field.js.stub`, and `{name}.stub` for the others.
+    pub(crate) fn stubs(&self) -> impl Iterator<Item = (String, &'static str)> {
+        self.stubs.iter().map(|(name, stub)| {
+            let file = match name.starts_with("component.") || name.starts_with("page.") {
+                true => format!("{name}.{}.stub", self.extension),
+                false => format!("{name}.stub"),
+            };
+            (file, *stub)
+        })
     }
 
     /// The namespace of the renderer's bundle, `halogen-{id}`, under `/vendor/`.

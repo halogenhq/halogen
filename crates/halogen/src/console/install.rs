@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use laravel::console::{Console, command};
+use laravel::prelude::Inject;
 use laravel::time::Timestamp;
 use syn::{Fields, Item, Type};
 
@@ -9,6 +10,7 @@ use super::edit;
 use super::model::{Kind, Model};
 use super::project::{Note, Project, report};
 use super::stub::MANAGED;
+use crate::renderer::PanelRenderer;
 
 const PANEL: &str = "src/admin/mod.rs";
 const RESOURCES: &str = "src/admin/resources/mod.rs";
@@ -32,17 +34,23 @@ const DOCS_PATH: &str = ".agents/skills/halogen/scripts/docs-path.sh";
 const SKILL_SOURCE: &str = include_str!("../../resources/agents/halogen/SKILL.md");
 const DOCS_PATH_SCRIPT: &str = include_str!("../../resources/agents/halogen/scripts/docs-path.sh");
 
-const PANEL_STUB: &str = "pub mod resources;
+/// The panel, drawn by the renderer that the host's code names by `renderer`, its
+/// [`Renderer::PATH`](crate::Renderer::PATH).
+fn panel_stub(renderer: &str) -> String {
+    format!(
+        "pub mod resources;
 
 use halogen::Panel;
 
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
+pub fn panel() -> Panel<User> {{
+    Panel::new(AdminPolicy::view_panel).renderer::<{renderer}>()
+}}
+"
+    )
 }
-";
 
 const PROVIDER: &str = "providers.add(admin::panel());";
 
@@ -58,10 +66,11 @@ fn panel_boots() {
 }
 ";
 
-/// Scaffold the admin panel, its policy, the test that it boots and the `make:halogen-user` command,
-/// and register the panel in `src/app.rs`.
+/// Scaffold the admin panel with the renderer that `HalogenServiceProvider` names, its policy, the
+/// test that it boots and the `make:halogen-user` command, and register the panel in `src/app.rs`.
 #[command("halogen:install")]
 pub async fn install(
+    renderer: Inject<PanelRenderer>,
     /// Also write the model and the migration of the users' database notifications.
     #[arg(long)]
     notifications: bool,
@@ -72,7 +81,7 @@ pub async fn install(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    report(console, scaffold(&base, Options { notifications, agents }))
+    report(console, scaffold(&base, &renderer, Options { notifications, agents }))
 }
 
 /// What `halogen:install` writes besides the panel.
@@ -84,9 +93,9 @@ pub(crate) struct Options {
     pub(crate) agents: bool,
 }
 
-/// Scaffolds the panel under the project at `base`, with what `options` adds. Leaves what exists as
-/// it is, so it can run again.
-pub(crate) fn scaffold(base: &Path, options: Options) -> Result<Vec<Note>, String> {
+/// Scaffolds the panel, drawn by `renderer`, under the project at `base`, with what `options` adds.
+/// Leaves what exists as it is, so it can run again.
+pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) -> Result<Vec<Note>, String> {
     let project = Project { base };
     let mut notes = Vec::new();
 
@@ -96,7 +105,7 @@ pub(crate) fn scaffold(base: &Path, options: Options) -> Result<Vec<Note>, Strin
         .and_then(|source| Model::parse(source, "User").ok())
         .is_some_and(|user| user.fields.iter().any(|f| f.name == "email_verified_at"));
     project.admin_policy(verified, &mut notes)?;
-    project.panel(&mut notes)?;
+    project.panel(renderer, &mut notes)?;
     project.panel_test(&mut notes)?;
     project.declare_modules(&mut notes)?;
     project.register_panel(&mut notes)?;
@@ -148,16 +157,14 @@ impl Project<'_> {
         Ok(())
     }
 
-    /// Writes `src/admin/mod.rs`, the panel, with an empty `resources` module.
-    fn panel(&self, notes: &mut Vec<Note>) -> Result<(), String> {
+    /// Writes `src/admin/mod.rs`, the panel drawn by `renderer`, with an empty `resources` module.
+    fn panel(&self, renderer: &PanelRenderer, notes: &mut Vec<Note>) -> Result<(), String> {
+        let panel = panel_stub(renderer.path);
         match self.read(PANEL) {
             Ok(source) if source.contains("fn panel(") => {}
-            Ok(_) => notes.push(Note::Snippet(
-                format!("Add the panel to {PANEL}"),
-                PANEL_STUB.to_owned(),
-            )),
+            Ok(_) => notes.push(Note::Snippet(format!("Add the panel to {PANEL}"), panel)),
             Err(_) => {
-                self.write(PANEL, PANEL_STUB)?;
+                self.write(PANEL, &panel)?;
                 notes.push(Note::Done(format!("Created the panel in {PANEL}.")));
             }
         }
@@ -746,6 +753,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use crate::Renderer;
+    use crate::renderer::fixture::Fixture;
 
     const APP_RS: &str = "use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
@@ -843,13 +852,19 @@ pub struct User {
     fn scaffolds_the_panel_and_runs_again_without_changes() {
         let project = Scratch::new("fresh");
 
-        let notes = scaffold(&project.0, Options::default()).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), Options::default()).unwrap();
         let warnings: Vec<&Note> = notes.iter().filter(|note| !matches!(note, Note::Done(_))).collect();
         assert!(
             matches!(warnings[..], [Note::Warn(warning)] if warning.contains("Edit `view_panel` in src/policies/admin.rs")),
             "{notes:?}"
         );
-        assert_eq!(project.read(PANEL), PANEL_STUB);
+        // The panel names the renderer that the provider registered.
+        assert_eq!(project.read(PANEL), panel_stub(Fixture::PATH));
+        assert!(
+            project
+                .read(PANEL)
+                .contains(".renderer::<support::renderer::Fixture>()")
+        );
         assert_eq!(project.read(RESOURCES), "");
         assert_eq!(project.read(PANEL_TEST), PANEL_TEST_STUB);
         assert_eq!(
@@ -890,7 +905,7 @@ pub struct User {
         ));
 
         let installed = project.files();
-        let notes = scaffold(&project.0, Options::default()).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), Options::default()).unwrap();
         assert_eq!(project.files(), installed);
         assert_eq!(notes[0], Note::Done("Halogen is already installed.".to_owned()));
     }
@@ -911,7 +926,7 @@ pub struct User {
             "#[model]\npub struct User {\n    pub id: i64,\n}\n",
         );
 
-        let notes = scaffold(&project.0, Options::default()).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), Options::default()).unwrap();
         assert!(project.read(APP).contains(
             "        .with_providers(|p| {\n            p.add(admin::panel());\n            p.add(Other);\n"
         ));
@@ -938,7 +953,7 @@ pub struct User {
         project.write(LIB, "");
         project.write(PANEL, "// mine\n");
 
-        let notes = scaffold(&project.0, Options::default()).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), Options::default()).unwrap();
         assert_eq!(project.read(APP), "pub fn create() -> Application {\n    build()\n}\n");
         assert_eq!(project.read(LIB), "");
         assert_eq!(project.read(PANEL), "// mine\n");
@@ -950,7 +965,7 @@ pub struct User {
             })
             .collect();
         assert_eq!(snippets.len(), 4, "{notes:?}");
-        assert!(snippets.contains(&PANEL_STUB));
+        assert!(snippets.contains(&panel_stub(Fixture::PATH).as_str()));
         assert!(snippets.contains(&"pub mod admin;"));
         assert!(snippets.contains(&"pub mod policies;"));
     }
@@ -978,7 +993,7 @@ pub struct User {
             &USER_RS.replace("    pub created_at", "    pub role: Role,\n    pub created_at"),
         );
 
-        let notes = scaffold(&project.0, Options::default()).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), Options::default()).unwrap();
         assert!(!project.0.join(USER_COMMAND).exists());
         assert!(
             notes.iter().any(|note| matches!(
@@ -1013,7 +1028,7 @@ pub struct User {
         let project = Scratch::new("notifications");
         project.write(MODELS, "mod user;\n\npub use user::User;\n");
 
-        let notes = scaffold(&project.0, NOTIFICATIONS).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), NOTIFICATIONS).unwrap();
         let model = project.read(NOTIFICATION_MODEL);
         assert!(model.contains("#[halogen::database_notification(user = User)]\npub struct DatabaseNotification {"));
         assert!(model.contains("    pub user_id: i64,\n"));
@@ -1039,7 +1054,7 @@ pub struct User {
         );
 
         let installed = migrations(&project);
-        let notes = scaffold(&project.0, NOTIFICATIONS).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), NOTIFICATIONS).unwrap();
         assert_eq!(migrations(&project), installed);
         assert_eq!(project.read(NOTIFICATION_MODEL), model);
         assert!(
@@ -1076,7 +1091,7 @@ pub struct User {
     fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
         let project = Scratch::new("agents");
 
-        let notes = scaffold(&project.0, AGENTS).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
         let skill = project.read(SKILL);
         assert!(skill.starts_with("---\nname: halogen\ndescription: "), "{skill}");
         assert!(skill.contains("#[halogen::resource(\n"), "{skill}");
@@ -1100,13 +1115,13 @@ pub struct User {
             );
         }
 
-        let notes = scaffold(&project.0, AGENTS).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
         assert_eq!(notes[0], Note::Done("Halogen is already installed.".to_owned()));
         assert_eq!(project.read(SKILL), skill);
 
         let edited = format!("{skill}\n## Our conventions\n\nPosts are articles.\n");
         project.write(SKILL, &edited);
-        let notes = scaffold(&project.0, AGENTS).unwrap();
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
         assert_eq!(project.read(SKILL), edited);
         assert!(
             matches!(&notes[..], [Note::Warn(warning), _] if warning.starts_with(&format!("Left {SKILL} as it is"))),
@@ -1138,7 +1153,7 @@ pub struct User {
                  halogen = {{ path = {halogen:?} }}\n\n[workspace]\n"
             ),
         );
-        scaffold(&project.0, AGENTS).unwrap();
+        scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
 
         let output = std::process::Command::new(project.0.join(DOCS_PATH))
             .current_dir(&project.0)

@@ -1,4 +1,4 @@
-import type { CustomColumnProps } from '@halogenhq/react';
+import type { CustomColumnProps } from '@halogenhq/core';
 import type { {{ name }}Props } from '../{{ kebab }}.gen';
 
 /** A cell of the `{{ name }}` column. */

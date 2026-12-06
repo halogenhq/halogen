@@ -5,7 +5,7 @@ export default defineConfig({
     build: {
         outDir: 'public/build',
         emptyOutDir: false,
-        lib: { entry: 'resources/js/halogen-extensions.js', formats: ['es'], fileName: 'halogen-extensions' },
+        lib: { entry: 'resources/js/halogen-extensions.ts', formats: ['es'], fileName: 'halogen-extensions' },
         rolldownOptions: { external: [{{ external }}] },
     },
 });

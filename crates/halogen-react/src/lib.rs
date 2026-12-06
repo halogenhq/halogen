@@ -28,5 +28,15 @@ impl Renderer for React {
         ("@halogenhq/react", "runtime/halogen-react.js"),
     ];
     const EXTENSION: &'static str = "tsx";
-    const STUBS: &'static [(&'static str, &'static str)] = &[];
+    const STUBS: &'static [(&'static str, &'static str)] = &[
+        ("component.field", include_str!("../stubs/component.field.tsx.stub")),
+        ("component.column", include_str!("../stubs/component.column.tsx.stub")),
+        ("component.entry", include_str!("../stubs/component.entry.tsx.stub")),
+        ("page.custom", include_str!("../stubs/page.custom.tsx.stub")),
+        (
+            "extensions.vite.config",
+            include_str!("../stubs/extensions.vite.config.stub"),
+        ),
+        ("theme.css", include_str!("../stubs/theme.css.stub")),
+    ];
 }

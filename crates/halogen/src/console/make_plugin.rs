@@ -1,17 +1,20 @@
 use std::path::Path;
 
 use laravel::console::{Console, command};
+use laravel::prelude::Inject;
 use laravel::str::Str;
 
 use super::edit;
 use super::model::Crate;
 use super::project::{Flags, Note, Project, report};
 use super::stubs::render;
+use crate::renderer::PanelRenderer;
 
-/// Create a plugin of the panel, with the test that it conforms: in the application, or with
-/// `--crate`, as a library crate of its own under `packages/`.
+/// Create a plugin of the panel, with the test that it conforms with the panel's renderer: in the
+/// application, or with `--crate`, as a library crate of its own under `packages/`.
 #[command("make:halogen-plugin")]
 pub async fn make_plugin(
+    renderer: Inject<PanelRenderer>,
     /// The plugin, such as `Redirects`.
     name: String,
     /// Make the plugin a library crate under `packages/`, for other applications to install.
@@ -23,13 +26,19 @@ pub async fn make_plugin(
     let base = laravel::config().app.base_path.clone();
     let made = flags
         .without_model("make:halogen-plugin")
-        .and_then(|()| make(&base, &name, as_crate, flags.force));
+        .and_then(|()| make(&base, &renderer, &name, as_crate, flags.force));
     report(console, made)
 }
 
 /// Writes the plugin under the project at `base`, in `src/admin/plugins/<name>.rs` or, `as_crate`, in
-/// `packages/<name>`, and `tests/<name>_plugin.rs`, which checks that it conforms.
-pub(crate) fn make(base: &Path, name: &str, as_crate: bool, force: bool) -> Result<Vec<Note>, String> {
+/// `packages/<name>`, and `tests/<name>_plugin.rs`, which checks that it conforms with `renderer`.
+pub(crate) fn make(
+    base: &Path,
+    renderer: &PanelRenderer,
+    name: &str,
+    as_crate: bool,
+    force: bool,
+) -> Result<Vec<Note>, String> {
     let plugin = name.studly();
     let (snake, kebab) = (plugin.snake(), plugin.kebab());
     let project = Project { base };
@@ -77,14 +86,16 @@ pub(crate) fn make(base: &Path, name: &str, as_crate: bool, force: bool) -> Resu
         notes.push(Note::Done(format!("Created {file}.")));
     }
     let uses = format!(
-        "use {}::User;\nuse {path};\nuse halogen::testing::assert_plugin_conforms;",
-        user_module.replacen("crate", "app", 1)
+        "use {}::User;\nuse {path};\nuse {};\nuse halogen::testing::assert_plugin_conforms;",
+        user_module.replacen("crate", "app", 1),
+        renderer.path,
     );
+    let renderer_name = renderer.path.rsplit("::").next().unwrap_or(renderer.path);
     project.write(
         &test,
         &render(
             &project.stub("plugin.test.rs.stub"),
-            &[&values[..], &[("uses", &uses)]].concat(),
+            &[&values[..], &[("uses", &uses), ("renderer", renderer_name)]].concat(),
         ),
     )?;
     notes.push(Note::Done(format!("Created {test}.")));
@@ -137,6 +148,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use crate::renderer::fixture::Fixture;
 
     struct Scratch(PathBuf);
 
@@ -181,7 +193,8 @@ mod tests {
     fn a_plugin_of_the_application_joins_the_panel_and_is_tested() {
         let project = Scratch::new("app");
 
-        make(&project.0, "redirects", false, false).unwrap();
+        let renderer = PanelRenderer::of::<Fixture>();
+        make(&project.0, &renderer, "redirects", false, false).unwrap();
 
         let plugin = project.read("src/admin/plugins/redirects.rs");
         assert!(plugin.contains("use crate::models::User;"), "{plugin}");
@@ -203,11 +216,11 @@ mod tests {
             project.read("tests/redirects_plugin.rs"),
             "//! The Redirects plugin conforms to the panel's plugin contract, which the panel's boot checks.\n\nuse \
              app::admin::plugins::Redirects;\nuse app::models::User;\nuse \
-             halogen::testing::assert_plugin_conforms;\n\n#[test]\nfn redirects_conforms() {\n    \
-             assert_plugin_conforms::<User, Redirects>();\n}\n"
+             halogen::testing::assert_plugin_conforms;\nuse support::renderer::Fixture;\n\n#[test]\nfn \
+             redirects_conforms() {\n    assert_plugin_conforms::<User, Redirects, Fixture>();\n}\n"
         );
         assert_eq!(
-            make(&project.0, "Redirects", false, false).unwrap_err(),
+            make(&project.0, &renderer, "Redirects", false, false).unwrap_err(),
             "src/admin/plugins/redirects.rs already exists. Pass --force to overwrite it."
         );
     }
@@ -216,7 +229,7 @@ mod tests {
     fn a_plugin_crate_discovers_its_section_and_serves_any_panel() {
         let project = Scratch::new("crate");
 
-        let notes = make(&project.0, "LinkChecker", true, false).unwrap();
+        let notes = make(&project.0, &PanelRenderer::of::<Fixture>(), "LinkChecker", true, false).unwrap();
 
         let manifest = project.read("packages/link-checker/Cargo.toml");
         assert!(manifest.contains("name = \"link-checker\""), "{manifest}");

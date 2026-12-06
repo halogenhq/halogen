@@ -1,19 +1,22 @@
 use std::path::Path;
 
 use laravel::console::{Console, command};
+use laravel::prelude::Inject;
 use laravel::str::Str;
 
 use super::edit;
 use super::project::{Flags, Note, Project, report};
 use super::stubs::render;
+use crate::renderer::PanelRenderer;
 
 /// The host's asset module, which registers its components and pages, and which the panel loads
 /// through `Panel::asset_module` once it is built.
 pub(super) const EXTENSIONS: &str = "resources/js/halogen-extensions.ts";
 
-/// Create a field, column or entry whose component is the host's own React.
+/// Create a field, column or entry whose component is the host's own, written for the panel's renderer.
 #[command("make:halogen-component")]
 pub async fn make_component(
+    renderer: Inject<PanelRenderer>,
     /// The component, such as `MapPicker`.
     name: String,
     /// Make a table column rather than a form field.
@@ -35,7 +38,7 @@ pub async fn make_component(
         console,
         flags
             .without_model("make:halogen-component")
-            .and_then(|()| make(&base, &name, kind, flags.force)),
+            .and_then(|()| make(&base, &renderer, &name, kind, flags.force)),
     )
 }
 
@@ -47,27 +50,29 @@ pub(crate) enum Kind {
     Entry,
 }
 
-/// Writes `src/admin/components/<name>.rs` and its React component under the project at `base`,
-/// and registers the component in the asset module.
-pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<Vec<Note>, String> {
+/// Writes `src/admin/components/<name>.rs` and its component, from the `renderer`'s template, under
+/// the project at `base`, and registers the component in the asset module.
+pub(crate) fn make(
+    base: &Path,
+    renderer: &PanelRenderer,
+    name: &str,
+    kind: Kind,
+    force: bool,
+) -> Result<Vec<Note>, String> {
     let (studly, snake, kebab) = (name.studly(), name.snake(), name.kebab());
     let project = Project { base };
     let file = format!("src/admin/components/{snake}.rs");
-    let component = format!("resources/js/halogen/components/{kebab}.tsx");
+    let component = format!("resources/js/halogen/components/{kebab}.{}", renderer.extension);
     for file in [&file, &component] {
         if project.path(file).exists() && !force {
             return Err(format!("{file} already exists. Pass --force to overwrite it."));
         }
     }
 
-    let (trait_name, what, react) = match kind {
-        Kind::Field => ("CustomField", "A form field whose control", "component.field.tsx.stub"),
-        Kind::Column => (
-            "CustomColumn",
-            "A table column whose cells",
-            "component.column.tsx.stub",
-        ),
-        Kind::Entry => ("CustomEntry", "An entry whose value", "component.entry.tsx.stub"),
+    let (trait_name, what, stub) = match kind {
+        Kind::Field => ("CustomField", "A form field whose control", "component.field"),
+        Kind::Column => ("CustomColumn", "A table column whose cells", "component.column"),
+        Kind::Entry => ("CustomEntry", "An entry whose value", "component.entry"),
     };
     let values = [
         ("name", studly.as_str()),
@@ -89,11 +94,16 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
         }
     }
 
-    project.write(&component, &render(&project.stub(react), &values))?;
+    project.write(&component, &render(&project.renderer_stub(renderer, stub), &values))?;
     notes.push(Note::Done(format!("Created {component}.")));
-    let registration =
-        format!("registerHalogenComponent('{studly}', lazy(() => import('./halogen/components/{kebab}')));");
-    register_in_extensions(&project, "registerHalogenComponent", true, &registration, &mut notes)?;
+    let registration = format!("registerHalogenComponent('{studly}', () => import('./halogen/components/{kebab}'));");
+    register_in_extensions(
+        &project,
+        renderer,
+        "registerHalogenComponent",
+        &registration,
+        &mut notes,
+    )?;
     notes.push(Note::Warn(format!(
         "Run `cargo test` to export `{studly}Props` to resources/js/halogen/{kebab}.gen.ts, build {EXTENSIONS}, and use \
          the component as `{studly}::new(Model::column, {studly}Props {{}})`, with `{trait_name}` in scope."
@@ -101,19 +111,29 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
     Ok(notes)
 }
 
-/// Adds `registration`, a call of `function` that `uses_lazy` or not, to the asset module with the
-/// imports it needs. A missing module is created, and the notes then say how to build and load it.
+/// Adds `registration`, a call of the registry's `function` with a loader, to the asset module with
+/// the import it needs. A missing module is created, and the notes then say how to build it, from
+/// the `renderer`'s template, and how to load it.
 pub(super) fn register_in_extensions(
     project: &Project,
+    renderer: &PanelRenderer,
     function: &str,
-    uses_lazy: bool,
     registration: &str,
     notes: &mut Vec<Note>,
 ) -> Result<(), String> {
     let source = project.read(EXTENSIONS).unwrap_or_else(|_| {
+        // The specifiers that the panel's import map resolves, so the build can't drift from it.
+        let external = renderer
+            .shared_modules()
+            .map(|(specifier, _)| format!("'{specifier}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
         notes.push(Note::Snippet(
             format!("Build {EXTENSIONS} into public/build with the panel's modules left external"),
-            BUILD.into(),
+            render(
+                &project.renderer_stub(renderer, "extensions.vite.config"),
+                &[("external", &external)],
+            ),
         ));
         notes.push(Note::Snippet(
             "Load it in the panel".into(),
@@ -155,10 +175,6 @@ pub(super) fn register_in_extensions(
             lines.insert(at, format!("import {{ {function} }} from '{REGISTRY}';"));
         }
     }
-    if uses_lazy && !lines.iter().any(|line| line.ends_with("from 'react';")) {
-        let at = lines.iter().position(|line| line.starts_with("import ")).unwrap_or(1);
-        lines.insert(at, "import { lazy } from 'react';".into());
-    }
     let at = imports_end(&lines);
     if lines.get(at).is_none_or(|line| !line.is_empty()) {
         lines.insert(at, String::new());
@@ -170,29 +186,10 @@ pub(super) fn register_in_extensions(
 }
 
 /// The module of the register functions, which the panel's import map resolves to its own.
-const REGISTRY: &str = "@halogenhq/react/registry";
+const REGISTRY: &str = "@halogenhq/core/registry";
 
 const HEADER: &str =
     "// Registers the host's components and pages with the panel, which loads it through `Panel::asset_module`.\n";
-
-/// A Vite config that builds the asset module, whose shared imports the panel's import map resolves.
-/// UI SDK stays external too, so a direct import of it fails as the module loads rather than
-/// bundling a second copy of its core.
-const BUILD: &str = "// vite.halogen.config.ts, built with `vite build --config vite.halogen.config.ts`
-import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
-
-export default defineConfig({
-    plugins: [react()],
-    build: {
-        outDir: 'public/build',
-        emptyOutDir: false,
-        lib: { entry: 'resources/js/halogen-extensions.ts', formats: ['es'], fileName: 'halogen-extensions' },
-        rolldownOptions: {
-            external: ['react', 'react/jsx-runtime', 'react-dom', '@inertiajs/react', /^@halogenhq\\/react/, /^@ui-sdk\\//],
-        },
-    },
-});";
 
 #[cfg(test)]
 mod tests {
@@ -200,6 +197,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use crate::renderer::fixture::Fixture;
 
     struct Scratch(PathBuf);
 
@@ -233,7 +231,8 @@ mod tests {
     fn a_field_has_typed_props_a_control_and_a_registration() {
         let project = Scratch::new("field");
 
-        let notes = make(&project.0, "MapPicker", Kind::Field, false).unwrap();
+        let renderer = PanelRenderer::of::<Fixture>();
+        let notes = make(&project.0, &renderer, "MapPicker", Kind::Field, false).unwrap();
 
         let rust = project.read("src/admin/components/map_picker.rs");
         assert!(rust.contains("impl CustomField for MapPicker {"), "{rust}");
@@ -244,15 +243,18 @@ mod tests {
             "mod map_picker;\n\npub use map_picker::{MapPicker, MapPickerProps};\n"
         );
         assert!(project.read("src/admin/mod.rs").contains("pub mod components;"));
-        let control = project.read("resources/js/halogen/components/map-picker.tsx");
-        assert!(control.contains("CustomFieldProps<MapPickerProps>"), "{control}");
-        assert!(control.contains("from '../map-picker.gen'"));
+        // The renderer's template, in its extension.
+        let control = project.read("resources/js/halogen/components/map-picker.js");
+        assert_eq!(
+            control,
+            render(renderer.stub("component.field").unwrap().1, &[("name", "MapPicker")])
+        );
+        // A loader, which imports nothing of a framework.
         assert_eq!(
             project.read(EXTENSIONS),
             format!(
-                "{HEADER}import {{ lazy }} from 'react';\nimport {{ registerHalogenComponent }} from \
-                 '@halogenhq/react/registry';\n\nregisterHalogenComponent('MapPicker', lazy(() => \
-                 import('./halogen/components/map-picker')));\n"
+                "{HEADER}import {{ registerHalogenComponent }} from '@halogenhq/core/registry';\n\n\
+                 registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'));\n"
             )
         );
         assert!(
@@ -260,8 +262,17 @@ mod tests {
                 .iter()
                 .any(|note| matches!(note, Note::Snippet(_, code) if code.contains("asset_module")))
         );
+        // The build leaves external every specifier of the import map, Halogen's and the renderer's.
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(
+                    "external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']"
+                ))),
+            "{notes:?}"
+        );
 
-        let notes = make(&project.0, "MapPicker", Kind::Field, true).unwrap();
+        let notes = make(&project.0, &renderer, "MapPicker", Kind::Field, true).unwrap();
         assert_eq!(project.read(EXTENSIONS).matches("'MapPicker'").count(), 1);
         assert!(
             !notes.iter().any(|note| matches!(note, Note::Snippet(..))),
@@ -272,9 +283,10 @@ mod tests {
     #[test]
     fn columns_and_entries_implement_their_traits() {
         let project = Scratch::new("kinds");
+        let renderer = PanelRenderer::of::<Fixture>();
 
-        make(&project.0, "Sparkline", Kind::Column, false).unwrap();
-        make(&project.0, "Rating", Kind::Entry, false).unwrap();
+        make(&project.0, &renderer, "Sparkline", Kind::Column, false).unwrap();
+        make(&project.0, &renderer, "Rating", Kind::Entry, false).unwrap();
 
         assert!(
             project
@@ -283,8 +295,8 @@ mod tests {
         );
         assert!(
             project
-                .read("resources/js/halogen/components/sparkline.tsx")
-                .contains("CustomColumnProps<SparklineProps>")
+                .read("resources/js/halogen/components/sparkline.js")
+                .contains("A cell of the `Sparkline` column.")
         );
         assert!(
             project
@@ -293,11 +305,11 @@ mod tests {
         );
         assert!(
             project
-                .read("resources/js/halogen/components/rating.tsx")
-                .contains("CustomEntryProps<RatingProps>")
+                .read("resources/js/halogen/components/rating.js")
+                .contains("The `Rating` entry.")
         );
         assert_eq!(
-            make(&project.0, "Rating", Kind::Entry, false).unwrap_err(),
+            make(&project.0, &renderer, "Rating", Kind::Entry, false).unwrap_err(),
             "src/admin/components/rating.rs already exists. Pass --force to overwrite it."
         );
     }

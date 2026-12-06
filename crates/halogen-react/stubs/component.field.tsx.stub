@@ -1,4 +1,4 @@
-import type { CustomFieldProps } from '@halogenhq/react';
+import type { CustomFieldProps } from '@halogenhq/core';
 import type { {{ name }}Props } from '../{{ kebab }}.gen';
 
 /** The control of the `{{ name }}` field, which the panel shows inside the field's label and error. */

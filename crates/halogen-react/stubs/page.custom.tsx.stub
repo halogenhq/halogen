@@ -1,4 +1,4 @@
-import type { CustomPageProps } from '@halogenhq/react';
+import type { CustomPageProps } from '@halogenhq/core';
 import type { {{ name }}Props } from '../{{ kebab }}.gen';
 
 /** The `{{ name }}` page, inside the panel's layout, which shows its title. */
