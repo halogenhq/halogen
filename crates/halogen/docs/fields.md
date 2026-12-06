@@ -23,7 +23,7 @@ A resource's `form` function lists the fields of its create and edit pages, and 
 
 Each field names its column as a typed value, such as `Post::title`, never as a string, and it compiles only on the column types it can edit. `Toggle::new(Post::title)` is a compile error, whose note lists the fields that take a `bool`.
 
-The server decides what a form writes. A field adds its rules to the server's validation and passes the browser the ones it can check without a request, which only spares the user a round trip. It decodes its input as its column's type, so a value of any other type is an error on the field rather than a write, and the resource writes the value through the model's setter, so the model's hooks and events run. A column of a type of your own works with the fields that write any column, such as `Select` and `Hidden`, once the type implements `halogen::form::FormValue`, which decodes it from its JSON input.
+The server decides what a form writes. A field adds its rules to the server's validation, and the page shows each error under its field in the server's words. It decodes its input as its column's type, so a value of any other type is an error on the field rather than a write, and the resource writes the value through the model's setter, so the model's hooks and events run. A column of a type of your own works with the fields that write any column, such as `Select` and `Hidden`, once the type implements `halogen::form::FormValue`, which decodes it from its JSON input.
 
 A create has to give a value to every column that the model requires: each one that is neither an `Option` nor `#[default]`, nor the key or a timestamp. As the panel boots, it checks that each of those columns has a field that is required on create, has a default, or is [filled on create](#who-sees-and-changes-a-field).
 
@@ -44,7 +44,7 @@ This page takes the fields by what they edit, from a line of text to a list of b
 | `ToggleButtons` | Any column that a form writes | `options`, `colors`, `icons`, `grouped`, `default`, `default_with`; on a list, `multiple`; on a `bool`, `boolean` |
 | `Toggle` | `bool` | `on_icon`, `off_icon`, `on_color`, `off_color`, `inline`, `default`, `default_with` |
 | `Checkbox` | `bool` | `accepted`, `declined`, `default`, `default_with` |
-| `DateTimePicker` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | `without_time`, `without_seconds`, `seconds`, `timezone`, `min_date`, `max_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default`, `default_with` |
+| `DateTimePicker` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | `without_time`, `without_seconds`, `seconds`, `timezone`, `min_date`, `max_date`, `after_date`, `before_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default`, `default_with` |
 | `DatePicker` | Those of `DateTimePicker`, which it is without the time | Those of `DateTimePicker` |
 | `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `seconds`, `default`, `default_with` |
 | `ColorPicker` | `String`, `Option<String>` | `default`, `default_with` |
@@ -61,7 +61,7 @@ This page takes the fields by what they edit, from a line of text to a list of b
 
 A field binds to a resource's [extra input](resources.md#extra-inputs) as it binds to a column of the input's Rust type, as `TextInput::new(StaffInput::password_confirmation)` on a `String`: the form validates the value and hands it to the resource's hooks, and never writes it.
 
-When no field fits, a [custom field](plugins.md#custom-fields-columns-and-entries) puts a control of your own in the form. A Rust type names the control and types the props it receives, and your asset module draws it, either as a component of the panel's [renderer](renderers.md), which with `halogen-react` is a React component, or as a framework-free custom element, which every renderer hosts. Whichever draws it, the panel puts the label, the helper text and the error around the control, and the server validates the field, evaluates its conditions and writes its value as it does a built-in field's.
+When no field fits, a [custom field](plugins.md#custom-fields-columns-and-entries) puts a control of your own in the form. A Rust type names the control and types the props it receives, and your asset module draws it, either as a component of the panel's [renderer](renderers.md), which with `halogen-react` is a React component, or as a framework-free custom element, which every renderer hosts. Whichever draws it, the panel puts the label, the required mark, the helper text and the error around the control, and the server validates the field, evaluates its conditions and writes its value as it does a built-in field's.
 
 ## Options of every field
 
@@ -71,13 +71,66 @@ Whatever it edits, a field takes the same options for its label, its explanation
 |---|---|
 | `label("Starts")` | The words above the field, or a key of the application's [catalog](panel.md#languages), read in the request's locale. Without it, the field reads its column's name in sentence case, so `published_at` becomes "Published at". |
 | `hidden_label()` | Takes the label off the screen and keeps it for screen readers. |
-| `placeholder`, `helper_text`, `hint`, `hint_icon` | The text in the empty input, a hint under the field, and a short note beside the label, after an icon. |
+| `inline_label()` | Puts the label beside the input rather than above it, from the `sm` breakpoint up. A layout's `inline_label()` does it for every field it holds. |
+| `without_required_mark()` | Leaves out the mark that the label of a required field shows. The field stays required. |
+| `placeholder` | The text in the empty input. |
+| `helper_text`, `hint`, `hint_icon`, `hint_color`, `hint_icon_tooltip` | Text under the field, and a short note at the end of the label's row, after an icon, in a color, with a tooltip on the icon. |
+| `after_label(Slot::..)`, `below_content(Slot::..)` | Text or an icon after the label, and text, an icon or a count of the characters under the input. |
 | `autofocus()` | Focuses the field as the page opens. When several fields ask, the first one has it. |
 | `column_span(2)`, `column_span_full()`, `column_start(2)` | Place the field in the form's grid (see [Layouts](#layouts)). |
 
-An option that shows an icon, such as `hint_icon`, `prefix_icon` or `on_icon`, takes a `halogen::Icon`: one of lucide's, such as `Icon::Globe`, or `Icon::custom("forge-anvil")`, an icon that the application's asset module registers (see [Icons](panel.md#icons)).
+An option that shows an icon, such as `hint_icon`, `prefix_icon` or `on_icon`, takes a `halogen::Icon`: one of lucide's, such as `Icon::Globe`, or `Icon::custom("forge-anvil")`, an icon that the application's asset module registers (see [Icons](panel.md#icons)). An option that shows a color takes a `halogen::Color`, such as `Color::Info`.
 
-Every field shares more options, each with a section of its own: its [default](#defaults), the [rules](#validation) that don't depend on text, numbers or dates, [who sees and changes](#who-sees-and-changes-a-field) the field, its [conditions](#conditions), the [transforms](#derived-and-transformed-values) of its value, and its [live hook](#live-fields). The panel sets a few defaults of every form's fields, such as whether text is trimmed and pickers show seconds, which a field's own options override (see [Form defaults](panel.md#form-defaults)).
+Every field shares more options, each with a section of its own: its [default](#defaults), the [rules](#validation) that don't depend on text, numbers or dates, whether it is [validated as the user leaves it](#validating-as-the-user-goes), [who sees and changes](#who-sees-and-changes-a-field) the field, its [conditions](#conditions), the [transforms](#derived-and-transformed-values) of its value, and its [live hook](#live-fields). The panel sets a few defaults of every form's fields, such as whether text is trimmed, whether pickers show seconds and whether fields validate as the user leaves them, which a field's own options override (see [Form defaults](panel.md#form-defaults)).
+
+### The required mark
+
+The label of a field that the page requires ends with a mark, an asterisk that screen readers skip, followed by the word "required" that only they read. The mark follows what the page requires: a field that is `required()` everywhere, one that `required_on(Operation::Create)` requires on the create page alone, and one whose [condition](#conditions) or [live hook](#live-fields) requires it as the user fills the form in, which gains and loses its mark as the condition changes. The input itself carries `required`, so assistive technology announces it, while the browser leaves the check to the server. A field with a hidden label shows no mark, and `without_required_mark()` leaves it out of a field whose requirement goes without saying.
+
+### Hints, helper text and slots
+
+`helper_text` and `hint` take words, or a `halogen::form::Text`: `Text::markdown("Starts with `https://`")` renders Markdown, its links, emphasis, code and lists, into HTML on the server, which sanitizes it with the [rich editor's](#files-and-rich-content) allow-list before any page receives it, so the browser never renders a `<script>` or a `javascript:` link from it. A single paragraph shows as a line of text. The hint's text and icon take `hint_color`, and `hint_icon_tooltip` gives the icon a tooltip that a keyboard reaches as well as a pointer. Both the helper text and the hint describe the input to screen readers.
+
+Slots add more beside the field, each built with `halogen::form::Slot`. `after_label` shows a slot after the label, before the hint, and `below_content` one under the input, after the helper text. `Slot::text(..)` shows words or Markdown, `Slot::icon(..)` an icon, and both take `with_icon` and `color`. `Slot::character_count()` counts the characters of the value as the user types, out of the field's `max_length` when it has one, as in "42 / 500", and turns red past it; it goes under the input alone, so `after_label(Slot::character_count())` panics as the panel builds the form. Each call adds one slot.
+
+A post's canonical URL says, in Markdown and in the information color, that only the import sets it, with a tooltip that tells why, and its excerpt counts toward its 500 characters:
+
+```rust
+# use app::*;
+use halogen::form::{Form, Section, Slot, Text, TextInput, Textarea};
+use halogen::table::{Table, TextColumn};
+use halogen::{Color, Icon};
+
+use crate::models::{Post, PostPolicy, Stage};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255),
+            Textarea::new(Post::excerpt)
+                .rows(3)
+                .max_length(500)
+                .required_if(Post::stage, Stage::Ready)
+                .helper_text("The teaser under the headline, which a post needs before it's ready.")
+                .below_content(Slot::character_count()),
+            Section::new("Search engines").collapsed().schema((TextInput::new(Post::canonical_url)
+                .label("Canonical URL")
+                .url()
+                .disabled()
+                .hint(Text::markdown("Set on **import**"))
+                .hint_color(Color::Info)
+                .hint_icon(Icon::Lock)
+                .hint_icon_tooltip("An imported post points search engines at the address where it first ran."),)),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
 
 ### Actions beside a field
 
@@ -194,7 +247,7 @@ A value that the column doesn't take, from `default` or from `default_with`, is 
 
 ## Text
 
-`TextInput` takes one line. `email()`, `tel()` and `url()` make it an input of that kind, whose format the server checks as well, and `password()` masks what the user types. On a text column, `numeric()` and `integer()` require a number that the column keeps as text.
+`TextInput` takes one line. `email()`, `tel()` and `url()` make it an input of that kind, whose format the server checks, and `password()` masks what the user types. On a text column, `numeric()` and `integer()` require a number that the column keeps as text.
 
 A number column gets a number input, and a column of any Rust integer type, from `i8` to `u64` and `usize`, asks for a whole number. Its bounds are written in the column's own number type, as `min_value(1)` on an `i32` column or `min_value(0.5)` on an `f64` one. `multiple_of` has the server check a step, while `step` only sets the browser's arrows, and `gt`, `gte`, `lt` and `lte` compare the number with another number field's. JavaScript holds integers exactly only up to 2<sup>53</sup>, so a larger one, such as a big `u64` key, reaches the browser as text, and every field and filter reads it back in either form.
 
@@ -204,12 +257,12 @@ A `PasswordHash` column always takes a password input. The column's setter hashe
 
 `Textarea` takes several lines. `rows(3)` sets how many show, and `autosize()` grows it with its text, so that it never scrolls. `TextInput`, `Textarea` and `MarkdownEditor` take the text rules of [Validation](#validation).
 
-A venue's form uses most of the text options, and a post's excerpt grows as the writer types:
+A venue's form uses most of the text options, and a post's excerpt grows as the writer types and counts its characters:
 
 ```rust
 # use app::*;
 use halogen::Icon;
-use halogen::form::{Form, Select, TextInput, Textarea};
+use halogen::form::{Form, Select, Slot, TextInput, Textarea};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, Stage, Venue, VenuePolicy};
@@ -251,7 +304,8 @@ impl PostResource {
                 .rows(3)
                 .autosize()
                 .max_length(500)
-                .required_if(Post::stage, Stage::Ready),
+                .required_if(Post::stage, Stage::Ready)
+                .below_content(Slot::character_count()),
         ))
     }
 
@@ -471,7 +525,7 @@ impl PostResource {
 
 A day and a wall time have no zone. A `civil::DateTime` column gets a wall time from the picker, a date and a time of day that no time zone moves, and a `civil::Date` column gets a day. `DatePicker` picks a day too: it is `DateTimePicker` with `without_time()`. A day picked for a `Timestamp` column is stored as its midnight UTC, so that it reads the same in every zone, and one picked for a `civil::DateTime` column as its midnight. `timezone` on a `civil::Date` or `civil::DateTime` column therefore panics as the panel builds the form.
 
-`min_date` and `max_date` bound the days that the picker offers, and the server holds a save to the same bounds. It takes an instant's day in the picker's zone and a wall time's day as it stands, and a picker without the time compares the day it picked. `after`, `after_or_equal`, `before` and `before_or_equal` have the server compare the value with another date field's. For a `civil::Time` column, `TimePicker` picks a time of day.
+`min_date` and `max_date` bound the days that the picker offers, and the server holds a save to the same bounds. It takes an instant's day in the picker's zone and a wall time's day as it stands, and a picker without the time compares the day it picked. `after_date(Date::Now)` and `before_date(Date::Now)` require a moment after or before the one at which the server validates, and `Date::Today` a day after or before today in the picker's zone, which suits a time to come, such as a newsletter's send time. The server reads the time through Laravel for Rust's clock, so a test that travels in time moves it too. `after`, `after_or_equal`, `before` and `before_or_equal` have the server compare the value with another date field's. For a `civil::Time` column, `TimePicker` picks a time of day.
 
 A `DateTimePicker` and a `TimePicker` show the seconds unless the panel's [form defaults](panel.md#form-defaults) leave them out. `without_seconds()` leaves them out of one picker, and `seconds()` shows them on one picker of a panel that leaves them out; without the seconds, the time that the picker writes has none. The Forge's panel sets every picker to the minute with `FormDefaults::new().without_seconds()`, since its posts, meetups, agenda slots and issues are scheduled to the minute.
 
@@ -536,7 +590,7 @@ A `FileUpload` sends each file as soon as the user picks it, to `{panel}/uploads
 
 The edit and View pages preview the files, and those on a private disk through signed URLs that last 30 minutes. The disk named `public` is public and every other disk private, unless `visibility(FileVisibility::Public)` or `FileVisibility::Private` says otherwise. On a list column, a `FileUpload` takes several files, and `reorderable()` lets the user put them in order, as a venue's photos are, whose first one leads on the website.
 
-A `RichEditor` is a TipTap editor that writes HTML to a text column, or TipTap's JSON document to a `Json<Value>` column. The server sanitizes every save against the elements, attributes and URL schemes that the editor writes, whatever the browser sends, so a `<script>`, an `onerror` attribute or a `javascript:` link never reaches the database. Its images upload as a `FileUpload`'s files do, as images of up to 12 MB on the default disk unless the `file_attachments_*` options say otherwise, and the content keeps each image's path in `data-id`. A save rejects an ID that is neither an upload of the field nor an image that the record already holds, and deletes the images that it removed from the content.
+A `RichEditor` is a TipTap editor that writes HTML to a text column, or TipTap's JSON document to a `Json<Value>` column. The server sanitizes every save against the elements, attributes and URL schemes that the editor writes, whatever the browser sends, so a `<script>`, an `onerror` attribute or a `javascript:` link never reaches the database. The same allow-list sanitizes the Markdown of a field's [hint, helper text and slots](#hints-helper-text-and-slots). Its images upload as a `FileUpload`'s files do, as images of up to 12 MB on the default disk unless the `file_attachments_*` options say otherwise, and the content keeps each image's path in `data-id`. A save rejects an ID that is neither an upload of the field nor an image that the record already holds, and deletes the images that it removed from the content.
 
 A `MarkdownEditor` stores the Markdown as written, raw HTML included. Its preview renders it with marked and sanitizes the HTML with DOMPurify; wherever your application renders it, sanitize it too.
 
@@ -622,7 +676,7 @@ A `Repeater` edits a list of items, each of which fills a small form of its own.
 
 ```rust
 # use app::*;
-use halogen::form::{Form, Repeater, TextInput, TimePicker, Toggle, field};
+use halogen::form::{Form, Repeater, TextInput, TimePicker, Toggle};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
@@ -644,9 +698,7 @@ impl MeetupResource {
                             .max_length(39)
                             .prefix("github.com/"),
                         Toggle::new(Speaker::keynote),
-                        TextInput::new(Speaker::email)
-                            .email()
-                            .required_when(field(Speaker::keynote).is_true()),
+                        TextInput::new(Speaker::email).email().required_if_accepted(Speaker::keynote),
                     ))
                 })
                 .item_label(Speaker::name)
@@ -788,14 +840,14 @@ A layout arranges the components it holds and writes nothing of its own. Its fie
 | `Tabs::new().tab(Tab::new("Profile").icon(..).schema(..))` | One tab at a time, with the open tab kept in the `?tab=` query string, and with `vertical()` the list of tabs at their side. After a failed save, a tab shows its count of errors, which screen readers hear with its label, as "Profile, 1 error". |
 | `Wizard::new().step(Step::new("Compose").description(..).schema(..))` | One step at a time, with the step kept in `?step=`, and the form submitted from the last one. When a save's errors belong to an earlier step, the wizard goes back to it. |
 
-Every layout takes the grid options `column_span`, `column_span_full` and `column_start`.
+Every layout takes the grid options `column_span`, `column_span_full` and `column_start`. `Section`, `Grid`, `Fieldset`, `Group` and `Tabs` take `inline_label()`, which sets the label of each field they hold beside its input from the `sm` breakpoint up, in a third of the row, with the input, its helper text and its error in the other two thirds. Below `sm`, the labels go back above their inputs, so a phone keeps the whole width for the input. A short form of settings reads best this way, as The Forge's Settings page lays out its publication's name, tagline and contact address.
 
 A post's form sets its stage and tags side by side from `md` up and folds its publishing and its search settings into sections, and a venue's address sits in a fieldset with the action that finds it on the map:
 
 ```rust
 # use app::*;
 use halogen::form::{
-    Actions, Breakpoints, DateTimePicker, Derive, Fieldset, Form, Grid, Section, Select, TextInput, Toggle, field,
+    Actions, Breakpoints, DateTimePicker, Derive, Fieldset, Form, Grid, Section, Select, Text, TextInput, Toggle, field,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon};
@@ -842,7 +894,7 @@ impl PostResource {
                     .label("Canonical URL")
                     .url()
                     .disabled()
-                    .hint("Set on import")
+                    .hint(Text::markdown("Set on **import**"))
                     .hint_icon(Icon::Lock),
             )),
         ))
@@ -876,13 +928,13 @@ impl VenueResource {
 # fn main() {}
 ```
 
-A `Wizard`'s "Next" sends the step's fields to the form's own `store` or `update` route as a [Precognition](https://laravel.com/docs/precognition) request: the server authorizes it as it would the save, validates only those fields, and stops before it writes. Precognition requests are throttled to 60 a minute per user. A form with a wizard shows its buttons in the wizard's last step rather than in the [sticky bar](resources.md#saving-the-form) of the other forms. An editor composes a newsletter issue, then schedules it:
+A `Wizard`'s "Next" sends the step's fields to the form's own `store` or `update` route as a [Precognition](https://laravel.com/docs/precognition) request: the server authorizes it as it would the save, validates only those fields, and stops before it writes. Precognition requests are throttled to 60 a minute per user. A form with a wizard shows its buttons in the wizard's last step rather than in the [sticky bar](resources.md#saving-the-form) of the other forms. An editor composes a newsletter issue, then schedules it for a time to come:
 
 ```rust
 # use app::*;
 use halogen::form::{
-    Callout, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step, TextInput, Wizard,
-    field,
+    Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step, TextInput,
+    Wizard, field,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::{Icon, Status};
@@ -926,6 +978,7 @@ impl IssueResource {
                         DateTimePicker::new(Issue::send_at)
                             .label("Send at")
                             .timezone("Asia/Ho_Chi_Minh")
+                            .after_date(Date::Now)
                             .visible_when(field(Issue::status).eq("scheduled"))
                             .required_when(field(Issue::status).eq("scheduled")),
                     )),
@@ -1006,13 +1059,18 @@ Every rule of a field runs on the server, in Laravel for Rust's validator:
 
 | Rules | What they check |
 |---|---|
-| `required()`, `required_on(Operation::Create)` | That the field has a value, on every page or on one. [Conditions](#conditions) add `required_when`, and `required_if(Post::stage, Stage::Ready)` is a `required_when(field(Post::stage).eq(..))` whose value the column types. Text that is only whitespace has no value once the field [trims](#trimming-and-stripping) it. |
+| `required()`, `required_on(Operation::Create)` | That the field has a value, on every page or on one. Text that is only whitespace has no value once the field [trims](#trimming-and-stripping) it. |
+| `required_if(Post::stage, Stage::Ready)`, `required_unless`, `required_with(Post::title)`, `required_without`, `required_if_accepted(Speaker::keynote)` | That the field has a value while another field equals a value, doesn't, has a value, has none, or is switched on, as Laravel's rules of those names do. Each is a [condition](#conditions) that the browser evaluates too, so the field's [mark](#the-required-mark) shows as the other field changes; `required_if` and `required_unless` type the value by the column, and `required_if_accepted` takes a `bool` column. Calls add up, and any one of them requires the field. |
 | `unique()`, `unique_where(\|rule\| ..)` | That no other row of the model's table, on its connection, holds the value, leaving out the record being edited. `unique_where` narrows the rows it compares through laravel-rust's `Unique` builder. |
-| `min_length`, `max_length`, `length`, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `ip`, `json`, `hex_color`, `one_of`, `not_one_of` | The length of the text, its shape, or its value. |
-| `confirmed()`, `same(User::email)`, `prohibited()`, `prohibited_if`, `prohibited_unless`, `prohibits` | The value against the values of other fields, each named by its typed column; `confirmed()` compares `password` with the `password_confirmation` field, which is most often an [extra input](resources.md#extra-inputs) of the resource. Numbers and dates compare in their own ways (see [Text](#text) and [Dates and times](#dates-and-times)). |
-| `rule(Rule::starts_with(["https://"]))` | Whatever another `laravel::validation::Rule` checks. |
+| `exists_in(Category::id)`, `exists_in_where(Category::id, \|rule\| ..)` | That some row of another model's table holds the value in that column, which the column's type checks at compile time. `exists_in_where` narrows the rows through laravel-rust's `Exists` builder, as in `\|rule\| rule.filter(Category::parent_id.is_null())`. A field that chooses a related record does better as a [relationship select](#relationships), which offers only the records that the user may choose. |
+| `min_length`, `max_length`, `length`, `regex`, `not_regex`, `alpha`, `alpha_num`, `alpha_dash`, `ascii`, `uuid`, `ulid`, `ip`, `ipv4`, `ipv6`, `mac_address`, `json`, `hex_color`, `one_of`, `not_one_of` | The length of the text, its shape, or its value. |
+| `starts_with(["https://"])`, `ends_with`, `doesnt_start_with`, `doesnt_end_with` | That the text starts or ends with one of the values, or with none of them. |
+| `confirmed()`, `same(User::email)`, `different(User::email)`, `prohibited()`, `prohibited_if`, `prohibited_unless`, `prohibits` | The value against the values of other fields, each named by its typed column; `confirmed()` compares `password` with the `password_confirmation` field, which is most often an [extra input](resources.md#extra-inputs) of the resource. Numbers and dates compare in their own ways (see [Text](#text) and [Dates and times](#dates-and-times)). |
+| `rule(Rule::lowercase())` | Whatever another `laravel::validation::Rule` checks. |
 
-`validation_attribute("stream address")` names the field in its messages, and `validation_message(RuleKind::Unique, "..")` rewords one kind of rule. To spare the user a round trip, the browser checks `required`, the length limits, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `hex_color`, a number's bounds and step, and the input types before the server does. It compiles a `regex` with JavaScript's `v` flag, so anchor the pattern and escape a `-` that ends a character class. A `rule(..)` runs on the server alone. Rules that need the acting user or the record go in the resource's [`rules`](resources.md#rules-that-need-the-user).
+`validation_attribute("stream address")` names the field in its messages, and `validation_message(RuleKind::Unique, "..")` rewords one kind of rule. A `regex` or `not_regex` pattern that doesn't compile stops the panel's boot. Rules that need the acting user or the record go in the resource's [`rules`](resources.md#rules-that-need-the-user).
+
+Every form of the panel turns the browser's own validation off, so the user never meets its bubbles in the browser's words and language. The server's errors show under their fields, each linked to its input for screen readers, and the page moves the focus to the first one. To spare the user a round trip, the browser still knows a field's `required`, its length limits, its `pattern`, a number's bounds and step, and the input types, which assistive technology announces and which mobile keyboards follow. A `regex` reaches the browser as a pattern compiled with JavaScript's `v` flag, so anchor the pattern and escape a `-` that ends a character class. While a save is on its way, its button shows a spinner over its label, keeps its width, and stays focused but disabled, so the form can't submit twice.
 
 No two top-level categories of The Forge share a name, a category's slug keeps clear of the website's own paths, and a staff member types a password twice, in a confirmation that no column stores:
 
@@ -1039,7 +1097,8 @@ impl CategoryResource {
                 .required()
                 .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
                 .not_one_of(["feed", "search", "admin"])
-                .unique(),
+                .unique()
+                .live_validation(),
         ))
     }
 
@@ -1067,7 +1126,7 @@ impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((
             TextInput::new(User::name).required().max_length(255),
-            TextInput::new(User::email).email().required().unique(),
+            TextInput::new(User::email).email().required().unique().live_validation(),
             TextInput::new(User::password)
                 .password()
                 .revealable()
@@ -1086,6 +1145,12 @@ impl StaffResource {
 }
 # fn main() {}
 ```
+
+### Validating as the user goes
+
+A field with `live_validation()` asks the server about its value once the user leaves it after changing it, so that its error shows before the form is submitted, as a category's taken slug or a staff member's taken email does. The request is a [Precognition](https://laravel.com/docs/precognition) request to the form's own `store` or `update` route, which names that field alone: the server authorizes it as it would the save, validates the field by every rule it has, `unique` included, against the values that the save would send, and stops before it writes. The browser holds a request back while the user moves quickly between fields, and sends nothing for a value that the server has already seen. A field that the user hasn't changed sends nothing, and a field's error clears as soon as the server accepts its new value.
+
+`FormDefaults::new().live_validation()` makes every field of the panel's forms validate this way (see [Form defaults](panel.md#form-defaults)), and a field's `without_live_validation()` leaves it to the save. Live validation runs on the create and edit pages of resources, in a relation manager's form and on schema pages, while an action's modal leaves its fields to the run. The request is throttled with the other Precognition requests, at 60 a minute per user.
 
 ## Who sees and changes a field
 
@@ -1159,14 +1224,13 @@ Conditions are evaluated twice: by the browser while the user edits the form, wi
 
 `dehydrated_when_hidden()` keeps a field's value while a condition hides it: the form submits it, the server validates and writes it as it does a shown field's, and the other conditions read it. It suits a value that a later choice only takes out of sight, which the record keeps for when the choice changes back. A field that its page hides, or that is disabled or read-only, still submits nothing.
 
-A condition on a layout shows and hides every component it holds, as the `Group` below does with an online meetup's stream. A `Callout` with a condition shows its notice only while the condition holds, as the meetup's warns once the sponsors' seats fill the whole capacity:
+A condition on a layout shows and hides every component it holds, as the `Group` below does with an online meetup's stream, whose address starts with `https://`. A `Callout` with a condition shows its notice only while the condition holds, as the meetup's warns once the sponsors' seats fill the whole capacity:
 
 ```rust
 # use app::*;
 use halogen::Status;
 use halogen::form::{Callout, Form, Group, Select, TextInput, Toggle, field};
 use halogen::table::{Table, TextColumn};
-use laravel::validation::Rule;
 
 use crate::models::{Meetup, MeetupPolicy, Venue};
 
@@ -1192,7 +1256,7 @@ impl MeetupResource {
                     TextInput::new(Meetup::stream_url)
                         .label("Stream URL")
                         .url()
-                        .rule(Rule::starts_with(["https://"]))
+                        .starts_with(["https://"])
                         .validation_attribute("stream address")
                         .required(),
                 )),
@@ -1354,12 +1418,12 @@ A hook reads and changes the form as the browser has it, one typed column at a t
 | `get(Meetup::venue_id)` | Returns the field's value, typed as its field writes it, or `None` when the state holds no value that fits the column, as for a field hidden from the user. An empty `Option` column reads `Some(None)`. |
 | `set(Meetup::capacity, 120)` | Sets the field's value, which the page shows as if the user had typed it. |
 | `set_options(Meetup::level, [(Level::Open, "Open to all")])?` | Swaps the options that a select offers, server-loaded ones included. A save still checks the choice against the select's own options, so the swap can narrow them but never widen them. |
-| `set_hidden`, `set_required`, `set_disabled` | Hides, requires or disables the field on the page, or undoes it. A field that a hook hides or disables submits nothing. |
+| `set_hidden`, `set_required`, `set_disabled` | Hides, requires or disables the field on the page, or undoes it. A field that a hook hides or disables submits nothing, and one that it requires gains its [mark](#the-required-mark). |
 | `operation()` | Returns the page that the form is on: `Operation::Create` or `Operation::Edit`. |
 
 A live field sends the state each time its value changes; that is `live()`, the default. `live_on_blur()` sends it once the user leaves the field after changing it, and `live_debounced(Duration::from_millis(500))` once the value has stopped changing for that long, which suits a text input. These options do nothing on a field without `after_state_updated`.
 
-The state goes to `{panel}/{resource}/form-state`, a route that writes nothing and authorizes a request as the page's save would: on the create page with the policy's `create`, and on the edit page with its `update` of the record, within the resource's query scope. A user who may not save the form gets a `403`, and a record outside the scope is a `404`. The hook reads only the fields that the page shows the user, and what it sets reaches only the fields that the user may change, so a field that the user may not change isn't live for them. The throttle of live validation covers these requests too, at 60 a minute per user.
+The state goes to `{panel}/{resource}/form-state`, a route that writes nothing and authorizes a request as the page's save would: on the create page with the policy's `create`, and on the edit page with its `update` of the record, within the resource's query scope. A user who may not save the form gets a `403`, and a record outside the scope is a `404`. The hook reads only the fields that the page shows the user, and what it sets reaches only the fields that the user may change, so a field that the user may not change isn't live for them. These requests share the throttle of [live validation](#validating-as-the-user-goes), at 60 a minute per user.
 
 The page keeps the user's edits and the saves in order. A field that the user edits while a change is on its way keeps what they typed, and the page drops an answer that a later change or a save has overtaken. A save first sends a change that is still waiting out its debounce, and goes once the changes before it are answered, so that the form saves what the hook set; a change waits for a save the same way.
 
