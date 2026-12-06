@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{b as t,sr as n}from"./app-DEjOTz5U.js";import{r}from"./icon-runtime-B1QTy6HN.js";var i=e(r(),1);function a(){let{panel:e,translations:r}=t().props;return(0,i.useMemo)(()=>n({panel:e,translations:r}),[e?.locale,r])}export{a as t};

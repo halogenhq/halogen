@@ -1,1 +1,1 @@
-export{E as loadAssetModules,D as registerHalogenComponent,O as registerHalogenIcon,k as registerHalogenPage,A as registeredComponent,j as registeredIcon,M as registeredPage}from"../assets/app-DEjOTz5U.js";
+export{k as defineHalogenElement,A as loadAssetModules,j as registerHalogenComponent,M as registerHalogenElement,N as registerHalogenIcon,P as registerHalogenPage,F as registeredComponent,I as registeredElement,L as registeredIcon,R as registeredPage}from"../assets/app-Bj4X32xK.js";
