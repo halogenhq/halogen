@@ -4,7 +4,7 @@
 
 use app::admin::actions::{ChangeAuthor, Publish, PublishInput, PublishSelected, SyncPartnerFeed};
 use app::admin::resources::{CommentResource, PostResource};
-use app::models::{Comment, Post, Stage, User};
+use app::models::{Comment, Post, Role, Stage, User};
 use halogen::action::ActionName;
 use halogen::action::{DeleteAction, EditAction, ViewAction};
 use halogen::testing::prelude::*;
@@ -101,6 +101,16 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
         .assert_halogen()
         .assert_header_action_hidden::<SyncPartnerFeed>()
         .equals("actionStates.import", json!({}))
+        .equals("actionStates.export", json!({}));
+
+    // A viewer, who writes no post, reads and exports the list but imports nothing.
+    let viewer = User::factory().role(Role::Viewer).create().await?;
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&viewer)
+        .await
+        .assert_halogen()
+        .missing("actionStates.import")
         .equals("actionStates.export", json!({}));
 
     // The create page's header shows nothing.

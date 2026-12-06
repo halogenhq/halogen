@@ -438,6 +438,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     ));
                 }
             }
+            if self.database_notifications.is_none() {
+                if resource.importer().is_some() {
+                    problems.push(format!(
+                        "the `{}` resource's import tells its user how it went in a database notification: add                          `database_notifications` to the panel",
+                        resource.slug(),
+                    ));
+                }
+                if resource.has_queued_export() {
+                    problems.push(format!(
+                        "the `{}` resource's export is queued, or writes an XLSX file, whose link a database                          notification sends: add `database_notifications` to the panel",
+                        resource.slug(),
+                    ));
+                }
+            }
         }
         if let Err(problem) = self.translator.panel_locale(&self.locale) {
             problems.push(problem);

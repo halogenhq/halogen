@@ -8,6 +8,7 @@ use crate::events::{ImportStarted, dispatch_security};
 use crate::export::owner;
 use crate::http::{PanelUser, throttle};
 use crate::import::{QueuedImport, csv};
+use crate::resource::ResourceAbility;
 use crate::schema::Status;
 use crate::{Notification, Panel};
 
@@ -32,8 +33,9 @@ pub struct StoreImport {
 /// lacks a column that the import requires is a `422`, before any row is written. Its rows then wait
 /// on the files disk for the queue batch that writes them, and the list opens again with a toast.
 ///
-/// The user must be allowed to list the records: each row is then authorized as the create or the
-/// update that it is. Each user starts at most five imports a minute.
+/// The policy's `import`, or else its `create`, must let the user import, before anything else is
+/// read: each row is then authorized as the create or the update that it is. Each user starts at most
+/// five imports a minute.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -42,15 +44,10 @@ pub async fn store<U: PanelUser>(
 ) -> laravel::Result<Redirect> {
     let resource = panel.find(&slug)?;
     let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
-    if !resource.can_view_any(&user).await? {
+    if !resource.can(&user, ResourceAbility::Import).await? {
         return Err(laravel::abort(403));
     }
     throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await?;
-    if panel.database_notifications.is_none() {
-        return Err(laravel::Error::msg(
-            "an import sends how it went in a database notification: add `database_notifications` to the panel",
-        ));
-    }
     let invalid = |key: &str, replacements: &[(&str, &dyn std::fmt::Display)]| {
         laravel::Error::from(InvalidInput::new().with("file", panel.trans(key, replacements)))
     };
@@ -113,12 +110,13 @@ pub mod failures {
     use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, is_id};
     use crate::import::failures_name;
+    use crate::resource::ResourceAbility;
 
     /// Downloads the rows that an import didn't write, with why: `GET
     /// {panel}/{resource}/imports/{import}/failures`, the link of the notification that the import
     /// sent. The file sits in the user's own directory for the resource, so that another user's is a
-    /// `404`, as is one of a resource whose records the user may no longer list, even through the URL
-    /// of a resource whose records they may.
+    /// `404`, as is one of a resource whose records the user may no longer import, even through the
+    /// URL of a resource whose records they may.
     pub async fn show<U: PanelUser>(
         panel: Inject<Panel<U>>,
         Authenticated(user): Authenticated<U>,
@@ -128,7 +126,7 @@ pub mod failures {
         let Some(importer) = resource.importer() else {
             return Err(laravel::abort(404));
         };
-        if !is_id(&import) || !resource.can_view_any(&user).await? {
+        if !is_id(&import) || !resource.can(&user, ResourceAbility::Import).await? {
             return Err(laravel::abort(404));
         }
         let path = file_path(&owner(&user), resource.slug(), &failures_name(&import));

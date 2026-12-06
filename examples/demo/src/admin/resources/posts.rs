@@ -481,10 +481,16 @@ impl PostResource {
             .empty_state_action::<SyncPartnerFeed>()
     }
 
-    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners: what
-    /// the list shows, with each syndicated post's original URL.
+    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners, who
+    /// pick its columns in the export's dialog: what the list shows, its author and comment count
+    /// among them, with each syndicated post's original URL and its tags.
     fn export(action: ExportAction<Post>) -> ExportAction<Post> {
-        action.columns([ExportColumn::new(Post::canonical_url).label("Original URL")])
+        action.columns((
+            ExportColumn::new(Post::canonical_url).label("Original URL"),
+            ExportColumn::relationship(Post::tags, Tag::name)
+                .label("Tags")
+                .separator("; "),
+        ))
     }
 
     /// The partners' syndicated articles, from the spreadsheet their feeds export: each is filed by its

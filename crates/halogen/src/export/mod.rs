@@ -2,16 +2,22 @@
 //! writes and the panel's notifications link to.
 //!
 //! A resource that has `fn export(action: ExportAction<Post>) -> ExportAction<Post>` offers its list's
-//! records for download, as the list's search, filters, tab and sort select them, among those of its
-//! `query` scope that the policy's `view_any` lets the user list. The rows are read a page at a time
-//! and sent as they are written, so the export needs no queue worker, no table of its own and no
-//! notification, and never holds the whole file in memory.
+//! records for download: the Export button opens a dialog of the columns to write, checked as the
+//! table shows them, the formats that the action allows and how many records the list matches. The
+//! export writes the records that the list's search, filters, tab and sort select, among those of the
+//! resource's `query` scope, or the records selected in the table, through [`ExportBulkAction`]. The
+//! policy's `export` method, or its `view_any` without one, decides who may export
+//! ([`ResourceAbility::Export`](crate::ResourceAbility::Export)), on the button, on every request and
+//! in every job.
 //!
-//! An export above the row cap, an export that is [`queued`](ExportAction::queued) and an XLSX export
-//! run over a queue batch instead, when the panel has database notifications: the file waits on the
-//! panel's files disk, or the action's [`file_disk`](ExportAction::file_disk), and a notification
-//! links its initiator, and only them, to it (see [`QueuedExport`]).
+//! The rows are read a page at a time and sent as they are written, so the export needs no queue
+//! worker, no table of its own and no notification, and never holds the whole file in memory. An
+//! export above the row cap, an export that is [`queued`](ExportAction::queued) and an XLSX export
+//! run over a queue batch instead: the file waits on the panel's files disk, or the action's
+//! [`file_disk`](ExportAction::file_disk), and a database notification links its initiator, and only
+//! them, to it (see [`QueuedExport`]).
 
+mod bulk;
 mod column;
 pub(crate) mod csv;
 mod queued;
@@ -22,15 +28,20 @@ use std::time::{Duration, Instant};
 
 use laravel::http::Download;
 use laravel::stream::{BoxStream, TryStreamExt, try_stream};
+use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use column::{ExportColumn, Sheet};
+pub use bulk::ExportBulkAction;
+pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
 pub use queued::QueuedExport;
 pub(crate) use queued::{DIRECTORY, file_path, owner, work_directory};
 
+use crate::http::PanelUser;
+use crate::model_column::RelationKey;
 use crate::resource::TableQuery;
 use crate::table::Table;
+use crate::{Panel, schema};
 
 /// The most rows an export streams, unless [`ExportAction::max_rows`] sets another.
 pub const MAX_ROWS: u64 = 50_000;
@@ -84,6 +95,30 @@ impl ExportFormat {
             Self::Xlsx => false,
         }
     }
+
+    fn to_schema(self) -> schema::ExportFormat {
+        match self {
+            Self::Csv => schema::ExportFormat::Csv,
+            #[cfg(feature = "xlsx")]
+            Self::Xlsx => schema::ExportFormat::Xlsx,
+        }
+    }
+}
+
+/// What the user asks of an export, as the export's dialog sends it to `POST {resource}/exports`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExportRequest {
+    /// The list's search, filters, tab and sort, which select the records and their order.
+    pub query: TableQuery,
+    /// The names of the columns to write, in any order: the file keeps the sheet's. None writes those
+    /// that the dialog starts with checked.
+    pub columns: Option<Vec<String>>,
+    /// The kind of file, or the first that the action allows.
+    pub format: Option<ExportFormat>,
+    /// The route keys of the records selected in the table, which [`ExportBulkAction`] exports among
+    /// those that the query selects: at most the table's `max_selectable_records`. None exports every
+    /// record that the query selects.
+    pub keys: Option<Vec<String>>,
 }
 
 /// The export of a resource's list, which its `fn export` configures.
@@ -91,21 +126,26 @@ impl ExportFormat {
 /// ```ignore
 /// fn export(action: ExportAction<Post>) -> ExportAction<Post> {
 ///     action
-///         .columns([ExportColumn::new(Post::canonical_url).label("Original URL")])
+///         .columns((
+///             ExportColumn::new(Post::canonical_url).label("Original URL"),
+///             ExportColumn::relationship(Post::tags, Tag::name).label("Tags"),
+///         ))
 ///         .max_rows(20_000)
 /// }
 /// ```
 ///
-/// The file has the table's columns as the user sees them, with what [`ExportColumn`]s change, and a
-/// header row. Every cell of a CSV file that a spreadsheet would run as a formula starts with a single
-/// quote, unless its column opts out (D12).
+/// The file has the columns that the user checks in the dialog, among the table's columns as the user
+/// sees them and those that [`ExportColumn`]s add, and a header row. Every cell of a CSV file that a
+/// spreadsheet would run as a formula starts with a single quote, unless its column opts out (D12).
 pub struct ExportAction<M> {
     columns: Vec<ExportColumn<M>>,
+    relation_keys: Vec<RelationKey>,
     max_rows: u64,
     timeout: Duration,
     is_queued: bool,
-    format: ExportFormat,
+    formats: Vec<ExportFormat>,
     file_disk: Option<String>,
+    is_selected: bool,
 }
 
 impl<M: Send + Sync + 'static> ExportAction<M> {
@@ -114,18 +154,38 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     pub fn new() -> Self {
         Self {
             columns: Vec::new(),
+            relation_keys: Vec::new(),
             max_rows: MAX_ROWS,
             timeout: TIMEOUT,
             is_queued: false,
-            format: ExportFormat::Csv,
+            formats: vec![ExportFormat::Csv],
             file_disk: None,
+            is_selected: true,
+        }
+    }
+
+    /// The export that `#[halogen::resource]` builds, which names its relation columns by `keys`,
+    /// read from the paths of their relations in the resource's `table()` and `export()`.
+    pub fn with_relation_keys(keys: impl IntoIterator<Item = RelationKey>) -> Self {
+        Self {
+            relation_keys: keys.into_iter().collect(),
+            ..Self::new()
         }
     }
 
     /// Changes how the export writes some columns, or adds columns that the table doesn't show (see
-    /// [`ExportColumn`]).
-    pub fn columns(mut self, columns: impl IntoIterator<Item = ExportColumn<M>>) -> Self {
-        self.columns.extend(columns);
+    /// [`ExportColumn`]). Pass a tuple to mix columns of several value types.
+    ///
+    /// # Panics
+    ///
+    /// When a relation column's relation has no name, because the export isn't a
+    /// `#[halogen::resource]`'s, or its `export()` doesn't write the relation as a path.
+    #[track_caller]
+    pub fn columns(mut self, columns: impl IntoExportColumns<M>) -> Self {
+        for mut column in columns.into_export_columns() {
+            column.column.name_relation(&self.relation_keys);
+            self.columns.push(column);
+        }
         self
     }
 
@@ -152,15 +212,37 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
 
     /// Exports over a queue batch whatever the list's size: the list opens again at once, and a
     /// database notification links the user to the file once it is written. The panel needs
-    /// database notifications (`Panel::database_notifications`).
+    /// database notifications (`Panel::database_notifications`), or it fails to boot.
     pub fn queued(mut self) -> Self {
         self.is_queued = true;
         self
     }
 
-    /// Sets the kind of file, [`ExportFormat::Csv`] by default. An XLSX export is queued.
-    pub fn format(mut self, format: ExportFormat) -> Self {
-        self.format = format;
+    /// Sets the kinds of file that the dialog offers, [`ExportFormat::Csv`] alone by default; the
+    /// first is chosen until the user picks another. An XLSX export is queued, so an export that
+    /// offers it needs the panel's database notifications, or the panel fails to boot.
+    ///
+    /// # Panics
+    ///
+    /// When `formats` is empty.
+    #[track_caller]
+    pub fn formats(mut self, formats: impl IntoIterator<Item = ExportFormat>) -> Self {
+        let mut chosen: Vec<ExportFormat> = Vec::new();
+        for format in formats {
+            if !chosen.contains(&format) {
+                chosen.push(format);
+            }
+        }
+        assert!(!chosen.is_empty(), "an export writes at least one kind of file");
+        self.formats = chosen;
+        self
+    }
+
+    /// Starts the dialog with every column unchecked, so that the user chooses each one. Otherwise
+    /// it starts with the columns that the table shows checked, but those that it hides until the
+    /// user shows them.
+    pub fn without_default_selection(mut self) -> Self {
+        self.is_selected = false;
         self
     }
 
@@ -182,25 +264,65 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         self.max_rows
     }
 
-    /// Whether every export is queued: the action is [`queued`](Self::queued), or writes XLSX.
-    pub fn is_queued(&self) -> bool {
-        self.is_queued || !self.format.is_streamed()
+    /// Whether an export may run over a queue batch whatever the list's size: the action is
+    /// [`queued`](Self::queued), or offers a format that can't stream, such as XLSX. The panel needs
+    /// database notifications to send the file's link then.
+    pub fn may_queue(&self) -> bool {
+        self.is_queued || self.formats.iter().any(|format| !format.is_streamed())
     }
 
-    /// The columns that the export writes from `table`, the table that the user sees.
+    /// Every column that the export may write from `table`, the table that the user sees.
     pub fn sheet(&self, table: &Table<M>) -> Sheet<M> {
-        Sheet::new(table, &self.columns)
+        Sheet::new(table, &self.columns, self.is_selected)
     }
 
-    /// The export of the `rows` records that `query` selects, whose `pages` it reads [`CHUNK_SIZE`] at a
-    /// time, with the relations that the sheet's columns show, and of at most
-    /// [`row_cap`](Self::row_cap) of them when it streams. `record` gives each record's JSON with the
-    /// values of those relation columns. `#[halogen::resource]` calls it.
+    /// The export as the dialog of a user who sees `table` offers it.
+    pub fn to_schema(&self, table: &Table<M>) -> schema::Exporter {
+        schema::Exporter {
+            columns: self.sheet(table).to_schema(),
+            formats: self.formats.iter().map(|format| format.to_schema()).collect(),
+        }
+    }
+
+    /// The columns that `request` chooses from `table`, the table that the user sees, and the kind of
+    /// file it asks for. A column that the sheet doesn't have, a choice of none, and a kind of file
+    /// that the action doesn't offer are a `422`.
+    pub async fn choose<U: PanelUser>(
+        &self,
+        table: &Table<M>,
+        request: &ExportRequest,
+    ) -> laravel::Result<(Sheet<M>, ExportFormat)> {
+        let panel = laravel::resolve::<Panel<U>>().await?;
+        let format = match request.format {
+            None => self.formats[0],
+            Some(format) if self.formats.contains(&format) => format,
+            Some(_) => {
+                let message = panel.trans("exports.format.unknown", &[]);
+                return Err(InvalidInput::new().with("format", message).into());
+            }
+        };
+        let sheet = self
+            .sheet(table)
+            .select(request.columns.as_deref())
+            .map_err(|refused| {
+                let message = match refused {
+                    Some(column) => panel.trans("exports.columns.unknown", &[("column", &column)]),
+                    None => panel.trans("exports.columns.required", &[]),
+                };
+                laravel::Error::from(InvalidInput::new().with("columns", message))
+            })?;
+        Ok((sheet, format))
+    }
+
+    /// The export of the `rows` records that `request` selects, as a `format` file of the columns of
+    /// `sheet`, whose `pages` it reads [`CHUNK_SIZE`] at a time, with the relations that the sheet's
+    /// columns show, and of at most [`row_cap`](Self::row_cap) of them when it streams. `record` gives
+    /// each record's JSON with the values of those relation columns. `#[halogen::resource]` calls it.
     pub fn prepare<F>(
         &self,
-        sheet: Sheet<M>,
+        (sheet, format): (Sheet<M>, ExportFormat),
         rows: u64,
-        query: TableQuery,
+        request: ExportRequest,
         mut pages: BoxStream<'static, laravel::Result<Vec<M>>>,
         record: F,
     ) -> Export
@@ -236,10 +358,10 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         Export {
             rows,
             max_rows,
-            is_queued: self.is_queued(),
-            format: self.format,
+            is_queued: self.is_queued || !format.is_streamed(),
+            format,
             file_disk: self.file_disk.clone(),
-            query,
+            request,
             columns,
             body: Box::pin(body),
         }
@@ -253,20 +375,20 @@ impl<M: Send + Sync + 'static> Default for ExportAction<M> {
 }
 
 /// An export ready to stream or to queue, which [`Resource::export`](crate::Resource::export)
-/// prepares once the user may list the records.
+/// prepares once the user may export the records.
 pub struct Export {
     rows: u64,
     max_rows: u64,
     is_queued: bool,
     format: ExportFormat,
     file_disk: Option<String>,
-    query: TableQuery,
+    request: ExportRequest,
     columns: Vec<queued::QueuedColumn>,
     body: BoxStream<'static, laravel::Result<String>>,
 }
 
 impl Export {
-    /// How many records the list's search, filters and tab match.
+    /// How many records the list's search, filters and tab, or the selection, match.
     pub fn rows(&self) -> u64 {
         self.rows
     }
@@ -276,12 +398,18 @@ impl Export {
         self.max_rows
     }
 
+    /// The kind of file the export writes.
+    pub fn format(&self) -> ExportFormat {
+        self.format
+    }
+
     /// Whether the list matches more records than the export streams.
     pub fn is_above_row_cap(&self) -> bool {
         self.rows > self.max_rows
     }
 
-    /// Whether the action queues every export, whatever the list's size.
+    /// Whether the export runs over a queue batch whatever the list's size: the action is queued, or
+    /// the file is a workbook.
     pub fn is_always_queued(&self) -> bool {
         self.is_queued
     }
@@ -311,7 +439,7 @@ impl Export {
         files_disk: Option<&str>,
     ) -> QueuedExport {
         let disk = self.file_disk.or_else(|| files_disk.map(str::to_owned));
-        QueuedExport::new(resource, user, self.query, self.columns, self.format, self.rows, disk)
+        QueuedExport::new(resource, user, self.request, self.columns, self.format, self.rows, disk)
     }
 }
 
@@ -328,9 +456,9 @@ mod tests {
 
     fn prepare(action: &ExportAction<Post>, table: &Table<Post>, rows: u64) -> Export {
         action.prepare(
-            action.sheet(table),
+            (action.sheet(table), ExportFormat::Csv),
             rows,
-            TableQuery::default(),
+            ExportRequest::default(),
             Box::pin(stream::iter([Ok(vec![Post])])),
             |_| Ok(json!({ "title": "Hello" })),
         )
@@ -365,12 +493,35 @@ mod tests {
 
     #[test]
     #[cfg(feature = "xlsx")]
-    fn a_queued_or_xlsx_export_is_queued_whatever_its_size() {
+    fn a_queued_export_or_one_that_offers_xlsx_may_queue_whatever_its_size() {
         let table = Table::<Post>::new();
         let queued = ExportAction::<Post>::new().queued();
-        assert!(queued.is_queued() && prepare(&queued, &table, 1).is_queued());
-        let xlsx = ExportAction::<Post>::new().format(ExportFormat::Xlsx);
-        assert!(xlsx.is_queued() && prepare(&xlsx, &table, 0).is_always_queued());
-        assert!(!ExportAction::<Post>::new().is_queued());
+        assert!(queued.may_queue() && prepare(&queued, &table, 1).is_queued());
+        let xlsx = ExportAction::<Post>::new().formats([ExportFormat::Csv, ExportFormat::Xlsx]);
+        assert!(xlsx.may_queue());
+        let workbook = xlsx.prepare(
+            (xlsx.sheet(&table), ExportFormat::Xlsx),
+            0,
+            ExportRequest::default(),
+            Box::pin(stream::iter([])),
+            |_| Ok(Value::Null),
+        );
+        assert!(workbook.is_always_queued());
+        assert!(!prepare(&xlsx, &table, 0).is_queued(), "its CSV file streams");
+        assert!(!ExportAction::<Post>::new().may_queue());
+    }
+
+    #[test]
+    #[cfg(feature = "xlsx")]
+    fn the_dialog_offers_the_formats_in_their_order_once_each() {
+        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+        let action = ExportAction::<Post>::new()
+            .formats([ExportFormat::Xlsx, ExportFormat::Csv, ExportFormat::Xlsx])
+            .without_default_selection();
+        let schema = serde_json::to_value(action.to_schema(&table)).unwrap();
+        assert_eq!(
+            schema,
+            json!({ "columns": [{ "name": "title", "label": "Title" }], "formats": ["xlsx", "csv"] })
+        );
     }
 }

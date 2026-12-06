@@ -444,6 +444,10 @@ pub struct Table {
     /// opens wherever the resource places it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub importer: Option<Importer>,
+    /// The export of the list's records, or of the selected ones, which the built-in `export`
+    /// action's dialog chooses the columns and the kind of file of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exporter: Option<Exporter>,
     /// The page sizes that the per-page selector offers, the only ones a request may ask for.
     #[serde(default)]
     pub pagination_page_options: Vec<u64>,
@@ -557,6 +561,43 @@ pub struct Importer {
     pub columns: Vec<ImportColumn>,
     /// The most rows that a file may hold.
     pub max_rows: u64,
+}
+
+/// An export of a list's records, whose dialog chooses its columns and its kind of file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Exporter {
+    /// The columns that the file may have, in its order.
+    pub columns: Vec<ExportColumn>,
+    /// The kinds of file that the dialog offers, the first chosen until the user picks another.
+    pub formats: Vec<ExportFormat>,
+}
+
+/// A column that an export may write, which the dialog offers as a checkbox.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ExportColumn {
+    /// The column's name, which the request's `columns` lists.
+    pub name: String,
+    /// The column's header in the file.
+    pub label: String,
+    /// Whether the dialog starts with the column checked.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub is_selected: bool,
+}
+
+/// A kind of file that an export writes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    /// A CSV file.
+    #[default]
+    Csv,
+    /// An Excel workbook.
+    Xlsx,
 }
 
 /// A column that an import writes, which the dialog maps to a column of the file.
@@ -820,6 +861,7 @@ mod tests {
                     }],
                     max_rows: 10_000,
                 }),
+                exporter: None,
                 pagination_page_options: vec![10, 25, 50],
                 default_pagination_page_option: 25,
                 max_selectable_records: 1000,

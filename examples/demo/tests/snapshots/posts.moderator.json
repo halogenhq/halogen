@@ -1045,6 +1045,82 @@
       ],
       "maxRows": 10000
     },
+    "exporter": {
+      "columns": [
+        {
+          "name": "id",
+          "label": "ID",
+          "isSelected": true
+        },
+        {
+          "name": "title",
+          "label": "Title",
+          "isSelected": true
+        },
+        {
+          "name": "slug",
+          "label": "Slug",
+          "isSelected": true
+        },
+        {
+          "name": "stage",
+          "label": "Stage",
+          "isSelected": true
+        },
+        {
+          "name": "user__name",
+          "label": "Author",
+          "isSelected": true
+        },
+        {
+          "name": "category__name",
+          "label": "Category",
+          "isSelected": true
+        },
+        {
+          "name": "published",
+          "label": "Published",
+          "isSelected": true
+        },
+        {
+          "name": "published_at",
+          "label": "Published at",
+          "isSelected": true
+        },
+        {
+          "name": "expires_on",
+          "label": "Expires on",
+          "isSelected": true
+        },
+        {
+          "name": "reading_time",
+          "label": "Reading time"
+        },
+        {
+          "name": "comments_count",
+          "label": "Comments",
+          "isSelected": true
+        },
+        {
+          "name": "created_at",
+          "label": "Created",
+          "isSelected": true
+        },
+        {
+          "name": "canonical_url",
+          "label": "Original URL",
+          "isSelected": true
+        },
+        {
+          "name": "tags__name",
+          "label": "Tags",
+          "isSelected": true
+        }
+      ],
+      "formats": [
+        "csv"
+      ]
+    },
     "paginationPageOptions": [
       10,
       25,

@@ -35,6 +35,7 @@ pub use column::ImportColumn;
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
 use crate::http::PanelUser;
+use crate::resource::ResourceAbility;
 use crate::schema::{self, Status};
 use crate::{ModelColumn, Notification, NotificationAction, Panel, Resource};
 
@@ -73,6 +74,7 @@ pub struct Importer {
     max_rows: u64,
     chunk_size: u64,
     resolve: Option<&'static str>,
+    is_update_only: bool,
     fills: Map<String, Value>,
     file_disk: Option<String>,
 }
@@ -86,6 +88,7 @@ impl<M: 'static> ImportAction<M> {
                 max_rows: MAX_ROWS,
                 chunk_size: CHUNK_SIZE,
                 resolve: None,
+                is_update_only: false,
                 fills: Map::new(),
                 file_disk: None,
             },
@@ -133,6 +136,19 @@ impl<M: 'static> ImportAction<M> {
     pub fn resolve_record<C: ModelColumn<M>>(mut self, column: C) -> Self {
         self.importer.resolve = Some(column.name());
         self
+    }
+
+    /// Updates the records that [`resolve_record`](Self::resolve_record) finds and creates none: a
+    /// row that finds no record fails, with its reason in the failures' file. The policy's `import`,
+    /// or else its `view_any`, decides who may start it, and each row's `update` authorizes it.
+    pub fn update_only(mut self) -> Self {
+        self.importer.is_update_only = true;
+        self
+    }
+
+    /// Whether the import only updates records, which [`update_only`](Self::update_only) sets.
+    pub fn is_update_only(&self) -> bool {
+        self.importer.is_update_only
     }
 
     /// Writes `value` to `column` when a row creates a record, as `"import"` to a subscriber's
@@ -183,6 +199,9 @@ impl<M: 'static> ImportAction<M> {
             if importer.columns[..index].iter().any(|other| other.name == column.name) {
                 return Err(format!("the import has two `{}` columns", column.name));
             }
+        }
+        if importer.is_update_only && importer.resolve.is_none() {
+            return Err("the import only updates records, which it finds by `resolve_record`: add it".into());
         }
         if let Some(resolve) = importer.resolve
             && importer.column(resolve).is_none()
@@ -355,13 +374,16 @@ impl QueuedImport {
         format!("halogen.import.{}", self.resource)
     }
 
-    /// Writes the rows of the job `chunk` as `user`, once the panel's access rule lets them in, and
-    /// keeps those that fail for the callback.
+    /// Writes the rows of the job `chunk` as `user`, once the panel's access rule and the policy's
+    /// import ability let them in, and keeps those that fail for the callback.
     pub async fn run_chunk<U: PanelUser>(&self, user: &U, chunk: u64) -> laravel::Result<()> {
         let panel = laravel::resolve::<Panel<U>>().await?;
         panel.access.check(user).await?.authorize()?;
         let resource = &**panel.find(&self.resource)?;
         let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
+        if !resource.can(user, ResourceAbility::Import).await? {
+            return Err(laravel::abort(403));
+        }
         let related = panel.related_resources(resource);
         let disk = self.disk()?;
         let rows: Vec<Vec<String>> = disk.json(&self.input_path(chunk)).await?;
@@ -508,6 +530,13 @@ pub(crate) async fn write_row<U: PanelUser>(
             })?;
         }
         input.insert(name.clone(), value);
+    }
+    if importer.is_update_only {
+        let resolve = importer.resolve.unwrap_or_default();
+        let value = input.get(resolve).cloned().unwrap_or(Value::Null);
+        if value.is_null() || resource.find_key(user, resolve, value).await?.is_none() {
+            return Err(laravel::abort(404));
+        }
     }
     resource
         .import_row(user, input, related, panel.database_transactions)

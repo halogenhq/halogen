@@ -8333,6 +8333,11 @@ searchable?: boolean,
  */
 importer?: Importer | null,
 /**
+ * The export of the list's records, or of the selected ones, which the built-in `export`
+ * action's dialog chooses the columns and the kind of file of.
+ */
+exporter?: Exporter | null,
+/**
  * The page sizes that the per-page selector offers, the only ones a request may ask for.
  */
 paginationPageOptions: Array<number>,
@@ -8495,6 +8500,41 @@ label: string,
  * Whether the import needs a column of the file for it.
  */
 isMappingRequired?: boolean, };
+
+/**
+ * An export of a list's records, whose dialog chooses its columns and its kind of file.
+ */
+export type Exporter = {
+/**
+ * The columns that the file may have, in its order.
+ */
+columns: Array<ExportColumn>,
+/**
+ * The kinds of file that the dialog offers, the first chosen until the user picks another.
+ */
+formats: Array<ExportFormat>, };
+
+/**
+ * A column that an export may write, which the dialog offers as a checkbox.
+ */
+export type ExportColumn = {
+/**
+ * The column's name, which the request's `columns` lists.
+ */
+name: string,
+/**
+ * The column's header in the file.
+ */
+label: string,
+/**
+ * Whether the dialog starts with the column checked.
+ */
+isSelected?: boolean, };
+
+/**
+ * A kind of file that an export writes.
+ */
+export type ExportFormat = "csv" | "xlsx";
 
 /**
  * A tab above a list, which keeps the records that its filters match.

@@ -441,14 +441,15 @@ pub fn export_method(model: &str, columns: &[&str], xlsx: bool) -> String {
     let mut out = format!("    /// The list as {file} of {shown}, {delivery}.\n");
     out += &format!("    fn export(action: ExportAction<{model}>) -> ExportAction<{model}> {{\n        action");
     if !columns.is_empty() {
-        out += "\n            .columns([\n";
+        // A tuple, which holds columns of several value types.
+        out += "\n            .columns((\n";
         for column in columns {
             out += &format!("                ExportColumn::new({model}::{column}),\n");
         }
-        out += "            ])";
+        out += "            ))";
     }
     if xlsx {
-        out += "\n            .format(ExportFormat::Xlsx)";
+        out += "\n            .formats([ExportFormat::Xlsx])";
     }
     out += "\n    }\n";
     out
@@ -791,11 +792,11 @@ impl TagResource {
              and a notification links to.
     fn export(action: ExportAction<Post>) -> ExportAction<Post> {
         action
-            .columns([
+            .columns((
                 ExportColumn::new(Post::slug),
                 ExportColumn::new(Post::views),
-            ])
-            .format(ExportFormat::Xlsx)
+            ))
+            .formats([ExportFormat::Xlsx])
     }
 "
         );

@@ -8,7 +8,7 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{FormData, ImportMapping, TestFormAction, TestFormState};
+use super::{ExportChoice, FormData, ImportMapping, TestFormAction, TestFormState};
 use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
 };
@@ -224,18 +224,33 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.create_url::<R>())
     }
 
-    /// Starts an export of the list, as its search, filters, tab and sort select it, as the list's
-    /// Export button does: a redirect to the one-time link of a file to download, which
-    /// `follow_redirects` takes, or a queued export.
+    /// Starts an export of the list, as its search, filters, tab and sort select it, as the export's
+    /// dialog does with the columns that it starts with checked: a redirect to the one-time link of a
+    /// file to download, which `follow_redirects` takes, or a queued export.
     #[track_caller]
     pub fn export<R>(&self) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
         T: TableOf<R::Model>,
     {
+        self.export_with::<R>(ExportChoice::new())
+    }
+
+    /// Starts an export of the list as [`export`](Self::export) does, with the columns, the kind of
+    /// file and the selected records that `choice` picks in the export's dialog.
+    #[track_caller]
+    pub fn export_with<R>(&self, choice: ExportChoice) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        T: TableOf<R::Model>,
+    {
+        let mut body = json!({ "query": self.query });
+        body.as_object_mut()
+            .expect("the body is an object")
+            .extend(choice.into_body());
         self.app
             .post(format!("{}/{}/exports", self.path, R::default().slug()))
-            .json(json!({ "query": self.query }))
+            .json(body)
     }
 
     /// Imports `csv`, the text of a CSV file, as the list's import dialog sends it, with the headers
