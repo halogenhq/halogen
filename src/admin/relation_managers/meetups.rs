@@ -14,8 +14,7 @@ impl MeetupsRelationManager {
             Select::new(Meetup::kind).enum_options().required(),
             DateTimePicker::new(Meetup::starts_at)
                 .required()
-                .timezone("Asia/Ho_Chi_Minh")
-                .without_seconds(),
+                .timezone("Asia/Ho_Chi_Minh"),
         ))
     }
 

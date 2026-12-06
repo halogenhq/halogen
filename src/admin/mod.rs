@@ -9,6 +9,7 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
+use halogen::form::FormDefaults;
 use halogen::{
     AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
     ThemeColor,
@@ -86,6 +87,8 @@ pub fn panel() -> Panel<User> {
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar(User::avatar_url)
         .unsaved_changes_alerts()
+        // Posts, meetups and issues are scheduled to the minute.
+        .form_defaults(FormDefaults::new().without_seconds())
         // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
         .error_notification(
             StatusCode::PAYLOAD_TOO_LARGE,
