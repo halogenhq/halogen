@@ -6,7 +6,7 @@
         "build:theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify"
     },
     "devDependencies": {
-        "@halogenhq/react": "file:../../packages/react",
+        "@halogenhq/react": "0.1.0",
         "@tailwindcss/cli": "^4.3.5",
         "tailwindcss": "^4.3.5"
     },
