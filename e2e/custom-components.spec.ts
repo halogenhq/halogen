@@ -37,7 +37,7 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
         "the dashboard's item draws the icon node that `Panel::icons` gives it, which the asset module registers",
     ).toContain('M4.5 7.5h15v3H15V21H9V10.5H4.5z');
     await expect(
-        page.locator('[data-halogen-layout] [data-halogen-navigation]'),
+        page.locator('[data-halogen-layout]').locator('[data-halogen-navigation]'),
         'the layout and its navigation',
     ).toHaveCount(1);
 
