@@ -9,10 +9,11 @@ import {
     type CustomPageProps,
     type SharedProps,
 } from '@halogenhq/core';
-import { loadAssetModules, registeredPage } from '@halogenhq/core/registry';
+import { loadAssetModules, registeredElement, registeredPage } from '@halogenhq/core/registry';
 import type { Page } from '@inertiajs/core';
-import { createInertiaApp, router } from '@inertiajs/react';
+import { createInertiaApp, router, setLayoutProps } from '@inertiajs/react';
 import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { HostElement } from '@/components/host-element';
 import { initializeAppearance } from '@/hooks/use-appearance';
 import type { CustomPage } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
@@ -44,11 +45,27 @@ function layoutOf(name: string, page?: Page<SharedProps>): keyof typeof layouts 
 const hostPages = new Map<string, CustomPage<never>>();
 
 /**
- * The host's page `name`, which an asset module registers (`registerHalogenPage`). A page that sets no `layout`
- * passes the panel's layout its title and content width, through a wrapper made once, so that a visit back to the page
- * keeps it mounted.
+ * The host's page `name`, which an asset module registers as a component (`registerHalogenPage`) or a custom element
+ * (`registerHalogenElement`). A page that sets no `layout` passes the panel's layout its title and content width,
+ * through a wrapper made once, so that a visit back to the page keeps it mounted; an element's page passes it what its
+ * `halogen-layout` says too.
  */
 async function hostPage(name: string): Promise<ComponentType> {
+    if (registeredElement(name)) {
+        let wrapper = hostPages.get(name);
+        if (!wrapper) {
+            wrapper = Object.assign(
+                (props: CustomPageProps<never>) => (
+                    <Suspense>
+                        <HostElement name={name} props={props} onLayout={setLayoutProps} />
+                    </Suspense>
+                ),
+                { layout: ({ title, maxContentWidth }: CustomPageProps<never>) => ({ title, maxContentWidth }) },
+            );
+            hostPages.set(name, wrapper);
+        }
+        return wrapper as ComponentType;
+    }
     const load = registeredPage(name);
     if (!load) throw new Error(`Page not found: ${name}`);
     const page = (await load()).default as CustomPage<never>;

@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
 import {
+    defineHalogenElement,
     registerHalogenComponent,
+    registerHalogenElement,
     registerHalogenIcon,
     registerHalogenPage,
     registeredComponent,
+    registeredElement,
     registeredIcon,
     registeredPage,
     type IconNode,
@@ -35,5 +39,51 @@ describe('the registry', () => {
         expect(() => registerHalogenPage('Reports', load)).toThrow();
         registerHalogenIcon('forge-hammer', []);
         expect(() => registerHalogenIcon('forge-hammer', [])).toThrow();
+    });
+});
+
+describe('the custom elements', () => {
+    it('keep their tags and loaders by name, for components and pages alike', () => {
+        const define = () => Promise.resolve();
+        registerHalogenElement('ReadingTime', 'forge-reading-time', define);
+        registerHalogenElement('Masthead', 'forge-masthead', define);
+
+        expect(registeredElement('ReadingTime')).toEqual({ tag: 'forge-reading-time', load: define });
+        expect(registeredElement('Masthead')?.tag).toBe('forge-masthead');
+        expect(registeredComponent('ReadingTime')).toBeUndefined();
+        expect(registeredElement('missing')).toBeUndefined();
+    });
+
+    it('refuse a tag without a hyphen, a tag under halogen- and a name registered already', () => {
+        const define = () => Promise.resolve();
+        expect(() => registerHalogenElement('Byline', 'byline', define)).toThrow(/hyphen/);
+        expect(() => registerHalogenElement('Byline', 'Forge-Byline', define)).toThrow(/hyphen/);
+        expect(() => registerHalogenElement('Byline', 'halogen-byline', define)).toThrow(/halogen- prefix/);
+        expect(() => registerHalogenElement('TextInput', 'forge-text-input', define)).toThrow(/registered already/);
+        expect(() => registerHalogenElement('Halogen/Byline', 'forge-byline', define)).toThrow(/registered already/);
+
+        registerHalogenElement('Byline', 'forge-byline', define);
+        expect(() => registerHalogenElement('Byline', 'forge-byline-two', define)).toThrow(/registered already/);
+        expect(() => registerHalogenComponent('Byline', load)).toThrow(/registered already/);
+        expect(() => registerHalogenPage('Byline', load)).toThrow(/registered already/);
+        registerHalogenComponent('Dateline', load);
+        expect(() => registerHalogenElement('Dateline', 'forge-dateline', define)).toThrow(/registered already/);
+    });
+
+    it('resolve to their tag once the module defines it, or to nothing when it fails or defines none', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const define = vi.fn(async () => customElements.define('forge-pull-quote', class extends HTMLElement {}));
+        registerHalogenElement('PullQuote', 'forge-pull-quote', define);
+        registerHalogenElement('Sidebar', 'forge-sidebar', () => Promise.resolve());
+        registerHalogenElement('Broken', 'forge-broken', () => Promise.reject(new Error('offline')));
+
+        expect(defineHalogenElement('PullQuote')).toBe(defineHalogenElement('PullQuote'));
+        expect(await defineHalogenElement('PullQuote')).toBe('forge-pull-quote');
+        expect(define).toHaveBeenCalledOnce();
+        expect(await defineHalogenElement('Sidebar')).toBeUndefined();
+        expect(await defineHalogenElement('Broken')).toBeUndefined();
+        expect(await defineHalogenElement('Unregistered')).toBeUndefined();
+        expect(error).toHaveBeenCalledTimes(2);
+        error.mockRestore();
     });
 });

@@ -1,4 +1,6 @@
+import { registeredElement } from '@halogenhq/core/registry';
 import { Suspense, type ReactNode } from 'react';
+import { HostElement } from '@/components/host-element';
 import { useTranslator } from '@/lib/i18n';
 import { hostComponent } from '@/lib/registry';
 
@@ -11,10 +13,18 @@ type Props<P> = {
 };
 
 /**
- * The host's component registered as `name` (`registerHalogenComponent`), with `props`, loaded on its first render,
- * or a notice when no asset module registers it.
+ * The host's component registered as `name`, with `props`, loaded on its first render: a React component
+ * (`registerHalogenComponent`) or a custom element (`registerHalogenElement`), or a notice when no asset module
+ * registers it.
  */
 export function HostComponent<P extends object>({ name, props, fallback = null }: Props<P>) {
+    if (registeredElement(name)) {
+        return (
+            <Suspense fallback={fallback}>
+                <HostElement name={name} props={props} />
+            </Suspense>
+        );
+    }
     const Component = hostComponent<P>(name);
     if (!Component) return <UnknownComponent name={name} />;
     return (

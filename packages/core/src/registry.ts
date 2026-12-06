@@ -7,6 +7,9 @@ import { isBuiltin } from './components';
  * asset module imports the register functions from `@halogenhq/core/registry`, which the page's import map resolves to
  * the panel's own copy of this module, so that it fills the panel's registry. Its registrations import nothing of a
  * framework, so that they read the same whatever renders the panel.
+ *
+ * A component is either the renderer's own, registered by its loader with `registerHalogenComponent` or
+ * `registerHalogenPage`, or a custom element, registered with `registerHalogenElement`, which every renderer hosts.
  */
 
 /** Loads a host's component or page, as in `() => import('./map-picker')`, so that it loads on its first use. */
@@ -18,9 +21,18 @@ export type Loader<C = unknown> = () => Promise<{ default: C }>;
  */
 export type IconNode = [tag: string, attributes: Record<string, string | number>][];
 
+/** A host's custom element: its tag, and the loader of the module that defines it with `customElements.define`. */
+export type HalogenElement = { tag: string; load: () => Promise<unknown> };
+
 const components = new Map<string, Loader>();
 const pages = new Map<string, Loader>();
+const elements = new Map<string, HalogenElement>();
 const icons = new Map<string, IconNode>();
+
+/** Whether `name` is a component or page that is registered already. */
+function isRegistered(name: string): boolean {
+    return components.has(name) || pages.has(name) || elements.has(name);
+}
 
 /**
  * Registers the loader of the component that renders the server's custom field, column, entry, widget or render hook
@@ -29,7 +41,7 @@ const icons = new Map<string, IconNode>();
  * @throws when `name` is a built-in's, or is registered already.
  */
 export function registerHalogenComponent<C>(name: string, load: Loader<C>): void {
-    if (isBuiltin({ component: name }) || components.has(name)) {
+    if (isBuiltin({ component: name }) || isRegistered(name)) {
         throw new Error(`The Halogen component ${name} is registered already`);
     }
     components.set(name, load);
@@ -42,10 +54,32 @@ export function registerHalogenComponent<C>(name: string, load: Loader<C>): void
  * @throws when `name` is in Halogen's own `Halogen/` namespace, or is registered already.
  */
 export function registerHalogenPage<C>(name: string, load: Loader<C>): void {
-    if (name.startsWith('Halogen/') || pages.has(name)) {
+    if (name.startsWith('Halogen/') || isRegistered(name)) {
         throw new Error(`The Halogen page ${name} is registered already`);
     }
     pages.set(name, load);
+}
+
+/**
+ * Registers the custom element `tag` as the component or page whose `COMPONENT` is `name`, with the loader of the
+ * module that defines it as it runs, as in `registerHalogenElement('RedirectsNotice', 'redirects-notice', () =>
+ * import('./redirects-notice.js'))`. Every renderer hosts it: it loads the module the first time a page shows the
+ * component, and renders the tag with the component's props as properties (`HalogenFieldElement` and the others).
+ *
+ * @throws when `tag` isn't a custom element's name, with a hyphen, or is under Halogen's own `halogen-` prefix, and
+ * when `name` is a built-in's, in Halogen's `Halogen/` namespace, or is registered already.
+ */
+export function registerHalogenElement(name: string, tag: string, load: () => Promise<unknown>): void {
+    if (!/^[a-z][a-z0-9._]*-[a-z0-9._-]*$/.test(tag)) {
+        throw new Error(`The custom element ${tag} of ${name} needs a lowercase name with a hyphen, such as forge-map`);
+    }
+    if (tag.startsWith('halogen-')) {
+        throw new Error(`The custom element ${tag} of ${name} is under Halogen's own halogen- prefix`);
+    }
+    if (isBuiltin({ component: name }) || name.startsWith('Halogen/') || isRegistered(name)) {
+        throw new Error(`The Halogen component ${name} is registered already`);
+    }
+    elements.set(name, { tag, load });
 }
 
 /**
@@ -70,9 +104,43 @@ export function registeredPage(name: string): Loader | undefined {
     return pages.get(name);
 }
 
+/** The host's custom element registered as `name`, a component or a page. */
+export function registeredElement(name: string): HalogenElement | undefined {
+    return elements.get(name);
+}
+
 /** The host's icon registered as `name`. */
 export function registeredIcon(name: string): IconNode | undefined {
     return icons.get(name);
+}
+
+const defined = new Map<string, Promise<string | undefined>>();
+
+/**
+ * Loads the module of the custom element registered as `name`, once, and resolves to its tag once the platform has
+ * it, or to `undefined` when the module fails to load or defines no such tag, which the renderer shows as an unknown
+ * component. The same promise answers every call, so a renderer may suspend on it.
+ */
+export function defineHalogenElement(name: string): Promise<string | undefined> {
+    let tag = defined.get(name);
+    if (!tag) {
+        const element = elements.get(name);
+        tag = element
+            ? element.load().then(
+                  () => {
+                      if (customElements.get(element.tag)) return element.tag;
+                      console.error(`halogen: the module of ${name} defines no custom element ${element.tag}`);
+                      return undefined;
+                  },
+                  (error: unknown) => {
+                      console.error(`halogen: the module of the custom element ${element.tag} failed to load:`, error);
+                      return undefined;
+                  },
+              )
+            : Promise.resolve(undefined);
+        defined.set(name, tag);
+    }
+    return tag;
 }
 
 const loaded = new Map<string, Promise<void>>();
