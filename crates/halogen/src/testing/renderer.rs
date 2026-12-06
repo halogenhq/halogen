@@ -13,7 +13,7 @@ use crate::{Renderer, schema};
 /// ```ignore
 /// #[test]
 /// fn the_renderer_conforms() {
-///     halogen::testing::assert_renderer_conforms::<React>();
+///     halogen::testing::assert_renderer_conforms::<MyRenderer>();
 /// }
 /// ```
 ///
