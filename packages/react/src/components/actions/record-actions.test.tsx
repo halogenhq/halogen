@@ -199,6 +199,17 @@ describe('RecordActions', () => {
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/publish', {}, expect.anything());
     });
 
+    it('sends the version the row showed with an action that requires it, after its confirmation', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([{ ...publish, requiresVersion: true }], { publish: { version: 3 } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+        });
+        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/publish?version=3', {}, expect.anything());
+    });
+
     it('opens a slide-over with the modal heading, description, fields and submit label', async () => {
         renderActions([changeAuthor], { 'change-author': {} });
         await act(async () => {

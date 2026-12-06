@@ -24,6 +24,7 @@ struct PendingDownload {
     key: String,
     action: String,
     input: Map<String, Value>,
+    version: Option<String>,
 }
 
 /// Runs a record action, `POST {panel}/{resource}/{key}/actions/{action}`, with the modal's input as
@@ -31,6 +32,10 @@ struct PendingDownload {
 /// list that the request came from, such as after a delete from one of its rows, keeps the list's
 /// search, filters and page. The action's name may be a footer action's, after its parent's, as
 /// `publish.schedule-post`.
+///
+/// An action that [requires the version](crate::ActionDefinition::requires_version) reads the
+/// record's version as the page or the row showed it from the query string's `version`, and a
+/// record that changed since is a `409`, which shows as a danger toast, before the action runs.
 ///
 /// A request for an action that the record doesn't offer the user is a `403`: the page never sends
 /// one. An error of the action's own `handle`, such as `laravel::abort_with(409, "..")`, shows its
@@ -56,8 +61,17 @@ pub async fn store<U: PanelUser>(
     let input: Map<String, Value> = request.json()?;
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
+    let version = sent_version(&request);
     let ran = resource
-        .run_action(&user, &key, &action, input, &related, panel.database_transactions)
+        .run_action(
+            &user,
+            &key,
+            &action,
+            input,
+            version.as_deref(),
+            &related,
+            panel.database_transactions,
+        )
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(ran);
@@ -72,13 +86,14 @@ pub async fn store<U: PanelUser>(
                     key,
                     action,
                     input,
+                    version,
                 };
                 let lifetime = DOWNLOAD_LIFETIME_MINUTES.minutes();
                 cache::put(&download_key(&token), pending, lifetime).await?;
                 let link = url::temporary_signed_route(downloads::show::<U>, lifetime, (slug, token))?;
                 Ok(inertia::location(link)?.into_response())
             }
-            None => result.respond(request.header("referer")),
+            None => result.respond(&*panel, request.header("referer")),
         },
         Err(error)
             if error.status().is_client_error()
@@ -95,6 +110,14 @@ pub async fn store<U: PanelUser>(
         }
         Err(error) => Err(error),
     }
+}
+
+/// The record's version that a run of a record action sends in its query string's `version`, as
+/// the page or the row showed it.
+pub(super) fn sent_version(request: &Request) -> Option<String> {
+    form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+        .find(|(name, _)| name == "version")
+        .map(|(_, version)| version.into_owned())
 }
 
 /// The `actionModal` prop of the pages that run record actions, the list and the record's edit and
@@ -175,6 +198,7 @@ pub mod downloads {
                 &pending.key,
                 &pending.action,
                 pending.input,
+                pending.version.as_deref(),
                 &related,
                 panel.database_transactions,
             )

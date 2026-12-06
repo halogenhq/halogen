@@ -157,6 +157,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) atomic: bool,
     pub(super) titles: Titles,
     pub(super) replica: Replica<M>,
+    pub(super) requires_version: bool,
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
@@ -185,6 +186,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             atomic: false,
             titles: Titles::default(),
             replica: Replica::default(),
+            requires_version: false,
         }
     }
 
@@ -470,6 +472,19 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
+    /// Runs the action only on the record as the user saw it: a run carries the record's version as
+    /// the page or the row showed it (D24), and the panel refuses a run on a record that changed
+    /// since, before `handle`, so that nothing runs. A record action's run then shows "The post
+    /// changed since you opened it." as a danger toast, worded with the resource's model label. A
+    /// bulk action takes each selected row's version from the list and rejects a record that changed
+    /// since, as "changed since you selected it", while the others run; it runs on the rows the user
+    /// chose, never on every matching record, which carries no versions. A run that sends no version,
+    /// as a save without one, isn't checked.
+    pub fn requires_version(mut self) -> Self {
+        self.requires_version = true;
+        self
+    }
+
     /// The title of a bulk action's toast when it ran on every selected record, in place of the
     /// panel's count of them. The toast's body still counts what it skipped.
     pub fn success_notification_title(mut self, title: impl Into<Label>) -> Self {
@@ -539,6 +554,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             deselect_records_after_completion: self.deselect_records_after_completion,
             in_modal: self.in_modal,
             key_bindings: self.key_bindings.clone(),
+            requires_version: self.requires_version,
             ..schema::Action::default()
         };
         let label = self

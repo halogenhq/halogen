@@ -20,5 +20,8 @@ pub async fn store<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
-    respond(resource.run_record_less_action(&user, &action, input, &related).await)
+    respond(
+        &*panel,
+        resource.run_record_less_action(&user, &action, input, &related).await,
+    )
 }

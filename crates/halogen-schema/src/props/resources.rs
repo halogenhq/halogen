@@ -48,6 +48,9 @@ pub struct ResourcesIndexProps {
     /// The bulk actions that each record of the page allows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bulk_actions: Option<BulkActionNames>,
+    /// The version of each record that a bulk action requiring versions may select.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_versions: Option<RecordVersions>,
     /// The table's search, sort, filters, tab and page.
     #[serde(default)]
     pub query: TableQuery,
@@ -328,6 +331,9 @@ pub struct RelationManagerTable {
     pub record_actions: RecordActionStates,
     /// The toolbar actions that each record of the page allows, which make it selectable.
     pub bulk_actions: BulkActionNames,
+    /// The version of each record that a toolbar action requiring versions may select.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_versions: Option<RecordVersions>,
     /// The table's search, sort, filters, tab and page.
     pub query: TableQuery,
 }
@@ -400,6 +406,12 @@ pub struct RecordActionStates(pub BTreeMap<String, BTreeMap<String, RecordAction
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct BulkActionNames(pub BTreeMap<String, Vec<String>>);
+
+/// The version token (D24) of each record of a table's page that a bulk action requiring versions
+/// may select, by route key, which the action's run sends back for the selected records.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct RecordVersions(#[cfg_attr(test, ts(type = "Record<string, number | string>"))] pub BTreeMap<String, Value>);
 
 /// The labels of the records that a record's relationship fields have chosen, by field, which the
 /// edit and View pages preload.

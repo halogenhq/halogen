@@ -1,0 +1,1 @@
+import{C as e}from"./app-9Rw9rds4.js";function t(){return e().props.panel.timezone}export{t};

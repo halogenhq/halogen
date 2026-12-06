@@ -70,6 +70,7 @@ pub async fn index<U: PanelUser>(
             recordUrls => records_prop(page, |page| page.record_urls.clone()),
             recordActions => records_prop(page, |page| page.record_actions.clone()),
             bulkActions => records_prop(page, |page| page.bulk_actions.clone()),
+            recordVersions => records_prop(page, |page| page.record_versions.clone()),
             query => inertia::lazy({
                 let query = query.clone();
                 async move || query

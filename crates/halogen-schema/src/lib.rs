@@ -52,8 +52,8 @@ mod typescript;
 mod width;
 
 pub use action::{
-    Action, ActionGroup, ActionItem, ActionModal, ActionSize, ActionView, BuiltinActionName, DropdownPlacement,
-    IconPosition, RecordActionState, SlideOverPosition,
+    Action, ActionGroup, ActionItem, ActionModal, ActionSize, ActionView, BuiltinActionName, BulkOutcome,
+    DropdownPlacement, IconPosition, Outcome, RecordActionState, RecordOutcome, SlideOverPosition,
 };
 pub use color::Color;
 pub use components::*;

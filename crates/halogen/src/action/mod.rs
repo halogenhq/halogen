@@ -104,17 +104,15 @@ use self::builtin::assert_not_builtin;
 pub use self::builtin::{
     DeleteAction, DeleteBulkAction, EditAction, Replica, ReplicateAction, SaveSectionAction, ViewAction,
 };
-pub(crate) use self::bulk::BulkOutcome;
 pub use self::bulk::{
-    BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkReason, BulkRecordAction, Fail, Skip,
+    BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
+    BulkRecordAction, Fail, RecordOutcome, Skip,
 };
 pub use self::definition::ActionDefinition;
 pub(crate) use self::definition::RateLimit;
 use self::definition::{Authorization, Denied, Fill, PerRecord, RecordFn};
 pub use self::form_action::{ClientAction, FormAction};
 pub use self::group::ActionGroup;
-#[cfg(test)]
-pub(crate) use self::input::decode_input;
 pub use self::input::{Input, InputField};
 use self::modal::RecordModal;
 pub use self::page::{PageAction, PageActions};
@@ -135,6 +133,7 @@ pub use crate::relation_manager::{
 };
 use crate::resource::{BoxFuture, ModelResource};
 use crate::schema::BuiltinActionName;
+pub use crate::schema::Outcome;
 use crate::{Notification, Panel, schema};
 
 /// The definition of the action `A` of the resource `R`.
@@ -248,7 +247,13 @@ pub trait Action<R: ModelResource>: ActionName + Send + Sync + 'static {
 /// Ok(ActionResult::danger("The newsletter service refused the issue."))
 /// Ok(ActionResult::none().redirect_external(format!("https://pay.example.com/invoices/{}", invoice.id)).open_in_new_tab())
 /// Ok(ActionResult::download(Download::stream("statement.csv", rows)))
+/// Ok(ActionResult::partial(["Emailed the readers"], [ActionStep::new("Posted to the partner feed").reason("The feed is down")]))
+/// Ok(ActionResult::success("Published.").data(Published { at: post.published_at }))
 /// ```
+///
+/// The toast, the redirect and the download are the run's presentation, which the panel shows.
+/// [`data`](Self::data) carries the action's application data beside them, for the interfaces
+/// that read a run's outcome rather than its words.
 ///
 /// A redirect elsewhere than a visit goes only to a URL that is relative, or whose scheme is `http`,
 /// `https`, `mailto` or `tel`: any other, such as `javascript:`, fails the run with a `500`, and the
@@ -260,6 +265,68 @@ pub struct ActionResult {
     download: Option<Download>,
     /// The input of a download action's run, once it is valid, which the download's link runs with.
     pending_download: Option<Map<String, Value>>,
+    /// The steps that a run finished and those it didn't, for a run that did part of its work.
+    partial: Option<Partial>,
+    /// The action's application data, as JSON, or the error that serializing it gave.
+    data: Option<Result<Value, String>>,
+}
+
+/// The steps of a run that did part of its work (see [`ActionResult::partial`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Partial {
+    completed: Vec<ActionStep>,
+    incomplete: Vec<ActionStep>,
+}
+
+/// A step of an action's run, which [`ActionResult::partial`] reports as finished or not: a label,
+/// and why it didn't finish, when it says.
+///
+/// ```ignore
+/// ActionStep::new("Posted to the partner feed").reason("The feed is down")
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActionStep {
+    label: String,
+    reason: Option<String>,
+}
+
+impl ActionStep {
+    /// The step labelled `label`, such as "Emailed the readers".
+    pub fn new(label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            reason: None,
+        }
+    }
+
+    /// Why the step didn't finish, which the toast shows beside its label.
+    pub fn reason(mut self, reason: impl Into<String>) -> Self {
+        self.reason = Some(reason.into());
+        self
+    }
+
+    /// The step as the toast lists it: its label, with its reason after it.
+    fn text(&self, panel: &dyn Translate) -> String {
+        match &self.reason {
+            Some(reason) => panel.trans(
+                "actions.partial.step_because",
+                &[("label", &self.label), ("reason", reason)],
+            ),
+            None => self.label.clone(),
+        }
+    }
+}
+
+impl From<&str> for ActionStep {
+    fn from(label: &str) -> Self {
+        Self::new(label)
+    }
+}
+
+impl From<String> for ActionStep {
+    fn from(label: String) -> Self {
+        Self::new(label)
+    }
 }
 
 /// Where a run of an action goes.
@@ -293,6 +360,55 @@ impl ActionResult {
             redirect: None,
             download: None,
             pending_download: None,
+            partial: None,
+            data: None,
+        }
+    }
+
+    /// Reports a run that did part of its work: the steps in `completed` finished and those in
+    /// `incomplete` didn't, for an action that does useful work before a later step fails, such as an
+    /// issue emailed to its readers whose post to a partner's feed failed. The panel shows it as a
+    /// warning toast that lists both, never as a success, with the result's own toast's title when it
+    /// has one, which [`notify`](Self::notify) or a constructor sets.
+    pub fn partial(
+        completed: impl IntoIterator<Item = impl Into<ActionStep>>,
+        incomplete: impl IntoIterator<Item = impl Into<ActionStep>>,
+    ) -> Self {
+        Self {
+            partial: Some(Partial {
+                completed: completed.into_iter().map(Into::into).collect(),
+                incomplete: incomplete.into_iter().map(Into::into).collect(),
+            }),
+            ..Self::none()
+        }
+    }
+
+    /// Whether the run did part of its work (see [`partial`](Self::partial)).
+    pub fn is_partial(&self) -> bool {
+        self.partial.is_some()
+    }
+
+    /// Carries `value`, the action's application data, such as the time a post was published, beside
+    /// the run's presentation. The panel's toast, redirect and download don't show it; the
+    /// interfaces that read a run's outcome rather than its words return it. A value that doesn't
+    /// serialize fails the run with a `500`.
+    pub fn data(mut self, value: impl serde::Serialize) -> Self {
+        self.data = Some(serde_json::to_value(value).map_err(|error| error.to_string()));
+        self
+    }
+
+    /// The action's application data, as JSON, which [`data`](Self::data) carries.
+    ///
+    /// # Errors
+    ///
+    /// When the value didn't serialize.
+    pub fn data_value(&self) -> laravel::Result<Option<&Value>> {
+        match &self.data {
+            None => Ok(None),
+            Some(Ok(value)) => Ok(Some(value)),
+            Some(Err(error)) => Err(laravel::Error::msg(format!(
+                "the action's data doesn't serialize: {error}"
+            ))),
         }
     }
 
@@ -373,10 +489,12 @@ impl ActionResult {
     /// The run's toast and the page it visits, for a run that the browser answers itself, such as a
     /// form action's. A full page load, a new tab and a file aren't one, which fails the run with a
     /// `500`.
-    pub(crate) fn into_visit(self) -> laravel::Result<(Option<Notification>, Option<String>)> {
+    pub(crate) fn into_visit(self, panel: &dyn Translate) -> laravel::Result<(Option<Notification>, Option<String>)> {
+        self.data_value()?;
+        let notification = self.toast(panel);
         match (self.redirect, self.download.is_some()) {
-            (None, false) => Ok((self.notification, None)),
-            (Some(Redirect::Visit(url)), false) => Ok((self.notification, Some(url))),
+            (None, false) => Ok((notification, None)),
+            (Some(Redirect::Visit(url)), false) => Ok((notification, Some(url))),
             _ => Err(laravel::Error::msg(
                 "this action can only visit a page: a full page load, a new tab or a download needs a page's action",
             )),
@@ -387,7 +505,11 @@ impl ActionResult {
     /// string when it is that page (see [`keep_list_query`]), or back. A URL whose scheme the panel
     /// refuses, and a file, which only a download action's link answers with, fail the run with a
     /// `500`.
-    pub(crate) fn respond(self, referer: Option<&str>) -> laravel::Result<laravel::http::Response> {
+    pub(crate) fn respond(
+        self,
+        panel: &dyn Translate,
+        referer: Option<&str>,
+    ) -> laravel::Result<laravel::http::Response> {
         use laravel::http::{IntoResponse, Redirect as To};
 
         if self.download.is_some() {
@@ -395,12 +517,14 @@ impl ActionResult {
                 "the action answered with a download: declare `downloads()` in its definition",
             ));
         }
+        self.data_value()?;
+        let notification = self.toast(panel);
         let redirect = match self.redirect {
             Some(Redirect::External(url)) => Some(Redirect::External(allowed_url(url)?)),
             Some(Redirect::NewTab(url)) => Some(Redirect::NewTab(allowed_url(url)?)),
             redirect => redirect,
         };
-        if let Some(notification) = self.notification {
+        if let Some(notification) = notification {
             notification.send()?;
         }
         Ok(match redirect {
@@ -412,6 +536,48 @@ impl ActionResult {
                 To::back().into_response()
             }
         })
+    }
+}
+
+impl ActionResult {
+    /// The run's toast: its own, or for a run that did part of its work, a warning with its own
+    /// title, or the panel's, whose body lists the steps that finished and those that didn't.
+    fn toast(&self, panel: &dyn Translate) -> Option<Notification> {
+        let Some(partial) = &self.partial else {
+            return self.notification.clone();
+        };
+        let list = |steps: &[ActionStep]| steps.iter().map(|step| step.text(panel)).collect::<Vec<_>>().join(", ");
+        let mut lines = Vec::new();
+        if let Some(body) = self
+            .notification
+            .clone()
+            .and_then(|toast| schema::Notification::from(toast).body)
+        {
+            lines.push(body);
+        }
+        if !partial.completed.is_empty() {
+            lines.push(panel.trans("actions.partial.completed", &[("steps", &list(&partial.completed))]));
+        }
+        if !partial.incomplete.is_empty() {
+            lines.push(panel.trans("actions.partial.incomplete", &[("steps", &list(&partial.incomplete))]));
+        }
+        let notification = match &self.notification {
+            Some(notification) => notification.clone(),
+            None => Notification::new(panel.trans("actions.partial.title", &[])),
+        };
+        Some(notification.body(lines.join(" ")).status(schema::Status::Warning))
+    }
+}
+
+/// The panel's messages in the request's locale, which a run's toast takes its words from.
+pub(crate) trait Translate {
+    /// The message of `key`, with its `:name` placeholders replaced.
+    fn trans(&self, key: &str, replacements: &[(&str, &dyn std::fmt::Display)]) -> String;
+}
+
+impl<U: PanelUser> Translate for Panel<U> {
+    fn trans(&self, key: &str, replacements: &[(&str, &dyn std::fmt::Display)]) -> String {
+        Panel::trans(self, key, replacements)
     }
 }
 
@@ -689,6 +855,22 @@ impl<R: ModelResource> Actions<R> {
         Ok(states)
     }
 
+    /// Whether an action of the place runs on the record as the user saw it (see
+    /// [`ActionDefinition::requires_version`]), so that its state carries the record's version.
+    pub fn requires_version(&self) -> bool {
+        self.actions().any(RecordAction::requires_version)
+    }
+
+    /// Adds `version`, the record's version as the page shows it, to the `states` of the actions
+    /// that require it, which [`states`](Self::states) gave, so that their runs send it back.
+    pub fn with_version(&self, states: &mut BTreeMap<String, schema::RecordActionState>, version: &Value) {
+        for action in self.actions().filter(|action| action.requires_version) {
+            if let Some(state) = states.get_mut(action.name()) {
+                state.version = Some(version.clone());
+            }
+        }
+    }
+
     /// What each action that runs on no record is for `user`, by name, as a page without a record,
     /// such as the list, receives it: those that the user may not run are left out.
     pub async fn record_less_states(
@@ -794,6 +976,8 @@ pub struct RecordAction<R: ModelResource> {
     downloads: bool,
     /// What the built-in [`ReplicateAction`]'s copy leaves out and changes, which only it has.
     replica: Option<Replica<R::Model>>,
+    /// Whether a run carries the record's version (see [`ActionDefinition::requires_version`]).
+    requires_version: bool,
 }
 
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
@@ -895,6 +1079,7 @@ impl<R: ModelResource> RecordAction<R> {
             kind: Kind::Run(runner, definition.url),
             downloads: definition.downloads,
             replica,
+            requires_version: definition.requires_version,
         }
     }
 
@@ -920,6 +1105,7 @@ impl<R: ModelResource> RecordAction<R> {
             kind: Kind::Url(url),
             downloads: false,
             replica: None,
+            requires_version: false,
         }
     }
 
@@ -1118,6 +1304,12 @@ impl<R: ModelResource> RecordAction<R> {
         runner.run(user, record, input, selected, relationships).await
     }
 
+    /// Whether a run carries the record's version as the page or the row showed it (see
+    /// [`ActionDefinition::requires_version`]).
+    pub fn requires_version(&self) -> bool {
+        self.requires_version
+    }
+
     /// What the copy of the built-in [`ReplicateAction`] leaves out and changes, which its
     /// resource creates through the create form, rather than [`run`](Self::run).
     pub fn replica(&self) -> Option<&Replica<R::Model>> {
@@ -1134,6 +1326,29 @@ impl<R: ModelResource> RecordAction<R> {
 }
 
 impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
+    /// Refuses a run of an action that requires the record's version when `sent`, the version that
+    /// the page showed, isn't `current`, the locked record's: a `409` whose message, "The post
+    /// changed since you opened it.", names the record by `model_label`, and which the page shows as
+    /// a danger toast. A run that sends no version, or of an action that requires none, passes.
+    pub async fn check_version(
+        &self,
+        sent: Option<&str>,
+        current: Option<&Value>,
+        model_label: &str,
+    ) -> laravel::Result<()> {
+        let (true, Some(sent)) = (self.requires_version, sent) else {
+            return Ok(());
+        };
+        if current.is_some_and(|current| version_text(current) == sent) {
+            return Ok(());
+        }
+        let panel = laravel::resolve::<Panel<R::User>>().await?;
+        Err(laravel::abort_with(
+            409,
+            panel.trans("actions.changed_since_opened", &[("label", &model_label)]),
+        ))
+    }
+
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
     /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
     /// A download action counts the run of its download's link, which runs it, rather than the request
@@ -1143,6 +1358,15 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
             return Ok(());
         }
         throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}|{key}", self.name())).await
+    }
+}
+
+/// A record's version token (D24) as a run sends it back: an integer as its digits, and a time as
+/// its text.
+pub(crate) fn version_text(version: &Value) -> String {
+    match version {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
     }
 }
 
@@ -1403,6 +1627,7 @@ mod tests {
     use serde::{Deserialize, Serialize};
     use serde_json::json;
 
+    use super::input::decode_input;
     use super::*;
     use crate::form::TextInput;
     use crate::resource::{RecordAbility, RecordPage};
@@ -1414,6 +1639,78 @@ mod tests {
             Poll::Ready(output) => output,
             Poll::Pending => panic!("the future waited"),
         }
+    }
+
+    /// The panel's English messages that a run's toast takes, with their placeholders replaced.
+    struct Keys;
+
+    impl Translate for Keys {
+        fn trans(&self, key: &str, replacements: &[(&str, &dyn std::fmt::Display)]) -> String {
+            let message = match key {
+                "actions.partial.title" => "Partly done",
+                "actions.partial.completed" => "Done: :steps.",
+                "actions.partial.incomplete" => "Not done: :steps.",
+                "actions.partial.step_because" => ":label (:reason)",
+                other => other,
+            };
+            crate::i18n::replace(message, replacements)
+        }
+    }
+
+    #[test]
+    fn a_partial_run_shows_a_warning_that_lists_what_it_did_and_did_not() {
+        let partial = ActionResult::partial(
+            ["Emailed the readers"],
+            [ActionStep::new("Posted to the partner feed").reason("the feed is down")],
+        );
+        assert!(partial.is_partial());
+        assert_eq!(
+            partial.toast(&Keys),
+            Some(
+                Notification::new("Partly done")
+                    .body("Done: Emailed the readers. Not done: Posted to the partner feed (the feed is down).")
+                    .status(schema::Status::Warning)
+            )
+        );
+
+        let titled = ActionResult::partial(Vec::<ActionStep>::new(), ["Archived the drafts"])
+            .or_notify(|| Notification::new("Issue sent").body("To 12 readers."));
+        assert_eq!(
+            titled.toast(&Keys),
+            Some(
+                Notification::new("Issue sent")
+                    .body("To 12 readers. Not done: Archived the drafts.")
+                    .status(schema::Status::Warning)
+            )
+        );
+        assert_eq!(
+            ActionResult::success("Published.").toast(&Keys),
+            Some(Notification::new("Published.").status(schema::Status::Success))
+        );
+    }
+
+    #[test]
+    fn a_result_carries_its_data_beside_its_toast() {
+        #[derive(Serialize)]
+        struct Published {
+            at: &'static str,
+        }
+        let result = ActionResult::success("Published.").data(Published { at: "2026-12-06" });
+        assert_eq!(result.data_value().unwrap(), Some(&json!({ "at": "2026-12-06" })));
+        assert_eq!(ActionResult::none().data_value().unwrap(), None);
+
+        struct Broken;
+        impl Serialize for Broken {
+            fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+                Err(serde::ser::Error::custom("no"))
+            }
+        }
+        let broken = ActionResult::success("Published.").data(Broken);
+        assert!(broken.data_value().is_err());
+        assert!(
+            broken.respond(&Keys, None).is_err(),
+            "a run whose data doesn't serialize fails"
+        );
     }
 
     #[test]
@@ -1458,7 +1755,7 @@ mod tests {
         ] {
             let error = ActionResult::none()
                 .redirect_external(url)
-                .respond(None)
+                .respond(&Keys, None)
                 .expect_err(url);
             assert_eq!(
                 error.status(),
@@ -1469,7 +1766,7 @@ mod tests {
                 ActionResult::none()
                     .redirect(url)
                     .open_in_new_tab()
-                    .respond(None)
+                    .respond(&Keys, None)
                     .is_err(),
                 "{url}"
             );
@@ -1495,10 +1792,10 @@ mod tests {
 
         let download = ActionResult::download(Download::new("statement.csv", "date,fee\n"));
         assert!(
-            download.respond(None).is_err(),
+            download.respond(&Keys, None).is_err(),
             "only a download action's link answers with a file"
         );
-        let visit = ActionResult::download(Download::new("statement.csv", "date,fee\n")).into_visit();
+        let visit = ActionResult::download(Download::new("statement.csv", "date,fee\n")).into_visit(&Keys);
         assert!(visit.is_err());
     }
 
@@ -2401,16 +2698,6 @@ mod tests {
         }
 
         let _ = Actions::<Notes>::new().add::<Misfilled>();
-    }
-
-    #[test]
-    fn an_outcome_counts_what_it_did_not_write() {
-        let outcome = BulkOutcome {
-            succeeded: 2,
-            failed: 1,
-            ..BulkOutcome::new(5)
-        };
-        assert_eq!(outcome.unprocessed(), 3);
     }
 
     struct Pin;

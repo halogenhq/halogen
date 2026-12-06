@@ -600,6 +600,22 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         }
     });
+    // An action that requires a version compares the record's own token, from its version column or
+    // `updated_at`, or else from its edit record, which the row's state and the run read alike.
+    let current_version = match version_check {
+        true => quote! {
+            /// The record's version token (D24), which an action that requires one compares.
+            fn current_version(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<::core::option::Option<Value>> {
+                ::core::result::Result::Ok(::core::option::Option::Some(version_of(model, &edit_record(resource, model)?)))
+            }
+        },
+        false => quote! {
+            /// A resource without its version check has no version token for an action to compare.
+            fn current_version(_: &#resource, _: &ResourceModel) -> ::laravel::Result<::core::option::Option<Value>> {
+                ::core::result::Result::Ok(::core::option::Option::None)
+            }
+        },
+    };
     let check_version_field = version_check.then(|| {
         quote! {
             if form.fields().any(|field| field.name() == "version") {
@@ -1967,7 +1983,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let builder = sorted(eager(filtered(table, &query, user, scope)?, &shown), table, &query)?;
                 let per_page = table.per_page(query.per_page);
                 // The framework serializes the paginator, around the projected records.
-                let (mut records, (can, record_urls, record_actions, bulk_actions)) = match table.pagination_mode() {
+                let (mut records, (can, record_urls, record_actions, bulk_actions, record_versions)) = match table.pagination_mode() {
                     ::halogen::table::PaginationMode::Default => {
                         let page = numbered_page(&builder, per_page, query.page).await?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
@@ -1996,6 +2012,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     record_urls,
                     record_actions,
                     bulk_actions,
+                    record_versions,
                 })
             }
 
@@ -2318,6 +2335,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         ::std::collections::BTreeMap<::std::string::String, ::halogen::schema::RecordActionState>,
                     >,
                     ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
+                    ::std::collections::BTreeMap<::std::string::String, Value>,
                 ),
             )> {
                 let mut rows = ::std::vec::Vec::with_capacity(records.len());
@@ -2325,6 +2343,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let mut urls = ::std::collections::BTreeMap::new();
                 let mut states = ::std::collections::BTreeMap::new();
                 let mut bulk = ::std::collections::BTreeMap::new();
+                let mut versions = ::std::collections::BTreeMap::new();
                 for model in records {
                     let mut record = to_json(model)?;
                     let key = route_key(&record)?;
@@ -2341,10 +2360,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         }
                     }
                     #row_states
+                    // A row that a bulk action requiring versions may select carries its version.
+                    if bulk.contains_key(&key) && resource.toolbar_actions.requires_version() {
+                        if let ::core::option::Option::Some(version) = current_version(resource, model)? {
+                            versions.insert(key.clone(), version);
+                        }
+                    }
                     can.insert(key, abilities(user, model, scope).await?);
                     rows.push(row(model, record));
                 }
-                ::core::result::Result::Ok((rows, (can, urls, states, bulk)))
+                ::core::result::Result::Ok((rows, (can, urls, states, bulk, versions)))
             }
 
             /// What the user may do to the record: `view`, `update` and `delete`, as the policy allows.
@@ -2668,6 +2693,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             #version_fns
+
+            #current_version
 
             #link_fns
 
@@ -3533,6 +3560,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     user: &'a #user,
                     action: &'a str,
                     keys: &'a [::std::string::String],
+                    versions: ::std::collections::BTreeMap<::std::string::String, ::std::string::String>,
                     input: Map<String, Value>,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
@@ -3549,6 +3577,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     key: &'a str,
                     action: &'a str,
                     input: Map<String, Value>,
+                    version: ::core::option::Option<&'a str>,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ActionResult> {
@@ -3657,14 +3686,22 @@ pub struct Mode {
 
 /// The functions that run a bulk action on the selected records, which a resource and a relation
 /// manager share: beside the action's own `authorize`, `allows` is whether the user may run it on
-/// `record`, and `write` runs it on the locked `record`.
-pub(crate) fn bulk_items(context: &Context, allows: TokenStream, write: TokenStream) -> TokenStream {
+/// `record`, and `write` runs it on the locked `record`. `title` is the name of the column that titles
+/// a record, as an `Option<&str>`.
+pub(crate) fn bulk_items(
+    context: &Context,
+    allows: TokenStream,
+    write: TokenStream,
+    title: TokenStream,
+) -> TokenStream {
     let Context { resource, user, .. } = *context;
     quote! {
         /// Runs a bulk action on the selected record whose route key is `key`, read again, locked,
         /// and authorized again inside its run's transaction, as a record action's is: `false` when
-        /// it is gone, or the action no longer allows it.
+        /// it is gone, or the action no longer allows it. A record that changed since the user
+        /// selected it is skipped, for an action that requires versions.
         async fn run_bulk_key(
+            resource: &#resource,
             slug: &str,
             user: &#user,
             run: &::halogen::macro_support::BulkRun<'_, #resource>,
@@ -3677,6 +3714,9 @@ pub(crate) fn bulk_items(context: &Context, allows: TokenStream, write: TokenStr
             };
             if !trace.authorize(run.allows(user, &record)).await? || !#allows {
                 return ::core::result::Result::Ok(false);
+            }
+            if run.requires_version() {
+                run.check_version(key, current_version(resource, &record)?.as_ref()).await?;
             }
             let before = ::core::clone::Clone::clone(&record);
             #write
@@ -3704,11 +3744,26 @@ pub(crate) fn bulk_items(context: &Context, allows: TokenStream, write: TokenStr
             })
             .await
         }
+
+        /// The record's title, as a bulk action's outcome names it: the value of the column that
+        /// titles the records, as text.
+        fn record_title(record: &ResourceModel) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
+            let name: ::core::option::Option<&str> = #title;
+            let ::core::option::Option::Some(name) = name else {
+                return ::core::result::Result::Ok(::core::option::Option::None);
+            };
+            ::core::result::Result::Ok(match &to_json(record)?[name] {
+                Value::Null => ::core::option::Option::None,
+                Value::String(title) => ::core::option::Option::Some(::core::clone::Clone::clone(title)),
+                title => ::core::option::Option::Some(::std::string::ToString::to_string(title)),
+            })
+        }
     }
 }
 
 /// The body of `run_bulk_action`, which a resource and a relation manager share: each runs its
-/// `toolbar_actions` on the records of its scope, with `bulk_items`' functions.
+/// `toolbar_actions` on the records of its scope, with `bulk_items`' functions. The outcome holds each
+/// selected key once: a key that finds no record in the scope stays rejected.
 pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, allows: &TokenStream) -> TokenStream {
     quote! {
         let bulk_action = self.toolbar_actions.find(action)?;
@@ -3716,10 +3771,10 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
         let trace = ::halogen::macro_support::Trace::new(slug, bulk_action.name());
         bulk_action.throttle(user, slug).await?;
         let relationships = ::halogen::action::Relationships::new(self, related);
-        let run = bulk_action.prepare(user, input, &relationships).await?;
+        let run = bulk_action.prepare(user, input, &relationships).await?.with_versions(versions);
         let enabled = #database_transactions;
         let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-        let mut outcome = run.outcome(keys.len());
+        let mut outcome = run.outcome(keys);
         // An atomic run and a collection's run take the records that the action allows together,
         // in one transaction, once the selection is read.
         let together = run.is_atomic() || run.handles_all();
@@ -3729,18 +3784,26 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
                 chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
             let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
             for record in records {
-                if !trace.authorize(run.allows(user, &record)).await? || !#allows {
+                let key = route_key(&to_json(&record)?)?;
+                let title = record_title(&record)?;
+                if let ::core::option::Option::Some(rejected) = trace.authorize(run.rejection(user, &record)).await? {
+                    outcome.set(&key, title, rejected);
                     continue;
                 }
-                let key = route_key(&to_json(&record)?)?;
+                if !#allows {
+                    outcome.set(&key, title, ::halogen::action::RecordOutcome::Rejected(::core::option::Option::None));
+                    continue;
+                }
                 if together {
+                    // Not attempted until the run gets to it.
+                    outcome.set(&key, title, ::halogen::action::RecordOutcome::NotAttempted(::core::option::Option::None));
                     allowed.push(key);
                     continue;
                 }
                 // A run that fails, such as a delete that a foreign key restricts, rolls its
-                // record back, so that the summary still tells what the others did.
-                let ran = transaction(enabled, async || run_bulk_key(slug, user, &run, trace, &key, scope).await).await;
-                outcome.record(ran);
+                // record back, so that the outcome still tells what the others did.
+                let ran = transaction(enabled, async || run_bulk_key(self, slug, user, &run, trace, &key, scope).await).await;
+                outcome.record(&key, title, ran);
             }
         }
         if allowed.is_empty() {
@@ -3749,12 +3812,17 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
         if run.handles_all() {
             let ran = transaction(enabled, async || {
                 let mut records = ::std::vec::Vec::with_capacity(allowed.len());
+                let mut ran_on = ::std::vec::Vec::with_capacity(allowed.len());
                 for key in &allowed {
                     let ::core::option::Option::Some(record) = find_locked(user, key, scope).await? else {
                         continue;
                     };
                     if trace.authorize(run.allows(user, &record)).await? && #allows {
+                        if run.requires_version() && run.is_stale(key, current_version(self, &record)?.as_ref()) {
+                            continue;
+                        }
                         records.push(record);
+                        ran_on.push(::core::clone::Clone::clone(key));
                     }
                 }
                 let before = ::core::clone::Clone::clone(&records);
@@ -3762,43 +3830,46 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
                 for (before, record) in before.iter().zip(&records) {
                     bulk_action_ran(slug, user, run.name(), before, record).await?;
                 }
-                ::core::result::Result::Ok((records.len(), result))
+                ::core::result::Result::Ok((ran_on, result))
             })
             .await;
             match ran {
-                ::core::result::Result::Ok((count, result)) => outcome.collect(count, result),
-                ::core::result::Result::Err(error) => outcome.roll_back(allowed.len() as u64, &error),
+                ::core::result::Result::Ok((ran_on, result)) => {
+                    // A record that changed or left the user's reach since the selection was read
+                    // stays rejected.
+                    for key in allowed.iter().filter(|key| !ran_on.contains(key)) {
+                        outcome.set(key, ::core::option::Option::None, ::halogen::action::RecordOutcome::Rejected(::core::option::Option::None));
+                    }
+                    outcome.collect(&ran_on, result);
+                }
+                ::core::result::Result::Err(error) => outcome.fail_all(&allowed, &error),
             }
             return ::core::result::Result::Ok(outcome);
         }
         // Each record of an atomic run writes in a savepoint of the run's transaction, so that a
         // `Skip` rolls back its record alone, and any other error the whole run, which then
-        // fails every record that it didn't skip. The run promises that, so it takes its
-        // transaction even where the resource's writes run without one.
-        let mut skipped = 0;
+        // fails the record it came from, and leaves the others not attempted. The run promises
+        // that, so it takes its transaction even where the resource's writes run without one.
+        let mut failed = ::core::option::Option::None;
         let ran = transaction(true, async || {
             for key in &allowed {
-                match transaction(true, async || run_bulk_key(slug, user, &run, trace, key, scope).await).await {
+                match transaction(true, async || run_bulk_key(self, slug, user, &run, trace, key, scope).await).await {
                     ::core::result::Result::Err(error) if !error.is::<::halogen::action::Skip>() => {
+                        failed = ::core::option::Option::Some(::core::clone::Clone::clone(key));
                         return ::core::result::Result::Err(error);
                     }
-                    ::core::result::Result::Ok(true) => outcome.record(::core::result::Result::Ok(true)),
-                    ran => {
-                        skipped += 1;
-                        outcome.record(ran);
-                    }
+                    ran => outcome.record(key, ::core::option::Option::None, ran),
                 }
             }
             ::core::result::Result::Ok(())
         })
         .await;
         if let ::core::result::Result::Err(error) = ran {
-            outcome.roll_back(allowed.len() as u64 - skipped, &error);
+            outcome.roll_back(&allowed, failed.as_deref(), &error);
         }
         ::core::result::Result::Ok(outcome)
     }
 }
-
 /// A resource reaches the records of its `query`, under its policy, whose methods the macro calls
 /// directly.
 fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
@@ -3852,10 +3923,12 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     } else {
         (update_ability.clone(), quote!(update))
     };
+    let title_name = title_name(args.record_title_attribute.as_ref());
     let bulk_items = bulk_items(
         context,
         quote!(true),
         quote!(trace.write(run.run(user, &mut record)).await?;),
+        title_name,
     );
     let items = quote! {
         impl ::halogen::ModelResource for #resource {
@@ -4093,7 +4166,13 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             toolbar_actions: resource.toolbar_actions.to_schema(),
         },
         row_states: quote! {
-            states.insert(key.clone(), resource.record_actions.states(user, model).await?);
+            let mut actions = resource.record_actions.states(user, model).await?;
+            if resource.record_actions.requires_version() {
+                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
+                    resource.record_actions.with_version(&mut actions, version);
+                }
+            }
+            states.insert(key.clone(), actions);
             let allowed = resource.toolbar_actions.allowed(user, model).await?;
             if !allowed.is_empty() {
                 bulk.insert(key.clone(), allowed);
@@ -4104,11 +4183,17 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 ::halogen::form::Operation::View => &resource.view_actions,
                 _ => &resource.edit_actions,
             };
+            let mut action_states = actions.states(user, model).await?;
+            if actions.requires_version() {
+                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
+                    actions.with_version(&mut action_states, version);
+                }
+            }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
                 record,
                 entry_urls,
                 header_actions: actions.to_schema_for(user).await?,
-                action_states: actions.states(user, model).await?,
+                action_states,
                 can_view,
                 locked_form,
             })
@@ -4178,6 +4263,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 // as a change of author, may have taken it out of the user's reach.
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 trace.authorize(action.authorize(user, &record)).await?;
+                if action.requires_version() {
+                    let current = current_version(self, &record)?;
+                    action.check_version(version, current.as_ref(), &self.labels.model_label).await?;
+                }
                 trace.write(run_record_action(self, user, action, &mut record, input, &relationships)).await
             })
             .await
@@ -4202,6 +4291,17 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         },
         boot_checks: TokenStream::new(),
         doctor: doctor(args),
+    }
+}
+
+/// The name of the column that titles the records, `title`, as an `Option<&str>` expression.
+pub(crate) fn title_name(title: Option<&Ident>) -> TokenStream {
+    match title {
+        Some(title) => {
+            let name = column_name(title);
+            quote_spanned!(title.span()=> ::core::option::Option::Some(#name))
+        }
+        None => quote!(::core::option::Option::None),
     }
 }
 

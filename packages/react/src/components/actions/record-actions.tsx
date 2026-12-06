@@ -169,7 +169,7 @@ function useRecordRun({
         const denial = states[action.name]?.authorizationNotification;
         if (denial) return void toast({ status: 'danger', title: denial });
         const field = action.selectedRecordsField;
-        const options = wording(action, resource, record, t);
+        const options = { ...wording(action, resource, record, t), version: states[action.name]?.version };
         runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected } } : options);
     };
     const actions = actionsOf(items);

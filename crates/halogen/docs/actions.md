@@ -2,6 +2,7 @@
 
 - [Introduction](#introduction)
 - [Record actions](#record-actions)
+  - [The record as the user saw it](#the-record-as-the-user-saw-it)
 - [Listing a resource's actions](#listing-a-resources-actions)
   - [Groups](#groups)
   - [In a table's rows](#in-a-tables-rows)
@@ -22,9 +23,10 @@
   - [Notification actions](#notification-actions)
   - [Leaving the page](#leaving-the-page)
   - [Downloads](#downloads)
+  - [Partial work and data](#partial-work-and-data)
 - [Bulk actions](#bulk-actions)
   - [The selection bar](#the-selection-bar)
-  - [Skipped and failed records](#skipped-and-failed-records)
+  - [Each record's outcome](#each-records-outcome)
   - [All or nothing](#all-or-nothing)
   - [Collection actions](#collection-actions)
   - [Actions that read the selection](#actions-that-read-the-selection)
@@ -97,6 +99,7 @@ impl Action<PostResource> for Publish {
                 .label("Publish at")
                 .helper_text("Leave it empty to publish now."),))
             .visible(|post| !post.published)
+            .requires_version()
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
@@ -130,6 +133,12 @@ A run goes through four steps, in this order:
 4. It calls `handle`.
 
 When the panel wraps its writes in transactions (see [Requests and writes](panel.md#requests-and-writes)), the run reads the record again inside its transaction, locks it until the transaction ends and authorizes it a second time. The action thus works on the record as every earlier run left it, after a change of author for instance, and only for a user who may still run it there. An error from `handle` rolls the transaction back, and a client error such as `laravel::abort_with(409, "..")` reaches the user as a danger toast with its message. A run that succeeds dispatches `halogen::events::ActionRan` with the changes it made to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
+
+### The record as the user saw it
+
+Locking makes a run act on the record as it is now, which is right for most actions. An action that approves what the user read, such as an editor's Publish, needs the record as the user saw it instead: `requires_version()` makes it so. The record's state on the page carries its version, the same token that guards a save against a save that overtook it (see [Stale saves](resources.md#stale-saves)), and the run sends it back. Inside the run's transaction, once the locked record is authorized, a record whose version is no longer the one the page showed refuses the run before `handle`: nothing is written, and the page shows a danger toast that names the record, "The post changed since you opened it." A run that sends no version, such as one from a script, isn't checked, as a save without its version isn't. A resource that opts out of its version check (`without_version_check`) has no token, so its actions run unchecked.
+
+The Forge's `Publish` requires the version, so when a writer saves a change after the editor opened the post, the editor's publish stops and the editor reads the change first. A [bulk action](#each-records-outcome) that requires versions checks each selected row in the same way.
 
 ## Listing a resource's actions
 
@@ -895,6 +904,7 @@ The `ActionResult` that `handle` returns decides what the user sees once the run
 | `ActionResult::notify(notification)` | The notification, in whatever status it has, such as a warning about something the run found. |
 | `ActionResult::none()` | No toast. A [schema page's](panel.md#schema-pages) `submit` shows "Saved." instead. |
 | `ActionResult::download(download)` | A file that the browser saves while the page stays where it is (see [Downloads](#downloads)). |
+| `ActionResult::partial(completed, incomplete)` | A warning toast that lists the steps the run finished and those it didn't (see [Partial work and data](#partial-work-and-data)). |
 
 A toast is a `Notification`, which `Notification::new` starts from its title, and these methods complete:
 
@@ -1042,6 +1052,26 @@ impl Action<StaffResource> for DownloadFeeStatement {
 
 The statement that The Forge ships quotes every line with the `csv` crate, since a title may hold a comma.
 
+### Partial work and data
+
+Some actions do useful work before a later step fails, such as an issue mailed to its readers whose post to a partner's feed then fails. Neither a success nor a danger toast tells that truthfully, so `ActionResult::partial(completed, incomplete)` reports the steps: each is a label, or an `ActionStep` with the reason it didn't finish. The panel shows a warning toast, never a success, whose body lists both, as in "Done: Emailed the readers. Not done: Posted to the partner feed (The feed is down).". The toast takes its title from a notification that the result already has, as `ActionResult::partial(..).notify(Notification::new("Issue sent"))` gives it, or else reads "Done in part".
+
+```rust
+# use app::*;
+use halogen::ActionResult;
+use halogen::action::ActionStep;
+
+fn sent() -> ActionResult {
+    ActionResult::partial(
+        ["Emailed the readers"],
+        [ActionStep::new("Posted to the partner feed").reason("The feed is down")],
+    )
+}
+# fn main() {}
+```
+
+`data(value)` carries the action's application data beside the result's presentation, as any `Serialize` value, such as the time a post went out: `ActionResult::success("Published.").data(post.published_at)`. The panel's toast, redirect and download never show it; the interfaces that read a run's outcome rather than its words return it. A value that doesn't serialize fails the run with a `500`.
+
 ## Bulk actions
 
 A bulk action runs on the records that the user selected in a list, one record at a time. It implements `BulkAction<R>` the way a record action implements `Action<R>`, with two differences in its `handle`: it returns `laravel::Result<()>` for its single record, and it takes the input by reference, since the panel validates the input once for the whole run. The resource lists it in `toolbar_actions`, on its own or in a `BulkActionGroup`, and a [relation manager](#in-a-relation-manager) lists one that implements `BulkAction` for it in its own toolbar:
@@ -1087,9 +1117,9 @@ impl BulkAction<PostResource> for PublishSelected {
 # fn main() {}
 ```
 
-The panel authorizes every selected record on its own. A record that `authorize` denies, that `visible` hides or that `disabled` disables is skipped, and the run goes on. A row can be selected at all only when it allows at least one of the table's bulk actions.
+The panel authorizes every selected record on its own. A record that `authorize` denies, that `visible` hides or that `disabled` disables is rejected, and the run goes on. A row can be selected at all only when it allows at least one of the table's bulk actions.
 
-The run loads the selection 100 records at a time. When the panel wraps its writes in transactions, every record runs in a transaction of its own: the record is read again, locked and authorized again, then `handle` runs and the record dispatches `halogen::events::BulkActionRan`. A record whose run fails leaves the others written. The toast then sums the run up: a success when the action ran on every selected record, a warning when it skipped or failed some of them, and a danger when it ran on none.
+The run loads the selection 100 records at a time. When the panel wraps its writes in transactions, every record runs in a transaction of its own: the record is read again, locked and authorized again, then `handle` runs and the record dispatches `halogen::events::BulkActionRan`. A record whose run fails leaves the others written. The toast then sums the run up: a success when the action ran on every selected record, a warning when it didn't on some of them, and a danger when it ran on none.
 
 The selection stays after a run, unless the action says otherwise, so that another bulk action can run on the same records; `deselect_records_after_completion()` clears it. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on nothing, and a toast gives the maximum. A Precognition request to a bulk action's endpoint validates the input once, whatever the selection holds.
 
@@ -1101,34 +1131,40 @@ As soon as a row is selected, the bulk actions move from the toolbar to the sele
 
 - The bar floats over the table rather than taking room in the page, so the rows never shift when the user selects one.
 - It stays in view at the top of the table while the page scrolls, and on a phone or a touch screen it sits at the bottom of the screen, where the thumb reaches it.
-- It counts the selection and offers to clear it. Once a whole page is selected, and the table allows it, it offers to select every record that the list matches.
+- It counts the selection and offers to clear it. Once a whole page is selected, and the table allows it, it offers to select every record that the list matches. An action that [requires versions](#each-records-outcome) runs on the rows as the user saw them, which only the page's rows carry, so it stays disabled, with the reason "Runs on the selected rows only.", while every matching record is selected.
 - It shows up to three bulk actions as buttons. With more, it shows the first two and gathers the rest into a "More actions" menu, in the order of `toolbar_actions`, so the actions that a resource lists first stay one click away.
 
 Every bulk action's modal names the selection it runs on, as in "Approve (3 comments)", and the bulk delete's button reads "Delete 3 comments".
 
 That is how The Forge's moderators clear the comments queue from a phone: they tick the comments of a spam wave, and Approve, Mark as spam and Delete wait at the bottom of the screen while they scroll.
 
-### Skipped and failed records
+### Each record's outcome
 
-An error from `handle` counts its record as failed, and rolls back the record's writes when it runs in a transaction. Two error types carry a reason, and the toast's body counts the records that each reason held back:
+A run's `BulkOutcome` holds one `RecordOutcome` for each selected route key, in the order of the selection, each with the record's title when the run found the record:
 
-| Error | Counts the record as |
+| Outcome | When |
 |---|---|
-| `Err(Skip("not ready".into()).into())` | Skipped: the body reads "3 skipped: not ready." |
-| `Err(Fail("the mail server refused it".into()).into())` | Failed: the body reads "1 failed: the mail server refused it." |
+| `Succeeded` | The action ran on the record, and its writes stay. |
+| `Rejected(reason)` | The action didn't run on it: its key is invalid or outside the resource's scope, `authorize` denied it, with the denial's message, `visible` hid it or `disabled` disabled it, the record changed since the user selected it, or `handle` returned `Err(Skip("not ready".into()).into())`. |
+| `Failed(reason)` | `handle` failed on it, and its writes rolled back: `Err(Fail("the mail server refused it".into()).into())` gives the reason, and any other error fails it without one. |
+| `NotAttempted(reason)` | The run didn't get to it, or rolled it back with the rest of an [atomic](#all-or-nothing) run that failed on another record, for that record's reason. |
 
-The reason is the text that `halogen::Skip` or `halogen::Fail` holds, and the toast prints it after the count. Any other error fails its record without a reason. The toast's title counts the run, as in "Publish selected: done for 1, skipped 3.", and two options replace that title with yours:
+The toast derives from the outcomes. Its title counts the run, as in "Publish selected: done for 1, skipped 3.", and its body groups the records that the run didn't write by outcome and reason, naming them by their titles, up to three and how many more, or counting them when the run didn't find each one: "Draft skipped: not ready. 2 skipped." Two options replace the title with yours, and the body still lists the groups under it:
 
 | Method | Titles the toast |
 |---|---|
 | `success_notification_title("..")` | When the run wrote every selected record |
-| `failure_notification_title("..")` | When the run skipped or failed some records |
+| `failure_notification_title("..")` | When the run didn't write some records |
 
-Under either title, the body keeps counting the reasons. In The Forge, "Publish selected" on four posts, of which the author may publish two and one of those two is still a draft, shows "Publish selected: done for 1, skipped 3." over "1 skipped: not ready.".
+The outcome also goes to the page in the flash, as `bulkOutcome`, for what reads a run's outcome rather than its toast; `halogen::testing` asserts on it with `assert_outcome(key, Outcome::Rejected)` (see [Testing](testing.md#actions)).
+
+`requires_version()` makes a bulk action run on the selected records as the list showed them. Each row that the action may select carries its version in the list's `recordVersions`, the run sends those of the selected rows, and a record whose version changed since is rejected as "changed since you selected it", before `handle`. A selection of every matching record carries no versions, so the run refuses it with a danger toast, and the selection bar disables the action while it is selected.
+
+In The Forge, "Publish selected" requires versions. On four posts, of which the author may publish two and one of those two is still a draft, it shows "Publish selected: done for 1, skipped 3." over "Draft skipped: not ready. 2 skipped.", and a post that its writer rewrote after the editor selected it is skipped as "changed since you selected it".
 
 ### All or nothing
 
-`atomic()` runs a bulk action on every selected record, or on none. The whole run takes one transaction, and each record a savepoint inside it. A `Skip` rolls back its own record's writes alone, while a `Fail` or any other error rolls back the whole run and fails every record that it didn't skip. Because the action makes this promise, it takes its transaction even on a panel whose other writes run without one (see [Requests and writes](panel.md#requests-and-writes)). Only bulk actions can be atomic or title their toast, so a record action that sets `atomic()` or a notification title panics while it is listed.
+`atomic()` runs a bulk action on every selected record, or on none. The whole run takes one transaction, and each record a savepoint inside it. A `Skip` rolls back its own record's writes alone, while a `Fail` or any other error rolls back the whole run: the record it came from fails, and the run's other records, those it wrote and those it hadn't reached, are not attempted, for the same reason. On two meetups whose second has a full lineup, the toast reads "Rust Hanoi not attempted: Rust Saigon's lineup is full. Rust Saigon failed: Rust Saigon's lineup is full." Because the action makes this promise, it takes its transaction even on a panel whose other writes run without one (see [Requests and writes](panel.md#requests-and-writes)). Only bulk actions can be atomic or title their toast, so a record action that sets `atomic()` or a notification title panics while it is listed.
 
 A touring speaker joins every selected meetup of The Forge or none of them, since a tour is announced as a whole. A meetup whose lineup the speakers would push past eight fails the whole run:
 
