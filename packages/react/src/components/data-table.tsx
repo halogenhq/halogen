@@ -1035,7 +1035,7 @@ export function DataTable({
                                                         clickRow(event, row.original, () => row.toggleSelected())
                                                     }
                                                     className={cn(
-                                                        'group/row outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle has-[[data-row-link]]:cursor-pointer',
+                                                        'group/row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle has-[[data-row-link]]:cursor-pointer',
                                                         tint,
                                                         clicks(row.original, row.getCanSelect()) && 'cursor-pointer',
                                                     )}

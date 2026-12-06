@@ -46,7 +46,8 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {/* The date, the time and the zone sit in a row that wraps in a narrow column, such as an aside's. */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <CalendarPicker
                     component={component}
                     id={id}
@@ -329,8 +330,8 @@ export function TimeControl(props: TimeControlProps) {
             aria-describedby={describedBy}
             className={cn(
                 INPUT,
-                'inline-flex w-full items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring sm:w-fit',
-                '[&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
+                'inline-flex w-full shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring sm:w-fit',
+                '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-[calc(2ch+4px)] [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
             )}
         />
     );

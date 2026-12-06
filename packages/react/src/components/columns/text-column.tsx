@@ -143,10 +143,14 @@ export function TextColumnCell({
         );
     }
     if (tooltip) {
-        // Inside the row's link, the value itself shows the tooltip, since a link holds no button.
+        // Inside the row's link, the value itself shows the tooltip, since a link holds no button. Its line is shorter
+        // than a target, which the button's hit area makes up.
         content = (
             <Tooltip>
-                <TooltipTrigger className="cursor-default text-start" render={link ? <span /> : undefined}>
+                <TooltipTrigger
+                    className="relative cursor-default text-start after:absolute after:inset-x-0 after:-inset-y-0.5 pointer-coarse:after:-inset-y-3"
+                    render={link ? <span /> : undefined}
+                >
                     {content}
                 </TooltipTrigger>
                 <TooltipContent>{tooltip}</TooltipContent>

@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{C as t,o as n}from"./app-CLSwXFbI.js";import{Rn as r}from"./field-DXf8ZZSV.js";function i(){return t().props.panel.timezone}var a=e(n(),1);function o({className:e,...t}){return(0,a.jsx)(`div`,{"data-slot":`skeleton`,className:r(`animate-pulse rounded-md bg-muted motion-reduce:animate-none`,e),...t})}export{i as n,o as t};
