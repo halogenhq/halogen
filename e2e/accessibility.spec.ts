@@ -212,15 +212,17 @@ const CONTROLS = [
 /**
  * The visible controls whose target is under `min` px either way, each named with its size, once the popups have
  * settled. A control's target is its box together with its `hit-area`, an absolutely positioned `::after` around it.
- * A control in an input group or among a combobox's chips takes the whole frame, which hands it a press anywhere in it.
+ * A control in an input group, among a combobox's chips or among a date's or a time's segments takes the whole frame,
+ * which hands it a press anywhere in it.
  */
 function smallTargets(page: Page, min: number) {
     return page.evaluate(
         async ([selector, min]) => {
             /**
              * The frame around `element` that takes its presses: an input group, which frames the input and the
-             * buttons inside it, or a combobox's chips, which frame its input. It is the closest group or toolbar with
-             * no name of its own and a border, around the control or around the addon that holds it.
+             * buttons inside it, a combobox's chips, which frame its input, or a date's or a time's segments, whose
+             * named group picks the nearest segment on a click. It is the closest group or toolbar with a border and
+             * no name of its own, or a group of segments, around the control or around the addon that holds it.
              */
             const inputGroup = (element: Element) => {
                 for (
@@ -228,10 +230,10 @@ function smallTargets(page: Page, min: number) {
                     node && depth < 2;
                     node = node.parentElement, depth++
                 ) {
-                    const unnamed = node.matches(
-                        ':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])',
-                    );
-                    if (unnamed && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
+                    const frame =
+                        node.matches(':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])') ||
+                        node.matches('[role="group"]:has(> [role="spinbutton"])');
+                    if (frame && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
                 }
                 return null;
             };
@@ -288,8 +290,8 @@ const BOUNDED = [
  * What falls under 3:1 against the colors around it (WCAG 1.4.11), each named with its ratio: with `focus`, the ring
  * of the element that has the focus, against what is behind it; otherwise every visible control's boundary, its border
  * or, where that is transparent, its fill (a switch's track, a checked box), against what is behind it. An input in an
- * input group or among a combobox's chips is bounded by the group. Colors are read through a canvas, which turns any
- * CSS color into sRGB.
+ * input group, among a combobox's chips or among a date's or a time's segments is bounded by the group. Colors are read
+ * through a canvas, which turns any CSS color into sRGB.
  */
 function faintIndicators(page: Page, focus = false) {
     return page.evaluate(
@@ -349,10 +351,10 @@ function faintIndicators(page: Page, focus = false) {
                     node && depth < 2;
                     node = node.parentElement, depth++
                 ) {
-                    const unnamed = node.matches(
-                        ':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])',
-                    );
-                    if (unnamed && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
+                    const frame =
+                        node.matches(':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])') ||
+                        node.matches('[role="group"]:has(> [role="spinbutton"])');
+                    if (frame && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
                 }
                 return null;
             };
