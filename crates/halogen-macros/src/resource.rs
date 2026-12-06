@@ -2409,6 +2409,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 };
                 ::core::result::Result::Ok(::halogen::macro_support::SavedRecord {
                     key: route_key(&attributes)?,
+                    model_key: attributes[<ResourceModel as ::laravel::model::Model>::META.key.name()].clone(),
                     can: abilities(user, record, scope).await?,
                     title: title.and_then(|title| ::halogen::macro_support::option_text(&attributes[title.as_str()])),
                     redirect,
@@ -3217,7 +3218,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                 ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
-                    ::std::boxed::Box::pin(self.form.schema_for(user))
+                    ::std::boxed::Box::pin(::halogen::macro_support::form_for(self, &self.form, user))
                 }
 
                 fn create_form_for<'a>(
@@ -3225,7 +3226,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     user: &'a #user,
                     fill: Map<String, Value>,
                 ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
-                    ::std::boxed::Box::pin(::halogen::macro_support::fill_form(&self.form, user, fill, fill_value))
+                    ::std::boxed::Box::pin(::halogen::macro_support::fill_form(self, &self.form, user, fill, fill_value))
                 }
 
                 fn form_fields(&self) -> ::std::vec::Vec<&::halogen::form::Field> {

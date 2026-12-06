@@ -25,6 +25,10 @@ pub struct Flash {
     /// run's outcome rather than its words, such as the test kit's `assert_outcome`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bulk_outcome: Option<crate::BulkOutcome>,
+    /// The option of the related record that a select's option form created or edited, which the
+    /// select chooses or relabels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<crate::SelectOption>,
 }
 
 /// A save that another user's save overtook: nothing was written, and the form merges the record's

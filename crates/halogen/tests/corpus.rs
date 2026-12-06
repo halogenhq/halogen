@@ -33,6 +33,7 @@ use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
+    SelectPosition,
 };
 use halogen::table::{
     ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FontFamily, FontWeight, IconColumn, IconSize,
@@ -2782,6 +2783,68 @@ fn relation_manager_actions() -> Vec<Value> {
     ]
 }
 
+fn select_choices() -> Vec<Value> {
+    vec![
+        form(
+            "options with descriptions and icons, its own messages, affixes and a list above it",
+            Operation::Create,
+            Form::<Post>::new().components((Select::new(Post::status)
+                .options([("draft", "Draft"), ("published", "Published")])
+                .descriptions([("draft", "Only the staff can read it.")])
+                .icons([("published", Icon::Globe)])
+                .searchable()
+                .search_prompt("Type a status")
+                .no_search_results_message("No such status.")
+                .position(SelectPosition::Top)
+                .without_option_label_wrapping()
+                .prefix("Now")
+                .suffix_icon(Icon::Info),)),
+            json!({}),
+            vec![role("combobox", "Status"), text("Now")],
+        ),
+        form(
+            "a reorderable multiple select, on the edit page",
+            Operation::Edit,
+            Form::<Post>::new().components((Select::new(Post::tags)
+                .options([("rust", "Rust"), ("ops", "Operations")])
+                .multiple()
+                .reorderable(),)),
+            json!({ "tags": ["rust", "ops"] }),
+            vec![role("combobox", "Tags"), role("button", "Move Rust down")],
+        ),
+        with_props(
+            form(
+                "a relationship with its avatars and the option forms its user may open, on the edit page",
+                Operation::Edit,
+                Form::<Post>::new().components((Select::relationship(Post::author_id, Staff::name)
+                    .label("Author")
+                    .option_image(|_: &Staff| Some("/storage/avatars/ada.png".to_owned()))
+                    .search_debounce(Duration::from_millis(500))
+                    .create_option_form()
+                    .edit_option_form(),)),
+                json!({ "author_id": 3 }),
+                vec![role("combobox", "Author")],
+            ),
+            json!({ "optionLabels": { "author_id": "Ada Lovelace" } }),
+        ),
+    ]
+}
+
+fn tree_select() -> Vec<Value> {
+    vec![with_props(
+        form(
+            "a tree of related records, on the edit page",
+            Operation::Edit,
+            Form::<Post>::new().components((Select::tree(Post::author_id, Staff::name, Staff::id)
+                .label("Mentor")
+                .expanded(),)),
+            json!({ "author_id": 3 }),
+            vec![role("button", "Mentor"), text("Ada Lovelace")],
+        ),
+        json!({ "optionLabels": { "author_id": "Ada Lovelace" } }),
+    )]
+}
+
 /// The corpus, by file: what each covers, and its cases.
 fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
     vec![
@@ -2939,6 +3002,16 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "relation-manager-actions",
             "A relation manager's built-in create, attach, associate, edit, delete, detach and dissociate.",
             relation_manager_actions(),
+        ),
+        (
+            "select-choices",
+            "Select: rich options, messages, affixes, position, reordering and option forms.",
+            select_choices(),
+        ),
+        (
+            "tree-select",
+            "Select::tree, a related record chosen in a tree.",
+            tree_select(),
         ),
     ]
 }

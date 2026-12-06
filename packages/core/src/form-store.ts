@@ -368,6 +368,7 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
             if (component.multiple) return Array.isArray(json) ? json : [];
             return json === '' || json === undefined ? null : json;
         case 'Radio':
+        case 'TreeSelect':
             return json === '' || json === undefined ? null : json;
         case 'ToggleButtons':
             if (component.multiple) return Array.isArray(json) ? json : [];

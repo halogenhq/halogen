@@ -59,6 +59,7 @@ import * as textarea from '@/components/fields/textarea';
 import * as timePicker from '@/components/fields/time-picker';
 import * as toggle from '@/components/fields/toggle';
 import * as toggleButtons from '@/components/fields/toggle-buttons';
+import * as treeSelect from '@/components/fields/tree-select';
 import { HostComponent, UnknownComponent } from '@/components/host-component';
 import * as callout from '@/components/layouts/callout';
 import * as content from '@/components/layouts/content';
@@ -577,6 +578,16 @@ function BuiltinField({
                 />
             );
         }
+        case 'TreeSelect':
+            return (
+                <treeSelect.TreeSelectField
+                    component={component}
+                    {...props}
+                    optionsUrl={resourceUrl}
+                    optionLabel={typeof optionLabels[name] === 'string' ? optionLabels[name] : undefined}
+                    recordKey={recordKey}
+                />
+            );
         case 'Toggle':
             return <toggle.ToggleField component={component} {...props} />;
         case 'DateTimePicker':

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{FieldBase, is_false};
+use crate::Icon;
 
 /// A choice among options, or among the records of a related model.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -48,9 +49,77 @@ pub struct Select {
     /// field-options endpoint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options_from: Option<OptionsFrom>,
+    /// Whether the server finds the options as the user types, from the field-options endpoint's
+    /// `?search=`, rather than the select holding them.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub search_results: bool,
+    /// How long, in milliseconds, the user's typing pauses before a search goes to the server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_debounce: Option<u32>,
+    /// The text shown while the first options load, in place of the catalog's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loading_message: Option<String>,
+    /// The text shown while a search runs, in place of the catalog's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub searching_message: Option<String>,
+    /// The text shown when a search finds no option, in place of the catalog's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_search_results_message: Option<String>,
+    /// The text shown when there is no option to choose at all, in place of the catalog's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_options_message: Option<String>,
+    /// The text that invites the user to type, shown while the search is empty, in place of the
+    /// catalog's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_prompt: Option<String>,
+    /// Whether the user can't go back to no choice once one is made, even on a nullable column.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_selectable_placeholder: bool,
+    /// The side that the list opens on. Without one, it opens below, or above where there is no room
+    /// below.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<SelectPosition>,
+    /// Whether an option's label that is wider than the list is cut short rather than wrapped.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_option_label_wrapping: bool,
+    /// Text shown before the select.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
+    /// Text shown after the select.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix: Option<String>,
+    /// An icon shown before the select, after the prefix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix_icon: Option<Icon>,
+    /// An icon shown after the select, before the suffix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix_icon: Option<Icon>,
+    /// Whether the user orders the chosen options of a multiple select, which the field writes in
+    /// that order.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reorderable: bool,
+    /// Whether the user may create a related record in a modal, through the related resource's
+    /// form, which the field's option-form endpoint serves and saves, and choose it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub create_option_form: bool,
+    /// Whether the user may edit the chosen related record in a modal, through the related resource's
+    /// form, which the field's option-form endpoint serves and saves.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub edit_option_form: bool,
 }
 
 builtin!(Select);
+
+/// The side that the list of a [`Select`] opens on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum SelectPosition {
+    /// Above the select.
+    Top,
+    /// Below the select.
+    Bottom,
+}
 
 /// The fields whose values the options of a [`Select`] depend on: one field, sent to the
 /// field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
@@ -83,6 +152,29 @@ pub struct SelectOption {
     pub value: String,
     /// The option's text.
     pub label: String,
+    /// A line under the label that says more of the option.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The icon before the label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// The URL of the image before the label, such as a person's avatar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    /// The value of the option that this one sits under in a tree, or none at the tree's root.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+}
+
+impl SelectOption {
+    /// The option of `value`, labelled `label`.
+    pub fn new(value: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+            ..Self::default()
+        }
+    }
 }
 
 /// The related model that a [`Select`] chooses a record of.
@@ -99,6 +191,25 @@ pub struct Relationship {
     /// as `record`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub ignore_record: bool,
+}
+
+/// The modal of a [`Select`]'s option form: the form of the related resource that creates a record
+/// to choose, or edits the chosen one, as the user may see it, which the field's option-form
+/// endpoint serves.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct OptionForm {
+    /// The modal's heading, such as "Create tag".
+    pub heading: String,
+    /// The related resource's URL, under which the form's own relationship selects search.
+    pub resource_url: String,
+    /// The form.
+    pub form: crate::Form,
+    /// The record that the form edits, by field, or none for a create.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "Record<string, unknown>"))]
+    pub record: Option<serde_json::Value>,
 }
 
 #[cfg(test)]
@@ -126,16 +237,20 @@ mod tests {
         assert_eq!(author.component, "Select");
         assert_eq!(author.props["columnSpan"], json!({ "sm": 1 }));
         assert_eq!(author.props["relationship"], json!({ "titleAttribute": "name" }));
-        for absent in ["nullable", "options", "searchable", "multiple"] {
+        for absent in [
+            "nullable",
+            "options",
+            "searchable",
+            "multiple",
+            "reorderable",
+            "createOptionForm",
+        ] {
             assert!(!author.props.contains_key(absent), "{absent}");
         }
         let priority = round_trip(BuiltinComponent::Select(Select {
             field: field("priority"),
             options: [("2", "High"), ("1", "Low")]
-                .map(|(value, label)| SelectOption {
-                    value: value.into(),
-                    label: label.into(),
-                })
+                .map(|(value, label)| SelectOption::new(value, label))
                 .into(),
             searchable: true,
             multiple: true,
@@ -150,5 +265,42 @@ mod tests {
             (&priority["searchable"], &priority["multiple"]),
             (&json!(true), &json!(true))
         );
+    }
+
+    #[test]
+    fn rich_options_and_the_lists_presentation_round_trip() {
+        let reviewer = round_trip(BuiltinComponent::Select(Select {
+            field: field("reviewer_id"),
+            options: vec![SelectOption {
+                description: Some("ann@example.com".into()),
+                icon: Some(Icon::User),
+                image: Some("/storage/avatars/ann.png".into()),
+                ..SelectOption::new("7", "Ann")
+            }],
+            search_debounce: Some(500),
+            no_search_results_message: Some("No reviewers found.".into()),
+            without_selectable_placeholder: true,
+            position: Some(SelectPosition::Top),
+            without_option_label_wrapping: true,
+            prefix_icon: Some(Icon::User),
+            create_option_form: true,
+            ..Select::default()
+        }));
+        assert_eq!(
+            reviewer["options"][0],
+            json!({
+                "value": "7",
+                "label": "Ann",
+                "description": "ann@example.com",
+                "icon": "user",
+                "image": "/storage/avatars/ann.png",
+            })
+        );
+        assert_eq!(reviewer["searchDebounce"], 500);
+        assert_eq!(reviewer["position"], "top");
+        assert_eq!(reviewer["withoutSelectablePlaceholder"], true);
+        assert_eq!(reviewer["withoutOptionLabelWrapping"], true);
+        assert_eq!(reviewer["createOptionForm"], true);
+        assert!(reviewer.get("editOptionForm").is_none());
     }
 }

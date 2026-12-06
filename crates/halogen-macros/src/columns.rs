@@ -342,9 +342,10 @@ impl<'ast> Visit<'ast> for Finder<'_> {
             if !self.found.columns.contains(column) {
                 self.found.columns.push(column.clone());
             }
+            // `Select::tree` chooses a related record as `Select::relationship` does.
             let is_relationship = matches!(
                 &*call.func,
-                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship")
+                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship" || name.ident == "tree")
             );
             if is_relationship
                 && let Some((related, title)) = related_column(call.args.iter().nth(1))

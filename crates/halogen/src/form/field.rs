@@ -1609,7 +1609,9 @@ macro_rules! field {
                 if let ::core::option::Option::Some(default) = access.default_of(self.field.name()) {
                     builtin.field.default = ::core::option::Option::Some(default.clone());
                 }
-                ::core::option::Option::Some(builtin.into())
+                let mut component: $crate::schema::Component = builtin.into();
+                access.show_option_forms(self.field.name(), &mut component.props);
+                ::core::option::Option::Some(component)
             }
 
             fn fields(&self) -> Vec<&$crate::form::Field> {

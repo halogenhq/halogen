@@ -53,10 +53,7 @@ mod tests {
                 ..field("visibility")
             },
             options: [("public", "Public"), ("private", "Private")]
-                .map(|(value, label)| SelectOption {
-                    value: value.into(),
-                    label: label.into(),
-                })
+                .map(|(value, label)| SelectOption::new(value, label))
                 .into(),
             descriptions: [("private".into(), "Only you can see it.".into())].into(),
             inline: true,
@@ -74,10 +71,7 @@ mod tests {
 
         let comments = round_trip(BuiltinComponent::Radio(Radio {
             options: [("true", "Yes"), ("false", "No")]
-                .map(|(value, label)| SelectOption {
-                    value: value.into(),
-                    label: label.into(),
-                })
+                .map(|(value, label)| SelectOption::new(value, label))
                 .into(),
             boolean: true,
             ..Radio::default()

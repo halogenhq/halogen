@@ -198,9 +198,10 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
     }
     assert_eq!(Category::find_or_fail(news.id).await?.parent_id, None);
 
-    // The few categories load as the select shows, without the one being edited.
+    // The few categories load as a tree as the field shows, without the one being edited.
     let edit = app.halogen().edit::<CategoryResource>("news").acting_as(&editor).await;
     let page = edit.assert_halogen();
+    assert_eq!(page.form_field("parent_id")["component"], "TreeSelect");
     assert_eq!(
         page.form_field("parent_id")["relationship"],
         json!({ "titleAttribute": "name", "preload": true, "ignoreRecord": true })
@@ -231,6 +232,25 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
         .assert_halogen()
         .equals("record.parent_id", news.id)
         .equals("optionLabels", json!({ "parent_id": "News" }));
+
+    // Each category sits under its parent in the tree.
+    let releases = Category::first_where(Category::slug.eq("releases"))
+        .await?
+        .expect("created");
+    let options = app
+        .halogen()
+        .query([("record", "reviews")])
+        .options::<CategoryResource>("parent_id")
+        .acting_as(&editor)
+        .await
+        .json();
+    assert_eq!(
+        options,
+        json!([
+            { "value": news.id.to_string(), "label": "News" },
+            { "value": releases.id.to_string(), "label": "Releases", "parent": news.id.to_string() },
+        ])
+    );
     Ok(())
 }
 

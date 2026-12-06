@@ -190,6 +190,13 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     relation_managers::field_options::index::<U>,
                 );
                 route.get("/{resource}/fields/{field}/options", field_options::index::<U>);
+                route.get("/{resource}/fields/{field}/option-form", field_options::create::<U>);
+                route.post("/{resource}/fields/{field}/option-form", field_options::store::<U>);
+                route.get("/{resource}/fields/{field}/option-form/{key}", field_options::edit::<U>);
+                route.patch(
+                    "/{resource}/fields/{field}/option-form/{key}",
+                    field_options::update::<U>,
+                );
                 route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
                 route.fallback(async || laravel::abort(404));
             });

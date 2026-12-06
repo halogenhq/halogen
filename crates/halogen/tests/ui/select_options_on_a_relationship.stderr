@@ -3,3 +3,8 @@ error[E0599]: no method named `options` found for struct `halogen::form::Select<
    |
 10 |     let _ = Form::<Post>::new().components((Select::relationship(Post::user_id, User::name).options([(1, "One")]),));
    |                                                                                             ^^^^^^^ private field, not a method
+   |
+help: there is a method `options_limit` with a similar name
+   |
+10 |     let _ = Form::<Post>::new().components((Select::relationship(Post::user_id, User::name).options_limit([(1, "One")]),));
+   |                                                                                                    ++++++

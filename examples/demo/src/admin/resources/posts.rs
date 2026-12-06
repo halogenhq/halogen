@@ -166,7 +166,8 @@ impl PostResource {
                             .icons(Stage::icons())
                             .default(Stage::Draft)
                             .grouped(),
-                        Select::belongs_to_many(Post::tags, Tag::name),
+                        // An editor tags a post with a topic the magazine hasn't covered yet without leaving it.
+                        Select::belongs_to_many(Post::tags, Tag::name).create_option_form(),
                     )),
                     // An editor files a contributor's post: they see its category but list none to choose.
                     Grid::new().columns(two_from_md()).schema((
@@ -179,13 +180,14 @@ impl PostResource {
                             .editable_by(CategoryPolicy::view_any),
                     )),
                     // Writers see the reviewer an editor chose but can't change it. Only verified staff
-                    // review, found by name or email.
+                    // review, found by name or email, and the editor tells them apart by their portraits.
                     Select::relationship(Post::reviewer_id, User::name)
                         .label("Reviewer")
                         .editable_by(PostPolicy::assign_reviewer)
                         .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                         .searchable_columns([User::name, User::email])
                         .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                        .option_image(User::avatar_url)
                         .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
                     Textarea::new(Post::excerpt)
                         .rows(3)

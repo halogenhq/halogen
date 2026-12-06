@@ -52,6 +52,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     Icon: true,
     Image: true,
     UnorderedList: true,
+    TreeSelect: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {

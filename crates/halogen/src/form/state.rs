@@ -93,10 +93,7 @@ impl<M> FormState<M> {
                         format!("an option of the `{name}` select must serialize to a string or a number"),
                     )
                 })?;
-                Ok(SelectOption {
-                    value,
-                    label: label.into(),
-                })
+                Ok(SelectOption::new(value, label))
             })
             .collect::<laravel::Result<_>>()?;
         self.field(name).options = Some(options);
