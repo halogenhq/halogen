@@ -2,6 +2,8 @@
 
 export const VERSION = 1;
 
+export const LUCIDE_VERSION = "1.85.0";
+
 /**
  * The panel shared with every page.
  */

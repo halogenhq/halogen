@@ -1,7 +1,7 @@
-//! The panel's icons: the lucide icons, the keys of lucide-react 1.85.0's `dynamicIconImports`
-//! without its aliases, which the renderer resolves with `DynamicIcon`, so the list follows the
-//! lucide-react that `packages/react` depends on; the icons that the host's asset module registers;
-//! and the places where the panel shows icons of its own, which a panel may give other icons.
+//! The panel's icons: the lucide icons of the release [`LUCIDE_VERSION`], the keys of its
+//! `lucide-static` package's `icon-nodes.json`, which each renderer draws with its framework's
+//! lucide package of that release; the icons that the host's asset module registers; and the places
+//! where the panel shows icons of its own, which a panel may give other icons.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -25,6 +25,11 @@ pub struct Icon {
     name: &'static str,
     is_custom: bool,
 }
+
+/// The lucide release whose icons [`Icon`] lists, as `lucide-static` 1.85.0's `icon-nodes.json`
+/// names them. Every lucide package has the same releases, and each renderer pins its framework's
+/// at this one.
+pub const LUCIDE_VERSION: &str = "1.85.0";
 
 /// What a custom icon's name starts with in the schema.
 const CUSTOM: &str = "custom:";
@@ -2399,7 +2404,9 @@ icons! {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use std::path::Path;
+
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::tests::round_trip;
@@ -2407,6 +2414,29 @@ mod tests {
     #[test]
     fn names_are_sorted_and_unique() {
         assert!(NAMES.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    /// The icons are those of `lucide-static` at [`LUCIDE_VERSION`], which the root workspace
+    /// installs.
+    #[test]
+    fn names_are_the_lucide_releases() {
+        let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/lucide-static");
+        let read = |file: &str| -> Value {
+            let path = package.join(file);
+            let json = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+                panic!("{}: {error}; install the root workspace with `npm ci`", path.display())
+            });
+            serde_json::from_str(&json).unwrap()
+        };
+        assert_eq!(
+            read("package.json")["version"],
+            LUCIDE_VERSION,
+            "lucide-static's version"
+        );
+        let nodes = read("icon-nodes.json");
+        let mut released: Vec<&str> = nodes.as_object().unwrap().keys().map(String::as_str).collect();
+        released.sort_unstable();
+        assert_eq!(NAMES, released.as_slice());
     }
 
     #[test]

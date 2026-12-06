@@ -56,7 +56,7 @@ pub use components::*;
 pub use expr::{Expr, Operand};
 pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
-pub use icon::{Icon, IconAlias};
+pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
     MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
     UserMenuPosition,
