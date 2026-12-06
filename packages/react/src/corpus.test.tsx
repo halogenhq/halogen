@@ -2,7 +2,6 @@
 import type {
     ActionsEndpoint,
     BulkActionNames,
-    CustomPageProps,
     HalogenLayoutDetail,
     RecordAbilities,
     RecordActionStates,
@@ -24,6 +23,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
 import translations from '../../../crates/halogen/resources/lang/en.json';
 import { actionsOf } from '@/components/actions/action-group-menu';
+import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { DataTable } from '@/components/data-table';
 import { FormRenderer } from '@/components/form-renderer';
 import { HostElement } from '@/components/host-element';
@@ -211,18 +211,24 @@ function ListPage({ scene: { resource, records } }: { scene: ListScene }) {
     );
 }
 
-/** A custom element's page in the panel's layout, which takes its title from the element's `halogen-layout`. */
+/**
+ * A custom element's page in the panel's layout, under the header actions from its props, which takes its title from
+ * the element's `halogen-layout`.
+ */
 function CustomPage({ scene: { page: custom } }: { scene: CustomPageScene }) {
     page.url = custom.url;
-    const { title, maxContentWidth } = custom.props;
-    const [layout, setLayout] = useState<LayoutProps>({ title, maxContentWidth });
-    const props: CustomPageProps = custom.props;
+    const { title, maxContentWidth, headerActions, props } = custom.props;
+    const [layout, setLayout] = useState<LayoutProps>({
+        title,
+        maxContentWidth,
+        actions: headerActions.length ? <PageHeaderActions actions={headerActions} /> : undefined,
+    });
     return (
         <AppLayout {...layout}>
             <Suspense>
                 <HostElement
                     name={custom.component}
-                    props={props}
+                    props={{ title, maxContentWidth, props }}
                     onLayout={(detail: HalogenLayoutDetail) => setLayout((current) => ({ ...current, ...detail }))}
                 />
             </Suspense>
