@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::form::input::is_date;
 use crate::form::rules::date_rules;
-use crate::form::{Field, FormValue, RuleKind, field};
+use crate::form::{Field, FormDefaults, FormValue, RuleKind, field};
 use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, Icon};
@@ -33,7 +33,7 @@ pub struct DateTimePicker<M, V> {
     field: Field,
     without_time: bool,
     without_timezone: bool,
-    without_seconds: bool,
+    seconds: Option<bool>,
     /// The zone that the bounds read an instant's date in, which they share with the picker, as its
     /// later modifiers set it too.
     zone: Arc<BoundZone>,
@@ -70,7 +70,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     where
         C: ModelColumn<M, Value = V>,
     {
-        let mut field = Field::new(column.name(), <V as DateTime>::NULLABLE);
+        let mut field = Field::of(&column, <V as DateTime>::NULLABLE);
         if V::WITHOUT_TIME {
             field.rules_mut().add(RuleKind::Date, Rule::date());
         }
@@ -78,7 +78,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
             field,
             without_time: V::WITHOUT_TIME,
             without_timezone: V::WITHOUT_TIMEZONE,
-            without_seconds: false,
+            seconds: None,
             zone: Arc::default(),
             min_date: None,
             max_date: None,
@@ -106,6 +106,24 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
         self.field.set_default(value);
         self
     }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| Timestamp::now())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        D: Serialize,
+    {
+        self.field.set_default_with(default, |value| {
+            serde_json::to_value(value)
+                .ok()
+                .filter(|value| V::decode(value.clone()).is_some())
+        });
+        self
+    }
 }
 
 impl<M, V> DateTimePicker<M, V> {
@@ -124,7 +142,14 @@ impl<M, V> DateTimePicker<M, V> {
 
     /// Picks hours and minutes only. The instant written then has no seconds.
     pub fn without_seconds(mut self) -> Self {
-        self.without_seconds = true;
+        self.seconds = Some(false);
+        self
+    }
+
+    /// Picks the seconds too, even when the panel's [`FormDefaults`] leave them out, which they don't
+    /// unless told to.
+    pub fn seconds(mut self) -> Self {
+        self.seconds = Some(true);
         self
     }
 
@@ -194,7 +219,7 @@ impl<M, V> DateTimePicker<M, V> {
             without_timezone: self.without_timezone && !self.without_time,
             min_date: self.min_date.map(|date| date.to_string()),
             max_date: self.max_date.map(|date| date.to_string()),
-            without_seconds: self.without_seconds,
+            without_seconds: !self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds()),
             timezone: self.zone.picker.get().cloned(),
             prefix_icon: self.prefix_icon,
             suffix_icon: self.suffix_icon,

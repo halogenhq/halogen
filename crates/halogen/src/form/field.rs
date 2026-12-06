@@ -7,16 +7,18 @@ use laravel::validation::Rule;
 use serde_json::{Map, Value};
 
 use super::Operation;
+use super::defaults::FormDefaults;
 use super::expr::{FieldState, any_of, fields_read};
 use super::fields::file_upload::Upload;
 use super::fields::repeater::Items;
 use super::fields::select::OptionsFrom;
+use super::input::FormValue;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
 use super::state::StateHook;
 use crate::action::form_action::FormActionEntry;
 use crate::i18n::Label;
-use crate::model_column::label_for;
+use crate::model_column::{ModelColumn, label_for};
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Visibility};
 
@@ -43,12 +45,18 @@ pub struct Field {
     column_start: Breakpoints<u8>,
     nullable: bool,
     default: Option<Value>,
-    default_for: Option<UserDefault>,
+    default_with: Option<UserDefault>,
     fill_on_create: Option<UserDefault>,
     rules: FieldRules,
     password: bool,
     format: Vec<StateFn>,
     dehydrate: Vec<StateFn>,
+    hydrated: Vec<TypedStateFn>,
+    mutate_dehydrated: Vec<TypedStateFn>,
+    trims: bool,
+    trim: Option<bool>,
+    strip_characters: Vec<String>,
+    dehydrated_when_hidden: bool,
     visible_when: Option<Expr>,
     hidden_when: Option<Expr>,
     required_when: Option<Expr>,
@@ -61,7 +69,8 @@ pub struct Field {
     upload: Option<Upload>,
     items: Option<Items>,
     max_items_for_processing: Option<usize>,
-    is_virtual: bool,
+    extra_input: bool,
+    value_type: Option<&'static str>,
     unique_where: Option<UniqueWhere>,
     live: Option<LiveField>,
     after_state_updated: Option<StateHook>,
@@ -104,12 +113,18 @@ impl Field {
             column_start: Breakpoints::default(),
             nullable,
             default: None,
-            default_for: None,
+            default_with: None,
             fill_on_create: None,
             rules: FieldRules::default(),
             password: false,
             format: Vec::new(),
             dehydrate: Vec::new(),
+            hydrated: Vec::new(),
+            mutate_dehydrated: Vec::new(),
+            trims: false,
+            trim: None,
+            strip_characters: Vec::new(),
+            dehydrated_when_hidden: false,
             visible_when: None,
             hidden_when: None,
             required_when: None,
@@ -122,7 +137,8 @@ impl Field {
             upload: None,
             items: None,
             max_items_for_processing: None,
-            is_virtual: false,
+            extra_input: false,
+            value_type: None,
             unique_where: None,
             live: None,
             after_state_updated: None,
@@ -130,12 +146,15 @@ impl Field {
         }
     }
 
-    /// A field that no column holds, named `name`, such as `password_confirmation`. The form
-    /// validates it and never writes it, and the View page, which shows the record, leaves it out.
-    pub(crate) fn new_virtual(name: &'static str) -> Self {
-        let mut field = Self::new(name, false);
-        field.is_virtual = true;
-        field.hide_on(Operation::View);
+    /// A field for `column`, which takes `null` when it is `nullable`. A resource's extra input,
+    /// which no column of the model holds, is left out of the View page, which shows the record.
+    pub(crate) fn of<M, C: ModelColumn<M>>(column: &C, nullable: bool) -> Self {
+        let mut field = Self::new(column.name(), nullable);
+        field.value_type = Some(type_name::<C::Value>());
+        if column.is_extra_input() {
+            field.extra_input = true;
+            field.hide_on(Operation::View);
+        }
         field
     }
 
@@ -175,10 +194,10 @@ impl Field {
         self.unique_where.is_some()
     }
 
-    /// Whether no column holds the field, which the form then never writes, as a
-    /// `TextInput::virtual_field` is.
-    pub fn is_virtual(&self) -> bool {
-        self.is_virtual
+    /// Whether the field writes one of the resource's extra inputs rather than a column, which the
+    /// form validates and hands to the resource's hooks, and never writes.
+    pub fn is_extra_input(&self) -> bool {
+        self.extra_input
     }
 
     /// The column's `unique` rule as the field's `unique_where` changes it, or else `rule` as it is.
@@ -237,12 +256,12 @@ impl Field {
     /// Whether a create gives the column a value without the user: a `default`, one per user, or one
     /// that the server fills in.
     pub(crate) fn has_default(&self) -> bool {
-        self.default.is_some() || self.default_for.is_some() || self.fill_on_create.is_some()
+        self.default.is_some() || self.default_with.is_some() || self.fill_on_create.is_some()
     }
 
-    /// The value the create page starts with for `user`, when a `default_for` gives one.
-    pub(crate) fn default_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
-        self.default_for.as_ref().map(|default| (default.0)(user)).transpose()
+    /// The value the create page starts with for `user`, when a `default_with` gives one.
+    pub(crate) fn default_with(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        self.default_with.as_ref().map(|default| (default.0)(user)).transpose()
     }
 
     /// Whether the server alone sets the field, as a
@@ -269,15 +288,86 @@ impl Field {
     }
 
     /// The value the field validates and writes for the input `value`, such as midnight UTC for the
-    /// date of a timestamp picked without its time, after its `dehydrate_state` hooks.
+    /// date of a timestamp picked without its time: a text without the characters that its
+    /// `strip_characters` lists and, when it trims, without the whitespace at its start and end,
+    /// then after its `dehydrate_state` hooks.
     pub fn dehydrate_state(&self, value: Value) -> Value {
+        let value = self.clean(value);
         self.dehydrate.iter().fold(value, |value, hook| (hook.0)(value))
+    }
+
+    /// Whether the field trims its text: a text field does unless its `without_trim`, or the panel's
+    /// [`FormDefaults`](super::FormDefaults), says otherwise, and a password never does.
+    pub fn is_trimmed(&self) -> bool {
+        self.trims && !self.password && self.trim.unwrap_or_else(|| FormDefaults::current().is_trimmed())
+    }
+
+    /// `value`, or each text of a list, without the characters that `strip_characters` lists and,
+    /// when the field trims, the whitespace at its start and end. A nullable column's text that
+    /// nothing is left of is `null`, as the browser sends an empty one.
+    fn clean(&self, value: Value) -> Value {
+        let trim = self.is_trimmed();
+        if !trim && self.strip_characters.is_empty() {
+            return value;
+        }
+        let clean = |text: String| {
+            let text = self
+                .strip_characters
+                .iter()
+                .fold(text, |text, characters| text.replace(characters.as_str(), ""));
+            if trim { text.trim().to_owned() } else { text }
+        };
+        match value {
+            Value::String(text) => match clean(text) {
+                text if text.is_empty() && self.nullable => Value::Null,
+                text => Value::String(text),
+            },
+            Value::Array(items) => Value::Array(
+                items
+                    .into_iter()
+                    .map(|item| match item {
+                        Value::String(text) => Value::String(clean(text)),
+                        item => item,
+                    })
+                    .collect(),
+            ),
+            value => value,
+        }
     }
 
     /// The value the edit and View pages show for the record's `value`, after its `format_state`
     /// hooks.
     pub fn format_state(&self, value: Value) -> Value {
         self.format.iter().fold(value, |value, hook| (hook.0)(value))
+    }
+
+    /// The record's `value` after the field's `after_state_hydrated` hooks, then its `format_state`
+    /// ones, as the edit and View pages show it.
+    ///
+    /// # Errors
+    ///
+    /// A `500` when a hook can't read the value as its column's.
+    pub fn hydrate_state(&self, value: Value) -> laravel::Result<Value> {
+        let value = self.hydrated.iter().try_fold(value, |value, hook| (hook.0)(value))?;
+        Ok(self.format_state(value))
+    }
+
+    /// The valid input `value` after the field's `mutate_dehydrated_state` hooks, as the form writes
+    /// it, or as the resource's hooks receive an extra input.
+    ///
+    /// # Errors
+    ///
+    /// A `500` when a hook can't read the value as its column's.
+    pub fn mutate_dehydrated_state(&self, value: Value) -> laravel::Result<Value> {
+        self.mutate_dehydrated
+            .iter()
+            .try_fold(value, |value, hook| (hook.0)(value))
+    }
+
+    /// Whether a condition that hides the field keeps its value: the form submits it, and the
+    /// server validates and writes it.
+    pub fn is_dehydrated_when_hidden(&self) -> bool {
+        self.dehydrated_when_hidden
     }
 
     /// Whether `user` may see the field, as its `visible_to` decides.
@@ -321,6 +411,7 @@ impl Field {
                 .collect(),
             disabled,
             disabled_on: if disabled { Vec::new() } else { self.disabled_on.clone() },
+            dehydrated_when_hidden: self.dehydrated_when_hidden,
             read_only: self.read_only,
             placeholder: self.placeholder.clone(),
             helper_text: self.helper_text.clone(),
@@ -448,8 +539,14 @@ impl Field {
         self.default = Some(value);
     }
 
-    pub(crate) fn set_default_for(&mut self, default: UserDefault) {
-        self.default_for = Some(default);
+    /// Starts the create page with the value that `default` gives the user who opens it, as `value`
+    /// turns it into the field's JSON, or `None` when it isn't one that the column takes.
+    pub(crate) fn set_default_with<U: Send + Sync + 'static, O>(
+        &mut self,
+        default: impl Fn(&U) -> O + Send + Sync + 'static,
+        value: impl Fn(O) -> Option<Value> + Send + Sync + 'static,
+    ) {
+        self.default_with = Some(UserDefault::new(self.name, default, value));
     }
 
     pub(crate) fn set_fill_on_create(&mut self, fill: UserDefault) {
@@ -466,6 +563,68 @@ impl Field {
 
     pub(crate) fn add_dehydrate(&mut self, dehydrate: impl Fn(Value) -> Value + Send + Sync + 'static) {
         self.dehydrate.push(StateFn(Arc::new(dehydrate)));
+    }
+
+    /// Makes the field a text field, which trims its text unless told otherwise.
+    pub(crate) fn set_trims(&mut self) {
+        self.trims = true;
+    }
+
+    pub(crate) fn set_trim(&mut self, trim: bool) {
+        self.trim = Some(trim);
+    }
+
+    pub(crate) fn add_strip_characters(&mut self, characters: impl IntoIterator<Item = String>) {
+        self.strip_characters
+            .extend(characters.into_iter().filter(|characters| !characters.is_empty()));
+    }
+
+    pub(crate) fn set_dehydrated_when_hidden(&mut self) {
+        self.dehydrated_when_hidden = true;
+    }
+
+    #[track_caller]
+    pub(crate) fn add_after_state_hydrated<T: FormValue<Input = T>>(
+        &mut self,
+        hook: impl Fn(T) -> T + Send + Sync + 'static,
+    ) {
+        let hook = self.typed_hook("after_state_hydrated", hook);
+        self.hydrated.push(hook);
+    }
+
+    #[track_caller]
+    pub(crate) fn add_mutate_dehydrated_state<T: FormValue<Input = T>>(
+        &mut self,
+        hook: impl Fn(T) -> T + Send + Sync + 'static,
+    ) {
+        let hook = self.typed_hook("mutate_dehydrated_state", hook);
+        self.mutate_dehydrated.push(hook);
+    }
+
+    /// `hook` on the field's JSON value, which it reads and writes as its column's type `T`.
+    ///
+    /// # Panics
+    ///
+    /// When `T` isn't the type of the field's column, so that the panel fails to boot.
+    #[track_caller]
+    fn typed_hook<T: FormValue<Input = T>>(
+        &self,
+        kind: &'static str,
+        hook: impl Fn(T) -> T + Send + Sync + 'static,
+    ) -> TypedStateFn {
+        let name = self.name;
+        if let Some(column) = self.value_type.filter(|column| *column != type_name::<T>()) {
+            panic!(
+                "the `{name}` field's `{kind}` takes a `{}`, not its column's `{column}`",
+                type_name::<T>()
+            );
+        }
+        TypedStateFn(Arc::new(move |value| {
+            let value = T::decode(value).ok_or_else(|| {
+                laravel::abort_with(500, format!("the `{name}` field's `{kind}` can't read its value"))
+            })?;
+            Ok(T::encode(hook(value)))
+        }))
     }
 
     pub(crate) fn set_visible_when(&mut self, expr: Expr) {
@@ -505,10 +664,59 @@ impl Field {
         self.disabled_when = Some(expr);
     }
 
+    #[track_caller]
     pub(crate) fn set_derive_from(&mut self, field: &'static str, using: Derive) {
+        assert!(
+            !matches!(using, Derive::Template(_)),
+            "the `{}` field derives from a template with `derive_from_template`, which names its columns",
+            self.name
+        );
         self.derive_from = Some(DeriveFrom {
             field: field.into(),
             using,
+        });
+    }
+
+    /// Derives the field from `template`, whose `{}` take the values of the fields `fields` in order.
+    ///
+    /// # Panics
+    ///
+    /// When the template's `{}` don't match `fields` one for one, or it holds a lone brace.
+    #[track_caller]
+    pub(crate) fn set_derive_template(&mut self, fields: Vec<&'static str>, template: &str) {
+        let name = self.name;
+        let mut names = fields.iter();
+        let mut filled = String::new();
+        let mut characters = template.chars().peekable();
+        while let Some(character) = characters.next() {
+            match (character, characters.peek()) {
+                ('{', Some('{')) | ('}', Some('}')) => {
+                    characters.next();
+                    filled.extend([character, character]);
+                }
+                ('{', Some('}')) => {
+                    characters.next();
+                    let field = names
+                        .next()
+                        .unwrap_or_else(|| panic!("the template of the `{name}` field has more `{{}}` than columns"));
+                    filled.extend(['{', '}']);
+                    filled.insert_str(filled.len() - 1, field);
+                }
+                ('{' | '}', _) => {
+                    panic!(
+                        "the template of the `{name}` field writes a lone `{character}`, which `{{{{` or `}}}}` writes"
+                    )
+                }
+                _ => filled.push(character),
+            }
+        }
+        assert!(
+            names.next().is_none() && !fields.is_empty(),
+            "the template of the `{name}` field takes a `{{}}` for each of its columns"
+        );
+        self.derive_from = Some(DeriveFrom {
+            field: fields[0].into(),
+            using: Derive::Template(filled),
         });
     }
 
@@ -654,10 +862,21 @@ impl fmt::Debug for StateFn {
     }
 }
 
+/// A hook on a field's value as its column's type, from `after_state_hydrated` or
+/// `mutate_dehydrated_state`.
+#[derive(Clone)]
+struct TypedStateFn(Arc<dyn Fn(Value) -> laravel::Result<Value> + Send + Sync>);
+
+impl fmt::Debug for TypedStateFn {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("TypedStateFn")
+    }
+}
+
 type DefaultFn = dyn Fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value> + Send + Sync;
 
 /// A field's default that depends on the user who opens the create page, from a field's
-/// `default_for`. Like a [`FieldAbility`], it is boxed over any user: a user of another type than
+/// `default_with`. Like a [`FieldAbility`], it is boxed over any user: a user of another type than
 /// the one it takes is a server error.
 #[derive(Clone)]
 pub(crate) struct UserDefault(Arc<DefaultFn>);
@@ -792,7 +1011,7 @@ macro_rules! field {
             }
 
             /// Requires the same value in the field named after this one with `_confirmation`, such
-            /// as `TextInput::virtual_field("password_confirmation")` for `password`.
+            /// as the extra input `UserInput::password_confirmation` for `password`.
             pub fn confirmed(mut self) -> Self {
                 self.field
                     .rules_mut()
@@ -1010,6 +1229,48 @@ macro_rules! field {
                 self
             }
 
+            /// Changes the record's value before the edit and View pages show it, as its column's
+            /// type, before any `format_state`, as in
+            /// `after_state_hydrated(|name: String| name.to_uppercase())`. Each call adds a hook after
+            /// the earlier ones.
+            ///
+            /// # Panics
+            ///
+            /// When `T` isn't the type of the field's column, so that the panel fails to boot.
+            #[track_caller]
+            pub fn after_state_hydrated<T: $crate::form::FormValue<Input = T>>(
+                mut self,
+                hook: impl Fn(T) -> T + Send + Sync + 'static,
+            ) -> Self {
+                self.field.add_after_state_hydrated(hook);
+                self
+            }
+
+            /// Changes the valid input as its column's type, once the form has validated it and
+            /// before it writes it, or before the resource's hooks receive it for an extra input, as
+            /// in `mutate_dehydrated_state(|email: String| email.to_lowercase())`. Each call adds a
+            /// hook after the earlier ones.
+            ///
+            /// # Panics
+            ///
+            /// When `T` isn't the type of the field's column, so that the panel fails to boot.
+            #[track_caller]
+            pub fn mutate_dehydrated_state<T: $crate::form::FormValue<Input = T>>(
+                mut self,
+                hook: impl Fn(T) -> T + Send + Sync + 'static,
+            ) -> Self {
+                self.field.add_mutate_dehydrated_state(hook);
+                self
+            }
+
+            /// Keeps the field's value while a condition hides it: the form submits it, and the
+            /// server validates and writes it, as it does a shown field's. A field that its page
+            /// hides, or that is disabled or read-only, still submits nothing.
+            pub fn dehydrated_when_hidden(mut self) -> Self {
+                self.field.set_dehydrated_when_hidden();
+                self
+            }
+
             /// Text shown in the empty input.
             pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
                 self.field.set_placeholder(placeholder.into());
@@ -1146,6 +1407,7 @@ macro_rules! derived {
             /// value isn't the one it would derive from the other's when the page opens, such as a
             /// slug edited before, starts edited. The browser derives the value, and the server
             /// validates it as any other.
+            #[track_caller]
             pub fn derive_from<C>(mut self, column: C, using: $crate::form::Derive) -> Self
             where
                 C: $crate::ModelColumn<M>,
@@ -1154,8 +1416,58 @@ macro_rules! derived {
                 self.field.set_derive_from(column.name(), using);
                 self
             }
+
+            /// Fills the field from `template` as the user types into the fields of `columns`,
+            /// until the user edits this field, as `derive_from` does from one field: each `{}`
+            /// takes the next column's value, an empty text for none, and `{{` and `}}` write a
+            /// brace, as in
+            /// `TextInput::new(Post::seo_title).derive_from_template((Post::title, Post::category), "{} | {}")`.
+            ///
+            /// # Panics
+            ///
+            /// When the template's `{}` don't match `columns` one for one, so that the panel fails to
+            /// boot.
+            #[track_caller]
+            pub fn derive_from_template(mut self, columns: impl $crate::IntoModelColumns<M>, template: &str) -> Self {
+                self.field.set_derive_template(columns.into_names(), template);
+                self
+            }
         }
     };
 }
 
-pub(crate) use {derived, field};
+/// Gives a text field [`trim`](crate::form::TextInput::trim),
+/// [`without_trim`](crate::form::TextInput::without_trim) and
+/// [`strip_characters`](crate::form::TextInput::strip_characters), which clean its text before the
+/// form validates it.
+macro_rules! trimmed {
+    ($ty:ident $(<$($v:ident),+>)?) => {
+        impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
+            /// Removes the whitespace at the start and end of the text before the form validates
+            /// it, even when the panel's [`FormDefaults`](crate::form::FormDefaults) keep it. A text
+            /// field trims unless told otherwise, so this only undoes `FormDefaults::without_trim`.
+            pub fn trim(mut self) -> Self {
+                self.field.set_trim(true);
+                self
+            }
+
+            /// Keeps the whitespace at the start and end of the text, which a text field trims
+            /// unless told otherwise.
+            pub fn without_trim(mut self) -> Self {
+                self.field.set_trim(false);
+                self
+            }
+
+            /// Removes each of `characters` from the text before the form validates it, and before
+            /// it trims, as in `strip_characters([",", " "])` for a number typed with separators.
+            /// Each call adds to the earlier ones.
+            pub fn strip_characters(mut self, characters: impl IntoIterator<Item = impl Into<String>>) -> Self {
+                self.field
+                    .add_strip_characters(characters.into_iter().map(Into::into));
+                self
+            }
+        }
+    };
+}
+
+pub(crate) use {derived, field, trimmed};

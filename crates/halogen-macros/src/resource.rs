@@ -57,6 +57,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         model,
         user,
         without_projection,
+        input: extra_input,
         ..
     } = &args;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
@@ -421,18 +422,67 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
         None => TokenStream::new(),
     };
-    let before_create = hook("before_create", quote!(user));
-    let after_create = hook("after_create", quote!(&record, user));
-    let before_save = hook("before_save", quote!(&record, user));
-    let after_save = hook("after_save", quote!(&record, user));
+    // A write hook with one argument more than `arguments` and the user takes the resource's extra
+    // input before the user, as `input = ..` declares it.
+    let write_hook = |name: &str, arguments: &[TokenStream]| {
+        let Some(function) = function(name) else {
+            return TokenStream::new();
+        };
+        let mut arguments = arguments.to_vec();
+        if function.sig.inputs.len() == arguments.len() + 2 {
+            if extra_input.is_none() {
+                return syn::Error::new_spanned(
+                    &function.sig.inputs,
+                    format!(
+                        "`{name}` takes the resource's extra input before the user, which needs \
+                         `#[halogen::resource(.., input = PostInput)]`"
+                    ),
+                )
+                .to_compile_error();
+            }
+            arguments.push(quote!(&extra_input));
+        }
+        hook(name, quote!(#(#arguments,)* user))
+    };
+    let take_extra_input = extra_input.as_ref().map(|input| {
+        quote_spanned!(input.span()=>
+            let extra_input: #input = form.take_input()?;
+            let _ = &extra_input;
+        )
+    });
+    // The extra inputs' keys are columns of the form's model too, so that its fields take them.
+    let extra_input_columns = extra_input.as_ref().map(|input| {
+        quote_spanned!(input.span()=>
+            impl ::halogen::macro_support::InputOf<#model> for #input {}
+        )
+    });
+    // The reason that locks the record's form, which the edit page shows and an update answers with.
+    let form_locked = match function("form_locked") {
+        Some(hook) => {
+            let name = &hook.sig.ident;
+            let call = quote!(#resource::#name(record, user));
+            match hook.sig.asyncness {
+                Some(_) => quote!(#call.await),
+                None => call,
+            }
+        }
+        None => quote!({
+            let _ = record;
+            ::core::option::Option::None
+        }),
+    };
+    let before_create = write_hook("before_create", &[]);
+    let after_create = write_hook("after_create", &[quote!(&record)]);
+    let before_save = write_hook("before_save", &[quote!(&record)]);
+    let after_save = write_hook("after_save", &[quote!(&record)]);
     let before_delete = hook("before_delete", quote!(&record, user));
     // The model's `delete` takes the record, so the hook sees a copy of it as it was.
     let after_delete = hook("after_delete", quote!(&deleted, user));
     let keep_deleted = (!after_delete.is_empty()).then(|| quote!(let deleted = ::core::clone::Clone::clone(&record);));
     // A `mutate_before_*` hook changes the form's values, typed by the model, once they are valid
     // and before the model's setters take them.
-    let mutate = |name: &str, arguments: TokenStream| {
-        let call = hook(name, arguments);
+    let mutate = |name: &str, arguments: &[TokenStream]| {
+        let call = write_hook(name, arguments);
         (!call.is_empty()).then(|| {
             quote! {
                 let mut data = form.take_data::<ResourceModel>();
@@ -441,8 +491,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         })
     };
-    let mutate_before_create = mutate("mutate_before_create", quote!(&mut data, user));
-    let mutate_before_save = mutate("mutate_before_save", quote!(&mut data, &record, user));
+    let mutate_before_create = mutate("mutate_before_create", &[quote!(&mut data)]);
+    let mutate_before_save = mutate("mutate_before_save", &[quote!(&mut data), quote!(&record)]);
     let mutate_before_fill = hook("mutate_before_fill", quote!(&mut data, model, user));
     let mutate_before_fill = (!mutate_before_fill.is_empty()).then(|| {
         quote! {
@@ -1442,7 +1492,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #(#child_names,)*
                     ];
                     for field in form.fields() {
-                        if !columns.contains(&field.name()) && !field.is_virtual() {
+                        if !columns.contains(&field.name()) && !field.is_extra_input() {
                             problems.push(::std::format!(
                                 "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",
                                 ::core::stringify!(#resource),
@@ -1600,6 +1650,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 imported,
                             ))
                             .await?;
+                        #take_extra_input
                         files = form
                             .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
                             .await?;
@@ -1647,6 +1698,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let imported = imported.unwrap_or_default();
                     let mut record = trace.query(find(user, key, scope)).await?;
                     trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                    if let ::core::option::Option::Some(reason) = form_locked(&record, user).await {
+                        return ::core::result::Result::Err(::laravel::abort_with(409, reason));
+                    }
                     let mut files = ::halogen::form::StoredFiles::default();
                     #child_keys
                     let updated = transaction(#update_transactions, async || {
@@ -1663,6 +1717,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 imported,
                             ))
                             .await?;
+                        #take_extra_input
                         let stored = to_json(&record)?;
                         files = form
                             .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
@@ -2511,8 +2566,25 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     record.extend(entries.values);
                 }
                 let entry_urls = entries.urls;
+                let locked_form = match operation {
+                    ::halogen::form::Operation::Edit => {
+                        let reason = form_locked(model, user).await;
+                        ::halogen::macro_support::locked_form(&resource.form, user, &attributes, reason).await?
+                    }
+                    _ => ::core::option::Option::None,
+                };
                 #form_record_actions
             }
+
+            /// Why the record's form is locked, which the resource's `form_locked` says, if it is.
+            async fn form_locked(
+                record: &ResourceModel,
+                user: &#user,
+            ) -> ::core::option::Option<::std::string::String> {
+                #form_locked
+            }
+
+            #extra_input_columns
 
             /// The record, projected to the attributes that the edit and View pages show.
             fn edit_record(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<Value> {
@@ -3856,6 +3928,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 header_actions: actions.to_schema_for(user).await?,
                 action_states: actions.states(user, model).await?,
                 can_view,
+                locked_form,
             })
         },
         can_view,
@@ -4997,7 +5070,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 31] = [
+const HOOKS: [&str; 32] = [
     "form",
     "table",
     "infolist",
@@ -5025,6 +5098,7 @@ const HOOKS: [&str; 31] = [
     "mutate_before_fill",
     "mutate_before_create",
     "mutate_before_save",
+    "form_locked",
     "create_page_redirect",
     "edit_page_redirect",
     "created_notification",
@@ -5726,6 +5800,11 @@ impl Projection {
                     }
                 }
                 resource.edit_attributes = ::halogen::macro_support::edit_attributes(&schema);
+                // No column holds an extra input, so the record has none to show.
+                let form = &resource.form;
+                resource
+                    .edit_attributes
+                    .retain(|name| !form.fields().any(|field| field.name() == name && field.is_extra_input()));
                 let edit_keys: &[&str] = &[#(#edit_keys),*];
                 for name in &resource.edit_attributes {
                     if name != route_key && !edit_keys.contains(&name.as_str()) {

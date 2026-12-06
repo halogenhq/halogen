@@ -2,7 +2,7 @@
 //! opt-in that a new reader gets, the View page that support reads, and the list's charts.
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
-use app::admin::resources::SubscriberResource;
+use app::admin::resources::{SubscriberInput, SubscriberResource};
 use app::models::{Role, Subscriber, SubscriberStatus, User};
 use halogen::testing::prelude::*;
 use halogen::{Notification, NotificationAction};
@@ -168,8 +168,9 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
             .acting_as(&moderator)
     };
 
-    // The team adds one reader after another, so the create returns to the list.
-    let list = store("Mai.Pham@Example.com", "Mai").follow_redirects().await;
+    // The team adds one reader after another, so the create returns to the list. The address is
+    // trimmed and lowercased.
+    let list = store("  Mai.Pham@Example.com ", "Mai").follow_redirects().await;
     let mai = Subscriber::first_where(Subscriber::email.eq("mai.pham@example.com"))
         .await?
         .expect("created");
@@ -249,6 +250,34 @@ async fn the_confirmation_link_subscribes_the_reader_once(app: Application) -> l
         Subscriber::find_or_fail(reader.id).await?.status,
         SubscriberStatus::Unsubscribed
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let mail = mail::fake();
+
+    let page = app
+        .halogen()
+        .create::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen();
+    assert_eq!(page.form_field("send_confirmation")["default"], json!(true));
+    app.halogen()
+        .store::<SubscriberResource>(
+            FormData::new()
+                .set(Subscriber::email, "an@example.com")
+                .set(Subscriber::first_name, "An")
+                .set(SubscriberInput::send_confirmation, false),
+        )
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    mail.assert_nothing_sent();
+    app.assert_database_has("subscribers", json!({ "email": "an@example.com", "status": "pending" }))
+        .await;
     Ok(())
 }
 

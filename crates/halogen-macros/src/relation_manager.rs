@@ -242,6 +242,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         max_content_width: None,
         without_sticky_form_actions: false,
         autosave: None,
+        input: None,
     };
     Ok((
         args,
@@ -804,6 +805,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 header_actions: ::std::vec::Vec::new(),
                 action_states: ::std::collections::BTreeMap::new(),
                 can_view,
+                locked_form,
             })
         },
         can_view: quote!(

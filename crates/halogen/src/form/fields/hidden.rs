@@ -29,7 +29,7 @@ impl<M, V: FormValue> Hidden<M, V> {
         V: Serialize,
     {
         Self {
-            field: Field::new(column.name(), V::NULLABLE),
+            field: Field::of(&column, V::NULLABLE),
             model: PhantomData,
         }
     }
@@ -71,6 +71,24 @@ impl<M, V: FormValue> Hidden<M, V> {
             .filter(|value| V::decode(value.clone()).is_some())
             .unwrap_or_else(|| panic!("the default of the `{name}` hidden field isn't a value of its column"));
         self.field.set_default(value);
+        self
+    }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.team_id)`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        O: Serialize,
+    {
+        self.field.set_default_with(default, |value| {
+            serde_json::to_value(value)
+                .ok()
+                .filter(|value| V::decode(value.clone()).is_some())
+        });
         self
     }
 }

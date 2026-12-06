@@ -36,7 +36,7 @@ impl<M> MarkdownEditor<M> {
         C::Value: Text,
     {
         Self {
-            field: Field::new(column.name(), <C::Value as Text>::NULLABLE),
+            field: Field::of(&column, <C::Value as Text>::NULLABLE),
             toolbar_buttons: DEFAULT_TOOLBAR.iter().map(|group| group.to_vec()).collect(),
             model: PhantomData,
         }
@@ -46,6 +46,20 @@ impl<M> MarkdownEditor<M> {
     /// the field out. A required column needs one, unless the field is required on create.
     pub fn default(mut self, value: impl Into<String>) -> Self {
         self.field.set_default(value.into().into());
+        self
+    }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.signature.clone())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        S: Into<String>,
+    {
+        self.field.set_default_with(default, |value| Some(value.into().into()));
         self
     }
 

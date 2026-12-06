@@ -205,7 +205,7 @@ impl<M, V> FileUpload<M, V> {
         C: ModelColumn<M, Value = V>,
         V: FilePath + FormValue,
     {
-        let mut field = Field::new(column.name(), V::NULLABLE);
+        let mut field = Field::of(&column, V::NULLABLE);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
         }

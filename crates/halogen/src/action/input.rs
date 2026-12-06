@@ -67,11 +67,28 @@ impl<S, T> Clone for InputField<S, T> {
 
 impl<S, T> Copy for InputField<S, T> {}
 
-impl<S, T: 'static> ModelColumn<S> for InputField<S, T> {
+/// The model `M` whose forms take the keys of the input `Self` as their columns: the input itself,
+/// for an action's modal, a schema page or a repeater's item, and the model of a resource whose
+/// extra inputs it holds, which `#[halogen::resource(.., input = PostInput)]` declares. A trait of
+/// the input rather than of its keys, so that a resource declares it wherever its model lives.
+pub trait InputOf<M> {
+    /// Whether the input's keys are extra inputs of `M`'s forms, which no column of `M` holds.
+    const IS_EXTRA_INPUT: bool = true;
+}
+
+impl<S> InputOf<S> for S {
+    const IS_EXTRA_INPUT: bool = false;
+}
+
+impl<S: InputOf<M>, T: 'static, M> ModelColumn<M> for InputField<S, T> {
     type Value = T;
 
     fn name(&self) -> &'static str {
         self.name
+    }
+
+    fn is_extra_input(&self) -> bool {
+        S::IS_EXTRA_INPUT
     }
 }
 

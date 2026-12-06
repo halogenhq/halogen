@@ -1394,6 +1394,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -1498,7 +1503,7 @@ using: Derive, };
 /**
  * How a field's value follows another's, in the browser.
  */
-export type Derive = "slug" | "copy" | "lowercase";
+export type Derive = "slug" | "copy" | "lowercase" | "uppercase" | "trim" | { "template": string };
 
 /**
  * When a live field sends the form's state: as its value changes, unless it waits for the user to
@@ -1840,6 +1845,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -1981,6 +1991,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2139,6 +2154,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2323,6 +2343,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -2471,6 +2496,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -2586,6 +2616,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -2721,6 +2756,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -2834,6 +2874,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -3513,6 +3558,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -3634,6 +3684,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -3763,6 +3818,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -3878,6 +3938,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -3995,6 +4060,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4125,6 +4195,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4488,6 +4563,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -4623,6 +4703,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -4756,6 +4841,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -4924,6 +5014,11 @@ requiredOn?: Array<Operation>,
  */
 hiddenOn?: Array<Operation>,
 /**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
  */
@@ -5077,6 +5172,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.
@@ -5254,6 +5354,11 @@ requiredOn?: Array<Operation>,
  * The pages that leave the field out.
  */
 hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
 /**
  * Whether every page shows the field disabled. A disabled field submits nothing, and the server
  * neither validates nor writes it.

@@ -29,6 +29,14 @@ pub trait ModelColumn<M> {
 
     /// The column's name, without the table.
     fn name(&self) -> &'static str;
+
+    /// Whether the column is one of a resource's extra inputs, which no column of the model holds,
+    /// such as `PostInput::notify_subscribers`: a form field validates it and hands it to the
+    /// resource's hooks, and never writes it. `#[halogen::resource(.., input = PostInput)]` makes
+    /// the input's keys such columns of the resource's model.
+    fn is_extra_input(&self) -> bool {
+        false
+    }
 }
 
 /// Columns of the model `M`, which [`Table::searchable`](crate::table::Table::searchable) and

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { derive, slug } from './derive';
+import { derive, derivedFrom, slug } from './derive';
 
 describe('slug', () => {
     // The cases of laravel-rust's `slugs_keep_letters_and_digits_in_separated_words` with the `-` separator.
@@ -25,5 +25,17 @@ describe('derive', () => {
         expect(derive('lowercase', 'Hello World')).toBe('hello world');
         expect(derive('copy', 42)).toBe('42');
         expect(derive('slug', null)).toBe('');
+    });
+
+    it('uppercases, and trims as the server trims', () => {
+        expect(derive('uppercase', 'rust')).toBe('RUST');
+        expect(derive('trim', '\u0085 Rust \u3000')).toBe('Rust');
+    });
+
+    it('fills a template from the form values, with no value as empty text and a doubled brace as one', () => {
+        const using = { template: '{first_name} {last_name} {{team}}' };
+        expect(derive(using, null, { first_name: 'Ada', last_name: null })).toBe('Ada  {team}');
+        expect(derivedFrom({ field: 'first_name', using })).toEqual(['first_name', 'last_name']);
+        expect(derivedFrom({ field: 'title', using: 'slug' })).toEqual(['title']);
     });
 });

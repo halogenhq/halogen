@@ -60,13 +60,6 @@ impl<M> FormData<M> {
         self
     }
 
-    /// Sets the field that no column holds, named `name`, such as a `password_confirmation`, which
-    /// `TextInput::virtual_field` declares.
-    pub fn set_virtual(mut self, name: &str, value: impl Into<String>) -> Self {
-        self.values.insert(name.to_owned(), Value::String(value.into()));
-        self
-    }
-
     /// Sends the record's version that the edit page opened with, its `record.version`, so that the
     /// update writes nothing when another save overtook it.
     pub fn version(mut self, version: Value) -> Self {
@@ -187,7 +180,6 @@ mod tests {
             .set(Post::STARTS_AT, civil::time(18, 30, 0, 0))
             .set(Post::TAGS, vec!["rust".to_owned()])
             .set_relationship(Post::tags, [1, 2])
-            .set_virtual("secret_confirmation", "secret")
             .version(json!(3));
         assert_eq!(
             Value::Object(input.into_values()),
@@ -200,7 +192,6 @@ mod tests {
                 "expires_on": "2026-12-31",
                 "starts_at": "18:30:00",
                 "tags": ["1", "2"],
-                "secret_confirmation": "secret",
                 "version": 3,
             })
         );

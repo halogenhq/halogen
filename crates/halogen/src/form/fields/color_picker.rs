@@ -22,7 +22,7 @@ impl<M> ColorPicker<M> {
         C: ModelColumn<M>,
         C::Value: Text,
     {
-        let mut field = Field::new(column.name(), <C::Value as Text>::NULLABLE);
+        let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
         field.rules_mut().hex_color();
         Self {
             field,
@@ -34,6 +34,20 @@ impl<M> ColorPicker<M> {
     /// leaves the field out.
     pub fn default(mut self, color: impl Into<String>) -> Self {
         self.field.set_default(color.into().into());
+        self
+    }
+
+    /// Sets the value the create page starts with for the user who opens it, which `default` gives,
+    /// as in `default_with(|user: &User| user.accent.clone())`. A create also writes it when the input leaves
+    /// the field out, as with [`default`](Self::default).
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_with<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        S: Into<String>,
+    {
+        self.field.set_default_with(default, |color| Some(color.into().into()));
         self
     }
 

@@ -1151,6 +1151,42 @@ form_action!(CheckLinks, |definition| definition
     .requires_confirmation());
 form_action!(ShortenTitle, |definition| definition.label("Shorten").link());
 
+fn field_state() -> Vec<Value> {
+    vec![
+        form(
+            "fields that derive their value in uppercase, trimmed or from a template over other fields",
+            Operation::Create,
+            Form::<Post>::new().components((
+                TextInput::new(Post::title),
+                TextInput::new(Post::category),
+                TextInput::new(Post::slug).derive_from(Post::title, Derive::Uppercase),
+                TextInput::new(Post::excerpt).derive_from(Post::title, Derive::Trim),
+                TextInput::new(Post::keywords).derive_from_template((Post::title, Post::category), "{} | {}"),
+            )),
+            json!({}),
+            vec![
+                role("textbox", "Title"),
+                role("textbox", "Category"),
+                role("textbox", "Slug"),
+                role("textbox", "Excerpt"),
+                role("textbox", "Keywords"),
+            ],
+        ),
+        form(
+            "a field that keeps its value while a condition hides it",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                Toggle::new(Post::published),
+                TextInput::new(Post::slug)
+                    .visible_when(field(Post::published).is_true())
+                    .dehydrated_when_hidden(),
+            )),
+            json!({ "published": false, "slug": "hello" }),
+            vec![role("switch", "Published")],
+        ),
+    ]
+}
+
 fn form_actions() -> Vec<Value> {
     vec![with_props(
         form(
@@ -2178,6 +2214,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "form-actions",
             "Actions in a form: a field's hint, prefix and suffix actions and a row of Actions.",
             form_actions(),
+        ),
+        (
+            "field-state",
+            "Fields that derive in uppercase, trimmed or from a template, and one that keeps its value while hidden.",
+            field_state(),
         ),
         ("text-entry", "TextEntry.", text_entry()),
         ("icon-entry", "IconEntry.", icon_entry()),

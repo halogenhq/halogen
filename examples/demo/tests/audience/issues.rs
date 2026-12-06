@@ -133,8 +133,9 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
             "sections.0.data.url",
         ],
     );
-    // A scheduled issue needs its send time once the last step asks for it.
-    let scheduled = json!({ "number": 1, "subject": "Rust", "status": "scheduled" });
+    // A scheduled issue needs its send time once the last step asks for it, which the page starts at
+    // next Monday morning, and which the editor cleared.
+    let scheduled = json!({ "number": 1, "subject": "Rust", "status": "scheduled", "send_at": null });
     assert_invalid(
         &step(store(scheduled.clone()), &editor, "number,subject,status,send_at").await,
         &["send_at"],
@@ -437,6 +438,22 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
     let sent = create!(Issue::factory() { subject: "Sent", status: IssueStatus::Sent }).await?;
     let edit = app.halogen().edit_url::<IssueResource>(sent.id);
 
+    // The edit page shows the sent issue read-only, under the reason.
+    let page = app
+        .halogen()
+        .edit::<IssueResource>(sent.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    page.equals("resource.form.components.0.component", "Callout")
+        .equals(
+            "resource.form.components.0.heading",
+            "This issue has been sent, so it can't change.",
+        )
+        .equals("resource.form.components.0.status", "warning")
+        .assert_form_field_read_only("subject")
+        .assert_form_field_read_only("send_at");
+
     app.halogen()
         .update::<IssueResource>(
             sent.id,
@@ -450,8 +467,37 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "A sent issue can't change.");
+        .assert_notified(Status::Danger, "This issue has been sent, so it can't change.");
     assert_eq!(Issue::find_or_fail(sent.id).await?.subject, "Sent");
+
+    // A draft opens as it always does.
+    let draft = create!(Issue::factory() { status: IssueStatus::Draft }).await?;
+    app.halogen()
+        .edit::<IssueResource>(draft.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("resource.form.components.0.component", "Wizard");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_issue_is_scheduled_for_next_monday_morning_in_hanoi(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let page = |at: &str| {
+        app.travel_to(at.parse::<Timestamp>().expect("an instant"));
+        app.halogen().create::<IssueResource>().acting_as(&editor)
+    };
+
+    // A Friday in Hanoi, and a Monday, whose issue has gone out by then.
+    for (now, monday) in [
+        ("2026-12-04T10:00:00Z", "2026-12-07T01:00:00Z"),
+        ("2026-12-07T03:00:00Z", "2026-12-14T01:00:00Z"),
+    ] {
+        let page = page(now).await.assert_halogen();
+        assert_eq!(page.form_field("send_at")["default"], json!(monday), "{now}");
+        assert_eq!(page.form_field("send_at")["withoutSeconds"], json!(true));
+    }
     Ok(())
 }
 

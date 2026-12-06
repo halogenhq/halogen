@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    derivedValues,
     followers,
     initialValue,
     initialValues,
@@ -125,6 +126,16 @@ describe('resolveForm', () => {
         expect(states.get('published_at')?.hidden).toBe(true);
         expect(submitted).toEqual({});
     });
+
+    it('keeps the value of a field that a condition hides when it is dehydrated when hidden', () => {
+        const kept = [
+            field('Toggle', { name: 'published' }),
+            field('DateTimePicker', { name: 'published_at', visibleWhen: published, dehydratedWhenHidden: true }),
+        ];
+        const { states, values } = resolveForm(kept, { published: false, published_at: '2026-12-02T10:30' }, 'edit');
+        expect(states.get('published_at')?.hidden).toBe(true);
+        expect(values).toEqual({ published: false, published_at: '2026-12-02T10:30' });
+    });
 });
 
 describe('isLocked', () => {
@@ -145,6 +156,19 @@ describe('followers', () => {
         expect(followers(fields, { title: '', slug: '' })).toEqual(new Set(['slug']));
         expect(followers(fields, { title: 'Hello World', slug: 'hello-world' })).toEqual(new Set(['slug']));
         expect(followers(fields, { title: 'Hello World', slug: 'hello' })).toEqual(new Set());
+    });
+
+    it('follow every field that their template names', () => {
+        const name = field('TextInput', {
+            name: 'name',
+            deriveFrom: { field: 'first_name', using: { template: '{first_name} {last_name}' } },
+        });
+        const people = [field('TextInput', { name: 'first_name' }), field('TextInput', { name: 'last_name' }), name];
+        const values = { first_name: 'Ada', last_name: 'Lovelace', name: 'Ada ' };
+        const following = followers(people, { ...values, last_name: '' });
+        expect(following).toEqual(new Set(['name']));
+        expect(derivedValues(people, following, 'last_name', values)).toEqual({ name: 'Ada Lovelace' });
+        expect(derivedValues(people, following, 'title', values)).toEqual({});
     });
 });
 

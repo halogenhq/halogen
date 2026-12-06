@@ -7,7 +7,10 @@ import type { Expr, FieldBase, Operand } from './schema.gen';
 export type FormValues = Record<string, unknown>;
 
 /** The props that make a field respond to the form's values. */
-export type Conditions = Pick<FieldBase, 'visibleWhen' | 'hiddenWhen' | 'requiredWhen' | 'disabledWhen'>;
+export type Conditions = Pick<
+    FieldBase,
+    'visibleWhen' | 'hiddenWhen' | 'requiredWhen' | 'disabledWhen' | 'dehydratedWhenHidden'
+>;
 
 /** What a field's conditions make of it: `required` only says whether `requiredWhen` holds. */
 export type FieldState = { hidden: boolean; required: boolean; disabled: boolean };
@@ -71,8 +74,8 @@ export function fieldState(field: Conditions, values: FormValues): FieldState {
 
 /**
  * The state of every field, and the values the form submits with it. A hidden or disabled field submits nothing,
- * which can change the other fields' conditions, so this repeats until no field's state changes: the server then
- * reaches the same states from the submitted values. `valuesWithout` gives the values that the form submits when
+ * unless it keeps its value while hidden (`dehydratedWhenHidden`), which can change the other fields' conditions, so
+ * this repeats until no field's state changes: the server then reaches the same states from the submitted values. `valuesWithout` gives the values that the form submits when
  * the named fields submit nothing.
  *
  * Conditions that read one another in a cycle, such as a field hidden while it is filled, may never settle, and the
@@ -95,7 +98,7 @@ export function resolveFields<V extends FormValues>(
         for (const field of fields) {
             const state = fieldState(field, values);
             states.set(field.name, state);
-            if (state.hidden || state.disabled) next.add(field.name);
+            if ((state.hidden && !field.dehydratedWhenHidden) || state.disabled) next.add(field.name);
         }
         if (next.size === excluded.size && [...next].every((name) => excluded.has(name))) {
             return { states, values, unsettled: [] };
