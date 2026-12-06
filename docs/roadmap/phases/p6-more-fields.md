@@ -1,7 +1,7 @@
 # P6: Remaining fields and layout
 
 - **Milestone:** M3; the v1 audit additions (T6.11–T6.13) in M6
-- **Status:** todo
+- **Status:** review
 - **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T6.11–T6.13, and the earlier tasks stay done.
 - **Effort:** +8 d for the v1 audit additions
 - **Depends on:** P5; T6.8–T6.10 also depend on R4; T6.11 and T6.12 on P58 (UI SDK's date, time and color pickers)
