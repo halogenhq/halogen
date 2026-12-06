@@ -12,13 +12,13 @@ The half of Halogen's frontend that no UI framework is part of. A renderer draws
 
 ## Exports
 
-| Specifier | Contents |
-|---|---|
-| `@halogenhq/core` | The types and the rules |
-| `@halogenhq/core/registry` | `registerHalogenComponent`, `registerHalogenPage` and `registerHalogenIcon` |
+| Specifier                    | Contents                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `@halogenhq/core`            | The types and the rules                                                           |
+| `@halogenhq/core/registry`   | `registerHalogenComponent`, `registerHalogenPage` and `registerHalogenIcon`       |
 | `@halogenhq/core/tokens.css` | Precision's tokens, light and dark, and the base rules that every renderer shares |
-| `@halogenhq/core/preset.css` | The tokens as Tailwind utilities |
-| `@halogenhq/core/fonts.css` | The self-hosted fonts |
+| `@halogenhq/core/preset.css` | The tokens as Tailwind utilities                                                  |
+| `@halogenhq/core/fonts.css`  | The self-hosted fonts                                                             |
 
 The panel's import map resolves `@halogenhq/core` and `@halogenhq/core/registry` to the panel's own copies, so that a host's asset module fills the panel's registry and shares its router.
 
