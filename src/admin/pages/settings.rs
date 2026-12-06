@@ -1,5 +1,5 @@
 use halogen::action::{FormAction, PageAction, PageActions};
-use halogen::form::{Form, FormState, Repeater, Section, Select, TextInput, Textarea, Toggle};
+use halogen::form::{CodeEditor, Form, FormState, Language, Repeater, Section, Select, TextInput, Toggle};
 use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input, Notification, Status};
 use laravel::auth::Access;
 use laravel::cache;
@@ -50,10 +50,9 @@ impl SettingsPage {
             )),
             Section::new("Search engines")
                 .description("The publisher's JSON-LD, which the website embeds in every page.")
-                .schema((Textarea::new(Settings::structured_data)
+                .schema((CodeEditor::new(Settings::structured_data)
                     .label("Structured data")
-                    .json()
-                    .rows(6),)),
+                    .language(Language::Json),)),
         ))
     }
 
