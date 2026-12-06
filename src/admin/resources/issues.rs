@@ -138,10 +138,12 @@ impl IssueResource {
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),
                     ]),
-                // The issues that no one has scheduled yet come first, either way.
+                // The issues that no one has scheduled yet come first, either way. The send time
+                // reads in the newsletter's zone, as the form sets it, wherever the editor is.
                 TextColumn::new(Issue::send_at)
                     .label("Sends")
                     .date_time()
+                    .timezone(SEND_ZONE)
                     .sortable()
                     .sort_nulls(Nulls::First),
                 TextColumn::new(Issue::sent_at).label("Sent").date_time().sortable(),
