@@ -1,8 +1,8 @@
 // Drafts and network failures. A writer's unsaved post comes back when they return to its form through the browser's
 // history, from another page of the panel or from another site, under a bar that discards it; the Staff form's draft
 // never keeps a password. Offline, a banner says so, a click in the sidebar toasts with Retry, and a save keeps the form,
-// says that nothing was saved, and goes once the browser is back online. It creates a post and a staff member named for
-// the run.
+// says that nothing was saved, and goes once the browser is back online. It creates a staff member named for the run,
+// and two posts, which it deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -19,6 +19,13 @@ async function createPost(page: Page, name: string) {
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/posts\/\d+/);
     return `/admin/posts/${/\/admin\/posts\/(\d+)/.exec(page.url())![1]}/edit`;
+}
+
+/** Deletes the post whose edit page is open. */
+async function deletePost(page: Page) {
+    await page.locator('[data-halogen-page-header]').getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete post', exact: true }).click();
+    await page.waitForURL('/admin/posts');
 }
 
 test("a post's draft comes back through the history, and is discarded", async ({ page, run }) => {
@@ -53,6 +60,7 @@ test("a post's draft comes back through the history, and is discarded", async ({
     await page.goBack();
     await page.waitForURL(edit);
     await expect(title(page), 'a discarded draft stays gone').toHaveValue(`Draft ${run}`);
+    await deletePost(page);
 });
 
 test("the Staff form's draft never keeps the password", async ({ page, run }) => {
@@ -117,4 +125,5 @@ test('offline, the banner, a failed visit and a save that waits for the network'
     await page.getByText('Post saved').first().waitFor();
     await expect(banner, 'the banner goes').toHaveCount(0);
     await expect(notSaved, 'and so does the not-saved notice').toHaveCount(0);
+    await deletePost(page);
 });
