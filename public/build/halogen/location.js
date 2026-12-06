@@ -11,7 +11,7 @@ function mapUrl(point, zoom) {
 /**
  * A venue's coordinates in the table, as a link to the map.
  *
- * @param {import('@halogenhq/react').CustomColumnProps<import('../../../resources/js/halogen/location.gen').LocationProps>} props
+ * @param {import('@halogenhq/core').CustomColumnProps<import('../../../resources/js/halogen/location.gen').LocationProps>} props
  */
 export function LocationColumn({ column, value }) {
     const url = mapUrl(value, column.props.zoom);
@@ -28,7 +28,7 @@ export function LocationColumn({ column, value }) {
 /**
  * A venue's place on its View page, as its coordinates and a link to the map.
  *
- * @param {import('@halogenhq/react').CustomEntryProps<import('../../../resources/js/halogen/location.gen').LocationProps>} props
+ * @param {import('@halogenhq/core').CustomEntryProps<import('../../../resources/js/halogen/location.gen').LocationProps>} props
  */
 export function LocationEntry({ component, value }) {
     const url = mapUrl(value, component.props.zoom);
