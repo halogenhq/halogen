@@ -6651,7 +6651,11 @@ emptyStateIcon?: Icon | null,
 /**
  * How often the list reloads its records, in milliseconds.
  */
-pollingInterval?: number | null, };
+pollingInterval?: number | null,
+/**
+ * Where the row actions show, after the other columns without one.
+ */
+recordActionsPosition?: RecordActionsPosition | null, };
 
 /**
  * An import of a list's records from a CSV file, whose dialog maps the file's columns to the
@@ -6719,6 +6723,11 @@ export type TableDensity = "compact" | "comfortable";
  * Where a table's column manager opens.
  */
 export type ColumnManagerLayout = "dropdown" | "modal";
+
+/**
+ * Where a table's row actions show. They stay in view as the other columns scroll sideways.
+ */
+export type RecordActionsPosition = "afterColumns" | "beforeColumns" | "beforeCells";
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and

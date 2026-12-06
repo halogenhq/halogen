@@ -24,7 +24,9 @@ pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, Pag
 pub use tab::Tab;
 
 pub use crate::model_column::{RelationKey, RelationValue};
-pub use crate::schema::{Alignment, Breakpoint, ColumnManagerLayout, FiltersLayout, TableDensity};
+pub use crate::schema::{
+    Alignment, Breakpoint, ColumnManagerLayout, FiltersLayout, RecordActionsPosition, TableDensity,
+};
 
 /// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
 /// [`TableQuery`] holds it among its filters, so that a table's constraints read it as they read
@@ -173,6 +175,7 @@ pub struct Table<M> {
     density: Option<TableDensity>,
     column_manager_layout: Option<ColumnManagerLayout>,
     column_manager_columns: Option<u8>,
+    record_actions_position: Option<RecordActionsPosition>,
 }
 
 /// What a list says when it has no records at all.
@@ -245,6 +248,7 @@ impl<M: 'static> Table<M> {
             density: None,
             column_manager_layout: None,
             column_manager_columns: None,
+            record_actions_position: None,
         }
     }
 
@@ -381,6 +385,7 @@ impl<M: 'static> Table<M> {
             density: self.density,
             column_manager_layout: self.column_manager_layout,
             column_manager_columns: self.column_manager_columns,
+            record_actions_position: self.record_actions_position,
         })
     }
 
@@ -484,6 +489,15 @@ impl<M: 'static> Table<M> {
             "a column manager lists its columns in 1 to 4 columns"
         );
         self.column_manager_columns = Some(columns);
+        self
+    }
+
+    /// Moves the row actions between the selection's checkboxes and the other columns, with
+    /// `RecordActionsPosition::BeforeColumns`, or before every column, the checkboxes included, with
+    /// `RecordActionsPosition::BeforeCells`. They come after the other columns by default, and stay
+    /// in view wherever they are as the other columns scroll sideways.
+    pub fn record_actions_position(mut self, position: RecordActionsPosition) -> Self {
+        self.record_actions_position = Some(position);
         self
     }
 
@@ -753,6 +767,7 @@ impl<M: 'static> Table<M> {
             density: self.density,
             column_manager_layout: self.column_manager_layout,
             column_manager_columns: self.column_manager_columns,
+            record_actions_position: self.record_actions_position,
             tabs: self.tabs.iter().map(Tab::to_schema).collect(),
             filters_layout: self.filters_layout,
             empty_state_heading: self.empty_state.heading.clone(),

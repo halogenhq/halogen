@@ -4,6 +4,7 @@ import {
     linkCacheTags,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
+    orderedColumns,
     readLayout,
     readStorage,
     recordCacheTag,
@@ -35,6 +36,7 @@ import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
     columnOrderingFeature,
+    columnPinningFeature,
     columnSizingFeature,
     columnVisibilityFeature,
     createColumnHelper,
@@ -54,12 +56,14 @@ import {
     use,
     useDeferredValue,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
     type CSSProperties,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
+    type RefObject,
 } from 'react';
 import { announce } from '@ui-sdk/core';
 import { actionsOf } from '@/components/actions/action-group-menu';
@@ -81,6 +85,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
@@ -98,6 +103,7 @@ const features = tableFeatures({
     rowSelectionFeature,
     columnVisibilityFeature,
     columnOrderingFeature,
+    columnPinningFeature,
     columnSizingFeature,
 });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
@@ -237,6 +243,9 @@ export function DataTable({
     );
     const selection = useBulkSelection(query);
     const tableElement = useRef<HTMLTableElement>(null);
+    const frame = useRef<HTMLDivElement>(null);
+    const scroller = useRef<HTMLDivElement>(null);
+    const head = useRef<HTMLTableSectionElement>(null);
     const listRunner = useActionRunner(resource.slug, base, embedded ? undefined : resource.table.recordActions);
     const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? listRunner;
 
@@ -250,14 +259,28 @@ export function DataTable({
     );
     const [layout, setLayout] = useState(() => readLayout(layoutKey, resource.table.columns, density));
     useEffect(() => writeLayout(layoutKey, layout), [layoutKey, layout]);
-    // The selection column stays first, then the pinned columns, which stick at the start of the table, then the
-    // rest in the viewer's order. The selection column sticks with the pinned ones.
-    const columnOrder = useMemo(() => {
-        const rest = layout.columnOrder.filter((name) => !layout.pinned.includes(name));
-        return rest.length || layout.pinned.length ? [SELECT, ...layout.pinned, ...rest] : [];
-    }, [layout.columnOrder, layout.pinned]);
-    const isPinned = (column: TableColumn) =>
-        column.id === SELECT ? layout.pinned.length > 0 : layout.pinned.includes(column.id);
+    // The columns the viewer shows, in their order, of which the one that names each row holds its link.
+    const shownColumns = orderedColumns(
+        layout,
+        resource.table.columns.map((column) => column.name),
+    ).flatMap((name) => (layout.columnVisibility[name] === false ? [] : (schemaColumns.get(name) ?? [])));
+    const linkColumn = rowLinkColumn(shownColumns, resource.recordTitleAttribute);
+    // The selection, the row's title and its actions stay in view as the other columns scroll sideways, as do the
+    // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
+    // scrolls through, so it scrolls with them.
+    const narrow = useIsMobile('sm');
+    const actionsPosition = resource.table.recordActionsPosition ?? 'afterColumns';
+    const title = !narrow && linkColumn && !layout.pinned.includes(linkColumn) ? linkColumn : undefined;
+    const columnPinning = useMemo(() => {
+        const lead = { afterColumns: [SELECT], beforeColumns: [SELECT, ACTIONS], beforeCells: [ACTIONS, SELECT] };
+        return {
+            start: [...lead[actionsPosition], ...layout.pinned, ...(title ? [title] : [])],
+            end: actionsPosition === 'afterColumns' ? [ACTIONS] : [],
+        };
+    }, [actionsPosition, layout.pinned, title]);
+    useStickyHeader(scroller, head);
+    useScrollEdges(frame, scroller);
+    usePinnedOffsets(scroller, JSON.stringify(columnPinning));
 
     /** The width that the column with `id` renders at, which a pinned column keeps. */
     const widthOf = (id: string) =>
@@ -435,7 +458,8 @@ export function DataTable({
         state: {
             sorting,
             columnVisibility: layout.columnVisibility,
-            columnOrder,
+            columnOrder: layout.columnOrder,
+            columnPinning,
             columnSizing: layout.columnSizing,
             rowSelection: selection.rowSelection,
         },
@@ -465,22 +489,36 @@ export function DataTable({
         },
     });
 
-    /** The width that a column keeps whatever its content: the viewer's, or its own once pinned. */
+    /** The width that a column keeps whatever its content: the one the viewer gave it, or kept as they pinned it. */
     const fixedWidth = (column: TableColumn) =>
-        isPinned(column) || layout.columnSizing[column.id] !== undefined ? column.getSize() : undefined;
+        layout.columnSizing[column.id] !== undefined ? column.getSize() : undefined;
     const cellStyle = (column: TableColumn): CSSProperties | undefined => {
         const width = fixedWidth(column);
-        if (width === undefined) {
-            const own = schemaColumns.get(column.id)?.width;
-            return own ? { width: own } : undefined;
-        }
-        // The pinned columns come first, so the columns before one are the pinned ones before it.
-        return { width, minWidth: width, insetInlineStart: isPinned(column) ? column.getStart() : undefined };
+        const own = schemaColumns.get(column.id)?.width;
+        return {
+            ...(width === undefined ? (own ? { width: own } : {}) : { width, minWidth: width }),
+            ...pinnedInset(column),
+        };
     };
-    const lastPinned = table.getVisibleLeafColumns().filter(isPinned).at(-1)?.id;
-    /** A pinned column's cells stay at the start as the rest scroll under them, on a surface of their own. */
-    const pinnedClassName = (column: TableColumn, surface: string) =>
-        isPinned(column) && cn('sticky z-1', surface, column.id === lastPinned && 'border-e');
+    const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
+    const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
+    /** The attributes of a pinned column's cells, which mark it and its side, and the edge of the pinned ones. */
+    const pinnedProps = (column: TableColumn) => {
+        const side = column.getIsPinned();
+        if (!side) return {};
+        const edge = column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
+        return { 'data-pinned': side, 'data-pin-index': column.getPinnedIndex(), 'data-pin-edge': edge };
+    };
+    /**
+     * A pinned column's cells stay in view as the rest scroll under them, on a surface of their own, and the last of
+     * those at the start, or the first of those at the end, casts a shadow over them while there are some.
+     */
+    const pinnedClassName = (column: TableColumn, layer: string, surface: string) => {
+        const side = column.getIsPinned();
+        if (!side) return undefined;
+        const edge = column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
+        return cn('sticky', layer, surface, edge && PIN_EDGE[edge]);
+    };
     const cellClassName = (column: TableColumn) =>
         column.id === ACTIONS
             ? 'w-px text-end whitespace-nowrap'
@@ -499,10 +537,10 @@ export function DataTable({
         !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
     const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };
     const selected = Object.keys(selection.rowSelection).filter((id) => selection.rowSelection[id]);
-    const shownColumns = table.getVisibleLeafColumns().flatMap((column) => schemaColumns.get(column.id) ?? []);
     const rowsContext: RowsContextValue = {
         target: rowTarget,
-        linkColumn: rowLinkColumn(shownColumns, resource.recordTitleAttribute),
+        linkColumn,
+        title,
         panelPath: panel.path,
         actions: (record) => (
             <RowActions
@@ -601,13 +639,20 @@ export function DataTable({
                 </Suspense>
             )}
 
-            <div data-density={layout.density} className="overflow-hidden rounded-lg border">
-                <Table ref={tableElement} aria-busy={loading}>
+            {/* Its own stacking context, which keeps the pinned cells and the header under the page's top bar. */}
+            <div
+                ref={frame}
+                data-density={layout.density}
+                className="group/table relative isolate overflow-hidden rounded-lg border"
+            >
+                {!startEdge && <ScrollShadow side="start" />}
+                {!endEdge && <ScrollShadow side="end" />}
+                <Table ref={tableElement} containerRef={scroller} aria-busy={loading}>
                     {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
                     <caption tabIndex={-1} className="sr-only">
                         {resource.navigationLabel}
                     </caption>
-                    <TableHeader className="sticky top-0 z-10 bg-muted">
+                    <TableHeader ref={head} className="relative z-2 bg-muted">
                         {table.getHeaderGroups().map((group) => (
                             <TableRow key={group.id}>
                                 {group.headers.map((header) => {
@@ -629,9 +674,10 @@ export function DataTable({
                                         <TableHead
                                             key={header.id}
                                             data-column={column ? header.column.id : undefined}
+                                            {...pinnedProps(header.column)}
                                             className={cn(
                                                 header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
-                                                pinnedClassName(header.column, 'bg-muted'),
+                                                pinnedClassName(header.column, 'z-1', 'bg-muted'),
                                             )}
                                             style={cellStyle(header.column)}
                                             aria-sort={
@@ -663,6 +709,8 @@ export function DataTable({
                                     <TableRow
                                         key={row.id}
                                         data-record-row=""
+                                        data-state={row.getIsSelected() ? 'selected' : undefined}
+                                        aria-selected={row.getCanSelect() ? row.getIsSelected() : undefined}
                                         {...navigation.rowProps(index)}
                                         onMouseDown={forwardToRowLink}
                                         onMouseUp={forwardToRowLink}
@@ -675,9 +723,10 @@ export function DataTable({
                                                 data-column={
                                                     schemaColumns.has(cell.column.id) ? cell.column.id : undefined
                                                 }
+                                                {...pinnedProps(cell.column)}
                                                 className={cn(
                                                     cellClassName(cell.column),
-                                                    pinnedClassName(cell.column, PINNED_CELL),
+                                                    pinnedClassName(cell.column, 'z-1', PINNED_CELL),
                                                 )}
                                                 style={cellStyle(cell.column)}
                                             >
@@ -745,13 +794,140 @@ export function DataTable({
 type TableColumn = TanStackColumn<typeof features, ResourceRecord, unknown>;
 
 /** The surface of a pinned body cell, which covers the cells that scroll under it, and follows its row's states. */
-const PINNED_CELL = 'bg-background group-hover/row:bg-inset group-has-[[data-loading]]/row:bg-primary-subtle';
+const PINNED_CELL =
+    'bg-background group-hover/row:bg-inset group-data-[state=selected]/row:bg-primary-subtle group-has-[[data-loading]]/row:bg-primary-subtle';
+
+/**
+ * The shadow that the edge of the pinned columns casts on the side the others scroll under, while some are there: a
+ * gradient beyond the cell, which follows the reading direction.
+ */
+const PIN_EDGE = {
+    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:bg-linear-to-r after:from-overlay/25 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
+    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:bg-linear-to-l after:from-overlay/25 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
+};
+
+/**
+ * The shadow at a side of a table that has no pinned columns there, while columns are scrolled out of view past it.
+ */
+function ScrollShadow({ side }: { side: 'start' | 'end' }) {
+    return (
+        <div
+            aria-hidden
+            className={cn(
+                'pointer-events-none absolute inset-y-0 z-3 w-3 opacity-0 transition-opacity duration-(--duration-fast)',
+                side === 'start'
+                    ? 'start-0 bg-linear-to-r from-overlay/25 rtl:bg-linear-to-l group-data-[scrolled-start]/table:opacity-100'
+                    : 'end-0 bg-linear-to-l from-overlay/25 rtl:bg-linear-to-r group-data-[scrolled-end]/table:opacity-100',
+            )}
+        />
+    );
+}
+
+/** Where a pinned column's cells stick: past the pinned columns before them, which `usePinnedOffsets` measures. */
+function pinnedInset(column: TableColumn): CSSProperties {
+    const side = column.getIsPinned();
+    if (!side) return {};
+    const offset = `var(--pin-${side}-${column.getPinnedIndex()}, 0px)`;
+    return side === 'start' ? { insetInlineStart: offset } : { insetInlineEnd: offset };
+}
+
+/**
+ * Measures where each pinned column of the table in `container` sticks, the widths of the pinned columns before it
+ * on its side, into the container's `--pin-start-<index>` and `--pin-end-<index>` properties, again as any pinned
+ * column's width changes. The columns size to their content, so their widths are only known once they render. `key`
+ * names the pinned columns, whose change measures them anew.
+ */
+function usePinnedOffsets(container: RefObject<HTMLDivElement | null>, key: string) {
+    useLayoutEffect(() => {
+        const element = container.current;
+        if (!element) return;
+        const measure = () => {
+            for (const side of ['start', 'end'] as const) {
+                const heads = [...element.querySelectorAll<HTMLElement>(`thead th[data-pinned="${side}"]`)];
+                if (side === 'end') heads.reverse();
+                let offset = 0;
+                for (const head of heads) {
+                    element.style.setProperty(`--pin-${side}-${head.dataset.pinIndex}`, `${offset}px`);
+                    offset += head.getBoundingClientRect().width;
+                }
+            }
+        };
+        const observer = new ResizeObserver(measure);
+        for (const head of element.querySelectorAll('thead th[data-pinned]')) observer.observe(head);
+        measure();
+        return () => observer.disconnect();
+    }, [key]);
+}
+
+/**
+ * Keeps the header of the table in `container` in view as the page scrolls past the table, under the page's sticky
+ * top bar, while the table scrolls sideways in its container, which a sticky header can't do: a sticky element sticks
+ * within its nearest scrolling box, which the container is. The header moves down by as much as the table's top has
+ * gone under the bar, and no further than the table's last row.
+ */
+function useStickyHeader(container: RefObject<HTMLDivElement | null>, head: RefObject<HTMLTableSectionElement | null>) {
+    useEffect(() => {
+        const box = container.current;
+        const header = head.current;
+        if (!box || !header) return;
+        const bar = box.closest('main')?.querySelector<HTMLElement>(':scope > header');
+        let frame = 0;
+        const update = () => {
+            frame = 0;
+            const top = bar ? bar.getBoundingClientRect().bottom : 0;
+            const bounds = box.getBoundingClientRect();
+            const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - header.offsetHeight));
+            header.style.transform = offset > 0 ? `translateY(${offset}px)` : '';
+        };
+        const schedule = () => {
+            frame ||= requestAnimationFrame(update);
+        };
+        // Any box that scrolls may move the table, so the capture of every scroll on the page.
+        window.addEventListener('scroll', schedule, { capture: true, passive: true });
+        window.addEventListener('resize', schedule, { passive: true });
+        update();
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', schedule, { capture: true });
+            window.removeEventListener('resize', schedule);
+        };
+    }, []);
+}
+
+/**
+ * Marks `frame` with `data-scrolled-start` while the table in `container` has columns scrolled out of view at its
+ * start, and `data-scrolled-end` at its end, which show the shadows over the columns that scroll. The scroll position
+ * is negative from the start in a right-to-left page.
+ */
+function useScrollEdges(frame: RefObject<HTMLDivElement | null>, container: RefObject<HTMLDivElement | null>) {
+    useEffect(() => {
+        const box = container.current;
+        const edges = frame.current;
+        if (!box || !edges) return;
+        const update = () => {
+            const scrolled = Math.abs(box.scrollLeft);
+            edges.toggleAttribute('data-scrolled-start', scrolled > 0);
+            edges.toggleAttribute('data-scrolled-end', scrolled + box.clientWidth < box.scrollWidth - 1);
+        };
+        const observer = new ResizeObserver(update);
+        observer.observe(box);
+        if (box.firstElementChild) observer.observe(box.firstElementChild);
+        box.addEventListener('scroll', update, { passive: true });
+        update();
+        return () => {
+            observer.disconnect();
+            box.removeEventListener('scroll', update);
+        };
+    }, []);
+}
 
 /** What a row's cells need beyond their column and record, which changes with each visit while the columns don't. */
 type RowsContextValue = {
     target: (record: ResourceRecord) => RowTarget | null;
     /** The column whose cells hold their rows' links (see `rowLinkColumn`). */
     linkColumn: string | undefined;
+    /** The column of the rows' titles, which stays in view as the others scroll, at a width that leaves them room. */
+    title: string | undefined;
     actions: (record: ResourceRecord) => ReactNode;
     panelPath: string;
 };
@@ -772,7 +948,9 @@ function DataCell({ column, value, record }: { column: Column; value: unknown; r
                   </RowLink>
               )
             : undefined;
-    return <ColumnCell column={column} value={value} record={record} link={link} />;
+    const cell = <ColumnCell column={column} value={value} record={record} link={link} />;
+    if (column.name !== rows.title) return cell;
+    return <div className="max-w-[min(20rem,40vw)] truncate">{cell}</div>;
 }
 
 function ActionsCell({ record }: { record: ResourceRecord }) {

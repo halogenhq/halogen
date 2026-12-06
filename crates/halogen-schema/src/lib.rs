@@ -482,6 +482,9 @@ pub struct Table {
     /// How often the list reloads its records, in milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
+    /// Where the row actions show, after the other columns without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_actions_position: Option<RecordActionsPosition>,
 }
 
 /// An import of a list's records from a CSV file, whose dialog maps the file's columns to the
@@ -558,6 +561,19 @@ pub enum ColumnManagerLayout {
     Dropdown,
     /// A modal, for a table with many columns.
     Modal,
+}
+
+/// Where a table's row actions show. They stay in view as the other columns scroll sideways.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum RecordActionsPosition {
+    /// In a column after every other, the default.
+    AfterColumns,
+    /// In a column after the selection's checkboxes and before the others.
+    BeforeColumns,
+    /// In a column before every other, the selection's checkboxes included.
+    BeforeCells,
 }
 
 /// The column a table is sorted by when its query asks for no sort, and the direction.
@@ -752,6 +768,7 @@ mod tests {
                 empty_state_description: None,
                 empty_state_icon: Some(Icon::Users),
                 polling_interval: Some(5000),
+                record_actions_position: Some(RecordActionsPosition::BeforeCells),
             },
             max_content_width: Some(Width::Full),
             form_actions_are_sticky: true,

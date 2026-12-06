@@ -1,0 +1,1 @@
+import{C as e}from"./app-CWETvMMo.js";function t(){return e().props.panel.timezone}export{t};

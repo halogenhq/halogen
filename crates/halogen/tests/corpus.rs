@@ -35,8 +35,8 @@ use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
 };
 use halogen::table::{
-    ColumnManagerLayout, DateFilter, IconColumn, ImageColumn, QueryFilter, RelationKey, RelationValue, SelectFilter,
-    Table, TableDensity, TernaryFilter, TextColumn,
+    ColumnManagerLayout, DateFilter, IconColumn, ImageColumn, QueryFilter, RecordActionsPosition, RelationKey,
+    RelationValue, SelectFilter, Table, TableDensity, TernaryFilter, TextColumn,
 };
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status,
@@ -2219,6 +2219,43 @@ fn table_layout() -> Vec<Value> {
     ]
 }
 
+fn table_chrome() -> Vec<Value> {
+    let table = |position: RecordActionsPosition| {
+        let mut table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::title), TextColumn::new(Post::status)))
+            .record_actions_position(position)
+            .to_schema();
+        table.record_actions = Actions::<Posts>::new().add::<EditAction>().to_schema();
+        table.toolbar_actions = BulkActions::<Posts>::new().add::<DeleteBulkAction>().to_schema();
+        table
+    };
+    vec![
+        clicking(
+            list(
+                "row actions before the checkboxes, with a row selected",
+                table(RecordActionsPosition::BeforeCells),
+                posts(),
+                vec![
+                    role_named("button", "table.selection.delete"),
+                    role_named("button", "table.actions.open"),
+                    role("columnheader", "Title"),
+                ],
+            ),
+            role_named("checkbox", "table.selection.select_row"),
+        ),
+        list(
+            "row actions between the checkboxes and the columns",
+            table(RecordActionsPosition::BeforeColumns),
+            posts(),
+            vec![
+                role_named("checkbox", "table.selection.select_page"),
+                role_named("button", "table.actions.open"),
+                role("columnheader", "Status"),
+            ],
+        ),
+    ]
+}
+
 fn relation_manager_actions() -> Vec<Value> {
     let table = |header: HeaderActions<Posts>, rows: Actions<Posts>| {
         let mut table = Table::<Post>::new()
@@ -2372,6 +2409,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "table-layout",
             "A table's selection without bulk actions, density, query persistence and column manager.",
             table_layout(),
+        ),
+        (
+            "table-chrome",
+            "A table's row actions before its checkboxes or between them and its columns, with a row selected.",
+            table_chrome(),
         ),
         (
             "relation-manager-actions",

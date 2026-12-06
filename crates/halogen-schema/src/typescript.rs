@@ -204,6 +204,7 @@ fn generate() -> String {
         FiltersLayout,
         TableDensity,
         ColumnManagerLayout,
+        RecordActionsPosition,
         Live,
         DefaultSort,
         Column,
