@@ -25,9 +25,9 @@ import { useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-const SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
+export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
 
-const WEIGHTS: Record<FontWeight, string> = {
+export const FONT_WEIGHTS: Record<FontWeight, string> = {
     thin: 'font-thin',
     extralight: 'font-extralight',
     light: 'font-light',
@@ -39,7 +39,7 @@ const WEIGHTS: Record<FontWeight, string> = {
     black: 'font-black',
 };
 
-const FONTS: Record<FontFamily, string> = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' };
+export const FONT_FAMILIES: Record<FontFamily, string> = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' };
 
 /**
  * The value as text: its `labels[value]`, a boolean as yes or no in the viewer's language, a number or an amount of
@@ -92,9 +92,9 @@ export function TextColumnCell({
         ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: column.lineClamp, overflow: 'hidden' }
         : undefined;
     const type = cn(
-        column.size && SIZES[column.size],
-        column.weight && WEIGHTS[column.weight],
-        column.fontFamily && FONTS[column.fontFamily],
+        column.size && TEXT_SIZES[column.size],
+        column.weight && FONT_WEIGHTS[column.weight],
+        column.fontFamily && FONT_FAMILIES[column.fontFamily],
     );
     const more = hidden > 0 && !column.expandableLimitedList && (
         <span className="text-muted-foreground">{t('table.list.more', { count: hidden })}</span>

@@ -36,6 +36,21 @@ pub struct ImageEntry {
     /// How many images of a list show, followed by how many more there are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    /// The width of each image, in CSS pixels. It follows the image's own proportions by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_width: Option<u16>,
+    /// Whether the images are cropped to squares.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub square: bool,
+    /// The width of the ring that sets stacked images apart, in CSS pixels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ring: Option<u8>,
+    /// How far each stacked image overlaps the one before it, in CSS pixels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlap: Option<u8>,
+    /// Whether the images of a list wrap onto more lines, rather than staying on one.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub wrap: bool,
 }
 
 builtin!(ImageEntry);

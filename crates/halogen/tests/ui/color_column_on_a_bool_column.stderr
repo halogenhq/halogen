@@ -1,11 +1,11 @@
-error[E0277]: a color column can't show a column of type `bool`
+error[E0277]: a color column or entry can't show a column of type `bool`
  --> tests/ui/color_column_on_a_bool_column.rs:8:47
   |
 8 |     let _ = Table::<Category>::new().columns([ColorColumn::new(Category::featured)]);
   |                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column doesn't hold colors as text
   |
   = help: the trait `halogen::table::Colors` is not implemented for `bool`
-  = note: `ColorColumn::new` takes a `String` or `Json<Vec<String>>` column, or an `Option` of one, holding CSS colors such as `#2563eb`
+  = note: `ColorColumn::new` and `ColorEntry::new` take a `String` or `Json<Vec<String>>` column, or an `Option` of one, holding CSS colors such as `#2563eb`
 help: the following other types implement trait `halogen::table::Colors`
  --> src/table/columns/color_column.rs
   |

@@ -169,7 +169,7 @@ describe('RepeaterField', () => {
             return <FormRenderer store={store.current} resourceUrl="/admin/teams" />;
         }
         render(<Form />);
-        expect(document.getElementById('members.0.name')).toHaveProperty('disabled', true);
+        expect(screen.getAllByRole('textbox', { name: 'Name' })[0]?.getAttribute('aria-readonly')).toBe('true');
         expect(screen.queryByRole('button', { name: 'Add to Members' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Delete Ada' })).toBeNull();
     });

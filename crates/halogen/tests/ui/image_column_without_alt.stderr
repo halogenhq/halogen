@@ -8,7 +8,7 @@ error[E0277]: `halogen::table::ImageColumn<Post, Option<String>>` isn't a column
    |
    = note: a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`
    = note: an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description
-help: the trait `TableColumn<Post>` is not implemented for `ImageColumn<Post, Option<String>, Undescribed>`
+help: the trait `halogen::table::TableColumn<Post>` is not implemented for `ImageColumn<Post, Option<String>, Undescribed>`
       but it is implemented for `ImageColumn<Post, Option<String>, Described>`
   --> src/table/columns/image_column.rs
    |

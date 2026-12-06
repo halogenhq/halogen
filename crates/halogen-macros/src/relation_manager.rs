@@ -641,6 +641,17 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
     let items = quote! {
         type OwnerModel = #owner;
 
+        /// What `user` may see of an infolist on `model`. A relation manager has none, since its
+        /// modals show the related resource's.
+        async fn infolist_access(
+            _: &#resource,
+            user: &#user,
+            model: &ResourceModel,
+            infolist: &::halogen::entries::Infolist<ResourceModel>,
+        ) -> ::laravel::Result<::halogen::entries::InfolistAccess> {
+            infolist.access_to(user, model).await
+        }
+
         #owner_checks
 
         impl ::halogen::relation_manager::OwnedBy<OwnerModel> for #resource {
@@ -951,6 +962,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 action_states: ::std::collections::BTreeMap::new(),
                 can_view,
                 locked_form,
+                infolist,
             })
         },
         can_view: quote!(

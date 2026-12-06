@@ -52,7 +52,9 @@ mod callout;
 mod checkbox;
 mod checkbox_list;
 mod code_editor;
+mod code_entry;
 mod color_column;
+mod color_entry;
 mod color_picker;
 mod column;
 mod custom;
@@ -108,14 +110,16 @@ pub use callout::Callout;
 pub use checkbox::Checkbox;
 pub use checkbox_list::CheckboxList;
 pub use code_editor::{CodeEditor, Language};
+pub use code_entry::CodeEntry;
 pub use color_column::ColorColumn;
+pub use color_entry::ColorEntry;
 pub use color_picker::ColorPicker;
 pub use column::{CELL_STATES, CellState, ColumnBase, ValueColor, ValueLabel};
 pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
 pub use date_range_picker::DateRangePicker;
 pub use date_time_picker::DateTimePicker;
 pub use empty_state::EmptyState;
-pub use entry::{EntryBase, EntryStates};
+pub use entry::{EntryAction, EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
 pub use file_upload::FileUpload;
@@ -134,7 +138,7 @@ pub use key_value_entry::KeyValueEntry;
 pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
 pub use panel_user::PanelUser;
 pub use radio::Radio;
-pub use repeatable_entry::RepeatableEntry;
+pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
 pub use repeater::Repeater;
 pub use rich_editor::{RichEditor, RichEditorTool};
 pub use section::{Section, SectionAction, SectionFooterAction};
@@ -259,6 +263,10 @@ pub enum BuiltinComponent {
     Image(prime::Image),
     /// A [`prime::UnorderedList`].
     UnorderedList(prime::UnorderedList),
+    /// A [`ColorEntry`].
+    ColorEntry(ColorEntry),
+    /// A [`CodeEntry`].
+    CodeEntry(CodeEntry),
 }
 
 impl From<BuiltinComponent> for Component {

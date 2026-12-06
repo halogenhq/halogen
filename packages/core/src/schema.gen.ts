@@ -1487,7 +1487,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry;
 
 /**
  * The props every built-in field has.
@@ -3564,7 +3564,25 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
+
+/**
+ * An action that an entry shows beside its value, with what it is on the record that the page shows.
+ * The View page receives its state; anywhere else, it has none, and the action doesn't show.
+ */
+export type EntryAction = {
+/**
+ * The action, as the user may see it.
+ */
+action: Action,
+/**
+ * What the action is on the record. None when the record hides it.
+ */
+state?: RecordActionState | null, };
 
 /**
  * Read-only text under a label, which writes nothing. The record carries its value under its
@@ -3635,6 +3653,64 @@ bulleted?: boolean,
  */
 limitList?: number | null,
 /**
+ * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
+ */
+expandableLimitedList?: boolean,
+/**
+ * The text that splits a text value into the items of a list, as in `","`.
+ */
+separator?: string | null,
+/**
+ * Whether the value is HTML that the server rendered from Markdown or sanitized, which the entry
+ * shows as rich content.
+ */
+html?: boolean,
+/**
+ * How many words show before the text is cut, with the whole text on hover.
+ */
+words?: number | null,
+/**
+ * The size of the text. It defaults to small.
+ */
+size?: TextSize | null,
+/**
+ * The weight of the text. It defaults to normal.
+ */
+weight?: FontWeight | null,
+/**
+ * The font of the text. It defaults to the panel's sans-serif.
+ */
+fontFamily?: FontFamily | null,
+/**
+ * How long the date of a `format` is written, medium without one.
+ */
+dateStyle?: DateStyle | null,
+/**
+ * How long the time of a `format` is written, short without one.
+ */
+timeStyle?: DateStyle | null,
+/**
+ * The moment shown on hover or focus of a timestamp, in this format.
+ */
+dateTooltip?: DateFormat | null,
+/**
+ * The IANA time zone that a timestamp shows in, rather than the panel's.
+ */
+timezone?: string | null,
+/**
+ * The color of the icon. It defaults to the muted text's.
+ */
+iconColor?: Color | null,
+/**
+ * Where the icon sits: before the value by default, or after it.
+ */
+iconPosition?: IconPosition | null,
+/**
+ * `false` when the text stays on one line, cut at the entry's edge, rather than wrapping onto
+ * more.
+ */
+wrap?: boolean | null,
+/**
  * The key of the entry's value in the record.
  */
 name: string,
@@ -3681,7 +3757,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
@@ -3717,6 +3797,23 @@ icons?: Array<ValueIcon>,
  */
 colors?: Array<ValueColor>,
 /**
+ * The words of the values, which show beside their icons, or with `iconOnly`, on hover and
+ * focus of them. They also name the icons to assistive technology.
+ */
+labels?: Array<ValueLabel>,
+/**
+ * Whether an icon shows alone, with its value's label on hover and focus.
+ */
+iconOnly?: boolean,
+/**
+ * The size of the icons. It defaults to large.
+ */
+size?: IconSize | null,
+/**
+ * Whether the icons of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
  * The key of the entry's value in the record.
  */
 name: string,
@@ -3763,7 +3860,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * An entry that shows a JSON object of text as a table, one row per key.
@@ -3824,7 +3925,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * An entry that shows the image at its value's URL, or the images of a list of URLs, as an
@@ -3861,6 +3966,26 @@ stacked?: boolean,
  */
 limit?: number | null,
 /**
+ * The width of each image, in CSS pixels. It follows the image's own proportions by default.
+ */
+imageWidth?: number | null,
+/**
+ * Whether the images are cropped to squares.
+ */
+square?: boolean,
+/**
+ * The width of the ring that sets stacked images apart, in CSS pixels.
+ */
+ring?: number | null,
+/**
+ * How far each stacked image overlaps the one before it, in CSS pixels.
+ */
+overlap?: number | null,
+/**
+ * Whether the images of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
  * The key of the entry's value in the record.
  */
 name: string,
@@ -3907,12 +4032,17 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
- * An entry that repeats its `children`, entries and layouts of them, once for each record that a
- * relation relates. The record carries, under its `name`, the [`EntryStates`](super::EntryStates)
- * of the children for each related record, in order.
+ * An entry that repeats its `children`, entries and layouts of them, once for each item: each record
+ * that a relation relates, or each item of a list column. The record carries, under its `name`, the
+ * [`EntryStates`](super::EntryStates) of the children for each item, in order. With `table`, the
+ * items are the rows of a table, whose cells are the children.
  */
 export type RepeatableEntry = {
 /**
@@ -3928,6 +4058,15 @@ grid?: Breakpoints<number>,
  */
 children: Array<Component>,
 /**
+ * The columns of the table that the items are the rows of, one for each child in order.
+ * Without any, each item is a card of its own.
+ */
+table?: Array<RepeatableEntryColumn>,
+/**
+ * `false` when the items show without the card around each of them.
+ */
+contained?: boolean | null,
+/**
  * The key of the entry's value in the record.
  */
 name: string,
@@ -3974,7 +4113,168 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
+
+/**
+ * A column of a [`RepeatableEntry`]'s table, which heads the cells of one of its children.
+ */
+export type RepeatableEntryColumn = {
+/**
+ * The column's header.
+ */
+label: string,
+/**
+ * Whether the header is only read out to screen readers.
+ */
+hiddenHeaderLabel?: boolean,
+/**
+ * Whether a long header wraps onto more lines.
+ */
+wrapHeader?: boolean,
+/**
+ * How the header and its cells align. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's width, as a CSS length such as `12rem`.
+ */
+width?: string | null, };
+
+/**
+ * An entry that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color, as a
+ * [`ColorColumn`](super::ColorColumn) does. A list shows a swatch per color.
+ */
+export type ColorEntry = {
+/**
+ * Whether a button copies the color to the clipboard.
+ */
+copyable?: boolean,
+/**
+ * Whether the swatches of a list wrap onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string,
+/**
+ * The label, above the value or beside it.
+ */
+label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean,
+/**
+ * The pages that leave the entry out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the value.
+ */
+helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
+
+/**
+ * An entry that shows its value as code, highlighted in its `language`, in the panel's monospace
+ * font. A JSON value that isn't text shows indented.
+ */
+export type CodeEntry = {
+/**
+ * The language that the code is highlighted as, or none for plain text.
+ */
+language?: Language | null,
+/**
+ * Whether a button copies the code to the clipboard.
+ */
+copyable?: boolean,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string,
+/**
+ * The label, above the value or beside it.
+ */
+label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean,
+/**
+ * The pages that leave the entry out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the value.
+ */
+helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its
@@ -7395,7 +7695,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The action whose button follows the value.
+ */
+suffixAction?: EntryAction | null, };
 
 /**
  * A table column whose cells a component of the host's asset module renders, as [`CustomField`]

@@ -1,14 +1,18 @@
 use std::any::TypeId;
 use std::marker::PhantomData;
 
+use laravel::time::tz::TimeZone;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::relation::{column_of, related_column};
 use super::{EntryBase, EntryKind, EntryRelation, entry, entry_component, form_entry};
-use crate::form::List;
-use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric};
-use crate::schema::{self, Color, DateFormat, Icon, ValueColor, ValueLabel};
+use crate::form::fields::rich_editor::sanitize_html;
+use crate::form::{self, List};
+use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, Text};
+use crate::schema::{
+    self, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor, ValueLabel,
+};
 use crate::table::{Computed, Related, Stored};
 
 /// Read-only text under a label: the record's value of a column, a state computed from the record,
@@ -22,7 +26,8 @@ use crate::table::{Computed, Related, Stored};
 /// TextEntry::new(Post::cost).money("USD")
 /// TextEntry::state("words", |post: &Post| post.body.as_deref().unwrap_or("").split_whitespace().count())
 /// TextEntry::relationship(Post::user, User::name).label("Author")
-/// TextEntry::relationship(Post::tags, Tag::name).badge()
+/// TextEntry::relationship(Post::tags, Tag::name).badge().limit_list(3).expandable_limited_list()
+/// TextEntry::new(Post::content).html().column_span_full()
 /// ```
 ///
 /// `V` is the value's type, which decides whether the entry can show as a date, a number or a list,
@@ -36,7 +41,15 @@ pub struct TextEntry<M, V, S = Stored> {
     builtin: schema::TextEntry,
     /// A relationship entry's relation, and the related model's column that it shows.
     relation: Option<(TypeId, &'static str)>,
+    rendering: Option<Rendering>,
     value: PhantomData<fn() -> (V, S)>,
+}
+
+/// How the server renders an entry's text before the page receives it.
+#[derive(Debug, Clone, Copy)]
+enum Rendering {
+    Markdown,
+    Html,
 }
 
 impl<M, V> TextEntry<M, V> {
@@ -84,6 +97,7 @@ impl<M, V, S> TextEntry<M, V, S> {
             entry,
             builtin: schema::TextEntry::default(),
             relation,
+            rendering: None,
             value: PhantomData,
         }
     }
@@ -286,6 +300,176 @@ impl<M, V, S> TextEntry<M, V, S> {
         self.builtin.limit_list = Some(items);
         self
     }
+    /// Offers to show the items of a list that [`limit_list`](Self::limit_list) cuts, and to hide
+    /// them again, with a button under the list.
+    pub fn expandable_limited_list(mut self) -> Self
+    where
+        V: EntryList<S>,
+    {
+        self.builtin.expandable_limited_list = true;
+        self
+    }
+
+    /// Splits the text at each `separator` into the items of a list, as in `separator(",")` for
+    /// comma-separated keywords, which the list's modifiers then show.
+    pub fn separator(mut self, separator: impl Into<String>) -> Self
+    where
+        V: Text,
+    {
+        self.builtin.separator = Some(separator.into());
+        self
+    }
+
+    /// Renders the text as Markdown: the server turns it into HTML and sanitizes it with the rich
+    /// editor's allow-list before the page receives it, so a `<script>` in it never runs.
+    pub fn markdown(mut self) -> Self
+    where
+        V: Text,
+    {
+        self.rendering = Some(Rendering::Markdown);
+        self.builtin.html = true;
+        self
+    }
+
+    /// Renders the text as HTML, such as a [`RichEditor`](crate::form::RichEditor)'s, which the
+    /// server sanitizes with the rich editor's allow-list before the page receives it.
+    pub fn html(mut self) -> Self
+    where
+        V: Text,
+    {
+        self.rendering = Some(Rendering::Html);
+        self.builtin.html = true;
+        self
+    }
+
+    /// Cuts the text after `words` words and shows the rest on hover.
+    pub fn words(mut self, words: u32) -> Self {
+        self.builtin.words = Some(words);
+        self
+    }
+
+    /// Sets the size of the text, as in `TextSize::Large` for a headline. It is the panel's small
+    /// size by default.
+    pub fn size(mut self, size: TextSize) -> Self {
+        self.builtin.size = Some(size);
+        self
+    }
+
+    /// Sets the weight of the text, as in `FontWeight::SemiBold`.
+    pub fn weight(mut self, weight: FontWeight) -> Self {
+        self.builtin.weight = Some(weight);
+        self
+    }
+
+    /// Sets the font of the text to one of the panel's three, as in `FontFamily::Mono` for slugs,
+    /// codes and paths.
+    pub fn font_family(mut self, family: FontFamily) -> Self {
+        self.builtin.font_family = Some(family);
+        self
+    }
+
+    /// Writes the date of [`date`](Self::date) or [`date_time`](Self::date_time) at another length,
+    /// as in `DateStyle::Long` for "March 4, 2026". It is `DateStyle::Medium` by default.
+    pub fn date_style(mut self, style: DateStyle) -> Self
+    where
+        V: DateTime,
+    {
+        self.builtin.date_style = Some(style);
+        self
+    }
+
+    /// Writes the time of [`time`](Self::time) or [`date_time`](Self::date_time) at another length,
+    /// as in `DateStyle::Medium` for "2:30:00 PM". It is `DateStyle::Short` by default.
+    pub fn time_style(mut self, style: DateStyle) -> Self
+    where
+        V: DateTime,
+    {
+        self.builtin.time_style = Some(style);
+        self
+    }
+
+    /// Shows the date on hover or focus of the value, as in "Mar 4, 2026", such as under a
+    /// [`since`](Self::since).
+    pub fn date_tooltip(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.tooltip_format(DateFormat::DateOnly)
+    }
+
+    /// Shows the date and the time on hover or focus of the value, as in "Mar 4, 2026, 2:30 PM",
+    /// such as under a [`since`](Self::since).
+    pub fn date_time_tooltip(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.tooltip_format(DateFormat::DateAndTime)
+    }
+
+    /// Shows the time on hover or focus of the value, as in "2:30 PM".
+    pub fn time_tooltip(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.tooltip_format(DateFormat::TimeOnly)
+    }
+
+    /// Shows how long ago the moment was on hover or focus of the value, as in "3 days ago", such as
+    /// under a [`date_time`](Self::date_time).
+    pub fn since_tooltip(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.tooltip_format(DateFormat::Since)
+    }
+
+    fn tooltip_format(mut self, format: DateFormat) -> Self {
+        self.builtin.date_tooltip = Some(format);
+        self
+    }
+
+    /// Shows a timestamp in the IANA time zone `zone`, such as `"Asia/Ho_Chi_Minh"`, rather than in
+    /// the panel's (see `Panel::timezone`).
+    ///
+    /// # Panics
+    ///
+    /// When `zone` isn't a time zone of the IANA database, or the entry holds a calendar date or a
+    /// wall time, which no time zone shifts, so that the panel fails to boot.
+    #[track_caller]
+    pub fn timezone(mut self, zone: &str) -> Self
+    where
+        V: DateTime,
+    {
+        assert!(
+            !V::WITHOUT_TIMEZONE,
+            "the `{}` entry holds a date or a wall time, which no time zone shifts, so it takes no `timezone`",
+            self.entry.name(),
+        );
+        if let Err(error) = TimeZone::get(zone) {
+            panic!("`{zone}` isn't a time zone: {error}");
+        }
+        self.builtin.timezone = Some(zone.to_owned());
+        self
+    }
+
+    /// The color of the [`icon`](Self::icon), as in `Color::Primary`. It is the muted text's by
+    /// default.
+    pub fn icon_color(mut self, color: Color) -> Self {
+        self.builtin.icon_color = Some(color);
+        self
+    }
+
+    /// Where the [`icon`](Self::icon) sits: `IconPosition::After` puts it after the value.
+    pub fn icon_position(mut self, position: IconPosition) -> Self {
+        self.builtin.icon_position = Some(position);
+        self
+    }
+
+    /// Keeps the text on one line, cut at the entry's edge, rather than wrapping it onto more.
+    pub fn without_wrap(mut self) -> Self {
+        self.builtin.wrap = Some(false);
+        self
+    }
 }
 
 /// A value that a [`TextEntry`] shows as a list: a list column's or a computed list, or a
@@ -316,6 +500,17 @@ impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
             ..self.builtin.clone()
         }
         .into()
+    }
+
+    fn state(&self, record: &M, attributes: &Map<String, Value>) -> laravel::Result<Value> {
+        let mut value = self.entry.value(record, attributes);
+        if let (Some(rendering), Value::String(text)) = (self.rendering, &mut value) {
+            *text = match rendering {
+                Rendering::Markdown => form::Text::markdown(&*text).html().unwrap_or_default(),
+                Rendering::Html => sanitize_html(text),
+            };
+        }
+        Ok(value)
     }
 
     fn bind(&mut self, relations: &[EntryRelation<M>]) {
@@ -542,7 +737,7 @@ mod tests {
             json!({ "component": "TextEntry", "name": "user__name", "label": "Author" })
         );
         assert_eq!(schema["components"][1]["label"], json!("Tags name"));
-        let states = ready(infolist.entry_states(&Post, &Map::new())).unwrap();
+        let states = ready(infolist.entry_states(&Post, &Map::new(), &Default::default())).unwrap();
         assert_eq!(
             Value::Object(states.values),
             json!({ "user__name": "Ann", "tags__name": ["rust", "tokio"], "comments__votes": null })

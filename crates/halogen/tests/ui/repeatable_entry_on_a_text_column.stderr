@@ -1,0 +1,27 @@
+error[E0277]: a repeatable entry can't repeat a column of type `std::string::String`
+  --> tests/ui/repeatable_entry_on_a_text_column.rs:11:89
+   |
+11 |     let _ = Infolist::<Meetup>::new().components((RepeatableEntry::<Meetup, Value>::new(Meetup::topics),));
+   |                                                   ------------------------------------- ^^^^^^^^^^^^^^ this column isn't a JSON list of items
+   |                                                   |
+   |                                                   required by a bound introduced by this call
+   |
+   = help: the trait `EntryItems` is not implemented for `std::string::String`
+   = note: `RepeatableEntry::new` takes a `Json<Vec<T>>` column, or an `Option` of one, of a type `T` that derives `Deserialize` and `Serialize`; `RepeatableEntry::relationship` repeats a relation's records
+help: the following other types implement trait `EntryItems`
+  --> src/entries/repeatable_entry.rs
+   |
+   | impl<T> EntryItems for Json<Vec<T>> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx::types::Json<Vec<T>>`
+...
+   | impl<T> EntryItems for Option<Json<Vec<T>>> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx::types::Json<Vec<T>>>`
+note: required by a bound in `halogen::entries::RepeatableEntry::<M, N>::new`
+  --> src/entries/repeatable_entry.rs
+   |
+   | impl<M, N: Serialize + 'static> RepeatableEntry<M, N> {
+...
+   |     pub fn new<C>(column: C) -> Self
+...
+   |         C::Value: EntryItems<Item = N>,
+   |                   ^^^^^^^^^^^^^^^^^^^^ required by this bound in `RepeatableEntry::<M, N>::new`

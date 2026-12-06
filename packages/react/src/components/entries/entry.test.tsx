@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { EntryComponent, TextEntry } from '@halogenhq/core';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryView } from '@/components/entries/entry';
+import { FieldValue, type PresentedField } from '@/components/entries/field-value';
 
 afterEach(cleanup);
 
@@ -144,6 +145,149 @@ describe('EntryView', () => {
         cleanup();
         render(<EntryView component={{ ...cover, placeholder: 'No cover' }} value={null} />);
         expect(screen.getByText('No cover')).toBeTruthy();
+    });
+});
+
+describe('an entry’s presentation', () => {
+    it('shows the HTML that the server rendered as rich text', () => {
+        render(<EntryView component={{ ...entry, html: true }} value="<p>A <strong>year</strong> of Rust.</p>" />);
+        expect(screen.getByText('year').tagName).toBe('STRONG');
+    });
+
+    it('keeps its value in the foreground under a small muted label', () => {
+        render(<EntryView component={entry} value={42} />);
+        expect(screen.getByText('Views').className).toContain('text-muted-foreground');
+        expect(screen.getByText('42').closest('.text-foreground')).not.toBeNull();
+    });
+
+    it('offers the rest of a list that it cuts', () => {
+        render(
+            <EntryView component={{ ...entry, limitList: 1, expandableLimitedList: true }} value={['a', 'b', 'c']} />,
+        );
+        const more = screen.getByRole('button', { name: 'Show 2 more' });
+        expect(more.getAttribute('aria-expanded')).toBe('false');
+        fireEvent.click(more);
+        expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
+    });
+
+    it('splits its text into a list at its separator', () => {
+        expect(shown('rust,ops', { ...entry, separator: ',' })).toBe('rust, ops');
+    });
+
+    it('follows its value with its suffix action as the record offers it', () => {
+        const action = { name: 'publish', label: 'Publish', requiresConfirmation: false };
+        const component = { ...entry, suffixAction: { action, state: {} } };
+        render(
+            <EntryView
+                component={component}
+                value={42}
+                renderSuffixAction={({ action }) => <button>{action.label}</button>}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy();
+        cleanup();
+        render(
+            <EntryView
+                component={{ ...entry, suffixAction: { action } }}
+                value={42}
+                renderSuffixAction={({ action }) => <button>{action.label}</button>}
+            />,
+        );
+        expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    });
+
+    it('names an icon by its value’s label, beside it or alone', async () => {
+        const status = {
+            component: 'IconEntry',
+            name: 'status',
+            label: 'Status',
+            icons: [{ value: 'published', icon: 'check' }],
+            labels: [{ value: 'published', label: 'Live' }],
+        } as Extract<EntryComponent, { component: 'IconEntry' }>;
+        render(<EntryView component={status} value="published" />);
+        expect(screen.getByText('Live')).toBeTruthy();
+        cleanup();
+        render(<EntryView component={{ ...status, iconOnly: true }} value="published" />);
+        expect(await screen.findByRole('img', { name: 'Live' })).toBeTruthy();
+    });
+
+    it('shows a color as a swatch beside its text', () => {
+        render(<EntryView component={{ component: 'ColorEntry', name: 'color', label: 'Color' }} value="#2563eb" />);
+        expect(screen.getByText('#2563eb')).toBeTruthy();
+    });
+
+    it('shows a list column’s items as the rows of a table', () => {
+        const speakers = {
+            component: 'RepeatableEntry',
+            name: 'speakers',
+            label: 'Speakers',
+            columns: {},
+            grid: {},
+            children: [{ component: 'TextEntry', name: 'name', label: 'Name' }],
+            table: [{ label: 'Speaker' }],
+            contained: false,
+        } as unknown as EntryComponent;
+        render(
+            <EntryView
+                component={speakers}
+                value={[{ values: { name: 'Ada Lovelace' }, urls: {} }]}
+                renderSchema={(children, _columns, states) =>
+                    children.map((child) => <span key={child.component}>{String(states.values.name)}</span>)
+                }
+            />,
+        );
+        expect(screen.getByRole('columnheader', { name: 'Speaker' })).toBeTruthy();
+        expect(screen.getByRole('cell', { name: 'Ada Lovelace' })).toBeTruthy();
+    });
+});
+
+describe('a field on a View page without an infolist', () => {
+    it('shows the label of the option it chose, or a dash, with no control', () => {
+        const status = {
+            component: 'Select',
+            name: 'status',
+            label: 'Status',
+            required: false,
+            placeholder: 'Pick one',
+            helperText: 'Where the post is.',
+            options: [{ value: 'review', label: 'In review' }],
+        } as PresentedField;
+        render(<FieldValue component={status} value="review" />);
+        expect(screen.getByText('In review')).toBeTruthy();
+        expect(screen.queryByRole('combobox')).toBeNull();
+        expect(screen.queryByText('Where the post is.')).toBeNull();
+        cleanup();
+        render(<FieldValue component={status} value={null} />);
+        expect(screen.getByText('—')).toBeTruthy();
+        expect(screen.queryByText('Pick one')).toBeNull();
+    });
+
+    it('shows a text field’s value as read-only text', () => {
+        render(
+            <FieldValue
+                component={{ component: 'TextInput', name: 'title', label: 'Title', required: true }}
+                value="Hi"
+            />,
+        );
+        const text = screen.getByRole('textbox', { name: 'Title' });
+        expect([text.textContent, text.getAttribute('aria-readonly')]).toEqual(['Hi', 'true']);
+    });
+
+    it('renders Markdown, sanitized', async () => {
+        render(
+            <FieldValue
+                component={{
+                    component: 'MarkdownEditor',
+                    name: 'body',
+                    label: 'Body',
+                    required: false,
+                    toolbarButtons: [],
+                }}
+                value={'**Bold**<script>alert(1)</script>'}
+            />,
+        );
+        expect((await screen.findByText('Bold')).tagName).toBe('STRONG');
+        expect(document.querySelector('script')).toBeNull();
     });
 });
 

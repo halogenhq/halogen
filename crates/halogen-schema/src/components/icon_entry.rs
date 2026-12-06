@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{EntryBase, ValueColor, ValueIcon, is_false};
+use super::{EntryBase, IconSize, ValueColor, ValueIcon, ValueLabel, is_false};
 use crate::{Color, Icon};
 
 /// An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
@@ -36,6 +36,19 @@ pub struct IconEntry {
     /// The colors of the values, unless the entry is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ValueColor>,
+    /// The words of the values, which show beside their icons, or with `iconOnly`, on hover and
+    /// focus of them. They also name the icons to assistive technology.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<ValueLabel>,
+    /// Whether an icon shows alone, with its value's label on hover and focus.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub icon_only: bool,
+    /// The size of the icons. It defaults to large.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<IconSize>,
+    /// Whether the icons of a list wrap onto more lines, rather than staying on one.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub wrap: bool,
 }
 
 builtin!(IconEntry);

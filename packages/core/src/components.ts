@@ -52,6 +52,8 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     Icon: true,
     Image: true,
     UnorderedList: true,
+    ColorEntry: true,
+    CodeEntry: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
@@ -83,7 +85,16 @@ export type LayoutComponent = Extract<
 /** A built-in entry, which shows the record's value under its `name` and writes nothing. */
 export type EntryComponent = Extract<
     BuiltinComponent,
-    { component: 'TextEntry' | 'IconEntry' | 'KeyValueEntry' | 'ImageEntry' | 'RepeatableEntry' }
+    {
+        component:
+            | 'TextEntry'
+            | 'IconEntry'
+            | 'KeyValueEntry'
+            | 'ImageEntry'
+            | 'RepeatableEntry'
+            | 'ColorEntry'
+            | 'CodeEntry';
+    }
 >;
 
 /**
@@ -122,6 +133,8 @@ const entries: Record<EntryComponent['component'], true> = {
     KeyValueEntry: true,
     ImageEntry: true,
     RepeatableEntry: true,
+    ColorEntry: true,
+    CodeEntry: true,
 };
 
 export function isEntry(component: BuiltinComponent): component is EntryComponent {

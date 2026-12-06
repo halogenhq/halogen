@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use super::{Alignment, Breakpoints, ColumnSpan, is_false};
-use crate::Operation;
+use crate::{Action, Operation, RecordActionState};
 
 /// The props every built-in entry has. An entry shows a value of the record and writes nothing: the
 /// record carries the value under its `name`, and [`EntryStates`] its URL.
@@ -49,6 +49,21 @@ pub struct EntryBase {
     /// The column of its grid that the component starts at.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_start: Breakpoints<u8>,
+    /// The action whose button follows the value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix_action: Option<Box<EntryAction>>,
+}
+
+/// An action that an entry shows beside its value, with what it is on the record that the page shows.
+/// The View page receives its state; anywhere else, it has none, and the action doesn't show.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct EntryAction {
+    /// The action, as the user may see it.
+    pub action: Action,
+    /// What the action is on the record. None when the record hides it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<RecordActionState>,
 }
 
 /// What a record's entries show: their values, and the URLs that those with one link to, by entry

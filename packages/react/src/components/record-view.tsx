@@ -1,5 +1,16 @@
-import type { EntryStates, FileUrls, OptionLabels, Resource, ResourceRecord } from '@halogenhq/core';
+import {
+    recordUrl,
+    type EntryAction,
+    type EntryStates,
+    type FileUrls,
+    type Infolist,
+    type OptionLabels,
+    type Resource,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
+import { useActionRunner } from '@/components/actions/action-runner';
+import { RecordActions } from '@/components/actions/record-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { useFormStore } from '@/lib/form-store';
@@ -19,21 +30,54 @@ export type RecordViewProps = {
 };
 
 /**
- * What the View page shows of a record: the resource's infolist, or without one, its form read-only, where every
- * field shows its value, disabled, and nothing submits.
+ * What the View page shows of a record: the resource's infolist, or without one, its form read-only, where each field
+ * shows its value as an entry would, and nothing submits.
  */
 export function RecordView({ resource, ...props }: RecordViewProps) {
-    if (resource.infolist) {
-        return (
-            <InfolistRenderer
-                infolist={resource.infolist}
-                record={props.record}
-                entryUrls={props.entryUrls}
-                lazyEntries={props.lazyEntries}
+    if (resource.infolist) return <RecordInfolist resource={resource} infolist={resource.infolist} {...props} />;
+    return <ReadOnlyForm resource={resource} {...props} />;
+}
+
+/**
+ * The infolist of the record, whose entries' suffix actions run on the record as its page's header actions do, with
+ * the modal that they open.
+ */
+function RecordInfolist({
+    resource,
+    infolist,
+    record,
+    entryUrls,
+    lazyEntries,
+}: RecordViewProps & { infolist: Infolist }) {
+    const { panel } = usePage().props;
+    const base = `${panel.path}/${resource.slug}`;
+    const runner = useActionRunner(resource.slug, base);
+    const renderSuffixAction = ({ action, state }: EntryAction) =>
+        state && (
+            <RecordActions
+                // The page's header already binds the action's keys, which a second binding would take from it.
+                items={[{ ...action, keyBindings: undefined }]}
+                states={{ [action.name]: state }}
+                resource={resource}
+                record={record}
+                recordUrl={recordUrl(base, resource, record)}
+                resourceUrl={base}
+                runner={runner}
+                view={action.icon ? 'iconButton' : 'link'}
             />
         );
-    }
-    return <ReadOnlyForm resource={resource} {...props} />;
+    return (
+        <>
+            <InfolistRenderer
+                infolist={infolist}
+                record={record}
+                entryUrls={entryUrls}
+                lazyEntries={lazyEntries}
+                renderSuffixAction={renderSuffixAction}
+            />
+            {runner.modal}
+        </>
+    );
 }
 
 function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls }: RecordViewProps) {
