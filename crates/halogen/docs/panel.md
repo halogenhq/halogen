@@ -2,6 +2,7 @@
 
 - [Introduction](#introduction)
 - [The Forge's panel](#the-forges-panel)
+- [The renderer](#the-renderer)
 - [Authentication pages](#authentication-pages)
 - [Branding and theme](#branding-and-theme)
 - [Custom theme](#custom-theme)
@@ -23,7 +24,7 @@
 
 ## Introduction
 
-A panel is a Laravel for Rust service provider. It mounts its pages, its login page and its assets under one path, `/admin` unless set, and serves them through a middleware stack of its own: encrypted cookies, the session, CSRF protection, the request's locale, Inertia and a strict Content Security Policy. None of its routes join the application's `web` routes. [Installation](installation.md) runs `halogen:install`, which writes the panel in `src/admin/mod.rs` and registers it in `src/app.rs` with `providers.add(admin::panel())`.
+A panel is a Laravel for Rust service provider. It mounts its pages, its login page and its renderer's bundle under one path, `/admin` unless set, and serves them through a middleware stack of its own: encrypted cookies, the session, CSRF protection, the request's locale, Inertia and a strict Content Security Policy. None of its routes join the application's `web` routes. [Installation](installation.md) runs `halogen:install`, which writes the panel in `src/admin/mod.rs` and registers it in `src/app.rs` with `providers.add(admin::panel())`.
 
 A panel is typed by the application's user model, as `Panel<User>`, and its users log in through the session guard with the model's login field and password. `Panel::new` takes the rule that decides who may use the panel: a policy method that reads the user alone, with no record, such as `AdminPolicy::view_panel`. The panel asks it on every request of a logged-in user, so a user who loses access is out at their next click. `halogen::any_user` lets in every logged-in user. It exists for development, and [`halogen:doctor`](deployment.md#checking-a-release) reports it in any other environment.
 
@@ -34,8 +35,10 @@ The Forge, the reference application, is a software magazine. Its staff run the 
 ```rust
 # use app::*;
 use halogen::{
-    Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor,
+    AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
+    ThemeColor,
 };
+use halogen_react::React;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
@@ -49,6 +52,7 @@ use crate::policies::AdminPolicy;
 /// The Forge's panel. It takes the magazine's name, "The Forge", from `APP_NAME`.
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
@@ -117,7 +121,7 @@ pub fn panel() -> Panel<User> {
         .page::<pages::SettingsPage>()
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
-        .asset_module("/build/halogen-extensions.js")
+        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))
         .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
         .max_pending_upload_bytes(64 * 1024 * 1024)
@@ -128,9 +132,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The panel is one builder chain. Resources, pages, the dashboard and plugins go in by type, as `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel constructs each of them. A value that can change between deployments takes a `&'static str` or an owned `String`, so it can come from the configuration or the environment: the path, the brand name, the URLs of the logos, fonts, theme and asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
+The panel is one builder chain. Its renderer, resources, pages, dashboard and plugins go in by type, as `.renderer::<React>()`, `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel constructs each of them. A value that can change between deployments takes a `&'static str` or an owned `String`, so it can come from the configuration or the environment: the path, the brand name, the URLs of the logos, fonts, theme and asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
 
-The sections below follow a user through the panel: logging in, the look of the pages, finding the way around them, working with the keyboard, what happens when something fails, the language and the clock, and then the content. [The reference](#reference) lists every option.
+The sections below follow a user through the panel: the renderer that draws it, logging in, the look of the pages, finding the way around them, working with the keyboard, what happens when something fails, the language and the clock, and then the content. [The reference](#reference) lists every option.
+
+## The renderer
+
+The panel's Rust builders produce a schema, and a [renderer](renderers.md) draws it in the browser. `renderer::<React>()` chooses `halogen-react`, Halogen's renderer, which draws the panel with React and embeds its built bundle in the application's binary. The panel serves the bundle at `/vendor/halogen-react/`: its script, its stylesheet, its fonts and the chunks of its pages, each at its content hash, so the application needs no frontend build and no Node to serve the panel.
+
+The renderer decides how the panel looks and behaves in the browser, and everything on this page is what `halogen-react` draws. It also decides what the application's own frontend code is written against: its [custom theme](#custom-theme) imports the renderer's stylesheet, its [asset modules](plugins.md#asset-modules) are typed by the renderer they are written for, as `AssetModule::new::<React>(..)`, and the generators write the renderer's components. Components written as [custom elements](plugins.md#custom-elements) run on every renderer.
+
+A panel without a renderer, or with a renderer built for another schema version than its `halogen`, refuses to boot, and the boot report says which (see [the boot check](testing.md#the-boot-check)).
 
 ## Authentication pages
 
@@ -154,7 +166,7 @@ The panel's name heads the sidebar and ends the title of every browser tab, as i
 
 ### Precision
 
-The panel is drawn in Halogen's Precision design system: graphite surfaces, one cobalt accent, Inter for text and JetBrains Mono for code, compact controls that grow to 44 px on a touch screen, and motion that stops when the system asks for reduced motion. Every color, surface, line, font, radius, shadow, duration and density is a CSS variable of Halogen's stylesheet, with one value for light mode and one for dark. In both modes, all text reads at 4.5:1 against its background, and every control's boundary and focus ring at 3:1. A [custom theme](#custom-theme) can override any of these variables.
+The panel is drawn in Halogen's Precision design system: graphite surfaces, one cobalt accent, Inter for text and JetBrains Mono for code, compact controls that grow to 44 px on a touch screen, and motion that stops when the system asks for reduced motion. Every color, surface, line, font, radius, shadow, duration and density is a CSS variable of Precision's tokens, with one value for light mode and one for dark. The tokens belong to `@halogenhq/core`, so every renderer's stylesheet reads the same ones. In both modes, all text reads at 4.5:1 against its background, and every control's boundary and focus ring at 3:1. A [custom theme](#custom-theme) can override any of these variables.
 
 ### Brand colors
 
@@ -166,21 +178,21 @@ From that one color the panel derives every shade it needs, in light and dark mo
 
 ### Fonts
 
-Halogen serves Inter and JetBrains Mono itself, as files under `/vendor/halogen/assets/`, through a stylesheet of their own that each page links before its main stylesheet. `font(Font::new("Lexend").url("/fonts/lexend.css"))` sets the panel's text in another family, `mono_font` its code and slugs, and `serif_font` the theme's serif, which is the system's unless set.
+The panel serves Inter and JetBrains Mono itself, as files of its renderer's bundle under `/vendor/halogen-react/assets/`, through the bundle's `fonts.css`, which each page links before its main stylesheet. `font(Font::new("Lexend").url("/fonts/lexend.css"))` sets the panel's text in another family, `mono_font` its code and slugs, and `serif_font` the theme's serif, which is the system's unless set.
 
 The panel's Content Security Policy loads fonts and stylesheets from its own origin only, so the application serves the font's `@font-face` stylesheet and files itself, as a Fontsource package provides them. A font installed on the system, or one whose `@font-face` rules are in the custom theme, needs no URL. A family that is empty or contains a quote, a backslash, `;`, `{`, `}`, `<` or `>` panics as the panel is built.
 
 ### Light and dark
 
-The user menu offers the light, dark and system themes. The choice is kept in an `appearance` cookie, and the server renders each page in that theme from the first paint, with no script in `<head>`. The system theme follows the browser's client hint. A browser that sends none, such as Safari or Firefox, gets the color scheme that the bundle detected on an earlier page, so only a first visit can paint light and then turn dark.
+The user menu offers the light, dark and system themes. The choice is kept in an `appearance` cookie, and the server renders each page in that theme from the first paint, with no script in `<head>`. The system theme follows the browser's client hint. A browser that sends none, such as Safari or Firefox, gets the color scheme that the renderer detected on an earlier page, so only a first visit can paint light and then turn dark.
 
 `default_theme_mode(ThemeMode::Dark)` sets the theme of users who haven't chosen one, which is the system's unless set. `without_theme_switcher()` takes the choice out of the user menu, so every page shows the default theme. `without_dark_mode()` shows every page light and `force_dark_mode()` every page dark, and both remove the choice too.
 
 ## Custom theme
 
-Halogen's stylesheet holds the Tailwind utilities that Halogen's own components use, and no others. The application's components, meaning the custom fields, columns, entries, widgets and pages of its [asset module](plugins.md#asset-modules), are styled with Tailwind utilities as well, so they need a stylesheet that contains theirs. A custom theme is that stylesheet: a single Tailwind compile of Halogen's stylesheet together with the application's components, which the panel loads instead of Halogen's own.
+The renderer's stylesheet holds the Tailwind utilities that the renderer's own components use, and no others. The application's components, meaning the custom fields, columns, entries, widgets and pages of its [asset modules](plugins.md#asset-modules), are styled with Tailwind utilities as well, so they need a stylesheet that contains theirs. A custom theme is that stylesheet: a single Tailwind compile of the renderer's stylesheet together with the application's components, which the panel loads instead of the renderer's own.
 
-`laravel make:halogen-theme` sets one up. It writes the entry `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")` to the panel. The entry imports Halogen's stylesheet and names the application's components as a source:
+`laravel make:halogen-theme` sets one up from the renderer's template. It writes the entry `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")` to the panel. The entry imports the renderer's stylesheet and names the application's components as a source. With `halogen-react`, the stylesheet is `@halogenhq/react/app.css`:
 
 ```css
 @import '@halogenhq/react/app.css';
@@ -189,18 +201,18 @@ Halogen's stylesheet holds the Tailwind utilities that Halogen's own components 
 @source '../../js/halogen';
 ```
 
-`@halogenhq/react/app.css` is all of Halogen's stylesheet: Tailwind, the Precision tokens, the preset that maps them to utilities, and Halogen's components as a source, which Tailwind finds wherever npm installs the package. Its first line declares the `ui-sdk` cascade layer, in which UI SDK, the library under the panel's components, puts the little CSS those components need, such as keeping a closed popup hidden. A layer declared first sits under every later one, so every class of Halogen's and of the application wins over UI SDK's CSS. That only holds while the import is the entry's first rule, so keep it there. The `@source` line adds the application's components, in `resources/js/halogen`, where the generators write them.
+`@halogenhq/react/app.css` is all of the React renderer's stylesheet: Tailwind, the preset and the Precision tokens of `@halogenhq/core`, which map the tokens to utilities, and the renderer's components as a source, which Tailwind finds wherever npm installs the package. Its first line declares the `ui-sdk` cascade layer, in which UI SDK, the library under the renderer's components, puts the little CSS those components need, such as keeping a closed popup hidden. A layer declared first sits under every later one, so every class of Halogen's and of the application wins over UI SDK's CSS. That only holds while the import is the entry's first rule, so keep it there. The `@source` line adds the application's components, in `resources/js/halogen`, where the generators write them.
 
-Install the package and Tailwind's CLI, then build the theme into the public directory, once per deploy, or with `--watch` while you work:
+Install the renderer's package and Tailwind's CLI, as `make:halogen-theme` prints, then build the theme into the public directory, once per deploy, or with `--watch` while you work:
 
 ```sh
 npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
 npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify
 ```
 
-The application's classes read the same variables as Halogen's. `bg-primary`, `text-muted-foreground`, `border-border` and `rounded-lg` follow light and dark mode, the `colors` and the fonts, and the `dark:` variant follows the panel's theme. Since one compile holds every utility, Tailwind orders them all as it does in any single stylesheet, and a plain class of an application component never outranks a variant of Halogen's, such as the thicker border of a checked radio. Two compiles loaded side by side would place the second one's utilities later in the cascade, which is why the theme replaces Halogen's stylesheet instead of joining it.
+The application's classes read the same variables as the panel's. `bg-primary`, `text-muted-foreground`, `border-border` and `rounded-lg` follow light and dark mode, the `colors` and the fonts, and the `dark:` variant follows the panel's theme. Since one compile holds every utility, Tailwind orders them all as it does in any single stylesheet, and a plain class of an application component never outranks a variant of the renderer's, such as the thicker border of a checked radio. Two compiles loaded side by side would place the second one's utilities later in the cascade, which is why the theme replaces the renderer's stylesheet instead of joining it.
 
-The theme contains the classes of Halogen's components, so rebuild it whenever you update Halogen, as well as whenever your own components change. The page loads it by its content hash, as `?id=`, and the hash is part of the panel's Inertia version, so a deploy that changes the theme reloads the pages open in browsers. The panel fails to boot when the URL isn't a path of the public directory, or when the file is missing as the server starts. Halogen's fonts keep their own stylesheet beside the theme.
+The theme contains the classes of the renderer's components, so rebuild it whenever you update Halogen, as well as whenever your own components change. The page loads it by its content hash, as `?id=`, and the hash is part of the panel's Inertia version, so a deploy that changes the theme reloads the pages open in browsers. The panel fails to boot when the URL isn't a path of the public directory, or when the file is missing as the server starts. The renderer's fonts keep their own stylesheet beside the theme.
 
 Below its import, the theme can override any token under `:root` and `.dark`, such as `--radius` or `--card`. The panel's `colors` and fonts apply after the theme, so they win for the tokens they set.
 
@@ -208,15 +220,15 @@ The Forge's theme compiles the utilities that its Calendar page and its next-mee
 
 ### UI primitives
 
-`@halogenhq/react` exports the components that the panel itself is drawn with. They are shadcn/ui's components on its UI SDK base (`@ui-sdk/react`), in the Precision tokens, under their shadcn names and with their parts: `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox` (with its chips and `useComboboxAnchor`), `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip` and `Icon`.
+`@halogenhq/react` exports the components that the React renderer draws the panel with. They are shadcn/ui's components on its UI SDK base (`@ui-sdk/react`), in the Precision tokens, under their shadcn names and with their parts: `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox` (with its chips and `useComboboxAnchor`), `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip` and `Icon`.
 
 Their props are UI SDK's, which its documentation describes, both in `node_modules/@ui-sdk/react/docs` and at [ui-sdk.dev](https://ui-sdk.dev). Each component composes with `render`, as in `<Button render={<a href="/calendar" />}>`, and none needs a provider. Popovers, menus, selects, tooltips and dialogs render in place and open in the browser's top layer, with no portal, so an ancestor's `overflow-hidden` never clips them and no `z-index` is needed to lift them.
 
-The page's import map gives an asset module the panel's own copy of the package, so the application's components match the panel in both modes and in its accent, without a copy of shadcn/ui of their own. Their classes are Halogen's, so they render styled with a custom theme or without one. [Asset modules](plugins.md#asset-modules) explains how a module uses UI SDK through these components. The Forge's Calendar sits on a `Card` and marks the kind of each event with a `Badge`.
+The page's import map gives a React asset module the panel's own copy of the package, so the application's React components match the panel in both modes and in its accent, without a copy of shadcn/ui of their own. Their classes are the renderer's, so they render styled with a custom theme or without one. [React components](plugins.md#react-components) explains how a module uses UI SDK through these components. The Forge's Calendar sits on a `Card` and marks the kind of each event with a `Badge`.
 
 ### CSS hooks
 
-The panel marks its main parts with attributes whose names and places stay the same from one release to the next, so a theme can restyle those parts without depending on Halogen's markup:
+The panel marks its main parts with attributes whose names and places stay the same from one release to the next, and on every renderer, so a theme can restyle those parts without depending on a renderer's markup:
 
 | Attribute | Marks |
 |---|---|
@@ -234,7 +246,7 @@ The panel marks its main parts with attributes whose names and places stay the s
 
 ## Icons
 
-The panel's icons are lucide's, named by `halogen::Icon`, such as `Icon::Newspaper`. The panel also shows icons of its own accord, each named after the place it appears in, and `icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])` replaces them with other lucide icons or with icons that the application's asset module draws. The Forge leads its sidebar with the anvil of its logo.
+The panel's icons are lucide's, named by `halogen::Icon`, such as `Icon::Newspaper`, from the lucide release that the schema's list of icons follows and the renderer's lucide package draws. The panel also shows icons of its own accord, each named after the place it appears in, and `icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])` replaces them with other lucide icons or with icons that the application's asset module registers. The Forge leads its sidebar with the anvil of its logo.
 
 | `IconAlias` | Place |
 |---|---|
@@ -248,20 +260,17 @@ The panel's icons are lucide's, named by `halogen::Icon`, such as `Icon::Newspap
 | `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | The actions of a [relation manager](resources.md#relation-managers). |
 | `ExportAction`, `ImportAction` | A resource's [export and import](resources.md#exports-and-imports) actions. |
 
-`Icon::custom("forge-anvil")` names an icon that the asset module registers with `registerHalogenIcon`: a React component that draws an SVG and passes on the props it receives, such as the `className` that sizes it. A custom icon goes wherever a lucide icon goes: a place in the table above, a navigation item or group, an action, a column or an entry. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space of an icon's size, and registering one name twice throws.
+`Icon::custom("forge-anvil")` names an icon that an asset module registers with `registerHalogenIcon`, from `@halogenhq/core/registry`, as an icon node: the elements of the icon's SVG, each its tag and its attributes, on lucide's 24 by 24 grid, in the format of lucide's `icon-nodes.json`. An icon node is data, not a component, so every renderer draws it as it draws lucide's own icons, at their size and in the color of the text around them. A custom icon goes wherever a lucide icon goes: a place in the table above, a navigation item or group, an action, a column or an entry. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space of an icon's size, and registering one name twice throws.
+
+The Forge's anvil is filled rather than stroked, in the color of the text around it, as the panel's own icons are:
 
 ```js
-import { createElement as h } from 'react';
-import { registerHalogenIcon } from '@halogenhq/react/registry';
+import { registerHalogenIcon } from '@halogenhq/core/registry';
 
-registerHalogenIcon('forge-anvil', (props) =>
-    h(
-        'svg',
-        { xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 28 32', fill: 'currentColor', ...props },
-        h('path', { d: 'M4 10h20v4h-6v14h-8V14H4z' }),
-        h('path', { d: 'M6 4h16l2 4H4z', opacity: 0.55 }),
-    ),
-);
+registerHalogenIcon('forge-anvil', [
+    ['path', { d: 'M4.5 7.5h15v3H15V21H9V10.5H4.5z', fill: 'currentColor', stroke: 'none' }],
+    ['path', { d: 'M6 3h12l1.5 3h-15z', fill: 'currentColor', stroke: 'none', opacity: 0.55 }],
+]);
 ```
 
 ## Navigation
@@ -274,7 +283,7 @@ The sidebar lists the dashboard first, then every resource and page in the order
 
 `navigation_item(NavigationItem::new("Analytics").url(..))` adds a link that is neither a resource nor a page, with an `icon`, a `group`, a `sort` and `open_url_in_new_tab()`. `visible(AdminPolicy::view_analytics)` shows it only to the users that the policy method allows. `url_using(|user| ..)` computes the URL for each user, or from a typed target, as The Forge's "New post" item points at `PostResource::url(ResourcePage::Create)`. An item without a URL fails the boot.
 
-Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema page's `navigation_badge`, and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts.
+Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema or custom page's `navigation_badge`, and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts.
 
 The sidebar is a navigation landmark, and its link to the current page is marked as current. A "Skip to content" link, the first thing that Tab reaches on a page, moves the focus past it to the page's heading. The toggle in the bar above the page, or `Ctrl`/`⌘`+`B`, narrows the sidebar to a rail of icons, and a cookie keeps it that way on the user's next visits. On the rail, a group with an icon becomes one menu of its items, a badge shrinks to a dot, and `brand_logo_collapsed` takes the logo's place.
 
@@ -292,6 +301,8 @@ Logging out forgets what the browser keeps for the panel under `halogen:` in its
 
 A page's content keeps to the middle of a wide window, under a bar that spans all of it. `max_content_width` bounds how wide the content grows, with a `halogen::Width` from `Width::Small` (24rem) to `Width::SevenExtraLarge` (80rem, 1280 px), which is the default, or `Width::Full` for no bound. [Modals](actions.md#modals-and-input) take their widths from the same scale. A page can set its own width: a resource with `#[halogen::resource(max_content_width = Width::Full)]`, a schema page with the same argument to `#[halogen::page]`, and a [custom page](plugins.md#custom-pages) with `const MAX_CONTENT_WIDTH`. The Forge gives the whole window to its posts and meetups, the lists with the most columns, and to its month calendar. `simple_page_max_content_width` does the same for the login, password reset and email verification pages, with `Width::Small` unless set.
 
+Every page of the layout has the same header: its heading and the actions beside it, a resource's, a [schema page](#schema-pages)'s, or a [custom page](plugins.md#header-actions)'s, which the server authorizes for the user and the renderer draws, whatever renders the page's content.
+
 From a desktop down to a phone, the layout adapts:
 
 - Below the `lg` breakpoint (1024 px), the sidebar steps out of the page and opens over it from its toggle, with a close button, so the page has the full width of a tablet held upright. `sidebar(Sidebar::new().breakpoint(Breakpoint::Md))` moves that point, with a `halogen::table::Breakpoint`, whether or not the sidebar collapses.
@@ -301,7 +312,7 @@ From a desktop down to a phone, the layout adapts:
 
 ### First paint and visits
 
-A page paints before the panel's script has loaded. From the props it already has, the server writes a frame of the layout into the page's HTML: the sidebar, with the brand name and the navigation that the user may see, collapsed if the user left it so and at the sidebar's widths and breakpoint; the bar above the page; and pulsing placeholders where the content goes. The login pages get a card of placeholders instead. On a slow connection, the user sees the frame while the script downloads, and the page takes its place as soon as the script renders. Screen readers skip the frame, its placeholders stop pulsing when the system asks for reduced motion, and an error page has none, because its layout depends on whether the panel admits the user.
+A page paints before the renderer's script has loaded. From the props it already has, the server writes a frame of the layout into the page's HTML: the sidebar, with the brand name and the navigation that the user may see, collapsed if the user left it so and at the sidebar's widths and breakpoint; the bar above the page; and pulsing placeholders where the content goes. The login pages get a card of placeholders instead. The frame reads only Precision's tokens, so it looks the same under every renderer. On a slow connection, the user sees the frame while the script downloads, and the page takes its place as soon as the script renders. Screen readers skip the frame, its placeholders stop pulsing when the system asks for reduced motion, and an error page has none, because its layout depends on whether the panel admits the user.
 
 Once the script runs, each visit loads only the next page's props. A sidebar link prefetches its page while the pointer rests on it, and a table row prefetches its record's page on mousedown, so a pointer that sweeps across a list starts nothing. A list's Create button paints the empty create form at once, from the resource's form that the list already holds, while the server sends the rest, such as the header's actions; whatever the user types in the meantime stays in the form. After a visit to another page, the focus moves to the heading of the page it opened, and screen readers announce its title, as a full page load would. A visit that keeps its URL, such as a sort or a save that fails validation, leaves the focus where it is.
 
@@ -344,7 +355,7 @@ The bar above each page holds its breadcrumbs, a trail that ends with the curren
 
 A resource's create and edit forms remember what the user typed and didn't save, in the page's entry in the browser's history. When the user returns to the form through the history, with Back or Forward or from another site, the form opens with those changes under the notice "Restored unsaved changes". Its Discard button starts the form over: from the record on the edit page, and from the defaults on the create page. A reload starts the form over too, since Inertia drops a page's remembered state on a reload.
 
-A draft leaves out every password, every file upload, and every repeater or builder that holds one, so the history never holds a secret. A save forgets the draft unless it fails, and a newer version of the record, saved by anyone, discards it. With the panel's [history encryption](security.md#history-encryption), the browser keeps the draft encrypted and a logout makes it unreadable; `without_history_encryption()` leaves it in the history as plain data.
+A draft leaves out every password, every file upload, and every repeater or builder that holds one, so the history never holds a secret. A save forgets the draft unless it fails, and a more recent version of the record, saved by anyone, discards it. With the panel's [history encryption](security.md#history-encryption), the browser keeps the draft encrypted and a logout makes it unreadable; `without_history_encryption()` leaves it in the history as plain data.
 
 When the network fails, the panel says so:
 
@@ -398,7 +409,7 @@ Every date and time that the panel shows or reads is in the panel's time zone, w
 
 A picker of an instant takes what the user types as a time in that zone, shows the zone beside its input, and sends the instant in UTC, and its `min_date` and `max_date` are days in that zone. `DateTimePicker::timezone` pins one picker to a zone of its own, as The Forge sets its meetups in Hanoi time wherever the organiser is (see [Dates and times](fields.md#dates-and-times)). A date alone, from a `civil::Date` column, and a wall time, from a `civil::DateTime` column, belong to no zone and read the same everywhere. Exports write instants in ISO 8601 with the zone's offset, as `2026-03-05T03:00:00+07:00`, and a queued export writes in the zone of the request that queued it.
 
-The application's code asks for the request's zone with `halogen::i18n::timezone()`, which is how The Forge's Calendar puts each post and meetup on the right day for its user. Its React components get the zone from `useTimeZone()` and pass it to `formatDate`, so a moment reads as it does in the panel's own columns (see [Asset modules](plugins.md#asset-modules)).
+The application's code asks for the request's zone with `halogen::i18n::timezone()`, which is how The Forge's Calendar puts each post and meetup on the right day for its user. Its React components get the zone from `@halogenhq/react`'s `useTimeZone()` and pass it to `@halogenhq/core`'s `formatDate`, so a moment reads as it does in the panel's own columns (see [React components](plugins.md#react-components)).
 
 ## Requests and writes
 
@@ -470,7 +481,7 @@ impl Dashboard for AdminDashboard {
             .add_with::<NewSubscribers>(|widget| {
                 widget.can_view(SubscriberPolicy::view_any).cache(10.minutes(), 1.hour())
             })
-            // New comments arrive while the moderators work through the queue.
+            // Comments arrive while the moderators work through the queue.
             .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)))
     }
 }
@@ -492,7 +503,7 @@ A widget is a type that implements `Widget`. `HEADING` and `DESCRIPTION` title i
 | `StatsOverviewWidget::new([..])` | Figures side by side, each a `Stat` with a `description`, a `description_icon`, a `color`, a `chart` of its trend and `money("VND")`. `Stat::count::<Post>()`, `sum`, `avg`, `min` and `max` compute one over the model's query or `.query(..)`. |
 | `ChartWidget::line()`, `bar()`, `area()`, `pie()`, `doughnut()` | A chart of `labels` and `dataset`s, or of a `trend`, as `Trend::count(query, Post::created_at).per(Interval::Day).last(30)` computes one. |
 | `TableWidget::<CommentResource>::new()` | A resource's table under its own query string, with `filter`, `default_sort` and `per_page`, authorized by the resource's `view_any`. |
-| A struct that implements `CustomWidget` | A component from the application's asset module, rendered with the struct as its `data` (see [Plugins](plugins.md#custom-fields-columns-and-entries)). |
+| A struct that implements `CustomWidget` | A component of the application's asset module, rendered with the struct as its `data` (see [Plugins](plugins.md#custom-fields-columns-and-entries)). |
 
 ```rust
 # use app::*;
@@ -640,7 +651,7 @@ The page lives at `{panel}/{slug}`, here `{panel}/settings`. It shows in the sid
 
 Once the page has a `submit`, its form can hold [form actions](actions.md#form-actions), such as The Forge's "Send a test email" beside the contact address. The macro requires `policy`, and takes `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation = false` and `max_content_width` (see [Layout](#layout)). Unless set, the slug and the title come from the type's name without `Page`. `laravel make:halogen-page Settings` writes a schema page.
 
-When a form can't express a page, as with The Forge's month calendar of posts and meetups, the application renders a [custom page](plugins.md#custom-pages) in React instead.
+A schema page needs no frontend code of the application's, so it renders the same on every renderer. When a form can't express a page, as with The Forge's month calendar of posts and meetups, the application writes a [custom page](plugins.md#custom-pages) instead, whose content a component of the renderer or a custom element renders. A custom page lists its header actions as a schema page does, with the same `PageAction` types, and the layout draws them in the same header (see [Header actions](plugins.md#header-actions)).
 
 ## Database notifications
 
@@ -674,11 +685,12 @@ A notification sent inside a write's transaction is stored only if the write com
 | Method | Effect |
 |---|---|
 | `Panel::new(AdminPolicy::view_panel)` | Admits the users that the policy method allows. |
+| `renderer::<React>()` | Chooses the [renderer](#the-renderer) that draws the panel, which every panel needs. |
 | `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
 | `colors`, `font`, `mono_font`, `serif_font`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme): brand colors, fonts, and light and dark mode. |
-| `theme` | Loads the application's [custom theme](#custom-theme) in place of Halogen's stylesheet. |
+| `theme` | Loads the application's [custom theme](#custom-theme) in place of the renderer's stylesheet. |
 | `icons` | Replaces the panel's own [icons](#icons). |
 | `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
@@ -695,4 +707,4 @@ A notification sent inside a write's transaction is stored only if the write com
 
 Every panel has the command palette, the keyboard shortcuts, the drafts and the handling of network failures, which take no option.
 
-As the application boots, the panel checks its resources, pages, theme, catalogs, key bindings and plugins, and fails the boot with a list of every problem rather than serve a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+As the application boots, the panel checks its renderer, resources, pages, theme, catalogs, key bindings and plugins, and fails the boot with a list of every problem rather than serve a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
