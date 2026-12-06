@@ -10,6 +10,7 @@ mod form;
 mod list;
 mod reactivity;
 mod seats;
+mod selects;
 mod speakers;
 mod venues;
 

@@ -43,10 +43,11 @@ impl CategoryResource {
                 .not_one_of(["feed", "search", "admin"])
                 .unique()
                 .live_validation(),
-            Select::relationship(Category::parent_id, Category::name)
+            // Sections nest, so an editor picks the parent in the tree of the sections, which leaves out
+            // the category itself and those under it.
+            Select::tree(Category::parent_id, Category::name, Category::parent_id)
                 .label("Parent")
-                .ignore_record()
-                .preload(),
+                .ignore_record(),
             ColorPicker::new(Category::color).helper_text("The section's accent on the website."),
         ))
     }
