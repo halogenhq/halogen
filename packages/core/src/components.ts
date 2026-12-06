@@ -45,6 +45,13 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     DateRangePicker: true,
     Slider: true,
     CodeEditor: true,
+    Flex: true,
+    FusedGroup: true,
+    EmptyState: true,
+    Text: true,
+    Icon: true,
+    Image: true,
+    UnorderedList: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
@@ -57,7 +64,20 @@ export function isBuiltin(component: AnyComponent): component is BuiltinComponen
  */
 export type LayoutComponent = Extract<
     BuiltinComponent,
-    { component: 'Section' | 'Grid' | 'Fieldset' | 'Group' | 'Tabs' | 'Tab' | 'Wizard' | 'Step' | 'DateRangePicker' }
+    {
+        component:
+            | 'Section'
+            | 'Grid'
+            | 'Fieldset'
+            | 'Group'
+            | 'Flex'
+            | 'FusedGroup'
+            | 'Tabs'
+            | 'Tab'
+            | 'Wizard'
+            | 'Step'
+            | 'DateRangePicker';
+    }
 >;
 
 /** A built-in entry, which shows the record's value under its `name` and writes nothing. */
@@ -66,8 +86,14 @@ export type EntryComponent = Extract<
     { component: 'TextEntry' | 'IconEntry' | 'KeyValueEntry' | 'ImageEntry' | 'RepeatableEntry' }
 >;
 
-/** A built-in that shows content of its own, such as a callout or a row of actions, and writes nothing. */
-export type ContentComponent = Extract<BuiltinComponent, { component: 'Callout' | 'Actions' }>;
+/**
+ * A built-in that shows content of its own, such as a callout, a row of actions, a placeholder or a prime (text, an
+ * icon, an image or a list), and writes nothing.
+ */
+export type ContentComponent = Extract<
+    BuiltinComponent,
+    { component: 'Callout' | 'Actions' | 'EmptyState' | 'Text' | 'Icon' | 'Image' | 'UnorderedList' }
+>;
 
 /** A built-in field, which writes the column `name`. */
 export type FieldComponent = Exclude<BuiltinComponent, LayoutComponent | EntryComponent | ContentComponent>;
@@ -77,6 +103,8 @@ const layouts: Record<LayoutComponent['component'], true> = {
     Grid: true,
     Fieldset: true,
     Group: true,
+    Flex: true,
+    FusedGroup: true,
     Tabs: true,
     Tab: true,
     Wizard: true,
@@ -100,8 +128,18 @@ export function isEntry(component: BuiltinComponent): component is EntryComponen
     return Object.hasOwn(entries, component.component);
 }
 
+const contents: Record<ContentComponent['component'], true> = {
+    Callout: true,
+    Actions: true,
+    EmptyState: true,
+    Text: true,
+    Icon: true,
+    Image: true,
+    UnorderedList: true,
+};
+
 export function isContent(component: BuiltinComponent): component is ContentComponent {
-    return component.component === 'Callout' || component.component === 'Actions';
+    return Object.hasOwn(contents, component.component);
 }
 
 /** A field that a component of the host's asset module renders (`halogen::custom::CustomField`). */

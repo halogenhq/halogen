@@ -1406,6 +1406,15 @@ export type Form = {
  */
 columns: Breakpoints<number>,
 /**
+ * How wide the form is at most. Without it, the form fills the page's content width.
+ */
+maxWidth?: Width | null,
+/**
+ * Whether the form lists the headings of its sections that show above them, as links that
+ * jump to each one.
+ */
+tableOfContents?: boolean,
+/**
  * The form's fields, entries and layouts, in order.
  */
 components: Array<Component>, };
@@ -1459,7 +1468,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList;
 
 /**
  * The props every built-in field has.
@@ -3944,7 +3953,7 @@ columnStart?: Breakpoints<number>, };
 
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its
- * components are laid out like the form's.
+ * components are laid out in its own `columns`, or else like the form's.
  */
 export type Section = {
 /**
@@ -3956,6 +3965,28 @@ heading: string,
  */
 description?: string | null,
 /**
+ * The icon before the heading.
+ */
+icon?: Icon | null,
+/**
+ * The columns that the section lays its components out in. Without them, it lays them out in
+ * its form's or infolist's.
+ */
+columns?: Breakpoints<number>,
+/**
+ * Whether the heading and the description sit beside the components, from the `md`
+ * breakpoint up, rather than above them.
+ */
+aside?: boolean,
+/**
+ * Whether the section is drawn tighter, as one in a narrow column is.
+ */
+compact?: boolean,
+/**
+ * Whether the section is drawn with less weight than the others, on the inset surface.
+ */
+secondary?: boolean,
+/**
  * Whether the user can collapse the section.
  */
 collapsible?: boolean,
@@ -3963,6 +3994,11 @@ collapsible?: boolean,
  * Whether a collapsible section starts collapsed.
  */
 collapsed?: boolean,
+/**
+ * Whether the browser remembers that the user collapsed or expanded the section, for their next
+ * visit.
+ */
+persistCollapsed?: boolean,
 /**
  * How many of its parent's grid columns the section spans. It defaults to all of them.
  */
@@ -3977,9 +4013,18 @@ columnStart?: Breakpoints<number>,
  */
 lazy?: string | null,
 /**
- * The actions under a form section's components, which its edit page shows.
+ * The form actions in the section's header, beside its heading.
  */
-footerActions?: Array<SectionAction>,
+headerActions?: Array<FormAction>,
+/**
+ * The actions under a form section's components.
+ */
+footerActions?: Array<SectionFooterAction>,
+/**
+ * `false` when the section keeps the fixed width of an aside in its `Flex` row, rather than
+ * taking the room that the row leaves.
+ */
+grow?: boolean | null,
 /**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
  * otherwise, from the `sm` breakpoint up.
@@ -3988,12 +4033,30 @@ inlineLabel?: boolean,
 /**
  * The fields, entries and layouts inside the section.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
- * An action in a form section's footer.
+ * A built-in action in a form section's footer.
  */
 export type SectionAction = "saveSection";
+
+/**
+ * An action in a form section's footer: the built-in that saves the section alone, written as its
+ * name, or a form action.
+ */
+export type SectionFooterAction = SectionAction | FormAction;
 
 /**
  * Lays out components in as many columns as `columns` sets for the width of the screen, and in one
@@ -4021,7 +4084,19 @@ inlineLabel?: boolean,
 /**
  * The fields and layouts inside the grid.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A choice among options shown as buttons, each with its own color and icon. On a list column it
@@ -5124,6 +5199,11 @@ columnSpan?: Breakpoints<ColumnSpan>,
  */
 columnStart?: Breakpoints<number>,
 /**
+ * `false` when the group keeps the fixed width of an aside in its `Flex` row, rather than
+ * taking the room that the row leaves.
+ */
+grow?: boolean | null,
+/**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
  * otherwise, from the `sm` breakpoint up.
  */
@@ -5148,7 +5228,7 @@ hiddenWhen?: Expr | null, };
 /**
  * Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
  * it, and the conditions over the form's values that show or hide it. Its fields carry them too, so
- * that a field it hides submits nothing.
+ * that a field it hides submits nothing. A layout whose every component hides hides too.
  */
 export type Visibility = {
 /**
@@ -5165,7 +5245,8 @@ visibleWhen?: Expr | null,
 hiddenWhen?: Expr | null, };
 
 /**
- * A notice among a form's components, such as a warning about what saving does. It writes nothing.
+ * A notice among a form's components, such as a warning about what saving does, with actions of
+ * its own. It writes nothing.
  */
 export type Callout = {
 /**
@@ -5198,6 +5279,14 @@ columnSpan?: Breakpoints<ColumnSpan>,
  */
 columnStart?: Breakpoints<number>,
 /**
+ * The form actions under the description.
+ */
+footerActions?: Array<FormAction>,
+/**
+ * The form actions at the end of the heading's row, such as one that dismisses the notice.
+ */
+controlActions?: Array<FormAction>,
+/**
  * The pages that leave the layout out.
  */
 hiddenOn?: Array<Operation>,
@@ -5217,9 +5306,23 @@ hiddenWhen?: Expr | null, };
  */
 export type Tabs = {
 /**
- * Whether the tabs read down a list beside their content, rather than across above it.
+ * Whether the tabs read down a list beside their content, rather than across above it. Below
+ * the `md` breakpoint they read across, in a strip that scrolls.
  */
 vertical?: boolean,
+/**
+ * The `key` of the tab that opens when the URL names none. It defaults to the first.
+ */
+activeTab?: string | null,
+/**
+ * Whether the tabs and their content sit in a box of their own.
+ */
+contained?: boolean,
+/**
+ * Whether the browser remembers the tab that the user opened, which opens on their next visit
+ * when the URL names none.
+ */
+persistTab?: boolean,
 /**
  * How many of its parent's grid columns the tabs span. It defaults to all of them.
  */
@@ -5236,10 +5339,23 @@ inlineLabel?: boolean,
 /**
  * The tabs: `Tab` components.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
- * One tab of [`Tabs`], whose components are laid out like the form's.
+ * One tab of [`Tabs`], whose components are laid out in its own `columns`, or else like the
+ * form's.
  */
 export type Tab = {
 /**
@@ -5255,16 +5371,64 @@ label: string,
  */
 icon?: Icon | null,
 /**
+ * The badge after the tab's text.
+ */
+badge?: string | null,
+/**
+ * The field whose number of items the badge after the tab's text shows, as the user changes
+ * it.
+ */
+badgeCount?: string | null,
+/**
+ * The badge's color. It defaults to gray.
+ */
+badgeColor?: Color | null,
+/**
+ * The columns that the tab lays its components out in. Without them, it lays them out in its
+ * form's.
+ */
+columns?: Breakpoints<number>,
+/**
  * The fields, entries and layouts of the tab.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A form filled in one `Step` at a time. The server validates each step's fields before the next
  * one opens, over the Precognition protocol on the form's own route, and the form submits on the
- * last step. The page keeps the open step's `key` in the `step` query string.
+ * last step. The page keeps the open step's `key` in the `step` query string. On the View page,
+ * and wherever the form is disabled, every step can be opened.
  */
 export type Wizard = {
+/**
+ * The pages on which every step can be opened from the list of steps, without validating the
+ * steps before it.
+ */
+skippableOn?: Array<Operation>,
+/**
+ * The `key` of the step that opens when the URL names none. It defaults to the first.
+ */
+startStep?: string | null,
+/**
+ * The text of the button that submits the form on the last step, rather than the page's own.
+ */
+submitLabel?: string | null,
+/**
+ * The icon of a step that the user has completed. It defaults to a check.
+ */
+completedIcon?: Icon | null,
 /**
  * How many of its parent's grid columns the wizard spans. It defaults to all of them.
  */
@@ -5276,10 +5440,23 @@ columnStart?: Breakpoints<number>,
 /**
  * The steps: `Step` components.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
- * One step of a [`Wizard`], whose components are laid out like the form's.
+ * One step of a [`Wizard`], whose components are laid out in its own `columns`, or else like the
+ * form's. A step that its conditions hide is skipped.
  */
 export type Step = {
 /**
@@ -5299,9 +5476,26 @@ description?: string | null,
  */
 icon?: Icon | null,
 /**
+ * The columns that the step lays its components out in. Without them, it lays them out in its
+ * form's.
+ */
+columns?: Breakpoints<number>,
+/**
  * The fields and layouts of the step.
  */
-children: Array<Component>, };
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the
@@ -6688,6 +6882,261 @@ suffixActions?: Array<FormAction>, };
  * A language that a code editor highlights and checks.
  */
 export type Language = "json";
+
+/**
+ * Lays out its components in a row from the breakpoint `from` up, and under one another below it.
+ * In the row, a component whose `grow` is `false` keeps the fixed width of an aside, and the others
+ * share the room that is left, as a main column and a sidebar do.
+ */
+export type Flex = {
+/**
+ * The breakpoint from which the components sit in a row. Without it, they always do.
+ */
+from?: Breakpoint | null,
+/**
+ * How many of its parent's grid columns the row spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the row starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The components of the row, in order.
+ */
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * Fields fused into one control under one label, such as a postal code and a city: they sit side
+ * by side in one box, in its `columns`, each named by its own label for assistive technology
+ * alone, and their errors show under the box together.
+ */
+export type FusedGroup = {
+/**
+ * The label of the fused fields.
+ */
+label: string,
+/**
+ * The columns that the fields share, at each breakpoint. Without them, the fields share one
+ * row.
+ */
+columns?: Breakpoints<number>,
+/**
+ * How many of its parent's grid columns the group spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the group starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The fused fields.
+ */
+children: Array<Component>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * A placeholder among a form's or an infolist's components for something that has nothing to show
+ * yet, with an icon, a heading and a description. It writes nothing.
+ */
+export type EmptyState = {
+/**
+ * What has nothing to show, as in "No sponsors yet".
+ */
+heading: string,
+/**
+ * The text under the heading, such as what to do next.
+ */
+description?: string | null,
+/**
+ * The icon above the heading.
+ */
+icon?: Icon | null,
+/**
+ * How many of its parent's grid columns the placeholder spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the placeholder starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * A line of text among a form's components, which writes nothing.
+ */
+export type TextPrime = {
+/**
+ * The words.
+ */
+content: string,
+/**
+ * The text's color. It defaults to the muted text's.
+ */
+color?: Color | null,
+/**
+ * How many of its parent's grid columns the text spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the text starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * An icon among a form's components, which writes nothing. With a `label`, assistive technology
+ * reads it and a tooltip shows it; without one, it is decorative.
+ */
+export type IconPrime = {
+/**
+ * The icon.
+ */
+icon: Icon,
+/**
+ * The icon's color. It defaults to the muted text's.
+ */
+color?: Color | null,
+/**
+ * What the icon says, for assistive technology and in a tooltip.
+ */
+label?: string | null,
+/**
+ * How many of its parent's grid columns the icon spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the icon starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * An image among a form's components, which writes nothing: one with its text alternative, or a
+ * decorative one, which assistive technology skips.
+ */
+export type ImagePrime = {
+/**
+ * The image's URL.
+ */
+url: string,
+/**
+ * The image's text alternative. A decorative image has none.
+ */
+alt?: string | null,
+/**
+ * The image's width in CSS pixels. Without it, the image fills its column.
+ */
+imageWidth?: number | null,
+/**
+ * The image's height in CSS pixels. Without it, the image keeps its proportions.
+ */
+imageHeight?: number | null,
+/**
+ * How many of its parent's grid columns the image spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the image starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * A bulleted list of lines among a form's components, which writes nothing.
+ */
+export type UnorderedList = {
+/**
+ * The lines, in order.
+ */
+items: Array<string>,
+/**
+ * How many of its parent's grid columns the list spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the list starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
 
 /**
  * A form field that a component of the host's asset module renders, by the name it registers,

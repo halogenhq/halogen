@@ -1,10 +1,20 @@
-//! Layout components, which arrange the components they hold. A layout writes no column itself:
-//! its fields are validated and written as the form's.
+//! Layout components, which arrange the components they hold, and content components, which show
+//! something among them. Neither writes a column itself: a layout's fields are validated and written
+//! as the form's.
+//!
+//! Every layout shows and hides the same way: on its pages and by its conditions, which the
+//! components it holds take on as well, so that a field it hides submits nothing, and to the users
+//! that its `visible_to` allows, so that a page leaves it out for anyone else and the server neither
+//! validates nor writes its fields.
 
 pub(super) mod callout;
+pub(super) mod empty_state;
 pub(super) mod fieldset;
+pub(super) mod flex;
+pub(super) mod fused_group;
 pub(super) mod grid;
 pub(super) mod group;
+pub mod prime;
 pub(super) mod section;
 pub(super) mod tabs;
 pub(super) mod wizard;
@@ -12,7 +22,8 @@ pub(super) mod wizard;
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::expr::{all_of, any_of};
-use crate::form::{Field, FieldAccess, FormComponent};
+use crate::form::field::FieldAbility;
+use crate::form::{Field, FieldAccess, FormComponent, Restriction};
 use crate::schema::{self, Breakpoints, Expr, Operation, Visibility};
 
 /// The schemas of a layout's components as one user may see them, by their `access`. `None` when
@@ -41,6 +52,13 @@ fn children_actions<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec
 
 fn children_entries<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&dyn Entry<M>> {
     components.iter().flat_map(|component| component.entries()).collect()
+}
+
+fn children_restrictions<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<Restriction<'_>> {
+    components
+        .iter()
+        .flat_map(|component| component.restrictions())
+        .collect()
 }
 
 /// `columns` with each breakpoint's number of columns at least one.
@@ -90,6 +108,224 @@ impl<M: 'static> LayoutChild for dyn FormComponent<M> {
         FormComponent::hide_with(self, layout);
     }
 }
+
+/// Where a layout is shown: its pages and conditions, and the users that its `visible_to` allows.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Shown {
+    pub(crate) visibility: Visibility,
+    visible_to: Option<FieldAbility>,
+}
+
+impl Shown {
+    /// Adds `layout`, the visibility of a layout around this one, or one of its own modifiers.
+    fn add(&mut self, layout: &Visibility) {
+        let visibility = &mut self.visibility;
+        hide_within(
+            &mut visibility.hidden_on,
+            &mut visibility.visible_when,
+            &mut visibility.hidden_when,
+            layout,
+        );
+    }
+
+    /// Whether `access`, a user's, leaves the layout out, because its `visible_to` denies them.
+    fn is_denied(&self, access: &FieldAccess) -> bool {
+        self.visible_to
+            .as_ref()
+            .is_some_and(|ability| access.is_denied(ability))
+    }
+
+    /// The layout's `visible_to`, with the fields that it hides from a user it denies.
+    fn restriction<'a>(&'a self, fields: Vec<&'a Field>) -> Option<Restriction<'a>> {
+        self.visible_to.as_ref().map(|ability| Restriction { ability, fields })
+    }
+}
+
+/// A layout whose components show and hide with it.
+trait Layout {
+    /// Where the layout is shown.
+    fn shown(&mut self) -> &mut Shown;
+
+    /// Hides the layout's components wherever `layout` hides it.
+    fn hide_children(&mut self, layout: &Visibility);
+
+    /// Hides the layout, and the components it holds, wherever `layout` does.
+    fn hide(&mut self, layout: &Visibility) {
+        self.shown().add(layout);
+        self.hide_children(layout);
+    }
+}
+
+/// Gives a layout `$ty<C>` that implements [`Layout`] the modifiers that show and hide it:
+/// `hidden_on` in a form and an infolist, and `visible_when`, `hidden_when` and `visible_to` in a
+/// form.
+macro_rules! visibility {
+    ($ty:ident, $what:literal) => {
+        impl<C: $crate::form::layouts::LayoutChild + ?Sized> $ty<C> {
+            #[doc = concat!("Hides the ", $what, " and its components on the create, edit or View page.")]
+            pub fn hidden_on(mut self, operation: $crate::schema::Operation) -> Self {
+                $crate::form::layouts::Layout::hide(
+                    &mut self,
+                    &$crate::schema::Visibility {
+                        hidden_on: vec![operation],
+                        ..$crate::schema::Visibility::default()
+                    },
+                );
+                self
+            }
+        }
+
+        impl<M: 'static> $ty<dyn $crate::form::FormComponent<M>> {
+            #[doc = concat!("Shows the ", $what, " and its components only while `condition` holds over the form's live")]
+            /// values, as a field's [`visible_when`](crate::form::TextInput::visible_when) does. Each
+            /// call adds a condition that must hold.
+            pub fn visible_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+                $crate::form::layouts::Layout::hide(
+                    &mut self,
+                    &$crate::schema::Visibility {
+                        visible_when: Some(condition.into()),
+                        ..$crate::schema::Visibility::default()
+                    },
+                );
+                self
+            }
+
+            #[doc = concat!("Hides the ", $what, " and its components while `condition` holds. Each call adds a")]
+            /// condition that hides them.
+            pub fn hidden_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+                $crate::form::layouts::Layout::hide(
+                    &mut self,
+                    &$crate::schema::Visibility {
+                        hidden_when: Some(condition.into()),
+                        ..$crate::schema::Visibility::default()
+                    },
+                );
+                self
+            }
+
+            #[doc = concat!("Shows the ", $what, " only to the users that `ability` allows, a `#[policy]` method")]
+            /// without a record such as `UserPolicy::manage_api_tokens`, as a field's
+            /// [`visible_to`](crate::form::TextInput::visible_to) does. For any other user, the
+            /// pages leave it out with its components, and the server neither validates nor writes
+            /// its fields.
+            pub fn visible_to<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            where
+                U: Send + Sync + 'static,
+            {
+                $crate::form::layouts::Layout::shown(&mut self).visible_to =
+                    Some($crate::form::field::FieldAbility::new(ability));
+                self
+            }
+        }
+    };
+}
+
+use visibility;
+
+/// Gives a content component `$ty<M>`, which writes nothing and has `column_span`, `column_start`
+/// and `visibility` members and a `to_builtin` method, its modifiers and its [`FormComponent`]
+/// implementation. With `actions`, its `content_actions` method gives the form actions it shows,
+/// and its `hide_actions` method leaves them out wherever it hides.
+macro_rules! content {
+    ($ty:ident, $what:literal) => {
+        $crate::form::layouts::content!($ty, $what, {
+            fn content_actions(&self) -> Vec<&$crate::action::form_action::FormActionEntry> {
+                Vec::new()
+            }
+
+            fn hide_actions(&mut self, _layout: &$crate::schema::Visibility) {}
+        });
+    };
+    ($ty:ident, $what:literal, actions) => {
+        $crate::form::layouts::content!($ty, $what, {});
+    };
+    ($ty:ident, $what:literal, { $($none:item)* }) => {
+        impl<M> $ty<M> {
+            #[doc = concat!("Sets how many of its parent's grid columns the ", $what, " spans: a number from the `sm`")]
+            /// breakpoint up, or [`Breakpoints`](crate::form::Breakpoints) of numbers or
+            /// `ColumnSpan`s. It spans all of them unless set.
+            pub fn column_span(mut self, span: impl Into<$crate::schema::Breakpoints<$crate::schema::ColumnSpan>>) -> Self {
+                self.column_span = span.into();
+                self
+            }
+
+            /// Spans every column of its parent's grid, on every screen.
+            pub fn column_span_full(mut self) -> Self {
+                self.column_span = $crate::schema::Breakpoints::all($crate::schema::ColumnSpan::Full);
+                self
+            }
+
+            #[doc = concat!("Starts the ", $what, " at a column of its parent's grid: a number from the `sm`")]
+            /// breakpoint up, or [`Breakpoints`](crate::form::Breakpoints) of them.
+            pub fn column_start(mut self, start: impl Into<$crate::schema::Breakpoints<u8>>) -> Self {
+                self.column_start = start.into();
+                self
+            }
+
+            #[doc = concat!("Hides the ", $what, " on the create, edit or View page.")]
+            pub fn hidden_on(mut self, operation: $crate::schema::Operation) -> Self {
+                self.add_visibility(&$crate::schema::Visibility {
+                    hidden_on: vec![operation],
+                    ..$crate::schema::Visibility::default()
+                });
+                self
+            }
+
+            #[doc = concat!("Shows the ", $what, " only while `condition` holds over the form's live values, as a")]
+            /// field's [`visible_when`](crate::form::TextInput::visible_when) does. Each call adds a
+            /// condition that must hold.
+            pub fn visible_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+                self.add_visibility(&$crate::schema::Visibility {
+                    visible_when: Some(condition.into()),
+                    ..$crate::schema::Visibility::default()
+                });
+                self
+            }
+
+            #[doc = concat!("Hides the ", $what, " while `condition` holds. Each call adds a condition that hides it.")]
+            pub fn hidden_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+                self.add_visibility(&$crate::schema::Visibility {
+                    hidden_when: Some(condition.into()),
+                    ..$crate::schema::Visibility::default()
+                });
+                self
+            }
+
+            fn add_visibility(&mut self, layout: &$crate::schema::Visibility) {
+                let visibility = &mut self.visibility;
+                $crate::form::layouts::hide_within(
+                    &mut visibility.hidden_on,
+                    &mut visibility.visible_when,
+                    &mut visibility.hidden_when,
+                    layout,
+                );
+                self.hide_actions(layout);
+            }
+
+            $($none)*
+        }
+
+        impl<M: Send + Sync + 'static> $crate::form::FormComponent<M> for $ty<M> {
+            fn to_schema(&self) -> $crate::schema::Component {
+                self.to_builtin().into()
+            }
+
+            fn fields(&self) -> Vec<&$crate::form::Field> {
+                Vec::new()
+            }
+
+            fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
+                self.add_visibility(layout);
+            }
+
+            fn form_actions(&self) -> Vec<&$crate::action::form_action::FormActionEntry> {
+                self.content_actions()
+            }
+        }
+    };
+}
+
+use content;
 
 /// The schemas of an infolist layout's components.
 fn infolist_schema<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<schema::Component> {

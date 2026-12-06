@@ -11,7 +11,6 @@ import {
     type Infolist,
     type LayoutComponent,
     type ResourceRecord,
-    type Tab,
 } from '@halogenhq/core';
 import { WhenVisible } from '@inertiajs/react';
 import { cn } from 'cn';
@@ -21,6 +20,7 @@ import * as grid from '@/components/fields/grid';
 import { UnknownComponent } from '@/components/host-component';
 import { SectionLayout } from '@/components/fields/section';
 import { FieldsetLayout } from '@/components/layouts/fieldset';
+import { FlexLayout, flexItem } from '@/components/layouts/flex';
 import { TabsLayout } from '@/components/layouts/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
@@ -158,6 +158,19 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         case 'Grid':
         case 'Group':
             return ownColumns(component.children, grid.gridColumns(component.columns ?? {}));
+        case 'Flex':
+            return (
+                <FlexLayout component={component}>
+                    {component.children.map((child, index) => (
+                        <div key={index} className={flexItem(component, child as { grow?: boolean | null })}>
+                            {ownColumns([child], grid.gridColumns({}))}
+                        </div>
+                    ))}
+                </FlexLayout>
+            );
+        // An infolist holds no fields, so fused ones show only what else the group holds.
+        case 'FusedGroup':
+            return ownColumns(component.children, grid.gridColumns(component.columns ?? {}));
         case 'Fieldset':
             return (
                 <FieldsetLayout component={component}>
@@ -168,8 +181,11 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
             return (
                 <TabsLayout
                     component={component}
-                    tabs={component.children
-                        .filter((child): child is BuiltinComponent & Tab => child.component === 'Tab')
+                    tabs={(component.children as AnyComponent[])
+                        .filter(
+                            (child): child is Extract<BuiltinComponent, { component: 'Tab' }> =>
+                                child.component === 'Tab',
+                        )
                         .map((tab) => ({ tab, errors: 0 }))}
                     renderTab={(tab) => infolistColumns(tab.children, context)}
                 />

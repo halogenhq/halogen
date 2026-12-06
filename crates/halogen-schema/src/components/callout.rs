@@ -3,10 +3,11 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, Visibility};
+use super::{Breakpoints, ColumnSpan, FormAction, Visibility};
 use crate::{Color, Icon, Status};
 
-/// A notice among a form's components, such as a warning about what saving does. It writes nothing.
+/// A notice among a form's components, such as a warning about what saving does, with actions of
+/// its own. It writes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -35,6 +36,12 @@ pub struct Callout {
     /// When the callout is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
+    /// The form actions under the description.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub footer_actions: Vec<FormAction>,
+    /// The form actions at the end of the heading's row, such as one that dismisses the notice.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub control_actions: Vec<FormAction>,
 }
 
 builtin!(Callout);

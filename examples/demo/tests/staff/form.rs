@@ -36,6 +36,8 @@ async fn the_form_reads_down_vertical_tabs(app: Application) -> laravel::Result<
         .equals("resource.form.components.0.children.1.key", "security")
         .equals("resource.form.components.0.children.1.icon", "key-round")
         .equals("resource.form.components.0.children.2.key", "beats")
+        .equals("resource.form.components.0.children.2.badgeCount", "categories")
+        .equals("resource.form.components.0.children.1.children.1.heading", "API access")
         .assert_form_field_exists("password_confirmation")
         .assert_form_field_exists("categories");
     assert_eq!(page.form_field("email")["type"], "email");

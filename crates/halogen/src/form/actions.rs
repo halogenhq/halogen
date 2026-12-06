@@ -64,6 +64,11 @@ impl<M: Send + Sync + 'static> Actions<M> {
         self.column_start = start.into();
         self
     }
+
+    /// The row's actions, which a layout shows in a place of its own, such as a section's header.
+    pub(crate) fn into_entries(self) -> Vec<FormActionEntry> {
+        self.actions
+    }
 }
 
 impl<M: Send + Sync + 'static> Default for Actions<M> {

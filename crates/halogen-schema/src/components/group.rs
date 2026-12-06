@@ -23,6 +23,10 @@ pub struct Group {
     /// When the group is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
+    /// `false` when the group keeps the fixed width of an aside in its `Flex` row, rather than
+    /// taking the room that the row leaves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grow: Option<bool>,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
     /// otherwise, from the `sm` breakpoint up.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -35,7 +39,7 @@ builtin!(Group);
 
 /// Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
 /// it, and the conditions over the form's values that show or hide it. Its fields carry them too, so
-/// that a field it hides submits nothing.
+/// that a field it hides submits nothing. A layout whose every component hides hides too.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]

@@ -47,6 +47,8 @@ function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls }: R
             entryUrls={entryUrls}
             columns={resource.form.columns}
             files={{ resource: resource.slug, urls: fileUrls }}
+            tableOfContents={resource.form.tableOfContents}
+            fillsPage
         />
     );
 }

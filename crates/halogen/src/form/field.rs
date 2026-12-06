@@ -1006,7 +1006,22 @@ impl FieldAbility {
             })
         }))
     }
+
+    /// Whether the ability allows `user`.
+    pub(crate) async fn allows(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+        allows(Some(self), user).await
+    }
 }
+
+/// An ability equals itself alone, and not another made of the same policy method, so that a page
+/// tells apart the layouts that it hides.
+impl PartialEq for FieldAbility {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for FieldAbility {}
 
 impl fmt::Debug for FieldAbility {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

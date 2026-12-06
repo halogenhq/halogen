@@ -24,9 +24,9 @@ use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueE
 use halogen::form::FormState;
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
-    Derive, FileUpload, Form, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor, MarkdownEditorTool, Operation,
-    Radio, Repeater, RichEditor, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text,
-    TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field,
+    Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
+    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorTool, Section, Select, Slider, Slot, Step,
+    Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field, prime,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
@@ -1553,6 +1553,162 @@ fn layouts() -> Vec<Value> {
     ]
 }
 
+fn layout_options() -> Vec<Value> {
+    vec![
+        with_props(
+            form(
+                "a main column beside an aside in a Flex row, with fused fields and a section's header action",
+                Operation::Edit,
+                Form::<Post>::new().components((Flex::new().from(Breakpoint::Lg).schema((
+                    Group::new().schema((
+                        TextInput::new(Post::title),
+                        FusedGroup::new("Slug and keywords").columns(3).schema((
+                            TextInput::new(Post::slug),
+                            TextInput::new(Post::keywords).column_span(2),
+                        )),
+                    )),
+                    Group::new().without_grow().schema((
+                        Section::new("Publishing")
+                            .icon(Icon::Eye)
+                            .compact()
+                            .header_actions(halogen::form::Actions::new().add::<CheckLinks>())
+                            .schema((Toggle::new(Post::published),)),
+                        Section::new("Search engines")
+                            .secondary()
+                            .persist_collapsed()
+                            .schema((TextInput::new(Post::excerpt),)),
+                    )),
+                )),)),
+                json!({ "title": "Rust in production", "slug": "rust", "keywords": "rust", "published": true }),
+                vec![
+                    role("textbox", "Title"),
+                    role("group", "Slug and keywords"),
+                    role("textbox", "Slug"),
+                    role("heading", "Publishing"),
+                    role("button", "Check links"),
+                    role("button", "Search engines"),
+                ],
+            ),
+            json!({ "formActions": { "check-links": {} } }),
+        ),
+        form(
+            "a section beside its heading, with columns of its own",
+            Operation::Create,
+            Form::<Post>::new().components((Section::new("Money")
+                .description("What the post costs.")
+                .aside()
+                .columns(2)
+                .schema((
+                    TextInput::new(Post::fee).numeric(),
+                    TextInput::new(Post::reading_time).numeric(),
+                )),)),
+            json!({}),
+            vec![role("heading", "Money"), text("What the post costs."), label("Fee")],
+        ),
+        with_props(
+            form(
+                "content among a form's components: a placeholder, text, an icon, an image, a list and a callout's \
+                 actions",
+                Operation::Create,
+                Form::<Post>::new().components((
+                    EmptyState::new("No sources yet")
+                        .description("Sources show here once the post cites some.")
+                        .icon(Icon::Inbox),
+                    prime::Text::new("Readers see a post once it is published.").color(Color::Warning),
+                    prime::Icon::new(Icon::Lock).label("Locked"),
+                    prime::Image::new("/storage/covers/rust.jpg", "The cover").width(320),
+                    prime::Image::decorative("/storage/rule.png"),
+                    prime::UnorderedList::new(["Pick the date", "Check the cover"]),
+                    Callout::new("Links")
+                        .description("Check them before publishing.")
+                        .status(Status::Info)
+                        .control_actions(halogen::form::Actions::new().add::<ShortenTitle>())
+                        .footer_actions(halogen::form::Actions::new().add::<CheckLinks>()),
+                )),
+                json!({}),
+                vec![
+                    text("No sources yet"),
+                    text("Sources show here once the post cites some."),
+                    text("Readers see a post once it is published."),
+                    role("img", "Locked"),
+                    role("img", "The cover"),
+                    text("Pick the date"),
+                    role("button", "Shorten"),
+                    role("button", "Check links"),
+                ],
+            ),
+            json!({ "formActions": { "shorten-title": {}, "check-links": {} } }),
+        ),
+        form(
+            "tabs with badges and their own columns, which start on their second tab without a container",
+            Operation::Create,
+            Form::<Post>::new().components((Tabs::new()
+                .active_tab(2)
+                .without_container()
+                .persist_tab()
+                .tab(
+                    Tab::new("Content")
+                        .badge("New")
+                        .badge_color(Color::Success)
+                        .columns(2)
+                        .schema((TextInput::new(Post::title), TextInput::new(Post::slug))),
+                )
+                .tab(
+                    Tab::new("Credits")
+                        .badge_count(author)
+                        .schema((TextInput::new(Post::keywords),)),
+                ),)),
+            json!({}),
+            vec![
+                role("tab", "Content New"),
+                role("tab", "Credits 0"),
+                role("textbox", "Keywords"),
+            ],
+        ),
+        form(
+            "a wizard whose steps the user may skip to, on its second step",
+            Operation::Create,
+            Form::<Post>::new().components((Wizard::new()
+                .skippable()
+                .start_on_step(2)
+                .submit_label("Publish")
+                .completed_icon(Icon::Check)
+                .step(
+                    Step::new("Draft")
+                        .columns(2)
+                        .schema((TextInput::new(Post::title), TextInput::new(Post::slug))),
+                )
+                .step(Step::new("Schedule").schema((Toggle::new(Post::published),)))
+                .step(Step::new("Promote").schema((Toggle::new(Post::featured),))),)),
+            json!({}),
+            vec![
+                text("Draft"),
+                text("Promote"),
+                role("switch", "Published"),
+                role_named("button", "forms.wizard.next"),
+            ],
+        ),
+        form(
+            "a form with a table of contents, at its own width",
+            Operation::Create,
+            Form::<Post>::new()
+                .max_width(Width::FourExtraLarge)
+                .table_of_contents()
+                .components((
+                    Section::new("Content").schema((TextInput::new(Post::title),)),
+                    Section::new("Publishing").schema((Toggle::new(Post::published),)),
+                )),
+            json!({}),
+            vec![
+                role_named("navigation", "forms.table_of_contents"),
+                role("link", "Content"),
+                role("link", "Publishing"),
+                role("heading", "Content"),
+            ],
+        ),
+    ]
+}
+
 fn text_entry() -> Vec<Value> {
     vec![
         with_props(
@@ -2594,6 +2750,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "form-layouts",
             "A form's Section, Grid, Group, Fieldset, Callout, Tabs and Tab, Wizard and Step, and an entry in a form.",
             layouts(),
+        ),
+        (
+            "layout-options",
+            "Flex, FusedGroup, EmptyState and the primes, and the options of Section, Tabs, Wizard, Callout and Form.",
+            layout_options(),
         ),
         (
             "section-actions",

@@ -1,14 +1,15 @@
 use super::{
-    LayoutChild, at_least_one, bind_children, children_entries, children_fields, children_schema, hide_children,
-    hide_within, infolist_entries, infolist_schema,
+    Layout, LayoutChild, Shown, at_least_one, bind_children, children_actions, children_entries, children_fields,
+    children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
 };
+use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
-use crate::form::{Condition, Field, FieldAccess, FormComponent, IntoComponents, Operation};
+use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
 /// Holds components without any chrome, to lay them out in its own columns, place them in its
-/// parent's grid, or show and hide them together. It lays them out in one column unless
-/// [`columns`](Self::columns) sets more.
+/// parent's grid or [`Flex`](crate::form::Flex) row, or show and hide them together. It lays them
+/// out in one column unless [`columns`](Self::columns) sets more.
 ///
 /// ```ignore
 /// Group::new()
@@ -17,9 +18,9 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 ///     .schema((DateTimePicker::new(Post::published_at), Toggle::new(Post::featured)))
 /// ```
 ///
-/// Its fields are hidden wherever it is: on the pages of its [`hidden_on`](Self::hidden_on), and
-/// while its conditions hide it. A field it hides submits nothing, so the server neither validates
-/// nor writes it.
+/// Its fields are hidden wherever it is: on the pages of its [`hidden_on`](Self::hidden_on), while
+/// its conditions hide it, and from the users its [`visible_to`](Self::visible_to) denies. A field
+/// it hides submits nothing, so the server neither validates nor writes it.
 ///
 /// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
 /// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
@@ -29,7 +30,8 @@ pub struct Group<C: ?Sized> {
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
     inline_label: bool,
-    visibility: Visibility,
+    grow: Option<bool>,
+    shown: Shown,
     components: Vec<Box<C>>,
 }
 
@@ -41,7 +43,8 @@ impl<C: ?Sized> Group<C> {
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
             inline_label: false,
-            visibility: Visibility::default(),
+            grow: None,
+            shown: Shown::default(),
             components: Vec::new(),
         }
     }
@@ -80,13 +83,21 @@ impl<C: ?Sized> Group<C> {
         self
     }
 
+    /// Keeps the group at the fixed width of an aside in its [`Flex`](crate::form::Flex) row,
+    /// rather than taking the room that the row leaves.
+    pub fn without_grow(mut self) -> Self {
+        self.grow = Some(false);
+        self
+    }
+
     pub(super) fn to_builtin(&self, children: Vec<schema::Component>) -> schema::Group {
         schema::Group {
             columns: self.columns,
             column_span: self.column_span,
             column_start: self.column_start,
             inline_label: self.inline_label,
-            visibility: self.visibility.clone(),
+            visibility: self.shown.visibility.clone(),
+            grow: self.grow,
             children,
         }
     }
@@ -96,36 +107,23 @@ impl<C: LayoutChild + ?Sized> Group<C> {
     /// Adds components after the ones the group already has, as [`Form::components`](crate::form::Form::components) does.
     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
         let mut components = components.into_components();
-        hide_children(&mut components, &self.visibility);
+        hide_children(&mut components, &self.shown.visibility);
         self.components.extend(components);
         self
     }
+}
 
-    /// Hides the group and its components on the create, edit or View page.
-    pub fn hidden_on(self, operation: Operation) -> Self {
-        self.hide(Visibility {
-            hidden_on: vec![operation],
-            ..Visibility::default()
-        })
+impl<C: LayoutChild + ?Sized> Layout for Group<C> {
+    fn shown(&mut self) -> &mut Shown {
+        &mut self.shown
     }
 
-    /// Hides the group, and the components it holds, wherever `layout` does.
-    pub(super) fn hide(mut self, layout: Visibility) -> Self {
-        self.add_visibility(&layout);
-        self
-    }
-
-    fn add_visibility(&mut self, layout: &Visibility) {
-        let visibility = &mut self.visibility;
-        hide_within(
-            &mut visibility.hidden_on,
-            &mut visibility.visible_when,
-            &mut visibility.hidden_when,
-            layout,
-        );
+    fn hide_children(&mut self, layout: &Visibility) {
         hide_children(&mut self.components, layout);
     }
 }
+
+visibility!(Group, "group");
 
 impl<C: ?Sized> Default for Group<C> {
     fn default() -> Self {
@@ -134,26 +132,12 @@ impl<C: ?Sized> Default for Group<C> {
 }
 
 impl<M: 'static> Group<dyn FormComponent<M>> {
-    /// Shows the group and its components only while `condition` holds over the form's live values,
-    /// as a field's [`visible_when`](crate::form::TextInput::visible_when) does. Each call adds a
-    /// condition that must hold.
-    pub fn visible_when(self, condition: Condition<M>) -> Self {
-        self.hide(Visibility {
-            visible_when: Some(condition.into()),
-            ..Visibility::default()
-        })
-    }
-
-    /// Hides the group and its components while `condition` holds, as
-    /// [`visible_when`](Self::visible_when) shows them. Each call adds a condition that hides them.
-    pub fn hidden_when(self, condition: Condition<M>) -> Self {
-        self.hide(Visibility {
-            hidden_when: Some(condition.into()),
-            ..Visibility::default()
-        })
-    }
-
+    /// The group's components as one user may see them, or `None` when the user may see neither the
+    /// group nor any of them.
     pub(super) fn children_schema(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+        if self.shown.is_denied(access) {
+            return None;
+        }
         children_schema(&self.components, access)
     }
 
@@ -165,14 +149,19 @@ impl<M: 'static> Group<dyn FormComponent<M>> {
         children_entries(&self.components)
     }
 
-    pub(super) fn children_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
-        super::children_actions(&self.components)
+    pub(super) fn children_actions(&self) -> Vec<&FormActionEntry> {
+        children_actions(&self.components)
+    }
+
+    pub(super) fn children_restrictions(&self) -> Vec<Restriction<'_>> {
+        let own = self.shown.restriction(self.children_fields());
+        own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 }
 
 impl<M: 'static> FormComponent<M> for Group<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
-        self.to_builtin(self.children_schema(&FieldAccess::default()).unwrap_or_default())
+        self.to_builtin(children_schema(&self.components, &FieldAccess::default()).unwrap_or_default())
             .into()
     }
 
@@ -186,15 +175,19 @@ impl<M: 'static> FormComponent<M> for Group<dyn FormComponent<M>> {
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
-        self.add_visibility(layout);
+        self.hide(layout);
     }
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         self.children_entries()
     }
 
-    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
-        super::children_actions(&self.components)
+    fn form_actions(&self) -> Vec<&FormActionEntry> {
+        self.children_actions()
+    }
+
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        self.children_restrictions()
     }
 }
 
@@ -214,7 +207,7 @@ impl<M: 'static> InfolistComponent<M> for Group<dyn InfolistComponent<M>> {
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
-        self.add_visibility(layout);
+        self.hide(layout);
     }
 
     fn bind_relations(&mut self, relations: &[EntryRelation<M>]) {
@@ -231,7 +224,7 @@ mod tests {
     use serde_json::{Map, Value, json};
 
     use super::*;
-    use crate::form::{Form, Section, TextInput, Toggle, field};
+    use crate::form::{Form, Operation, Section, TextInput, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     fn object(value: Value) -> Map<String, Value> {
@@ -259,8 +252,10 @@ mod tests {
                 ],
             })
         );
-        let plain = serde_json::to_value(Group::<dyn FormComponent<Post>>::new().columns(0).to_schema()).unwrap();
+        let plain = Group::<dyn FormComponent<Post>>::new().columns(0).without_grow();
+        let plain = serde_json::to_value(plain.to_schema()).unwrap();
         assert_eq!(plain["columns"], json!({ "sm": 1 }));
+        assert_eq!(plain["grow"], json!(false));
     }
 
     #[test]

@@ -25,12 +25,12 @@ import {
     type FieldComponent,
     type FieldState,
     type FileUrls,
+    type Flex,
     type FormField,
     type FormStore,
     type LayoutComponent,
     type Operation,
     type OptionLabels,
-    type Step,
     type Tab,
 } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
@@ -61,7 +61,11 @@ import * as toggle from '@/components/fields/toggle';
 import * as toggleButtons from '@/components/fields/toggle-buttons';
 import { HostComponent, UnknownComponent } from '@/components/host-component';
 import * as callout from '@/components/layouts/callout';
+import * as content from '@/components/layouts/content';
 import * as fieldset from '@/components/layouts/fieldset';
+import * as flex from '@/components/layouts/flex';
+import * as fusedGroup from '@/components/layouts/fused-group';
+import { TableOfContents } from '@/components/layouts/table-of-contents';
 import * as tabs from '@/components/layouts/tabs';
 import * as wizard from '@/components/layouts/wizard';
 import { Field, FieldError } from '@/components/ui/field';
@@ -86,10 +90,14 @@ type Props = {
      * holds. A form without it, such as an action's, can't upload.
      */
     files?: { resource: string; urls?: FileUrls };
+    /** Whether the form lists its sections above its components, with a link to each (`Form::table_of_contents`). */
+    tableOfContents?: boolean;
+    /** Whether the form is a page's, whose sections then reach the screen's edges below the `sm` breakpoint. */
+    fillsPage?: boolean;
 };
 
 /** What every component of the form renders with, inside layouts or not: its columns at each breakpoint. */
-type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files'>> & {
+type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files' | 'tableOfContents' | 'fillsPage'>> & {
     columns: grid.Responsive<number>;
     recordKey?: string;
     files?: Props['files'];
@@ -97,6 +105,12 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files'>> & {
     idPrefix?: string;
     /** Whether a layout around the components puts their fields' labels beside their inputs. */
     inlineLabel?: boolean;
+    /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
+    nested?: boolean;
+    /** Whether a section among the components reaches the screen's edges below `sm`. */
+    fillsPage?: boolean;
+    /** Whether the fields are fused into one control, where each one's label is for screen readers alone. */
+    fused?: boolean;
 };
 
 const formColumns: Breakpoints<number> = { sm: 2 };
@@ -120,12 +134,13 @@ const CodeEditorField = lazy(() =>
  * Renders the store's form. Each field shows its value in the store and writes it back, and the store evaluates the
  * fields' `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen` as the user edits it, without a request. A
  * conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
- * validate it. Layouts nest components in their `children`, whose fields the form submits as its own. Entries show
- * the record's value under their name, and submit nothing. The host's fields and entries render the components that its
- * asset modules register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails
- * validation focuses the first invalid field. A live field sends the form's state to the server as it changes, and
- * shows what its `after_state_updated` answers: the values it set, and the options of a select it replaced. A field's
- * actions and a row of actions run on the store's state (see `FormStore.runAction`).
+ * validate it. Layouts nest components in their `children`, whose fields the form submits as its own, and a layout
+ * hides while its conditions hide it or every one of its components hides. Entries show the record's value under
+ * their name, and submit nothing. The host's fields and entries render the components that its asset modules
+ * register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails validation
+ * focuses the first invalid field. A live field sends the form's state to the server as it changes, and shows what its
+ * `after_state_updated` answers: the values it set, and the options of a select it replaced. A field's actions, a row
+ * of actions, and a section's and a callout's actions run on the store's state (see `FormStore.runAction`).
  */
 export function FormRenderer({
     store,
@@ -135,8 +150,10 @@ export function FormRenderer({
     columns = formColumns,
     recordKey,
     files,
+    tableOfContents,
+    fillsPage,
 }: Props) {
-    const context = {
+    const context: Context = {
         store,
         resourceUrl,
         optionLabels,
@@ -144,39 +161,56 @@ export function FormRenderer({
         columns: grid.gridColumns(columns),
         recordKey,
         files,
+        fillsPage,
     };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
+    const form = (
+        <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
+            <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+        </grid.GridLayout>
+    );
     return (
         <FormActionsProvider value={store}>
-            <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
-                <Items components={store.components} columns={context.columns} fallback="full" context={context} />
-            </grid.GridLayout>
+            {tableOfContents ? (
+                <div className="flex flex-col gap-6">
+                    <TableOfContents headings={sectionHeadings(store.components, context)} />
+                    {form}
+                </div>
+            ) : (
+                form
+            )}
         </FormActionsProvider>
     );
 }
 
 /**
  * The components of a grid of `columns` columns at each breakpoint. Each spans its `columnSpan`, or else `fallback`,
- * from its `columnStart`.
+ * from its `columnStart`. In the row of a `flex`, each takes its place in the row instead.
  */
 function Items({
     components,
     columns,
     fallback,
     context,
+    flex: row,
 }: {
     components: AnyComponent[];
     columns: grid.Responsive<number>;
     fallback: ColumnSpan;
     context: Context;
+    flex?: Flex;
 }) {
     const { operation, states } = context.store;
+    const place = (component: AnyComponent) =>
+        row
+            ? { className: flex.flexItem(row, component as { grow?: boolean | null }), style: undefined }
+            : grid.gridItem(columns, isBuiltin(component) ? placement(component) : component, fallback);
     return shownComponents(components, operation).map((component, index) => {
         if (isCustomField(component)) {
             const state = states.get(component.name) ?? settled;
-            const span = grid.gridItem(columns, component, fallback);
+            const span = place(component);
             return (
                 <div
                     key={component.name}
@@ -185,7 +219,7 @@ function Items({
                     style={span.style}
                 >
                     <HostField
-                        component={onPage(component, operation, state.required)}
+                        component={inGroup(onPage(component, operation, state.required), context)}
                         state={state}
                         context={context}
                     />
@@ -193,7 +227,7 @@ function Items({
             );
         }
         if (isCustomEntry(component)) {
-            const span = grid.gridItem(columns, component, fallback);
+            const span = place(component);
             return (
                 <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
                     <EntryView
@@ -211,13 +245,14 @@ function Items({
                 </div>
             );
         }
-        const span = grid.gridItem(columns, placement(component), fallback);
-        // A layout or a callout that its conditions hide stays mounted, as its fields, which carry the conditions too.
+        const span = place(component);
+        // A layout or a content component that its conditions hide stays mounted, as its fields, which carry the
+        // conditions too.
         if (isLayout(component)) {
             return (
                 <div
                     key={`layout-${index}`}
-                    hidden={isHiddenByConditions(component, context.store.submitted)}
+                    hidden={isHidden(component, context)}
                     className={cn('min-w-0', span.className)}
                     style={span.style}
                 >
@@ -240,11 +275,7 @@ function Items({
                     className={cn('min-w-0', span.className)}
                     style={span.style}
                 >
-                    {component.component === 'Callout' ? (
-                        <callout.CalloutView component={component} />
-                    ) : (
-                        <ActionsRow component={component} />
-                    )}
+                    <Content component={component} />
                 </div>
             );
         }
@@ -270,7 +301,7 @@ function Items({
                 style={span.style}
             >
                 <BuiltinField
-                    component={onPage(component, operation, state.required)}
+                    component={inGroup(onPage(component, operation, state.required), context)}
                     state={state}
                     context={context}
                 />
@@ -280,16 +311,38 @@ function Items({
 }
 
 /**
- * A section's, a tab's and a wizard step's components are laid out in the form's columns, and those of a grid, a group
- * or a fieldset in its own, taking one column each by default. A group has no chrome.
+ * A section's, a tab's and a wizard step's components are laid out in the form's columns unless they set their own,
+ * and those of a grid, a group, a fieldset or fused fields in their own, taking one column each by default. A flex
+ * puts its components in a row, a group has no chrome, and a section inside a card is drawn flat.
  */
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
     const { operation, errors } = context.store;
-    const formColumns = (children: AnyComponent[]) => (
-        <grid.GridLayout columns={context.columns}>
-            <Items components={children} columns={context.columns} fallback="full" context={context} />
-        </grid.GridLayout>
-    );
+    const laidOut = (
+        children: AnyComponent[],
+        own: Breakpoints<number> | undefined,
+        context: Context,
+        className?: string,
+    ) => {
+        const columns = own && Object.keys(own).length > 0 ? grid.gridColumns(own) : context.columns;
+        return (
+            <grid.GridLayout columns={columns} className={className}>
+                <Items
+                    components={children}
+                    columns={columns}
+                    fallback={columns === context.columns ? 'full' : 1}
+                    context={context}
+                />
+            </grid.GridLayout>
+        );
+    };
+    const ownColumns = (children: AnyComponent[], columns: Breakpoints<number> | undefined, inner = context) => {
+        const all = grid.gridColumns(columns ?? {});
+        return (
+            <grid.GridLayout columns={all}>
+                <Items components={children} columns={all} fallback={1} context={inner} />
+            </grid.GridLayout>
+        );
+    };
     const invalidFields = (children: AnyComponent[]) =>
         shownFields(children, operation).filter(({ name }) => hasError(errors, name)).length;
     switch (component.component) {
@@ -302,51 +355,81 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                     invalid={invalidFields(component.children) > 0}
                     onSave={saveAlone && (() => saveAlone(fields))}
                     saving={processing || uploading}
+                    nested={context.nested}
+                    fillsPage={context.fillsPage}
                 >
-                    {formColumns(component.children)}
+                    {laidOut(component.children, component.columns, { ...context, nested: true, fillsPage: false })}
                 </section.SectionLayout>
             );
         }
         case 'Grid':
-        case 'Group': {
-            const columns = grid.gridColumns(component.columns ?? {});
+        case 'Group':
+            return ownColumns(component.children, component.columns);
+        case 'Flex':
             return (
-                <grid.GridLayout columns={columns}>
-                    <Items components={component.children} columns={columns} fallback={1} context={context} />
-                </grid.GridLayout>
+                <flex.FlexLayout component={component}>
+                    <Items
+                        components={component.children}
+                        columns={context.columns}
+                        fallback="full"
+                        context={context}
+                        flex={component}
+                    />
+                </flex.FlexLayout>
             );
-        }
-        case 'Fieldset': {
-            const columns = grid.gridColumns(component.columns);
+        case 'Fieldset':
             return (
                 <fieldset.FieldsetLayout component={component}>
-                    <grid.GridLayout columns={columns}>
-                        <Items components={component.children} columns={columns} fallback={1} context={context} />
-                    </grid.GridLayout>
+                    {ownColumns(component.children, component.columns, { ...context, fillsPage: false })}
                 </fieldset.FieldsetLayout>
             );
+        case 'FusedGroup': {
+            const fused = { ...context, fused: true, fillsPage: false };
+            return (
+                <fusedGroup.FusedGroupLayout
+                    component={component}
+                    errors={shownFields(component.children, operation).flatMap(({ name }) =>
+                        hasError(errors, name) ? [errors[name]] : [],
+                    )}
+                >
+                    {ownColumns(component.children, component.columns ?? { default: component.children.length }, fused)}
+                </fusedGroup.FusedGroupLayout>
+            );
         }
-        case 'Tabs':
+        case 'Tabs': {
+            const contained = component.contained ?? true;
+            const inner = contained ? { ...context, nested: true, fillsPage: false } : context;
             return (
                 <tabs.TabsLayout
                     component={component}
-                    tabs={component.children
-                        .filter((child): child is BuiltinComponent & Tab => child.component === 'Tab')
-                        .map((tab) => ({ tab, errors: invalidFields(tab.children) }))}
-                    renderTab={(tab) => formColumns(tab.children)}
+                    tabs={shownComponents(component.children as AnyComponent[], operation)
+                        .filter(
+                            (child): child is Extract<BuiltinComponent, { component: 'Tab' }> =>
+                                child.component === 'Tab',
+                        )
+                        .filter((tab) => !isHidden(tab, context))
+                        .map((tab) => ({ tab, errors: invalidFields(tab.children), count: badgeCount(tab, context) }))}
+                    renderTab={(tab) => laidOut(tab.children, tab.columns, inner)}
                 />
             );
+        }
         case 'Wizard':
             return (
                 <wizard.WizardLayout
-                    steps={component.children
-                        .filter((child): child is BuiltinComponent & Step => child.component === 'Step')
+                    component={component}
+                    operation={operation}
+                    steps={shownComponents(component.children as AnyComponent[], operation)
+                        .filter(
+                            (child): child is Extract<BuiltinComponent, { component: 'Step' }> =>
+                                child.component === 'Step',
+                        )
+                        .filter((step) => !isHidden(step, context))
                         .map((step) => ({
                             step,
                             fields: shownFields(step.children, operation).map(({ name }) => name),
                             errors: invalidFields(step.children),
                         }))}
-                    renderStep={(step) => formColumns(step.children)}
+                    renderStep={(step) => laidOut(step.children, step.columns, context)}
                     validate={context.store.validate}
                     validating={context.store.validating}
                     processing={context.store.processing}
@@ -357,7 +440,29 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         // Only tabs and a wizard hold a tab and a step, so one anywhere else shows its components as they are.
         case 'Tab':
         case 'Step':
-            return formColumns(component.children);
+            return laidOut(component.children, component.columns, context);
+        default:
+            return unreachable(component);
+    }
+}
+
+/** A content component: a callout, a row of actions, a placeholder, or a prime. */
+function Content({ component }: { component: ContentComponent }) {
+    switch (component.component) {
+        case 'Callout':
+            return <callout.CalloutView component={component} />;
+        case 'Actions':
+            return <ActionsRow actions={component.actions} />;
+        case 'EmptyState':
+            return <content.EmptyStateView component={component} />;
+        case 'Text':
+            return <content.TextView component={component} />;
+        case 'Icon':
+            return <content.IconView component={component} />;
+        case 'Image':
+            return <content.ImageView component={component} />;
+        case 'UnorderedList':
+            return <content.UnorderedListView component={component} />;
         default:
             return unreachable(component);
     }
@@ -390,6 +495,45 @@ function useRangeEnd(component: PickerComponent, context: Context) {
 /** Where a built-in sits in its parent's grid. A tab and a step have no place of their own. */
 function placement(component: BuiltinComponent) {
     return component.component === 'Tab' || component.component === 'Step' ? {} : component;
+}
+
+/**
+ * Whether the page hides `component` now: a field that its state hides, a layout or a content component that its
+ * conditions hide, and a layout every one of whose components hides, so that no empty layout shows.
+ */
+function isHidden(component: AnyComponent, context: Context): boolean {
+    const { states, submitted, operation } = context.store;
+    if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
+    if (!isBuiltin(component) || isEntry(component)) return false;
+    if (isContent(component)) return isHiddenByConditions(component, submitted);
+    if (isLayout(component)) {
+        if (isHiddenByConditions(component, submitted)) return true;
+        const children = shownComponents(component.children, operation);
+        return component.children.length > 0 && children.every((child) => isHidden(child, context));
+    }
+    if (component.component === 'Hidden') return true;
+    return states.get(component.name)?.hidden ?? false;
+}
+
+/** The headings of the sections that show, in the form's order, inside layouts or not. */
+function sectionHeadings(components: AnyComponent[], context: Context): string[] {
+    return shownComponents(components, context.store.operation).flatMap((component) => {
+        if (!isBuiltin(component) || !isLayout(component) || isHidden(component, context)) return [];
+        const inner = sectionHeadings(component.children, context);
+        return component.component === 'Section' ? [component.heading, ...inner] : inner;
+    });
+}
+
+/** How many items the relationship field that a tab's `badgeCount` names holds now, as the user picks them. */
+function badgeCount(tab: Tab, context: Context) {
+    if (!tab.badgeCount) return undefined;
+    const value = context.store.values[tab.badgeCount];
+    return Array.isArray(value) ? value.length : 0;
+}
+
+/** The field as a group around it shows it: fused fields keep their labels for screen readers alone. */
+function inGroup<C extends FormField>(component: C, context: Context): C {
+    return context.fused ? { ...component, hiddenLabel: true } : component;
 }
 
 function BuiltinField({
@@ -504,7 +648,14 @@ function BuiltinField({
                                 components={component.children}
                                 columns={columns}
                                 fallback={1}
-                                context={{ ...context, store: item, idPrefix }}
+                                context={{
+                                    ...context,
+                                    store: item,
+                                    idPrefix,
+                                    nested: true,
+                                    fillsPage: false,
+                                    fused: false,
+                                }}
                             />
                         </grid.GridLayout>
                     )}
@@ -525,7 +676,14 @@ function BuiltinField({
                                     components={block.children}
                                     columns={columns}
                                     fallback={1}
-                                    context={{ ...context, store: item, idPrefix }}
+                                    context={{
+                                        ...context,
+                                        store: item,
+                                        idPrefix,
+                                        nested: true,
+                                        fillsPage: false,
+                                        fused: false,
+                                    }}
                                 />
                             </grid.GridLayout>
                         );
