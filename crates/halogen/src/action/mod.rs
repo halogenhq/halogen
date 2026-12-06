@@ -1189,7 +1189,7 @@ impl<R: ModelResource> RecordAction<R> {
             modal.option_labels = relationships.labels(user, components, &values).await?;
             modal.fill = Some(values);
         }
-        self.record_modal.apply(&mut modal, record, attributes).await?;
+        self.record_modal.apply(&mut modal, user, record, attributes).await?;
         Ok(modal)
     }
 

@@ -2631,7 +2631,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// is on the record for `user`. The record is projected, with its version and the
             /// states of the form's entries that `operation`'s page shows, or on the View page of a
             /// resource with an infolist, only its route key, its title and the states of the
-            /// infolist's entries outside lazy sections. The user may `view` the record when `can_view`.
+            /// infolist's entries outside lazy sections, with the infolist as the user may see it on
+            /// the record. The user may `view` the record when `can_view`.
             async fn form_record(
                 resource: &#resource,
                 user: &#user,
@@ -2643,15 +2644,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     Value::Object(attributes) => attributes,
                     _ => Map::new(),
                 };
-                let (mut record, entries) = match (operation, &resource.infolist) {
+                let (mut record, entries, infolist) = match (operation, &resource.infolist) {
                     (::halogen::form::Operation::View, ::core::option::Option::Some(infolist)) => {
+                        let access = infolist_access(resource, user, model, infolist).await?;
                         let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
                         let keys = ::core::iter::once(<ResourceModel as ::laravel::model::Model>::META.route_key)
                             .chain(title.as_deref());
                         let record: Map<::std::string::String, Value> = keys
                             .filter_map(|key| ::core::option::Option::Some((key.into(), attributes.get(key)?.clone())))
                             .collect();
-                        (Value::Object(record), infolist.entry_states(model, &attributes).await?)
+                        let entries = infolist.entry_states(model, &attributes, &access).await?;
+                        (Value::Object(record), entries, ::core::option::Option::Some(infolist.to_schema_for(&access)))
                     }
                     _ => {
                         let entries = resource.form.entry_states(operation, model, &attributes)?;
@@ -2660,7 +2663,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #add_version
                         #link_record
                         #mutate_before_fill
-                        (record, entries)
+                        (record, entries, ::core::option::Option::None)
                     }
                 };
                 if let Value::Object(record) = &mut record {
@@ -3403,6 +3406,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             importer: self.import.as_ref().map(|import| import.to_schema(&self.form)),
                             ..table.to_schema()
                         };
+                        if let ::core::option::Option::Some(infolist) = &self.infolist {
+                            schema.infolist = ::core::option::Option::Some(infolist.to_schema_for(&infolist.access(user).await?));
+                        }
                         #filter_relationship_options
                         ::core::result::Result::Ok(schema)
                     })
@@ -3541,7 +3547,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let Value::Object(attributes) = to_json(&model)? else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
-                        infolist.lazy_entry_states(section, &model, &attributes).await
+                        let access = infolist.access_to(user, &model).await?;
+                        infolist.lazy_entry_states(section, &model, &attributes, &access).await
                     })
                 }
 
@@ -4125,6 +4132,17 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         }
 
         #bulk_items
+
+        /// What `user` may see of the View page's infolist on `model`, whose entries' suffix actions
+        /// are among the resource's record actions and its View page's header's.
+        async fn infolist_access(
+            resource: &#resource,
+            user: &#user,
+            model: &ResourceModel,
+            infolist: &::halogen::entries::Infolist<ResourceModel>,
+        ) -> ::laravel::Result<::halogen::entries::InfolistAccess> {
+            infolist.access_on(user, model, &[&resource.record_actions, &resource.view_actions]).await
+        }
     };
     Mode {
         items,
@@ -4222,6 +4240,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 action_states,
                 can_view,
                 locked_form,
+                infolist,
             })
         },
         can_view,

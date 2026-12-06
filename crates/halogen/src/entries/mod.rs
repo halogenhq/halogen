@@ -2,10 +2,13 @@
 //! [`Infolist`] lays them out on its View page, and a form shows them beside its fields, where they
 //! are never validated, dehydrated or written.
 
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 
+use laravel::auth::Ability;
 use serde_json::{Map, Value};
 
+use crate::action::{ActionName, UrlAction};
+use crate::form::field::FieldAbility;
 use crate::form::{OPERATIONS, hide_within};
 use crate::i18n::Label;
 use crate::model_column::label_for;
@@ -14,6 +17,8 @@ pub use crate::schema::Alignment;
 use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
 use crate::url::is_safe_url;
 
+mod code_entry;
+mod color_entry;
 mod icon_entry;
 mod image_entry;
 mod infolist;
@@ -22,12 +27,14 @@ mod relation;
 mod repeatable_entry;
 mod text_entry;
 
+pub use code_entry::CodeEntry;
+pub use color_entry::ColorEntry;
 pub use icon_entry::IconEntry;
 pub use image_entry::ImageEntry;
-pub use infolist::{Infolist, InfolistComponent, InfolistEntry};
+pub use infolist::{Infolist, InfolistAccess, InfolistComponent, InfolistEntry};
 pub use key_value_entry::KeyValueEntry;
 pub use relation::EntryRelation;
-pub use repeatable_entry::{MAX_ITEMS_FOR_PROCESSING, RepeatableEntry};
+pub use repeatable_entry::{EntryItems, MAX_ITEMS_FOR_PROCESSING, RepeatableEntry, TableColumn};
 pub use text_entry::{EntryList, TextEntry};
 
 /// A component that shows a value of the record of the model `M`. The page receives the value in
@@ -39,6 +46,20 @@ pub trait Entry<M>: Send + Sync {
 
     /// Whether the entry is hidden on `operation`'s page, which then receives no value of it.
     fn is_hidden_on(&self, operation: Operation) -> bool;
+
+    /// Whether `user` may see the entry, by the policy method of its `visible_to`. A user it denies
+    /// receives neither the entry nor its value.
+    fn is_visible_to<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, bool> {
+        let _ = user;
+        Box::pin(async { Ok(true) })
+    }
+
+    /// Whether the entry shows on `record`, by its `visible` closure. A record it hides sends
+    /// neither the entry nor its value.
+    fn is_visible_on(&self, record: &M) -> bool {
+        let _ = record;
+        true
+    }
 
     /// The value the entry shows of `record`, whose `attributes` are the record as its model
     /// serializes it. A repeatable entry fails with a `413` when it holds more items than it
@@ -56,11 +77,27 @@ pub trait Entry<M>: Send + Sync {
     /// `http`, `https`, `mailto` or `tel`.
     fn url(&self, record: &M) -> Option<String>;
 
+    /// The action beside the entry's value on `record`, if it has one.
+    fn suffix_action(&self, record: &M) -> Option<SuffixAction> {
+        let _ = record;
+        None
+    }
+
     /// The relation that the entry shows, which the View page loads with the record: a relationship
     /// entry's relation method, by its type.
     fn relation(&self) -> Option<TypeId> {
         None
     }
+}
+
+/// What an entry's suffix action is on a record, which [`Entry::suffix_action`] gives.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SuffixAction {
+    /// An action of the resource, by name, which the View page finds among the resource's record
+    /// actions and its header's, with its state on the record.
+    Named(&'static str),
+    /// A URL action, with its state on the record.
+    Shown(Box<schema::EntryAction>),
 }
 
 /// What `entries` show of `record` on `operation`'s page, which receives nothing of those it hides.
@@ -101,8 +138,20 @@ type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
 /// What a state entry computes from the record, as JSON.
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
 
-/// What every entry has: its name, label and placement, the pages that show it, and where its value
-/// and URL come from. An entry type holds it as `entry`, and [`entry!`] gives the type its modifiers.
+/// A closure that says whether a record shows an entry.
+type VisibleFn<M> = dyn Fn(&M) -> bool + Send + Sync;
+
+/// The action that an entry shows beside its value.
+enum Suffix<M> {
+    /// An action of the resource, by name.
+    Named(&'static str),
+    /// A URL action, which the entry holds.
+    Url(UrlAction<M>),
+}
+
+/// What every entry has: its name, label and placement, the pages, users and records that show it,
+/// where its value and URL come from, and the action beside it. An entry type holds it as `entry`,
+/// and [`entry!`] gives the type its modifiers.
 pub(crate) struct EntryBase<M> {
     name: &'static str,
     label: Option<Label>,
@@ -110,6 +159,8 @@ pub(crate) struct EntryBase<M> {
     inline_label: bool,
     hidden_on: Vec<Operation>,
     visible_on: Vec<Operation>,
+    visible_to: Option<FieldAbility>,
+    visible: Option<Box<VisibleFn<M>>>,
     placeholder: Option<String>,
     helper_text: Option<String>,
     tooltip: Option<String>,
@@ -119,6 +170,7 @@ pub(crate) struct EntryBase<M> {
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
     state: Option<State<M>>,
+    suffix: Option<Suffix<M>>,
 }
 
 impl<M> EntryBase<M> {
@@ -131,6 +183,8 @@ impl<M> EntryBase<M> {
             inline_label: false,
             hidden_on: Vec::new(),
             visible_on: Vec::new(),
+            visible_to: None,
+            visible: None,
             placeholder: None,
             helper_text: None,
             tooltip: None,
@@ -140,6 +194,7 @@ impl<M> EntryBase<M> {
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
             state: None,
+            suffix: None,
         }
     }
 
@@ -185,6 +240,18 @@ impl<M> EntryBase<M> {
         push_once(&mut self.visible_on, operation);
     }
 
+    pub(crate) fn set_visible_to<U, A, Mk>(&mut self, ability: A)
+    where
+        U: Send + Sync + 'static,
+        A: Ability<U, (), Mk> + 'static,
+    {
+        self.visible_to = Some(FieldAbility::new(ability));
+    }
+
+    pub(crate) fn set_visible(&mut self, visible: Box<VisibleFn<M>>) {
+        self.visible = Some(visible);
+    }
+
     pub(crate) fn set_placeholder(&mut self, placeholder: String) {
         self.placeholder = Some(placeholder);
     }
@@ -217,6 +284,21 @@ impl<M> EntryBase<M> {
         self.column_start = start;
     }
 
+    pub(crate) fn set_suffix_action<A: ActionName>(&mut self) {
+        self.suffix = Some(Suffix::Named(A::NAME));
+    }
+
+    #[track_caller]
+    pub(crate) fn set_suffix_url_action(&mut self, action: UrlAction<M>) {
+        assert!(
+            action.has_url(),
+            "the `{}` entry's suffix action `{}` has no URL: give it one with `url`",
+            self.name,
+            action.name
+        );
+        self.suffix = Some(Suffix::Url(action));
+    }
+
     /// Whether `operation`'s page leaves the entry out, through `hidden_on` or `visible_on`.
     pub(crate) fn is_hidden_on(&self, operation: Operation) -> bool {
         self.hidden_on.contains(&operation) || (!self.visible_on.is_empty() && !self.visible_on.contains(&operation))
@@ -226,6 +308,29 @@ impl<M> EntryBase<M> {
     /// the layout itself while its conditions hide it.
     pub(crate) fn hide_with(&mut self, layout: &Visibility) {
         hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
+    }
+
+    pub(crate) async fn is_visible_to(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+        match &self.visible_to {
+            Some(ability) => ability.allows(user).await,
+            None => Ok(true),
+        }
+    }
+
+    pub(crate) fn is_visible_on(&self, record: &M) -> bool {
+        self.visible.as_ref().is_none_or(|visible| visible(record))
+    }
+
+    /// Panics when the entry shows or acts on the View page alone, as `visible_to`, `visible` and a
+    /// suffix action do, since a form shows its entries to every user who opens it.
+    #[track_caller]
+    pub(crate) fn assert_in_form(&self) {
+        assert!(
+            self.visible_to.is_none() && self.visible.is_none() && self.suffix.is_none(),
+            "the `{}` entry's `visible_to`, `visible` and suffix action apply on the View page: put it in the \
+             resource's `infolist()`, or hide it from a form with a layout's `visible_to`",
+            self.name
+        );
     }
 
     /// The value the entry shows of `record`: what its state computes, or else the attribute of its
@@ -242,6 +347,15 @@ impl<M> EntryBase<M> {
             .as_ref()
             .and_then(|url| url(record))
             .filter(|url| is_safe_url(url))
+    }
+
+    pub(crate) fn suffix_action(&self, record: &M) -> Option<SuffixAction> {
+        match self.suffix.as_ref()? {
+            Suffix::Named(name) => Some(SuffixAction::Named(name)),
+            Suffix::Url(action) => action
+                .on_record(record)
+                .map(|shown| SuffixAction::Shown(Box::new(shown))),
+        }
     }
 
     pub(crate) fn to_schema(&self) -> schema::EntryBase {
@@ -261,6 +375,7 @@ impl<M> EntryBase<M> {
             should_open_url_in_new_tab: self.open_url_in_new_tab,
             column_span: self.column_span,
             column_start: self.column_start,
+            suffix_action: None,
         }
     }
 }
@@ -318,7 +433,8 @@ macro_rules! entry {
                 self
             }
 
-            /// Shows the label beside the value rather than above it.
+            /// Shows the label beside the value rather than above it, in a column of labels that
+            /// keeps the values of the infolist's inline entries in line.
             pub fn inline_label(mut self) -> Self {
                 self.entry.set_inline_label();
                 self
@@ -334,6 +450,27 @@ macro_rules! entry {
             /// and hides it on the others, as [`hidden_on`](Self::hidden_on) does.
             pub fn visible_on(mut self, operation: $crate::schema::Operation) -> Self {
                 self.entry.show_on(operation);
+                self
+            }
+
+            /// Shows the entry only to the users that `ability` allows, a `#[policy]` method without
+            /// a record such as `PostPolicy::view_fee`. For any other user, the View page leaves the
+            /// entry out, and the server never sends its value. It applies in an infolist: a form
+            /// that holds the entry fails the panel's boot.
+            pub fn visible_to<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            where
+                U: Send + Sync + 'static,
+            {
+                self.entry.set_visible_to(ability);
+                self
+            }
+
+            /// Shows the entry only on the records for which `visible` is true, as in
+            /// `visible(|post: &Post| post.published)`. On any other record, the View page leaves the
+            /// entry out, and the server never sends its value. It applies in an infolist, as
+            /// [`visible_to`](Self::visible_to) does.
+            pub fn visible(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+                self.entry.set_visible(::std::boxed::Box::new(visible));
                 self
             }
 
@@ -373,6 +510,31 @@ macro_rules! entry {
             /// Opens the entry's URL in a new tab, which keeps the panel's page open.
             pub fn open_url_in_new_tab(mut self) -> Self {
                 self.entry.open_url_in_new_tab();
+                self
+            }
+
+            /// Shows the record action `A` as a button after the value, as in
+            /// `suffix_action::<Publish>()`: the View page shows it as the record offers it to the
+            /// user, hidden or disabled as the action's `authorize`, `visible` and `disabled` say,
+            /// and runs it as the page's header does. `A` is one of the resource's
+            /// `record_actions` or `view_header_actions`, or the View page fails with a `500` that
+            /// names it. It applies in an infolist, as [`visible_to`](Self::visible_to) does.
+            pub fn suffix_action<Act: $crate::action::ActionName>(mut self) -> Self {
+                self.entry.set_suffix_action::<Act>();
+                self
+            }
+
+            /// Shows the URL action `action` as a button after the value, as in
+            /// `suffix_url_action(UrlAction::new("Open original").url(..))`, on the records that
+            /// give it a URL that it may open. It applies in an infolist, as
+            /// [`visible_to`](Self::visible_to) does.
+            ///
+            /// # Panics
+            ///
+            /// When `action` has no URL.
+            #[track_caller]
+            pub fn suffix_url_action(mut self, action: $crate::action::UrlAction<M>) -> Self {
+                self.entry.set_suffix_url_action(action);
                 self
             }
 
@@ -416,6 +578,17 @@ macro_rules! entry_component {
                 $crate::entries::EntryKind::base(self).is_hidden_on(operation)
             }
 
+            fn is_visible_to<'a>(
+                &'a self,
+                user: &'a (dyn ::std::any::Any + Send + Sync),
+            ) -> $crate::macro_support::BoxFuture<'a, bool> {
+                ::std::boxed::Box::pin($crate::entries::EntryKind::base(self).is_visible_to(user))
+            }
+
+            fn is_visible_on(&self, record: &M) -> bool {
+                $crate::entries::EntryKind::base(self).is_visible_on(record)
+            }
+
             fn state(
                 &self,
                 record: &M,
@@ -430,6 +603,10 @@ macro_rules! entry_component {
 
             fn url(&self, record: &M) -> ::core::option::Option<::std::string::String> {
                 $crate::entries::EntryKind::base(self).url(record)
+            }
+
+            fn suffix_action(&self, record: &M) -> ::core::option::Option<$crate::entries::SuffixAction> {
+                $crate::entries::EntryKind::base(self).suffix_action(record)
             }
 
             fn relation(&self) -> ::core::option::Option<::std::any::TypeId> {
@@ -461,11 +638,13 @@ macro_rules! entry_component {
 }
 
 /// Makes an entry type, which [`entry_component!`] makes an [`Entry`], a
-/// [`FormComponent`](crate::form::FormComponent) too, which a form shows beside its fields.
+/// [`FormComponent`](crate::form::FormComponent) too, which a form shows beside its fields. The
+/// schema of an entry that applies on the View page alone panics, so that the panel fails to boot.
 macro_rules! form_entry {
     ([$($param:ident),*] $ty:ty) => {
         impl<M: 'static, $($param: 'static),*> $crate::form::FormComponent<M> for $ty {
             fn to_schema(&self) -> $crate::schema::Component {
+                $crate::entries::EntryKind::base(self).assert_in_form();
                 $crate::entries::EntryKind::to_builtin(self)
             }
 

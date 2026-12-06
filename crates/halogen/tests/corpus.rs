@@ -20,7 +20,10 @@ use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, DetachAction,
     DissociateAction, EditAction, FormAction, SaveSectionAction, UrlAction, ViewAction,
 };
-use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
+use halogen::entries::{
+    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TableColumn,
+    TextEntry,
+};
 use halogen::form::FormState;
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
@@ -1890,6 +1893,126 @@ fn repeatable_entry() -> Vec<Value> {
     )]
 }
 
+fn entry_presentation() -> Vec<Value> {
+    vec![
+        infolist(
+            "rendered rich text, a headline, a monospace slug with an icon after it, a cut excerpt, split keywords, an \
+             expandable list and dates in a zone",
+            Infolist::<Post>::new().components((
+                TextEntry::new(Post::content).html().column_span_full(),
+                TextEntry::new(Post::title)
+                    .size(TextSize::Large)
+                    .weight(FontWeight::SemiBold),
+                TextEntry::new(Post::slug)
+                    .font_family(FontFamily::Mono)
+                    .icon(Icon::Link)
+                    .icon_color(Color::Primary)
+                    .icon_position(IconPosition::After)
+                    .without_wrap(),
+                TextEntry::new(Post::excerpt).words(4),
+                TextEntry::new(Post::keywords).separator(",").badge(),
+                TextEntry::new(Post::tags)
+                    .badge()
+                    .limit_list(1)
+                    .expandable_limited_list(),
+                TextEntry::new(Post::published_at)
+                    .since()
+                    .date_time_tooltip()
+                    .timezone("Asia/Ho_Chi_Minh"),
+                TextEntry::new(Post::created_at)
+                    .date_time()
+                    .date_style(DateStyle::Long)
+                    .time_style(DateStyle::Short),
+            )),
+            json!({
+                "content": "<p>A <strong>year</strong> of Rust services.</p>",
+                "title": "Rust in production",
+                "slug": "rust-in-production",
+                "excerpt": "What a year of Rust services taught us.",
+                "keywords": "rust,ops",
+                "tags": ["rust", "ops", "async"],
+                "published_at": "2026-11-02T09:30:00Z",
+                "created_at": "2026-10-30T12:00:00Z",
+            }),
+            vec![
+                text("year"),
+                text("Rust in production"),
+                text("rust-in-production"),
+                text("ops"),
+                text("Published at"),
+            ],
+        ),
+        infolist(
+            "a color with its copy button, and code",
+            Infolist::<Post>::new().components((
+                ColorEntry::new(Post::accent_color).copyable(),
+                CodeEntry::new(Post::schema_markup).language(Language::Json),
+            )),
+            json!({
+                "accent_color": "#2563eb",
+                "schema_markup": { "@type": "Article", "headline": "Rust in production" },
+            }),
+            vec![
+                text("#2563eb"),
+                json!({ "role": "button", "name": { "message": "table.copy", "replace": { "label": "Accent color" } } }),
+                text("Schema markup"),
+            ],
+        ),
+        infolist(
+            "icons named by their values' labels, beside them or alone",
+            Infolist::<Post>::new().components((
+                IconEntry::new(Post::status)
+                    .icons([
+                        ("draft".to_owned(), Icon::Pencil),
+                        ("published".to_owned(), Icon::Check),
+                    ])
+                    .labels([("draft".to_owned(), "Draft"), ("published".to_owned(), "Published")])
+                    .size(IconSize::Medium),
+                IconEntry::new(Post::featured)
+                    .boolean()
+                    .labels([(true, "Featured"), (false, "Not featured")])
+                    .icon_only(),
+            )),
+            json!({ "status": "published", "featured": true }),
+            vec![text("Published"), role("img", "Featured")],
+        ),
+        infolist(
+            "square images, stacked with a ring and an overlap, that wrap",
+            Infolist::<Post>::new().components((ImageEntry::new(Post::gallery)
+                .decorative()
+                .square()
+                .image_width(64)
+                .size(64)
+                .stacked()
+                .ring(4)
+                .overlap(12)
+                .wrap(),)),
+            json!({ "gallery": ["/storage/a.jpg", "/storage/b.jpg", "/storage/c.jpg"] }),
+            vec![text("Gallery")],
+        ),
+        infolist(
+            "a list column's items as the rows of a table, without a container",
+            Infolist::<Post>::new().components((RepeatableEntry::new(Post::credits)
+                .schema((TextEntry::new(Credit::name), TextEntry::new(Credit::role)))
+                .table([
+                    TableColumn::new("Name").width("12rem"),
+                    TableColumn::new("Role").alignment(Alignment::End),
+                ])
+                .without_container(),)),
+            json!({ "credits": [
+                { "values": { "name": "Ada Lovelace", "role": "Editing" }, "urls": {} },
+                { "values": { "name": "Grace Hopper", "role": "Photography" }, "urls": {} },
+            ] }),
+            vec![
+                role("columnheader", "Name"),
+                role("columnheader", "Role"),
+                text("Ada Lovelace"),
+                text("Photography"),
+            ],
+        ),
+    ]
+}
+
 fn infolist_layouts() -> Vec<Value> {
     vec![infolist(
         "entries in sections, a lazy section, a fieldset, a grid, a group and tabs",
@@ -2940,6 +3063,12 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("key-value-entry", "KeyValueEntry.", key_value_entry()),
         ("repeatable-entry", "RepeatableEntry.", repeatable_entry()),
         ("infolist-layouts", "An infolist's layouts.", infolist_layouts()),
+        (
+            "entry-presentation",
+            "TextEntry's rich text, sizes, fonts, cuts, lists and dates, ColorEntry, CodeEntry, IconEntry's labels, \
+             ImageEntry's shapes and RepeatableEntry's table.",
+            entry_presentation(),
+        ),
         ("text-column", "TextColumn.", text_column()),
         ("icon-column", "IconColumn.", icon_column()),
         (

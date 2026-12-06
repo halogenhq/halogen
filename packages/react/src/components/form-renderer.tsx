@@ -37,6 +37,7 @@ import { router } from '@inertiajs/react';
 import { cn } from 'cn';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { EntryView } from '@/components/entries/entry';
+import { FieldValue, isPresented } from '@/components/entries/field-value';
 import * as builder from '@/components/fields/builder';
 import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
@@ -549,6 +550,10 @@ function BuiltinField({
     const { store, resourceUrl, optionLabels, recordKey, files } = context;
     const { name } = component;
     const live = useLiveField(store, component);
+    // A View page without an infolist shows each field's value as an entry would, with no control.
+    if (store.operation === 'view' && isPresented(component)) {
+        return <FieldValue component={component} value={store.values[name]} optionLabel={optionLabels[name]} />;
+    }
     // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
     const props = controlProps(component, state, context, !showsReadOnly(component), live);
     switch (component.component) {

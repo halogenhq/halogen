@@ -1,0 +1,331 @@
+{
+    "description": "TextEntry's rich text, sizes, fonts, cuts, lists and dates, ColorEntry, CodeEntry, IconEntry's labels, ImageEntry's shapes and RepeatableEntry's table.",
+    "cases": [
+        {
+            "name": "rendered rich text, a headline, a monospace slug with an icon after it, a cut excerpt, split keywords, an expandable list and dates in a zone",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "html": true,
+                        "name": "content",
+                        "label": "Content",
+                        "columnSpan": {
+                            "default": "full"
+                        }
+                    },
+                    {
+                        "component": "TextEntry",
+                        "weight": "semibold",
+                        "name": "title",
+                        "label": "Title",
+                        "size": "lg"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "wrap": false,
+                        "name": "slug",
+                        "label": "Slug",
+                        "icon": "link",
+                        "fontFamily": "mono",
+                        "iconColor": "primary",
+                        "iconPosition": "after"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "words": 4,
+                        "name": "excerpt",
+                        "label": "Excerpt"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "separator": ",",
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "badge": true
+                    },
+                    {
+                        "component": "TextEntry",
+                        "expandableLimitedList": true,
+                        "name": "tags",
+                        "label": "Tags",
+                        "badge": true,
+                        "limitList": 1
+                    },
+                    {
+                        "component": "TextEntry",
+                        "timezone": "Asia/Ho_Chi_Minh",
+                        "name": "published_at",
+                        "label": "Published at",
+                        "format": "since",
+                        "dateTooltip": "dateTime"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "timeStyle": "short",
+                        "name": "created_at",
+                        "label": "Created at",
+                        "format": "dateTime",
+                        "dateStyle": "long"
+                    }
+                ]
+            },
+            "record": {
+                "content": "<p>A <strong>year</strong> of Rust services.</p>",
+                "title": "Rust in production",
+                "slug": "rust-in-production",
+                "excerpt": "What a year of Rust services taught us.",
+                "keywords": "rust,ops",
+                "tags": [
+                    "rust",
+                    "ops",
+                    "async"
+                ],
+                "published_at": "2026-11-02T09:30:00Z",
+                "created_at": "2026-10-30T12:00:00Z"
+            },
+            "expect": [
+                {
+                    "text": "year"
+                },
+                {
+                    "text": "Rust in production"
+                },
+                {
+                    "text": "rust-in-production"
+                },
+                {
+                    "text": "ops"
+                },
+                {
+                    "text": "Published at"
+                }
+            ]
+        },
+        {
+            "name": "a color with its copy button, and code",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "ColorEntry",
+                        "copyable": true,
+                        "name": "accent_color",
+                        "label": "Accent color"
+                    },
+                    {
+                        "component": "CodeEntry",
+                        "language": "json",
+                        "name": "schema_markup",
+                        "label": "Schema markup"
+                    }
+                ]
+            },
+            "record": {
+                "accent_color": "#2563eb",
+                "schema_markup": {
+                    "@type": "Article",
+                    "headline": "Rust in production"
+                }
+            },
+            "expect": [
+                {
+                    "text": "#2563eb"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.copy",
+                        "replace": {
+                            "label": "Accent color"
+                        }
+                    }
+                },
+                {
+                    "text": "Schema markup"
+                }
+            ]
+        },
+        {
+            "name": "icons named by their values' labels, beside them or alone",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "IconEntry",
+                        "size": "md",
+                        "name": "status",
+                        "label": "Status",
+                        "icons": [
+                            {
+                                "value": "draft",
+                                "icon": "pencil"
+                            },
+                            {
+                                "value": "published",
+                                "icon": "check"
+                            }
+                        ],
+                        "labels": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "IconEntry",
+                        "iconOnly": true,
+                        "name": "featured",
+                        "label": "Featured",
+                        "boolean": true,
+                        "labels": [
+                            {
+                                "value": true,
+                                "label": "Featured"
+                            },
+                            {
+                                "value": false,
+                                "label": "Not featured"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "status": "published",
+                "featured": true
+            },
+            "expect": [
+                {
+                    "text": "Published"
+                },
+                {
+                    "role": "img",
+                    "name": "Featured"
+                }
+            ]
+        },
+        {
+            "name": "square images, stacked with a ring and an overlap, that wrap",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "ImageEntry",
+                        "wrap": true,
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "decorative": true,
+                        "size": 64,
+                        "stacked": true,
+                        "imageWidth": 64,
+                        "square": true,
+                        "ring": 4,
+                        "overlap": 12
+                    }
+                ]
+            },
+            "record": {
+                "gallery": [
+                    "/storage/a.jpg",
+                    "/storage/b.jpg",
+                    "/storage/c.jpg"
+                ]
+            },
+            "expect": [
+                {
+                    "text": "Gallery"
+                }
+            ]
+        },
+        {
+            "name": "a list column's items as the rows of a table, without a container",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "RepeatableEntry",
+                        "contained": false,
+                        "name": "credits",
+                        "label": "Credits",
+                        "columns": {
+                            "sm": 1
+                        },
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "label": "Name",
+                                "name": "name"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "label": "Role",
+                                "name": "role"
+                            }
+                        ],
+                        "table": [
+                            {
+                                "label": "Name",
+                                "width": "12rem"
+                            },
+                            {
+                                "label": "Role",
+                                "alignment": "end"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "credits": [
+                    {
+                        "values": {
+                            "name": "Ada Lovelace",
+                            "role": "Editing"
+                        },
+                        "urls": {}
+                    },
+                    {
+                        "values": {
+                            "name": "Grace Hopper",
+                            "role": "Photography"
+                        },
+                        "urls": {}
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "columnheader",
+                    "name": "Name"
+                },
+                {
+                    "role": "columnheader",
+                    "name": "Role"
+                },
+                {
+                    "text": "Ada Lovelace"
+                },
+                {
+                    "text": "Photography"
+                }
+            ]
+        }
+    ]
+}

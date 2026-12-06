@@ -75,9 +75,22 @@ impl<M, V, A> ImageEntry<M, V, A> {
         self
     }
 
+    /// Crops the images to squares.
+    pub fn square(mut self) -> Self {
+        self.builtin.square = true;
+        self
+    }
+
     /// Sets the height of each image, in CSS pixels. It defaults to 128.
     pub fn size(mut self, pixels: u16) -> Self {
         self.builtin.size = Some(pixels);
+        self
+    }
+
+    /// Sets the width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at
+    /// its height.
+    pub fn image_width(mut self, pixels: u16) -> Self {
+        self.builtin.image_width = Some(pixels);
         self
     }
 
@@ -118,6 +131,40 @@ impl<M, V, A> ImageEntry<M, V, A> {
         V: List,
     {
         self.builtin.limit = Some(images);
+        self
+    }
+
+    /// Sets the width of the ring that sets each stacked image apart from the one it overlaps, in CSS
+    /// pixels, from 0 to 8. It defaults to 2.
+    ///
+    /// # Panics
+    ///
+    /// When `pixels` is over 8.
+    #[track_caller]
+    pub fn ring(mut self, pixels: u8) -> Self
+    where
+        V: List,
+    {
+        assert!(pixels <= 8, "a stacked image's ring is at most 8 pixels wide");
+        self.builtin.ring = Some(pixels);
+        self
+    }
+
+    /// Sets how far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.
+    pub fn overlap(mut self, pixels: u8) -> Self
+    where
+        V: List,
+    {
+        self.builtin.overlap = Some(pixels);
+        self
+    }
+
+    /// Wraps the images of a list onto more lines, rather than keeping them on one.
+    pub fn wrap(mut self) -> Self
+    where
+        V: List,
+    {
+        self.builtin.wrap = true;
         self
     }
 }
@@ -198,6 +245,25 @@ mod tests {
             (&json!(true), &json!(true), &json!(2))
         );
         assert_eq!(tags["defaultUrl"], json!("/tag.png"));
+        let shaped = ImageEntry::new(Post::TAGS)
+            .decorative()
+            .square()
+            .image_width(64)
+            .stacked()
+            .ring(4)
+            .overlap(12)
+            .wrap();
+        let shaped = serde_json::to_value(shaped.to_schema()).unwrap();
+        assert_eq!(
+            (
+                &shaped["square"],
+                &shaped["imageWidth"],
+                &shaped["ring"],
+                &shaped["overlap"],
+                &shaped["wrap"]
+            ),
+            (&json!(true), &json!(64), &json!(4), &json!(12), &json!(true))
+        );
     }
 
     #[test]

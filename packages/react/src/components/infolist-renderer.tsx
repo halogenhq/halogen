@@ -15,7 +15,7 @@ import {
 import { WhenVisible } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
-import { EntryView } from '@/components/entries/entry';
+import { EntryView, type RenderSuffixAction } from '@/components/entries/entry';
 import * as grid from '@/components/fields/grid';
 import { UnknownComponent } from '@/components/host-component';
 import { SectionLayout } from '@/components/fields/section';
@@ -34,6 +34,8 @@ type Props = {
     entryUrls: Record<string, string>;
     /** The states of the entries of each lazy section that has loaded, by the section's key. */
     lazyEntries?: Record<string, EntryStates>;
+    /** Renders an entry's suffix action on the record, which only a record's View page runs. */
+    renderSuffixAction?: RenderSuffixAction;
 };
 
 /** What every component of the infolist renders with: the entries' values and URLs, and the infolist's columns. */
@@ -42,16 +44,18 @@ type Context = {
     urls: Record<string, string>;
     lazyEntries: Record<string, EntryStates>;
     columns: grid.Responsive<number>;
+    renderSuffixAction?: RenderSuffixAction;
 };
 
 /**
  * Renders a resource's infolist on the View page: its entries, each with its value in the record, inside the same
  * sections, grids, groups, fieldsets and tabs as a form's. A lazy section shows placeholders until its entries' states
- * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33).
+ * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33). An entry's
+ * suffix action follows its value as `renderSuffixAction` draws it.
  */
-export function InfolistRenderer({ infolist, record, entryUrls, lazyEntries = {} }: Props) {
+export function InfolistRenderer({ infolist, record, entryUrls, lazyEntries = {}, renderSuffixAction }: Props) {
     const columns = grid.gridColumns(infolist.columns);
-    const context = { values: record, urls: entryUrls, lazyEntries, columns };
+    const context = { values: record, urls: entryUrls, lazyEntries, columns, renderSuffixAction };
     return (
         <grid.GridLayout columns={columns}>
             <Items components={infolist.components} columns={columns} fallback="full" context={context} />
@@ -109,13 +113,19 @@ function Items({
                         component={component}
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
+                        renderSuffixAction={context.renderSuffixAction}
                         renderSchema={(children, columns, states) => (
                             <grid.GridLayout columns={columns}>
                                 <Items
                                     components={children}
                                     columns={columns}
                                     fallback={1}
-                                    context={{ ...context, values: states.values, urls: states.urls }}
+                                    context={{
+                                        ...context,
+                                        values: states.values,
+                                        urls: states.urls,
+                                        renderSuffixAction: undefined,
+                                    }}
                                 />
                             </grid.GridLayout>
                         )}

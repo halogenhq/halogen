@@ -1,14 +1,27 @@
 import type { IconEntry } from '@halogenhq/core';
+import { cn } from 'cn';
 import { IconValue } from '@/components/columns/icon-column';
 
 /**
- * The value as an icon column shows it (see `IconColumnCell`): with `boolean`, a check or a cross in success or danger,
- * and otherwise the icon that `icons[value]` names. Without one it shows its `placeholder`.
+ * The value as an icon column shows it (see `IconColumnCell`), large by default: with `boolean`, a check or a cross in
+ * success or danger, and otherwise the icon that `icons[value]` names, with its value's label from `labels` beside it
+ * or, with `iconOnly`, on hover and focus of it. A list shows an icon for each item, on one line or, with `wrap`, on as
+ * many as they take. Without a value it shows its `placeholder`.
  */
 export function IconEntryContent({ component, value }: { component: IconEntry; value: unknown }) {
+    const format = { ...component, size: component.size ?? 'lg' };
+    if (Array.isArray(value) && !component.boolean && value.length) {
+        return (
+            <div className={cn('flex items-center gap-2 text-sm text-foreground', component.wrap && 'flex-wrap')}>
+                {value.map((item, index) => (
+                    <IconValue key={index} format={format} value={item} />
+                ))}
+            </div>
+        );
+    }
     return (
-        <div className="flex text-sm">
-            <IconValue format={component} value={value} placeholder={component.placeholder} />
+        <div className="flex text-sm text-foreground">
+            <IconValue format={format} value={value} placeholder={component.placeholder} />
         </div>
     );
 }

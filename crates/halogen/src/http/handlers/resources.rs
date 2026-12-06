@@ -302,11 +302,16 @@ async fn record_page<U: PanelUser>(
         action_states,
         can_view,
         locked_form,
+        infolist,
     } = record;
-    let (schema, access, schema_prop) = match locked_form.filter(|_| operation == Operation::Edit) {
-        Some(locked) => once_schema(with_form(&**resource, user, locked).await?)?,
-        None => page_schema(user, resource).await?,
+    let (mut visible, access) = match locked_form.filter(|_| operation == Operation::Edit) {
+        Some(locked) => with_form(&**resource, user, locked).await?,
+        None => visible_schema(&**resource, user).await?,
     };
+    if infolist.is_some() {
+        visible.infolist = infolist;
+    }
+    let (schema, access, schema_prop) = once_schema((visible, access))?;
     let mut props = Props::new();
     match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
         Some(infolist) => {

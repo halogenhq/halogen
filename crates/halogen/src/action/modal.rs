@@ -62,18 +62,23 @@ impl<M: 'static> RecordModal<M> {
         self.content.as_ref().map(Infolist::to_schema)
     }
 
-    /// The heading, description and content's entries that the modal shows of `record`, whose
-    /// `attributes` are the record as its model serializes it.
-    pub(super) async fn apply(
+    /// The heading, description and content's entries that the modal shows `user` of `record`, whose
+    /// `attributes` are the record as its model serializes it. An entry that its `visible_to` or
+    /// `visible` hides sends no value.
+    pub(super) async fn apply<U: Send + Sync + 'static>(
         &self,
         modal: &mut schema::ActionModal,
+        user: &U,
         record: &M,
         attributes: &Map<String, Value>,
     ) -> laravel::Result<()> {
         modal.heading = self.heading.as_ref().map(|heading| heading(record));
         modal.description = self.description.as_ref().map(|description| description(record));
         modal.content = match &self.content {
-            Some(content) => Some(content.entry_states(record, attributes).await?),
+            Some(content) => {
+                let access = content.access_to(user, record).await?;
+                Some(content.entry_states(record, attributes, &access).await?)
+            }
             None => None,
         };
         Ok(())
@@ -283,7 +288,7 @@ mod tests {
 
         let attributes = Map::from_iter([("title".to_owned(), json!("Hello"))]);
         let mut modal = schema::ActionModal::default();
-        crate::entries::tests::ready(definition.record_modal.apply(&mut modal, &Post, &attributes)).unwrap();
+        crate::entries::tests::ready(definition.record_modal.apply(&mut modal, &(), &Post, &attributes)).unwrap();
         assert_eq!(modal.heading.as_deref(), Some("Publish it?"));
         assert_eq!(modal.description.as_deref(), Some("It goes live."));
         assert_eq!(modal.content.unwrap().values["title"], json!("Hello"));

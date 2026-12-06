@@ -836,6 +836,9 @@ pub struct FormRecord {
     /// The edit page's form with every field read-only, and what the user may do with its fields,
     /// when the resource's `form_locked` or the form's `disabled_when` locks the record's form.
     pub locked_form: Option<(schema::Form, FieldAccess)>,
+    /// The View page's infolist as the user may see it on the record, without the entries that their
+    /// `visible_to` or `visible` hide, and with the states of the entries' suffix actions.
+    pub infolist: Option<schema::Infolist>,
 }
 
 /// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.

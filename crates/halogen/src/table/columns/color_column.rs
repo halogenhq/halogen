@@ -20,12 +20,12 @@ pub struct ColorColumn<M, V> {
     model: PhantomData<fn() -> (M, V)>,
 }
 
-/// A column type that holds CSS colors as text, which a [`ColorColumn`] shows: a `String`, or a
+/// A column type that holds CSS colors as text, which a [`ColorColumn`] and a `ColorEntry` show: a `String`, or a
 /// list of them such as `Json<Vec<String>>`, or an `Option` of either.
 #[diagnostic::on_unimplemented(
-    message = "a color column can't show a column of type `{Self}`",
+    message = "a color column or entry can't show a column of type `{Self}`",
     label = "this column doesn't hold colors as text",
-    note = "`ColorColumn::new` takes a `String` or `Json<Vec<String>>` column, or an `Option` of one, holding CSS colors such as `#2563eb`"
+    note = "`ColorColumn::new` and `ColorEntry::new` take a `String` or `Json<Vec<String>>` column, or an `Option` of one, holding CSS colors such as `#2563eb`"
 )]
 pub trait Colors {}
 

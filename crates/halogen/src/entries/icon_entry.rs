@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::model_column::{Boolean, ModelColumn};
-use crate::schema::{self, Color, Icon, ValueColor, ValueIcon};
+use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 
 /// Shows the record's value of a column as an icon, as an [`IconColumn`](crate::table::IconColumn)
 /// does. `V` is the column's value type: a `bool` column shows a check or a cross with
@@ -14,8 +14,12 @@ use crate::schema::{self, Color, Icon, ValueColor, ValueIcon};
 ///
 /// ```ignore
 /// IconEntry::new(Post::published).boolean()
-/// IconEntry::new(Post::status).icons([("draft", Icon::Pencil), ("published", Icon::Check)])
+/// IconEntry::new(Post::status).icons(Status::icons()).labels(Status::options()).icon_only()
 /// ```
+///
+/// An icon says nothing to a reader who doesn't know what it stands for, so a value's
+/// [`labels`](Self::labels) show beside its icon, or with [`icon_only`](Self::icon_only), on hover and
+/// focus of it, and name it to assistive technology. A boolean's icons are named "Yes" and "No".
 pub struct IconEntry<M, V> {
     entry: EntryBase<M>,
     builtin: schema::IconEntry,
@@ -115,6 +119,48 @@ impl<M, V> IconEntry<M, V> {
         self
     }
 
+    /// Names each value's icon, as in `Status::options()`: the label shows beside the icon, or on
+    /// hover and focus of it with [`icon_only`](Self::icon_only), and assistive technology reads it.
+    /// A later label for the same value replaces the earlier one.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    where
+        V: Serialize,
+    {
+        for (value, label) in labels {
+            let value = self.json(value.into());
+            self.builtin.labels.retain(|entry| entry.value != value);
+            self.builtin.labels.push(ValueLabel {
+                value,
+                label: label.into(),
+            });
+        }
+        self
+    }
+
+    /// Shows the icon alone, with its value's label on hover and focus of it, as a compact entry
+    /// beside others.
+    pub fn icon_only(mut self) -> Self {
+        self.builtin.icon_only = true;
+        self
+    }
+
+    /// Sets the size of the icon, as in `IconSize::Medium`. It is `IconSize::Large` by default.
+    pub fn size(mut self, size: IconSize) -> Self {
+        self.builtin.size = Some(size);
+        self
+    }
+
+    /// Wraps the icons of a list onto more lines, rather than keeping them on one.
+    pub fn wrap(mut self) -> Self {
+        self.builtin.wrap = true;
+        self
+    }
+
     #[track_caller]
     fn json(&self, value: V) -> Value
     where
@@ -194,5 +240,22 @@ mod tests {
         assert!(title.get("boolean").is_none());
         assert_eq!(title["icons"], json!([{ "value": "draft", "icon": "eye" }]));
         assert_eq!(title["colors"], json!([{ "value": "draft", "color": "gray" }]));
+    }
+
+    #[test]
+    fn an_icon_only_value_keeps_its_label() {
+        let title = schema(
+            &IconEntry::new(Post::TITLE)
+                .icons([("draft", Icon::Pencil)])
+                .labels([("draft", "Draft"), ("draft", "In draft")])
+                .icon_only()
+                .size(IconSize::Medium)
+                .wrap(),
+        );
+        assert_eq!(title["labels"], json!([{ "value": "draft", "label": "In draft" }]));
+        assert_eq!(
+            (&title["iconOnly"], &title["size"], &title["wrap"]),
+            (&json!(true), &json!("md"), &json!(true))
+        );
     }
 }
