@@ -267,17 +267,14 @@ impl FileRules {
     }
 
     /// Why the upload that waits at `path` of `disk` no longer passes the rules, which a save checks
-    /// again in case they changed since the upload: its size, or its image's shape. A template with
-    /// `:attribute`, and its values.
+    /// again in case they changed since the upload: its size, or its image's shape.
     async fn problem(&self, disk: &Disk, path: &str) -> laravel::Result<Option<Problem>> {
         let size = disk.size(path).await?;
         if let Some(min) = self.min_size.filter(|&min| size < u64::from(min) * 1024) {
-            let problem = Problem::new("The :attribute field must be at least :min kilobytes.");
-            return Ok(Some(problem.with("min", min.to_string())));
+            return Ok(Some(Problem::MinSize(min)));
         }
         if let Some(max) = self.max_size.filter(|&max| size > u64::from(max) * 1024) {
-            let problem = Problem::new("The :attribute field must not be greater than :max kilobytes.");
-            return Ok(Some(problem.with("max", max.to_string())));
+            return Ok(Some(Problem::MaxSize(max)));
         }
         let Some(shape) = self.shape() else {
             return Ok(None);
@@ -286,42 +283,58 @@ impl FileRules {
     }
 }
 
-/// Why a file fails a rule: a message's template, with `:attribute` and its own placeholders, which a
-/// rule rejects the upload with, and a save words for the field it checks again.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Problem {
-    template: &'static str,
-    values: Vec<(&'static str, String)>,
+/// Why a file fails a rule, which an upload's rule rejects it with, and a save, which checks it again,
+/// words for its field. Validation messages are English until laravel-rust translates them (U7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Problem {
+    MinSize(u32),
+    MaxSize(u32),
+    NotImage,
+    MinWidth(u32),
+    MaxWidth(u32),
+    MinHeight(u32),
+    MaxHeight(u32),
+    /// The width's and the height's shares of the shape that the image must have.
+    AspectRatio(u32, u32),
 }
 
 impl Problem {
-    fn new(template: &'static str) -> Self {
-        Self {
-            template,
-            values: Vec::new(),
+    /// The message that the upload's rule rejects the file with.
+    fn message(self) -> Message {
+        match self {
+            Self::MinSize(min) => {
+                Message::new("The :attribute field must be at least :min kilobytes.").with("min", min.to_string())
+            }
+            Self::MaxSize(max) => Message::new("The :attribute field must not be greater than :max kilobytes.")
+                .with("max", max.to_string()),
+            Self::NotImage => Message::new("The :attribute field must be an image."),
+            Self::MinWidth(pixels) => Message::new("The :attribute field must be at least :pixels pixels wide.")
+                .with("pixels", pixels.to_string()),
+            Self::MaxWidth(pixels) => Message::new("The :attribute field must be at most :pixels pixels wide.")
+                .with("pixels", pixels.to_string()),
+            Self::MinHeight(pixels) => Message::new("The :attribute field must be at least :pixels pixels tall.")
+                .with("pixels", pixels.to_string()),
+            Self::MaxHeight(pixels) => Message::new("The :attribute field must be at most :pixels pixels tall.")
+                .with("pixels", pixels.to_string()),
+            Self::AspectRatio(w, h) => Message::new("The :attribute field must have an aspect ratio of :ratio.")
+                .with("ratio", format!("{w}:{h}")),
         }
     }
 
-    fn with(mut self, name: &'static str, value: String) -> Self {
-        self.values.push((name, value));
-        self
-    }
-
-    fn message(&self) -> Message {
-        self.values
-            .iter()
-            .fold(Message::new(self.template), |message, (name, value)| {
-                message.with(name, value.clone())
-            })
-    }
-
-    /// The message for the field labelled `attribute`.
-    fn render(&self, attribute: &str) -> String {
-        self.values
-            .iter()
-            .fold(self.template.replace(":attribute", attribute), |text, (name, value)| {
-                text.replace(&format!(":{name}"), value)
-            })
+    /// Adds the message for the field labelled `name` to `errors`, under `key`.
+    fn add(self, errors: &mut InvalidInput, key: &str, name: &str) {
+        match self {
+            Self::MinSize(min) => errors.add(key, format!("The {name} field must be at least {min} kilobytes.")),
+            Self::MaxSize(n) => errors.add(key, format!("The {name} field must not be greater than {n} kilobytes.")),
+            Self::NotImage => errors.add(key, format!("The {name} field must be an image.")),
+            Self::MinWidth(px) => errors.add(key, format!("The {name} field must be at least {px} pixels wide.")),
+            Self::MaxWidth(px) => errors.add(key, format!("The {name} field must be at most {px} pixels wide.")),
+            Self::MinHeight(px) => errors.add(key, format!("The {name} field must be at least {px} pixels tall.")),
+            Self::MaxHeight(px) => errors.add(key, format!("The {name} field must be at most {px} pixels tall.")),
+            Self::AspectRatio(w, h) => {
+                errors.add(key, format!("The {name} field must have an aspect ratio of {w}:{h}."))
+            }
+        };
     }
 }
 
@@ -337,32 +350,28 @@ impl ImageShape {
     /// Why the image whose file starts with `bytes` is out of bounds, if it is.
     fn problem(&self, bytes: &[u8]) -> Option<Problem> {
         let Ok(size) = imagesize::blob_size(bytes) else {
-            return Some(Problem::new("The :attribute field must be an image."));
+            return Some(Problem::NotImage);
         };
         let (width, height) = (size.width as u64, size.height as u64);
         let bounds = &self.dimensions;
-        let pixels =
-            |template: &'static str, bound: u32| Some(Problem::new(template).with("pixels", bound.to_string()));
         if let Some(min) = bounds.min_width.filter(|&min| width < u64::from(min)) {
-            return pixels("The :attribute field must be at least :pixels pixels wide.", min);
+            return Some(Problem::MinWidth(min));
         }
         if let Some(max) = bounds.max_width.filter(|&max| width > u64::from(max)) {
-            return pixels("The :attribute field must be at most :pixels pixels wide.", max);
+            return Some(Problem::MaxWidth(max));
         }
         if let Some(min) = bounds.min_height.filter(|&min| height < u64::from(min)) {
-            return pixels("The :attribute field must be at least :pixels pixels tall.", min);
+            return Some(Problem::MinHeight(min));
         }
         if let Some(max) = bounds.max_height.filter(|&max| height > u64::from(max)) {
-            return pixels("The :attribute field must be at most :pixels pixels tall.", max);
+            return Some(Problem::MaxHeight(max));
         }
         let ratio = self.aspect_ratio?;
         // Laravel's `dimensions` rule allows an image a pixel of rounding.
         let wanted = f64::from(ratio.width) / f64::from(ratio.height);
         let tolerance = 1.0 / (width.min(height) as f64 + 1.0);
-        ((wanted - width as f64 / height.max(1) as f64).abs() > tolerance).then(|| {
-            Problem::new("The :attribute field must have an aspect ratio of :ratio.")
-                .with("ratio", format!("{}:{}", ratio.width, ratio.height))
-        })
+        ((wanted - width as f64 / height.max(1) as f64).abs() > tolerance)
+            .then_some(Problem::AspectRatio(ratio.width, ratio.height))
     }
 }
 
@@ -900,11 +909,10 @@ impl Settling<'_> {
         };
         let invalid = |errors: &mut InvalidInput, problem: Option<Problem>| {
             let label = field.field_rules().attribute(&field.label());
-            let message = match problem {
-                Some(problem) => problem.render(&label),
-                None => format!("The selected {label} is invalid."),
-            };
-            errors.add(error_key, message);
+            match problem {
+                Some(problem) => problem.add(errors, error_key, &label),
+                None => _ = errors.add(error_key, format!("The selected {label} is invalid.")),
+            }
         };
         let Some(items) = upload.items(value) else {
             invalid(&mut self.errors, None);
@@ -1370,17 +1378,15 @@ mod tests {
         };
         assert!(cover.problem(&png(1600, 900)).is_none());
         assert!(cover.problem(&png(1366, 768)).is_none(), "a pixel of rounding");
-        let narrow = cover.problem(&png(800, 450)).expect("too narrow");
-        assert_eq!(
-            narrow.render("cover"),
-            "The cover field must be at least 1200 pixels wide."
-        );
+        assert_eq!(cover.problem(&png(800, 450)), Some(Problem::MinWidth(1200)));
         let square = cover.problem(&png(1600, 1600)).expect("not 16:9");
+        let mut errors = InvalidInput::new();
+        square.add(&mut errors, "cover", "cover");
         assert_eq!(
-            square.render("cover"),
-            "The cover field must have an aspect ratio of 16:9."
+            errors,
+            InvalidInput::new().with("cover", "The cover field must have an aspect ratio of 16:9.")
         );
-        assert!(cover.problem(b"not an image").is_some());
+        assert_eq!(cover.problem(b"not an image"), Some(Problem::NotImage));
         let tall = ImageShape {
             dimensions: ImageDimensions::new().max_height(100).min_height(10),
             aspect_ratio: None,

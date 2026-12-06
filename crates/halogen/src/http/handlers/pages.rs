@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use super::resources::respond;
 use super::{form_action_runs, verification};
+use crate::form::file_urls;
 use crate::http::precognition::{self, Precognition};
 use crate::page::{Page, Registered};
 use crate::schema::{self, PageComponent, Status};
@@ -15,7 +16,7 @@ use crate::{ActionResult, Notification, Panel};
 /// A schema page, `GET {panel}/{slug}`, under the page's policy: its form as the user may see it, the
 /// header actions that the user may run, and the data that `mount` gives it as the record, with only
 /// the form's fields other than passwords and the states of its entries, and without the fields
-/// hidden from the user.
+/// hidden from the user, with the URLs of the files that its file fields hold.
 pub async fn show<P: Page>(
     panel: Inject<Panel<P::User>>,
     Authenticated(user): Authenticated<P::User>,
@@ -26,7 +27,7 @@ pub async fn show<P: Page>(
     let mounted = P::mount(&user).await?;
     let operation = Registered::<P>::operation(mounted.is_some());
     let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;
-    let (record, entry_urls) = match mounted {
+    let (record, file_urls, entry_urls) = match mounted {
         Some(data) => {
             let attributes = object(serde_json::to_value(&data)?)?;
             let entries = page.form().entry_states(operation, &data, &attributes)?;
@@ -43,9 +44,10 @@ pub async fn show<P: Page>(
             let mut record = object(page.form().format_states(Value::Object(shown))?)?;
             record.extend(entries.values);
             access.hide_in(&mut record);
-            (Some(record), entries.urls)
+            let urls = file_urls(page.form().fields(), &Value::Object(record.clone()), true).await?;
+            (Some(record), urls, entries.urls)
         }
-        None => (None, Default::default()),
+        None => (None, Map::new(), Default::default()),
     };
     let schema = schema::Page {
         form,
@@ -57,6 +59,7 @@ pub async fn show<P: Page>(
         props! {
             page => schema,
             record => record,
+            fileUrls => file_urls,
             entryUrls => entry_urls,
             formActions => form_actions,
             isProfile => panel.is_profile(TypeId::of::<P>()),

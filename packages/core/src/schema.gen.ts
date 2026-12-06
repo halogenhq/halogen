@@ -212,6 +212,10 @@ page: Page,
  */
 record: ResourceRecord | null,
 /**
+ * The URLs of the files that the mounted data's file fields hold.
+ */
+fileUrls: FileUrls,
+/**
  * The URLs that the entries link to, by name.
  */
 entryUrls: { [key in string]: string },

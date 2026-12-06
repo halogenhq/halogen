@@ -33,6 +33,8 @@ import {
     type Operation,
     type OptionLabels,
     type Tab,
+    type UploadTarget,
+    uploadFieldPath,
 } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';
@@ -71,10 +73,10 @@ type Props = {
     /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
     recordKey?: string;
     /**
-     * The resource whose form uploads files through its file fields, by slug, and the URLs of the files the record
-     * holds. A form without it, such as an action's, can't upload.
+     * What the form's file fields upload for: a resource's form or a schema page's, or an action's modal; and the URLs
+     * of the files that the record holds, by field path. A form without it, such as a relation manager's, can't upload.
      */
-    files?: { resource: string; urls?: FileUrls };
+    files?: { target: UploadTarget; urls?: FileUrls };
     /** Whether the form lists its sections above its components, with a link to each (`Form::table_of_contents`). */
     tableOfContents?: boolean;
     /** Whether the form is a page's, whose sections then reach the screen's edges below the `sm` breakpoint. */
@@ -708,28 +710,33 @@ function Control({ component, state, context }: BuiltinFieldProps) {
             return <SliderField component={component} {...props} />;
         case 'CodeEditor':
             return <CodeEditorField component={component} {...props} />;
-        case 'FileUpload':
+        case 'FileUpload': {
+            const path = uploadFieldPath(context.idPrefix, name);
             return (
                 <FileUploadField
                     component={component}
                     {...props}
-                    resource={files?.resource}
-                    record={recordKey}
-                    urls={files?.urls?.[name]}
+                    target={files?.target}
+                    path={path}
+                    urls={files?.urls?.[path]}
+                    names={component.fileNamesField ? store.values[component.fileNamesField] : undefined}
                     trackUpload={store.trackUpload}
                 />
             );
-        case 'RichEditor':
+        }
+        case 'RichEditor': {
+            const path = uploadFieldPath(context.idPrefix, name);
             return (
                 <RichEditorField
                     component={component}
                     {...props}
-                    resource={files?.resource}
-                    record={recordKey}
-                    urls={files?.urls?.[name]}
+                    target={files?.target}
+                    path={path}
+                    urls={files?.urls?.[path]}
                     trackUpload={store.trackUpload}
                 />
             );
+        }
         case 'MarkdownEditor':
             return <MarkdownEditorField component={component} {...props} />;
         case 'Repeater': {

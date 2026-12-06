@@ -43,7 +43,7 @@ type Props = {
 export function HeaderActions({ resource, record, actions, states }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
-    const runner = useActionRunner(resource.slug, base, actions);
+    const runner = useActionRunner(resource.slug, base, actions, 'resource');
     const items = useFoldedActions(actions, (action) => !!states[action.name]);
     return (
         <>
@@ -74,7 +74,7 @@ type ResourceHeaderProps = {
 /** The actions in the header of a resource's list or create page, as buttons that wrap, with what they open. */
 export function ResourceHeaderActions({ resource, actions, states }: ResourceHeaderProps) {
     const { panel } = usePage().props;
-    const runner = useActionRunner(resource.slug, `${panel.path}/${resource.slug}`);
+    const runner = useActionRunner(resource.slug, `${panel.path}/${resource.slug}`, undefined, 'resource');
     const resourceActions = useResourceActions(resource, runner);
     const items = useFoldedActions(actions, (action) => !!states[action.name]);
     return (

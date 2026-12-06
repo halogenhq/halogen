@@ -265,7 +265,10 @@ function DraftedForm({
                         entryUrls={entryUrls}
                         columns={resource.form.columns}
                         recordKey={record ? recordKey(resource, record) : undefined}
-                        files={{ resource: resource.slug, urls: fileUrls }}
+                        files={{
+                            target: { resource: resource.slug, record: record && recordKey(resource, record) },
+                            urls: fileUrls,
+                        }}
                         tableOfContents={resource.form.tableOfContents}
                         fillsPage
                     />

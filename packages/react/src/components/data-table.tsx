@@ -301,7 +301,12 @@ export function DataTable({
     const frame = useRef<HTMLDivElement>(null);
     const scroller = useRef<HTMLDivElement>(null);
     const head = useRef<HTMLTableSectionElement>(null);
-    const listRunner = useActionRunner(resource.slug, base, embedded ? undefined : resource.table.recordActions);
+    const listRunner = useActionRunner(
+        resource.slug,
+        base,
+        embedded ? undefined : resource.table.recordActions,
+        embedded ? undefined : 'resource',
+    );
     const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? listRunner;
 
     // The viewer's layout of the table, which the browser keeps per user, panel and resource (D22), over the table's

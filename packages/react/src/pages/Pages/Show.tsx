@@ -19,7 +19,7 @@ type Props = PagesShowProps;
  * and submits to the page's own URL, and the actions in its header. A page without a submit handler shows its form
  * read-only. The profile also has the form that changes the user's password.
  */
-export default function Show({ page, record, entryUrls, formActions, isProfile }: Props) {
+export default function Show({ page, record, fileUrls, entryUrls, formActions, isProfile }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const url = `${panel.path}/${page.slug}`;
@@ -50,6 +50,7 @@ export default function Show({ page, record, entryUrls, formActions, isProfile }
                         resourceUrl={url}
                         entryUrls={entryUrls}
                         columns={page.form.columns}
+                        files={{ target: { page: page.slug }, urls: fileUrls }}
                         tableOfContents={page.form.tableOfContents}
                         fillsPage
                     />

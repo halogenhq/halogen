@@ -8,6 +8,7 @@ import {
     type MessageKey,
     type RichEditor,
     type RichEditorTool,
+    type UploadTarget,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
@@ -58,10 +59,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useTranslator } from '@/lib/i18n';
 
 type Props = FieldProps<RichEditor> & {
-    /** The slug of the resource whose form holds the field, which an attachment's upload names. */
-    resource?: string;
-    /** The route key of the record that the edit page edits, which an attachment's upload names. */
-    record?: string;
+    /** What an attachment uploads for, which its token binds to. Without it, the editor attaches no file. */
+    target?: UploadTarget;
+    /** The field's path, which the upload names: its name, or in a repeater's items, as `speakers.bio`. */
+    path?: string;
     /** The URLs of the images that the record holds, by path. */
     urls?: Record<string, string>;
     /** Counts an upload as pending in the form store, until the returned function ends it. */
@@ -253,8 +254,8 @@ export function RichEditorField(props: Props) {
         ariaDescribedBy,
         error,
         disabled,
-        resource,
-        record,
+        target,
+        path,
         urls,
         trackUpload,
     } = props;
@@ -321,7 +322,7 @@ export function RichEditorField(props: Props) {
     useEffect(() => editor?.setEditable(!locked), [editor, locked]);
 
     const attach = async (files: FileList | null) => {
-        if (!editor) return;
+        if (!editor || !target) return;
         setFailure(undefined);
         for (const file of Array.from(files ?? [])) {
             const maxSize = component.fileAttachmentsMaxSize;
@@ -332,7 +333,7 @@ export function RichEditorField(props: Props) {
             const end = trackUpload?.();
             setUploading((count) => count + 1);
             try {
-                const token = await uploadFile({ panelPath: panel.path, resource, record, field: name, file });
+                const token = await uploadFile({ panelPath: panel.path, target, field: path ?? name, file });
                 const preview = URL.createObjectURL(file);
                 previews.set(token, preview);
                 editor
