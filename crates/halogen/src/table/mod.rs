@@ -1126,10 +1126,7 @@ mod tests {
     }
 
     fn option(value: &str, label: &str) -> schema::SelectOption {
-        schema::SelectOption {
-            value: value.into(),
-            label: label.into(),
-        }
+        schema::SelectOption::new(value, label)
     }
 
     #[test]

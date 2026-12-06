@@ -45,10 +45,7 @@ mod tests {
         let audiences = round_trip(BuiltinComponent::CheckboxList(CheckboxList {
             field: field("audiences"),
             options: [("beginners", "Beginners"), ("experts", "Experts")]
-                .map(|(value, label)| SelectOption {
-                    value: value.into(),
-                    label: label.into(),
-                })
+                .map(|(value, label)| SelectOption::new(value, label))
                 .into(),
             columns: 2.into(),
             bulk_toggleable: true,

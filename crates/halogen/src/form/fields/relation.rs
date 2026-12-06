@@ -111,6 +111,42 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
         self
     }
 
+    /// Describes each option with `describe` of its record, in a line under its label, as in
+    /// `option_description(|user: &User| Some(user.email.clone()))`.
+    pub fn option_description(mut self, describe: impl Fn(&R) -> Option<String> + Send + Sync + 'static) -> Self {
+        self.options_mut().set_option_description(describe);
+        self
+    }
+
+    /// Shows the image at the URL that `image` gives each option's record before its label, such as
+    /// a person's avatar: `option_image(User::avatar_url)`.
+    pub fn option_image(mut self, image: impl Fn(&R) -> Option<String> + Send + Sync + 'static) -> Self {
+        self.options_mut().set_option_image(image);
+        self
+    }
+
+    /// Loads at most `limit` options at a time, rather than [`OPTIONS_LIMIT`].
+    pub fn options_limit(mut self, limit: u64) -> Self {
+        self.options_mut().set_limit(limit);
+        self
+    }
+
+    /// Lets the user create a record of the related model in a modal, through the form of its
+    /// resource in the panel, and chooses it. The select offers it to a user whom that resource's
+    /// policy allows to `create`; the record is saved through the resource's write path, with its
+    /// validation, hooks and events, and labelled as the select labels its options.
+    pub fn create_option_form(mut self) -> Self {
+        self.options_mut().set_create_option_form();
+        self
+    }
+
+    /// Lets the user edit the chosen record of the related model in a modal, through the form of its
+    /// resource in the panel, under that resource's policy's `update`, and relabels it.
+    pub fn edit_option_form(mut self) -> Self {
+        self.options_mut().set_edit_option_form();
+        self
+    }
+
     /// Loads the first options as the select shows, rather than when it first opens.
     pub fn preload(mut self) -> Self {
         self.preload = true;
@@ -286,7 +322,7 @@ pub fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {
         label if label.is_empty() => value.clone(),
         label => label,
     };
-    SelectOption { value, label }
+    SelectOption::new(value, label)
 }
 
 #[cfg(test)]
@@ -296,7 +332,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{FormComponent, Operation};
+    use crate::form::{FieldAccess, FormComponent, Operation, OptionFormGrant};
     use crate::model_column::fixtures::{Post, Tag, User};
 
     fn schema<V: 'static, R: 'static>(select: &Select<Post, V, R>) -> Value {
@@ -354,6 +390,59 @@ mod tests {
             .clone();
         other.set_except(Some("4"));
         assert_eq!(other.except(), None);
+    }
+
+    #[test]
+    fn an_option_carries_the_description_and_the_image_of_its_record() {
+        let select = Select::relationship(Post::ID, User::NAME)
+            .option_description(|_: &User| Some("Section editor".into()))
+            .option_image(|_: &User| Some("/storage/avatars/ann.png".into()))
+            .options_limit(10);
+        let options = select.field.relationship().unwrap();
+        assert_eq!(options.limit(), 10);
+        let option = options.option(&User, &json!({ "id": 7, "name": "Ann" }), "id");
+        assert_eq!(
+            serde_json::to_value(option).unwrap(),
+            json!({
+                "value": "7",
+                "label": "Ann",
+                "description": "Section editor",
+                "image": "/storage/avatars/ann.png",
+            })
+        );
+        let tree = Select::tree(Post::ID, Post::TITLE, Post::ID);
+        let option = tree
+            .field
+            .relationship()
+            .unwrap()
+            .option(&Post, &json!({ "id": 7, "title": "Rust" }), "id");
+        assert_eq!(option.parent.as_deref(), Some("7"));
+    }
+
+    #[test]
+    fn the_option_forms_show_only_as_the_users_grant_says() {
+        let select = Select::relationship(Post::ID, User::NAME)
+            .create_option_form()
+            .edit_option_form();
+        let options = select.field.relationship().unwrap();
+        assert!(options.has_create_option_form() && options.has_edit_option_form());
+        let shown = |access: &FieldAccess| {
+            let schema = FormComponent::<Post>::to_schema_for(&select, access).unwrap();
+            (
+                schema.props.get("createOptionForm").cloned(),
+                schema.props.get("editOptionForm").cloned(),
+            )
+        };
+        assert_eq!(shown(&FieldAccess::default()), (None, None));
+        let mut access = FieldAccess::default();
+        access.grant_option_form(
+            "id",
+            OptionFormGrant {
+                create: false,
+                edit: true,
+            },
+        );
+        assert_eq!(shown(&access), (None, Some(json!(true))));
     }
 
     #[test]

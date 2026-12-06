@@ -97,10 +97,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
                 self.options.iter().all(|option| option.value != value),
                 "the `{name}` checkbox list has two options with the value `{value}`"
             );
-            self.options.push(SelectOption {
-                value,
-                label: label.into(),
-            });
+            self.options.push(SelectOption::new(value, label));
         }
         let values = self.options.iter().map(|option| option.value.clone()).collect();
         self.field.rules_mut().one_of_options(values, true);

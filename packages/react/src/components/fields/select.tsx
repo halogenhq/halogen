@@ -3,9 +3,10 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear, type ListData } from '@ui-sdk/react/select';
-import { XIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, XIcon } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import {
     Combobox,
@@ -34,6 +35,10 @@ import {
 } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
 
+const OptionFormDialog = lazy(() =>
+    import('@/components/fields/option-form').then((module) => ({ default: module.OptionFormDialog })),
+);
+
 /**
  * The props of a select beside the field contract: the resource's URL, under which a relationship select searches its
  * options and a dependent select loads them, the label of the record that a relationship select starts with, or the
@@ -50,6 +55,16 @@ type Props = FieldProps<Select> & {
 
 /** Options shown under a heading, or without one when `label` is empty. */
 type Group = { label: string; items: SelectOption[] };
+
+/** The texts that a select's list shows in place of options: the field's own, or else the catalog's. */
+type Messages = {
+    loading: string;
+    searching: string;
+    failed: string;
+    noOptions: string;
+    noSearchResults: string;
+    searchPrompt?: string;
+};
 
 /** What every kind of select renders with. */
 type Choice = {
@@ -70,6 +85,11 @@ type Choice = {
     invalid: boolean;
     describedBy?: string;
     onBlur?: () => void;
+    messages: Messages;
+    /** Whether an option's label wraps, rather than being cut short. */
+    wrap: boolean;
+    /** The side that the list opens on, when the field sets one. */
+    side?: 'top' | 'bottom';
 };
 
 /**
@@ -111,12 +131,22 @@ export function SelectField(props: Props) {
         disabledOptions: component.disabledOptions ?? [],
         maxItems: component.maxItems ?? null,
         required,
-        clearable: !!component.nullable && !required,
+        clearable: !!component.nullable && !required && !component.withoutSelectablePlaceholder,
         disabled: disabled || !!dependent?.loading,
         placeholder: placeholder ?? undefined,
         invalid: !!error,
         describedBy: ariaDescribedBy,
         onBlur,
+        messages: {
+            loading: component.loadingMessage ?? t('forms.fields.select.searching'),
+            searching: component.searchingMessage ?? t('forms.fields.select.searching'),
+            failed: t('forms.fields.select.failed'),
+            noOptions: component.noOptionsMessage ?? t('forms.fields.select.empty'),
+            noSearchResults: component.noSearchResultsMessage ?? t('forms.fields.select.empty'),
+            searchPrompt: component.searchPrompt ?? undefined,
+        },
+        wrap: !component.withoutOptionLabelWrapping,
+        side: component.position ?? undefined,
     };
     // Until its options first load, a dependent select shows no choice rather than the bare value.
     const shown = dependent && !dependent.loaded ? null : value;
@@ -126,33 +156,45 @@ export function SelectField(props: Props) {
         url,
         preload: !!relationship?.preload,
         params: relationship?.ignoreRecord && props.recordKey !== undefined ? { record: props.recordKey } : {},
+        debounce: component.searchDebounce ?? undefined,
+        optionForm: {
+            url: `${props.optionsUrl}/fields/${encodeURIComponent(name)}/option-form`,
+            create: !!component.createOptionForm && !disabled,
+            edit: !!component.editOptionForm && !disabled,
+            label: component.label,
+        },
     };
 
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            {relationship && multiple ? (
-                <RelationshipMultiple
-                    {...list}
-                    labels={Array.isArray(optionLabel) ? optionLabel : []}
-                    related={related}
-                />
-            ) : relationship ? (
-                <RelationshipSingle
-                    {...single}
-                    label={typeof optionLabel === 'string' ? optionLabel : undefined}
-                    related={related}
-                />
-            ) : multiple ? (
-                searchable ? (
-                    <SearchableMultiple {...list} />
+            <Affixes component={component}>
+                {relationship && multiple ? (
+                    <RelationshipMultiple
+                        {...list}
+                        labels={Array.isArray(optionLabel) ? optionLabel : []}
+                        related={related}
+                    />
+                ) : relationship ? (
+                    <RelationshipSingle
+                        {...single}
+                        label={typeof optionLabel === 'string' ? optionLabel : undefined}
+                        related={related}
+                    />
+                ) : multiple ? (
+                    searchable ? (
+                        <SearchableMultiple {...list} />
+                    ) : (
+                        <PlainMultiple {...list} />
+                    )
+                ) : searchable ? (
+                    <SearchableSingle {...single} />
                 ) : (
-                    <PlainMultiple {...list} />
-                )
-            ) : searchable ? (
-                <SearchableSingle {...single} />
-            ) : (
-                <PlainSingle {...single} />
+                    <PlainSingle {...single} />
+                )}
+            </Affixes>
+            {component.reorderable && multiple && !relationship && (
+                <Reorder choice={choice} value={list.value} onChange={list.onChange} />
             )}
             <FieldHelperText component={component} id={id} value={value} />
             {dependent?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
@@ -325,7 +367,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
                     </SelectClear>
                 )}
             </div>
-            <SelectContent>
+            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
@@ -353,7 +395,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
             <Trigger choice={choice}>
                 <SelectValue />
             </Trigger>
-            <SelectContent>
+            <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
             </SelectContent>
         </SelectRoot>
@@ -401,8 +443,20 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
     );
 }
 
-/** What a relationship select searches: its field-options endpoint, whether it loads as it shows, and what it sends. */
-type Related = { url: string; preload: boolean; params: Record<string, string> };
+/**
+ * What a relationship select searches: its field-options endpoint, whether it loads as it shows, what it sends, how
+ * long the typing pauses before a search, and the option forms that the user may open.
+ */
+type Related = {
+    url: string;
+    preload: boolean;
+    params: Record<string, string>;
+    debounce?: number;
+    optionForm: OptionFormTarget;
+};
+
+/** The option forms of a relationship select: their endpoint, which of them the user may open, and the field's label. */
+type OptionFormTarget = { url: string; create: boolean; edit: boolean; label: string };
 
 /**
  * A combobox over a related model's records, searched on the server as the user types. It starts with
@@ -424,22 +478,40 @@ function RelationshipSingle({
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
 
     return (
-        <Combobox
-            {...related.props}
-            itemToLabel={(key) => labelOf([...known, ...related.options], key)}
-            name={choice.name}
-            required={choice.required}
-            disabled={choice.disabled}
-            value={value}
-            onValueChange={(key) => {
-                const option = related.options.find((option) => option.value === key);
-                if (option) setKnown([option]);
-                onChange(key);
+        <OptionForms
+            target={search.optionForm}
+            chosen={value}
+            onSaved={(option) => {
+                setKnown([option]);
+                onChange(option.value);
             }}
         >
-            <SearchInput choice={choice} placeholder={choice.placeholder ?? t('forms.fields.select.search')} />
-            <Options choice={choice} options={related.options} isDisabled={isDisabled} failed={related.failed} />
-        </Combobox>
+            <Combobox
+                {...related.props}
+                itemToLabel={(key) => labelOf([...known, ...related.options], key)}
+                name={choice.name}
+                required={choice.required}
+                disabled={choice.disabled}
+                value={value}
+                onValueChange={(key) => {
+                    const option = related.options.find((option) => option.value === key);
+                    if (option) setKnown([option]);
+                    onChange(key);
+                }}
+            >
+                <SearchInput
+                    choice={choice}
+                    placeholder={choice.placeholder ?? choice.messages.searchPrompt ?? t('forms.fields.select.search')}
+                />
+                <Options
+                    choice={choice}
+                    options={related.options}
+                    isDisabled={isDisabled}
+                    failed={related.failed}
+                    searched={related.searched}
+                />
+            </Combobox>
+        </OptionForms>
     );
 }
 
@@ -463,37 +535,47 @@ function RelationshipMultiple({
     const label = (key: string) => labelOf([...known, ...related.options], key);
 
     return (
-        <Combobox
-            {...related.props}
-            multiple
-            itemToLabel={label}
-            maxSelected={choice.maxItems ?? undefined}
-            name={choice.name}
-            required={choice.required}
-            disabled={choice.disabled}
-            value={value}
-            onValueChange={(keys) => {
-                const added = related.options.filter(
-                    (option) => keys.includes(option.value) && !known.some((other) => other.value === option.value),
-                );
-                if (added.length > 0) setKnown((known) => [...known, ...added]);
-                onChange(keys);
+        <OptionForms
+            target={{ ...search.optionForm, edit: false }}
+            chosen={null}
+            onSaved={(option) => {
+                setKnown((known) => [...known.filter((other) => other.value !== option.value), option]);
+                if (!value.includes(option.value)) onChange([...value, option.value]);
             }}
         >
-            <Chips
-                choice={choice}
-                anchor={anchor}
-                label={label}
-                placeholder={choice.placeholder ?? t('forms.fields.select.search')}
-            />
-            <Options
-                choice={choice}
-                options={related.options}
-                isDisabled={isDisabled}
-                anchor={anchor}
-                failed={related.failed}
-            />
-        </Combobox>
+            <Combobox
+                {...related.props}
+                multiple
+                itemToLabel={label}
+                maxSelected={choice.maxItems ?? undefined}
+                name={choice.name}
+                required={choice.required}
+                disabled={choice.disabled}
+                value={value}
+                onValueChange={(keys) => {
+                    const added = related.options.filter(
+                        (option) => keys.includes(option.value) && !known.some((other) => other.value === option.value),
+                    );
+                    if (added.length > 0) setKnown((known) => [...known, ...added]);
+                    onChange(keys);
+                }}
+            >
+                <Chips
+                    choice={choice}
+                    anchor={anchor}
+                    label={label}
+                    placeholder={choice.placeholder ?? choice.messages.searchPrompt ?? t('forms.fields.select.search')}
+                />
+                <Options
+                    choice={choice}
+                    options={related.options}
+                    isDisabled={isDisabled}
+                    anchor={anchor}
+                    failed={related.failed}
+                    searched={related.searched}
+                />
+            </Combobox>
+        </OptionForms>
     );
 }
 
@@ -502,8 +584,9 @@ function RelationshipMultiple({
  * `preload` until it shows, which loads the first records from its field-options endpoint, and then the records that
  * the typed search finds. The server filters them, so the combobox keeps every one it gets.
  */
-function useRelatedSearch({ url, preload, params }: Related, initial: SelectOption[]) {
+function useRelatedSearch({ url, preload, params, debounce }: Related, initial: SelectOption[]) {
     const [opened, setOpened] = useState(preload);
+    const [searched, setSearched] = useState(false);
     const async = useAsyncOptions<SelectOption>(
         async (search, { signal }) => {
             // Inertia's client, which sends the XSRF token and runs the app's request handlers.
@@ -516,13 +599,14 @@ function useRelatedSearch({ url, preload, params }: Related, initial: SelectOpti
             });
             return JSON.parse(response.data) as SelectOption[];
         },
-        { immediate: preload },
+        { immediate: preload, debounce },
     );
     const options = opened ? async.items : initial;
 
     return {
         options,
         failed: async.status === 'error',
+        searched,
         props: {
             items: options,
             filter: false as const,
@@ -534,6 +618,7 @@ function useRelatedSearch({ url, preload, params }: Related, initial: SelectOpti
             },
             onQueryChange: (search: string, details: { reason: string; composing?: boolean }) => {
                 if (details.reason === 'input-change' || details.reason === 'clear-press') {
+                    setSearched(search !== '');
                     async.setQuery(search, details);
                 }
             },
@@ -555,7 +640,13 @@ function Trigger({ choice, className, children }: { choice: Choice; className?: 
     );
 }
 
-function SearchInput({ choice, placeholder = choice.placeholder }: { choice: Choice; placeholder?: string }) {
+function SearchInput({
+    choice,
+    placeholder = choice.placeholder ?? choice.messages.searchPrompt,
+}: {
+    choice: Choice;
+    placeholder?: string;
+}) {
     return (
         <ComboboxInput
             id={choice.id}
@@ -615,7 +706,7 @@ function Chips({
 function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabled: (key: string) => boolean }) {
     const item = (option: SelectOption) => (
         <SelectItem key={option.value} value={option.value} disabled={isDisabled(option.value)}>
-            {option.label}
+            <OptionContent option={option} wrap={choice.wrap} />
         </SelectItem>
     );
     if (choice.groups === null) return choice.options.map(item);
@@ -642,28 +733,36 @@ function Options({
     isDisabled,
     anchor,
     failed,
+    searched,
 }: {
     choice: Choice;
     options: SelectOption[];
     isDisabled: (key: string) => boolean;
     anchor?: RefObject<HTMLDivElement | null>;
     failed?: boolean;
+    /** Whether the server's options are those of a typed search; without it, a list that hides every option was searched. */
+    searched?: boolean;
 }) {
-    const t = useTranslator();
+    const { messages } = choice;
+    const isSearch = searched ?? options.length > 0;
     const item = (option: SelectOption) => (
         <ComboboxItem key={option.value} value={option.value} label={option.label} disabled={isDisabled(option.value)}>
-            {option.label}
+            <OptionContent option={option} wrap={choice.wrap} />
         </ComboboxItem>
     );
     return (
-        <ComboboxContent anchor={anchor}>
+        <ComboboxContent anchor={anchor} side={choice.side}>
             <ComboboxEmpty>
                 {(state) =>
                     state.loading
-                        ? t('forms.fields.select.searching')
+                        ? isSearch
+                            ? messages.searching
+                            : messages.loading
                         : failed
-                          ? t('forms.fields.select.failed')
-                          : t('forms.fields.select.empty')
+                          ? messages.failed
+                          : isSearch
+                            ? messages.noSearchResults
+                            : messages.noOptions
                 }
             </ComboboxEmpty>
             <ComboboxList>
@@ -681,5 +780,153 @@ function Options({
                       )}
             </ComboboxList>
         </ComboboxContent>
+    );
+}
+
+/** An option's label, after its image or icon, over its description, as the list shows it. */
+function OptionContent({ option, wrap }: { option: SelectOption; wrap: boolean }) {
+    if (!option.image && !option.icon && !option.description) {
+        return wrap ? option.label : <span className="truncate">{option.label}</span>;
+    }
+    return (
+        <span className="flex min-w-0 items-center gap-2">
+            {option.image && <img src={option.image} alt="" className="size-6 shrink-0 rounded-full object-cover" />}
+            {option.icon && <Icon name={option.icon} aria-hidden="true" className="size-4 shrink-0" />}
+            <span className="flex min-w-0 flex-col">
+                <span className={wrap ? undefined : 'truncate'}>{option.label}</span>
+                {option.description && <span className="text-xs text-muted-foreground">{option.description}</span>}
+            </span>
+        </span>
+    );
+}
+
+/** The select between its prefix and its suffix, text or icons, which aren't part of its value. */
+function Affixes({ component, children }: { component: Select; children: ReactNode }) {
+    const { prefix, suffix, prefixIcon, suffixIcon } = component;
+    if (!prefix && !suffix && !prefixIcon && !suffixIcon) return children;
+    return (
+        <div className="flex items-center gap-2">
+            {(prefix || prefixIcon) && (
+                <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+                    {prefix}
+                    {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" className="size-4" />}
+                </span>
+            )}
+            <div className="min-w-0 flex-1">{children}</div>
+            {(suffix || suffixIcon) && (
+                <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+                    {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className="size-4" />}
+                    {suffix}
+                </span>
+            )}
+        </div>
+    );
+}
+
+/**
+ * The chosen options of a reorderable multiple select, in the order that the field writes, each with the buttons that
+ * move it up and down.
+ */
+function Reorder({ choice, value, onChange }: ListProps) {
+    const t = useTranslator();
+    if (value.length < 2) return null;
+    const move = (from: number, to: number) => {
+        const next = [...value];
+        next.splice(to, 0, ...next.splice(from, 1));
+        onChange(next);
+    };
+    return (
+        <ol className="flex flex-col gap-1">
+            {value.map((key, index) => {
+                const label = labelOf(choice.options, key);
+                return (
+                    <li key={key} className="flex items-center gap-1 rounded-md border border-border ps-3 pe-1 text-sm">
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('forms.fields.select.move_up', { label })}
+                            disabled={choice.disabled || index === 0}
+                            onClick={() => move(index, index - 1)}
+                        >
+                            <ArrowUpIcon />
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('forms.fields.select.move_down', { label })}
+                            disabled={choice.disabled || index === value.length - 1}
+                            onClick={() => move(index, index + 1)}
+                        >
+                            <ArrowDownIcon />
+                        </Button>
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
+
+/**
+ * A relationship select with the buttons of the option forms that the user may open beside it: one that creates a
+ * related record, and one that edits the `chosen` one. Each opens its modal, which loads the related resource's form,
+ * and `onSaved` receives the option of the record that it saved.
+ */
+function OptionForms({
+    target,
+    chosen,
+    onSaved,
+    children,
+}: {
+    target: OptionFormTarget;
+    chosen: string | null;
+    onSaved: (option: SelectOption) => void;
+    children: ReactNode;
+}) {
+    const t = useTranslator();
+    const [open, setOpen] = useState<{ url: string; title: string } | null>(null);
+    const edit = target.edit && chosen !== null;
+    if (!target.create && !edit) return children;
+    const create = t('forms.fields.select.create_option', { label: target.label });
+    const change = t('forms.fields.select.edit_option', { label: target.label });
+
+    return (
+        <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">{children}</div>
+            {edit && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={change}
+                    onClick={() => setOpen({ url: `${target.url}/${encodeURIComponent(chosen)}`, title: change })}
+                >
+                    <PencilIcon />
+                </Button>
+            )}
+            {target.create && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={create}
+                    onClick={() => setOpen({ url: target.url, title: create })}
+                >
+                    <PlusIcon />
+                </Button>
+            )}
+            {open && (
+                <Suspense>
+                    <OptionFormDialog
+                        url={open.url}
+                        title={open.title}
+                        onSaved={onSaved}
+                        onClosed={() => setOpen(null)}
+                    />
+                </Suspense>
+            )}
+        </div>
     );
 }

@@ -1103,7 +1103,12 @@ openUrl?: string | null,
  * How a bulk action's run went on each selected record, beside its toast, for what reads a
  * run's outcome rather than its words, such as the test kit's `assert_outcome`.
  */
-bulkOutcome?: BulkOutcome | null, };
+bulkOutcome?: BulkOutcome | null,
+/**
+ * The option of the related record that a select's option form created or edited, which the
+ * select chooses or relabels.
+ */
+option?: SelectOption | null, };
 
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's
@@ -1487,7 +1492,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect;
 
 /**
  * The props every built-in field has.
@@ -2413,6 +2418,80 @@ relationship?: Relationship | null,
  */
 optionsFrom?: OptionsFrom | null,
 /**
+ * Whether the server finds the options as the user types, from the field-options endpoint's
+ * `?search=`, rather than the select holding them.
+ */
+searchResults?: boolean,
+/**
+ * How long, in milliseconds, the user's typing pauses before a search goes to the server.
+ */
+searchDebounce?: number | null,
+/**
+ * The text shown while the first options load, in place of the catalog's.
+ */
+loadingMessage?: string | null,
+/**
+ * The text shown while a search runs, in place of the catalog's.
+ */
+searchingMessage?: string | null,
+/**
+ * The text shown when a search finds no option, in place of the catalog's.
+ */
+noSearchResultsMessage?: string | null,
+/**
+ * The text shown when there is no option to choose at all, in place of the catalog's.
+ */
+noOptionsMessage?: string | null,
+/**
+ * The text that invites the user to type, shown while the search is empty, in place of the
+ * catalog's.
+ */
+searchPrompt?: string | null,
+/**
+ * Whether the user can't go back to no choice once one is made, even on a nullable column.
+ */
+withoutSelectablePlaceholder?: boolean,
+/**
+ * The side that the list opens on. Without one, it opens below, or above where there is no room
+ * below.
+ */
+position?: SelectPosition | null,
+/**
+ * Whether an option's label that is wider than the list is cut short rather than wrapped.
+ */
+withoutOptionLabelWrapping?: boolean,
+/**
+ * Text shown before the select.
+ */
+prefix?: string | null,
+/**
+ * Text shown after the select.
+ */
+suffix?: string | null,
+/**
+ * An icon shown before the select, after the prefix.
+ */
+prefixIcon?: Icon | null,
+/**
+ * An icon shown after the select, before the suffix.
+ */
+suffixIcon?: Icon | null,
+/**
+ * Whether the user orders the chosen options of a multiple select, which the field writes in
+ * that order.
+ */
+reorderable?: boolean,
+/**
+ * Whether the user may create a related record in a modal, through the related resource's
+ * form, which the field's option-form endpoint serves and saves, and choose it.
+ */
+createOptionForm?: boolean,
+/**
+ * Whether the user may edit the chosen related record in a modal, through the related resource's
+ * form, which the field's option-form endpoint serves and saves.
+ */
+editOptionForm?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -2575,7 +2654,23 @@ value: string,
 /**
  * The option's text.
  */
-label: string, };
+label: string,
+/**
+ * A line under the label that says more of the option.
+ */
+description?: string | null,
+/**
+ * The icon before the label.
+ */
+icon?: Icon | null,
+/**
+ * The URL of the image before the label, such as a person's avatar.
+ */
+image?: string | null,
+/**
+ * The value of the option that this one sits under in a tree, or none at the tree's root.
+ */
+parent?: string | null, };
 
 /**
  * Options of a [`Select`] shown under a heading.
@@ -2614,6 +2709,203 @@ preload?: boolean,
  * as `record`.
  */
 ignoreRecord?: boolean, };
+
+/**
+ * The side that the list of a [`Select`] opens on.
+ */
+export type SelectPosition = "top" | "bottom";
+
+/**
+ * The modal of a [`Select`]'s option form: the form of the related resource that creates a record
+ * to choose, or edits the chosen one, as the user may see it, which the field's option-form
+ * endpoint serves.
+ */
+export type OptionForm = {
+/**
+ * The modal's heading, such as "Create tag".
+ */
+heading: string,
+/**
+ * The related resource's URL, under which the form's own relationship selects search.
+ */
+resourceUrl: string,
+/**
+ * The form.
+ */
+form: Form,
+/**
+ * The record that the form edits, by field, or none for a create.
+ */
+record?: Record<string, unknown>, };
+
+/**
+ * A choice of a record of a related model whose records nest, such as a category under its parent,
+ * shown as a tree. The field-options endpoint serves every option with the `parent` it sits under.
+ */
+export type TreeSelect = {
+/**
+ * Whether the column takes `null`, which the renderer sends when the choice is cleared.
+ */
+nullable?: boolean,
+/**
+ * The relationship whose related records are the tree's items.
+ */
+relationship: Relationship,
+/**
+ * Whether every branch starts expanded, rather than only those above the chosen record.
+ */
+expanded?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string,
+/**
+ * The label of the input.
+ */
+label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>,
+/**
+ * The pages that leave the field out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean,
+/**
+ * Text shown in the empty input.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the input.
+ */
+helperText?: string | null,
+/**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
+/**
+ * The icon beside the hint.
+ */
+hintIcon?: Icon | null,
+/**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
 
 /**
  * An on/off switch.

@@ -1,0 +1,44 @@
+{
+    "description": "Select::tree, a related record chosen in a tree.",
+    "cases": [
+        {
+            "name": "a tree of related records, on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TreeSelect",
+                        "expanded": true,
+                        "name": "author_id",
+                        "label": "Mentor",
+                        "required": false,
+                        "relationship": {
+                            "titleAttribute": "name",
+                            "preload": true
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "author_id": 3
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Mentor"
+                },
+                {
+                    "text": "Ada Lovelace"
+                }
+            ],
+            "props": {
+                "optionLabels": {
+                    "author_id": "Ada Lovelace"
+                }
+            }
+        }
+    ]
+}

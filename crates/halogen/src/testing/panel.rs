@@ -345,6 +345,52 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
     }
 
+    /// Fetches the create option form of the relationship select on `field`: the form of the related
+    /// model's resource, as the select's modal shows it to the user.
+    #[track_caller]
+    pub fn option_form<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
+        self.app.get(self.url::<R>(&format!("/fields/{field}/option-form")))
+    }
+
+    /// Creates a record of the related model `N` from the create option form of the relationship
+    /// select on `field`, as its modal saves it: `create_option::<PostResource, Tag>("tags",
+    /// FormData::new().set(Tag::name, "Kotlin"))`. It goes back with the new record's option flashed
+    /// as `option`.
+    #[track_caller]
+    pub fn create_option<R: Resource<U> + Default, N>(&self, field: &str, input: FormData<N>) -> TestRequest {
+        self.app
+            .post(self.url::<R>(&format!("/fields/{field}/option-form")))
+            .json(input.into_values())
+    }
+
+    /// Fetches the edit option form of the relationship select on `field` for the related record
+    /// whose route key is `key`.
+    #[track_caller]
+    pub fn edit_option_form<R: Resource<U> + Default>(&self, field: &str, key: impl Display) -> TestRequest {
+        self.app.get(self.url::<R>(&format!(
+            "/fields/{field}/option-form/{}",
+            key_segment(&key.to_string())
+        )))
+    }
+
+    /// Updates the related record of `N` whose route key is `key` from the edit option form of the
+    /// relationship select on `field`, as its modal saves it, which goes back with the record's
+    /// option flashed as `option`.
+    #[track_caller]
+    pub fn update_option<R: Resource<U> + Default, N>(
+        &self,
+        field: &str,
+        key: impl Display,
+        input: FormData<N>,
+    ) -> TestRequest {
+        self.app
+            .patch(self.url::<R>(&format!(
+                "/fields/{field}/option-form/{}",
+                key_segment(&key.to_string())
+            )))
+            .json(input.into_values())
+    }
+
     /// Fetches the options of the relationship filter named `filter`, filtered by the
     /// [`search`](Self::search), or the options of the related records whose keys
     /// `query([("values[]", key)])` names.

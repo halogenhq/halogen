@@ -96,6 +96,7 @@ mod textarea;
 mod time_picker;
 mod toggle;
 mod toggle_buttons;
+mod tree_select;
 mod unordered_list;
 mod widget;
 mod wizard;
@@ -138,7 +139,7 @@ pub use repeatable_entry::RepeatableEntry;
 pub use repeater::Repeater;
 pub use rich_editor::{RichEditor, RichEditorTool};
 pub use section::{Section, SectionAction, SectionFooterAction};
-pub use select::{OptionGroup, OptionsFrom, Relationship, Select, SelectOption};
+pub use select::{OptionForm, OptionGroup, OptionsFrom, Relationship, Select, SelectOption, SelectPosition};
 pub use slider::Slider;
 pub use tabs::{Tab, Tabs};
 pub use tags_input::TagsInput;
@@ -149,6 +150,7 @@ pub use textarea::Textarea;
 pub use time_picker::TimePicker;
 pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
+pub use tree_select::TreeSelect;
 pub use widget::{Chart, ChartDataset, ChartType, Dashboard, Stat, StatsOverview, Widget};
 pub use wizard::{Step, Wizard};
 
@@ -259,6 +261,8 @@ pub enum BuiltinComponent {
     Image(prime::Image),
     /// A [`prime::UnorderedList`].
     UnorderedList(prime::UnorderedList),
+    /// A [`TreeSelect`].
+    TreeSelect(TreeSelect),
 }
 
 impl From<BuiltinComponent> for Component {

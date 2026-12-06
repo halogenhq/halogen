@@ -696,6 +696,7 @@ mod tests {
     fn a_saved_record_goes_to_the_panels_page_or_the_next_one_the_user_may_open() {
         let saved = |can: &[&'static str]| SavedRecord {
             key: "a b".into(),
+            model_key: Value::from(1),
             can: can.to_vec(),
             title: None,
             redirect: None,

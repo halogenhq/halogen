@@ -1,6 +1,7 @@
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule};
@@ -8,11 +9,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+use crate::Icon;
 use crate::form::{Field, Form, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::BoxFuture;
-use crate::schema::{self, OptionGroup, SelectOption};
+use crate::schema::{self, OptionGroup, SelectOption, SelectPosition};
 use crate::table::option_text;
 
 /// A choice among options, bound to a column of type `V` that a form can write (see [`FormValue`])
@@ -41,6 +43,8 @@ pub struct Select<M, V, R = ()> {
     min_items: Option<u32>,
     max_items: Option<u32>,
     pub(super) preload: bool,
+    /// The props that only change how the select looks, which `to_builtin` copies as they are.
+    presentation: schema::Select,
     model: PhantomData<fn() -> (M, V)>,
     related: PhantomData<fn() -> R>,
 }
@@ -221,10 +225,7 @@ impl<M, V: FormValue> Select<M, V> {
                                 format!("an option of the `{name}` select must serialize to a string or a number"),
                             )
                         })?;
-                        Ok(SelectOption {
-                            value,
-                            label: label.into(),
-                        })
+                        Ok(SelectOption::new(value, label))
                     })
                     .collect()
             })
@@ -233,6 +234,60 @@ impl<M, V: FormValue> Select<M, V> {
             parents: names,
             load: Arc::new(load),
         });
+        self
+    }
+
+    /// Shows text under the labels of some options, as `(value, text)` pairs, such as
+    /// `[(Visibility::Members, "Only signed-in members can read it.")]`, or an enum's
+    /// `Visibility::descriptions()` through [`HasDescription`](crate::HasDescription).
+    ///
+    /// # Panics
+    ///
+    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    #[track_caller]
+    pub fn descriptions<O: Serialize, D: Into<String>>(
+        mut self,
+        descriptions: impl IntoIterator<Item = (O, D)>,
+    ) -> Self {
+        for (value, text) in descriptions {
+            self.option_mut(value, "a description").description = Some(text.into());
+        }
+        self
+    }
+
+    /// Shows an icon before the labels of some options, as `(value, icon)` pairs, or an enum's
+    /// `Visibility::icons()` through [`HasIcon`](crate::HasIcon).
+    ///
+    /// # Panics
+    ///
+    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    #[track_caller]
+    pub fn icons<O: Serialize>(mut self, icons: impl IntoIterator<Item = (O, Icon)>) -> Self {
+        for (value, icon) in icons {
+            self.option_mut(value, "an icon").icon = Some(icon);
+        }
+        self
+    }
+
+    /// The option of `value`, in a group or not, which `what` describes.
+    #[track_caller]
+    fn option_mut<O: Serialize>(&mut self, value: O, what: &str) -> &mut SelectOption {
+        let name = self.field.name();
+        let value = serde_json::to_value(value).ok().and_then(as_text);
+        self.options
+            .iter_mut()
+            .chain(self.option_groups.iter_mut().flat_map(|group| &mut group.options))
+            .find(|option| Some(&option.value) == value.as_ref())
+            .unwrap_or_else(|| panic!("{what} of the `{name}` select isn't for one of its options"))
+    }
+
+    /// Lets the user order the options that they chose, which the field writes in that order, as
+    /// the languages of a meetup, the first of which it is held in.
+    pub fn reorderable(mut self) -> Self
+    where
+        V: List,
+    {
+        self.presentation.reorderable = true;
         self
     }
 
@@ -283,10 +338,7 @@ impl<M, V: FormValue> Select<M, V> {
                     .all(|known| *known != value),
                 "the `{name}` select has two options with the value `{value}`"
             );
-            choices.push(SelectOption {
-                value,
-                label: label.into(),
-            });
+            choices.push(SelectOption::new(value, label));
         }
         choices
     }
@@ -314,6 +366,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             min_items: None,
             max_items: None,
             preload: false,
+            presentation: schema::Select::default(),
             model: PhantomData,
             related: PhantomData,
         }
@@ -414,6 +467,88 @@ impl<M, V, R> Select<M, V, R> {
         self
     }
 
+    /// Waits until the user's typing pauses for `debounce` before a search goes to the server,
+    /// rather than the renderer's own pause, as in `search_debounce(Duration::from_millis(500))`.
+    pub fn search_debounce(mut self, debounce: Duration) -> Self {
+        self.presentation.search_debounce = Some(u32::try_from(debounce.as_millis()).unwrap_or(u32::MAX));
+        self
+    }
+
+    /// Shows `message` while the first options load, in place of the panel's.
+    pub fn loading_message(mut self, message: impl Into<String>) -> Self {
+        self.presentation.loading_message = Some(message.into());
+        self
+    }
+
+    /// Shows `message` while a search runs, in place of the panel's.
+    pub fn searching_message(mut self, message: impl Into<String>) -> Self {
+        self.presentation.searching_message = Some(message.into());
+        self
+    }
+
+    /// Shows `message` when a search finds no option, in place of the panel's.
+    pub fn no_search_results_message(mut self, message: impl Into<String>) -> Self {
+        self.presentation.no_search_results_message = Some(message.into());
+        self
+    }
+
+    /// Shows `message` when there is no option at all, in place of the panel's.
+    pub fn no_options_message(mut self, message: impl Into<String>) -> Self {
+        self.presentation.no_options_message = Some(message.into());
+        self
+    }
+
+    /// Shows `message` while the search is empty, inviting the user to type, in place of the
+    /// panel's.
+    pub fn search_prompt(mut self, message: impl Into<String>) -> Self {
+        self.presentation.search_prompt = Some(message.into());
+        self
+    }
+
+    /// Keeps the user from going back to no choice once they made one, even when the column takes
+    /// `null`: the list offers no empty option and the select no clear button.
+    pub fn without_selectable_placeholder(mut self) -> Self {
+        self.presentation.without_selectable_placeholder = true;
+        self
+    }
+
+    /// Opens the list on `position`'s side of the select, rather than below, or above where there is
+    /// no room below.
+    pub fn position(mut self, position: SelectPosition) -> Self {
+        self.presentation.position = Some(position);
+        self
+    }
+
+    /// Cuts an option's label that is wider than the list short, rather than wrapping it.
+    pub fn without_option_label_wrapping(mut self) -> Self {
+        self.presentation.without_option_label_wrapping = true;
+        self
+    }
+
+    /// Shows text before the select, such as a unit's sign. It isn't part of the value.
+    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.presentation.prefix = Some(prefix.into());
+        self
+    }
+
+    /// Shows text after the select. It isn't part of the value.
+    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
+        self.presentation.suffix = Some(suffix.into());
+        self
+    }
+
+    /// Shows an icon before the select, after the [`prefix`](Self::prefix).
+    pub fn prefix_icon(mut self, icon: Icon) -> Self {
+        self.presentation.prefix_icon = Some(icon);
+        self
+    }
+
+    /// Shows an icon after the select, before the [`suffix`](Self::suffix).
+    pub fn suffix_icon(mut self, icon: Icon) -> Self {
+        self.presentation.suffix_icon = Some(icon);
+        self
+    }
+
     /// The values of the options, in groups or not, or `true` and `false`, as the browser sends them.
     fn values(&self) -> Vec<String> {
         match self.boolean {
@@ -450,6 +585,8 @@ impl<M, V, R> Select<M, V, R> {
     fn to_builtin(&self) -> schema::Select {
         let relationship = self.field.relationship();
         schema::Select {
+            create_option_form: false,
+            edit_option_form: false,
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             options: self.options.clone(),
@@ -472,6 +609,7 @@ impl<M, V, R> Select<M, V, R> {
                     [parent] => schema::OptionsFrom::Field((*parent).into()),
                     parents => schema::OptionsFrom::Fields(parents.iter().map(|&parent| parent.into()).collect()),
                 }),
+            ..self.presentation.clone()
         }
     }
 }
@@ -1285,5 +1423,59 @@ mod tests {
     #[should_panic(expected = "the options of the `city_id` select can't depend on the select itself")]
     fn dependent_options_depend_on_another_field() {
         let _ = Select::<Post, _>::new(CITY).options_from(CITY, |_| async { Ok([(1, "One")]) });
+    }
+
+    #[test]
+    fn options_carry_their_descriptions_and_icons() {
+        let select = status()
+            .descriptions([(Status::Draft, "Only the staff can read it.")])
+            .icons([(Status::Published, Icon::Globe)]);
+        assert_eq!(
+            schema(select)["options"],
+            json!([
+                { "value": "published", "label": "Published", "icon": "globe" },
+                { "value": "draft", "label": "Draft", "description": "Only the staff can read it." },
+            ])
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "an icon of the `status` select isn't for one of its options")]
+    fn an_icon_is_for_an_option() {
+        let _ = Select::<Post, _>::new(STATUS).icons([(Status::Draft, Icon::Globe)]);
+    }
+
+    #[test]
+    fn the_presentation_props_reach_the_schema() {
+        let select = tags()
+            .search_debounce(Duration::from_millis(750))
+            .loading_message("Loading tags…")
+            .searching_message("Looking…")
+            .no_search_results_message("No such tag.")
+            .no_options_message("No tags yet.")
+            .search_prompt("Type a tag")
+            .without_selectable_placeholder()
+            .position(SelectPosition::Top)
+            .without_option_label_wrapping()
+            .prefix("#")
+            .suffix_icon(Icon::Tag)
+            .reorderable();
+        let schema = schema(select);
+        assert_eq!(schema["searchDebounce"], 750);
+        assert_eq!(schema["loadingMessage"], "Loading tags…");
+        assert_eq!(schema["searchingMessage"], "Looking…");
+        assert_eq!(schema["noSearchResultsMessage"], "No such tag.");
+        assert_eq!(schema["noOptionsMessage"], "No tags yet.");
+        assert_eq!(schema["searchPrompt"], "Type a tag");
+        assert_eq!(schema["withoutSelectablePlaceholder"], true);
+        assert_eq!(schema["position"], "top");
+        assert_eq!(schema["withoutOptionLabelWrapping"], true);
+        assert_eq!(schema["prefix"], "#");
+        assert_eq!(schema["suffixIcon"], "tag");
+        assert_eq!(schema["reorderable"], true);
+        assert!(
+            schema.get("createOptionForm").is_none(),
+            "an option form shows only to whom it is granted"
+        );
     }
 }

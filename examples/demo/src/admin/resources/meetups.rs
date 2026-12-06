@@ -82,6 +82,9 @@ impl MeetupResource {
                     .label("Venue")
                     .preload()
                     .option_label(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
+                    // A moderator books a new venue, or fixes one's details, from the meetup.
+                    .create_option_form()
+                    .edit_option_form()
                     .hidden_when(field(Meetup::online).is_true())
                     .prohibited_if(Meetup::online, true)
                     .after_state_updated(fill_capacity),
@@ -141,6 +144,8 @@ impl MeetupResource {
                     .searchable()
                     .min_items(1)
                     .max_items(3)
+                    // The first language is the one the meetup is held in.
+                    .reorderable()
                     .default(["vi"]),
                 CheckboxList::new(Meetup::audiences)
                     .enum_options()

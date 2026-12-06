@@ -474,6 +474,11 @@ pub struct RecordOptions {
     search_columns: Vec<&'static str>,
     modify_query: Option<Arc<ModifyFn>>,
     option_label: Option<Arc<LabelFn>>,
+    option_description: Option<Arc<LabelFn>>,
+    option_image: Option<Arc<LabelFn>>,
+    parent: Option<&'static str>,
+    create_option_form: bool,
+    edit_option_form: bool,
     ignore_record: bool,
     search: Option<String>,
     except: Option<String>,
@@ -488,6 +493,11 @@ impl RecordOptions {
             search_columns: Vec::new(),
             modify_query: None,
             option_label: None,
+            option_description: None,
+            option_image: None,
+            parent: None,
+            create_option_form: false,
+            edit_option_form: false,
             ignore_record: false,
             search: None,
             except: None,
@@ -535,12 +545,16 @@ impl RecordOptions {
     }
 
     /// The option of `record`, a related record, whose JSON is `json` and whose key column is `key`:
-    /// its key, as text, and its label.
+    /// its key, as text, its label, the description and the image that the relationship gives it,
+    /// and, in a tree, the key of its parent.
     pub fn option<R: Any>(&self, record: &R, json: &Value, key: &str) -> schema::SelectOption {
         let mut option = crate::form::option_of(json, key, self.title);
         if let Some(label) = self.option_label.as_ref().and_then(|label| label(record)) {
             option.label = label;
         }
+        option.description = self.option_description.as_ref().and_then(|describe| describe(record));
+        option.image = self.option_image.as_ref().and_then(|image| image(record));
+        option.parent = self.parent.and_then(|parent| crate::table::option_text(&json[parent]));
         option
     }
 
@@ -577,6 +591,51 @@ impl RecordOptions {
         self.option_label = Some(Arc::new(move |record| record.downcast_ref::<R>().map(&label)));
     }
 
+    /// Describes each record, a `R`, with `describe`, in a line under its label.
+    pub(crate) fn set_option_description<R: 'static>(
+        &mut self,
+        describe: impl Fn(&R) -> Option<String> + Send + Sync + 'static,
+    ) {
+        self.option_description = Some(Arc::new(move |record| record.downcast_ref::<R>().and_then(&describe)));
+    }
+
+    /// Shows the image at the URL that `image` gives each record, a `R`, before its label.
+    pub(crate) fn set_option_image<R: 'static>(
+        &mut self,
+        image: impl Fn(&R) -> Option<String> + Send + Sync + 'static,
+    ) {
+        self.option_image = Some(Arc::new(move |record| record.downcast_ref::<R>().and_then(&image)));
+    }
+
+    /// Nests each record under the one whose key its column `parent` holds.
+    pub(crate) fn set_parent(&mut self, parent: &'static str) {
+        self.parent = Some(parent);
+    }
+
+    /// Whether the relationship's select lets the user create a related record in a modal, through
+    /// the related model's resource.
+    pub fn has_create_option_form(&self) -> bool {
+        self.create_option_form
+    }
+
+    /// Whether the relationship's select lets the user edit the chosen related record in a modal,
+    /// through the related model's resource.
+    pub fn has_edit_option_form(&self) -> bool {
+        self.edit_option_form
+    }
+
+    pub(crate) fn set_create_option_form(&mut self) {
+        self.create_option_form = true;
+    }
+
+    pub(crate) fn set_edit_option_form(&mut self) {
+        self.edit_option_form = true;
+    }
+
+    pub(crate) fn set_limit(&mut self, limit: u64) {
+        self.limit = limit;
+    }
+
     pub(crate) fn set_ignore_record(&mut self) {
         self.ignore_record = true;
     }
@@ -603,6 +662,9 @@ impl fmt::Debug for RecordOptions {
         f.debug_struct("RecordOptions")
             .field("title", &self.title)
             .field("search_columns", &self.search_columns)
+            .field("parent", &self.parent)
+            .field("create_option_form", &self.create_option_form)
+            .field("edit_option_form", &self.edit_option_form)
             .field("ignore_record", &self.ignore_record)
             .field("search", &self.search)
             .field("except", &self.except)
@@ -773,6 +835,8 @@ pub struct FormRecord {
 pub struct SavedRecord {
     /// The record's route key, which an update may have changed.
     pub key: String,
+    /// The record's key, as its model's key column holds it, which a relationship select chooses.
+    pub model_key: Value,
     /// What the user may now do to the record.
     pub can: Abilities,
     /// The value of the record's title attribute, which the toast names.

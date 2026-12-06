@@ -1,9 +1,14 @@
+use laravel::inertia;
 use laravel::prelude::*;
-use serde_json::Value;
+use laravel::str::Str;
+use serde_json::{Map, Value};
 
-use crate::Panel;
+use super::resources::respond_with;
+use crate::form::OptionFormGrant;
 use crate::http::PanelUser;
-use crate::schema::SelectOption;
+use crate::resource::{SavedRecord, Update};
+use crate::schema::{OptionForm, SelectOption};
+use crate::{Panel, Resource};
 
 /// The options of a select that loads them: `GET {panel}/{resource}/fields/{field}/options` answers
 /// `[{ "value", "label" }]`.
@@ -62,6 +67,178 @@ pub async fn index<U: PanelUser>(
         Some(options) => Ok(Json(options)),
         None => Err(laravel::abort(404)),
     }
+}
+
+/// The modal of a relationship select's create option form: `GET {panel}/{resource}/fields/{field}/option-form`
+/// answers the create form of the related model's resource as the user may see it (see
+/// [`Select::create_option_form`](crate::form::Select::create_option_form)). The user must see the
+/// select and be allowed to change it, and the related resource's policy must allow them to
+/// `view_any` and `create`, or it is a `403`.
+pub async fn create<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, field)): Params<(String, String)>,
+) -> laravel::Result<Json<OptionForm>> {
+    let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
+    let (form, _) = related.create_form_for(&user, Map::new()).await?;
+    let schema = related.schema();
+    Ok(Json(OptionForm {
+        heading: panel
+            .trans("resources.pages.create.title", &[("label", &schema.model_label)])
+            .upper_first(),
+        resource_url: format!("{}/{}", panel.path, schema.slug),
+        form,
+        record: None,
+    }))
+}
+
+/// Saves the create option form: `POST {panel}/{resource}/fields/{field}/option-form` creates the
+/// record through the related model's resource, under its policy, with its validation, hooks and
+/// events, as its own create page would, and goes back with the record's option, labelled as the
+/// select labels its options, flashed as `option` for the select to choose.
+pub async fn store<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, field)): Params<(String, String)>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
+    let saved = related
+        .store(
+            &user,
+            input,
+            &panel.related_resources(related),
+            panel.database_transactions,
+        )
+        .await;
+    let option = match saved {
+        Ok(saved) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
+        Err(error) => Err(error),
+    };
+    respond_with(
+        &panel,
+        option,
+        |_| None,
+        |option| {
+            flash_option(option);
+            Redirect::back()
+        },
+    )
+}
+
+/// The modal of a relationship select's edit option form: `GET {panel}/{resource}/fields/{field}/option-form/{key}`
+/// answers the edit form of the related model's resource for its record whose route key is `key`, as
+/// the user may see it, with the record (see
+/// [`Select::edit_option_form`](crate::form::Select::edit_option_form)). The user must see the
+/// select and be allowed to change it, and the related resource's policy must allow them to
+/// `view_any` and to `update` the record.
+pub async fn edit<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, field, key)): Params<(String, String, String)>,
+) -> laravel::Result<Json<OptionForm>> {
+    let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;
+    let record = related.edit_record(&user, &key).await?;
+    let (form, _) = match record.locked_form {
+        Some(locked) => locked,
+        None => related.form_for(&user).await?,
+    };
+    let schema = related.schema();
+    Ok(Json(OptionForm {
+        heading: panel
+            .trans("resources.pages.edit.title", &[("title", &schema.model_label)])
+            .upper_first(),
+        resource_url: format!("{}/{}", panel.path, schema.slug),
+        form,
+        record: Some(record.record),
+    }))
+}
+
+/// Saves the edit option form: `PATCH {panel}/{resource}/fields/{field}/option-form/{key}` updates the
+/// record through the related model's resource, as its own edit page would, and goes back with the
+/// record's option flashed as `option`, which the select relabels.
+pub async fn update<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, field, key)): Params<(String, String, String)>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;
+    let updated = related
+        .update(
+            &user,
+            &key,
+            input,
+            &panel.related_resources(related),
+            panel.database_transactions,
+        )
+        .await;
+    let option = match updated {
+        Ok(Update::Saved(saved)) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
+        // The modal holds no version, so no save overtakes it.
+        Ok(Update::Conflict(_)) => Err(laravel::abort(409)),
+        Err(error) => Err(error),
+    };
+    respond_with(
+        &panel,
+        option,
+        |_| None,
+        |option| {
+            flash_option(option);
+            Redirect::back()
+        },
+    )
+}
+
+/// The related model's resource of the relationship select `field` of the resource `slug`, when the
+/// user's [`OptionFormGrant`] for it holds `granted`, and otherwise a `403`.
+async fn option_form<'p, U: PanelUser>(
+    panel: &'p Panel<U>,
+    user: &U,
+    slug: &str,
+    field: &str,
+    granted: impl Fn(OptionFormGrant) -> bool,
+) -> laravel::Result<&'p dyn Resource<U>> {
+    let resource = panel.find(slug)?;
+    let (_, access) = resource.form_for(user).await?;
+    if !granted(access.option_form(field)) {
+        return Err(laravel::abort(403));
+    }
+    panel
+        .related(user, &**resource, field)
+        .await?
+        .ok_or_else(|| laravel::abort(403))
+}
+
+/// The option of the record that an option form saved, labelled as the select `field` labels its
+/// options, or by the record's title when the select's `modify_query` leaves it out.
+async fn saved_option<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    slug: &str,
+    field: &str,
+    related: &dyn Resource<U>,
+    saved: SavedRecord,
+) -> laravel::Result<SelectOption> {
+    let resource = panel.find(slug)?;
+    let keys = [saved.model_key];
+    let option = resource
+        .relationship_options_for(user, field, related, &keys)
+        .await?
+        .pop()
+        .flatten();
+    let [key] = keys;
+    Ok(option.unwrap_or_else(|| {
+        let value = crate::table::option_text(&key).unwrap_or_default();
+        let label = saved.title.unwrap_or_else(|| value.clone());
+        SelectOption::new(value, label)
+    }))
+}
+
+/// Flashes the option that an option form saved, which the select chooses or relabels.
+fn flash_option(option: SelectOption) {
+    // Flashing fails only without Inertia's middleware, which every panel route has.
+    let _ = inertia::flash("option", option);
 }
 
 /// The value of a dependent select's parent in a request's query string, `?parent=3`, or the values

@@ -58,10 +58,7 @@ mod tests {
         let status = round_trip(BuiltinComponent::ToggleButtons(ToggleButtons {
             field: field("status"),
             options: [("draft", "Draft"), ("published", "Published")]
-                .map(|(value, label)| SelectOption {
-                    value: value.into(),
-                    label: label.into(),
-                })
+                .map(|(value, label)| SelectOption::new(value, label))
                 .into(),
             colors: [("published".into(), Color::Success)].into(),
             icons: [("draft".into(), Icon::Pencil)].into(),

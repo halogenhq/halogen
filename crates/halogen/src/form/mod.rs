@@ -49,6 +49,7 @@ pub use fields::textarea::Textarea;
 pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
 pub use fields::toggle_buttons::ToggleButtons;
+pub use fields::tree_select::TreeSelect;
 pub use input::{FormData, FormValue, List};
 pub(crate) use input::{FormInput, save_alone, to_wire};
 pub use layouts::callout::Callout;
@@ -387,6 +388,19 @@ pub struct FieldAccess {
     defaults: BTreeMap<&'static str, Value>,
     /// The `visible_to` of the layouts that the user may not see.
     denied: Vec<FieldAbility>,
+    /// The relationship selects whose option forms the user may open, with whether they may create
+    /// a related record and edit the chosen one, which the related model's resource allows.
+    option_forms: BTreeMap<&'static str, OptionFormGrant>,
+}
+
+/// What a relationship select's option forms let one user do, which the related model's resource
+/// decides.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OptionFormGrant {
+    /// Whether the user may create a related record from the select.
+    pub create: bool,
+    /// Whether the user may edit the chosen related record from the select.
+    pub edit: bool,
 }
 
 impl FieldAccess {
@@ -414,6 +428,26 @@ impl FieldAccess {
     /// page with.
     pub fn default_of(&self, field: &str) -> Option<&Value> {
         self.defaults.get(field)
+    }
+
+    /// What the option forms of the relationship select `field` let the user do.
+    pub fn option_form(&self, field: &str) -> OptionFormGrant {
+        self.option_forms.get(field).copied().unwrap_or_default()
+    }
+
+    /// Lets the user open the option forms of the relationship select `field` as `grant` says.
+    pub(crate) fn grant_option_form(&mut self, field: &'static str, grant: OptionFormGrant) {
+        self.option_forms.insert(field, grant);
+    }
+
+    /// Marks the option forms that the user may open on the props of the field `field`.
+    pub(crate) fn show_option_forms(&self, field: &str, props: &mut Map<String, Value>) {
+        let grant = self.option_form(field);
+        for (key, granted) in [("createOptionForm", grant.create), ("editOptionForm", grant.edit)] {
+            if granted {
+                props.insert(key.into(), Value::Bool(true));
+            }
+        }
     }
 
     /// Starts the user's create page with `value` for the field `field`, which the create page's URL
