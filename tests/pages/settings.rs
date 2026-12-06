@@ -60,6 +60,8 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .equals("page.form.components.0.children.0.name", "site_name")
         .missing("page.form.components.1.inlineLabel")
         .equals("page.form.components.1.children.0.name", "structured_data")
+        .equals("page.form.components.1.children.0.component", "CodeEditor")
+        .equals("page.form.components.1.children.0.language", "json")
         .assert_page_action_visible::<PurgeCache>()
         .assert_action_has_label::<PurgeCache>("Purge the website's cache")
         .equals("page.headerActions.0.requiresConfirmation", true)

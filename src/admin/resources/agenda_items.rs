@@ -15,7 +15,7 @@ impl AgendaItemResource {
     fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
         form.components((
             TextInput::new(AgendaItem::title).required().max_length(255),
-            TimePicker::new(AgendaItem::starts_at).required(),
+            TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
             TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
         ))
     }

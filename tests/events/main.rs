@@ -21,6 +21,9 @@ use serde_json::{Value, json};
 /// When the meetups of these tests start, as the date and time pickers send it.
 const STARTS_AT: &str = "2027-03-04T11:00:00Z";
 
+/// When they end, three hours later.
+const ENDS_AT: &str = "2027-03-04T14:00:00Z";
+
 /// An in-person talk called `title`, a week from now.
 async fn meetup(title: &str) -> laravel::Result<Meetup> {
     create!(Meetup::factory() { title: title }).await
@@ -33,9 +36,10 @@ async fn saved(title: &str) -> laravel::Result<Meetup> {
         .expect("the meetup is saved"))
 }
 
-/// A save's input of a meetup called `title` that starts at [`STARTS_AT`], with `fields` besides.
+/// A save's input of a meetup called `title` that runs from [`STARTS_AT`] to [`ENDS_AT`], with `fields`
+/// besides.
 fn input(title: &str, fields: Value) -> Value {
-    let mut input = json!({ "title": title, "starts_at": STARTS_AT });
+    let mut input = json!({ "title": title, "starts_at": STARTS_AT, "ends_at": ENDS_AT });
     if let Value::Object(fields) = fields {
         input.as_object_mut().unwrap().extend(fields);
     }

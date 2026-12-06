@@ -8,10 +8,11 @@ use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use crate::support::staff;
-use crate::{error_names, input, saved};
+use crate::{ENDS_AT, STARTS_AT, error_names, input, saved};
 
 fn speaker(name: &str) -> Speaker {
     Speaker {
@@ -80,7 +81,8 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
         .store::<MeetupResource>(
             FormData::new()
                 .set(Meetup::title, "Rust Hanoi")
-                .set(Meetup::starts_at, laravel::now().timestamp())
+                .set(Meetup::starts_at, STARTS_AT.parse::<Timestamp>()?)
+                .set(Meetup::ends_at, Some(ENDS_AT.parse::<Timestamp>()?))
                 .set(Meetup::speakers, Json(vec![keynote.clone(), speaker("Grace")])),
         )
         .acting_as(&moderator)
