@@ -89,7 +89,11 @@ impl StaffResource {
             .tab(
                 Tab::new("Profile").icon(Icon::User).schema((
                     TextInput::new(User::name).required().max_length(255),
-                    TextInput::new(User::email).email().required().unique().live_validation(),
+                    TextInput::new(User::email)
+                        .email()
+                        .required()
+                        .unique()
+                        .live_validation(),
                     // Most new staff write; only admins decide otherwise.
                     Select::new(User::role)
                         .enum_options()
