@@ -160,7 +160,8 @@ for (let w = 0; w < plan.waves.length; w++) {
 
   phase('Implement')
   const results = await parallel(plan.waves[w].map((lane) => () => {
-    const laneBranch = `${branch}-${lane.id.toLowerCase()}`
+    // Lane ids repeat across waves, and a later wave's lane starts from the integrated branch, not an earlier lane's.
+    const laneBranch = `${branch}-${w ? `w${w + 1}-` : ''}${lane.id.toLowerCase()}`
     return agent(
       `Implement lane ${lane.id} (${lane.title}) of Halogen phase(s) ${P}: tasks ${lane.tasks.join(', ')}, in order.
 ${RULES}
@@ -200,6 +201,43 @@ Fix integration breakage only. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
   )
   integrations.push(integration)
+  if (integration && !integration.checksPassed && !lastWave) {
+    // A wave may leave failures in files that a later wave's lane owns and rewrites, such as doc samples of an API
+    // that the later docs lane rewrites. Those wait for that lane; the rest are repaired before the next wave starts.
+    const later = plan.waves.slice(w + 1).flat()
+    const triage = await agent(
+      `The integration of wave ${w + 1} of Halogen phase(s) ${P} on ${branch} reported failing checks:
+${integration.failures.map((f) => `- ${f}`).join('\n')}
+The later waves' lanes own these files and tasks:
+${later.map((lane) => `- ${lane.id} (${lane.tasks.join(', ')}): ${lane.owns.join(', ')}`).join('\n')}
+Read the failures against the specs and the branch's current state. List in fixNow each failure that still fails on ${branch} and that no later lane's tasks fix as specified; a failure that a later lane owns and fixes waits for it. Change nothing.`,
+      {
+        label: `triage:${P}:w${w + 1}`,
+        phase: 'Integrate',
+        schema: {
+          type: 'object',
+          properties: { fixNow: { type: 'array', items: { type: 'string' } }, reason: { type: 'string' } },
+          required: ['fixNow', 'reason'],
+        },
+      },
+    )
+    log(`wave ${w + 1}: ${triage ? `${triage.fixNow.length} failure(s) to repair now; ${triage.reason}` : 'triage failed'}`)
+    if (triage && triage.fixNow.length === 0) continue
+    if (triage) {
+      const repair = await agent(
+        `Repair wave ${w + 1}'s integration of Halogen phase(s) ${P} on ${branch}.
+${RULES}
+You are in a fresh git worktree. Run: git switch ${branch}
+Fix only these failures, which no later lane fixes:
+${triage.fixNow.map((f) => `- ${f}`).join('\n')}
+Then run the full checks once: ${FULL_CHECKS}
+Set checksPassed when nothing fails but failures in files that these later lanes own and fix: ${later.map((lane) => `${lane.id} (${lane.owns.join(', ')})`).join('; ')}. Report e2e as skipped. Commit on ${branch}.`,
+        { label: `repair:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
+      )
+      integrations.push(repair)
+      if (repair?.checksPassed) continue
+    }
+  }
   if (!integration || !integration.checksPassed) {
     log(`integration of wave ${w + 1} failed; stopping`)
     break
