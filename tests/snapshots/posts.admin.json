@@ -263,6 +263,13 @@
                 "required": false,
                 "helperText": "What the magazine pays a freelance writer.",
                 "type": "number",
+                "mask": {
+                  "money": {
+                    "thousands": ",",
+                    "decimal": ".",
+                    "precision": 0
+                  }
+                },
                 "nullable": true,
                 "inputMode": "numeric",
                 "minValue": 0

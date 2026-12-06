@@ -408,6 +408,8 @@ async fn beats_are_checked_from_the_categories(app: Application) -> laravel::Res
         .clone();
     assert_eq!(beats["component"], "CheckboxList");
     assert_eq!(beats["label"], "Beats");
+    // The magazine runs a few dozen sections, which a search narrows.
+    assert_eq!(beats["searchable"], true);
     assert_eq!(beats["relationship"], json!({ "titleAttribute": "name" }));
 
     app.halogen()
