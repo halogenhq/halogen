@@ -37,7 +37,8 @@ auth: Auth,
 navigationBadges?: { [key in string]: NavigationBadge } | null,
 /**
  * How many of the user's notifications are unread, which every page of a panel that keeps them
- * carries.
+ * carries: `null` when the store failed to count them, which the server reported, and which
+ * hides the bell.
  */
 unreadDatabaseNotificationsCount?: number | null,
 /**

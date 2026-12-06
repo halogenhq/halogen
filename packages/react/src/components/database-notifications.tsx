@@ -119,14 +119,17 @@ function Item({ stored, panelPath, onMark, onRemove, onAction }: ItemProps) {
         <li className={cn('flex gap-3 border-b px-4 py-3', !readAt && 'bg-muted/50')}>
             <NotificationIcon notification={notification} />
             <div className="min-w-0 flex-1">
+                {/* A long word, such as a URL, breaks rather than widening the drawer, which fills a phone's screen. */}
                 <p id={title} className="flex items-center gap-2 text-sm font-medium">
                     {!readAt && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />}
-                    <span className="min-w-0">
+                    <span className="min-w-0 wrap-anywhere">
                         {!readAt && <span className="sr-only">{t('notifications.unread_label')} </span>}
                         {notification.title}
                     </span>
                 </p>
-                {notification.body && <p className="mt-0.5 text-sm text-muted-foreground">{notification.body}</p>}
+                {notification.body && (
+                    <p className="mt-0.5 text-sm wrap-anywhere text-muted-foreground">{notification.body}</p>
+                )}
                 {date && (
                     <time
                         dateTime={date.machine}

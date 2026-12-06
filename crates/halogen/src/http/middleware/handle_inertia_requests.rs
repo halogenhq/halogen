@@ -251,12 +251,21 @@ const NOTIFICATIONS_CURSOR: &str = "notifications";
 
 /// Adds the user's unread count, which every full visit carries and a partial reload only when it
 /// asks, and their notifications, which only the drawer asks for, a page at a time.
+///
+/// A store that fails to count, as when its table is gone, is reported, and its count is `null`,
+/// which hides the bell: every page carries the count, so its failure would otherwise fail them all.
 fn database_notifications<U: PanelUser>(props: Props, store: Arc<dyn UserNotifications<U>>, user: U) -> Props {
     let (count_store, count_user) = (Arc::clone(&store), user.clone());
     props
         .with(
             "unreadDatabaseNotificationsCount",
-            inertia::lazy(async move || count_store.unread_count(&count_user).await),
+            inertia::lazy(async move || {
+                count_store
+                    .unread_count(&count_user)
+                    .await
+                    .map_err(laravel::report)
+                    .ok()
+            }),
         )
         .with(
             "databaseNotifications",
