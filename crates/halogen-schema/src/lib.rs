@@ -322,6 +322,13 @@ pub struct Form {
     /// The columns that the form lays its components out in. Each spans all of them unless it sets
     /// its `columnSpan`.
     pub columns: Breakpoints<u8>,
+    /// How wide the form is at most. Without it, the form fills the page's content width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_width: Option<Width>,
+    /// Whether the form lists the headings of its sections that show above them, as links that
+    /// jump to each one.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub table_of_contents: bool,
     /// The form's fields, entries and layouts, in order.
     pub components: Vec<Component>,
 }
@@ -670,6 +677,8 @@ mod tests {
             record_title_attribute: Some("name".into()),
             form: Form {
                 columns: 2.into(),
+                max_width: None,
+                table_of_contents: false,
                 components: vec![Component {
                     component: "TextInput".into(),
                     props: props(json!({

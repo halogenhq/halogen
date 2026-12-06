@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, is_false};
+use super::{Breakpoints, ColumnSpan, Visibility, is_false};
 use crate::Component;
 
 /// Lays out components in as many columns as `columns` sets for the width of the screen, and in one
@@ -21,6 +21,9 @@ pub struct Grid {
     /// The column of its parent's grid that the grid starts at.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_start: Breakpoints<u8>,
+    /// When the grid is hidden.
+    #[serde(flatten)]
+    pub visibility: Visibility,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
     /// otherwise, from the `sm` breakpoint up.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -50,6 +53,7 @@ mod tests {
             },
             column_span: ColumnSpan::Full.into(),
             column_start: Breakpoints::default(),
+            visibility: Visibility::default(),
             inline_label: false,
             children: vec![
                 TextInput {

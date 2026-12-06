@@ -1,7 +1,7 @@
-import type { Step } from '@halogenhq/core';
+import type { Operation, Step, Wizard } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
-import { createContext, use, useState, type ReactNode } from 'react';
+import { createContext, Fragment, use, useState, type ReactNode } from 'react';
 import { announce } from '@ui-sdk/core';
 import { Icon } from '@/components/icon';
 import { SubmitButton } from '@/components/submit-button';
@@ -11,13 +11,21 @@ import { useTranslator } from '@/lib/i18n';
 
 /**
  * The buttons of the form that holds a wizard: its `submit` buttons, which the wizard shows on its last step in place
- * of "Next", and its `cancel` button, which it shows on every step. A form that isn't the page's, such as an action's
- * modal, sets `local`: its wizard keeps the open step to itself rather than in the URL.
+ * of "Next", labelled as the wizard's `submitLabel` says when it says, and its `cancel` button, which it shows on every
+ * step. A form that isn't the page's, such as an action's modal, sets `local`: its wizard keeps the open step to itself
+ * rather than in the URL.
  */
-export const WizardActions = createContext<{ submit: ReactNode; cancel: ReactNode; local?: boolean } | null>(null);
+export const WizardActions = createContext<{
+    submit: (label?: string) => ReactNode;
+    cancel: ReactNode;
+    local?: boolean;
+} | null>(null);
 
 type Props = {
-    /** The steps, each with the names of its fields and how many of them have an error. */
+    component: Wizard;
+    /** The page's operation: a wizard on the View page shows its steps under one another. */
+    operation: Operation;
+    /** The steps that show, each with the names of its fields and how many of them have an error. */
     steps: { step: Step; fields: string[]; errors: number }[];
     /** Renders a step's components. */
     renderStep: (step: Step) => ReactNode;
@@ -30,20 +38,44 @@ type Props = {
 };
 
 /**
- * A form filled in one step at a time, which opens the step that the URL's `step` names, or the first in a `local`
- * form. "Next" opens the next step once the server finds the step's fields valid, and otherwise shows their errors;
- * the last step shows the form's submit buttons instead. A step the user reached before opens from the list of steps.
- * A save whose errors are all on other steps opens the first of those, so that its errors show and take the focus.
+ * A form filled in one step at a time, which opens the step that the URL's `step` names, or else its `startStep`, or
+ * else the first, and in a `local` form, keeps the open step to itself. "Next" opens the next step once the server
+ * finds the step's fields valid, and otherwise shows their errors; the last step shows the form's submit buttons
+ * instead. The steps sit in one row of numbered steps, which says "Step 2 of 3" below the `md` breakpoint. A step the
+ * user reached before opens from the row, and on the pages of `skippableOn`, every step does. A save whose errors are
+ * all on other steps opens the first of those, so that its errors show and take the focus. The View page shows every
+ * step under one another, since nothing there is filled in.
  */
-export function WizardLayout({ steps, renderStep, validate, validating, processing }: Props) {
+export function WizardLayout(props: Props) {
+    if (props.operation === 'view') {
+        return (
+            <div className="flex flex-col gap-6">
+                {props.steps.map(({ step }) => (
+                    <section key={step.key} aria-label={step.label} className="flex flex-col gap-4">
+                        <div className="flex flex-col gap-1">
+                            <h3 className="text-sm font-semibold">{step.label}</h3>
+                            {step.description && <p className="text-xs text-muted-foreground">{step.description}</p>}
+                        </div>
+                        {props.renderStep(step)}
+                    </section>
+                ))}
+            </div>
+        );
+    }
+    return <SteppedWizard {...props} />;
+}
+
+function SteppedWizard({ component, operation, steps, renderStep, validate, validating, processing }: Props) {
     const t = useTranslator();
     const actions = use(WizardActions);
     const keys = steps.map(({ step }) => step.key);
-    const queried = useQueryKey('step', keys);
-    const [step, setStep] = useState(keys[0]);
-    const [open, setOpen] = actions?.local ? [keys.includes(step) ? step : keys[0], setStep] : queried;
+    const start = component.startStep && keys.includes(component.startStep) ? component.startStep : keys[0];
+    const queried = useQueryKey('step', keys, { fallback: start });
+    const [step, setStep] = useState(start);
+    const [open, setOpen] = actions?.local ? [keys.includes(step) ? step : start, setStep] : queried;
     const index = Math.max(0, keys.indexOf(open));
-    const [reached, setReached] = useState(index);
+    const skippable = (component.skippableOn ?? []).includes(operation);
+    const [reached, setReached] = useState(skippable ? steps.length - 1 : index);
     const [saving, setSaving] = useState(processing);
 
     const go = (to: number) => {
@@ -71,53 +103,52 @@ export function WizardLayout({ steps, renderStep, validate, validating, processi
     return (
         <div className="flex flex-col gap-6">
             <nav aria-label={t('forms.wizard.steps')}>
-                <ol className="flex flex-wrap gap-x-6 gap-y-3">
+                <p className="text-sm font-medium md:hidden">
+                    {t('forms.wizard.progress', { current: index + 1, total: steps.length })}
+                    <span className="text-muted-foreground"> · {steps[index].step.label}</span>
+                </p>
+                <ol className="hidden items-center gap-3 md:flex">
                     {steps.map(({ step, errors }, position) => (
-                        <li key={step.key}>
-                            <button
-                                type="button"
-                                disabled={position > reached}
-                                aria-current={position === index ? 'step' : undefined}
-                                onClick={() => go(position)}
-                                className="flex items-center gap-3 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
-                            >
-                                <span
-                                    className={cn(
-                                        'flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-medium [&_svg]:size-4',
-                                        position === index && 'border-primary bg-primary text-primary-foreground',
-                                        position < index && 'border-primary text-primary-text',
-                                        position > index && 'text-muted-foreground',
-                                        errors > 0 && 'border-destructive bg-transparent text-destructive',
-                                    )}
+                        <Fragment key={step.key}>
+                            {position > 0 && <li aria-hidden="true" className="h-px min-w-4 flex-1 bg-border" />}
+                            <li className="min-w-0">
+                                <button
+                                    type="button"
+                                    disabled={position > reached}
+                                    aria-current={position === index ? 'step' : undefined}
+                                    onClick={() => go(position)}
+                                    className="flex min-w-0 items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
                                 >
-                                    {position < index && errors === 0 ? (
-                                        <CheckIcon />
-                                    ) : step.icon ? (
-                                        <Icon name={step.icon} />
-                                    ) : (
-                                        position + 1
-                                    )}
-                                </span>
-                                <span className="flex flex-col">
-                                    <span
-                                        className={cn(
-                                            'text-sm font-medium',
-                                            position > index && 'text-muted-foreground',
-                                        )}
-                                    >
-                                        {step.label}
-                                    </span>
-                                    {step.description && (
-                                        <span className="text-xs text-muted-foreground">{step.description}</span>
-                                    )}
-                                    {errors > 0 && (
-                                        <span className="text-xs text-destructive">
-                                            {t('forms.layouts.errors', { count: errors })}
+                                    <StepMark
+                                        icon={step.icon}
+                                        position={position}
+                                        index={index}
+                                        errors={errors}
+                                        completedIcon={component.completedIcon}
+                                    />
+                                    <span className="flex min-w-0 flex-col">
+                                        <span
+                                            className={cn(
+                                                'truncate text-sm font-medium',
+                                                position > index && 'text-muted-foreground',
+                                            )}
+                                        >
+                                            {step.label}
                                         </span>
-                                    )}
-                                </span>
-                            </button>
-                        </li>
+                                        {step.description && (
+                                            <span className="truncate text-xs text-muted-foreground">
+                                                {step.description}
+                                            </span>
+                                        )}
+                                        {errors > 0 && (
+                                            <span className="text-xs text-destructive">
+                                                {t('forms.layouts.errors', { count: errors })}
+                                            </span>
+                                        )}
+                                    </span>
+                                </button>
+                            </li>
+                        </Fragment>
                     ))}
                 </ol>
             </nav>
@@ -129,7 +160,7 @@ export function WizardLayout({ steps, renderStep, validate, validating, processi
                     </Button>
                 )}
                 {last ? (
-                    actions?.submit
+                    actions?.submit(component.submitLabel ?? undefined)
                 ) : (
                     // The form's default button, so that Enter in a field goes to the next step rather than saving.
                     <SubmitButton
@@ -145,5 +176,49 @@ export function WizardLayout({ steps, renderStep, validate, validating, processi
                 {actions?.cancel}
             </div>
         </div>
+    );
+}
+
+/** A step's icon or number in its circle, or once the user has passed it without errors, the completed icon. */
+function StepMark({
+    icon,
+    position,
+    index,
+    errors,
+    completedIcon,
+}: {
+    icon?: Step['icon'];
+    position: number;
+    index: number;
+    errors: number;
+    completedIcon?: Wizard['completedIcon'];
+}) {
+    const t = useTranslator();
+    const completed = position < index && errors === 0;
+    return (
+        <span
+            className={cn(
+                'flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-medium tabular-nums [&_svg]:size-4',
+                position === index && 'border-primary bg-primary text-primary-foreground',
+                position < index && 'border-primary text-primary-text',
+                position > index && 'text-muted-foreground',
+                errors > 0 && 'border-destructive bg-transparent text-destructive',
+            )}
+        >
+            {completed ? (
+                <>
+                    {completedIcon ? (
+                        <Icon name={completedIcon} aria-hidden="true" />
+                    ) : (
+                        <CheckIcon aria-hidden="true" />
+                    )}
+                    <span className="sr-only">{t('forms.wizard.completed')}</span>
+                </>
+            ) : icon ? (
+                <Icon name={icon} />
+            ) : (
+                position + 1
+            )}
+        </span>
     );
 }

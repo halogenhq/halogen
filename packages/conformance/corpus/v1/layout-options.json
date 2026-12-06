@@ -1,0 +1,518 @@
+{
+    "description": "Flex, FusedGroup, EmptyState and the primes, and the options of Section, Tabs, Wizard, Callout and Form.",
+    "cases": [
+        {
+            "name": "a main column beside an aside in a Flex row, with fused fields and a section's header action",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Flex",
+                        "children": [
+                            {
+                                "component": "Group",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "title",
+                                        "label": "Title"
+                                    },
+                                    {
+                                        "component": "FusedGroup",
+                                        "children": [
+                                            {
+                                                "component": "TextInput",
+                                                "required": false,
+                                                "name": "slug",
+                                                "label": "Slug"
+                                            },
+                                            {
+                                                "component": "TextInput",
+                                                "nullable": true,
+                                                "name": "keywords",
+                                                "label": "Keywords",
+                                                "required": false,
+                                                "columnSpan": {
+                                                    "sm": 2
+                                                }
+                                            }
+                                        ],
+                                        "label": "Slug and keywords",
+                                        "columns": {
+                                            "sm": 3
+                                        }
+                                    }
+                                ]
+                            },
+                            {
+                                "component": "Group",
+                                "children": [
+                                    {
+                                        "component": "Section",
+                                        "children": [
+                                            {
+                                                "component": "Toggle",
+                                                "default": false,
+                                                "name": "published",
+                                                "label": "Published",
+                                                "required": false
+                                            }
+                                        ],
+                                        "heading": "Publishing",
+                                        "icon": "eye",
+                                        "compact": true,
+                                        "headerActions": [
+                                            {
+                                                "name": "check-links",
+                                                "label": "Check links",
+                                                "requiresConfirmation": true
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "component": "Section",
+                                        "children": [
+                                            {
+                                                "component": "TextInput",
+                                                "nullable": true,
+                                                "name": "excerpt",
+                                                "label": "Excerpt",
+                                                "required": false
+                                            }
+                                        ],
+                                        "heading": "Search engines",
+                                        "secondary": true,
+                                        "collapsible": true,
+                                        "persistCollapsed": true
+                                    }
+                                ],
+                                "grow": false
+                            }
+                        ],
+                        "from": "lg"
+                    }
+                ]
+            },
+            "record": {
+                "title": "Rust in production",
+                "slug": "rust",
+                "keywords": "rust",
+                "published": true
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "role": "group",
+                    "name": "Slug and keywords"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                },
+                {
+                    "role": "heading",
+                    "name": "Publishing"
+                },
+                {
+                    "role": "button",
+                    "name": "Check links"
+                },
+                {
+                    "role": "button",
+                    "name": "Search engines"
+                }
+            ],
+            "props": {
+                "formActions": {
+                    "check-links": {}
+                }
+            }
+        },
+        {
+            "name": "a section beside its heading, with columns of its own",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "inputMode": "decimal",
+                                "name": "fee",
+                                "label": "Fee",
+                                "required": false,
+                                "type": "number",
+                                "nullable": true
+                            },
+                            {
+                                "component": "TextInput",
+                                "inputMode": "numeric",
+                                "name": "reading_time",
+                                "label": "Reading time",
+                                "required": false,
+                                "type": "number",
+                                "nullable": true
+                            }
+                        ],
+                        "heading": "Money",
+                        "description": "What the post costs.",
+                        "columns": {
+                            "sm": 2
+                        },
+                        "aside": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Money"
+                },
+                {
+                    "text": "What the post costs."
+                },
+                {
+                    "label": "Fee"
+                }
+            ]
+        },
+        {
+            "name": "content among a form's components: a placeholder, text, an icon, an image, a list and a callout's actions",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "EmptyState",
+                        "icon": "inbox",
+                        "heading": "No sources yet",
+                        "description": "Sources show here once the post cites some."
+                    },
+                    {
+                        "component": "Text",
+                        "color": "warning",
+                        "content": "Readers see a post once it is published."
+                    },
+                    {
+                        "component": "Icon",
+                        "label": "Locked",
+                        "icon": "lock"
+                    },
+                    {
+                        "component": "Image",
+                        "imageWidth": 320,
+                        "url": "/storage/covers/rust.jpg",
+                        "alt": "The cover"
+                    },
+                    {
+                        "component": "Image",
+                        "url": "/storage/rule.png"
+                    },
+                    {
+                        "component": "UnorderedList",
+                        "items": [
+                            "Pick the date",
+                            "Check the cover"
+                        ]
+                    },
+                    {
+                        "component": "Callout",
+                        "controlActions": [
+                            {
+                                "name": "shorten-title",
+                                "label": "Shorten",
+                                "view": "link",
+                                "requiresConfirmation": false
+                            }
+                        ],
+                        "heading": "Links",
+                        "description": "Check them before publishing.",
+                        "status": "info",
+                        "footerActions": [
+                            {
+                                "name": "check-links",
+                                "label": "Check links",
+                                "requiresConfirmation": true
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "text": "No sources yet"
+                },
+                {
+                    "text": "Sources show here once the post cites some."
+                },
+                {
+                    "text": "Readers see a post once it is published."
+                },
+                {
+                    "role": "img",
+                    "name": "Locked"
+                },
+                {
+                    "role": "img",
+                    "name": "The cover"
+                },
+                {
+                    "text": "Pick the date"
+                },
+                {
+                    "role": "button",
+                    "name": "Shorten"
+                },
+                {
+                    "role": "button",
+                    "name": "Check links"
+                }
+            ],
+            "props": {
+                "formActions": {
+                    "shorten-title": {},
+                    "check-links": {}
+                }
+            }
+        },
+        {
+            "name": "tabs with badges and their own columns, which start on their second tab without a container",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Tabs",
+                        "children": [
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "title",
+                                        "label": "Title"
+                                    },
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "slug",
+                                        "label": "Slug"
+                                    }
+                                ],
+                                "key": "content",
+                                "label": "Content",
+                                "badge": "New",
+                                "badgeColor": "success",
+                                "columns": {
+                                    "sm": 2
+                                }
+                            },
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "nullable": true,
+                                        "name": "keywords",
+                                        "label": "Keywords",
+                                        "required": false
+                                    }
+                                ],
+                                "key": "credits",
+                                "label": "Credits",
+                                "badgeCount": "author"
+                            }
+                        ],
+                        "activeTab": "credits",
+                        "contained": false,
+                        "persistTab": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "tab",
+                    "name": "Content New"
+                },
+                {
+                    "role": "tab",
+                    "name": "Credits 0"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                }
+            ]
+        },
+        {
+            "name": "a wizard whose steps the user may skip to, on its second step",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Wizard",
+                        "children": [
+                            {
+                                "component": "Step",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "title",
+                                        "label": "Title"
+                                    },
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "slug",
+                                        "label": "Slug"
+                                    }
+                                ],
+                                "key": "draft",
+                                "label": "Draft",
+                                "columns": {
+                                    "sm": 2
+                                }
+                            },
+                            {
+                                "component": "Step",
+                                "children": [
+                                    {
+                                        "component": "Toggle",
+                                        "default": false,
+                                        "name": "published",
+                                        "label": "Published",
+                                        "required": false
+                                    }
+                                ],
+                                "key": "schedule",
+                                "label": "Schedule"
+                            },
+                            {
+                                "component": "Step",
+                                "children": [
+                                    {
+                                        "component": "Toggle",
+                                        "default": false,
+                                        "name": "featured",
+                                        "label": "Featured",
+                                        "required": false
+                                    }
+                                ],
+                                "key": "promote",
+                                "label": "Promote"
+                            }
+                        ],
+                        "skippableOn": [
+                            "create",
+                            "edit"
+                        ],
+                        "startStep": "schedule",
+                        "submitLabel": "Publish",
+                        "completedIcon": "check"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "text": "Draft"
+                },
+                {
+                    "text": "Promote"
+                },
+                {
+                    "role": "switch",
+                    "name": "Published"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.wizard.next"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "a form with a table of contents, at its own width",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "maxWidth": "4xl",
+                "tableOfContents": true,
+                "components": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "title",
+                                "label": "Title"
+                            }
+                        ],
+                        "heading": "Content"
+                    },
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "Toggle",
+                                "default": false,
+                                "name": "published",
+                                "label": "Published",
+                                "required": false
+                            }
+                        ],
+                        "heading": "Publishing"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "navigation",
+                    "name": {
+                        "message": "forms.table_of_contents"
+                    }
+                },
+                {
+                    "role": "link",
+                    "name": "Content"
+                },
+                {
+                    "role": "link",
+                    "name": "Publishing"
+                },
+                {
+                    "role": "heading",
+                    "name": "Content"
+                }
+            ]
+        }
+    ]
+}

@@ -1,4 +1,5 @@
-import type { Actions, FormAction, FormStore, RecordActionState } from '@halogenhq/core';
+import type { FormAction, FormStore, RecordActionState } from '@halogenhq/core';
+import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, useContext, useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -78,12 +79,12 @@ export function useHasAffixActions(...actions: (FormAction[] | null | undefined)
     return !!store && actions.some((list) => list?.some((action) => store.actionState(action)));
 }
 
-/** A row of actions among the form's components, which writes nothing. */
-export function ActionsRow({ component }: { component: Actions }) {
-    const { store, shown } = useShown(component.actions);
+/** A row of form actions, such as one among the form's components or in a section's header, which writes nothing. */
+export function ActionsRow({ actions, className }: { actions: FormAction[]; className?: string }) {
+    const { store, shown } = useShown(actions);
     if (!store || shown.length === 0) return null;
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('flex flex-wrap items-center gap-2', className)}>
             {shown.map(({ action, state }) => (
                 <FormActionTrigger key={action.name} action={action} state={state} store={store} place="row" />
             ))}

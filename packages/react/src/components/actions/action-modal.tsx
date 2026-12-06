@@ -476,7 +476,8 @@ function ActionForm(props: ActionFormProps) {
             {t('actions.cancel')}
         </Button>
     );
-    const run = (
+    // A wizard in the modal may name its submit button itself.
+    const run = (label?: string) => (
         <>
             {action.extraFooterActions?.map((footerAction) => (
                 <Button
@@ -497,7 +498,7 @@ function ActionForm(props: ActionFormProps) {
                 pending={store.processing}
                 disabled={busy}
             >
-                {submit}
+                {label ?? submit}
             </SubmitButton>
         </>
     );
@@ -544,7 +545,7 @@ function ActionForm(props: ActionFormProps) {
                     footer(
                         <>
                             {cancel}
-                            {run}
+                            {run()}
                         </>,
                     )}
             </form>

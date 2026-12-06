@@ -55,15 +55,20 @@ mod color_picker;
 mod column;
 mod custom;
 mod date_time_picker;
+mod empty_state;
 mod entry;
 mod field;
 mod fieldset;
 mod file_upload;
+mod flex;
+mod fused_group;
 mod grid;
 mod group;
 mod hidden;
+mod icon;
 mod icon_column;
 mod icon_entry;
+mod image;
 mod image_column;
 mod image_entry;
 pub(crate) mod key_binding;
@@ -79,6 +84,7 @@ mod section;
 mod select;
 mod tabs;
 mod tags_input;
+mod text;
 mod text_column;
 mod text_entry;
 mod text_input;
@@ -86,6 +92,7 @@ mod textarea;
 mod time_picker;
 mod toggle;
 mod toggle_buttons;
+mod unordered_list;
 mod widget;
 mod wizard;
 
@@ -100,10 +107,13 @@ pub use color_picker::ColorPicker;
 pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
 pub use date_time_picker::DateTimePicker;
+pub use empty_state::EmptyState;
 pub use entry::{EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
 pub use file_upload::FileUpload;
+pub use flex::Flex;
+pub use fused_group::FusedGroup;
 pub use grid::Grid;
 pub use group::{Group, Visibility};
 pub use hidden::Hidden;
@@ -120,7 +130,7 @@ pub use radio::Radio;
 pub use repeatable_entry::RepeatableEntry;
 pub use repeater::Repeater;
 pub use rich_editor::{RichEditor, RichEditorTool};
-pub use section::{Section, SectionAction};
+pub use section::{Section, SectionAction, SectionFooterAction};
 pub use select::{OptionGroup, OptionsFrom, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::TagsInput;
@@ -133,6 +143,14 @@ pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
 pub use widget::{Chart, ChartDataset, ChartType, Dashboard, Stat, StatsOverview, Widget};
 pub use wizard::{Step, Wizard};
+
+/// The static content that a form shows among its components, which writes nothing: Filament's primes.
+pub mod prime {
+    pub use super::icon::Icon;
+    pub use super::image::Image;
+    pub use super::text::Text;
+    pub use super::unordered_list::UnorderedList;
+}
 
 #[cfg(test)]
 pub(crate) use entry::entry;
@@ -213,6 +231,20 @@ pub enum BuiltinComponent {
     Builder(Builder),
     /// An [`Actions`] row.
     Actions(Actions),
+    /// A [`Flex`] row.
+    Flex(Flex),
+    /// A [`FusedGroup`].
+    FusedGroup(FusedGroup),
+    /// An [`EmptyState`].
+    EmptyState(EmptyState),
+    /// A [`prime::Text`].
+    Text(prime::Text),
+    /// A [`prime::Icon`].
+    Icon(prime::Icon),
+    /// A [`prime::Image`].
+    Image(prime::Image),
+    /// A [`prime::UnorderedList`].
+    UnorderedList(prime::UnorderedList),
 }
 
 impl From<BuiltinComponent> for Component {

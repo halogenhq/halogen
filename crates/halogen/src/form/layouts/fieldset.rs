@@ -1,7 +1,7 @@
-use super::LayoutChild;
 use super::group::Group;
+use super::{Layout, LayoutChild, Shown, visibility};
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
-use crate::form::{Condition, Field, FieldAccess, FormComponent, IntoComponents, Operation};
+use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
 /// A [`Group`] with a legend, in a border: it lays out its components in two columns from the `sm`
@@ -13,7 +13,8 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 ///     .schema((TextInput::new(User::street).column_span(2), TextInput::new(User::city)))
 /// ```
 ///
-/// Like a group, it hides its fields wherever it is hidden.
+/// Like a group, it hides its fields wherever it is hidden, and its legend heads the fields in a
+/// border, or above them without one.
 pub struct Fieldset<C: ?Sized> {
     label: String,
     contained: bool,
@@ -93,29 +94,19 @@ impl<C: LayoutChild + ?Sized> Fieldset<C> {
         self.group = self.group.schema(components);
         self
     }
+}
 
-    /// Hides the fieldset and its components on the create, edit or View page.
-    pub fn hidden_on(mut self, operation: Operation) -> Self {
-        self.group = self.group.hidden_on(operation);
-        self
+impl<C: LayoutChild + ?Sized> Layout for Fieldset<C> {
+    fn shown(&mut self) -> &mut Shown {
+        self.group.shown()
+    }
+
+    fn hide_children(&mut self, layout: &Visibility) {
+        self.group.hide_children(layout);
     }
 }
 
-impl<M: 'static> Fieldset<dyn FormComponent<M>> {
-    /// Shows the fieldset and its components only while `condition` holds, as
-    /// [`Group::visible_when`] does.
-    pub fn visible_when(mut self, condition: Condition<M>) -> Self {
-        self.group = self.group.visible_when(condition);
-        self
-    }
-
-    /// Hides the fieldset and its components while `condition` holds, as [`Group::hidden_when`]
-    /// does.
-    pub fn hidden_when(mut self, condition: Condition<M>) -> Self {
-        self.group = self.group.hidden_when(condition);
-        self
-    }
-}
+visibility!(Fieldset, "fieldset");
 
 impl<M: 'static> FormComponent<M> for Fieldset<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
@@ -143,6 +134,10 @@ impl<M: 'static> FormComponent<M> for Fieldset<dyn FormComponent<M>> {
     fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
         self.group.children_actions()
     }
+
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        self.group.children_restrictions()
+    }
 }
 
 impl<M: 'static> InfolistComponent<M> for Fieldset<dyn InfolistComponent<M>> {
@@ -168,7 +163,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, TextInput, Toggle, field};
+    use crate::form::{Form, Operation, TextInput, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     #[test]

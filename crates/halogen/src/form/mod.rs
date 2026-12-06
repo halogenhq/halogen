@@ -49,10 +49,14 @@ pub use fields::toggle_buttons::ToggleButtons;
 pub use input::{FormData, FormValue, List};
 pub(crate) use input::{FormInput, save_alone, to_wire};
 pub use layouts::callout::Callout;
+pub use layouts::empty_state::EmptyState;
 pub use layouts::fieldset::Fieldset;
+pub use layouts::flex::Flex;
+pub use layouts::fused_group::FusedGroup;
 pub use layouts::grid::Grid;
 pub use layouts::group::Group;
-pub use layouts::section::Section;
+pub use layouts::prime;
+pub use layouts::section::{Section, SectionFooter};
 pub use layouts::tabs::{Tab, Tabs};
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, hide_within};
@@ -70,8 +74,11 @@ use serde_json::{Map, Value};
 
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, entry_states};
+use crate::form::field::FieldAbility;
 use crate::schema::{self, Visibility};
-pub use crate::schema::{Breakpoints, ColumnSpan, Derive, MarkdownEditorTool, Operation, RichEditorTool};
+pub use crate::schema::{
+    Breakpoint, Breakpoints, ColumnSpan, Derive, MarkdownEditorTool, Operation, RichEditorTool, Width,
+};
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
 #[diagnostic::on_unimplemented(
@@ -107,6 +114,19 @@ pub trait FormComponent<M>: Send + Sync + 'static {
     fn form_actions(&self) -> Vec<&FormActionEntry> {
         Vec::new()
     }
+
+    /// The `visible_to` of each layout in the component, the component itself included, with the
+    /// fields that it hides from the users it denies.
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        Vec::new()
+    }
+}
+
+/// A layout's `visible_to`, with the fields that it hides from the users it denies, which
+/// [`FormComponent::restrictions`] gives.
+pub struct Restriction<'a> {
+    pub(crate) ability: &'a FieldAbility,
+    pub(crate) fields: Vec<&'a Field>,
 }
 
 impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
@@ -133,6 +153,10 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
     fn form_actions(&self) -> Vec<&FormActionEntry> {
         (**self).form_actions()
     }
+
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        (**self).restrictions()
+    }
 }
 
 /// The create and edit form of the model `M`.
@@ -145,6 +169,8 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 /// ```
 pub struct Form<M> {
     columns: Breakpoints<u8>,
+    max_width: Option<Width>,
+    table_of_contents: bool,
     components: Vec<Box<dyn FormComponent<M>>>,
     disabled_when: Option<schema::Expr>,
 }
@@ -154,9 +180,26 @@ impl<M: 'static> Form<M> {
     pub fn new() -> Self {
         Self {
             columns: 2.into(),
+            max_width: None,
+            table_of_contents: false,
             components: Vec::new(),
             disabled_when: None,
         }
+    }
+
+    /// Bounds the form's width, as in `max_width(Width::FourExtraLarge)` for a short form whose
+    /// fields would otherwise stretch across a wide screen. Without it, the form fills the page's
+    /// content width, as its relation managers do.
+    pub fn max_width(mut self, width: Width) -> Self {
+        self.max_width = Some(width);
+        self
+    }
+
+    /// Lists the headings of the form's sections that show above them, as links that jump to each
+    /// one, for a long form such as an article's.
+    pub fn table_of_contents(mut self) -> Self {
+        self.table_of_contents = true;
+        self
     }
 
     /// Disables the whole form while `condition` holds over the record that the edit page opens, as
@@ -254,7 +297,21 @@ impl<M: 'static> Form<M> {
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
         let user: &(dyn Any + Send + Sync) = user;
         let mut access = FieldAccess::default();
+        for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
+            if restriction.ability.allows(user).await? {
+                continue;
+            }
+            access.denied.push(restriction.ability.clone());
+            for field in restriction.fields {
+                if !access.hidden.contains(&field.name()) {
+                    access.hidden.push(field.name());
+                }
+            }
+        }
         for field in self.fields() {
+            if access.is_hidden(field.name()) {
+                continue;
+            }
             if !field.is_visible_to(user).await? {
                 access.hidden.push(field.name());
                 continue;
@@ -297,6 +354,8 @@ impl<M: 'static> Form<M> {
     pub fn to_schema_for(&self, access: &FieldAccess) -> schema::Form {
         schema::Form {
             columns: self.columns,
+            max_width: self.max_width,
+            table_of_contents: self.table_of_contents,
             components: self
                 .components
                 .iter()
@@ -314,17 +373,25 @@ impl<M: 'static> Form<M> {
 }
 
 /// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that
-/// `visible_to` hides from them, and those that `editable_by` keeps them from changing. The pages
-/// leave the hidden ones out, and show the others read-only. The server neither validates nor
-/// writes either. It also holds the values that `default_with` starts their create page with.
+/// `visible_to` hides from them, their own or a layout's, and those that `editable_by` keeps them
+/// from changing. The pages leave the hidden ones out, with the layouts whose `visible_to` denies
+/// the user, and show the others read-only. The server neither validates nor writes either. It also
+/// holds the values that `default_with` starts their create page with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FieldAccess {
     hidden: Vec<&'static str>,
     read_only: Vec<&'static str>,
     defaults: BTreeMap<&'static str, Value>,
+    /// The `visible_to` of the layouts that the user may not see.
+    denied: Vec<FieldAbility>,
 }
 
 impl FieldAccess {
+    /// Whether the layout `visible_to` this ability is hidden from the user.
+    fn is_denied(&self, ability: &FieldAbility) -> bool {
+        self.denied.contains(ability)
+    }
+
     /// Whether the page leaves out the field `field`.
     pub fn is_hidden(&self, field: &str) -> bool {
         self.hidden.contains(&field)

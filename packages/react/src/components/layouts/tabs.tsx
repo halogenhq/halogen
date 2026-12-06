@@ -1,30 +1,54 @@
-import type { Tab, Tabs as TabsComponent } from '@halogenhq/core';
+import type { Color, Tab, Tabs as TabsComponent } from '@halogenhq/core';
+import { cn } from 'cn';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     component: TabsComponent;
-    /** The tabs, each with how many of its fields have an error. */
-    tabs: { tab: Tab; errors: number }[];
+    /**
+     * The tabs that show, each with how many of its fields have an error and, for one with a `badgeCount`, how many
+     * items its relationship field holds.
+     */
+    tabs: { tab: Tab; errors: number; count?: number }[];
     /** Renders a tab's components. */
     renderTab: (tab: Tab) => ReactNode;
 };
 
+/** A tab's badge in its color: gray unless the tab sets one. */
+const badgeColors: Record<Color, string> = {
+    primary: 'bg-primary-subtle text-primary-text',
+    gray: 'bg-gray-subtle text-gray-text',
+    success: 'bg-success-subtle text-success-text',
+    warning: 'bg-warning-subtle text-warning-text',
+    danger: 'bg-danger-subtle text-danger-text',
+    info: 'bg-info-subtle text-info-text',
+};
+
 /**
- * Tabs that show one tab's components at a time, listed above them, or beside them when `vertical`, and open the tab
- * that the URL's `tab` names. A tab whose fields have errors shows how many, so that a failed save shows where its
- * errors are. Every tab stays mounted, so that its fields still submit, and the tab of the first control that fails
- * the browser's validation opens, so that the browser can show it.
+ * Tabs that show one tab's components at a time, listed above them, or beside them when `vertical` from the `md`
+ * breakpoint up, where the arrow keys follow the list's orientation. Below `md`, the list is a strip that scrolls
+ * sideways. They open the tab that the URL's `tab` names, or else the one the user last opened when they `persistTab`,
+ * or else the `activeTab`. A tab shows its badge, or the count of its relationship field's items, and a tab whose
+ * fields have errors shows how many, so that a failed save shows where its errors are. Every tab stays mounted, so
+ * that its fields still submit, and the tab of the first control that fails the browser's validation opens, so that
+ * the browser can show it. Unless they are without a container, the tabs sit in a card.
  */
 export function TabsLayout({ component, tabs, renderTab }: Props) {
     const t = useTranslator();
     const keys = tabs.map(({ tab }) => tab.key);
-    const [open, setOpen] = useQueryKey('tab', keys);
+    const [open, setOpen] = useQueryKey('tab', keys, {
+        fallback: component.activeTab,
+        remember: component.persistTab ? `tabs:${keys.join(',')}` : null,
+    });
+    const narrow = useIsMobile('md');
+    const vertical = !!component.vertical && !narrow;
+    const contained = component.contained ?? true;
     const root = useRef<HTMLDivElement>(null);
     const panels = useRef(new Map<string, HTMLElement>());
 
@@ -50,31 +74,46 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
             ref={root}
             value={open}
             onValueChange={(value) => value !== null && setOpen(value)}
-            orientation={component.vertical ? 'vertical' : 'horizontal'}
+            orientation={vertical ? 'vertical' : 'horizontal'}
+            data-contained={contained || undefined}
+            className={cn(contained && 'rounded-lg border bg-card p-4')}
         >
             {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. */}
             <TabsList
                 aria-label={t('forms.layouts.tabs')}
-                className={component.vertical ? 'shrink-0' : 'max-w-full justify-start overflow-x-auto'}
+                className={vertical ? 'shrink-0' : 'max-w-full justify-start overflow-x-auto'}
             >
-                {tabs.map(({ tab, errors }) => (
-                    <TabsTrigger
-                        key={tab.key}
-                        value={tab.key}
-                        // Named "Profile, 1 error", so that the count reads apart from the label.
-                        aria-label={
-                            errors > 0 ? t('forms.layouts.tab_errors', { label: tab.label, count: errors }) : undefined
-                        }
-                    >
-                        {tab.icon && <Icon name={tab.icon} />}
-                        {tab.label}
-                        {errors > 0 && (
-                            <Badge variant="destructive" aria-hidden>
-                                {errors}
-                            </Badge>
-                        )}
-                    </TabsTrigger>
-                ))}
+                {tabs.map(({ tab, errors, count }) => {
+                    const badge = tab.badge ?? (count !== undefined ? String(count) : undefined);
+                    return (
+                        <TabsTrigger
+                            key={tab.key}
+                            value={tab.key}
+                            // Named "Profile, 1 error", so that the count reads apart from the label.
+                            aria-label={
+                                errors > 0
+                                    ? t('forms.layouts.tab_errors', { label: tab.label, count: errors })
+                                    : undefined
+                            }
+                        >
+                            {tab.icon && <Icon name={tab.icon} />}
+                            {tab.label}
+                            {badge !== undefined && errors === 0 && (
+                                <>
+                                    {/* Named "Beats 3", apart from the label; the flex layout drops the space. */}{' '}
+                                    <Badge variant="secondary" className={badgeColors[tab.badgeColor ?? 'gray']}>
+                                        {badge}
+                                    </Badge>
+                                </>
+                            )}
+                            {errors > 0 && (
+                                <Badge variant="destructive" aria-hidden>
+                                    {errors}
+                                </Badge>
+                            )}
+                        </TabsTrigger>
+                    );
+                })}
             </TabsList>
             {tabs.map(({ tab }) => (
                 <TabsContent

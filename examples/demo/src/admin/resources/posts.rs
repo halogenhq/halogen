@@ -5,8 +5,9 @@ use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEnt
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
-    Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, FormData, Grid, Hidden, Operation,
-    Radio, RichEditor, RichEditorTool, Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, field,
+    Actions as FormActions, Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form,
+    FormData, Grid, Group, Hidden, Operation, Radio, RichEditor, RichEditorTool, Section, Select, Slot, Text,
+    TextInput, Textarea, Toggle, ToggleButtons, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
@@ -26,7 +27,7 @@ use laravel::time::civil;
 use serde_json::Value;
 
 use crate::admin::actions::{
-    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishSelected, SyncPartnerFeed, add_comment,
+    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SyncPartnerFeed, add_comment,
     open_original,
 };
 use crate::admin::navigation::Desk;
@@ -143,136 +144,152 @@ impl PostResource {
         Ok(())
     }
 
+    /// A long piece is written in a wide column, beside an aside that keeps when and where it runs
+    /// in view, and the form lists its sections first, so that the writer jumps to them.
     fn form(form: Form<Post>) -> Form<Post> {
-        form.components((
+        form.table_of_contents().components((
             // The policy sees a post as it was before the write, so it can't stop a writer from
             // naming someone else: a new post's author is the staff member who creates it. The edit
             // page shows whose post it is, and Change author hands it over.
             Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
-            Select::relationship(Post::user_id, User::name)
-                .label("Author")
-                .hidden_on(Operation::Create)
-                .read_only(),
-            TextInput::new(Post::title).required().max_length(255).autofocus(),
-            Grid::new().columns(two_from_md()).schema((
-                ToggleButtons::new(Post::stage)
-                    .options(Stage::options())
-                    .colors(Stage::colors())
-                    .icons(Stage::icons())
-                    .default(Stage::Draft)
-                    .grouped(),
-                Select::belongs_to_many(Post::tags, Tag::name),
-            )),
-            // An editor files a contributor's post: they see its category but list none to choose.
-            Grid::new().columns(two_from_md()).schema((
-                Select::relationship(Post::category_id, Category::name)
-                    .label("Category")
-                    .editable_by(CategoryPolicy::view_any),
-                Select::new(Post::subcategory_id)
-                    .label("Subcategory")
-                    .options_from(Post::category_id, subcategories)
-                    .editable_by(CategoryPolicy::view_any),
-            )),
-            // Writers see the reviewer an editor chose but can't change it. Only verified staff
-            // review, found by name or email.
-            Select::relationship(Post::reviewer_id, User::name)
-                .label("Reviewer")
-                .editable_by(PostPolicy::assign_reviewer)
-                .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
-                .searchable_columns([User::name, User::email])
-                .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
-                .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
-            Textarea::new(Post::excerpt)
-                .rows(3)
-                .autosize()
-                .max_length(500)
-                .required_if(Post::stage, Stage::Ready)
-                .helper_text("The teaser under the headline, which a post needs before it's ready.")
-                .below_content(Slot::character_count())
-                .column_span_full(),
-            // The title is the page's `h1`, and images stay on the private disk.
-            RichEditor::new(Post::content)
-                .disable_toolbar_buttons(&[RichEditorTool::H1])
-                .file_attachments_disk("local")
-                .file_attachments_directory("posts")
-                .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                .file_attachments_max_size_kb(4_096)
-                .column_span_full(),
-            // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
-            // expire.
-            FileUpload::new(Post::cover)
-                .image()
-                .disk("local")
-                .directory("covers")
-                .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                .max_size_kb(2_048)
-                .column_span_full(),
-            Checkbox::new(Post::cover_licensed)
-                .label("Licensed cover")
-                .helper_text("The magazine holds the rights to this cover.")
-                .accepted()
-                .visible_when(field(Post::cover).filled()),
-            TextInput::new(Post::reading_time)
-                .min_value(1)
-                .max_value(600)
-                .suffix("min"),
-            TextInput::new(Post::fee)
-                .min_value(0)
-                .suffix("₫")
-                .helper_text("What the magazine pays a freelance writer.")
-                .visible_to(PostPolicy::view_fee),
-        ))
-        .components((
-            // A contributor sees whether and when the post is out, and an editor publishes it.
-            Section::new("Publishing")
-                .description("When and to whom readers see the post.")
-                .collapsible()
-                .schema((
-                    Toggle::new(Post::published)
-                        .on_icon(Icon::Eye)
-                        .off_icon(Icon::EyeOff)
-                        .on_color(Color::Success)
-                        .editable_by(PostPolicy::publish_posts),
-                    DateTimePicker::new(Post::published_at)
-                        .min_date(Self::FOUNDED_ON)
-                        .visible_when(field(Post::published).is_true())
-                        .editable_by(PostPolicy::publish_posts),
-                    DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
-                    Radio::new(Post::visibility)
-                        .enum_options()
-                        .descriptions(Visibility::descriptions())
-                        .default(Visibility::Public)
-                        .inline(),
-                    Radio::new(Post::comments_enabled)
-                        .boolean()
-                        .default(true)
-                        .label("Comments"),
-                    Checkbox::new(Post::featured)
-                        .helper_text("Pin the post to the top of the home page.")
-                        .visible_to(PostPolicy::feature),
+            Flex::new().from(Breakpoint::Xl).schema((
+                Section::new("Content").schema((
+                    Select::relationship(Post::user_id, User::name)
+                        .label("Author")
+                        .hidden_on(Operation::Create)
+                        .read_only(),
+                    TextInput::new(Post::title).required().max_length(255).autofocus(),
+                    Grid::new().columns(two_from_md()).schema((
+                        ToggleButtons::new(Post::stage)
+                            .options(Stage::options())
+                            .colors(Stage::colors())
+                            .icons(Stage::icons())
+                            .default(Stage::Draft)
+                            .grouped(),
+                        Select::belongs_to_many(Post::tags, Tag::name),
+                    )),
+                    // An editor files a contributor's post: they see its category but list none to choose.
+                    Grid::new().columns(two_from_md()).schema((
+                        Select::relationship(Post::category_id, Category::name)
+                            .label("Category")
+                            .editable_by(CategoryPolicy::view_any),
+                        Select::new(Post::subcategory_id)
+                            .label("Subcategory")
+                            .options_from(Post::category_id, subcategories)
+                            .editable_by(CategoryPolicy::view_any),
+                    )),
+                    // Writers see the reviewer an editor chose but can't change it. Only verified staff
+                    // review, found by name or email.
+                    Select::relationship(Post::reviewer_id, User::name)
+                        .label("Reviewer")
+                        .editable_by(PostPolicy::assign_reviewer)
+                        .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                        .searchable_columns([User::name, User::email])
+                        .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                        .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
+                    Textarea::new(Post::excerpt)
+                        .rows(3)
+                        .autosize()
+                        .max_length(500)
+                        .required_if(Post::stage, Stage::Ready)
+                        .helper_text("The teaser under the headline, which a post needs before it's ready.")
+                        .below_content(Slot::character_count())
+                        .column_span_full(),
+                    // The title is the page's `h1`, and images stay on the private disk.
+                    RichEditor::new(Post::content)
+                        .disable_toolbar_buttons(&[RichEditorTool::H1])
+                        .file_attachments_disk("local")
+                        .file_attachments_directory("posts")
+                        .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                        .file_attachments_max_size_kb(4_096)
+                        .column_span_full(),
+                    // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
+                    // expire.
+                    FileUpload::new(Post::cover)
+                        .image()
+                        .disk("local")
+                        .directory("covers")
+                        .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                        .max_size_kb(2_048)
+                        .column_span_full(),
+                    Checkbox::new(Post::cover_licensed)
+                        .label("Licensed cover")
+                        .helper_text("The magazine holds the rights to this cover.")
+                        .accepted()
+                        .visible_when(field(Post::cover).filled()),
+                    TextInput::new(Post::reading_time)
+                        .min_value(1)
+                        .max_value(600)
+                        .suffix("min"),
+                    TextInput::new(Post::fee)
+                        .min_value(0)
+                        .suffix("₫")
+                        .helper_text("What the magazine pays a freelance writer.")
+                        .visible_to(PostPolicy::view_fee),
+                    TextEntry::new(Post::created_at)
+                        .label("Created")
+                        .date_time()
+                        .hidden_on(Operation::Create),
+                    TextEntry::state("word_count", word_count)
+                        .label("Words")
+                        .hidden_on(Operation::Create),
                 )),
-            Section::new("Search engines").collapsed().schema((
-                TextInput::new(Post::seo_title)
-                    .label("SEO title")
-                    .derive_from(Post::title, Derive::Copy)
-                    .max_length(255)
-                    .helper_text("Follows the title until edited."),
-                TextInput::new(Post::canonical_url)
-                    .label("Canonical URL")
-                    .url()
-                    .disabled()
-                    .hint(Text::markdown("Set on **import**"))
-                    .hint_color(Color::Info)
-                    .hint_icon(Icon::Lock)
-                    .hint_icon_tooltip("An imported post points search engines at the address where it first ran."),
+                Group::new().without_grow().schema((
+                    // A contributor sees whether and when the post is out, and an editor publishes it, at
+                    // once from the section's header.
+                    Section::new("Publishing")
+                        .description("When and to whom readers see the post.")
+                        .icon(Icon::Send)
+                        .compact()
+                        .collapsible()
+                        .header_actions(FormActions::new().add::<PublishNow>())
+                        .schema((
+                            Toggle::new(Post::published)
+                                .on_icon(Icon::Eye)
+                                .off_icon(Icon::EyeOff)
+                                .on_color(Color::Success)
+                                .editable_by(PostPolicy::publish_posts),
+                            DateTimePicker::new(Post::published_at)
+                                .min_date(Self::FOUNDED_ON)
+                                .visible_when(field(Post::published).is_true())
+                                .editable_by(PostPolicy::publish_posts),
+                            DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
+                            Radio::new(Post::visibility)
+                                .enum_options()
+                                .descriptions(Visibility::descriptions())
+                                .default(Visibility::Public)
+                                .inline(),
+                            Radio::new(Post::comments_enabled)
+                                .boolean()
+                                .default(true)
+                                .label("Comments"),
+                            Checkbox::new(Post::featured)
+                                .helper_text("Pin the post to the top of the home page.")
+                                .visible_to(PostPolicy::feature),
+                        )),
+                    Section::new("Search engines")
+                        .icon(Icon::Search)
+                        .compact()
+                        .collapsed()
+                        .schema((
+                            TextInput::new(Post::seo_title)
+                                .label("SEO title")
+                                .derive_from(Post::title, Derive::Copy)
+                                .max_length(255)
+                                .helper_text("Follows the title until edited."),
+                            TextInput::new(Post::canonical_url)
+                                .label("Canonical URL")
+                                .url()
+                                .disabled()
+                                .hint(Text::markdown("Set on **import**"))
+                                .hint_color(Color::Info)
+                                .hint_icon(Icon::Lock)
+                                .hint_icon_tooltip(
+                                    "An imported post points search engines at the address where it first ran.",
+                                ),
+                        )),
+                )),
             )),
-            TextEntry::new(Post::created_at)
-                .label("Created")
-                .date_time()
-                .hidden_on(Operation::Create),
-            TextEntry::state("word_count", word_count)
-                .label("Words")
-                .hidden_on(Operation::Create),
         ))
     }
 

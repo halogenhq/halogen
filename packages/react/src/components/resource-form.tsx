@@ -3,6 +3,7 @@ import {
     failed,
     isBuiltin,
     isLayout,
+    MAX_WIDTHS,
     recordKey,
     recordUrl,
     rememberDraft,
@@ -11,6 +12,7 @@ import {
     type ActionsEndpoint,
     type AnyComponent,
     type FileUrls,
+    type Form,
     type FormEndpoint,
     type LiveEndpoint,
     type OptionLabels,
@@ -19,6 +21,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
 import { HistoryIcon, WifiOffIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
@@ -164,10 +167,11 @@ function DraftedForm({
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = store.processing && autosave !== 'saving';
     const another = sending && submitter.current?.getAttribute('name') === ANOTHER;
-    const submit = (
+    // A wizard may name the save button itself.
+    const submit = (label?: string) => (
         <>
             <SubmitButton ref={save} pending={sending && !another} disabled={store.processing || store.uploading}>
-                {t(record ? 'resources.form.save' : 'resources.form.create')}
+                {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
             </SubmitButton>
             {!record && resource.table.createAnother && (
                 <SubmitButton
@@ -214,7 +218,7 @@ function DraftedForm({
                     store.submit(endpoint.method, endpoint.url, { invalidateCacheTags, onNetworkError });
                 }
             }}
-            className="max-w-2xl rounded-lg border bg-card p-6"
+            className={formWidth(resource.form)}
         >
             <FieldGroup>
                 {offline && (
@@ -258,6 +262,8 @@ function DraftedForm({
                         columns={resource.form.columns}
                         recordKey={record ? recordKey(resource, record) : undefined}
                         files={{ resource: resource.slug, urls: fileUrls }}
+                        tableOfContents={resource.form.tableOfContents}
+                        fillsPage
                     />
                 </WizardActions>
                 {!wizard && (
@@ -266,7 +272,7 @@ function DraftedForm({
                         isDirty={store.isDirty}
                         autosave={autosave}
                     >
-                        {submit}
+                        {submit()}
                         {cancel}
                     </FormActionsBar>
                 )}
@@ -280,6 +286,15 @@ function DraftedForm({
             )}
         </form>
     );
+}
+
+/**
+ * The width of a page's form: the page's content width, which it shares with the relation managers under it, or the
+ * narrower `maxWidth` that the form sets. The form draws no card around its components, so that its sections are the
+ * cards.
+ */
+export function formWidth(form: Form) {
+    return cn('w-full min-w-0', form.maxWidth && MAX_WIDTHS[form.maxWidth]);
 }
 
 /** Whether a wizard is among `components`, inside layouts or not, which then shows the form's buttons. */

@@ -1,8 +1,12 @@
 use laravel::str::Str;
 
-use super::{children_entries, children_fields, children_schema, hide_children};
+use super::{
+    Layout, LayoutChild, Shown, at_least_one, children_actions, children_entries, children_fields,
+    children_restrictions, children_schema, hide_children, visibility,
+};
+use crate::action::form_action::FormActionEntry;
 use crate::entries::Entry;
-use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
+use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Operation, Restriction};
 use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
 
 /// A form filled in one step at a time, which submits on its last step.
@@ -11,10 +15,12 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
 /// form's rules, over the Precognition protocol on the form's own `store` or `update` route (D29):
 /// the request is authorized as a save is, and writes nothing. The page keeps the open step in the
 /// `step` query string, by the slug of its label, and a save whose errors are on an earlier step
-/// goes back to it.
+/// goes back to it. On the View page every step opens from the list of steps.
 ///
 /// ```ignore
 /// Wizard::new()
+///     .skippable_on(Operation::Edit)
+///     .submit_label("Schedule the issue")
 ///     .step(Step::new("Account").schema((TextInput::new(User::email).email().required(),)))
 ///     .step(Step::new("Profile").schema((TextInput::new(User::name).required(),)))
 /// ```
@@ -23,8 +29,13 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
 /// `Form<M>`, which Rust infers from the form, so that another kind of schema can reuse it with its
 /// own trait.
 pub struct Wizard<C: ?Sized> {
+    skippable_on: Vec<Operation>,
+    start_on_step: Option<usize>,
+    submit_label: Option<String>,
+    completed_icon: Option<Icon>,
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
+    shown: Shown,
     steps: Vec<Step<C>>,
 }
 
@@ -32,15 +43,50 @@ impl<C: ?Sized> Wizard<C> {
     /// A wizard with no steps.
     pub fn new() -> Self {
         Self {
+            skippable_on: Vec::new(),
+            start_on_step: None,
+            submit_label: None,
+            completed_icon: None,
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
+            shown: Shown::default(),
             steps: Vec::new(),
         }
     }
 
-    /// Adds a step after the ones the wizard already has.
-    pub fn step(mut self, step: Step<C>) -> Self {
-        self.steps.push(step);
+    /// Lets the user open any step from the list of steps on the create and edit pages, without
+    /// validating the steps before it. The save still validates every field.
+    pub fn skippable(self) -> Self {
+        self.skippable_on(Operation::Create).skippable_on(Operation::Edit)
+    }
+
+    /// Lets the user open any step from the list of steps on `operation`'s page, as in
+    /// `skippable_on(Operation::Edit)` for a record whose steps were all filled in once.
+    pub fn skippable_on(mut self, operation: Operation) -> Self {
+        if !self.skippable_on.contains(&operation) {
+            self.skippable_on.push(operation);
+        }
+        self
+    }
+
+    /// Opens the step at `position`, counted from one, when the URL names none, as in
+    /// `start_on_step(2)` for the second. It opens the first otherwise, and when no step is at
+    /// `position` or the user may not see it.
+    pub fn start_on_step(mut self, position: usize) -> Self {
+        self.start_on_step = Some(position);
+        self
+    }
+
+    /// Writes `label` on the button that submits the form on the last step, rather than the page's
+    /// own, as in "Schedule the issue".
+    pub fn submit_label(mut self, label: impl Into<String>) -> Self {
+        self.submit_label = Some(label.into());
+        self
+    }
+
+    /// Shows `icon` on each step that the user has completed, rather than a check.
+    pub fn completed_icon(mut self, icon: Icon) -> Self {
+        self.completed_icon = Some(icon);
         self
     }
 
@@ -64,15 +110,50 @@ impl<C: ?Sized> Wizard<C> {
         self
     }
 
-    fn with_children(&self, children: Vec<schema::Component>) -> schema::Component {
+    /// The schema, with `steps` being the steps as the user sees them, by their position.
+    fn with_children(&self, steps: Vec<(usize, schema::Step)>) -> schema::Component {
+        let start = self.start_on_step.and_then(|position| {
+            steps
+                .iter()
+                .find(|(index, _)| index + 1 == position)
+                .map(|(_, step)| step.key.clone())
+        });
         schema::Wizard {
+            skippable_on: self.skippable_on.clone(),
+            start_step: start,
+            submit_label: self.submit_label.clone(),
+            completed_icon: self.completed_icon,
             column_span: self.column_span,
             column_start: self.column_start,
-            children,
+            visibility: self.shown.visibility.clone(),
+            children: steps.into_iter().map(|(_, step)| step.into()).collect(),
         }
         .into()
     }
 }
+
+impl<C: LayoutChild + ?Sized> Wizard<C> {
+    /// Adds a step after the ones the wizard already has.
+    pub fn step(mut self, mut step: Step<C>) -> Self {
+        step.hide_children(&self.shown.visibility);
+        self.steps.push(step);
+        self
+    }
+}
+
+impl<C: LayoutChild + ?Sized> Layout for Wizard<C> {
+    fn shown(&mut self) -> &mut Shown {
+        &mut self.shown
+    }
+
+    fn hide_children(&mut self, layout: &Visibility) {
+        for step in &mut self.steps {
+            step.hide_children(layout);
+        }
+    }
+}
+
+visibility!(Wizard, "wizard");
 
 impl<C: ?Sized> Default for Wizard<C> {
     fn default() -> Self {
@@ -80,11 +161,14 @@ impl<C: ?Sized> Default for Wizard<C> {
     }
 }
 
-/// One step of a [`Wizard`], whose components are laid out in the form's columns.
+/// One step of a [`Wizard`], whose components are laid out in the form's columns unless it sets
+/// its own. A step that its conditions hide is skipped.
 pub struct Step<C: ?Sized> {
     label: String,
     description: Option<String>,
     icon: Option<Icon>,
+    columns: Breakpoints<u8>,
+    shown: Shown,
     components: Vec<Box<C>>,
 }
 
@@ -95,6 +179,8 @@ impl<C: ?Sized> Step<C> {
             label: label.into(),
             description: None,
             icon: None,
+            columns: Breakpoints::default(),
+            shown: Shown::default(),
             components: Vec::new(),
         }
     }
@@ -111,28 +197,59 @@ impl<C: ?Sized> Step<C> {
         self
     }
 
-    /// Adds components after the ones the step already has, as [`Form::components`](crate::form::Form::components) does.
-    pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
-        self.components.extend(components.into_components());
+    /// Lays the step's components out in columns of its own: a number from the `sm` breakpoint up,
+    /// or [`Breakpoints`] of them, each at least one. Each component then spans one column unless
+    /// it sets its `column_span`.
+    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.columns = at_least_one(columns.into());
         self
     }
 }
 
+impl<C: LayoutChild + ?Sized> Step<C> {
+    /// Adds components after the ones the step already has, as [`Form::components`](crate::form::Form::components) does.
+    pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
+        let mut components = components.into_components();
+        hide_children(&mut components, &self.shown.visibility);
+        self.components.extend(components);
+        self
+    }
+}
+
+impl<C: LayoutChild + ?Sized> Layout for Step<C> {
+    fn shown(&mut self) -> &mut Shown {
+        &mut self.shown
+    }
+
+    fn hide_children(&mut self, layout: &Visibility) {
+        hide_children(&mut self.components, layout);
+    }
+}
+
+visibility!(Step, "step");
+
 impl<M: 'static> Step<dyn FormComponent<M>> {
-    /// The step as one user may see it, by their `access`. `None` when it hides every component of
-    /// the step, so that no empty step is shown.
-    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+    /// The step as one user may see it, by their `access`. `None` when it hides the step or every
+    /// component of it, so that no empty step is shown.
+    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Step> {
+        if self.shown.is_denied(access) {
+            return None;
+        }
         let children = children_schema(&self.components, access)?;
-        Some(
-            schema::Step {
-                key: self.label.slug(),
-                label: self.label.clone(),
-                description: self.description.clone(),
-                icon: self.icon,
-                children,
-            }
-            .into(),
-        )
+        Some(schema::Step {
+            key: self.label.slug(),
+            label: self.label.clone(),
+            description: self.description.clone(),
+            icon: self.icon,
+            columns: self.columns,
+            visibility: self.shown.visibility.clone(),
+            children,
+        })
+    }
+
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        let own = self.shown.restriction(children_fields(&self.components));
+        own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 }
 
@@ -142,15 +259,19 @@ impl<M: 'static> FormComponent<M> for Wizard<dyn FormComponent<M>> {
             .unwrap_or_else(|| self.with_children(Vec::new()))
     }
 
-    /// The wizard without the steps whose every component the user's `access` hides. `None` when it
-    /// hides every step.
+    /// The wizard without the steps that the user's `access` hides. `None` when it hides every step,
+    /// or the wizard itself.
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
-        let children: Vec<_> = self
+        if self.shown.is_denied(access) {
+            return None;
+        }
+        let steps: Vec<_> = self
             .steps
             .iter()
-            .filter_map(|step| step.to_schema_for(access))
+            .enumerate()
+            .filter_map(|(index, step)| step.to_schema_for(access).map(|step| (index, step)))
             .collect();
-        (!children.is_empty() || self.steps.is_empty()).then(|| self.with_children(children))
+        (!steps.is_empty() || self.steps.is_empty()).then(|| self.with_children(steps))
     }
 
     fn fields(&self) -> Vec<&Field> {
@@ -161,9 +282,7 @@ impl<M: 'static> FormComponent<M> for Wizard<dyn FormComponent<M>> {
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
-        for step in &mut self.steps {
-            hide_children(&mut step.components, layout);
-        }
+        self.hide(layout);
     }
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
@@ -173,10 +292,17 @@ impl<M: 'static> FormComponent<M> for Wizard<dyn FormComponent<M>> {
             .collect()
     }
 
-    fn form_actions(&self) -> Vec<&crate::action::form_action::FormActionEntry> {
+    fn form_actions(&self) -> Vec<&FormActionEntry> {
         self.steps
             .iter()
-            .flat_map(|step| super::children_actions(&step.components))
+            .flat_map(|step| children_actions(&step.components))
+            .collect()
+    }
+
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        let own = self.shown.restriction(self.fields());
+        own.into_iter()
+            .chain(self.steps.iter().flat_map(Step::restrictions))
             .collect()
     }
 }
@@ -186,7 +312,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, Operation, TextInput, Textarea, Toggle};
+    use crate::form::{Form, TextInput, Textarea, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     #[test]
@@ -224,6 +350,40 @@ mod tests {
         assert_eq!(
             serde_json::to_value(Wizard::<dyn FormComponent<Post>>::new().to_schema()).unwrap(),
             json!({ "component": "Wizard", "children": [] })
+        );
+    }
+
+    #[test]
+    fn a_wizard_takes_its_options_and_each_step_its_columns_and_visibility() {
+        let wizard = Wizard::<dyn FormComponent<Post>>::new()
+            .skippable_on(Operation::Edit)
+            .skippable_on(Operation::Edit)
+            .start_on_step(2)
+            .submit_label("Publish the post")
+            .completed_icon(Icon::CircleCheck)
+            .step(Step::new("Write").schema((TextInput::new(Post::TITLE),)))
+            .step(
+                Step::new("Schedule")
+                    .columns(2)
+                    .hidden_when(field(Post::PUBLISHED).is_true())
+                    .schema((Toggle::new(Post::PUBLISHED),)),
+            );
+        let schema = serde_json::to_value(wizard.to_schema()).unwrap();
+        assert_eq!(schema["skippableOn"], json!(["edit"]));
+        assert_eq!(schema["startStep"], json!("schedule"));
+        assert_eq!(schema["submitLabel"], json!("Publish the post"));
+        assert_eq!(schema["completedIcon"], json!("circle-check"));
+        let step = &schema["children"][1];
+        assert_eq!(step["columns"], json!({ "sm": 2 }));
+        assert_eq!(step["hiddenWhen"], json!({ "op": "isTrue", "field": "published" }));
+        assert_eq!(
+            step["children"][0]["hiddenWhen"],
+            json!({ "op": "isTrue", "field": "published" })
+        );
+        let skippable = Wizard::<dyn FormComponent<Post>>::new().skippable().to_schema();
+        assert_eq!(
+            serde_json::to_value(skippable).unwrap()["skippableOn"],
+            json!(["create", "edit"])
         );
     }
 }

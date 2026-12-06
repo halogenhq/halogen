@@ -41,7 +41,7 @@ type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate'>>;
 function Form({ schema, overrides }: { schema: AnyComponent[]; overrides: Overrides }) {
     const store = { ...useFormStore(schema, 'create'), ...overrides };
     return (
-        <WizardActions value={{ submit: <button type="submit">Create</button>, cancel: null }}>
+        <WizardActions value={{ submit: (label) => <button type="submit">{label ?? 'Create'}</button>, cancel: null }}>
             <form>
                 <FormRenderer store={store} resourceUrl="/admin/comments" />
             </form>
@@ -108,6 +108,70 @@ describe('TabsLayout', () => {
         fireEvent(screen.getByLabelText('Hint'), new Event('invalid', { bubbles: false }));
         expect(screen.getByRole('tab', { name: 'Profile' }).getAttribute('aria-selected')).toBe('true');
     });
+
+    it('lists vertical tabs as vertical, which ArrowDown and ArrowUp move between', () => {
+        render(<Form schema={[{ ...tabs[0], vertical: true }]} overrides={{}} />);
+        expect(screen.getByRole('tablist').getAttribute('aria-orientation')).toBe('vertical');
+        const profile = screen.getByRole('tab', { name: 'Profile' });
+        const recovery = screen.getByRole('tab', { name: 'Recovery' });
+        act(() => profile.focus());
+        fireEvent.keyDown(profile, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(recovery);
+        fireEvent.keyDown(recovery, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(recovery);
+        fireEvent.keyDown(recovery, { key: 'ArrowUp' });
+        expect(document.activeElement).toBe(profile);
+    });
+
+    it('lists vertical tabs in a horizontal strip below the md breakpoint', () => {
+        vi.spyOn(window, 'matchMedia').mockImplementation(
+            (query) =>
+                ({
+                    matches: query.includes('48rem'),
+                    media: query,
+                    addEventListener: () => {},
+                    removeEventListener: () => {},
+                }) as unknown as MediaQueryList,
+        );
+        render(<Form schema={[{ ...tabs[0], vertical: true }]} overrides={{}} />);
+        expect(screen.getByRole('tablist').getAttribute('aria-orientation')).not.toBe('vertical');
+        const profile = screen.getByRole('tab', { name: 'Profile' });
+        act(() => profile.focus());
+        fireEvent.keyDown(profile, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Recovery' }));
+    });
+
+    it('opens its active tab, and shows a badge or the count of a relationship field beside a label', () => {
+        const [profile, recovery] = (tabs[0] as { children: AnyComponent[] }).children;
+        const schema = [
+            {
+                component: 'Tabs',
+                activeTab: 'recovery',
+                children: [
+                    { ...profile, badge: 'New' },
+                    { ...recovery, badgeCount: 'beats' },
+                ],
+            },
+            { component: 'Hidden', name: 'beats', default: [1, 2, 3] },
+        ] as AnyComponent[];
+        render(<Form schema={schema} overrides={{}} />);
+        expect(screen.getByRole('tab', { name: 'Profile New' })).not.toBeNull();
+        expect(screen.getByRole('tab', { name: 'Recovery 3' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('leaves out a tab whose every field its conditions hide', () => {
+        const [profile, recovery] = (tabs[0] as { children: AnyComponent[] }).children;
+        const schema = [
+            {
+                component: 'Tabs',
+                children: [profile, { ...recovery, visibleWhen: { op: 'filled', field: 'name' } }],
+            },
+        ] as AnyComponent[];
+        render(<Form schema={schema} overrides={{}} />);
+        expect(screen.queryByRole('tab', { name: 'Recovery' })).toBeNull();
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ada' } });
+        expect(screen.getByRole('tab', { name: 'Recovery' })).not.toBeNull();
+    });
 });
 
 describe('WizardLayout', () => {
@@ -129,7 +193,7 @@ describe('WizardLayout', () => {
         expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?step=comment' }));
 
         fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-        expect(screen.getByLabelText('Post')).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
         const steps = within(screen.getByRole('navigation', { name: 'Steps' }));
         fireEvent.click(steps.getByRole('button', { name: /Comment/ }));
         expect(screen.getByLabelText('Body')).not.toBeNull();
@@ -147,7 +211,33 @@ describe('WizardLayout', () => {
         const { rerender } = render(<Form schema={wizard} overrides={{ processing: true }} />);
         expect(screen.getByLabelText('Body')).not.toBeNull();
         rerender(<Form schema={wizard} overrides={{ processing: false, errors: { post_id: 'Required.' } }} />);
-        expect(screen.getByLabelText('Post')).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
         expect(screen.getByRole('navigation', { name: 'Steps' }).textContent).toContain('1 error');
+    });
+
+    it('starts on its start step, says which step of how many is open, and names its submit button', () => {
+        render(<Form schema={[{ ...wizard[0], startStep: 'comment', submitLabel: 'Post it' }]} overrides={{}} />);
+        expect(screen.getByLabelText('Body')).not.toBeNull();
+        expect(screen.getByRole('navigation', { name: 'Steps' }).textContent).toContain('Step 2 of 2');
+        expect(screen.getByRole('button', { name: 'Post it' }).getAttribute('type')).toBe('submit');
+    });
+
+    it('opens any step from the row on the pages where it is skippable', () => {
+        render(<Form schema={[{ ...wizard[0], skippableOn: ['create'] }]} overrides={{ validate: vi.fn() }} />);
+        const steps = within(screen.getByRole('navigation', { name: 'Steps' }));
+        fireEvent.click(steps.getByRole('button', { name: /Comment/ }));
+        expect(screen.getByLabelText('Body')).not.toBeNull();
+    });
+
+    it('shows every step under one another on the View page', () => {
+        function View() {
+            const store = useFormStore(wizard, 'view', { post_id: '1', body: 'Hi' });
+            return <FormRenderer store={store} resourceUrl="/admin/comments" />;
+        }
+        render(<View />);
+        expect(screen.queryByRole('navigation', { name: 'Steps' })).toBeNull();
+        expect(screen.getByRole('region', { name: 'Post' })).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
+        expect(screen.getByLabelText('Body')).not.toBeNull();
     });
 });
