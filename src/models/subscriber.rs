@@ -4,7 +4,7 @@ use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::User;
+use crate::models::{Role, User};
 
 /// The newsletter's editions, which a reader subscribes to.
 pub const EDITIONS: [(&str, &str); 4] = [
@@ -78,6 +78,15 @@ impl SubscriberPolicy {
 
     pub fn delete(user: &User, _subscriber: &Subscriber) -> Access {
         manages(user)
+    }
+
+    /// The mailing list leaves the panel for the mailing service and the sponsors alone, which the
+    /// admins and the moderators deal with.
+    pub fn export(user: &User) -> Access {
+        match user.role {
+            Role::Admin | Role::Moderator => Access::allow(),
+            _ => Access::deny("Only admins and moderators export the mailing list."),
+        }
     }
 }
 

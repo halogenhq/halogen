@@ -3,7 +3,7 @@
 //! once the list is above the row cap.
 
 use app::admin::resources::PostResource;
-use app::models::{Post, Role, Stage, User};
+use app::models::{Post, Role, Stage, Tag, User};
 use halogen::events::ExportDownloaded;
 use halogen::testing::Of;
 use halogen::testing::prelude::*;
@@ -208,10 +208,10 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
             "Published",
             "Published at",
             "Expires on",
-            "Reading time",
             "Comments",
             "Created",
             "Original URL",
+            "Tags",
         ]
     );
     let row = &editors[1];
@@ -227,8 +227,8 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
             "false"
         ]
     );
-    assert_eq!(row[9..11], ["12 min", "2"]);
-    assert_eq!(row[12], "https://elsewhere.example/rust");
+    assert_eq!(row[9], "2");
+    assert_eq!(row[11], "https://elsewhere.example/rust");
 
     // Only admins see pay, in the list and in its export. The amount stays a number, and the header
     // names its currency.
@@ -242,6 +242,63 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
             .text(),
     );
     assert_eq!(column(&admins, "Fee (VND)"), ["1500000"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comment_count(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let writer = create!(User::factory().author() { name: "Ann Writer" }).await?;
+    let post = create!(Post::factory() { user: &writer, title: "Rust, again", reading_time: Some(12) }).await?;
+    let mut tags = Vec::new();
+    for (name, handle) in [("Rust", "rust"), ("Web", "web")] {
+        tags.push(
+            create!(Tag {
+                name: name,
+                handle: handle
+            })
+            .await?
+            .id,
+        );
+    }
+    post.tags().attach(tags).await?;
+    pending_comment(&post).await?;
+
+    let choice = ExportChoice::new().columns(["comments_count", "title", "user__name", "tags__name", "reading_time"]);
+    let file = rows(
+        &app.halogen()
+            .export_with::<PostResource>(choice)
+            .acting_as(&editor)
+            .follow_redirects()
+            .await
+            .assert_ok()
+            .text(),
+    );
+    // The file keeps the list's order of its columns, whatever order the partner checked them in.
+    assert_eq!(
+        file,
+        [
+            ["Title", "Author", "Reading time", "Comments", "Tags"],
+            ["Rust, again", "Ann Writer", "12 min", "1", "Rust; Web"]
+        ]
+    );
+
+    let unknown = ExportChoice::new().columns(["title", "secret"]);
+    app.halogen()
+        .export_with::<PostResource>(unknown)
+        .acting_as(&editor)
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.columns.0", "The export has no column secret.");
+    let none = ExportChoice::new().columns([]);
+    app.halogen()
+        .export_with::<PostResource>(none)
+        .acting_as(&editor)
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.columns.0", "Choose at least one column to export.");
     Ok(())
 }
 

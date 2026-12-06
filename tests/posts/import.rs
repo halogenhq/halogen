@@ -26,6 +26,7 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
     let editor = staff(Role::Editor).await?;
     let rust = create!(Category::factory() { name: "Rust", slug: "rust" }).await?;
     let notifications = notification::fake();
+    let events = event::fake();
     let feed = "Headline,Original URL,Teaser,Section\r\n\
                 Async traits land,https://partner.example/async-traits,What changes for libraries,Rust\r\n\
                 Zero-cost errors,https://partner.example/errors,,\r\n";
@@ -50,6 +51,10 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
         )
         .flash("toasts.0.status", "info");
 
+    // The start is on the security trail, whatever its rows become.
+    assert_security_event::<ImportStarted>(&events, |event| {
+        (event.resource.as_str(), event.rows) == ("posts", 2) && event.actor == json!(editor.id)
+    });
     let [post] = <[Post; 1]>::try_from(syndicated("https://partner.example/async-traits").await?).expect("one post");
     assert_eq!(post.title, "Async traits land");
     assert_eq!(post.excerpt.as_deref(), Some("What changes for libraries"));
@@ -143,32 +148,6 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
 }
 
 #[laravel::test]
-async fn a_viewers_rows_are_refused_by_the_policy(app: Application) -> laravel::Result<()> {
-    let viewer = staff(Role::Viewer).await?;
-    let notifications = notification::fake();
-    let events = event::fake();
-
-    app.halogen()
-        .import::<PostResource>(
-            "Title,Original URL\r\nLeaked,https://partner.example/leaked\r\n",
-            ImportMapping::new(),
-        )
-        .acting_as(&viewer)
-        .await
-        .assert_redirect();
-
-    // The start is on the security trail, whatever its rows become.
-    assert_security_event::<ImportStarted>(&events, |event| {
-        (event.resource.as_str(), event.rows) == ("posts", 1) && event.actor == json!(viewer.id)
-    });
-    assert!(syndicated("https://partner.example/leaked").await?.is_empty());
-    notifications.assert_database_notification_sent::<Notification>(&viewer, |notification| {
-        notification.body.as_deref() == Some("0 rows imported. 1 row failed.")
-    });
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
@@ -186,6 +165,25 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
         response.json()["errors"]["mapping.canonical_url"][0],
         "Choose the file's column for Original URL."
     );
+    assert!(syndicated("https://partner.example/orphan").await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_viewer_who_writes_no_post_imports_none(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let events = event::fake();
+
+    app.halogen()
+        .import::<PostResource>(
+            "Title,Original URL\r\nOrphan,https://partner.example/orphan\r\n",
+            ImportMapping::new().column(Post::title, "Title"),
+        )
+        .acting_as(&viewer)
+        .header("accept", "application/json")
+        .await
+        .assert_forbidden();
+    events.assert_not_dispatched::<ImportStarted>();
     assert!(syndicated("https://partner.example/orphan").await?.is_empty());
     Ok(())
 }
@@ -234,11 +232,12 @@ async fn each_row_is_written_or_refused_as_the_imports_jobs_write_it(app: Applic
         broken,
         ImportOutcome::Failed("The canonical URL field must be a valid URL.".into())
     );
+    // A viewer writes no post, so the policy refuses their import before any row.
     let refused = app
         .halogen()
         .import_row::<PostResource>(&viewer, row("https://partner.example/leaked"), mapping())
-        .await?;
-    assert_eq!(refused, ImportOutcome::Failed("You don't write posts.".into()));
+        .await;
+    assert_eq!(refused.map_err(|error| error.status().as_u16()), Err(403));
     assert!(syndicated("https://partner.example/leaked").await?.is_empty());
     Ok(())
 }

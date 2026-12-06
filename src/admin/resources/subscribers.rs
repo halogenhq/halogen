@@ -1,6 +1,6 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::export::{ExportAction, ExportFormat};
+use halogen::export::{ExportAction, ExportBulkAction, ExportFormat};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
@@ -184,10 +184,11 @@ impl SubscriberResource {
             .without_query_persistence()
     }
 
-    /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports.
-    /// A workbook can't stream, so the list opens again and the file arrives as a notification.
+    /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports,
+    /// or as a CSV file. A workbook can't stream, so the list opens again and the file arrives as a
+    /// notification.
     fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
-        action.format(ExportFormat::Xlsx)
+        action.formats([ExportFormat::Xlsx, ExportFormat::Csv])
     }
 
     /// The sign-up sheets of the meetups and the lists of partner newsletters. A reader already on the
@@ -210,8 +211,11 @@ impl SubscriberResource {
         actions.add::<EditAction>().add::<DeleteAction>()
     }
 
+    /// A sponsor's report holds the readers who opted into its edition, which the team selects and
+    /// exports.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions
+            .add::<ExportBulkAction>()
             .add::<UnsubscribeSelected>()
             .add_collection::<EmailSelectedSubscribers>()
             .add::<DeleteBulkAction>()
