@@ -1,14 +1,18 @@
 /*
- * Halogen's Tailwind theme: the Precision tokens (D45) as Tailwind utilities, with the variants and animations that
- * Halogen's components use. `bg-primary`, `text-muted-foreground`, `border-border` and `rounded-lg` read the panel's
- * variables, whose values `app.css` sets, so they follow its light and dark modes, `Panel::colors` and `Panel::font`,
- * in Halogen's components and in a host's, which its theme (`make:halogen-theme`) compiles with `app.css`.
+ * Halogen's Tailwind theme: the Precision tokens (D45, `tokens.css`) as Tailwind utilities, with the variants and
+ * animations that the panel's components use. `bg-primary`, `text-muted-foreground`, `border-border` and `rounded-lg`
+ * read the panel's variables, whose values `tokens.css` sets, so they follow its light and dark modes, `Panel::colors`
+ * and `Panel::font`, in the renderer's components and in a host's, which its theme (`make:halogen-theme`) compiles with
+ * the renderer's stylesheet. A renderer's stylesheet imports this file after Tailwind, then `tokens.css`.
  */
 
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
+
+/* The class names that core's modules give, such as a page's width. */
+@source '../src';
 
 /* Real variables, so that `Panel::font`, `mono_font` and `serif_font` replace them. */
 @theme {
