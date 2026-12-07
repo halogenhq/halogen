@@ -169,7 +169,7 @@
               },
               {
                 "component": "RichEditor",
-                "fileAttachmentsMaxSize": 4096,
+                "resizableImages": true,
                 "name": "content",
                 "label": "Content",
                 "required": false,
@@ -181,20 +181,23 @@
                   [
                     "bold",
                     "italic",
-                    "underline",
                     "strike",
-                    "subscript",
-                    "superscript",
+                    "code",
+                    "highlight",
+                    "small",
                     "link"
                   ],
                   [
-                    "h2",
-                    "h3"
-                  ],
-                  [
-                    "alignStart",
-                    "alignCenter",
-                    "alignEnd"
+                    {
+                      "label": "Heading",
+                      "tools": [
+                        "h2",
+                        "h3",
+                        "h4"
+                      ],
+                      "textualButtons": true
+                    },
+                    "lead"
                   ],
                   [
                     "blockquote",
@@ -203,6 +206,9 @@
                     "orderedList"
                   ],
                   [
+                    "table",
+                    "grid",
+                    "details",
                     "attachFiles"
                   ],
                   [
@@ -214,7 +220,24 @@
                   "image/jpeg",
                   "image/png",
                   "image/webp"
-                ]
+                ],
+                "fileAttachmentsMaxSize": 4096,
+                "floatingToolbars": {
+                  "grid": [
+                    "gridAddColumnAfter",
+                    "gridDeleteColumn",
+                    "gridDelete"
+                  ],
+                  "table": [
+                    "tableAddColumnAfter",
+                    "tableDeleteColumn",
+                    "tableAddRowAfter",
+                    "tableDeleteRow",
+                    "tableToggleHeaderRow",
+                    "tableDelete"
+                  ]
+                },
+                "minHeight": "20rem"
               },
               {
                 "component": "FileUpload",

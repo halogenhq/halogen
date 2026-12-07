@@ -922,3 +922,48 @@ async fn publish_now_in_the_publishing_header_dates_the_post_for_its_save(app: A
         .assert_forbidden();
     Ok(())
 }
+
+#[laravel::test]
+async fn an_articles_tables_sections_and_highlights_keep_only_what_the_editor_writes(
+    app: Application,
+) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+
+    let page = create_page(&app, &author).await;
+    let content = page.form_field("content");
+    let tools = content["toolbarButtons"].to_string();
+    for tool in ["table", "details", "highlight", "grid"] {
+        assert!(tools.contains(&format!("\"{tool}\"")), "{tool} in {tools}");
+    }
+    assert_eq!(content["floatingToolbars"]["table"][0], "tableAddColumnAfter");
+
+    app.halogen()
+        .store_raw::<PostResource>(json!({
+            "user_id": author.id,
+            "title": "Benchmarked",
+            "content": concat!(
+                r#"<table onmouseover="steal()" class="wide"><tbody><tr><th colspan="2" style="background: url(x)">Measure</th></tr>"#,
+                r#"<tr><td data-secret="1">p50</td><td><mark data-color="red" style="background: red">18 ms</mark></td></tr></tbody></table>"#,
+                r#"<details open ontoggle="steal()"><summary onclick="steal()">Why?</summary>"#,
+                r#"<div data-type="detailsContent" data-x="1"><p>Speed.</p></div></details>"#,
+                r#"<div data-type="grid" data-cols="99"><div data-type="gridColumn"><p>Pros</p></div></div>"#,
+            ),
+        }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_contains("/edit");
+
+    let post = Post::first_where(Post::title.eq("Benchmarked"))
+        .await?
+        .expect("created");
+    assert_eq!(
+        post.content.as_deref(),
+        Some(concat!(
+            r#"<table><tbody><tr><th colspan="2">Measure</th></tr><tr><td>p50</td><td><mark>18 ms</mark></td></tr></tbody></table>"#,
+            r#"<details><summary>Why?</summary><div data-type="detailsContent"><p>Speed.</p></div></details>"#,
+            r#"<div data-type="grid"><div data-type="gridColumn"><p>Pros</p></div></div>"#,
+        )),
+        "handlers, classes, styles, unknown data and a grid's columns past twelve are stripped"
+    );
+    Ok(())
+}
