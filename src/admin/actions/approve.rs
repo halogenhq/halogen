@@ -6,7 +6,7 @@ use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
 /// Shows a comment on the website, once the moderator has read it whole in the modal, which the
-/// list's row cuts short.
+/// list's row cuts short. Its toast offers to undo it, for a comment approved by mistake.
 #[derive(Action)]
 pub struct Approve;
 
@@ -29,6 +29,7 @@ impl Action<CommentResource> for Approve {
             .modal_icon_color(Color::Success)
             .visible(|comment| comment.status != CommentStatus::Approved)
             .key_bindings([KeyBinding::new(Key::A)])
+            .undoable()
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
@@ -41,7 +42,8 @@ impl Action<CommentResource> for Approve {
     }
 }
 
-/// Shows the selected comments on the website.
+/// Shows the selected comments on the website. Its toast offers to undo it, which puts back each
+/// comment's status but those that changed since.
 #[derive(Action)]
 pub struct ApproveSelected;
 
@@ -53,6 +55,7 @@ impl BulkAction<CommentResource> for ApproveSelected {
             .label("Approve")
             .icon(Icon::Check)
             .visible(|comment| comment.status != CommentStatus::Approved)
+            .undoable()
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
