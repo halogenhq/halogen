@@ -40,7 +40,7 @@ What code imports therefore decides where it lives:
 | Anything that renders, a hook, a framework adapter, a framework's lucide, table, chart or editor package | The renderer, `packages/react/src` |
 | A store that both need | Its rules in core, and a thin binding in the renderer, as `lib/form-store.ts`'s `useFormStore` binds Inertia's `useForm` |
 
-Code that belongs in core moves there, and the renderer imports it from core. Nothing is wrapped: the old path never stays behind as a re-export or an alias, and neither package re-exports the other's names.
+Code that belongs in core moves to core, and the renderer imports it from there. Nothing is wrapped: no old path stays behind as a re-export or an alias, and neither package re-exports names of the other.
 
 ## @halogenhq/core
 
@@ -87,7 +87,7 @@ css/tokens.css, preset.css, fonts.css   Precision (see Styling with Precision's 
 - **Entries.** Core exports `.`, `./registry`, `./upload`, `./image`, `./rich-content`, `./chart`, `./import`, `./tokens.css`, `./preset.css` and `./fonts.css`. Every module of the main entry joins the panel's shell chunk, so code that only a lazy component runs is an entry of its own, which that component alone imports: the uploads, the image preparation and its UI SDK image code, the editors' requests, the charts' reading and the import's header. A module that core gains goes in the main entry only when the shell needs it; the shell's budget is what keeps the rest apart.
 - **The library build.** `npm run build --workspace @halogenhq/core` is Vite's library mode with `unplugin-dts`, one output per entry, and ships the `en` catalog, from which `MessageKey` takes its type.
 - **Dependencies.** Core peers on `@inertiajs/core`, and depends on `@ui-sdk/core` for the image cropping and on the Fontsource, shadcn and tw-animate packages that its CSS imports; nothing it depends on renders. A library travels with the code that needs it: code that moves into core takes its library along, as the renderer's `marked` and `dompurify` would go with the Markdown code that uses them.
-- **Tests.** Core's Vitest runs in Node, and no framework appears anywhere in the workspace's resolution, `tokens.test.ts` included.
+- **Tests.** Core's Vitest runs in Node, and no framework shows up anywhere in the workspace's resolution, `tokens.test.ts` included.
 - **Generated types.** They are never edited by hand: change the Rust type and run `cargo test -p halogen-schema`, which rewrites a stale `schema.gen.ts`, fails that once, and passes on the next run. `halogen::testing` reads each page's props into their Rust type with unknown fields denied, so a key renamed on one side alone breaks a demo feature test or `tsc`.
 
 ## The registry and custom elements
@@ -96,7 +96,7 @@ A host's asset module fills core's registry. The page's import map resolves the 
 
 - **Components and pages.** `registerHalogenComponent(name, () => import('./map-picker'))` hands the registry the loader of a renderer's component for a custom field, column, entry, widget or render hook, and `registerHalogenPage(name, load)` does so for a custom page. The React renderer turns each loader into a `React.lazy` component once per name (`hostComponent` in `lib/registry.ts`).
 - **Elements.** `registerHalogenElement(name, tag, load)` registers a custom element, which any renderer hosts: `name` is the server's `COMPONENT`, `tag` the element's name, and `load` imports the module that calls `customElements.define(tag, ..)`. A tag without a hyphen, a tag in Halogen's own `halogen-` prefix and a name taken already are refused.
-- **Icons.** `registerHalogenIcon(name, iconNode)` registers the icon behind an `Icon::custom` as a lucide icon node (`[tag, attributes][]`, the shape of `icon-nodes.json` in `lucide-static`), which any lucide package can draw.
+- **Icons.** `registerHalogenIcon(name, iconNode)` registers the icon behind an `Icon::custom` as a lucide icon node (`[tag, attributes][]`, the shape of `lucide-static`'s `icon-nodes.json`), which every lucide package can draw.
 - **Rich editor extensions.** `registerHalogenEditorExtensions(name, load)` registers the TipTap extensions of the rich editor plugin that the server's `RichEditorPlugin::NAME` names: `load` imports a module whose default export is the list of extensions. They import `@tiptap/core` through the import map, which the React renderer shares as `runtime/tiptap-core.js`, so they run on the editor's one copy. A rich editor with `plugin::<P>()` loads them beside its own, once for every editor with the same plugins, and an editor whose plugin registered nothing, or whose module fails, reports it on the console and works without it.
 - **Refusals and reads.** Every register function throws on a built-in's name, on a name in Halogen's `Halogen/` namespace where one applies, and on a second registration of a name. A renderer reads the entries back with `registeredComponent`, `registeredPage`, `registeredElement`, `registeredIcon` and `registeredEditorExtensions`, and loads the panel's asset modules with `loadAssetModules`.
 - **Loading an element.** An element's module loads the first time something needs it, through `defineHalogenElement(name)`, which imports the module once and resolves to the tag as soon as `customElements.get(tag)` returns it, or to `undefined` when the module throws or defines no such tag, and the renderer then shows `UnknownComponent`. It asks the platform after the import rather than awaiting `whenDefined`, which never settles for a module that defines nothing.
@@ -113,17 +113,17 @@ Every renderer follows one element contract (`src/elements.ts`):
 
 | Concern | Library |
 |---|---|
-| Pages and visits | React 19 and `@inertiajs/react` 3.x |
+| Pages and visits | React 19 with `@inertiajs/react` 3.x |
 | Build | Stock Vite 8 on Rolldown, and Tailwind 4 through `@tailwindcss/vite` |
 | Primitives | shadcn's `ui-sdk` base in the `ui-sdk-nova` style (shadcn CLI `4.24.1`) on Vercel's UI SDK, `@ui-sdk/react` and `@ui-sdk/core`, both at exactly `0.1.0-beta.24` (D54) |
-| Tables | `@tanstack/react-table` at exactly `9.3.1` |
+| Tables | `@tanstack/react-table`, pinned at `9.3.1` |
 | Icons | `lucide-react`, pinned to the lucide release that the schema's icons name |
 | Editors | TipTap 3 for the rich editor: `@tiptap/core`, `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extensions`, and the image, table, details, highlight, mention, suggestion, bubble menu, text-align, subscript and superscript extensions; `marked` and `dompurify` for the Markdown editor's preview and rendered Markdown; CodeMirror 6 for the code editor and the code entry (`codemirror`, `@codemirror/view`, `@codemirror/state`, `@codemirror/language`, `@codemirror/lang-json` and `@lezer/highlight`) |
 | Charts | Recharts under shadcn's `chart.tsx` (D18) |
-| Fonts | Inter and JetBrains Mono, self-hosted from Fontsource through core's `fonts.css` |
-| Tests and budgets | Vitest in jsdom, Testing Library, axe-core, the conformance suites, size-limit |
+| Fonts | Inter and JetBrains Mono, self-hosted from Fontsource by core's `fonts.css` |
+| Tests and budgets | Vitest in jsdom, Testing Library, axe-core, size-limit and the conformance suites |
 
-Four rules hold the stack together:
+The stack holds together by four rules:
 
 - **UI SDK is the one base.** Every primitive comes from it, the calendar, the date picker, the time input, the slider and the image cropper included, so the stack has no date, slider or cropper library. Bring in no other headless library, no second toast, command or shortcut library, and no wrapper that keeps another library's API alive. Where UI SDK lacks something, the gap and the decision go into the phase's spec and an issue on vercel-labs/ui. The renderer's `check` refuses the libraries that UI SDK replaced (see [Checks and tests](#checks-and-tests)).
 - **UI SDK is a beta, pinned exactly.** Its two packages share one version without a caret, since a caret on a prerelease pulls in the next beta. They move only as [Upgrading UI SDK](#upgrading-ui-sdk) describes.
@@ -178,11 +178,11 @@ UI SDK ships the documentation of the installed version in the package. After `n
 
 | File | Contents |
 |---|---|
-| `llms.txt` | The index: how React renders a primitive, the shared conventions, and a link to every page |
-| `components/<name>.md` | One component's parts, props, state attributes and keys |
-| `hooks/shortcuts.md`, `hooks/async-options.md` | `useShortcut`, `shortcuts`, `useShortcutHint`; `useAsyncOptions` |
-| `parts-and-composition.md`, `state-and-events.md`, `styling-and-animation.md`, `popups.md`, `forms.md`, `lists-and-menus.md`, `rendering.md` | The guides |
-| `core.md` | Building a component from UI SDK's behaviors |
+| `llms.txt` | The index: how React renders a primitive, the conventions every component shares, and a link to each page |
+| `components/<name>.md` | A component's parts, props, state attributes and keys |
+| `hooks/shortcuts.md`, `hooks/async-options.md` | `useShortcut`, `shortcuts` and `useShortcutHint`; `useAsyncOptions` |
+| `parts-and-composition.md`, `state-and-events.md`, `styling-and-animation.md`, `popups.md`, `forms.md`, `lists-and-menus.md`, `rendering.md` | The guides to each topic |
+| `core.md` | How to build a component from UI SDK's behaviors |
 
 A few shadcn files take another name than their page: `ToggleGroup` is on `toggle.md`, `RadioGroup` on `radio.md` and `DropdownMenu` on `menu.md`. The testing guide, with the jsdom stubs, strict mode and `checkPattern`, is `node_modules/@ui-sdk/core/skills/ui-sdk/references/testing.md`.
 
@@ -221,9 +221,9 @@ laravel-rust's session middleware writes the whole session back at the end of ea
 
 Core's `writes.ts` counts what is in flight. The router's `start` and `finish` events count every visit, synchronously as it starts, and mark a visit of any method but GET as a write; the `http` client's documented `onRequest`, `onResponse` and `onError` handlers count every request on the wire. Its API:
 
-- `isWriting()`: whether a visit that writes is in flight;
-- `isRequesting()`: whether any request through Inertia, a visit or an `http` request, is in flight;
-- `subscribeToRequests(listener)`: calls `listener` whenever a visit or a request starts or finishes, and returns the function that unsubscribes it;
+- `isWriting()`: whether a visit that writes is under way;
+- `isRequesting()`: whether any request through Inertia, whether a visit or an `http` request, is under way;
+- `subscribeToRequests(listener)`: calls `listener` each time a visit or a request starts or ends, and returns the function that unsubscribes it;
 - `afterWrites()`: resolves at once when no visit that writes is in flight, or else as the last one finishes;
 - `failed(page)`: whether a write that landed back on the page failed, which a danger toast among its flashed toasts says (see [Toasts and notifications](#toasts-and-notifications)).
 
@@ -231,7 +231,7 @@ The renderer binds the two predicates in `lib/writes.ts` as `useIsWriting()` and
 
 - **A background request waits for a save.** A prop that loads when shown waits through `WhenShown`; the sidebar's badges and the database notifications' count check `useIsWriting()` and `isWriting()` before they start; a widget's poll passes `onBefore: () => !isWriting()` to `usePoll` and stops while a save runs; and a chart's filter reloads its prop only once no save is in flight. A field's options, in the select, the checkbox list and the tree select, and core's uploads, mention searches and block previews `await afterWrites()` before they ask.
 - **A save waits for every other request.** `useFormStore`'s `send` holds a submission back while `isRequesting()` holds, as it does while a live change waits or waits for its answer and while a field's validation runs, and sends it once `useIsRequesting()` turns false and the form shows the answers. This matters most after a conflict: when someone else's save overtook the user's, the response lands back on the edit page, whose landing reloads the navigation's and the relation managers' badges, and the store sends the merged save only once those reloads have finished.
-- **A form action never runs during a save.** The store refuses to run one while a save is in flight, and a live change waits until the save has finished.
+- **No form action runs during a save.** The store refuses to run one while a save is under way, and a live change waits for the save to finish.
 
 ## Forms
 
@@ -252,7 +252,7 @@ The store sends the form's state to `{resource}/form-state` through Inertia's `h
 
 - its `patches` merge field by field (`hidden`, `required`, `disabled`, `options`), and a field that a patch hides or disables stays out of the submission;
 - its values land only in fields that the user hasn't touched since the request left;
-- an answer that a later change or a save overtook is dropped, and a request that fails raises a toast.
+- an answer overtaken by a later change or by a save is dropped, and a failed request raises a toast.
 
 At most one change waits at a time. A save sends a waiting change first and holds until every answer is in, and a change likewise holds while a save runs.
 
@@ -261,7 +261,7 @@ At most one change waits at a time. A save sends a waiting change first and hold
 A file field (`fields/file-upload.tsx`) uploads each file on its own as the user drops, pastes or browses for it, through core's `uploadFile`, to `{panel}/uploads`, which validates it with the field's rules and answers a token; the token takes the file's place in the field's value. The form counts the uploads in flight (`trackUpload`, `uploading`), and its Save, its autosave and a section's own save wait until they end; an upload is a multipart request of its own, and an `http` request that holds a save back like any other, so the save stays JSON.
 
 - **Targets.** An upload names what it is for, core's `UploadTarget`: a resource's form, with the record on an edit page; the modal of a record action or a resource action; a schema page's form; or a page header action's modal. `FormRenderer` takes it in its `files` prop with the stored files' URLs, as `resource-form.tsx` and `pages/Pages/Show.tsx` pass it, and an action's modal builds it from its endpoint with `actionUploadTarget`, which names a footer action after the action that it opens from. A form without one, such as a relation manager's, uploads nothing. Inside a repeater's items, `uploadFieldPath` names the field by the repeater's name and its own, as `speakers.photo`, which every item shares.
-- **Showing the files.** The files show as a list, a grid with `panelLayout`, or for an `avatar` one round portrait, under the names that the field's `fileNamesField` keeps (`storedFileName`), with their previews unless `withoutPreviews`: a stored file's from its URL, an upload's from the file itself. A stored file links to its download with `downloadable` and to a new tab with `openable`; each file has a remove button unless `withoutDeleting`, and a `reorderable` list buttons that move it. A file joins a multiple field at the start, or at the end with `appendFiles`, at most `maxParallelUploads` upload at once (`createUploadQueue`), a list takes no more than `maxFiles`, and a file outside `minSize` and `maxSize` doesn't upload.
+- **Showing the files.** The files show as a list, a grid with `panelLayout`, or for an `avatar` one round portrait, under the names that the field's `fileNamesField` keeps (`storedFileName`), with their previews unless `withoutPreviews`: a stored file's from its URL, an upload's from the file itself. A stored file links to its download with `downloadable` and to a tab of its own with `openable`; each file has a remove button unless `withoutDeleting`, and a `reorderable` list buttons that move it. A file joins a multiple field at the start, or at the end with `appendFiles`, at most `maxParallelUploads` upload at once (`createUploadQueue`), a list takes no more than `maxFiles`, and a file outside `minSize` and `maxSize` doesn't upload.
 - **Images.** Before an image uploads, core's `prepareImage` (`@halogenhq/core/image`, on `@ui-sdk/core/image`) writes a JPEG, PNG or WebP again: upright by its EXIF orientation, cut to the crop chosen in the image editor or else to the field's `automaticallyCropTo` about its middle, and scaled down to `automaticallyResizeToWidth`; a circle crop keeps its corners transparent, as a PNG. Any other file, such as a GIF or an SVG, uploads as it is. A field that checks images' dimensions or shape uploads them upright too, since the server reads the size from the header without the orientation.
 - **The image editor.** With `imageEditor`, `fields/image-editor.tsx` opens each picked image in a dialog on UI SDK's image cropper: the user moves and resizes the crop, or with `circleCropper` pans and zooms under a round frame, turns and flips the image, and saves the crop. The crop keeps the shape chosen among `imageEditorAspectRatios`, or else the field's `imageAspectRatio`, or is free, and is never smaller than the field's `imageDimensions` allow. Closing the dialog skips the image. The editor loads from a chunk of its own the first time a field opens it, while the file's row holds its place.
 
@@ -281,7 +281,7 @@ Tables run on TanStack Table v9, driven by the server.
 - **State.** A change of a table's state is an Inertia visit with `preserveState`, `preserveScroll`, `replace`, and `only` naming the records' props, `query` and the page's other props that read the list's query, such as its widgets' (`queryProps`). The resource's schema is a `once` prop, which the browser keeps across visits. A relationship filter's options come in a `filters` prop of their own, which partial reloads of the records skip (`writing-laravel-rust-packages`, Inertia from a package). The list's `query` prop holds the sort, page size, search and filters that the server applied, and the controls show those rather than what the URL asked for.
 - **Features.** They are declared once, at module scope: `tableFeatures({ rowSortingFeature, rowPaginationFeature, columnVisibilityFeature, … })`.
 - **Columns.** They are defined with `createColumnHelper<typeof features, Row>()` and `helper.columns([...])`; a bare array that mixes display and accessor columns fails to type-check.
-- **The table.** `useTable({ features, columns, data, manualSorting: true, manualPagination: true, rowCount, state, on*Change })` takes its state from the server's props, and every `on*Change` applies `functionalUpdate` and then visits.
+- **The table.** `useTable({ features, columns, data, manualSorting: true, manualPagination: true, rowCount, state, on*Change })` reads its state from the server's props, and each `on*Change` applies `functionalUpdate` before it visits.
 - **Rendering.** Cells render through `<table.FlexRender header|cell />`. Rows, columns and cells rely on prototype methods, so they are never destructured: `const { getValue } = row` breaks.
 - **Selection and layout.** `hooks/use-bulk-selection.ts` owns the selection across pages and "all matching", and core's `table-layout.ts` the layout of a user's columns.
 - **Cards.** `DataTable` draws its rows as cards below `sm` (`useIsMobile('sm')`), unless the table sets `withoutStackedOnMobile`, and at every width when the table has a `columnsLayout`. `DataTableCards` (`data-table-cards.tsx`) lays the same TanStack rows into the fields' `GridLayout` at the table's `contentGrid`, sharing the rows' selection, row actions and `RowsContext`, and arranges a `columnsLayout`'s `split`, `stack` and `panel`, the collapsible panel being `ui/collapsible.tsx`. With no header to click, cards get `CardsSort`, a `Select` of each sortable column in each direction, which visits as a header's sort would. Each card's title link stays in the tab order, since no row takes focus.
@@ -316,13 +316,13 @@ A list's header loads each dialog behind its own `React.lazy` as it first opens 
 
 Core's `toast.ts` holds no framework. It tells the renderer when to mount its toaster (`requestToaster`, `hasToasts`), hands the toaster the page's messages (`toastTranslator`) and the panel's placement (`toastPlacement`, a side and a logical alignment derived from `panel.notificationsPosition`), both kept in step with the router's visits, and forwards `openDatabaseNotifications()` to the drawer that subscribed through `subscribeToDatabaseNotificationsOpen`.
 
-The renderer draws them:
+The renderer draws them as follows:
 
 - **The toaster.** `components/toaster.tsx` owns UI SDK's queue, `toaster = createToaster<ReactNode>()`, and the `Toaster`, which renders shadcn's ui-sdk `ToastRegion` over that queue at the placement's `side` and `align`. `ui/toast.tsx` turns those into `data-side` and `data-align` rules with logical insets, and stacks the toasts away from the edge where they appear.
 - **A toast's content.** The region is named by the catalog's `notifications.heading`. A toast shows its status's icon in the status's color, or the notification's own icon and color, then the title, the body, the notification's actions, any button of the renderer's own (such as Retry) and the close button. A notification's `color` tints the toast with that color's `-subtle` surface and a border, and sets its description in `text-foreground/80`, which holds 4.5:1 on the tint.
 - **Raising one.** `toast()` from the renderer's `lib/toast`, which `@halogenhq/react` exports to host code as well, takes a schema `Notification` (status, title, body or `bodyHtml`, color, icon, icon color, duration or `persistent`, actions) and an optional `button`, and maps `danger` to UI SDK's `error` type and `persistent` to an endless duration. A `bodyHtml` is HTML that the server rendered from Markdown and sanitized, so it goes in as it is, in `proseClass`, as in the database notifications' drawer.
 - **Flashed toasts.** A response flashes its toasts as `flash.toasts`, every toast that its request sent, in order (`Notification::send` in Rust). `app.tsx`'s `flash` event shows each one, and its `httpException` event shows a refused request's: the flashed `toasts` of a `429`, or else the refusal's own toast. Core's `failed()` reads a danger toast among them as a failed write, and the form store then keeps the user's values unsaved.
-- **Actions.** `components/notification-actions.tsx` draws a notification's actions: a link for a `url`, and for a `runUrl` a button that posts to the record action's endpoint with `router.post(runUrl, {}, { preserveScroll: true })`, closing the toast first when `shouldClose` asks. The server answers with a toast or a redirect, as for any action.
+- **Actions.** `components/notification-actions.tsx` draws the actions of a notification: a link for a `url`, and for a `runUrl` a button that posts to the record action's endpoint with `router.post(runUrl, {}, { preserveScroll: true })`, which closes the toast first when `shouldClose` asks it to. The server answers with a toast or a redirect, as it does for any action.
 - **Loading.** The `Toaster` and its queue stay out of the first load. `app.tsx` mounts `<Toasts />` once `hasToasts()` turns true, and the layout preloads the toaster's code after it paints, so a toast can still show after the network has gone. UI SDK's queue holds a toast until a region shows it, so one raised while the `Toaster` loads appears as it mounts.
 - **Outside the app.** The region renders beside the Inertia app rather than inside it, so it takes the page's messages from `toastTranslator()`, which follows the visits, and its buttons are UI SDK's `Button` styled with `buttonVariants`.
 - **The bell and the drawer.** The bell (`database-notifications-trigger.tsx`) shows the shared `unreadDatabaseNotificationsCount`, which `use-database-notifications.ts` polls by itself and never during a write, and the drawer (`database-notifications.tsx`) loads the list as the optional `databaseNotifications` prop. A `null` count means that the server's store failed: the bell hides, and the page doesn't fail. A queued export's notification links to its file there.
@@ -332,9 +332,9 @@ The renderer draws them:
 Shortcuts are UI SDK's (`hooks/shortcuts.md`), in its syntax: the modifiers `mod`, `alt` and `shift`, in that order, then the key, joined by `+`, as in `mod+shift+p`. An action's bindings are separated by spaces, as in `p mod+shift+p`, and `?` is written as itself. The schema's `KeyBinding` serializes to exactly that string (`crates/halogen-schema/src/components/key_binding.rs`), so the renderer registers `action.keyBindings` unchanged.
 
 - **`useKeyBindings`** (`hooks/use-key-bindings.ts`) keeps each binding registered with `shortcuts.register` while its component is mounted. A binding inside a table row gets a scope of its own, which `shortcuts.setScope` turns on while the row has focus, and `when` holds back an action that is disabled or running. The keys reach UI SDK as a function, `availableKeys`, called on every press, so the single-key preference (WCAG 2.1.4, kept under `halogen:single-key-shortcuts`) applies at once: it removes an action's single-key bindings and keeps its combinations.
-- **In fields,** UI SDK's default `allowInInput: "modifier"` matches the panel's rule: a binding with ⌘, Ctrl or Alt works in a text field, a single key doesn't. On a collision the topmost open layer wins, so the page's shortcuts pause under a modal, and a key that the focused control handles stays with that control.
+- **In fields,** UI SDK's default `allowInInput: "modifier"` is the panel's rule: a binding with ⌘, Ctrl or Alt works inside a text field and a single key doesn't. When bindings collide, the topmost open layer wins, so the page's shortcuts pause under a modal, and a key that the focused control handles stays with it.
 - **The panel's reserved bindings,** which the builder's boot check keeps from every action, are `mod+k` for the command palette and `?` for the shortcut sheet (`layouts/app-layout.tsx`, marked `isPanel`), and `mod+s` on the create and edit forms (`components/resource-form.tsx`).
-- **The command palette** (`components/command-palette.tsx`) is shadcn's ui-sdk `command` on `@ui-sdk/react/command`: a `CommandDialog` of groups that UI SDK's fuzzy match filters by each item's label and `keywords`, with an item's `shortcut` naming its keys to screen readers too.
+- **The command palette** (`components/command-palette.tsx`) is shadcn's ui-sdk `command` over `@ui-sdk/react/command`: a `CommandDialog` of groups, filtered by UI SDK's fuzzy match on each item's label and `keywords`, where an item's `shortcut` also names its keys to screen readers.
 - **The shortcut sheet** (`components/shortcut-sheet.tsx`) lists whatever `shortcuts.list()` reports as runnable when the sheet opens, so a row's bindings appear only while a row has focus. Each binding is written through `useShortcutHint`, as `⌥⇧P` on Apple devices and `Alt+Shift+P` elsewhere, with its `ariaKeyshortcuts` for screen readers. Key names come only from `useShortcutHint` or `formatShortcut`, never from the catalog.
 - **Row navigation** (`hooks/use-row-navigation.ts`) matches its `ROW_KEYS` with `matchesShortcut` from `@ui-sdk/core/shortcuts`, and ignores a key pressed in a field or in an open popup, whose keys bubble through the row because popups render in place.
 - **Punctuation with Alt or Shift.** UI SDK matches `,`, `.` and `/` only by the character typed, which Alt and Shift change (vercel-labs/ui#1974). The boot check therefore refuses those keys with Alt, and `,` and `.` with Shift (`crates/halogen/src/action/key_binding.rs`). `use-key-bindings.test.tsx` sends every such combination through `matchesShortcut` on both platforms and two layouts, so it fails as soon as a UI SDK release fixes the issue, and the refusal goes with it.
@@ -373,24 +373,24 @@ Style with those utilities alone, and hard-code no color, size or duration. A va
 
 ## The Content Security Policy
 
-The panel's policy requires the request's nonce on a `<style>` element (`style-src-elem`). The page publishes that nonce for the whole document in `<meta property="csp-nonce" nonce="…">`, and core's `csp.ts` reads it as `cspNonce`.
+The panel's policy wants the request's nonce on every `<style>` element (`style-src-elem`). The page publishes the nonce for the whole document in `<meta property="csp-nonce" nonce="…">`, and core's `csp.ts` reads it into `cspNonce`.
 
-- UI SDK finds the tag by itself for the `<style>` elements it adds, and applies its inline styles through the CSSOM.
+- UI SDK finds the tag on its own for the `<style>` elements that it adds, and sets its inline styles through the CSSOM.
 - `createInertiaApp`'s `nonce` passes `cspNonce` to Inertia's progress bar and error dialog, and the chart and the rich editor take it too. The code editor and the code entry hand it to CodeMirror's `EditorView.cspNonce`, which nonces the styles that CodeMirror adds.
 - Every other `<style>` element gets `nonce={cspNonce}`, and a library that injects CSS either receives `cspNonce` or has its stylesheet imported into `app.css`. `style` props need nothing, since `style-src-attr` keeps `'unsafe-inline'` (P46).
 - A custom element's module loads like any asset module, as a script of the page's own origin, and `customElements.define` needs no directive.
-- `examples/demo/e2e/csp.spec.ts` visits every kind of page, a custom element's included, and fails on any violation.
+- `examples/demo/e2e/csp.spec.ts` visits each kind of page, one with a custom element among them, and fails on any violation.
 
 ## Messages
 
 Every text that the renderer shows is a message of `crates/halogen/resources/lang/en.json` (D17).
 
 - Core's `translator(props)` looks messages up in the shared props, with keys typed as `MessageKey`. A component calls the renderer's `const t = useTranslator()` and a page's `layout` calls `translator(props)`, and both then read `t('table.empty', { label })`.
-- Given a `count`, the locale's CLDR rules pick the plural form, so `t('table.pagination.results', { count })` resolves `….one` or `….other`.
+- With a `count`, the locale's CLDR rules choose the plural form, so `t('table.pagination.results', { count })` resolves to `….one` or `….other`.
 - The renderer's `check` runs `scripts/lint-strings.mjs`, which refuses hard-coded text, the default labels of a generated shadcn file among it, and messages that nothing looks up. A message looked up only from Rust counts as used when its module is in the script's `panelModules`, as the login pages' `auth.*` messages are. The script reads Rust a line at a time, so a validation message that a custom rule writes in Rust stays on the line of its `Message::new(`.
 - Key names are never messages: they come from UI SDK's `useShortcutHint` and `formatShortcut`.
 - Labels from a host's own catalogs (`Panel::catalog`) arrive resolved in the schema and show unchanged.
-- In the renderer's tests, `vitest.setup.ts` mocks `usePage` with the `en` catalog (see [Checks and tests](#checks-and-tests)).
+- The renderer's tests have `vitest.setup.ts` mock `usePage` with the `en` catalog (see [Checks and tests](#checks-and-tests)).
 
 ## Icons
 
@@ -419,11 +419,11 @@ Every budget measures gzipped JavaScript. A budget rises only by a measured amou
 - **`runCorpus({ mount, lucide })`** registers a test for every case of `corpus/v{N}/*.json`, across every version that the package holds, so a renderer keeps drawing schema N-1. Each test mounts the case, clicks with `fireEvent`, and asserts its queries by role, label and text, and by a `data-halogen-*` hook with the element's whole text where the hook is what the case checks, as for `data-halogen-chart-labels`; then a clean console, no unknown component, and no axe violation at WCAG 2.2 A or AA. `lucide` is the renderer's lucide package version, which must equal `LUCIDE_VERSION`.
 - **`runElements({ mount })`** registers the element fixtures of `@halogenhq/conformance/elements`, one plain custom element per kind, and checks under axe that the renderer hosts each: a field's label names the element's control, its value arrives as a property, `halogen-change` writes the form's value and `focusout` marks it touched; a column's and an entry's value appear; a widget's and a render hook's props arrive; a page's `halogen-layout` sets its title, and its header shows its props' actions, whose modal opens and runs.
 - **The corpus** is generated. `cargo test -p halogen --test corpus` writes `packages/conformance/corpus/v{VERSION}` from the real builders, and `corpus.rs` in `halogen-schema` checks every frozen version against its `v{N}.sha256` and every case's queries. Cases are never edited by hand. Frozen files never change, so a feature that lands while its version is frozen adds its cases in a file of its own, with its checksum line in `v{N}.sha256` (`shasum -a 256 *.json > ../v{N}.sha256` inside the version's directory, which reproduces the frozen lines unchanged).
-- **The React binding** is `packages/react/src/corpus.test.tsx`. Its `mount` goes through `FormRenderer`, `DataTable`, `InfolistRenderer`, the relation manager's table, `Widgets`, `RenderHook` and the layout with `PageHeaderActions`, and the file runs both suites. On the Rust side, the contract is `halogen::testing::assert_renderer_conforms::<React>()` in `crates/halogen-react/tests/conforms.rs`.
+- **The React binding** is `packages/react/src/corpus.test.tsx`, which runs both suites. Its `mount` goes through `FormRenderer`, `DataTable`, `InfolistRenderer`, the relation manager's table, `Widgets`, `RenderHook` and the layout with `PageHeaderActions`. On the Rust side, `halogen::testing::assert_renderer_conforms::<React>()` in `crates/halogen-react/tests/conforms.rs` holds the contract.
 
 ## Building the bundle
 
-- **The output.** `npm run build --workspace @halogenhq/react`, or the root's `build`, writes `crates/halogen-react/dist` under the base `/vendor/halogen-react/`:
+- **The output.** `npm run build --workspace @halogenhq/react`, or the root's `build`, writes `crates/halogen-react/dist` with the base `/vendor/halogen-react/`:
   - the contract's files, `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json` (`build.manifest: 'manifest.json'`), beside `assets/` with the hashed chunks and fonts;
   - the `runtime/` entries, which the page's import map gives a host's asset modules so that they share the panel's module instances: Halogen's (`runtime/halogen-core.js`, `runtime/halogen-core-registry.js` and `runtime/inertia-core.js`, `SHARED_MODULES` in `crates/halogen/src/plugin.rs`) and React's (`react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core`, `halogen_react::React::SHARED_MODULES`), which `vite.config.ts`'s `runtime` mirrors.
 - **Entries.** Each runtime entry is a build input under `preserveEntrySignatures: 'strict'`, so Rolldown never moves a shared module into an entry, and no chunk imports `app.js` or `runtime/*.js`, which would load a second instance from a URL without its `?id=`. React's entries are the only generated modules of `vite.config.ts`, because React ships CommonJS, whose export names an ES module must spell out. `app.js` is the facade of the `app` chunk, which core's main entry joins. The stylesheets are inputs of their own, renamed to the contract's names, so no script loads them. `assert_renderer_conforms` checks that the bundle and its manifest hold every contract file and every shared entry, and `examples/demo/e2e/asset-delivery.spec.ts` checks the outcome in the browser.
@@ -433,21 +433,21 @@ Every budget measures gzipped JavaScript. A budget rises only by a measured amou
 
 ## Checks and tests
 
-- **`npm run check`** at the root begins with `neutrality:check` (see [No framework outside a renderer](#no-framework-outside-a-renderer)), then runs each workspace's `check`:
-  - core and the conformance package run oxfmt and oxlint (D4), with the `no-restricted-imports` above;
-  - the React renderer runs:
+- **`npm run check`** at the root starts with `neutrality:check` (see [No framework outside a renderer](#no-framework-outside-a-renderer)), then runs the `check` of each workspace:
+  - core and the conformance package run oxfmt and oxlint (D4), with the `no-restricted-imports` described above;
+  - the React renderer runs these:
     - oxfmt and oxlint, whose `.oxlintrc.json` refuses any import, static or dynamic, of a library that UI SDK replaced, with a message that names UI SDK's replacement;
-    - the string lint (see [Messages](#messages));
-    - `bundle:check`, a `git grep` of `crates/halogen-react/dist` for `data-agent-`, the marks found only in UI SDK's agent, observe and history code, so the bundle never ships UI SDK's agent bridge, which comes after v1 (D54); `.gitattributes` marks `dist` binary, so the grep reads it as text;
+    - the lint of strings (see [Messages](#messages));
+    - `bundle:check`, a `git grep` of `crates/halogen-react/dist` for `data-agent-`, the marks that only UI SDK's agent, observe and history code carry, so the bundle never ships UI SDK's agent bridge, due after v1 (D54); `.gitattributes` marks `dist` as binary, so the grep reads it as text;
     - `tree:check`, a `git grep` of tracked and untracked files for the names of the libraries that UI SDK replaced, across the renderer's `src` and `package.json`, core, the bundle, the demo's E2E, the user docs, the skills, the bundled agent skill, the READMEs and `SECURITY.md`, skipping screenshots and fonts. Each pattern holds a bracket, so the script never matches itself. Those names belong to history, so `CHANGELOG.md` and the roadmap, research and design notes under the root `docs/` are left out;
-  - the E2E runs oxlint with `eslint-plugin-playwright`'s `playwright/no-raw-locators` through its JS plugins, allowing only the `data-halogen-*` hooks as raw locators (`testing-halogen`).
-- **`npm test`** runs every workspace's Vitest. Core's runs in Node. In the renderer, a test that renders declares `// @vitest-environment jsdom`, and jsdom has no top layer, animations, layout, scrolling or media queries. `packages/react/vitest.setup.ts` fills those gaps for every test:
-  - it sets `__UI_SDK_STRICT__`, so a UI SDK warning, such as an unnamed trigger, fails the test that causes it;
+  - the E2E package runs oxlint with `eslint-plugin-playwright`'s `playwright/no-raw-locators` through its JS plugins, and allows only the `data-halogen-*` hooks as raw locators (`testing-halogen`).
+- **`npm test`** runs the Vitest of every workspace, core's in Node. In the renderer, a test that renders declares `// @vitest-environment jsdom`, and jsdom lacks a top layer, animations, layout, scrolling and media queries, gaps that `packages/react/vitest.setup.ts` fills for every test:
+  - it sets `__UI_SDK_STRICT__`, so that a UI SDK warning, such as a trigger without a name, fails the test that causes it;
   - it mocks `usePage` with the `en` catalog, a `panel.locale` of `en` and no user, and a test may hand the page other props with `vi.mocked(usePage).mockReturnValue(..)`;
   - it assigns the stubs of UI SDK's testing guide that popups and focus need (`showPopover`, `hidePopover`, `getAnimations`, `scrollIntoView`, `checkVisibility`, `getClientRects`, `ResizeObserver`, and a `matchMedia` that answers as a desktop's width does, so dialogs stay dialogs), shows `[popover]` content, and gives ranges the `getClientRects` and `getBoundingClientRect` that ProseMirror measures to scroll the rich editor's selection;
   - after each test, it removes UI SDK's live regions (`[data-ui-sdk-announcer]`). They sit on the body, outside what Testing Library's `cleanup` unmounts, and write each message 100 ms after it came, so a test would otherwise find the previous test's message in them; once removed, they come back empty with the next message, and a message still on its way lands in a region that is gone.
 - **Writing a renderer test.** A keyboard test picks the platform with `setPlatform("apple")` or `setPlatform("other")` from `@ui-sdk/core/testing`, and a composition's test calls `checkPattern` on it. A date picker's test types into the input and presses Enter to commit the date, and picks a day through the calendar's `gridcell` named by its full date. A code editor's test takes CodeMirror's view with `EditorView.findFromDOM` and dispatches a change, since jsdom can't type into a `contenteditable`. A test that renders a form with a lazy control, layout, entry, form action or dialog waits for it with a `findBy` query, or a render helper that awaits the field's group, before it reads the form synchronously, so it passes alone as well as after another test has loaded the chunk. jsdom has no `IntersectionObserver`, so a test of what loads when shown stubs it with `vi.stubGlobal` and calls its callback, as `widget.test.tsx` does, and a test that needs no data mocks Inertia's `Deferred` to render its fallback.
-- **`npm run types:check`** runs `tsc` in every workspace, the page map's type test included.
+- **`npm run types:check`** runs `tsc` in each workspace, with the page map's type test.
 
 ## Upgrading UI SDK
 
