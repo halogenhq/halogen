@@ -60,8 +60,8 @@ impl Dashboard for AdminDashboard {
                     .cache(10.minutes(), 1.hour())
             })
             .add::<PostsByCategory>()
-            // New comments arrive while the moderators work through the queue.
-            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)))
+            // New comments arrive while the moderators work through the queue, whose table holds its place as it loads.
+            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
             .add::<NextMeetup>()
     }
 }
