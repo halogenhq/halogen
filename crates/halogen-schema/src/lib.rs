@@ -448,10 +448,11 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
-    /// The labels of the columns that the search looks in, in order, which the search input's
-    /// default placeholder names.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub search_labels: Vec<String>,
+    /// The labels that the search input's default placeholder names, in order, when they aren't
+    /// those of the columns marked `searchable`: the table also searches model columns that no
+    /// column shows, or, empty, it searches through a method of the resource's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_labels: Option<Vec<String>>,
     /// The search input's placeholder, in the place of the default that names the searched columns.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_placeholder: Option<String>,

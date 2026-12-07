@@ -1078,10 +1078,6 @@
     ],
     "createAnother": true,
     "searchable": true,
-    "searchLabels": [
-      "Title",
-      "Author"
-    ],
     "searchPlaceholder": "Search title, author, slug or ID",
     "groups": [
       {

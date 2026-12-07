@@ -979,24 +979,31 @@ impl<M: 'static> Table<M> {
         columns
     }
 
-    /// The labels of what the table's search looks in, in order, which its input's default
-    /// placeholder names.
-    fn search_labels(&self) -> Vec<String> {
+    /// The labels that the search input's default placeholder names, when they aren't those of the
+    /// columns marked searchable, which the renderer names otherwise: with the model columns that
+    /// [`Table::searchable`] adds and no column shows, or none for a [`Table::search_using`]
+    /// method.
+    fn search_labels(&self) -> Option<Vec<String>> {
         if self.search_method.is_some() {
-            return Vec::new();
+            return Some(Vec::new());
+        }
+        let unshown: Vec<String> = self
+            .searched_columns
+            .iter()
+            .filter(|&&name| !self.is_withheld(name) && !self.iter_columns().any(|column| column.name() == name))
+            .map(|&name| crate::model_column::label_for(name))
+            .collect();
+        if unshown.is_empty() {
+            return None;
         }
         let mut labels: Vec<String> = self
             .iter_columns()
             .filter(|column| column.is_searchable())
             .map(Column::label)
             .collect();
-        for &name in &self.searched_columns {
-            if !self.is_withheld(name) && !self.iter_columns().any(|column| column.name() == name) {
-                labels.push(crate::model_column::label_for(name));
-            }
-        }
+        labels.extend(unshown);
         labels.dedup();
-        labels
+        Some(labels)
     }
 
     /// The resource's `#[search(name)]` method that searches the table, if any.
@@ -1761,6 +1768,20 @@ mod tests {
         assert!(unsearchable.searchable_columns().is_empty());
         let schema = serde_json::to_value(unsearchable.to_schema()).unwrap();
         assert!(schema.get("searchable").is_none(), "no search box: {schema}");
+    }
+
+    #[test]
+    fn the_search_names_its_labels_only_where_the_columns_cant() {
+        assert_eq!(table().to_schema().search_labels, None);
+        let added = table().searchable((Post::ID, Post::VIEWS));
+        assert_eq!(
+            added.to_schema().search_labels,
+            Some(vec!["Title".into(), "Body".into(), "Views".into()])
+        );
+        assert_eq!(
+            table().search_using("full_text").to_schema().search_labels,
+            Some(Vec::new())
+        );
     }
 
     #[test]

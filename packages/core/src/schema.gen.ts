@@ -8955,10 +8955,11 @@ createAnother?: boolean,
  */
 searchable?: boolean,
 /**
- * The labels of the columns that the search looks in, in order, which the search input's
- * default placeholder names.
+ * The labels that the search input's default placeholder names, in order, when they aren't
+ * those of the columns marked `searchable`: the table also searches model columns that no
+ * column shows, or, empty, it searches through a method of the resource's.
  */
-searchLabels?: Array<string>,
+searchLabels?: Array<string> | null,
 /**
  * The search input's placeholder, in the place of the default that names the searched columns.
  */
