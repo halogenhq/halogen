@@ -597,7 +597,7 @@ A dashboard with a slug of its own lives at `{panel}/{slug}` and has an item of 
 
 `fn authorize(user)` decides who opens it, usually through a policy method: everyone whom the panel admits, unless implemented. A user whom it refuses doesn't see its item, nor the palette's, and opening its URL answers `403` with the refusal's message. `fn header_actions` lists the [page actions](actions.md#page-actions) beside its heading, as a schema page's: `actions.add::<RemoveBouncedReaders>()`, where the action implements `PageAction<AudienceDashboard>`. They run at `POST {panel}/{slug}/actions/{action}` under the dashboard's `authorize` and the action's own.
 
-The Forge's community team has a dashboard of its own at `/admin/audience`, the first item of the Audience desk, for those who may list the readers. It shows the readers who joined each day and the comments that wait for a moderator, keeps its days behind the header's Filters button, and offers "Remove bounced readers", which clears the readers whose address no longer takes mail:
+The Forge's community team has a dashboard of its own at `/admin/audience`, the first item of the Audience desk, for those who may list the readers. It shows the readers who joined each day and the comments that wait for a moderator, keeps its days behind the header's Filters button, and offers "Remove bounced readers", which clears the readers whose address bounced:
 
 ```rust
 # use app::*;

@@ -66,7 +66,7 @@ The policy judges the record as it stood before the write. A rule about what the
 
 The panel leaves the Export and Import buttons, and the export's bulk action, out of the pages of a user whom the ability refuses, and asks it again on every request that starts, downloads or runs the work, as [Exports and imports](#exports-and-imports) describes.
 
-**Every request is checked afresh.** The access rule runs on each request of a logged-in user, so a user whose access is revoked is out by their next click. Every page, endpoint and action repeats its own check on each request too: a schema page asks its `policy`, a custom page its `authorize`, a relation manager the related resource's policy, a widget its `can_view`, and a table widget its resource's `view_any`. A [live field](fields.md#live-fields)'s request passes the check that saving its page would pass: `create` on the create page, and on the edit page `update` of the record, which it looks up within the query scope.
+**Every request is checked afresh.** The access rule runs on each request of a logged-in user, so a user whose access is revoked is out by their next click. Every page, endpoint and action repeats its own check on each request too: a schema page asks its `policy`, a custom page and a [dashboard](panel.md#more-dashboards) their `authorize`, a relation manager the related resource's policy, a widget its `can_view`, and a table widget its resource's `view_any`. A dashboard that refuses a user answers `403` on its page, its filters' options and its header actions alike. A [live field](fields.md#live-fields)'s request passes the check that saving its page would pass: `create` on the create page, and on the edit page `update` of the record, which it looks up within the query scope.
 
 **Every action authorizes itself.** An action is a type whose `authorize` method is required, so no action exists without one. Before an action runs, the panel looks its record up within the resource's query scope and confirms that the record offers the action to the user. A [bulk action](actions.md#bulk-actions) asks for each selected record, and passes over those it refuses rather than failing the whole selection. A toast's button that [runs a record action](actions.md#notification-actions) posts to that action's own endpoint, so it passes the checks of the record's own trigger, whoever received the toast.
 
@@ -81,6 +81,7 @@ A resource's [`query`](resources.md#scoping-the-records) bounds every read of it
 A relationship whose related model has a resource stays inside that resource's scope:
 
 - A relationship select offers only the related records within the user's scope, and a create or update that submits any other key fails on the field, whether or not the user may list the related records.
+- A dashboard's relationship filter offers, and accepts, only the related records within that scope, through the dashboard's own route of options, and a user whom the related resource's policy refuses `view_any` gets none of them.
 - A relationship entry on the View page lists only the related records within that scope, and none at all for a user whom the related resource's policy refuses `view_any`.
 - A relation manager follows the related resource's scope and policy, and so do an import's updates and the related records that its relationship columns look up.
 
@@ -94,7 +95,7 @@ No page receives a model as it is. For each resource, `#[halogen::resource]` gen
 
 ## Validating user input
 
-The server validates every write with Laravel for Rust's validator and the rules of the form's typed fields; the browser's checks only spare the user a round trip. Each field decodes its input as its column's type, so a value of the wrong type is an error on the field and never a write (see [Validation](fields.md#validation)). The forms of the login pages go through the same validation, with the rules of their own fields.
+The server validates every write with Laravel for Rust's validator and the rules of the form's typed fields; the browser's checks only spare the user a round trip. Each field decodes its input as its column's type, so a value of the wrong type is an error on the field and never a write (see [Validation](fields.md#validation)). The forms of the login pages and the dashboards' filters go through the same validation, with the rules of their own fields.
 
 Every URL that the panel turns into a link passes a scheme allow-list, once in Rust and once in the browser: a URL action's, a record URL, an entry's, a notification action's, and the links and images of the rich editor. Relative URLs pass, and so do `http`, `https`, `mailto` and `tel`. The list reads a URL the way a browser parses it, so a `javascript:` URL disguised with spaces, tabs or capitals is still refused. It stops script, not foreign hosts: build the links that must stay inside the application from its routes.
 
@@ -148,7 +149,9 @@ Files on a private disk are shown through signed URLs that expire after 30 minut
 **Exports** start with a `POST` to `{panel}/{resource}/exports`, whose body carries the list's query string, the columns and the kind of file that the dialog chose, and the keys of the selected records for the export of a selection. They pick their records as the list does: within the resource's scope, under the export ability, and by the search, filters and sort that the table declares. A column that the export doesn't offer, or a kind of file that it doesn't write, is a `422`. The keys of a selection only narrow the list's records, so a key outside the user's scope writes nothing.
 
 - A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`. The link works once, for five minutes, and only for the user who started the export, even when two requests for it race. The download reads the records afresh, and checks the panel's access rule and the export ability again before it sends anything.
-- A queued export checks the access rule and the export ability in each of its jobs, and keeps the columns that its user chose, which a job refuses with `403` once the export no longer offers them. Its file lands in its user's own directory for its resource, and only that user's download through that resource reaches it, for as long as the export ability still lets them export the records. Only the notification sent to that user links to it.
+- A queued export checks the access rule and the export ability in each of its jobs, and keeps the columns that its user chose, which a job refuses with `403` once the export stops offering them. Its file lands in its user's own directory for its resource, and only that user's download through that resource reaches it, for as long as the export ability still lets them export the records. Only the notification sent to that user links to it.
+
+**Retention.** The files of queued exports and the rows that imports failed on stay for the panel's [`exports_retention`](panel.md#requests-and-writes), a week unless set. Past it, the panel answers a download of one with `410` and a page that says the file expired, whether or not `halogen:prune` has deleted it yet, so a link in an old notification never hands out records that the application meant to let go. The file's name dates it, so the check reads neither the disk nor the database.
 
 **Imports** start with a `POST` to `{panel}/{resource}/import`, under the import ability. The panel reads the file during the request, in a thread of its own, and stops at the first cap that it reaches, before it reads the rest:
 
@@ -158,11 +161,11 @@ Files on a private disk are shown through signed URLs that expire after 30 minut
 
 A file over a cap, a file that is neither CSV nor an Excel workbook, and a file without rows answer `422` on the file, and no row is written. A 16 MB line of commas is thus refused at its two hundred and first cell, without holding more than that line in memory.
 
-Each row then passes through the resource's form, as the create and edit pages write it: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of these goes to the file of failures with its reason, and the others are written. Each job checks the panel's access rule and the import ability again before it writes, and runs at most once, so no row is written twice. The file of failures leaves out the cells of an [`ImportColumn::sensitive`](resources.md#exports-and-imports) column, and is kept as a queued export's file is, for as long as the import ability still lets its user import. The example file at `{panel}/{resource}/import/example` is under the import ability as well.
+Each row then passes through the resource's form, as the create and edit pages write it: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of these goes to the file of failures with its reason, and the others are written. Each job checks the panel's access rule and the import ability again before it writes, and runs at most once, so no row is written twice. The file of failures leaves out the cells of an [`ImportColumn::sensitive`](resources.md#exports-and-imports) column, and is kept as a queued export's file is, for as long as the import ability still lets its user import and within the retention. The example file at `{panel}/{resource}/import/example` is under the import ability as well.
 
 **Private files.** Uploads that wait for a save, queued exports' files, and imports' rows and failures live on the panel's files disk, [`Panel::files_disk("local")`](panel.md#requests-and-writes), which defaults to the application's default disk, or on the disk that an export's or import's `file_disk(..)` names. The panel hands them out only through its own authorized downloads, so it refuses to boot when one of those disks is unconfigured or public: the `public` disk, a local disk marked `public()`, a public Laravel Cloud bucket, or a read-through disk over any of them. `Panel::allow_public_files_disk()` lifts the check. An S3 bucket's policy, which decides who reaches its files, is beyond the panel's view, so keep such a bucket private.
 
-Schedule [`halogen:prune`](deployment.md#uploads-and-files). It removes the uploads that no save claimed within a day, and the export and import files older than a week. It reports each file it can't remove and exits with a failure, so a failed removal never fails a user's upload. [Exports and imports](resources.md#exports-and-imports) shows how a resource adds them.
+Schedule [`halogen:prune`](deployment.md#uploads-and-files). It removes the uploads that no save claimed within a day, and the export and import files older than the retention, so exported records leave the disk once the application stops needing them. It reports each file it can't remove and exits with a failure, so a failed removal never fails a user's upload. [Exports and imports](resources.md#exports-and-imports) shows how a resource adds them.
 
 ## CSRF and throttling
 
@@ -293,14 +296,15 @@ A `#[listener]` hears them like any other event, to keep an audit trail or to ra
 
 ## The boot check
 
-While the application boots, the panel inspects its resources, pages and plugins, and refuses to serve a panel that would misbehave. The boot fails with a list of every problem it finds:
+While the application boots, the panel inspects its resources, pages, dashboards and plugins, and refuses to serve a panel that would misbehave. The boot fails with a list of every problem it finds:
 
 - two resources or pages with one slug, or a slug that one of the panel's own routes or login pages takes;
 - a login page's slug that isn't a single path segment;
 - an empty label;
-- a relationship whose related model has no resource to scope and authorize its records, or a relationship select of a column that no relation of the model holds;
+- a relationship whose related model has no resource to scope and authorize its records, a dashboard's relationship filter among them, or a relationship select of a column that no relation of the model holds;
 - a form field that its resource can't save, a create that could leave a required column out, or an invalid `regex`;
-- an import, a queued export or an XLSX export on a panel without `database_notifications`, which would leave its user no word of how it went and no link to its file.
+- an import, a queued export or an XLSX export on a panel without `database_notifications`, which would leave its user no word of how it went and no link to its file;
+- an exports retention that counts months or years, or isn't positive, which panics as the panel is built.
 
 The `panel_boots` test that `halogen:install` writes runs the same checks under `cargo test` (see [Testing](testing.md#the-boot-check)).
 
