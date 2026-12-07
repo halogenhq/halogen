@@ -13,31 +13,39 @@
 
 ## Introduction
 
-Every field, column, entry, widget and page that Halogen offers is drawn by the panel's [renderer](renderers.md), so a panel built from them alone needs no Node. When the panel needs a piece that Halogen doesn't draw, such as a map or a calendar, the application provides it, in two halves:
+The panel's [renderer](renderers.md) draws every field, column, entry, widget and page that Halogen offers, so a panel built from them alone needs no Node. When the panel needs a piece that Halogen doesn't draw, such as a map or a calendar, the application provides it in two halves:
 
 - a Rust type that names the component and types what it receives, as a struct that ts-rs exports to TypeScript;
 - the component itself, in one of the application's asset modules, the ES modules that the panel loads beside its renderer's bundle.
 
 Both halves read the same type, so renaming a prop in Rust breaks the component's type check rather than a page in production.
 
-Nothing in the Rust half names a UI framework. The component is either one of the renderer's own, written in its framework, as a React component is for `halogen-react`, or a [custom element](#custom-elements): the platform's standard way to define a component, written with any framework or none, which every renderer hosts. Which of the two it is depends only on the asset module that registers it, so a component can switch between them with no change in Rust, and a plugin whose components are custom elements runs whatever renderer draws the panel.
+Nothing in the Rust half names a UI framework. The component is one of two kinds:
 
-A component can fill four kinds of piece: a [custom field, column, entry or widget](#custom-fields-columns-and-entries), a [custom page](#custom-pages), or a place in one of the layout's [render hooks](#render-hooks). A [plugin](#writing-a-plugin) gathers resources, pages, navigation items, render hooks and asset modules under one ID, for a single application or for many, and the panel [checks it](#what-the-boot-checks) when it boots.
+- one of the renderer's own components, written in its framework, as a React component is for `halogen-react`;
+- a [custom element](#custom-elements): the platform's standard way to define a component, written with any framework or none, which every renderer hosts.
+
+Which of the two it is depends only on the asset module that registers it. A component can switch between them with no change in Rust, and a plugin whose components are custom elements runs whatever renderer draws the panel.
+
+A component can fill four kinds of piece: a [custom field, column, entry or widget](#custom-fields-columns-and-entries), a [custom page](#custom-pages), or a place in one of the layout's [render hooks](#render-hooks). A [plugin](#writing-a-plugin) gathers resources, pages, navigation items, render hooks and asset modules under one ID, for one application or for many, and the panel [checks it](#what-the-boot-checks) when it boots.
 
 All of this needs the crate's `custom-components` feature, which is on by default and also provides `halogen::TS` (see [Cargo features](installation.md#cargo-features)).
 
 ## Asset modules
 
-An asset module tells the panel which component renders each name that a Rust type gives, through the functions of `@halogenhq/core/registry`:
+An asset module tells the panel which component draws each name that a Rust type gives. It does so through the functions of `@halogenhq/core/registry`:
 
-- `registerHalogenComponent(name, load)` registers the loader of a renderer's component for a custom field, column, entry or widget, or for a render hook;
-- `registerHalogenPage(name, load)` registers the loader of a renderer's component for a custom page;
-- `registerHalogenElement(name, tag, load)` registers a component or page written as the custom element `tag`, with the loader of the module that defines the element;
+- `registerHalogenComponent(name, load)` registers the loader of a renderer's component for a custom field, column, entry or widget, or for a render hook.
+- `registerHalogenPage(name, load)` registers the loader of a renderer's component for a custom page.
+- `registerHalogenElement(name, tag, load)` registers a component or a page written as the custom element `tag`, with the loader of the module that defines the element.
 - `registerHalogenIcon(name, iconNode)` registers the icon that `Icon::custom` names, as a lucide icon node (see [Icons](panel.md#icons)).
+- `registerHalogenEditorExtensions(name, load)` registers the TipTap extensions of a rich editor's plugin (see [Plugins](fields.md#plugins)).
 
-A loader is a function that imports the component's module, such as `() => import('./halogen/pages/calendar')`. The renderer calls it the first time a page shows the component, so each component downloads when it is first needed, and the module that the panel loads up front contains little besides these calls, importing nothing from a framework. Each of these throws on a name that is registered already, on a component named like one of Halogen's own, on a page in Halogen's `Halogen/` namespace, and on an element tag without a hyphen or with Halogen's own `halogen-` prefix.
+A loader is a function that imports the component's module, such as `() => import('./halogen/pages/calendar')`. The renderer calls it the first time a page shows the component, so each component downloads when it is first needed. The module that the panel loads up front holds little besides these calls, and imports nothing from a framework.
 
-The Forge's module, `resources/js/halogen-extensions.ts`, registers its map picker, the map column and entry of a venue, the dashboard's next meetup, the Calendar page, and the anvil from its logo:
+Each function throws on a name that is registered already. `registerHalogenComponent` also throws on a component named like one of Halogen's own, and `registerHalogenPage` on a page in Halogen's `Halogen/` namespace. `registerHalogenElement` throws on a tag without a hyphen, or with Halogen's own `halogen-` prefix.
+
+The Forge's module, `resources/js/halogen-extensions.ts`, registers its map picker, the map column and entry of a venue, the dashboard's next meetup and the Calendar page:
 
 ```ts
 import { registerHalogenComponent, registerHalogenIcon, registerHalogenPage } from '@halogenhq/core/registry';
@@ -51,30 +59,32 @@ registerHalogenComponent('NextMeetup', () => import('./halogen/components/next-m
 registerHalogenPage('Calendar', () => import('./halogen/pages/calendar'));
 ```
 
+The same module registers the anvil from the magazine's logo, as [Icons](panel.md#icons) shows.
+
 ### Targets
 
 `Panel::asset_module` adds a module, which the panel imports before it renders its layout's first page. A module's type says what its components are written for, its target:
 
 - `AssetModule::new::<React>("/build/halogen-extensions.js")` targets the renderer `React`, so its components are React components. The Forge's module is of this kind.
-- `AssetModule::new::<CustomElements>("/halogen/elements.js")` targets `halogen::CustomElements`, so its components are custom elements, and the panel loads it whatever renderer draws it.
+- `AssetModule::new::<CustomElements>("/halogen/elements.js")` targets `halogen::CustomElements`, so its components are custom elements, and the panel loads it whatever renderer draws the panel.
 
-A panel loads every custom-element module and the modules of its own renderer. An application module written for a different renderer fails the boot, since none of its components could render. A [plugin](#writing-a-plugin) may bring a module for each renderer it supports; the panel skips the plugin's modules for other renderers and checks that the modules it does load cover everything the plugin renders.
+A panel loads every custom-element module and the modules of its own renderer. An application's module written for another renderer fails the boot, since none of its components could render. A [plugin](#writing-a-plugin) may bring a module for each renderer it supports. The panel skips the plugin's modules for other renderers, and checks that the modules it does load cover everything that the plugin renders.
 
 ### Loading and deploys
 
-An application's module is a file in its `public` directory, given by its path there, such as `/build/halogen-extensions.js`, without a query or a fragment, and the panel won't boot while the file is missing. The renderer's script, which carries the request's nonce, imports the module. Under the strict [Content Security Policy](security.md#content-security-policy), `'strict-dynamic'` extends trust to what a trusted script loads, so the module needs no source in the policy, and a custom element's `customElements.define` needs no directive either.
+An application's module is a file in its `public` directory, given by its path there, such as `/build/halogen-extensions.js`, without a query or a fragment. The panel won't boot while the file is missing. The renderer's script, which carries the request's nonce, imports the module. Under the strict [Content Security Policy](security.md#content-security-policy), `'strict-dynamic'` extends trust to what a trusted script loads, so the module needs no source in the policy, and a custom element's `customElements.define` needs no directive either.
 
-The page loads the module at a URL that carries its version, such as `/build/halogen-extensions.js?id=…`. That version hashes the module together with every file it imports by a relative path, such as `./halogen/calendar.js`, and with whatever those files import in turn. The panel reads these files once, or on each request while `APP_DEBUG` is on, and its import map points each imported file at its own content hash as well. The modules' versions are part of the panel's Inertia version, with the hashes of the renderer's bundle, its fonts and the page's stylesheet. A deploy that changes a module, or any file behind it, therefore reloads the pages that browsers have open, and no page keeps running an outdated file.
+The page loads the module at a URL that carries its version, such as `/build/halogen-extensions.js?id=…`. That version hashes the module together with every file it imports by a relative path, such as `./halogen/calendar.js`, and with whatever those files import in turn. The panel reads these files once, or on each request while `APP_DEBUG` is on, and its import map points each imported file at its own content hash as well. The modules' versions are part of the panel's Inertia version, beside the hashes of the renderer's bundle, its fonts and the page's stylesheet. A deploy that changes a module, or any file behind it, therefore reloads the pages that browsers have open, and no page keeps running an outdated file.
 
 Through the page's [import map](renderers.md#the-import-map), a module shares the panel's own module instances: `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and the renderer's own specifiers all resolve to the panel's bundle. That is how a module's registrations reach the panel's registry, and how its components run on the panel's Inertia router.
 
 ### When a module is missing
 
-A module that fails to load, such as one that a deploy left out, is reported in the browser's console, and the rest of the panel keeps working. A custom page whose component no module registers, or whose module or own code failed to load, is the panel's error page, inside the panel's layout with the sidebar in place, and it names the page and the module: "Calendar can't show, since the asset module /build/halogen-extensions.js failed to load." A field, column, entry or widget in the same state shows a notice in its place that says the same, and the page around it works.
+A module that fails to load, such as one that a deploy left out, is reported in the browser's console, and the rest of the panel keeps working. A custom page in that state shows the panel's error page, inside the panel's layout with the sidebar in place, whether no module registers its component or its module or its own code failed to load. The page names the page and the module: "Calendar can't show, since the asset module /build/halogen-extensions.js failed to load." A field, column, entry or widget in the same state shows a notice in its place that says the same, and the page around it works.
 
 ## Custom fields, columns and entries
 
-A custom field is a form field whose control is a component from an asset module. Its type implements `CustomField`, which gives the name the module registers the component under and the type of the props the control receives, a struct that derives ts-rs's `TS` through `halogen::TS`. A venue of The Forge marks its place on a map:
+A custom field is a form field whose control is a component from an asset module. Its type implements `CustomField`. That trait gives the name that the module registers the component under, and the type of the props that the control receives, a struct that derives ts-rs's `TS` through `halogen::TS`. A venue of The Forge marks its place on a map:
 
 ```rust,standalone_crate
 use halogen::custom::CustomField;
@@ -100,9 +110,9 @@ impl CustomField for MapPicker {
 # fn main() {}
 ```
 
-The field is built with `MapPicker::new(Venue::location, MapPickerProps { center: [21.0285, 105.8542], zoom: 12 })`, and it takes `label`, `required`, conditions and every other option that a field has. The application supplies only the control. The server still validates the field against its rules, evaluates its conditions and visibility, and decodes its value into the column's type before writing it.
+The field is built with `MapPicker::new(Venue::location, MapPickerProps { center: [21.0285, 105.8542], zoom: 12 })`. It takes `label`, `required`, conditions and every other option that a field has, and the application supplies only the control. The server still validates the field against its rules, evaluates its conditions and visibility, and decodes its value into the column's type before writing it.
 
-The control receives the field's schema as `component`, with the props in `component.props`, and the field's current `value`, and it writes back the JSON that the column decodes. The panel draws the label, the helper text and the error around the control, and passes it what makes it a labelled control: the `id` that the label points to, the ids that describe it, `error` and `disabled`. `@halogenhq/core` types all of it as `CustomFieldProps<MapPickerProps>`. The value itself is typed only as far as the column's type allows: a JSON column such as the venue's `location` holds whatever the control writes, which the control checks as it reads it.
+The control receives the field's schema as `component`, with the props in `component.props`, and the field's current `value`. It writes back the JSON that the column decodes. The panel draws the label, the helper text and the error around the control. It passes the control what makes it a labelled control: the `id` that the label points to, the ids that describe it, `error` and `disabled`. `@halogenhq/core` types all of it as `CustomFieldProps<MapPickerProps>`. The value itself is typed only as far as the column's type allows: a JSON column such as the venue's `location` holds whatever the control writes, which the control checks as it reads it.
 
 Table cells and the entries of a View page take components in the same way, through `CustomColumn` and `CustomEntry`. The Forge's list of venues links each venue's coordinates to the map, and a venue's View page shows its place on a static map:
 
@@ -150,14 +160,21 @@ A widget takes a component when its content implements `CustomWidget`: a seriali
 
 ## Custom pages
 
-Some pages are neither a form nor a table, such as The Forge's calendar of the month's published posts and meetups. A custom page hands its content to a component from an asset module, which renders inside the panel's layout. The page's type implements `CustomPage`:
+Some pages are neither a form nor a table, such as The Forge's calendar of the month's published posts and meetups. A custom page hands its content to a component from an asset module, which draws inside the panel's layout. The page's type implements `CustomPage`:
 
-- its constants name its component, its slug and its title, and place it in the sidebar;
-- `authorize` decides who may open it;
-- `Query` types the parameters of its URL, and `props` computes what the component receives for them, a struct that ts-rs exports;
-- `handlers` lists its typed [handlers](#handlers), the requests that its component sends;
-- `header_actions` lists the [actions of its header](#header-actions);
-- `transaction` runs its handlers' and its actions' writes in the panel's transaction.
+| Item | What it does |
+|---|---|
+| `COMPONENT`, `SLUG`, `TITLE` | The name that the module registers the component under, the page's path segment, and its heading and tab title. |
+| `NAVIGATION_LABEL`, `NAVIGATION_ICON`, `NAVIGATION_GROUP`, `NAVIGATION_SORT`, `SHOULD_REGISTER_NAVIGATION` | Its item in the navigation, as a schema page's arguments set it. |
+| `MAX_CONTENT_WIDTH` | How wide its content grows, or the panel's [content width](panel.md#layout) when unset. |
+| `authorize(user)` | Who may open it. Required. |
+| `Query` and `props(user, query)` | The parameters of its URL, and what the component receives for them, a struct that ts-rs exports. Required (see [Parameters and partial reloads](#parameters-and-partial-reloads)). |
+| `navigation_badge(user)` | Its item's badge. |
+| `handlers(handlers)` | Its typed [handlers](#handlers), the requests that its component sends. |
+| `header_actions(actions)` | The [actions of its header](#header-actions). |
+| `transaction(enabled, write)` | Runs its handlers' and its actions' writes in the panel's [transaction](#writes-in-a-transaction). |
+
+The Forge's Calendar shows the month that its URL names, and lets the community team drag a meetup onto another day:
 
 ```rust,standalone_crate
 # use app::*;
@@ -308,39 +325,44 @@ impl PageHandler<CalendarPage> for MoveMeetup {
 # fn main() {}
 ```
 
-`.custom_page::<CalendarPage>()` adds the page to the panel, at `{panel}/{SLUG}`, and `CalendarPage::url()` is its URL, which a navigation item's `url_using` or a widget's link takes, as The Forge's next meetup links to its month with `format!("{}?month={month}", CalendarPage::url()?)`. `props` runs on each visit, for the user who opens the page, which is why the calendar reads its posts through `PostResource::query`: it shows only the posts that the same user reaches on the posts list.
+`.custom_page::<CalendarPage>()` adds the page to the panel, at `{panel}/{SLUG}`. `CalendarPage::url()` is its URL, which a navigation item's `url_using` or a widget's link takes, as The Forge's next meetup links to its month with `format!("{}?month={month}", CalendarPage::url()?)`. `props` runs on each visit, for the user who opens the page. That is why the calendar reads its posts through `PostResource::query`: it shows only the posts that the same user reaches on the posts list.
 
-The constants give the page's sidebar item its icon and its [navigation group](panel.md#navigation), here The Forge's `Desk::Newsroom`. `NAVIGATION_LABEL`, `NAVIGATION_SORT` and `SHOULD_REGISTER_NAVIGATION` set the item's label, its position, and whether there is an item at all, as the arguments of a schema page do. `navigation_badge(user)` returns a badge that loads after the page; on The Forge's calendar, it counts the meetups of the coming week. A user whom `authorize` refuses sees no item, and opening the URL gives them a `403` with the refusal's message.
+The constants give the page's navigation item its icon and its [navigation group](panel.md#navigation), here The Forge's `Desk::Newsroom`. `navigation_badge(user)` returns a badge that loads after the page. On The Forge's calendar, it counts the meetups of the coming week. A user whom `authorize` refuses sees no item, and opening the URL gives them a `403` with the refusal's message. A custom page joins no [cluster](panel.md#clusters).
 
-The panel's layout draws the page's header, with the `TITLE` as its heading and the header actions beside it. Below that, the component renders the content, and it receives the `props`, the page's `title`, the width of its content and the header actions, typed as `CustomPageProps<CalendarProps>`. The content is as wide as `MAX_CONTENT_WIDTH` allows, or as the panel's [content width](panel.md#layout) when the constant is unset; The Forge's month grid spans the whole window. Moving to or from the page replaces only the content, and the sidebar stays mounted. A page whose component is named in Halogen's `Halogen/` namespace fails the boot.
+The panel's layout draws the page's header, with the `TITLE` as its heading and the header actions beside it. Below that, the component draws the content. It receives the `props`, the page's `title`, the width of its content and the header actions, typed as `CustomPageProps<CalendarProps>`. The content is as wide as `MAX_CONTENT_WIDTH` allows, and The Forge's month grid spans the whole window. Moving to or from the page replaces only the content, and the sidebar stays mounted. A page whose component is named in Halogen's `Halogen/` namespace fails the boot.
 
 ### Parameters and partial reloads
 
-`Query` is `()` for a page without parameters, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, which the page's URL fills: `/admin/calendar?month=2027-01` shows January. The page's `props` are an Inertia prop of their own, computed only when the response carries them, so a visit that reloads only them, such as Inertia's `<Link href="?month=2027-01" only={['props']}>` or `router.reload({ only: ['props'] })`, runs `props` again with the new parameters and leaves the rest of the page, its layout and its header as they are. The Calendar's links to the months around it work this way.
+`Query` is `()` for a page without parameters, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, which the page's URL fills: `/admin/calendar?month=2027-01` shows January. A field with a fallback, such as an `Option`, falls back to it when the query string leaves it out or holds what it can't read, so a stale bookmark still opens the page.
+
+The page's `props` are an Inertia prop of their own, computed only when the response carries them. A visit that reloads only them runs `props` again with the new parameters, and leaves the rest of the page, its layout and its header as they are. Inertia's `<Link href="?month=2027-01" only={['props']}>` and `router.reload({ only: ['props'] })` make such visits, and the Calendar's links to the months around it work this way.
 
 ### Handlers
 
-A handler is a typed request that the page's component sends, beside the page's visits, such as the Calendar's move of a meetup. It implements `PageHandler<CalendarPage>`:
+A handler is a typed request that the page's component sends beside the page's visits, such as the Calendar's move of a meetup. It implements `PageHandler<CalendarPage>`:
 
-- `NAME`, in kebab case, places it at `POST {panel}/{SLUG}/{NAME}`; `PageHandlers::add` refuses a name that isn't kebab case, a second handler of the same name, and `actions`, which the header's actions use;
-- `Input` is a `#[laravel::input]` struct, validated with its rules, whose failures answer `422` with the fields' errors, and `Output` is what `handle` answers, as JSON, both exported by ts-rs for the component;
-- `authorize` decides who may send it, after the page's own `authorize`, and a refusal answers `403` with its message;
-- `handle` does the work, inside the page's `transaction` when the panel has [database transactions](panel.md#writes) on.
+- `NAME`, in kebab case, places it at `POST {panel}/{SLUG}/{NAME}`. `PageHandlers::add` panics on a name that isn't one kebab-case segment, on a second handler of the same name, and on `actions`, which the header's actions use.
+- `Input` is a `#[laravel::input]` struct, which its rules validate. Invalid input answers `422` with the fields' errors.
+- `Output` is what `handle` answers, as JSON. ts-rs exports both types for the component.
+- `authorize` decides who may send it, after the page's own `authorize`, and a refusal answers `403` with its message. Without it, everyone who may open the page may send it.
+- `handle` does the work.
 
-`MoveMeetup::url()` is the handler's URL, which the page passes its component in its props, only to the users who may send it. The component sends the input through Inertia's client, as `useHttp` does, so the request carries the session's XSRF token and waits its turn among the panel's own requests, and shows the answer with `toast()` from `@halogenhq/react`. In tests, `app.post(MoveMeetup::url()?)` with the input as JSON sends it.
+`MoveMeetup::url()` is the handler's URL. The page passes it to its component in its props, and only to the users who may send it. The component sends the input through Inertia's client, as `useHttp` does, so the request carries the session's XSRF token and waits its turn among the panel's own requests. It shows the answer with `toast()` from `@halogenhq/react`. In tests, `app.post(MoveMeetup::url()?)` with the input as JSON sends it (see [Testing](testing.md#custom-pages)).
 
-A custom page's writes need the database, which Halogen's crate leaves to the application, so `transaction` is the page's own: its default runs the write as it is, and The Forge's runs it in `laravel::db::transaction`, as above. The panel calls it with `enabled` set from its `database_transactions`, for each handler and each header action.
+### Writes in a transaction
+
+A custom page's writes need the database, which Halogen's crate leaves to the application, so `transaction` is the page's own. Its default runs the write as it is. The Forge's runs it in `laravel::db::transaction`, as above. The panel calls it for each handler and each header action, with `enabled` set from the panel's [`database_transactions`](panel.md#writes).
 
 ### Header actions
 
 A custom page's header takes the same typed [page actions](actions.md#page-actions) as a schema page's. `header_actions` lists them, and the header has none unless it does:
 
-- each action implements `PageAction<CalendarPage>`, with the `definition`, `authorize` and `handle` of a schema page's action, and with its modal, confirmation, key bindings and result;
-- `PageActionGroup` gathers several into one menu, with a label, an icon and the trigger's look, as Settings groups its tools;
-- the page's props carry the actions that the user may see, after each action's `authorize`, visibility and disabled state, and a group that has none of them left disappears;
-- an action runs at `POST {panel}/{SLUG}/actions/{action}`, under both the page's `authorize` and its own, inside the page's `transaction`, so a request for an action that is hidden, disabled or refused gets a `403`, and one for an unknown action a `404`.
+- Each action implements `PageAction<CalendarPage>`, with the `definition`, `authorize` and `handle` of a schema page's action, and with its modal, confirmation, key bindings and result.
+- `PageActionGroup` gathers several into one menu, with a label, an icon and the trigger's look, as the Settings page groups its tools.
+- The page's props carry the actions that the user may see, after each action's `authorize`, visibility and disabled state. A group that has none of them left goes away.
+- An action runs at `POST {panel}/{SLUG}/actions/{action}`, under both the page's `authorize` and its own, inside the page's `transaction`. A request for an action that is hidden, disabled or refused gets a `403`, and one for an unknown action a `404`.
 
-The renderer draws the actions in the layout's header with its own action components, whether the page's content is a component of the renderer or a custom element, so every custom page gets the header of a schema page. `laravel make:halogen-action Share --page CalendarPage` writes an action for a custom page, authorized by the page's own `authorize`, along with its test, and in tests `call_page_action::<CalendarPage, Share>(..)` runs it as it runs a schema page's action (see [Testing](testing.md#schema-pages)). The Forge's Calendar has no action of its own, so its header holds only the title.
+The renderer draws the actions in the layout's header with its own action components, whether the page's content is a component of the renderer or a custom element, so every custom page gets the header of a schema page. `laravel make:halogen-action Share --page CalendarPage` writes an action for a custom page, authorized by the page's own `authorize`, along with its test. In tests, `call_page_action::<CalendarPage, Share>(..)` runs it as it runs a schema page's action (see [Testing](testing.md#custom-pages)). The Forge's Calendar has no action of its own, so its header holds only the title.
 
 ## Render hooks
 
@@ -355,11 +377,11 @@ Some components belong to neither a field nor a page, but to the layout around e
 | `ContentBefore`, `ContentAfter` | Above each page's heading, and below its content. |
 | `UserMenuBefore`, `UserMenuAfter` | Above and below the user menu. |
 
-The component's type implements `HookComponent`, naming its `COMPONENT` and its `Props`, and the component receives the props as `props`, typed as `RenderHookProps`. `Panel::render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, props)` adds it after anything the hook renders already. The document's hooks and the login form's also render for guests, so their props are public; the other hooks render only for the users whom the panel admits. The Redirects plugin in [Writing a plugin](#writing-a-plugin) adds a notice at the end of the sidebar's navigation.
+The component's type implements `HookComponent`, naming its `COMPONENT` and its `Props`, and the component receives the props as `props`, typed as `RenderHookProps`. `Panel::render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, props)` adds it after anything the hook renders already. The document's hooks and the login form's also render for guests, so their props are public. The other hooks render only for the users whom the panel admits. The Redirects plugin in [Writing a plugin](#writing-a-plugin) adds a notice at the end of the sidebar's navigation.
 
 ## Custom elements
 
-A custom element is a component defined by the browser itself, through `customElements.define(tag, class)`. Every UI framework can render one, and every framework can produce one: a plain class needs no framework, and Vue's `defineCustomElement`, Svelte's `customElement` option and Lit each produce one in their own documented way. A component written as a custom element therefore runs on every renderer. A plugin that other applications install needs exactly that, since it can't know which renderer draws their panels.
+A custom element is a component that the browser itself defines, through `customElements.define(tag, class)`. Every UI framework can render one, and every framework can produce one. A plain class needs no framework, and Vue's `defineCustomElement`, Svelte's `customElement` option and Lit each produce one in their own documented way. A component written as a custom element therefore runs on every renderer. A plugin that other applications install needs exactly that, since it can't know which renderer draws their panels.
 
 The Redirects plugin's notice at the end of the sidebar is a custom element. The plugin's module registers it under the name that its `HookComponent` gives, with the element's tag and the loader of the file that defines it:
 
@@ -398,18 +420,18 @@ class RedirectsNotice extends HTMLElement {
 customElements.define('redirects-notice', RedirectsNotice);
 ```
 
-Since the plugin's module targets `CustomElements`, the panel loads it on any renderer, and the plugin's resource, page, navigation item and notice all work wherever the plugin is installed. The magazine's own components, which are the map picker, the location column and entry, the next meetup and the Calendar, are [React components](#react-components), written for the renderer that The Forge's panel chooses.
+The plugin's module targets `CustomElements`, so the panel loads it on any renderer, and the plugin's resource, page, navigation item and notice all work wherever the plugin is installed. The magazine's own components, the map picker, the location column and entry, the next meetup and the Calendar, are [React components](#react-components), written for the renderer that The Forge's panel chooses.
 
 ### The element contract
 
-Every renderer hosts elements by one contract, which `@halogenhq/core` types for each kind of piece as `HalogenFieldElement`, `HalogenColumnElement`, `HalogenEntryElement`, `HalogenWidgetElement`, `HalogenHookElement` and `HalogenPageElement`, each generic over the props that ts-rs exports.
+Every renderer hosts elements by one contract. `@halogenhq/core` types it for each kind of piece as `HalogenFieldElement`, `HalogenColumnElement`, `HalogenEntryElement`, `HalogenWidgetElement`, `HalogenHookElement` and `HalogenPageElement`, each generic over the props that ts-rs exports.
 
-- **Props come in as properties.** The renderer sets the kind's props as properties of the same names on the element: `component`, `value`, `error` and `disabled` for a field, `column`, `value` and `record` for a cell, `props` for a render hook, and so on. It sets them before the element connects, and again in place on every render. The element defines a property, such as a setter that renders again, for each prop it reads. Three props are renamed, because every element has a property of that name already or a renderer would take it for an ARIA attribute: a field's `id` is `controlId`, the ids that describe it are `describedBy`, and a page's `title` is `pageTitle`.
-- **Events go out.** A field announces each value with a bubbling `halogen-change` `CustomEvent` whose `detail` is the value, and the form writes it as it writes a built-in field's; the native `focusout` marks the field touched. A page element may dispatch `halogen-layout` with a `title` and `breadcrumbs` for the layout to show.
+- **Props come in as properties.** The renderer sets the kind's props as properties of the same names on the element: `component`, `value`, `error` and `disabled` for a field, `column`, `value` and `record` for a cell, `props` for a render hook, and so on. It sets them before the element connects, and again in place on every render. The element defines a property, such as a setter that renders again, for each prop it reads. Three props are renamed, because every element has a property of that name already, or a renderer would take it for an ARIA attribute: a field's `id` is `controlId`, the ids that describe it are `describedBy`, and a page's `title` is `pageTitle`.
+- **Events go out.** A field announces each value with a bubbling `halogen-change` `CustomEvent` whose `detail` is the value, and the form writes it as it writes a built-in field's. The native `focusout` marks the field touched. A page element may dispatch `halogen-layout` with a `title` and `breadcrumbs` for the layout to show.
 - **The lifecycle is the platform's.** `connectedCallback` mounts the element and `disconnectedCallback` unmounts it.
-- **The DOM is light.** The element renders into its own children, not into a shadow root. The panel's label points to a field's control by its `id`, and to its descriptions through `aria-describedby`, neither of which reaches into a shadow root, and the theme's utility classes style only content outside one.
+- **The DOM is light.** The element renders into its own children, not into a shadow root. The panel's label points to a field's control by its `id`, and to its descriptions through `aria-describedby`, and neither reaches into a shadow root. The theme's utility classes also style only content outside one.
 
-Around a field element, the panel draws the label, the helper text and the error, as it does around a renderer's component, so the element renders only its control, gives that control the `controlId`, and sets its `aria-describedby` from `describedBy`. A page element renders the page's content, and the header with its actions stays the layout's, from the server. A module that fails to load, or that never defines an element with the registered tag, renders as a notice that names the component, and the rest of the page keeps working.
+Around a field element, the panel draws the label, the helper text and the error, as it does around a renderer's component. The element renders only its control, gives that control the `controlId`, and sets its `aria-describedby` from `describedBy`. A page element renders the page's content, and the header with its actions stays the layout's, from the server. A module that fails to load, or that never defines an element with the registered tag, renders as a notice that names the component, and the rest of the page keeps working.
 
 An application keeps its own elements in a module of its `public` directory, which needs no build. `make:halogen-component Name --element` writes them in `public/halogen/` and registers them in `public/halogen/elements.js`, which the panel loads with `AssetModule::new::<CustomElements>("/halogen/elements.js")` (see [Generating the pieces](#generating-the-pieces)).
 
@@ -421,21 +443,21 @@ A component for the React renderer is a React component, registered by its loade
 
 A component imports Halogen's framework-free pieces from `@halogenhq/core`, and the React renderer's from `@halogenhq/react`:
 
-- `@halogenhq/core` has the types of what each kind of component receives, `CustomFieldProps`, `CustomColumnProps`, `CustomEntryProps`, `CustomWidgetProps`, `CustomPageProps` and `RenderHookProps`, the schema's types, and the formatter of the panel's columns and entries. `formatDate('dateTime', meetup.startsAt, { timeZone })` returns a moment's `text` in the viewer's language and the [panel's time zone](panel.md#time-zones), its `machine` form for `<time dateTime>`, and its `full` form for a tooltip, and `formatNumber(fee, { currency: 'VND' })` writes an amount as money.
-- `@halogenhq/react` has the panel's UI primitives, such as `Button`, `Card`, `Badge`, `Input`, `Dialog` and `Popover`, which make the component match the panel in light and dark mode and in its accent (see [UI primitives](panel.md#ui-primitives)), `toast()`, which shows a toast in the panel's toaster, and its hooks, such as `useTimeZone()`, which hands `formatDate` the panel's time zone, `useTranslator()`, `useFormStore()` and `useIsRequesting()`, which tells whether one of the panel's requests is in flight.
+- `@halogenhq/core` has the types of what each kind of component receives: `CustomFieldProps`, `CustomColumnProps`, `CustomEntryProps`, `CustomWidgetProps`, `CustomPageProps` and `RenderHookProps`. It also has the schema's types and the formatter of the panel's columns and entries. `formatDate('dateTime', meetup.startsAt, { timeZone })` returns a moment's `text` in the viewer's language and the [panel's time zone](panel.md#time-zones), its `machine` form for `<time dateTime>`, and its `full` form for a tooltip. `formatNumber(fee, { currency: 'VND' })` writes an amount as money.
+- `@halogenhq/react` has the panel's UI primitives, such as `Button`, `Card`, `Badge`, `Input`, `Dialog` and `Popover`, which make the component match the panel in light and dark mode and in its accent (see [UI primitives](panel.md#ui-primitives)). It also has `toast()`, which shows a toast in the panel's toaster, and its hooks: `useTimeZone()`, which hands `formatDate` the panel's time zone, `useTranslator()`, `useFormStore()`, and `useIsRequesting()`, which tells whether one of the panel's requests is in flight.
 - `@inertiajs/react` has Inertia's `Link`, `router`, `usePage` and `useHttp`, which work on the panel's router and its client.
 
-The Forge's Calendar lays its month out on a `Card`, marks each event's kind with a `Badge`, links each event with Inertia's `Link`, and links the months around it with `Button`s that render Inertia `Link`s, which reload only its props. An organiser drags a meetup onto another day: the drop sends the move through `useHttp` to the handler's URL, only while `useIsRequesting()` is false, so that the move never races a save for the session, then shows the handler's message with `toast()` and reloads the props. The map picker builds its coordinates from `Input` and its reset from `Button`.
+The Forge's Calendar lays its month out on a `Card`, marks each event's kind with a `Badge`, and links each event with Inertia's `Link`. It links the months around it with `Button`s that render Inertia `Link`s, which reload only its props. An organiser drags a meetup onto another day. The drop sends the move through `useHttp` to the handler's URL, only while `useIsRequesting()` is false, so that the move never races a save for the session. It then shows the handler's message with `toast()` and reloads the props. The map picker builds its coordinates from `Input` and its reset from `Button`.
 
-The primitives run on UI SDK, whose core keeps the page's single stack of open layers: it decides which popup Escape or an outside click closes, where the focus goes back to, and whose shortcuts run. A popover that a component builds from `@halogenhq/react`'s `Popover` joins that stack, so inside one of the panel's dialogs, Escape closes the popover and leaves the dialog open, with the focus back inside the dialog. Popups open in the browser's top layer, where no container of the component can clip them.
+The primitives run on UI SDK, whose core keeps the page's single stack of open layers. It decides which popup Escape or an outside click closes, where the focus goes back to, and whose shortcuts run. A popover that a component builds from `@halogenhq/react`'s `Popover` joins that stack. Inside one of the panel's dialogs, Escape closes the popover and leaves the dialog open, with the focus back inside the dialog. Popups open in the browser's top layer, where no container of the component can clip them.
 
-A component never imports `@ui-sdk/react` or `@ui-sdk/core` directly. The import map has no entry for UI SDK, so such an import would bundle a second copy of its core into the module, although UI SDK requires a single copy per page, and it would bind the module to a UI SDK beta that the panel moves past when Halogen upgrades. Because the configuration below leaves `@ui-sdk` external, such an import fails as soon as the module loads, before any of its code runs. A component that needs a UI SDK primitive which `@halogenhq/react` doesn't export calls for Halogen to export it.
+A component never imports `@ui-sdk/react` or `@ui-sdk/core` directly. The import map has no entry for UI SDK, so such an import would bundle a second copy of its core into the module, although UI SDK requires a single copy per page. It would also bind the module to a UI SDK beta that the panel moves past when Halogen upgrades. The configuration below leaves `@ui-sdk` external, so such an import fails as soon as the module loads, before any of its code runs. A component that needs a UI SDK primitive which `@halogenhq/react` doesn't export calls for Halogen to export it.
 
-The components' Tailwind utilities are compiled into the panel's [custom theme](panel.md#custom-theme), in one pass with the renderer's stylesheet and against its tokens, and the panel loads the theme instead of the renderer's stylesheet. The Forge's theme reads them from `resources/js/halogen` with `@source '../../js/halogen'`.
+The components' Tailwind utilities are compiled into the panel's [custom theme](panel.md#custom-theme), in one pass with the renderer's stylesheet and against its tokens, and the panel loads the theme in place of the renderer's stylesheet. The Forge's theme reads them from `resources/js/halogen` with `@source '../../js/halogen'`.
 
 ### Building the module
 
-An application writes its module and components in TypeScript, typed by the `.gen.ts` files that `cargo test` exports beside them, and builds them with Vite's library mode. The configuration, `vite.halogen.config.ts`, comes from the renderer's template, and leaves external every specifier of the page's import map, both Halogen's and React's, and UI SDK:
+An application writes its module and components in TypeScript, typed by the `.gen.ts` files that `cargo test` exports beside them, and builds them with Vite's library mode. The configuration, `vite.halogen.config.ts`, comes from the renderer's template. It leaves external every specifier of the page's import map, Halogen's and the renderer's, such as React and `@tiptap/core`, and UI SDK:
 
 ```ts
 import react from '@vitejs/plugin-react';
@@ -473,7 +495,7 @@ export default defineConfig({
 });
 ```
 
-`npm run build:halogen` runs it once, and `npm run watch:halogen` again on each change. The panel requests the module by its URL, so the build gives it a fixed name, `public/build/halogen-extensions.js`, and each component's chunk a fixed name of its own in `public/build/halogen/`, since the panel versions every file by its content. `.asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))` loads it. The Forge builds its module this way and commits what the build writes, so that it runs without Node.
+`npm run build:halogen` runs it once, and `npm run watch:halogen` again on each change. The panel requests the module by its URL, so the build gives it a fixed name, `public/build/halogen-extensions.js`. Each component's chunk gets a fixed name of its own in `public/build/halogen/`, since the panel versions every file by its content. `.asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))` loads the module. The Forge builds its module this way, and commits what the build writes so that it runs without Node.
 
 ## Generating the pieces
 
@@ -484,35 +506,36 @@ laravel make:halogen-component MapPicker
 laravel make:halogen-page Calendar --custom
 ```
 
-`make:halogen-component MapPicker` writes a custom field's type in `src/admin/components/map_picker.rs`, its React component in `resources/js/halogen/components/map-picker.tsx`, and its registration, `registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'))`, in `resources/js/halogen-extensions.ts`; `--column` and `--entry` make it a column or an entry. `make:halogen-page Calendar --custom` writes a custom page in `src/admin/pages/calendar.rs`, adds it to the panel, and writes its component in `resources/js/halogen/pages/calendar.tsx`, registered with `registerHalogenPage`.
+- `make:halogen-component MapPicker` writes a custom field's type in `src/admin/components/map_picker.rs`, its React component in `resources/js/halogen/components/map-picker.tsx`, and its registration, `registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'))`, in `resources/js/halogen-extensions.ts`. `--column` and `--entry` make it a column or an entry.
+- `make:halogen-page Calendar --custom` writes a custom page in `src/admin/pages/calendar.rs`, adds it to the panel, and writes its component in `resources/js/halogen/pages/calendar.tsx`, registered with `registerHalogenPage`.
 
 If the asset module doesn't exist yet, either command creates it with the pipeline that builds and loads it:
 
 - `vite.halogen.config.ts` from the renderer's template, with the externals of the panel's import map, unless the project has one;
-- the `build:halogen` and `watch:halogen` scripts in `package.json`, which it creates when the project has none and otherwise edits in place, keeping its keys, its order and its indentation;
+- the `build:halogen` and `watch:halogen` scripts in `package.json`, which it creates when the project has none, and otherwise edits in place, keeping its keys, its order and its indentation;
 - `.asset_module(halogen::AssetModule::new::<halogen_react::React>("/build/halogen-extensions.js"))` in the panel, in `src/admin/mod.rs`, unless the panel loads that URL already.
 
-It then prints the line that installs the renderer's package, `@halogenhq/react`, and the packages that the configuration imports, `npm install --save-dev @halogenhq/react @vitejs/plugin-react vite`, which records each at the version that npm resolves. Then `npm run build:halogen` builds the module.
+It then prints the line that installs the renderer's package, `@halogenhq/react`, and the packages that the configuration imports: `npm install --save-dev @halogenhq/react @vitejs/plugin-react vite`, which records each at the version that npm resolves. `npm run build:halogen` then builds the module.
 
 `--element` makes the same commands write a framework-free custom element:
 
-- `make:halogen-component MapPicker --element` writes the element in `public/halogen/components/map-picker.js`, with the tag `app-map-picker`, and registers it with `registerHalogenElement` in `public/halogen/elements.js`. `--column` and `--entry` work as they do without `--element`, and `--widget` and `--hook` write a widget's content or a render hook's component, which this generator writes only as elements.
+- `make:halogen-component MapPicker --element` writes the element in `public/halogen/components/map-picker.js`, with the tag `app-map-picker`, and registers it with `registerHalogenElement` in `public/halogen/elements.js`. `--column` and `--entry` work as they do without `--element`. `--widget` and `--hook` write a widget's content or a render hook's component, which this generator writes only as elements.
 - `make:halogen-page Calendar --custom --element` writes the page's element in `public/halogen/pages/calendar.js`, with the tag `app-calendar-page`.
 
-The element module needs no build. If it doesn't exist yet, the command creates it and adds `.asset_module(AssetModule::new::<CustomElements>("/halogen/elements.js"))` to the panel. Each element's template follows [the element contract](#the-element-contract) of its kind; a field's element, for instance, renders an input that its label reaches through `controlId`, and announces each value with `halogen-change`.
+The element module needs no build. If it doesn't exist yet, the command creates it and adds `.asset_module(AssetModule::new::<CustomElements>("/halogen/elements.js"))` to the panel. Each element's template follows [the element contract](#the-element-contract) of its kind. A field's element, for instance, renders an input that its label reaches through `controlId`, and announces each value with `halogen-change`.
 
-`make:halogen-plugin` writes a plugin's asset module as well, as [Starting a plugin](#starting-a-plugin) describes, and `halogen:stubs` copies every template into the application for you to change what the generators write (see [Generators](installation.md#generators)).
+`make:halogen-plugin` writes a plugin's asset module as well, as [Starting a plugin](#starting-a-plugin) describes. `halogen:stubs` copies every template into the application, where you change what the generators write (see [Generators](installation.md#generators)).
 
 ## Writing a plugin
 
 A plugin is a type that implements `Default` and `Plugin<User>`. `Plugin` declares:
 
 - `ID`, which no other plugin of the panel may have;
-- `SCHEMA`, the schema version the plugin was built for, which is `halogen::schema::VERSION` as the plugin's own crate compiled it;
+- `SCHEMA`, the schema version that the plugin was built for, which is `halogen::schema::VERSION` as the plugin's own crate compiled it;
 - `Config`, the section of the application's configuration that holds the plugin's settings;
 - `register`, which gives the panel what the plugin brings, through the panel's own builder methods.
 
-The panel creates the plugin with `Default`, so a plugin has no fields to set in code: its settings are in its config section, which each deploy sets.
+The panel creates the plugin with `Default`, so a plugin has no fields to set in code. Its settings are in its config section, which each deploy sets.
 
 The Forge's Redirects plugin keeps the old links of retitled posts working. A post's slug follows its headline, so without the plugin, a better headline would break every link that readers and search engines keep to the post. The plugin brings the redirects' resource, a page that checks where a reader's link leads, a Search Console link for editors, and its notice in the sidebar, which is a [custom element](#custom-elements):
 
@@ -594,7 +617,9 @@ impl Plugin<User> for Redirects {
 # fn main() {}
 ```
 
-`Panel::new(..).plugin::<Redirects>()` installs the plugin. Once the application's configuration is final, the panel registers its plugins in the order they were added, handing each `register` its section; a plugin may add another plugin, which registers after it.
+`Panel::new(..).plugin::<Redirects>()` installs the plugin. Once the application's configuration is final, the panel registers its plugins in the order they were added, handing each `register` its section. A plugin may add another plugin, which registers after it.
+
+What a plugin adds is the panel's like anything else. Its resources and pages may join a [cluster](panel.md#clusters): the Redirects plugin lives inside The Forge, so its resource and its link checker join the application's Website cluster, beside the Settings page.
 
 ### Configuration
 
@@ -602,13 +627,16 @@ The config section is a struct that derives `laravel::config::Section`, with fie
 
 ### The plugin's bundle
 
-A plugin's asset modules travel inside its binary, so the application copies nothing into `public`. `laravel::embed!` embeds the directory of the built bundle, and `AssetModule::embedded::<CustomElements>("redirects", BUNDLE, "redirects.js")` serves it under `/vendor/redirects/`, the way a package's assets are served. The module imports its files by relative paths, and the import map loads the module and each of its files at the embedded file's content hash, which enters the panel's Inertia version as an application module's hash does.
+A plugin's asset modules travel inside its binary, so the application copies nothing into `public`. `laravel::embed!` embeds the directory of the built bundle, and `AssetModule::embedded::<CustomElements>("redirects", BUNDLE, "redirects.js")` serves it under `/vendor/redirects/`, the way a package's assets are served. The module imports its files by relative paths. The import map loads the module and each of its files at the embedded file's content hash, which enters the panel's Inertia version as an application module's hash does.
 
-The module's target decides which renderers the plugin runs on. A module of custom elements, such as the Redirects plugin's, runs on all of them. A module of one renderer, such as `AssetModule::embedded::<React>(..)`, is built like an application's module, with the same specifiers left external, UI SDK included, and with components that build on `@halogenhq/react`; a plugin meant for more renderers brings one such module per renderer. `.components([..])` and `.pages([..])` list what each module registers, so that the boot can check that every component the plugin renders has a module behind it on the panel's renderer.
+The module's target decides which renderers the plugin runs on. A module of custom elements, such as the Redirects plugin's, runs on all of them. A module of one renderer, such as `AssetModule::embedded::<React>(..)`, is built like an application's module, with the same specifiers left external, UI SDK included, and with components that build on `@halogenhq/react`. A plugin meant for more renderers brings one such module per renderer. `.components([..])` and `.pages([..])` list what each module registers, so that the boot can check that every component the plugin renders has a module behind it on the panel's renderer.
 
 ### Write events
 
-Beyond the panel's builder, a plugin can listen to the panel's [write events](resources.md#transactions-and-write-events), which the writes of every resource dispatch. The Redirects plugin listens to `RecordUpdated` through an `at_dispatch` listener, which records a retitled post's old link inside the transaction of the save that retitled it, so that the retitling and its redirect commit or roll back together.
+Beyond the panel's builder, a plugin can listen to the panel's [write events](resources.md#transactions-and-write-events), which the writes of every resource dispatch. The Redirects plugin listens through `at_dispatch` listeners, which run inside the transaction of the save:
+
+- on `RecordUpdated`, it records a retitled post's old link, so that the retitling and its redirect commit or roll back together;
+- on `RecordCreated`, it refuses a new post a link that is another post's old link or an editor's redirect, since its readers would land on the wrong post.
 
 ### Starting a plugin
 
@@ -621,14 +649,14 @@ laravel make:halogen-plugin LinkChecker --crate --element
 
 In both cases, the plugin embeds a `dist` directory beside its code, which holds its asset module:
 
-- by default, the module is for the panel's renderer, `AssetModule::embedded::<React>(..)` with `halogen-react`, and starts empty, waiting for the plugin's components, which the command reminds you to build into that directory and list in `.components([..])`;
-- with `--element`, the module is for `CustomElements`, and the plugin starts with a notice at the end of the sidebar's navigation, made of its `HookComponent`, its typed props and its custom element, registered in the module and listed in its manifest, so the plugin runs on every renderer from its first line.
+- By default, the module is for the panel's renderer, `AssetModule::embedded::<React>(..)` with `halogen-react`. It starts empty, waiting for the plugin's components, and the command reminds you to build them into that directory and list them in `.components([..])`.
+- With `--element`, the module is for `CustomElements`. The plugin starts with a notice at the end of the sidebar's navigation, made of its `HookComponent`, its typed props and its custom element, registered in the module and listed in its manifest, so the plugin runs on every renderer from its first line.
 
 The command also writes `tests/redirects_plugin.rs`, which runs [the boot's checks](#what-the-boot-checks) on the plugin with the panel's renderer.
 
 ## What the boot checks
 
-A plugin is code that the application didn't write, so the panel checks it while booting, and refuses to start, with a problem that names the plugin, when:
+A plugin is code that the application didn't write, so the panel checks it while booting. It refuses to start, with a problem that names the plugin, when:
 
 - the plugin's `SCHEMA` isn't the `halogen::schema::VERSION` of the application's Halogen;
 - another plugin has the same ID, or the panel adds the plugin twice;
@@ -636,8 +664,8 @@ A plugin is code that the application didn't write, so the panel checks it while
 - an embedded asset module's namespace isn't a plain name such as `redirects`, or is one that the panel reserves, `halogen` or a renderer's `halogen-{id}`, or the bundle doesn't contain the module's file;
 - a slug of one of the plugin's resources or pages already belongs to another resource or page;
 - a render hook, a custom field, column, entry or widget, or a custom page of the plugin names a component that no module the panel loads lists, whether a module of the panel's renderer or one of custom elements;
-- something the plugin adds fails its own check, as it would in the application's code.
+- something that the plugin adds fails its own check, as it would in the application's code.
 
 A plugin without components of its own, built only from resources, schema pages, navigation items and render hooks of the schema, passes on every renderer.
 
-In a test, `halogen::testing::assert_plugin_conforms::<User, Redirects, React>()` runs these checks on a panel of its own, drawn by the renderer it names. It also checks that the schema of each of the plugin's resources and render hooks reads back as the types that the renderer is generated from (see [Testing](testing.md#the-boot-check)). The schema's version, and what it promises a plugin from one release to the next, are in [Version support](version-support.md#the-schema).
+In a test, `halogen::testing::assert_plugin_conforms::<User, Redirects, React>()` runs these checks on a panel of its own, drawn by the renderer that it names. It also checks that the schema of each of the plugin's resources and render hooks reads back as the types that the renderer is generated from (see [Testing](testing.md#the-boot-check)). The schema's version, and what it promises a plugin from one release to the next, are in [Version support](version-support.md#the-schema).
