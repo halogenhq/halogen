@@ -1684,7 +1684,10 @@ describe('RichEditorField', () => {
             ),
         );
         // The stored block is previewed as it is, and the inserted one through its form's rules.
-        expect(posted).toEqual(['/admin/posts/fields/body/blocks/quote/preview', '/admin/posts/fields/body/blocks/quote']);
+        expect(posted).toEqual([
+            '/admin/posts/fields/body/blocks/quote/preview',
+            '/admin/posts/fields/body/blocks/quote',
+        ]);
     });
 
     it('mentions a record that the server finds', async () => {

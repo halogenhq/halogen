@@ -161,7 +161,12 @@ function useFormats(data: Chart) {
 }
 
 /** An entry of a tooltip, as Recharts hands it to the formatter. */
-type TooltipEntry = { value?: unknown; dataKey?: unknown; color?: string; payload?: { fill?: string; value?: unknown } };
+type TooltipEntry = {
+    value?: unknown;
+    dataKey?: unknown;
+    color?: string;
+    payload?: { fill?: string; value?: unknown };
+};
 
 /**
  * The formatter of a chart's tooltip, as shadcn's chart documents one: each entry's color, its series' name from
@@ -448,7 +453,9 @@ function Points({ data }: { data: Chart }) {
                     tickFormatter={format.value}
                 />
                 {data.type === 'bubble' && <ZAxis type="number" dataKey="r" range={[40, 640]} />}
-                <ChartTooltip content={<ChartTooltipContent hideLabel formatter={tooltipEntry(config, coordinate)} />} />
+                <ChartTooltip
+                    content={<ChartTooltipContent hideLabel formatter={tooltipEntry(config, coordinate)} />}
+                />
                 {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
                 {data.datasets.map((dataset, index) => (
                     <Scatter
