@@ -4101,6 +4101,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::std::boxed::Box::pin(self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None))
                 }
 
+                fn transaction<'a>(
+                    &'a self,
+                    write: ::halogen::macro_support::BoxFuture<'a, ()>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                    ::std::boxed::Box::pin(transaction(true, async move || write.await))
+                }
+
                 fn run_bulk_action<'a>(
                     &'a self,
                     user: &'a #user,

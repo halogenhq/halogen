@@ -388,6 +388,10 @@ pub trait Resource<U>: Send + Sync {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, Update>;
+    /// Runs `write` in one database transaction on the model's connection, whose own transactions
+    /// inside it, such as an [`update`](Self::update)'s, become savepoints: an error that `write`
+    /// returns rolls it all back, and one that a write inside it returns rolls back that write alone.
+    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
     /// Runs the record action named `action`, one of the rows' or of the edit or View page's
     /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches
     /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the

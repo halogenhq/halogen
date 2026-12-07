@@ -87,6 +87,7 @@ mod page;
 mod record_less;
 mod relationships;
 pub(crate) mod trigger;
+pub(crate) mod undo;
 mod url;
 mod user_menu;
 
@@ -134,7 +135,7 @@ pub use crate::relation_manager::{
 use crate::resource::{BoxFuture, ModelResource};
 use crate::schema::BuiltinActionName;
 pub use crate::schema::Outcome;
-use crate::{Notification, Panel, schema};
+use crate::{Notification, NotificationAction, Panel, schema};
 
 /// The definition of the action `A` of the resource `R`.
 pub type Definition<A, R> = ActionDefinition<<R as ModelResource>::Model, <A as Action<R>>::Input>;
@@ -434,6 +435,17 @@ impl ActionResult {
     /// The result with `notification`'s toast when it shows none of its own.
     pub(crate) fn or_notify(mut self, notification: impl FnOnce() -> Notification) -> Self {
         self.notification.get_or_insert_with(notification);
+        self
+    }
+
+    /// The result with `action` under its toast, which the panel's "Done." titles when the run
+    /// shows none of its own.
+    pub(crate) fn with_toast_action(mut self, action: NotificationAction, panel: &dyn Translate) -> Self {
+        let toast = self
+            .notification
+            .take()
+            .unwrap_or_else(|| Notification::new(panel.trans("actions.done", &[])).status(schema::Status::Success));
+        self.notification = Some(toast.action(action));
         self
     }
 
@@ -1003,6 +1015,8 @@ pub struct RecordAction<R: ModelResource> {
     replica: Option<Replica<R::Model>>,
     /// Whether a run carries the record's version (see [`ActionDefinition::requires_version`]).
     requires_version: bool,
+    /// Whether the run's toast offers to undo it (see [`ActionDefinition::undoable`]).
+    undoable: bool,
 }
 
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
@@ -1105,6 +1119,7 @@ impl<R: ModelResource> RecordAction<R> {
             downloads: definition.downloads,
             replica,
             requires_version: definition.requires_version,
+            undoable: definition.undoable,
         }
     }
 
@@ -1131,6 +1146,7 @@ impl<R: ModelResource> RecordAction<R> {
             downloads: false,
             replica: None,
             requires_version: false,
+            undoable: false,
         }
     }
 
@@ -1329,6 +1345,9 @@ impl<R: ModelResource> RecordAction<R> {
                 input.insert(field.to_owned(), keys);
             }
             return Ok((ActionResult::pending_download(input), StoredFiles::default()));
+        }
+        if self.undoable {
+            undo::collect();
         }
         runner.run(user, record, input, selected, relationships).await
     }

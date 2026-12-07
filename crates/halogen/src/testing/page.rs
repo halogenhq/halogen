@@ -602,6 +602,31 @@ impl<R> AssertableHalogenPage<R> {
             .unwrap_or_else(|error| panic!("the flash's `bulkOutcome` doesn't read as one: {error}"))
     }
 
+    /// The URL that the "Undo" under the toast of an [undoable](crate::ActionDefinition::undoable)
+    /// run posts to, which a test posts to as the user who ran it to undo the run:
+    /// `app.post(&undo).acting_as(&moderator)`.
+    ///
+    /// # Panics
+    ///
+    /// When no toast that the page shows offers an undo.
+    #[track_caller]
+    pub fn undo_url(&self) -> String {
+        let toasts = self.toasts();
+        let url = toasts
+            .iter()
+            .filter_map(|toast| toast["actions"].as_array())
+            .flatten()
+            .find(|action| action["name"] == "undo")
+            .and_then(|action| action["runUrl"].as_str());
+        match url {
+            Some(url) => url.to_owned(),
+            None => self.fail(format!(
+                "expected a toast that offers an undo, but the page shows {}",
+                Value::from(toasts.clone())
+            )),
+        }
+    }
+
     /// The user's saved views of the list, as its Views menu lists them, each with its state through
     /// the table's whitelist, and whether the user may share theirs.
     ///

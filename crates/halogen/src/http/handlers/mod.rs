@@ -20,6 +20,7 @@ pub mod relation_managers;
 pub mod resource_action_runs;
 pub mod resources;
 pub mod saved_views;
+pub mod undo;
 pub mod uploads;
 pub mod user_menu_actions;
 pub mod verification;

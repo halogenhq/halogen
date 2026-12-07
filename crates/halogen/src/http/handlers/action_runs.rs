@@ -6,6 +6,7 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::action::undo;
 use crate::export::owner;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
@@ -95,7 +96,14 @@ pub async fn store<U: PanelUser>(
                 let link = url::temporary_signed_route(downloads::show::<U>, lifetime, (slug, token))?;
                 Ok(inertia::location(link)?.into_response())
             }
-            None => result.respond(&*panel, request.header("referer")),
+            None => {
+                let undo = undo::offer(&panel, &user, &**resource, &slug, |ran| ran == key).await?;
+                let result = match undo {
+                    Some(undo) => result.with_toast_action(undo, &*panel),
+                    None => result,
+                };
+                result.respond(&*panel, request.header("referer"))
+            }
         },
         Err(error)
             if error.status().is_client_error()

@@ -158,6 +158,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) titles: Titles,
     pub(super) replica: Replica<M>,
     pub(super) requires_version: bool,
+    pub(super) undoable: bool,
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
@@ -187,6 +188,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             titles: Titles::default(),
             replica: Replica::default(),
             requires_version: false,
+            undoable: false,
         }
     }
 
@@ -482,6 +484,19 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// as a save without one, isn't checked.
     pub fn requires_version(mut self) -> Self {
         self.requires_version = true;
+        self
+    }
+
+    /// Offers to undo the run from its toast: an "Undo" under it puts back the values that the run
+    /// changed in the form's fields of each record, as the run's
+    /// [`ActionRan`](crate::events::ActionRan) or [`BulkActionRan`](crate::events::BulkActionRan)
+    /// events report them, for the user who ran it, until the toast closes, within ten minutes. The undo is an update of
+    /// those fields alone, under the policy's `update`, their rules and the record's version as the
+    /// run left it, all in one transaction: a record that changed since keeps its values, and the
+    /// undo's toast tells how many. A secret value, which the events mask, isn't put back. Only a
+    /// resource's record and bulk actions offer it.
+    pub fn undoable(mut self) -> Self {
+        self.undoable = true;
         self
     }
 

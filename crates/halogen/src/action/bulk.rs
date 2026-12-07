@@ -771,6 +771,7 @@ pub struct BulkRecordAction<R: ModelResource> {
     atomic: bool,
     titles: Titles,
     requires_version: bool,
+    undoable: bool,
     runner: Box<dyn BulkRunner<R>>,
 }
 
@@ -823,6 +824,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
             atomic: definition.atomic,
             titles: definition.titles,
             requires_version: definition.requires_version,
+            undoable: definition.undoable,
             runner,
         }
     }
@@ -881,6 +883,9 @@ impl<R: ModelResource> BulkRecordAction<R> {
         input: Map<String, Value>,
         relationships: &Relationships<'_, R::User>,
     ) -> laravel::Result<BulkRun<'_, R>> {
+        if self.undoable {
+            super::undo::collect();
+        }
         Ok(BulkRun {
             action: self,
             input: self.runner.prepare(user, input, relationships).await?,

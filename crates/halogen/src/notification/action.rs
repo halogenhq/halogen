@@ -57,6 +57,17 @@ impl NotificationAction {
 
     trigger_methods!();
 
+    /// The "Undo" under the toast of an undoable run, labelled `label` in the user's language and
+    /// named `undo` in any, which posts to `url`, the run's undo, and closes the toast.
+    pub(crate) fn undo(label: String, url: String) -> Self {
+        Self {
+            name: "undo".to_owned(),
+            run_url: Some(url),
+            close: true,
+            ..Self::new(label)
+        }
+    }
+
     /// The URL the action opens.
     pub fn url(mut self, url: impl Into<String>) -> Self {
         self.url = Some(url.into());

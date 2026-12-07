@@ -10,7 +10,7 @@ use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, assets, auth, bulk_action_runs, column_updates, dashboard, database_notifications, exports,
     field_options, filter_options, form_action_runs, form_states, imports, manifest, passwords, relation_managers,
-    resource_action_runs, resources, saved_views, uploads, user_menu_actions,
+    resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
@@ -156,6 +156,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route
                     .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>)
                     .middleware(HandlePrecognitiveRequests);
+                route.post("/{resource}/undo/{id}", undo::store::<U>);
+                route.delete("/{resource}/undo/{id}", undo::destroy::<U>);
                 route
                     .post("/{resource}/actions/{action}", resource_action_runs::store::<U>)
                     .middleware(HandlePrecognitiveRequests);

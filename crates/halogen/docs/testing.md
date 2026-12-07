@@ -1509,6 +1509,63 @@ async fn an_admin_downloads_a_fee_statement_once(app: Application) -> laravel::R
 }
 ```
 
+### Undoing a run
+
+The toast of an [undoable](actions.md#undoing-a-run) run offers its undo, whose URL `undo_url()` reads from the page that the run leads to, and panics when no toast offers one. Post to it as the user who ran the action, and assert on the toast of the page that it goes back to. The run's write events must reach the panel's listener for the run to offer an undo, so a test that fakes the events starts the fake after the run, as this one does to record the undo's `RecordUpdated`:
+
+```rust,no_run,test_harness
+use app::admin::actions::{ApproveSelected, MarkAsSpam};
+use app::admin::resources::CommentResource;
+use app::models::{Comment, CommentStatus, User};
+use halogen::events::RecordUpdated;
+use halogen::testing::prelude::*;
+use halogen::{Notification, Status};
+use laravel::event;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn an_undo_keeps_a_comment_changed_since(app: Application) -> laravel::Result<()> {
+    let moderator = User::factory().moderator().create().await?;
+    let colleague = User::factory().editor().create().await?;
+    let kept = Comment::factory().status(CommentStatus::Pending).create().await?;
+    let undone = Comment::factory().status(CommentStatus::Pending).create().await?;
+
+    let undo = app
+        .halogen()
+        .call_bulk_action::<CommentResource, ApproveSelected>([kept.id, undone.id], ())
+        .acting_as(&moderator)
+        .from("/admin/comments")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .undo_url();
+    app.halogen()
+        .call_action::<CommentResource, MarkAsSpam>(kept.id, ())
+        .acting_as(&colleague)
+        .await
+        .assert_redirect();
+
+    let events = event::fake();
+    app.post(&undo)
+        .acting_as(&moderator)
+        .from("/admin/comments")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notification(
+            Notification::new("Undone.")
+                .status(Status::Warning)
+                .body("1 comment changed since and was kept."),
+        );
+    assert_eq!(Comment::find_or_fail(undone.id).await?.status, CommentStatus::Pending);
+    events.assert_dispatched_times::<RecordUpdated>(1);
+    app.post(&undo).acting_as(&moderator).await.assert_not_found();
+    Ok(())
+}
+```
+
+An undo works once, for the user who ran the action, so a second post, another user's, one after `app.delete(&undo)`, which is what a toast that closes without its Undo sends, and one after ten minutes, which the framework's `travel` reaches, answer `404`.
+
 ### Opening an action from a link
 
 A resource's `action_url::<A>(&key)` addresses the list that [opens the action's modal](actions.md#linking-to-an-action) on one record. Visit it, reload the `actionModal` prop as the modal does when it opens, and assert on what the modal shows; a user whom the action refuses gets no modal:
@@ -1922,7 +1979,7 @@ async fn a_save_dispatches_its_changes(app: Application) -> laravel::Result<()> 
 }
 ```
 
-Write events are dispatched within the panel's transaction and reach the fake on commit, so nothing is recorded for a write that a hook rolled back. Neither does a save without changes, such as the autosave of a form nobody touched, dispatch `RecordUpdated`, as the framework's `events.assert_not_dispatched::<RecordUpdated>()` confirms.
+Write events are dispatched within the panel's transaction and reach the fake on commit, so nothing is recorded for a write that a hook rolled back. Neither does a save without changes, such as the autosave of a form nobody touched, dispatch `RecordUpdated`, as the framework's `events.assert_not_dispatched::<RecordUpdated>()` confirms. While the fake records them, no listener hears the events, the panel's own included, so a run under the fake offers no [undo](#undoing-a-run).
 
 ## Security events
 
