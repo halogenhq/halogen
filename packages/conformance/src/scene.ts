@@ -6,10 +6,12 @@ import type {
     Operation,
     OptionLabels,
     RecordActionState,
+    RecordGroup,
     RenderHook,
     RenderHookComponent,
     Resource,
     ResourceRecord,
+    TableQuery,
     Widget,
     Width,
 } from '@halogenhq/core';
@@ -17,7 +19,8 @@ import type {
 /**
  * The page's props beside a form's, an infolist's or a list's schema: the entries' URLs, the labels of the options
  * that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user,
- * and the endpoint that a live field sends the form's state to.
+ * and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first
+ * page and the page size, the groups of its records, and how many records each tab with a badge keeps.
  */
 export type SceneProps = {
     entryUrls?: Record<string, string>;
@@ -25,6 +28,9 @@ export type SceneProps = {
     errors?: Record<string, string>;
     formActions?: Record<string, RecordActionState>;
     live?: LiveEndpoint;
+    query?: Partial<TableQuery>;
+    groups?: RecordGroup[];
+    tabCounts?: Record<string, number>;
 };
 
 /** A resource's form, on the page of `operation`, over `record`. */

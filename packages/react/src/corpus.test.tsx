@@ -148,7 +148,7 @@ function FormPage({ scene }: { scene: FormScene }) {
 }
 
 /** The list page of the scene's resource, or a relation manager's table when it has header actions. */
-function ListPage({ scene: { resource, records } }: { scene: ListScene }) {
+function ListPage({ scene: { resource, records, props } }: { scene: ListScene }) {
     const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
     const each = <T,>(value: (record: ResourceRecord) => T) =>
         Object.fromEntries(records.map((record) => [key(record), value(record)]));
@@ -168,12 +168,14 @@ function ListPage({ scene: { resource, records } }: { scene: ListScene }) {
     );
     const query: TableQuery = {
         search: null,
-        sort: null,
-        descending: false,
+        searchColumns: {},
+        sort: [],
+        group: null,
         page: 1,
         cursor: null,
         perPage: resource.table.defaultPaginationPageOption || 10,
         filters: {},
+        ...props?.query,
     };
     const paginator = {
         data: records,
@@ -212,6 +214,8 @@ function ListPage({ scene: { resource, records } }: { scene: ListScene }) {
             bulkActions={bulkActions}
             toolbarStates={toolbarStates}
             query={query}
+            groups={props?.groups}
+            tabCounts={props?.tabCounts}
         />
     );
 }

@@ -1,4 +1,13 @@
-import type { Alignment, Breakpoint, Breakpoints, Column, ColumnLayout, ResourceRecord } from '@halogenhq/core';
+import type {
+    Alignment,
+    Breakpoint,
+    Breakpoints,
+    Column,
+    ColumnLayout,
+    ResourceRecord,
+    SortLevel,
+} from '@halogenhq/core';
+import { levelParam } from '@halogenhq/core/table';
 import { cn } from 'cn';
 import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import * as grid from '@/components/fields/grid';
@@ -208,17 +217,19 @@ function CardPanel({
 
 type SortProps = {
     columns: Column[];
-    /** The sorted column, if any, and its direction. */
-    sort: string | null | undefined;
-    descending: boolean;
+    /** The levels that the list is sorted by, in turn. */
+    sort: SortLevel[];
     /** Whether the list has a default sort, which a list that the user stops sorting goes back to. */
     hasDefault: boolean;
     /** Sorts by `sort`, as the query string writes it (`-name` descending), or by default. */
     onChange: (sort: string | undefined) => void;
 };
 
-/** What sorts a list of cards, which has no headers to sort by: each sortable column, ascending or descending. */
-export function CardsSort({ columns, sort, descending, hasDefault, onChange }: SortProps) {
+/**
+ * What sorts a list of cards, which has no headers to sort by: each sortable column, ascending or descending. A sort of
+ * several levels shows none of them.
+ */
+export function CardsSort({ columns, sort, hasDefault, onChange }: SortProps) {
     const t = useTranslator();
     const sortable = columns.filter((column) => column.sortable);
     if (sortable.length === 0) return null;
@@ -229,7 +240,7 @@ export function CardsSort({ columns, sort, descending, hasDefault, onChange }: S
             { value: `-${column.name}`, label: t('table.sort.descending', { label: column.label }) },
         ]),
     ];
-    const value = sort ? `${descending ? '-' : ''}${sort}` : '';
+    const value = sort.length === 1 ? levelParam(sort[0]) : '';
     return (
         <Select items={items} value={value} onValueChange={(next) => onChange(next || undefined)}>
             <SelectTrigger aria-label={t('table.sort.label')} className="w-full sm:w-auto">

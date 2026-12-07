@@ -3071,6 +3071,95 @@ fn table_chrome() -> Vec<Value> {
     ]
 }
 
+fn table_query() -> Vec<Value> {
+    let grouped = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title).sortable(),
+            TextColumn::new(Post::status).sortable(),
+        ))
+        .groups([halogen::table::Group::new(Post::status).label("Status").collapsible()])
+        .to_schema();
+    vec![
+        with_props(
+            list(
+                "a list grouped by status under collapsible group rows, sorted by two columns in turn",
+                grouped.clone(),
+                posts(),
+                vec![
+                    role("button", "Published"),
+                    role("button", "Draft"),
+                    role_named("combobox", "table.group.label"),
+                    role("columnheader", "Title"),
+                    text("Rust in production"),
+                ],
+            ),
+            json!({
+                "query": {
+                    "group": { "name": "status", "descending": true },
+                    "sort": [{ "name": "status", "descending": false }, { "name": "title", "descending": true }],
+                },
+                "groups": [
+                    { "key": "published", "title": "Published", "start": 0, "count": 1 },
+                    { "key": "draft", "title": "Draft", "start": 1, "count": 1 },
+                ],
+            }),
+        ),
+        clicking(
+            with_props(
+                list(
+                    "a group row that collapses its records",
+                    grouped,
+                    posts(),
+                    vec![role("button", "Draft"), text("Draft: async traits")],
+                ),
+                json!({
+                    "query": { "group": { "name": "status", "descending": false } },
+                    "groups": [
+                        { "key": "published", "title": "Published", "start": 0, "count": 1 },
+                        { "key": "draft", "title": "Draft", "start": 1, "count": 1 },
+                    ],
+                }),
+            ),
+            role("button", "Published"),
+        ),
+        with_props(
+            list(
+                "tabs whose badges take their colors, opening on the default tab",
+                Table::<Post>::new()
+                    .columns((TextColumn::new(Post::title),))
+                    .tabs([
+                        halogen::table::Tab::new("all").label("All"),
+                        halogen::table::Tab::new("drafts")
+                            .label("Drafts")
+                            .filter(Post::status, "draft".to_owned())
+                            .badge_count()
+                            .badge_color(Color::Warning),
+                    ])
+                    .default_tab("drafts")
+                    .to_schema(),
+                posts(),
+                vec![role("tab", "All"), any("tab"), text("7")],
+            ),
+            json!({ "tabCounts": { "drafts": 7 } }),
+        ),
+        list(
+            "a search that names its columns, beside a column's search of its own",
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title).searchable(),
+                    TextColumn::new(Post::status).searchable_individually(),
+                ))
+                .search_debounce(Duration::from_millis(250))
+                .to_schema(),
+            posts(),
+            vec![
+                json!({ "role": "textbox", "name": { "message": "table.search" } }),
+                json!({ "role": "textbox", "name": { "message": "table.search_column", "replace": { "label": "Status" } } }),
+            ],
+        ),
+    ]
+}
+
 fn table_cards() -> Vec<Value> {
     let cards = || {
         Table::<Post>::new()
@@ -3625,6 +3714,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "table-cards",
             "A table's columns layout of splits, stacks and a collapsible panel, in a grid of cards.",
             table_cards(),
+        ),
+        (
+            "table-query",
+            "A table's group rows, its sort of several levels, its tabs' badge colors and default tab, and its searches.",
+            table_query(),
         ),
         (
             "table-options",

@@ -31,6 +31,7 @@ import {
     type RecordAbility,
     type RecordActionState,
     type RecordActionStates,
+    type RecordGroup,
     type Records,
     type RecordUrls,
     type Resource,
@@ -38,6 +39,16 @@ import {
     type TableQuery,
     type VerticalAlignment,
 } from '@halogenhq/core';
+import {
+    groupId,
+    groupParam,
+    groupRows,
+    groupTitle,
+    MAX_SORT_LEVELS,
+    searchDebounce,
+    searchPlaceholder,
+    sortParam,
+} from '@halogenhq/core/table';
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
@@ -77,6 +88,7 @@ import {
     useRef,
     useState,
     type CSSProperties,
+    type KeyboardEvent,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
     type RefObject,
@@ -126,6 +138,16 @@ const RowExpansion = lazy(() =>
 const DataTableTabs = lazy(() =>
     import('@/components/data-table-tabs').then((module) => ({ default: module.DataTableTabs })),
 );
+// A grouped list's group rows and the control that groups it load with the first list that has groups.
+const DataTableGroupRow = lazy(() =>
+    import('@/components/data-table-group-row').then((module) => ({ default: module.DataTableGroupRow })),
+);
+const DataTableGroupHeading = lazy(() =>
+    import('@/components/data-table-group-row').then((module) => ({ default: module.DataTableGroupHeading })),
+);
+const DataTableGroupSelect = lazy(() =>
+    import('@/components/data-table-group-row').then((module) => ({ default: module.DataTableGroupSelect })),
+);
 // The modal of a table whose rows preview their record, which loads as a row first opens it.
 const ViewModal = lazy(() =>
     import('@/components/actions/view-modal').then((module) => ({ default: module.ViewModal })),
@@ -174,6 +196,8 @@ type Props = {
     toolbarStates?: Record<string, RecordActionState>;
     headerActions?: ActionItem[];
     query: TableQuery;
+    /** The groups of the page's records, in order, when the query groups them. */
+    groups?: RecordGroup[] | null;
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
     tabCounts?: Record<string, number> | null;
     canCreate?: boolean;
@@ -184,10 +208,21 @@ type Props = {
 type Params = Record<string, FilterValue | number | undefined>;
 
 /** The props that change with the list's query: its records, and what they allow. */
-const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'recordVersions'];
+const RECORD_PROPS = ['records', 'groups', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'recordVersions'];
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */
 const TAB = 'tab';
+
+/** The query string's group, which an empty value sends to turn a default group off. */
+const GROUP = 'group';
+
+/** The name under which the inputs' searches hold the list's own, beside each column's that searches on its own. */
+const LIST_SEARCH = '';
+
+/** Whether two sets of searches search the same, a blank search counting as none. */
+function sameSearches(a: Record<string, string>, b: Record<string, string>) {
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((name) => (a[name] ?? '') === (b[name] ?? ''));
+}
 
 /** The rows a list that is loading its first records shows. */
 const SKELETON_ROWS = 5;
@@ -251,6 +286,7 @@ export function DataTable({
     toolbarStates = NO_STATES,
     headerActions = NO_ACTIONS,
     query,
+    groups,
     tabCounts,
     canCreate = false,
     queryProps = NO_QUERY_PROPS,
@@ -285,13 +321,19 @@ export function DataTable({
         records.data.some((record) => readers.some((action) => recordActions[key(record)]?.[action.name]));
     const isSelectable = (record: ResourceRecord) => readsSelection || Object.hasOwn(bulkActions, key(record));
     const selectable = records.data.some(isSelectable);
-    const [search, setSearch] = useState(query.search ?? '');
-    // The search the list was last visited with, which the input follows when a visit changes it.
-    const searched = useRef(query.search ?? '');
+    // The searches as the inputs hold them: the list's, under no name, and each column's that searches on its own.
+    const querySearches = useMemo(
+        (): Record<string, string> => ({ ...query.searchColumns, [LIST_SEARCH]: query.search ?? '' }),
+        [query.search, query.searchColumns],
+    );
+    const [searches, setSearches] = useState<Record<string, string>>(querySearches);
+    // The searches the list was last visited with, which the inputs follow when a visit changes them.
+    const searched = useRef(querySearches);
     const [loading, setLoading] = useState(false);
     const { [TAB]: tabValue, ...filters } = query.filters;
     const tabs = resource.table.tabs ?? [];
-    const tab = typeof tabValue === 'string' ? tabValue : tabs[0]?.name;
+    const tab = typeof tabValue === 'string' ? tabValue : (resource.table.defaultTab ?? tabs[0]?.name);
+    const tableGroups = resource.table.groups ?? [];
     const optionsUrl = base;
     const labels = useFilterLabels(resource.table.filters, filters, optionsUrl);
     const schemaColumns = useMemo(
@@ -385,6 +427,15 @@ export function DataTable({
         onFinish: () => setLoading(false),
     };
 
+    /** The query string of `next`'s searches, each column's that is blank sending none. */
+    const searchParams = (next: Record<string, string>): Params =>
+        Object.fromEntries(
+            Object.entries(next).map(([name, value]) => [
+                name === LIST_SEARCH ? 'search' : `search_columns[${name}]`,
+                value || undefined,
+            ]),
+        );
+
     /**
      * The list's query string with `changes`, filtered by `next`. A list whose filters the user cleared sends an empty
      * `filter[]`, as the filters' defaults would filter it otherwise; `defaults` sends none, to filter it by them again.
@@ -392,8 +443,9 @@ export function DataTable({
     const listParams = (changes: Params, next = filters, defaults = false): Params => {
         const cleared = !defaults && !Object.keys(next).length && resource.table.filters.some(hasDefault);
         const params: Params = {
-            search: query.search ?? undefined,
-            sort: query.sort ? `${query.descending ? '-' : ''}${query.sort}` : undefined,
+            ...searchParams(querySearches),
+            sort: sortParam(query.sort),
+            [GROUP]: groupParam(resource.table, query.group),
             page: query.page ?? undefined,
             per_page: query.perPage ?? undefined,
             tab: tabs.length ? tab : undefined,
@@ -401,7 +453,7 @@ export function DataTable({
             ...changes,
         };
         const data = Object.fromEntries(
-            Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
+            Object.entries(params).filter(([name, value]) => value !== undefined && (value !== '' || name === GROUP)),
         );
         return cleared ? { ...data, 'filter[]': '' } : data;
     };
@@ -435,26 +487,41 @@ export function DataTable({
     };
 
     const reset = () => {
-        searched.current = '';
-        setSearch('');
-        visit({ search: undefined, page: undefined }, {}, true);
+        const cleared = Object.fromEntries(Object.keys(searches).map((name) => [name, '']));
+        searched.current = cleared;
+        setSearches(cleared);
+        visit({ ...searchParams(cleared), page: undefined }, {}, true);
+    };
+
+    /** Searches what the inputs hold, unless the list was last visited with it. */
+    const commitSearch = (next = searches) => {
+        if (sameSearches(next, searched.current)) return;
+        searched.current = next;
+        visit({ ...searchParams(next), page: undefined });
     };
 
     useEffect(() => {
-        const current = query.search ?? '';
-        if (current === searched.current) return;
-        searched.current = current;
-        setSearch(current);
-    }, [query.search]);
+        if (sameSearches(querySearches, searched.current)) return;
+        searched.current = querySearches;
+        setSearches(querySearches);
+    }, [querySearches]);
 
+    // The inputs search as the user types, once they have been still for the table's debounce, unless the table
+    // searches as an input loses the focus.
+    const debounce = searchDebounce(resource.table);
     useEffect(() => {
-        if (search === searched.current) return;
-        const timer = setTimeout(() => {
-            searched.current = search;
-            visit({ search, page: undefined });
-        }, 300);
+        if (resource.table.searchOnBlur || sameSearches(searches, searched.current)) return;
+        const timer = setTimeout(() => commitSearch(searches), debounce);
         return () => clearTimeout(timer);
-    }, [search]);
+    }, [searches]);
+    const searchInput = (name: string) => ({
+        value: searches[name] ?? '',
+        onValueChange: (value: string) => setSearches((current) => ({ ...current, [name]: value })),
+        onBlur: resource.table.searchOnBlur ? () => commitSearch() : undefined,
+        onKeyDown: resource.table.searchOnBlur
+            ? (event: KeyboardEvent<HTMLInputElement>) => event.key === 'Enter' && commitSearch()
+            : undefined,
+    });
 
     // A list that polls reloads its records alone, so its query, and with it the selection, stays. It pauses while a
     // save is in flight, which would otherwise race it for the save's toast (see `isWriting`).
@@ -541,7 +608,7 @@ export function DataTable({
         [resource.table.columns, selectable, !!expansion, t],
     );
 
-    const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
+    const sorting: SortingState = query.sort.map((level) => ({ id: level.name, desc: level.descending }));
 
     const table = useTable({
         features,
@@ -550,7 +617,9 @@ export function DataTable({
         getRowId: key,
         enableRowSelection: (row) => isSelectable(row.original),
         manualSorting: true,
-        enableMultiSort: false,
+        // A shift-click on a header adds its column to the sort, as the next level.
+        enableMultiSort: true,
+        maxMultiSortColCount: MAX_SORT_LEVELS,
         // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only
         // flips the direction.
         enableSortingRemoval: !resource.table.defaultSort,
@@ -563,8 +632,11 @@ export function DataTable({
             rowSelection: selection.rowSelection,
         },
         onSortingChange: (updater) => {
-            const [next] = functionalUpdate(updater, sorting);
-            visit({ sort: next ? `${next.desc ? '-' : ''}${next.id}` : undefined, page: undefined });
+            const next = functionalUpdate(updater, sorting);
+            visit({
+                sort: sortParam(next.map((level) => ({ name: level.id, descending: level.desc }))),
+                page: undefined,
+            });
         },
         onColumnVisibilityChange: (updater) =>
             setLayout((current) => ({
@@ -579,13 +651,27 @@ export function DataTable({
     // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.
     const settled = useDeferredValue(true, false);
     const rows = table.getRowModel().rows;
-    const shownRows = settled ? rows : rows.slice(0, EAGER_ROWS);
+    const eagerRows = settled ? rows : rows.slice(0, EAGER_ROWS);
+    // A grouped page's rows run under their groups' rows, and a collapsed group's rows hide.
+    const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+    const runs = groupRows(eagerRows, query.group ? groups : null);
+    const isCollapsed = (group: RecordGroup | null) => !!group && !!collapsed[groupId(group)];
+    const shownRows = runs.flatMap((run) => (isCollapsed(run.group) ? [] : run.rows));
+    const rowIndexes = new Map(shownRows.map((row, index) => [row.id, index]));
     const navigation = useRowNavigation({
         count: shownRows.length,
         onToggle: (index) => {
             const row = shownRows[index];
             if (row?.getCanSelect()) row.toggleSelected();
         },
+    });
+    const groupSpec = tableGroups.find((group) => group.name === query.group?.name);
+    /** The props of a group's row or heading: its title, and whether it collapses its records. */
+    const groupProps = (group: RecordGroup) => ({
+        title: groupTitle(group, groupSpec, t),
+        collapsible: !!groupSpec?.collapsible,
+        collapsed: isCollapsed(group),
+        onToggle: () => setCollapsed((current) => ({ ...current, [groupId(group)]: !current[groupId(group)] })),
     });
 
     /** The width that a column keeps whatever its content: the one the viewer gave it, or kept as they pinned it. */
@@ -717,7 +803,9 @@ export function DataTable({
         return resource.table.striped && index % 2 === 1 ? 'bg-inset' : undefined;
     };
 
-    const narrowed = !!query.search || Object.keys(filters).length > 0;
+    const narrowed = !!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0;
+    // The columns that the viewer shows and that search on their own, each with its input beside the list's search.
+    const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
     const filtersInDropdown =
         resource.table.filters.length > 0 && inDropdown(resource.table.filters, resource.table.filtersLayout);
     const filterProps = {
@@ -738,13 +826,13 @@ export function DataTable({
 
     // The heading over each group of columns, which spans its columns that show side by side, and a cell over each
     // column outside a group, which keeps its place among the pinned ones.
-    const groups = new Map(
+    const columnGroups = new Map(
         (resource.table.columnGroups ?? []).flatMap((group) => group.columns.map((name) => [name, group] as const)),
     );
     const groupSpans: GroupSpan[] = [];
-    if (groups.size > 0 && !cards) {
+    if (columnGroups.size > 0 && !cards) {
         for (const { column } of table.getHeaderGroups()[0]?.headers ?? []) {
-            const group = groups.get(column.id);
+            const group = columnGroups.get(column.id);
             const last = groupSpans.at(-1);
             if (group && last?.group === group) last.columns += 1;
             else groupSpans.push({ id: column.id, group, column, columns: 1 });
@@ -796,16 +884,36 @@ export function DataTable({
                             className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
-                            value={search}
-                            onValueChange={setSearch}
-                            placeholder={t('table.search')}
+                            {...searchInput(LIST_SEARCH)}
+                            placeholder={searchPlaceholder(resource.table, t, panel.locale)}
                             aria-label={t('table.search')}
                             maxLength={1000}
                             className="ps-8"
                         />
                     </div>
                 )}
+                {columnSearches.map((column) => (
+                    <Input
+                        key={column.name}
+                        {...searchInput(column.name)}
+                        placeholder={t('table.search_column', { label: column.label })}
+                        aria-label={t('table.search_column', { label: column.label })}
+                        maxLength={1000}
+                        className="w-full max-w-48 min-w-0"
+                    />
+                ))}
                 <div className="ms-auto flex shrink-0 items-center gap-2">
+                    {tableGroups.length > 0 && (
+                        <Suspense>
+                            <DataTableGroupSelect
+                                groups={tableGroups}
+                                value={query.group}
+                                onChange={(group) =>
+                                    visit({ [GROUP]: groupParam(resource.table, group), page: undefined })
+                                }
+                            />
+                        </Suspense>
+                    )}
                     {filtersInDropdown && <FiltersDropdown {...filterProps} />}
                     {/* Cards have no headers to sort by. */}
                     {cards && (
@@ -813,7 +921,6 @@ export function DataTable({
                             <CardsSort
                                 columns={shownColumns}
                                 sort={query.sort}
-                                descending={query.descending}
                                 hasDefault={!!resource.table.defaultSort}
                                 onChange={(sort) => visit({ sort, page: undefined })}
                             />
@@ -876,56 +983,69 @@ export function DataTable({
                 <RowsContext value={rowsContext}>
                     {rows.length ? (
                         <Suspense fallback={cardsLoading}>
-                            <DataTableCards
-                                label={heading ?? resource.navigationLabel}
-                                records={shownRows.map((row) => row.original)}
-                                recordKey={key}
-                                columns={shownColumns}
-                                layout={columnsLayout}
-                                grid={resource.table.contentGrid}
-                                linkColumn={linkColumn}
-                                cell={(column, record) => (
-                                    <DataCell column={column} value={record[column.name]} record={record} />
-                                )}
-                                leading={(record) => {
-                                    const row = rowsByKey.get(key(record));
-                                    return row?.getCanSelect() ? <SelectRowCheckbox row={row} /> : null;
-                                }}
-                                trailing={(record) => (
-                                    <>
-                                        {expansion && rowsContext.expandToggle(record)}
-                                        {rowsContext.actions(record)}
-                                    </>
-                                )}
-                                below={(record) =>
-                                    expansion &&
-                                    expanded[key(record)] && (
-                                        <Suspense>
-                                            <RowExpansion
-                                                id={expansionId(key(record))}
-                                                infolist={expansion}
-                                                url={base}
-                                                recordKey={key(record)}
-                                                title={recordTitle(resource, record)}
-                                            />
-                                        </Suspense>
-                                    )
-                                }
-                                cardProps={(record) => {
-                                    const row = rowsByKey.get(key(record));
-                                    return {
-                                        'data-state': row?.getIsSelected() ? 'selected' : undefined,
-                                        className: cn(
-                                            rowTint(record, 0),
-                                            clicks(record, !!row?.getCanSelect()) && 'cursor-pointer',
-                                        ),
-                                    };
-                                }}
-                                onClick={(event, record) =>
-                                    clickRow(event, record, () => rowsByKey.get(key(record))?.toggleSelected())
-                                }
-                                loading={loading}
-                            />
+                            {runs.map((run, index) => (
+                                <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
+                                    {run.group && <DataTableGroupHeading {...groupProps(run.group)} />}
+                                    {!isCollapsed(run.group) && (
+                                        <DataTableCards
+                                            label={
+                                                run.group
+                                                    ? groupTitle(run.group, groupSpec, t)
+                                                    : (heading ?? resource.navigationLabel)
+                                            }
+                                            records={run.rows.map((row) => row.original)}
+                                            recordKey={key}
+                                            columns={shownColumns}
+                                            layout={columnsLayout}
+                                            grid={resource.table.contentGrid}
+                                            linkColumn={linkColumn}
+                                            cell={(column, record) => (
+                                                <DataCell column={column} value={record[column.name]} record={record} />
+                                            )}
+                                            leading={(record) => {
+                                                const row = rowsByKey.get(key(record));
+                                                return row?.getCanSelect() ? <SelectRowCheckbox row={row} /> : null;
+                                            }}
+                                            trailing={(record) => (
+                                                <>
+                                                    {expansion && rowsContext.expandToggle(record)}
+                                                    {rowsContext.actions(record)}
+                                                </>
+                                            )}
+                                            below={(record) =>
+                                                expansion &&
+                                                expanded[key(record)] && (
+                                                    <Suspense>
+                                                        <RowExpansion
+                                                            id={expansionId(key(record))}
+                                                            infolist={expansion}
+                                                            url={base}
+                                                            recordKey={key(record)}
+                                                            title={recordTitle(resource, record)}
+                                                        />
+                                                    </Suspense>
+                                                )
+                                            }
+                                            cardProps={(record) => {
+                                                const row = rowsByKey.get(key(record));
+                                                return {
+                                                    'data-state': row?.getIsSelected() ? 'selected' : undefined,
+                                                    className: cn(
+                                                        rowTint(record, 0),
+                                                        clicks(record, !!row?.getCanSelect()) && 'cursor-pointer',
+                                                    ),
+                                                };
+                                            }}
+                                            onClick={(event, record) =>
+                                                clickRow(event, record, () =>
+                                                    rowsByKey.get(key(record))?.toggleSelected(),
+                                                )
+                                            }
+                                            loading={loading}
+                                        />
+                                    )}
+                                </Fragment>
+                            ))}
                         </Suspense>
                     ) : loading ? (
                         cardsLoading
@@ -994,6 +1114,16 @@ export function DataTable({
                                             >
                                                 <table.FlexRender header={header} />
                                                 <SortIcon direction={header.column.getIsSorted()} />
+                                                {/* Each level's place in the sort, for the eye: ARIA gives
+                                                `aria-sort` to one header at a time, the first level's. */}
+                                                {sorting.length > 1 && header.column.getIsSorted() && (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="text-xs text-muted-foreground tabular-nums"
+                                                    >
+                                                        {header.column.getSortIndex() + 1}
+                                                    </span>
+                                                )}
                                             </Button>
                                         ) : (
                                             <table.FlexRender header={header} />
@@ -1011,7 +1141,10 @@ export function DataTable({
                                                 style={cellStyle(header.column)}
                                                 aria-sort={
                                                     header.column.getCanSort()
-                                                        ? ariaSort(header.column.getIsSorted())
+                                                        ? ariaSort(
+                                                              header.column.getSortIndex() === 0 &&
+                                                                  header.column.getIsSorted(),
+                                                          )
                                                         : undefined
                                                 }
                                             >
@@ -1034,82 +1167,121 @@ export function DataTable({
                         >
                             <RowsContext value={rowsContext}>
                                 {rows.length ? (
-                                    shownRows.map((row, index) => {
-                                        const tint = rowTint(row.original, index);
-                                        const shown = expansion && expanded[row.id];
-                                        return (
-                                            <Fragment key={row.id}>
-                                                {/* The row whose link was followed shows as chosen while its page loads.
-                                                The row takes the focus, which the arrow keys move along the rows. */}
-                                                <TableRow
-                                                    data-record-row=""
-                                                    data-state={row.getIsSelected() ? 'selected' : undefined}
-                                                    aria-selected={row.getCanSelect() ? row.getIsSelected() : undefined}
-                                                    {...navigation.rowProps(index)}
-                                                    onMouseDown={(event) =>
-                                                        clickRow(event, row.original, () => row.toggleSelected())
-                                                    }
-                                                    onMouseUp={(event) =>
-                                                        clickRow(event, row.original, () => row.toggleSelected())
-                                                    }
-                                                    onClick={(event) =>
-                                                        clickRow(event, row.original, () => row.toggleSelected())
-                                                    }
-                                                    className={cn(
-                                                        'group/row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle has-[[data-row-link]]:cursor-pointer',
-                                                        tint,
-                                                        clicks(row.original, row.getCanSelect()) && 'cursor-pointer',
-                                                    )}
-                                                >
-                                                    {row.getVisibleCells().map((cell) => (
-                                                        <TableCell
-                                                            key={cell.id}
-                                                            data-column={
-                                                                schemaColumns.has(cell.column.id)
-                                                                    ? cell.column.id
-                                                                    : undefined
-                                                            }
-                                                            {...pinnedProps(cell.column)}
-                                                            className={cn(
-                                                                cellClassName(cell.column),
-                                                                pinnedClassName(
-                                                                    cell.column,
-                                                                    'z-1',
-                                                                    cn(PINNED_CELL, tint),
-                                                                ),
-                                                            )}
-                                                            style={cellStyle(cell.column)}
-                                                        >
-                                                            <Fixed
-                                                                width={
-                                                                    schemaColumns.has(cell.column.id)
-                                                                        ? fixedWidth(cell.column)
-                                                                        : undefined
-                                                                }
+                                    runs.map((run, runIndex) => (
+                                        <Fragment key={run.group ? groupId(run.group) : `rows-${runIndex}`}>
+                                            {run.group && (
+                                                <Suspense
+                                                    fallback={
+                                                        <TableRow className="hover:bg-transparent">
+                                                            <TableCell
+                                                                colSpan={visibleColumns}
+                                                                className="h-10 bg-inset"
                                                             >
-                                                                <table.FlexRender cell={cell} />
-                                                            </Fixed>
-                                                        </TableCell>
-                                                    ))}
-                                                </TableRow>
-                                                {shown && (
-                                                    <TableRow className="hover:bg-transparent">
-                                                        <TableCell colSpan={visibleColumns} className="p-0">
-                                                            <Suspense>
-                                                                <RowExpansion
-                                                                    id={expansionId(row.id)}
-                                                                    infolist={expansion}
-                                                                    url={base}
-                                                                    recordKey={row.id}
-                                                                    title={recordTitle(resource, row.original)}
-                                                                />
-                                                            </Suspense>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                )}
-                                            </Fragment>
-                                        );
-                                    })
+                                                                {groupTitle(run.group, groupSpec, t)}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    }
+                                                >
+                                                    <DataTableGroupRow
+                                                        columns={visibleColumns}
+                                                        {...groupProps(run.group)}
+                                                    />
+                                                </Suspense>
+                                            )}
+                                            {!isCollapsed(run.group) &&
+                                                run.rows.map((row) => {
+                                                    const index = rowIndexes.get(row.id) ?? 0;
+                                                    const tint = rowTint(row.original, index);
+                                                    const shown = expansion && expanded[row.id];
+                                                    return (
+                                                        <Fragment key={row.id}>
+                                                            {/* The row whose link was followed shows as chosen while its page loads.
+                                                The row takes the focus, which the arrow keys move along the rows. */}
+                                                            <TableRow
+                                                                data-record-row=""
+                                                                data-state={
+                                                                    row.getIsSelected() ? 'selected' : undefined
+                                                                }
+                                                                aria-selected={
+                                                                    row.getCanSelect() ? row.getIsSelected() : undefined
+                                                                }
+                                                                {...navigation.rowProps(index)}
+                                                                onMouseDown={(event) =>
+                                                                    clickRow(event, row.original, () =>
+                                                                        row.toggleSelected(),
+                                                                    )
+                                                                }
+                                                                onMouseUp={(event) =>
+                                                                    clickRow(event, row.original, () =>
+                                                                        row.toggleSelected(),
+                                                                    )
+                                                                }
+                                                                onClick={(event) =>
+                                                                    clickRow(event, row.original, () =>
+                                                                        row.toggleSelected(),
+                                                                    )
+                                                                }
+                                                                className={cn(
+                                                                    'group/row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle has-[[data-row-link]]:cursor-pointer',
+                                                                    tint,
+                                                                    clicks(row.original, row.getCanSelect()) &&
+                                                                        'cursor-pointer',
+                                                                )}
+                                                            >
+                                                                {row.getVisibleCells().map((cell) => (
+                                                                    <TableCell
+                                                                        key={cell.id}
+                                                                        data-column={
+                                                                            schemaColumns.has(cell.column.id)
+                                                                                ? cell.column.id
+                                                                                : undefined
+                                                                        }
+                                                                        {...pinnedProps(cell.column)}
+                                                                        className={cn(
+                                                                            cellClassName(cell.column),
+                                                                            pinnedClassName(
+                                                                                cell.column,
+                                                                                'z-1',
+                                                                                cn(PINNED_CELL, tint),
+                                                                            ),
+                                                                        )}
+                                                                        style={cellStyle(cell.column)}
+                                                                    >
+                                                                        <Fixed
+                                                                            width={
+                                                                                schemaColumns.has(cell.column.id)
+                                                                                    ? fixedWidth(cell.column)
+                                                                                    : undefined
+                                                                            }
+                                                                        >
+                                                                            <table.FlexRender cell={cell} />
+                                                                        </Fixed>
+                                                                    </TableCell>
+                                                                ))}
+                                                            </TableRow>
+                                                            {shown && (
+                                                                <TableRow className="hover:bg-transparent">
+                                                                    <TableCell colSpan={visibleColumns} className="p-0">
+                                                                        <Suspense>
+                                                                            <RowExpansion
+                                                                                id={expansionId(row.id)}
+                                                                                infolist={expansion}
+                                                                                url={base}
+                                                                                recordKey={row.id}
+                                                                                title={recordTitle(
+                                                                                    resource,
+                                                                                    row.original,
+                                                                                )}
+                                                                            />
+                                                                        </Suspense>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )}
+                                                        </Fragment>
+                                                    );
+                                                })}
+                                        </Fragment>
+                                    ))
                                 ) : loading ? (
                                     <SkeletonRows
                                         rows={SKELETON_ROWS}
