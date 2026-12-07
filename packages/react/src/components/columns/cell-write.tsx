@@ -1,7 +1,7 @@
 import {
     afterRequests,
     resourceCacheTag,
-    withRecordValue,
+    withRecordPatch,
     type Column,
     type JsonValue,
     type Records,
@@ -48,13 +48,9 @@ export function cellWrite(edit: CellEdit, column: Column): CellWrite {
                         column.withoutOptimistic === true
                             ? undefined
                             : (props) => ({
-                                  records: withRecordValue(
-                                      props.records as Records,
-                                      edit.keyName,
-                                      edit.key,
-                                      column.name,
-                                      value,
-                                  ),
+                                  records: withRecordPatch(props.records as Records, edit.keyName, edit.key, {
+                                      [column.name]: value,
+                                  }),
                               }),
                     onError: (errors) => onError(errors[column.name] ?? Object.values(errors)[0] ?? ''),
                 },

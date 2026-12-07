@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { http, HttpNetworkError } from '@inertiajs/core';
 import { describe, expect, it } from 'vitest';
-import { afterRequests, afterWrites, isRequesting, isWriting, withRecordValue } from './writes';
+import { afterRequests, afterWrites, isRequesting, isWriting, withRecordPatch } from './writes';
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
@@ -69,7 +69,7 @@ describe('afterRequests', () => {
     });
 });
 
-describe('withRecordValue', () => {
+describe('withRecordPatch', () => {
     it('changes the one record whose key matches, and keeps the page', () => {
         const records = {
             data: [
@@ -78,7 +78,7 @@ describe('withRecordValue', () => {
             ],
             total: 2,
         };
-        const changed = withRecordValue(records, 'id', '2', 'status', 'approved');
+        const changed = withRecordPatch(records, 'id', '2', { status: 'approved' });
         expect(changed).toEqual({
             data: [
                 { id: 1, status: 'pending' },

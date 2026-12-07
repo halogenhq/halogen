@@ -11339,7 +11339,13 @@ authorizationNotification?: string | null,
  * The record's version as the page or the row shows it, which the run of an action that
  * requires one sends back as `?version=`: an integer, or text.
  */
-version?: number | string, };
+version?: number | string,
+/**
+ * The values that the record's row shows at once, by column name, as the action runs, until the
+ * server answers: what the action writes, for an optimistic action. A refused run puts the row
+ * back.
+ */
+optimistic?: { [key in string]: JsonValue } | null, };
 
 /**
  * How a bulk action's run went on each selected record, which the page receives in the run's

@@ -1,10 +1,13 @@
 use std::any::{Any, TypeId};
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::Access;
 use laravel::rate_limit::Limit;
 use laravel::routing::RouteModel;
 use laravel::time::ExactDuration;
+use serde::Serialize;
+use serde_json::{Map, Value};
 
 use super::builtin::Replica;
 use super::bulk::Titles;
@@ -34,12 +37,55 @@ pub(super) struct Fill<M, I> {
 /// A value that an action reads from a record.
 type FromRecord<M, T> = dyn Fn(&M) -> T + Send + Sync;
 
-/// How a record action shows on each record: its label, icon, color and badge, from the record.
+/// The values that a record's row shows at once as an [`optimistic`](ActionDefinition::optimistic)
+/// action runs on it, by column, before the server answers: what the action writes, as
+/// `RowPatch::new().set(Comment::status, CommentStatus::Approved)`. Each value is the column's
+/// Rust type, which the row holds as the record's JSON does.
+pub struct RowPatch<M> {
+    values: Map<String, Value>,
+    model: PhantomData<fn(&M)>,
+}
+
+impl<M> RowPatch<M> {
+    /// A patch that changes nothing yet.
+    pub fn new() -> Self {
+        Self {
+            values: Map::new(),
+            model: PhantomData,
+        }
+    }
+
+    /// Shows `value` in `column`.
+    ///
+    /// # Panics
+    ///
+    /// When `value` doesn't serialize to JSON, as a map with keys other than strings doesn't.
+    pub fn set<C>(mut self, column: C, value: impl Into<C::Value>) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: Serialize,
+    {
+        let value = serde_json::to_value(value.into())
+            .unwrap_or_else(|error| panic!("the row patch's `{}` isn't JSON: {error}", column.name()));
+        self.values.insert(column.name().to_owned(), value);
+        self
+    }
+}
+
+impl<M> Default for RowPatch<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// How a record action shows on each record: its label, icon, color and badge, and the values that
+/// its row shows as it runs, from the record.
 pub(super) struct PerRecord<M> {
     label: Option<Box<FromRecord<M, Label>>>,
     icon: Option<Box<FromRecord<M, Icon>>>,
     color: Option<Box<FromRecord<M, Color>>>,
     badge: Option<Box<FromRecord<M, Option<Badge>>>>,
+    optimistic: Option<Box<FromRecord<M, RowPatch<M>>>>,
 }
 
 impl<M> Default for PerRecord<M> {
@@ -49,16 +95,21 @@ impl<M> Default for PerRecord<M> {
             icon: None,
             color: None,
             badge: None,
+            optimistic: None,
         }
     }
 }
 
 impl<M> PerRecord<M> {
     fn is_set(&self) -> bool {
-        self.label.is_some() || self.icon.is_some() || self.color.is_some() || self.badge.is_some()
+        self.label.is_some()
+            || self.icon.is_some()
+            || self.color.is_some()
+            || self.badge.is_some()
+            || self.optimistic.is_some()
     }
 
-    /// Sets the trigger's keys of `state` that the action takes from `record`.
+    /// Sets the keys of `state` that the action takes from `record`.
     pub(super) fn apply(&self, record: &M, state: &mut schema::RecordActionState) {
         state.label = self.label.as_ref().map(|label| label(record).text());
         state.icon = self.icon.as_ref().map(|icon| icon(record));
@@ -68,6 +119,7 @@ impl<M> PerRecord<M> {
             .as_ref()
             .and_then(|badge| badge(record))
             .map(Badge::into_schema);
+        state.optimistic = self.optimistic.as_ref().map(|patch| patch(record).values);
     }
 }
 
@@ -560,7 +612,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
                 && self.selected_records.is_none(),
             "the action `{name}` has no one record for `fill`, `content`, `modal_heading_with`, \
              `modal_description_with`, `extra_footer_action`, `label_with`, `icon_with`, `color_with`, \
-             `badge_with` or `access_selected_records`: only a record action has one",
+             `badge_with`, `optimistic` or `access_selected_records`: only a record action has one",
         );
         let mut action = schema::Action {
             name: name.to_owned(),
@@ -580,6 +632,28 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self.trigger.apply(&mut action, label);
         self.modal.apply(&mut action);
         action
+    }
+}
+
+impl<M: 'static> ActionDefinition<M, ()> {
+    /// Shows the run's outcome in the record's row at once, before the server answers, as
+    /// `patch` gives it for the record: what the action writes, such as a comment's status. A
+    /// modal closes as the run starts. A run that the server refuses, such as for the policy or for
+    /// a record that changed since the row showed it, puts the row back and shows the refusal's
+    /// toast; a run that goes through shows the record as saved.
+    ///
+    /// ```ignore
+    /// definition.optimistic(|_comment| RowPatch::new().set(Comment::status, CommentStatus::Approved))
+    /// ```
+    ///
+    /// The run carries the row's version, as [`requires_version`](Self::requires_version) has it,
+    /// so a patch never stands for a record that someone else changed. An action with input has
+    /// fields whose errors keep its modal open, so only an action without input shows its outcome
+    /// at once, and only a record action has a row.
+    pub fn optimistic(mut self, patch: impl Fn(&M) -> RowPatch<M> + Send + Sync + 'static) -> Self {
+        self.per_record.optimistic = Some(Box::new(patch));
+        self.requires_version = true;
+        self
     }
 }
 
@@ -682,6 +756,36 @@ mod tests {
         let _ = ActionDefinition::<(), ()>::new()
             .label_with(|()| "Pin")
             .to_schema("pin");
+    }
+
+    struct Status;
+
+    impl ModelColumn<()> for Status {
+        type Value = String;
+
+        fn name(&self) -> &'static str {
+            "status"
+        }
+    }
+
+    #[test]
+    fn an_optimistic_action_patches_its_row_and_carries_the_version() {
+        let definition = ActionDefinition::<(), ()>::new().optimistic(|()| RowPatch::new().set(Status, "approved"));
+        assert!(definition.requires_version);
+        let mut state = schema::RecordActionState::default();
+        definition.per_record.apply(&(), &mut state);
+        assert_eq!(
+            state.optimistic.map(Value::Object),
+            Some(json!({ "status": "approved" }))
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "only a record action has one")]
+    fn only_a_record_action_shows_its_outcome_at_once() {
+        let _ = ActionDefinition::<(), ()>::new()
+            .optimistic(|()| RowPatch::new().set(Status, "spam"))
+            .to_schema("mark-as-spam");
     }
 
     #[test]

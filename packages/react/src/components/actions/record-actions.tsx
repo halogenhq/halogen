@@ -1,10 +1,12 @@
 import {
     recordTitle,
+    withRecordPatch,
     type Action,
     type ActionGroup,
     type ActionItem,
     type ActionView,
     type RecordActionState,
+    type Records,
     type Resource,
     type ResourceRecord,
     type Translator,
@@ -181,10 +183,30 @@ export function recordActionRun(
         const denial = states[action.name]?.authorizationNotification;
         if (denial) return void toast({ status: 'danger', title: denial });
         const field = action.selectedRecordsField;
-        const options = { ...wording(action, resource, record, t), version: states[action.name]?.version };
+        const options = {
+            ...wording(action, resource, record, t),
+            version: states[action.name]?.version,
+            optimistic: optimisticRow(resource, record, states[action.name]?.optimistic),
+        };
         runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected } } : options);
     };
     return { states, url, run };
+}
+
+/**
+ * What a page shows of `record` at once as an optimistic action runs on it: its row in the page's list, with `patch`
+ * over its values, and nothing on a page that lists no records, such as its View page.
+ */
+function optimisticRow(
+    resource: Resource,
+    record: ResourceRecord,
+    patch: RecordActionState['optimistic'],
+): RunOptions['optimistic'] {
+    if (!patch) return undefined;
+    const keyName = resource.recordRouteKeyName;
+    const key = String(record[keyName]);
+    return (props) =>
+        props.records ? { records: withRecordPatch(props.records as Records, keyName, key, patch) } : undefined;
 }
 
 /** `states`, with each shown action that reads the selection disabled while nothing is selected. */

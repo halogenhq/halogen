@@ -211,6 +211,71 @@ describe('RecordActions', () => {
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/publish?version=3', {}, expect.anything());
     });
 
+    it('shows the outcome of an optimistic action on its row at once, with the version the row showed', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
+        renderActions([approve], { approve: { optimistic: { status: 'approved' }, version: 3 } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+        });
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/1/actions/approve?version=3',
+            {},
+            expect.objectContaining({ invalidateCacheTags: 'halogen:posts', optimistic: expect.any(Function) }),
+        );
+        const { optimistic } = post.mock.calls[0][2]!;
+        const records = {
+            data: [
+                { id: 1, status: 'pending' },
+                { id: 2, status: 'pending' },
+            ],
+        };
+        expect(optimistic!({ records } as never)).toEqual({
+            records: {
+                data: [
+                    { id: 1, status: 'approved' },
+                    { id: 2, status: 'pending' },
+                ],
+            },
+        });
+        expect(optimistic!({} as never)).toBeUndefined();
+    });
+
+    it("stays on the page with the policy's refusal as a toast when the server refuses an optimistic run", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
+        renderActions([approve], { approve: { optimistic: { status: 'approved' } } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+        });
+        const { onHttpException } = post.mock.calls[0][2]!;
+        const data = { props: { translations: {}, error: { status: 403, message: 'Only moderators approve.' } } };
+        expect(onHttpException!({ status: 403, data } as never)).toBe(false);
+        expect(toast).toHaveBeenCalledWith({
+            status: 'danger',
+            title: 'errors.forbidden',
+            body: 'Only moderators approve.',
+        });
+    });
+
+    it('closes the confirmation of an optimistic action as its run starts', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([publish], { publish: { optimistic: { status: 'published' } } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+        });
+        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
+        await act(async () => {
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+        });
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/1/actions/publish',
+            {},
+            expect.objectContaining({ optimistic: expect.any(Function) }),
+        );
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    });
+
     it('opens a slide-over with the modal heading, description, fields and submit label', async () => {
         renderActions([changeAuthor], { 'change-author': {} });
         await act(async () => {

@@ -109,8 +109,8 @@ pub use self::bulk::{
     BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
     BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
 };
-pub use self::definition::ActionDefinition;
 pub(crate) use self::definition::RateLimit;
+pub use self::definition::{ActionDefinition, RowPatch};
 use self::definition::{Authorization, Denied, Fill, PerRecord, RecordFn};
 pub use self::form_action::{ClientAction, FormAction};
 pub use self::group::ActionGroup;
