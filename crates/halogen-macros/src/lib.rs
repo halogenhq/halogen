@@ -13,6 +13,7 @@ mod options;
 mod page;
 mod relation_manager;
 mod resource;
+mod row;
 
 use proc_macro::TokenStream;
 
@@ -104,6 +105,20 @@ pub fn action(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(Input)]
 pub fn input(item: TokenStream) -> TokenStream {
     input::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Derives `halogen::table::Row` for a row of a table that a `TableSource` fills, such as the crawl
+/// errors that an API reports, rather than a model's query.
+///
+/// Each field gets a typed key, an associated constant of the field's name, which the table's columns
+/// and filters take as their column: `TextColumn::new(CrawlError::url)` for the field `url`. The field
+/// marked `#[row(key)]` tells the rows apart, and every sort of the table ends with it, so that rows
+/// whose sorted values tie keep one order from page to page.
+#[proc_macro_derive(Row, attributes(row))]
+pub fn row(item: TokenStream) -> TokenStream {
+    row::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

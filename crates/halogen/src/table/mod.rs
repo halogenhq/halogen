@@ -7,6 +7,7 @@ pub(crate) mod filters;
 mod layout;
 mod pagination;
 pub(crate) mod search;
+mod source;
 mod tab;
 
 pub(crate) use column::column;
@@ -33,6 +34,7 @@ pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
 pub use tab::Tab;
 
 pub use crate::model_column::{RelationKey, RelationValue};
