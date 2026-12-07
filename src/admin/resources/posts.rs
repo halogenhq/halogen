@@ -14,8 +14,8 @@ use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
 use halogen::table::{
     Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
-    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, SelectFilter, Sort, Tab, Table, TernaryFilter,
-    TextColumn, TextSize,
+    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, SearchMode, SelectFilter, Sort, Tab, Table,
+    TernaryFilter, TextColumn, TextSize,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
@@ -625,7 +625,7 @@ impl PostResource {
                 .labels(Stage::options())
                 .collapsible()])
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
-            .search_placeholder("Search title, author, slug or ID")
+            .search_placeholder("Search text, author, slug or ID")
             .filters_layout(FiltersLayout::AboveContent)
             // The six choices on one row of a desk's wide screen, in two rows of three on a laptop's,
             // under the search and Columns, and "Has comments" beside the reading time's two fields on a row below.
@@ -643,7 +643,11 @@ impl PostResource {
                 })
                 .filters(["has_comments", "reading_time"]),
             ))
-            .searchable((Post::id, Post::slug))
+            // An editor finds a post by a phrase of its text, its writer, its URL or its ID, the most
+            // relevant first, among the archive's years of posts.
+            .searchable((Post::id, Post::slug, Post::excerpt, Post::content))
+            .search_mode(SearchMode::FullText)
+            .search_language("english_unaccent")
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)
