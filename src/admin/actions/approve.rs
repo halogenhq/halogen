@@ -1,16 +1,17 @@
 use halogen::entries::{Infolist, TextEntry};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding, ModelResource};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-/// Shows a comment on the website, once the moderator has read it whole in the modal, which the
-/// list's row cuts short. Its toast offers to undo it, for a comment approved by mistake.
+/// Shows a comment on the website, from the comment queue or a post's Comments page, once the
+/// moderator has read it whole in the modal, which the row cuts short. In the queue, its toast offers
+/// to undo it, for a comment approved by mistake.
 #[derive(Action)]
 pub struct Approve;
 
-impl Action<CommentResource> for Approve {
+impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
     type Input = ();
 
     fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {

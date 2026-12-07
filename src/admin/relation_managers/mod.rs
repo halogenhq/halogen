@@ -1,8 +1,10 @@
+mod comments;
 mod meetups;
 mod posts;
 mod reviews;
 mod tags;
 
+pub use comments::CommentsRelationManager;
 pub use meetups::MeetupsRelationManager;
 pub use posts::PostsRelationManager;
 pub use reviews::ReviewsRelationManager;

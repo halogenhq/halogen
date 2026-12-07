@@ -9,18 +9,19 @@ use halogen::form::{
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, Table, TernaryFilter, TextColumn};
-use halogen::{HasOptions, Icon};
+use halogen::{HasOptions, Icon, SubNavigation};
 use laravel::db::Builder;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
 use crate::admin::navigation::Desk;
+use crate::admin::pages::ContactDetailsPage;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
 
 /// The zones that the magazine's staff work in away from the Hanoi newsroom, whose own zone is the
 /// panel's.
-const TIMEZONES: [(&str, &str); 6] = [
+pub const TIMEZONES: [(&str, &str); 6] = [
     ("Asia/Singapore", "Singapore"),
     ("Asia/Tokyo", "Tokyo"),
     ("Australia/Sydney", "Sydney"),
@@ -222,5 +223,11 @@ impl StaffResource {
     /// A writer's posts and the posts they review, in tabs under the form; read-only on the View page.
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<PostsRelationManager>().add::<ReviewsRelationManager>()
+    }
+
+    /// A staff member's pages: their profile, its editing, and their contact details, which the
+    /// newsroom keeps current on a page of their own.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages.view().edit().page::<ContactDetailsPage>()
     }
 }

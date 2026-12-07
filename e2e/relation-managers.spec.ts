@@ -1,8 +1,8 @@
-// Relation managers: a staff member's Posts and Reviews tabs, and a post's Tags, its only manager, which shows as a
-// section of its own. Each table loads when it first shows, keeps its state in the page's query string under the
-// relation's name, creates and edits in a modal, and links and unlinks records. It creates a post of An Pham, the
-// seeded author, named for the run; has Minh Nguyen, the seeded editor, review it and then not; attaches the "Rust"
-// tag to it and detaches it; and deletes it.
+// Relation managers: a staff member's Posts and Reviews tabs, and a post's Tags, a page of its own in the post's
+// sub-navigation. A tab's table loads when it first shows and the Tags page's comes with the page; each keeps its state
+// in the page's query string under the relation's name, creates and edits in a modal, and links and unlinks records.
+// It creates a post of An Pham, the seeded author, named for the run; has Minh Nguyen, the seeded editor, review it and
+// then not; attaches the "Rust" tag to it and detaches it; and deletes it.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, records, test, toast } from './support';
@@ -109,13 +109,14 @@ test('relation managers on staff and posts', async ({ page, run }) => {
         .first()
         .click();
     await page.waitForURL(/\/admin\/posts\/\d+\/edit/);
-    // The post's form is long, so its Tags table loads once the section scrolls into view.
-    const tags = page.getByRole('region', { name: 'Tags' });
-    await page.waitForTimeout(500);
-    expect(partials, 'a manager below the fold waits to load').not.toContain('relationManager:tags');
-    await tags.scrollIntoViewIfNeeded();
+    // The post's tags are a page of their own, which the post's sub-navigation leads to.
+    partials.length = 0;
+    await page.getByRole('navigation', { name: 'Record pages' }).getByRole('link', { name: 'Tags' }).click();
+    await page.waitForURL(/\/admin\/posts\/\d+\/tags/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
+    const tags = page.getByRole('main');
     await tags.getByRole('button', { name: 'Attach' }).click();
-    expect(partials, 'and loads once it scrolls into view').toContain('relationManager:tags');
+    expect(partials, 'the Tags page sends its table with the page').not.toContain('relationManager:tags');
     const attach = page.getByRole('dialog');
     await attach.getByRole('combobox', { name: 'Tags' }).click();
     await page.getByRole('option', { name: 'Rust', exact: true }).click();
