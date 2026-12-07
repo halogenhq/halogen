@@ -79,7 +79,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
                 ["Newsroom", ["Posts", "New post", "Comments", "Categories", "Calendar"]],
                 ["Events", ["Meetups", "Venues"]],
                 ["Audience", ["Issues"]],
-                ["Administration", ["Staff"]],
+                ["Administration", ["Staff", "Settings"]],
             ]),
         ),
         (
