@@ -1,5 +1,6 @@
-//! The subscribers: a long list that pages by cursor and opens on the confirmed readers, the double
-//! opt-in that a new reader gets, the View page that support reads, and the list's charts.
+//! The subscribers: a long list that pages by number with links to its ends, opens on the confirmed
+//! readers and unsubscribes every bounced reader but a few at once; the double opt-in that a new
+//! reader gets, the View page that support reads, and the list's charts.
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
 use app::admin::resources::{SubscriberInput, SubscriberResource};
@@ -50,7 +51,6 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
         .assert_table_filter_exists("created_at")
         .equals("resource.table.paginationPageOptions", json!([25, 50, 100]))
         .equals("resource.table.defaultPaginationPageOption", 50)
-        .equals("resource.table.selectCurrentPageOnly", true)
         .equals("resource.table.toolbarActions.0.name", "export")
         .equals("resource.table.toolbarActions.1.name", "unsubscribe-selected")
         .equals("resource.table.toolbarActions.1.requiresConfirmation", true);
@@ -95,32 +95,66 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
 }
 
 #[laravel::test]
-async fn the_list_pages_by_cursor_without_counting(app: Application) -> laravel::Result<()> {
+async fn the_list_pages_by_number_with_links_to_its_first_and_last_pages(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     Subscriber::factory().count(26).create().await?;
-    let list = |cursor: Option<&str>| {
-        let list = app.halogen().query([("per_page", "25")]);
-        match cursor {
-            Some(cursor) => list.query([("cursor", cursor)]),
-            None => list,
-        }
-        .index::<SubscriberResource>()
-        .acting_as(&moderator)
+    let list = |page: &'static str| {
+        app.halogen()
+            .query([("per_page", "25"), ("page", page)])
+            .index::<SubscriberResource>()
+            .acting_as(&moderator)
     };
 
-    let first = list(None).await.assert_halogen();
-    first.has_count("records.data", 25).missing("records.total");
-    let next = first
-        .prop("records.next_cursor")
-        .and_then(Value::as_str)
-        .expect("a second page")
-        .to_owned();
-    list(Some(&next)).await.assert_halogen().has_count("records.data", 1);
+    list("1")
+        .await
+        .assert_halogen()
+        .has_count("records.data", 25)
+        .equals("records.total", 26)
+        .equals("records.last_page", 2)
+        .equals("resource.table.extremePaginationLinks", true);
+    list("2").await.assert_halogen().has_count("records.data", 1);
     Ok(())
 }
 
-/// The list pages by cursor, which holds the sorted columns' values, so Name sorts by the first name
-/// and the address, which every reader has, rather than by the last name, which some lack.
+/// The list's "select all" selects every reader that the filters match, and the readers deselected
+/// after it stay out of the run: support keeps two bounced readers whose mail server they are
+/// fixing, and unsubscribes the other bounced ones.
+#[laravel::test]
+async fn every_bounced_reader_but_two_is_unsubscribed_at_once(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let mut bounced = Vec::new();
+    for email in [
+        "ann@example.com",
+        "bao@example.com",
+        "chi@example.com",
+        "dung@example.com",
+    ] {
+        bounced.push(reader(email, SubscriberStatus::Bounced).await?);
+    }
+    let subscribed = reader("em@example.com", SubscriberStatus::Subscribed).await?;
+    let kept = [bounced[1].id, bounced[3].id];
+
+    app.halogen()
+        .filter(Subscriber::status, SubscriberStatus::Bounced)
+        .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(kept, ())
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let status =
+        async |id: i64| -> laravel::Result<SubscriberStatus> { Ok(Subscriber::find_or_fail(id).await?.status) };
+    for reader in &bounced {
+        let expected = match kept.contains(&reader.id) {
+            true => SubscriberStatus::Bounced,
+            false => SubscriberStatus::Unsubscribed,
+        };
+        assert_eq!(status(reader.id).await?, expected, "{}", reader.email);
+    }
+    assert_eq!(status(subscribed.id).await?, SubscriberStatus::Subscribed);
+    Ok(())
+}
+
+/// Name sorts by the first name and the address, which every reader has, rather than by the last
+/// name, which some lack, so that no reader sorts apart from the others.
 #[laravel::test]
 async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;

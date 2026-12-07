@@ -1,6 +1,7 @@
 //! Categories: found by their slug, which follows the name and keeps clear of the website's reserved
 //! paths, a name unique among the top-level sections, the parent, which never nests a section under
-//! one of its own, the accent color, the View modal and the posts count. The editors keep them.
+//! one of its own, the accent color, the View modal and the posts count, and the list that holds
+//! every section on one page, which the browser sorts and searches. The editors keep them.
 
 use app::admin::resources::CategoryResource;
 use app::models::{Category, Post, Role};
@@ -68,6 +69,29 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     app.assert_database_missing("categories", json!({ "id": first.id }))
         .await;
     app.assert_database_has("categories", json!({ "id": second.id })).await;
+    Ok(())
+}
+
+/// The list sends every section at once, without page sizes, and leaves its search to the browser:
+/// the server lists them all whatever the query string searches, and hands the search back.
+#[laravel::test]
+async fn the_list_sends_every_section_for_the_browser_to_sort_and_search(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    for index in 0..12 {
+        create!(Category::factory() { name: format!("Section {index}"), slug: format!("section-{index}") }).await?;
+    }
+
+    app.halogen()
+        .search("section 3")
+        .index::<CategoryResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("resource.table.clientSide", true)
+        .equals("resource.table.withoutPagination", true)
+        .equals("query.search", "section 3")
+        .has_count("records.data", 12)
+        .missing("records.total");
     Ok(())
 }
 

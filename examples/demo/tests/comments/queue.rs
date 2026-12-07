@@ -1,5 +1,6 @@
-//! The queue: its tabs and their counts, newest first, the exact-phrase search, the post and date
-//! filters, its empty state and polling, its rows' Markdown and reader's email, and the pending
+//! The queue: its tabs and their counts, newest first, the older comments that load as it scrolls,
+//! the exact-phrase search, the post and date filters, its empty state and polling that a moderator
+//! may pause, its rows' Markdown and reader's email, and the pending
 //! count in the sidebar, its rows that select on a click and expand to the whole comment, the spam
 //! tinted, and the status that approves on a click.
 
@@ -256,6 +257,49 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
     Ok(())
 }
 
+/// The queue loads the older comments as a moderator scrolls past the last one: each page carries the
+/// cursor of the next, and its rows, with what each allows, join those above them.
+#[laravel::test]
+async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    for _ in 0..11 {
+        pending_comment(&post).await?;
+    }
+    let list = |cursor: Option<&str>| {
+        let list = app.halogen();
+        match cursor {
+            Some(cursor) => list.query([("cursor", cursor)]),
+            None => list,
+        }
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+    };
+
+    let first = list(None).await.assert_halogen();
+    first
+        .has_count("records.data", 10)
+        .missing("records.total")
+        .equals("resource.table.infiniteScroll", true);
+    let metadata = &first.page().metadata;
+    for merged in ["records.data", "can", "recordActions", "bulkActions", "groups"] {
+        assert!(
+            metadata.merge_props.iter().any(|prop| prop == merged),
+            "{merged} merges"
+        );
+    }
+    let scroll = &metadata.scroll_props["records"].metadata;
+    assert_eq!(scroll.page_name, "cursor");
+    let next = scroll
+        .next_page
+        .as_ref()
+        .and_then(Value::as_str)
+        .expect("an older page")
+        .to_owned();
+    list(Some(&next)).await.assert_halogen().has_count("records.data", 1);
+    Ok(())
+}
+
 #[laravel::test]
 async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
@@ -272,6 +316,7 @@ async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel:
         )
         .equals("resource.table.emptyStateIcon", "message-square")
         .equals("resource.table.pollingInterval", 30_000)
+        .equals("resource.table.pollingToggle", true)
         .equals("resource.table.maxSelectableRecords", 500)
         .assert_count_table_records(0);
     Ok(())
