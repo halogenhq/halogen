@@ -817,6 +817,7 @@ Each phase of the table below brings its features to the places that its row giv
 - the Settings page's refused save, asserted through its fields' typed errors in `tests/pages/settings.rs` (P10 T10.7);
 - the Author select of a post, named by its relation, `Post::user`, rather than by its key (P52 T52.2, U42);
 - the Posts and Subscribers searches, folded for case and accents on SQLite (P45 T45.3, U23);
+- the Redirects plugin's Search Console page, which lists the crawl errors that the Search Console API reports through a `TableSource` of `#[derive(halogen::Row)]` rows, with "Create redirect" on each (P34 T34.4's tables on custom pages, which call `source_problems` at boot);
 - the Meetups list's "Within N km of a venue", a custom filter that compares the venues' `location` coordinates as numbers (P49 T49.2, U48);
 - the Issue's story block, whose title, summary and URL fill in from the post it chooses (P32 T32.4's relationship select in a block, and P7 T7.6's live fields in items);
 - Staff → Beats over `category_user`, each beat with its "lead editor" and "since" on the join row, set as the beat is attached, edited and shown in the manager's table, and the beats' picker as a table (P9 T9.5's pivots and `pick_from_table`);
