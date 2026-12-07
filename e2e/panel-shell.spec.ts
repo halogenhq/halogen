@@ -101,10 +101,10 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
 
     // An edit page keeps the user's values, still unsaved, across a save that expired and one whose record is gone,
     // rather than starting over from the record as stored.
-    const update = '/admin/categories/news';
+    const update = '/admin/venues/1';
     const name = page.getByLabel('Name', { exact: true });
     await page.goto(`${update}/edit`);
-    await name.fill('Unsaved news');
+    await name.fill('Unsaved loft');
     const failedSaves = [
         {
             save: 'an expired save',
@@ -126,7 +126,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         await toast(page, message).waitFor();
         await page.unroute(update);
         await expect(page, `${save} stays on the edit page with a toast`).toHaveURL(`${update}/edit`);
-        await expect(name, `the edit form keeps what the user typed after ${save}`).toHaveValue('Unsaved news');
+        await expect(name, `the edit form keeps what the user typed after ${save}`).toHaveValue('Unsaved loft');
     }
     const stillAsked: string[] = [];
     page.once('dialog', (dialog) => {
@@ -137,5 +137,5 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
     await page.waitForURL('/admin/posts');
     expect(stillAsked, 'the edit form is still unsaved after the failed saves, so leaving asks').toHaveLength(1);
     await page.goto(`${update}/edit`);
-    await expect(name, 'the failed saves wrote nothing').toHaveValue('News');
+    await expect(name, 'the failed saves wrote nothing').toHaveValue('The Forge Loft');
 });
