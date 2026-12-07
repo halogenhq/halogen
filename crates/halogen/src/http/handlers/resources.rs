@@ -336,15 +336,22 @@ fn cluster_navigation_prop<U: PanelUser>(
     }))
 }
 
-/// What the modal of a simple resource's list starts from, as an optional prop, which the list asks
-/// for as the modal opens: the record that the query string's `edit` names, under the policy's
-/// `update`, or else a blank create, under its `create`.
+/// What the modal of a simple resource's list starts from: the record that the query string's `edit`
+/// names, under the policy's `update`, or else a blank create, under its `create`. A visit to a URL
+/// that opens the modal, with `edit` or `create`, sends it with the list, and a partial reload asks
+/// for it alone as the modal opens; any other visit leaves it out.
 fn record_modal_prop<U: PanelUser>(panel: &Panel<U>, user: &U, resource: &Arc<dyn Resource<U>>, query: &str) -> Prop {
-    let key = form_urlencoded::parse(query.as_bytes())
-        .find(|(name, _)| name == "edit")
-        .map(|(_, key)| key.into_owned());
+    let (mut key, mut opens) = (None, false);
+    for (name, value) in form_urlencoded::parse(query.as_bytes()) {
+        match &*name {
+            "edit" => key = Some(value.into_owned()),
+            "create" => opens = true,
+            _ => {}
+        }
+    }
+    let opens = opens || key.is_some();
     let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
-    inertia::optional(async move || {
+    let modal = async move || {
         let Some(key) = key else {
             if !resource.can_create(&user).await? {
                 return Err(laravel::abort(403));
@@ -374,7 +381,12 @@ fn record_modal_prop<U: PanelUser>(panel: &Panel<U>, user: &U, resource: &Arc<dy
             file_urls: serde_json::from_value(Value::Object(urls))?,
             locked_form: locked_form.map(|(form, _)| form),
         })
-    })
+    };
+    if opens {
+        inertia::lazy(modal)
+    } else {
+        inertia::optional(modal)
+    }
 }
 
 /// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
