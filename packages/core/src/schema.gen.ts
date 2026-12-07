@@ -8463,6 +8463,11 @@ searchable?: boolean,
  */
 importer?: Importer | null,
 /**
+ * The export of the list's records, or of the selected ones, which the built-in `export`
+ * action's dialog chooses the columns and the kind of file of.
+ */
+exporter?: Exporter | null,
+/**
  * The page sizes that the per-page selector offers, the only ones a request may ask for.
  */
 paginationPageOptions: Array<number>,
@@ -8596,8 +8601,9 @@ expansion?: Infolist | null,
 expandSingle?: boolean, };
 
 /**
- * An import of a list's records from a CSV file, whose dialog maps the file's columns to the
- * importer's.
+ * An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's
+ * columns to the importer's. `GET {panel}/{resource}/import/example` downloads a CSV file of its
+ * columns' labels and examples.
  */
 export type Importer = {
 /**
@@ -8624,7 +8630,50 @@ label: string,
 /**
  * Whether the import needs a column of the file for it.
  */
-isMappingRequired?: boolean, };
+isMappingRequired?: boolean,
+/**
+ * More headers that the dialog maps to the column, beside its label and name, ignoring case.
+ */
+guesses?: Array<string>,
+/**
+ * The value that the example CSV file shows for the column.
+ */
+example?: string | null, };
+
+/**
+ * An export of a list's records, whose dialog chooses its columns and its kind of file.
+ */
+export type Exporter = {
+/**
+ * The columns that the file may have, in its order.
+ */
+columns: Array<ExportColumn>,
+/**
+ * The kinds of file that the dialog offers, the first chosen until the user picks another.
+ */
+formats: Array<ExportFormat>, };
+
+/**
+ * A column that an export may write, which the dialog offers as a checkbox.
+ */
+export type ExportColumn = {
+/**
+ * The column's name, which the request's `columns` lists.
+ */
+name: string,
+/**
+ * The column's header in the file.
+ */
+label: string,
+/**
+ * Whether the dialog starts with the column checked.
+ */
+isSelected?: boolean, };
+
+/**
+ * A kind of file that an export writes.
+ */
+export type ExportFormat = "csv" | "xlsx";
 
 /**
  * A tab above a list, which keeps the records that its filters match.

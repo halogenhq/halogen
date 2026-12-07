@@ -3,7 +3,7 @@
 //!
 //! A `Queueable` can't be generic, so `#[halogen::resource]` generates the batch's job and callback
 //! for each resource in the host crate, which keeps `halogen` free of a database driver. Each job
-//! checks the panel's access rule and the policy's `view_any` again before it reads its records, and
+//! checks the panel's access rule and the policy's `export` ability again before it reads its records, and
 //! keeps its rows on the export's files disk until the callback writes the file there. The file sits in a
 //! directory of its user's own for the resource it came from, which only their download through that
 //! resource reaches: the notification that links to it is theirs alone, and a user who may no longer
@@ -17,10 +17,9 @@ use serde_json::Value;
 use super::column::cell_text;
 #[cfg(feature = "xlsx")]
 use super::xlsx;
-use super::{CHUNK_SIZE, ExportFormat, Sheet, csv};
+use super::{CHUNK_SIZE, ExportFormat, ExportRequest, Sheet, csv};
 use crate::form::disk;
 use crate::http::PanelUser;
-use crate::resource::TableQuery;
 use crate::schema::Status;
 use crate::{Notification, NotificationAction, Panel};
 
@@ -43,7 +42,7 @@ pub struct QueuedExport {
     id: String,
     resource: String,
     owner: String,
-    query: TableQuery,
+    request: ExportRequest,
     columns: Vec<QueuedColumn>,
     format: ExportFormat,
     rows: u64,
@@ -55,7 +54,7 @@ impl QueuedExport {
     pub(crate) fn new<U: Authenticatable>(
         resource: &str,
         user: &U,
-        query: TableQuery,
+        request: ExportRequest,
         columns: Vec<QueuedColumn>,
         format: ExportFormat,
         rows: u64,
@@ -65,7 +64,7 @@ impl QueuedExport {
             id: laravel::str::ulid().to_string(),
             resource: resource.to_owned(),
             owner: owner(user),
-            query,
+            request,
             columns,
             format,
             rows,
@@ -73,9 +72,17 @@ impl QueuedExport {
         }
     }
 
-    /// The list's query, whose search, filters, tab and sort select the records.
-    pub fn query(&self) -> &TableQuery {
-        &self.query
+    /// What the user asked of the export: the list's query, whose search, filters, tab and sort
+    /// select the records, and the selection's keys, if any.
+    pub fn request(&self) -> &ExportRequest {
+        &self.request
+    }
+
+    /// The columns of `sheet`, the columns that the user sees now, that the file has. Fails with a
+    /// `403` when the sheet lacks one, as when their role changed since they asked for the export.
+    pub fn sheet<M: 'static>(&self, sheet: Sheet<M>) -> laravel::Result<Sheet<M>> {
+        let names: Vec<String> = self.columns.iter().map(|column| column.name.clone()).collect();
+        sheet.select(Some(&names)).map_err(|_| changed_columns())
     }
 
     /// How many jobs write the rows: one for each [`CHUNK_SIZE`] records, and one for an empty list,
@@ -114,10 +121,7 @@ impl QueuedExport {
         record: impl Fn(&M) -> laravel::Result<Value>,
     ) -> laravel::Result<()> {
         if sheet.queued_columns() != self.columns {
-            return Err(laravel::abort_with(
-                403,
-                "the columns that the user may see changed during the export",
-            ));
+            return Err(changed_columns());
         }
         let rows = models
             .iter()
@@ -205,6 +209,11 @@ impl QueuedExport {
     }
 }
 
+/// The error of a job whose user sees other columns than when they asked for the export.
+fn changed_columns() -> laravel::Error {
+    laravel::abort_with(403, "the columns that the user may see changed during the export")
+}
+
 /// The directory of `user`'s files: their key, as the session stores it, in hex, which keeps any key
 /// one path segment.
 pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
@@ -238,7 +247,7 @@ mod tests {
             id: "01J".into(),
             resource: "posts".into(),
             owner: "3432".into(),
-            query: TableQuery::default(),
+            request: ExportRequest::default(),
             columns: vec![
                 QueuedColumn {
                     name: "title".into(),

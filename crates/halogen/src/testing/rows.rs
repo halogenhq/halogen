@@ -6,9 +6,10 @@ use serde_json::{Map, Value};
 
 use super::TestPanel;
 use super::panel::TableOf;
+use crate::export::{ExportFormat, ExportRequest};
 use crate::http::PanelUser;
-use crate::import::{self, Row, csv};
-use crate::resource::TableQuery;
+use crate::import::{self, Caps, Row, csv};
+use crate::resource::{ResourceAbility, TableQuery};
 use crate::{ModelColumn, ModelResource, Panel, Resource};
 
 /// Which header of an import's file each of the import's columns reads, as the import dialog maps
@@ -47,6 +48,57 @@ impl<M> ImportMapping<M> {
 impl<M> Default for ImportMapping<M> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// What the user picks in an export's dialog: the columns of the file, by name, its kind, and the
+/// selected records, by key, which [`TestPanel::export_with`] and [`TestPanel::export_rows_with`]
+/// send. Each that it leaves out keeps the dialog's default.
+#[derive(Debug, Clone, Default)]
+pub struct ExportChoice {
+    columns: Option<Vec<String>>,
+    format: Option<ExportFormat>,
+    keys: Option<Vec<String>>,
+}
+
+impl ExportChoice {
+    /// The dialog as it opens.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Checks the columns named `names` alone, as a column's name, `title`, or a relation column's,
+    /// `tags__name` or `comments_count`.
+    pub fn columns<'n>(mut self, names: impl IntoIterator<Item = &'n str>) -> Self {
+        self.columns = Some(names.into_iter().map(str::to_owned).collect());
+        self
+    }
+
+    /// Picks the kind of file.
+    pub fn format(mut self, format: ExportFormat) -> Self {
+        self.format = Some(format);
+        self
+    }
+
+    /// Exports the records whose route keys are `keys` alone, as the bulk export of a selection does.
+    pub fn keys<K: ToString>(mut self, keys: impl IntoIterator<Item = K>) -> Self {
+        self.keys = Some(keys.into_iter().map(|key| key.to_string()).collect());
+        self
+    }
+
+    /// The fields of the export's request body.
+    pub(super) fn into_body(self) -> Map<String, Value> {
+        let mut body = Map::new();
+        if let Some(columns) = self.columns {
+            body.insert("columns".into(), columns.into());
+        }
+        if let Some(format) = self.format {
+            body.insert("format".into(), serde_json::to_value(format).unwrap_or_default());
+        }
+        if let Some(keys) = self.keys {
+            body.insert("keys".into(), keys.into());
+        }
+        body
     }
 }
 
@@ -92,7 +144,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         panel.access.check(user).await?.authorize()?;
         let resource = &**panel.find(R::default().slug())?;
         let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
-        if !resource.can_view_any(user).await? {
+        if !resource.can(user, ResourceAbility::Import).await? {
             return Err(laravel::abort(403));
         }
         let (headers, cells): (Vec<String>, Vec<String>) = cells
@@ -148,8 +200,28 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// # Errors
     ///
     /// As the export's request fails: a `404` when `R` has no export, and a `403` when `user` may not
-    /// list its records or use the panel.
+    /// export its records or use the panel.
     pub async fn export_rows<R>(&self, user: &U) -> laravel::Result<Vec<Vec<String>>>
+    where
+        R: Resource<U> + ModelResource<User = U> + Default,
+        T: TableOf<R::Model>,
+    {
+        self.export_rows_with::<R>(user, ExportChoice::new()).await
+    }
+
+    /// The rows of `R`'s CSV export as [`export_rows`](Self::export_rows) reads them, with the
+    /// columns and the selected records that `choice` picks in the export's dialog.
+    ///
+    /// ```ignore
+    /// let choice = ExportChoice::new().columns(["email"]).keys([ann.id]);
+    /// let rows = app.halogen().export_rows_with::<SubscriberResource>(&admin, choice).await?;
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`export_rows`](Self::export_rows), and a `422` for a column that the export doesn't
+    /// offer.
+    pub async fn export_rows_with<R>(&self, user: &U, choice: ExportChoice) -> laravel::Result<Vec<Vec<String>>>
     where
         R: Resource<U> + ModelResource<User = U> + Default,
         T: TableOf<R::Model>,
@@ -157,10 +229,21 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         let panel = laravel::resolve::<Panel<U>>().await?;
         panel.access.check(user).await?.authorize()?;
         let resource = panel.find(R::default().slug())?;
+        if !resource.can(user, ResourceAbility::Export).await? {
+            return Err(laravel::abort(403));
+        }
         let query_string = self.query_string();
-        let query = TableQuery::parse(query_string).with_defaults(&resource.schema().table, query_string);
-        let export = resource.export(user, query).await?.ok_or_else(|| laravel::abort(404))?;
+        let request = ExportRequest {
+            query: TableQuery::parse(query_string).with_defaults(&resource.schema().table, query_string),
+            columns: choice.columns,
+            format: Some(ExportFormat::Csv),
+            keys: choice.keys,
+        };
+        let export = resource
+            .export(user, request)
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
         let text: Vec<String> = export.into_body().try_collect().await?;
-        csv::parse(&text.concat()).ok_or_else(|| laravel::Error::msg("the export isn't CSV"))
+        csv::read(text.concat().as_bytes(), 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
     }
 }

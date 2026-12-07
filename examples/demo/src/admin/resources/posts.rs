@@ -483,24 +483,41 @@ impl PostResource {
             .empty_state_action::<SyncPartnerFeed>()
     }
 
-    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners: what
-    /// the list shows, with each syndicated post's original URL.
+    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners, who
+    /// pick its columns in the export's dialog: what the list shows, its author and comment count
+    /// among them, with each syndicated post's original URL and its tags.
     fn export(action: ExportAction<Post>) -> ExportAction<Post> {
-        action.columns([ExportColumn::new(Post::canonical_url).label("Original URL")])
+        action.columns((
+            ExportColumn::new(Post::canonical_url).label("Original URL"),
+            ExportColumn::relationship(Post::tags, Tag::name)
+                .label("Tags")
+                .separator("; "),
+        ))
     }
 
     /// The partners' syndicated articles, from the spreadsheet their feeds export: each is filed by its
     /// original URL, which the form shows locked, so that importing the same feed again updates the
-    /// articles rather than filing them twice.
+    /// articles rather than filing them twice. A partner's section that the magazine lacks files the
+    /// article under News, and the partners write the day their licence ends day first.
     fn import(action: ImportAction<Post>) -> ImportAction<Post> {
         action
             .columns([
-                ImportColumn::new(Post::title).required_mapping(),
+                ImportColumn::new(Post::title)
+                    .required_mapping()
+                    .example("Async traits land"),
                 ImportColumn::new(Post::canonical_url)
                     .label("Original URL")
-                    .required_mapping(),
-                ImportColumn::new(Post::excerpt),
-                ImportColumn::relationship(Post::category_id, Category::name).label("Category"),
+                    .required_mapping()
+                    .example("https://partner.example/async-traits"),
+                ImportColumn::new(Post::excerpt).example("What changes for libraries"),
+                ImportColumn::relationship(Post::category_id, Category::name)
+                    .label("Category")
+                    .fallback("News")
+                    .example("Rust"),
+                ImportColumn::new(Post::expires_on)
+                    .label("Licence ends")
+                    .cast(day_first)
+                    .example("31/12/2026"),
             ])
             .resolve_record(Post::canonical_url)
     }
@@ -576,6 +593,15 @@ fn word_count(post: &Post) -> usize {
         }
     }
     text.split_whitespace().count()
+}
+
+/// A partner's `31/12/2026`, day first, as the `2026-12-31` that a date field reads. Any other text is
+/// left for the field to refuse.
+fn day_first(cell: &str) -> Option<String> {
+    match cell.split('/').collect::<Vec<_>>()[..] {
+        [day, month, year] => Some(format!("{year}-{month:0>2}-{day:0>2}")),
+        _ => Some(cell.to_owned()),
+    }
 }
 
 /// Dates a post that the form publishes without a date: it goes out now.

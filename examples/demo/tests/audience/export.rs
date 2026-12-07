@@ -186,3 +186,67 @@ async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Applica
     assert_eq!(file.text().len(), bytes);
     Ok(())
 }
+
+#[laravel::test]
+async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let ann = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    create!(Subscriber::factory() { email: "bao@example.com", first_name: "Bao" }).await?;
+    let chi = create!(Subscriber::factory() { email: "chi@example.com", first_name: "Chi" }).await?;
+
+    let choice = ExportChoice::new().columns(["email"]).keys([ann.id, chi.id]);
+    let rows = app
+        .halogen()
+        .export_rows_with::<SubscriberResource>(&moderator, choice)
+        .await?;
+    assert_eq!(rows, [["Email"], ["ann@example.com"], ["chi@example.com"]]);
+
+    // The selection's workbook goes over the queue, as the list's does.
+    let queue = queue::fake();
+    app.halogen()
+        .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    queue.assert_export_queued::<SubscriberResource, _>(1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_admins_and_moderators_export_the_mailing_list(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let admin = staff(Role::Admin).await?;
+    let ann = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let queue = queue::fake();
+
+    // An editor helps the community team with the readers, whose list they open but don't export.
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals(
+            &format!("bulkActions.{}", ann.id),
+            json!(["unsubscribe-selected", "email-selected-subscribers", "delete"]),
+        );
+    app.halogen()
+        .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
+        .acting_as(&editor)
+        .await
+        .assert_forbidden();
+    queue.assert_nothing_batched();
+
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals(&format!("bulkActions.{}.0", ann.id), "export");
+    app.halogen()
+        .export::<SubscriberResource>()
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    queue.assert_export_queued::<SubscriberResource, _>(1);
+    Ok(())
+}

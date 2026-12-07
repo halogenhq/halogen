@@ -298,6 +298,7 @@ pub(super) fn assert_not_builtin<A: 'static>(name: &str) {
         TypeId::of::<ViewAction>(),
         TypeId::of::<DeleteAction>(),
         TypeId::of::<DeleteBulkAction>(),
+        TypeId::of::<crate::export::ExportBulkAction>(),
         TypeId::of::<DetachAction>(),
         TypeId::of::<DissociateAction>(),
         TypeId::of::<DetachBulkAction>(),

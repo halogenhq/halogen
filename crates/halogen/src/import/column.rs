@@ -1,4 +1,5 @@
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -10,24 +11,45 @@ use crate::form::FormValue;
 ///
 /// Each cell becomes the value that the form's field sends for the column, as a query string's text
 /// does: `"true"` or `"1"` for a boolean, `"5"` for a number, and a blank cell `null`. A list column,
-/// such as `Json<Vec<String>>`, takes its items separated by commas. The import then writes the
-/// value through the form, whose field validates it with its typed rules, so a column needs a field
-/// in the resource's form.
+/// such as `Json<Vec<String>>`, takes its items separated by commas, or by its
+/// [`separator`](Self::separator). [`cast`](Self::cast) rewrites a cell first, as a date in another
+/// order. The import then writes the value through the form, whose field validates it with its typed
+/// rules, so a column needs a field in the resource's form.
 pub struct ImportColumn<M> {
     pub(super) column: Column,
     model: PhantomData<fn() -> M>,
 }
 
+/// A column's rewrite of a cell's text, from [`ImportColumn::cast`].
+type BoxCast = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
 /// An import column without its model's type.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(super) struct Column {
     pub(super) name: &'static str,
     pub(super) label: Option<String>,
     pub(super) is_mapping_required: bool,
     pub(super) is_list: bool,
-    pub(super) cast: fn(Value) -> Value,
+    pub(super) decode: fn(Value) -> Value,
+    pub(super) cast: Option<BoxCast>,
+    pub(super) separator: &'static str,
+    pub(super) ignores_blank_state: bool,
+    pub(super) guesses: Vec<String>,
+    pub(super) is_sensitive: bool,
+    pub(super) example: Option<String>,
     /// The related model's column that a relationship column looks the record up by.
     pub(super) related: Option<&'static str>,
+    /// The title of the related record that a relationship column takes when its cell matches none.
+    pub(super) fallback: Option<String>,
+}
+
+impl std::fmt::Debug for Column {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Column")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M> ImportColumn<M> {
@@ -44,7 +66,8 @@ impl<M> ImportColumn<M> {
     /// whose `title` holds the cell's text, as a category by its name in
     /// `ImportColumn::relationship(Post::category_id, Category::name)`. The record is looked up among
     /// those of the related model's resource's query scope, and the form's relationship select checks
-    /// that the user may choose it. A cell that matches no record fails its row.
+    /// that the user may choose it. A cell that matches no record fails its row, unless the column
+    /// has a [`fallback`](Self::fallback).
     pub fn relationship<K, T, R>(key: K, title: T) -> Self
     where
         K: ModelColumn<M>,
@@ -61,8 +84,15 @@ impl<M> ImportColumn<M> {
                 label: None,
                 is_mapping_required: false,
                 is_list: V::LIST,
-                cast: V::from_query,
+                decode: V::from_query,
+                cast: None,
+                separator: ",",
+                ignores_blank_state: false,
+                guesses: Vec::new(),
+                is_sensitive: false,
+                example: None,
                 related,
+                fallback: None,
             },
             model: PhantomData,
         }
@@ -81,13 +111,65 @@ impl<M> ImportColumn<M> {
         self.column.is_mapping_required = true;
         self
     }
+
+    /// Rewrites each cell's text before the column reads it, as a partner's `07/12/2026` into the
+    /// `2026-12-07` that a date field reads. `None` leaves the cell blank, which the field's rules
+    /// then judge, as a required field refuses it.
+    pub fn cast(mut self, cast: impl Fn(&str) -> Option<String> + Send + Sync + 'static) -> Self {
+        self.column.cast = Some(Arc::new(cast));
+        self
+    }
+
+    /// Splits a list column's cell into its items at `separator` rather than at commas.
+    pub fn separator(mut self, separator: &'static str) -> Self {
+        self.column.separator = separator;
+        self
+    }
+
+    /// Leaves the record's value as it is when the cell is blank, rather than clearing it, so that a
+    /// file that lacks a value never erases one.
+    pub fn ignore_blank_state(mut self) -> Self {
+        self.column.ignores_blank_state = true;
+        self
+    }
+
+    /// Adds headers that the dialog maps to this column unless the user chooses another, beside its
+    /// label and name, as `["E-mail", "Email address"]`, ignoring case.
+    pub fn guess<'g>(mut self, headers: impl IntoIterator<Item = &'g str>) -> Self {
+        self.column.guesses.extend(headers.into_iter().map(str::to_owned));
+        self
+    }
+
+    /// Keeps the column's cells out of the file of the rows that failed, which the import's user
+    /// downloads, as a password's.
+    pub fn sensitive(mut self) -> Self {
+        self.column.is_sensitive = true;
+        self
+    }
+
+    /// Takes the related record whose title is `title` when a relationship column's cell matches no
+    /// record, rather than failing the row, as a partner's section that the magazine lacks files the
+    /// article under `"News"`. The panel fails to boot when the column isn't a
+    /// [`relationship`](Self::relationship).
+    pub fn fallback(mut self, title: impl Into<String>) -> Self {
+        self.column.fallback = Some(title.into());
+        self
+    }
+
+    /// Sets the value that the example CSV file, which the import's dialog offers, shows for the
+    /// column.
+    pub fn example(mut self, example: impl Into<String>) -> Self {
+        self.column.example = Some(example.into());
+        self
+    }
 }
 
 impl Column {
     /// The value that the form's field receives for `cell`, a cell of the file, or the text to look a
     /// related record up by for a relationship column.
     pub(super) fn value(&self, cell: &str) -> Value {
-        let cell = cell.trim();
+        let cast = self.cast.as_ref().map(|cast| cast(cell.trim()).unwrap_or_default());
+        let cell = cast.as_deref().unwrap_or(cell).trim();
         if cell.is_empty() {
             return Value::Null;
         }
@@ -96,7 +178,7 @@ impl Column {
         }
         let value = match self.is_list {
             true => Value::Array(
-                cell.split(',')
+                cell.split(self.separator)
                     .map(str::trim)
                     .filter(|item| !item.is_empty())
                     .map(|item| Value::String(item.to_owned()))
@@ -104,7 +186,13 @@ impl Column {
             ),
             false => Value::String(cell.to_owned()),
         };
-        (self.cast)(value)
+        (self.decode)(value)
+    }
+
+    /// The headers that the dialog maps to the column unless the user chooses another: its name and
+    /// those of [`ImportColumn::guess`].
+    pub(super) fn guesses(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.name).chain(self.guesses.iter().map(String::as_str))
     }
 }
 
@@ -127,6 +215,20 @@ mod tests {
             json!(["rust", "web"])
         );
         assert_eq!(column(ImportColumn::new(Post::TITLE)).value("  "), Value::Null);
+    }
+
+    #[test]
+    fn a_cast_rewrites_the_cell_and_a_list_splits_at_its_separator() {
+        let reversed = ImportColumn::<Post>::new(Post::TITLE)
+            .cast(|cell| Some(cell.chars().rev().collect()))
+            .column;
+        assert_eq!(reversed.value(" olleH "), json!("Hello"));
+        let refused = ImportColumn::<Post>::new(Post::TITLE).cast(|_| None).column;
+        assert_eq!(refused.value("anything"), Value::Null);
+        let tags = ImportColumn::<Post>::new(Post::TAGS).separator("|").column;
+        assert_eq!(tags.value("rust| web, async"), json!(["rust", "web, async"]));
+        let guessed = ImportColumn::<Post>::new(Post::TITLE).guess(["Headline"]).column;
+        assert_eq!(guessed.guesses().collect::<Vec<_>>(), ["title", "Headline"]);
     }
 
     #[test]

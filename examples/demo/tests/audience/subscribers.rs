@@ -52,8 +52,9 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
         .equals("resource.table.paginationPageOptions", json!([25, 50, 100]))
         .equals("resource.table.defaultPaginationPageOption", 50)
         .equals("resource.table.selectCurrentPageOnly", true)
-        .equals("resource.table.toolbarActions.0.name", "unsubscribe-selected")
-        .equals("resource.table.toolbarActions.0.requiresConfirmation", true);
+        .equals("resource.table.toolbarActions.0.name", "export")
+        .equals("resource.table.toolbarActions.1.name", "unsubscribe-selected")
+        .equals("resource.table.toolbarActions.1.requiresConfirmation", true);
     for role in [Role::Author, Role::Contributor, Role::Viewer] {
         subscribers().acting_as(&staff(role).await?).await.assert_forbidden();
     }

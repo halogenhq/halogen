@@ -7,7 +7,7 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
@@ -24,8 +24,10 @@ const ImportDialog = lazy(() =>
     import('@/components/import-dialog').then((module) => ({ default: module.ImportDialog })),
 );
 
-/** The query string parameters of the list that an export leaves out, as it holds every matching record. */
-const PAGING = ['page', 'per_page', 'cursor'];
+// Loaded when the export first opens, with its choice of columns and formats.
+const ExportDialog = lazy(() =>
+    import('@/components/export-dialog').then((module) => ({ default: module.ExportDialog })),
+);
 
 type Props = {
     resource: Resource;
@@ -132,46 +134,39 @@ export function ResourceActions({ items, states, actions, view = 'button', class
     );
 }
 
+/** The records that the export's dialog exports: the selected ones, or every matching record without keys. */
+export type ExportSelection = { keys?: string[]; count?: number };
+
 /** Runs a resource's actions that run on no record, through a page's action runner. */
 export type ResourceActionRunner = {
     run: (action: Action, trigger: HTMLElement | null) => void;
     isRunning: (action: Action) => boolean;
-    /** The import's dialog, which the page renders once. */
+    /** Opens the export's dialog for the selected records, as the bulk export does. */
+    exportSelection: (selection: ExportSelection) => void;
+    /** The import's and the export's dialogs, which the page renders once. */
     dialog: ReactNode;
 };
 
 /**
  * The runner of a resource's actions that run on no record: its own run at `{resource}/actions/{name}` through
- * `runner`, the export downloads every record that the list's search, filters, tab and sort select, and the import
- * opens its dialog. The export is a write, so that no cross-site page can start one: the server sends the browser to
- * a one-time link that downloads the file and leaves the page as it is, or back with a toast when the export is queued
- * or refused.
+ * `runner`, and the export's and the import's dialogs. The export's dialog chooses the columns and the kind of file of
+ * the records that the list's search, filters, tab and sort select, or of the selected ones. The export is a write, so
+ * that no cross-site page can start one: the server sends the browser to a one-time link that downloads the file and
+ * leaves the page as it is, or back with a toast when the export is queued or refused.
  */
 export function useResourceActions(resource: Resource, runner: ActionRunner): ResourceActionRunner {
     const { panel } = usePage().props;
-    const { url: pageUrl } = usePage();
     const base = `${panel.path}/${resource.slug}`;
     // Whether the import's dialog is open, or `undefined` until it first opens.
     const [importing, setImporting] = useState<boolean>();
-    const [exporting, setExporting] = useState(false);
+    // The records of the export's open dialog, `null` once it closes, or `undefined` until it first opens.
+    const [exporting, setExporting] = useState<ExportSelection | null>();
     const actionUrl = (action: Action) => `${base}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {
         switch (builtinName(action)) {
-            case 'export': {
-                const query = new URL(pageUrl, window.location.origin).searchParams;
-                for (const name of PAGING) query.delete(name);
-                router.post(
-                    `${base}/exports`,
-                    { query: query.toString() },
-                    {
-                        preserveScroll: true,
-                        preserveState: true,
-                        onStart: () => setExporting(true),
-                        onFinish: () => setExporting(false),
-                    },
-                );
+            case 'export':
+                setExporting({});
                 return;
-            }
             case 'import':
                 setImporting(true);
                 return;
@@ -179,22 +174,38 @@ export function useResourceActions(resource: Resource, runner: ActionRunner): Re
                 runner.run(action, actionUrl(action), trigger);
         }
     };
-    const isRunning = (action: Action) =>
-        builtinName(action) === 'export' ? exporting : runner.running === actionUrl(action);
-    const importer = resource.table.importer;
-    const dialog = importer && importing !== undefined && (
-        <Suspense>
-            <ImportDialog
-                importer={importer}
-                url={`${base}/import`}
-                slug={resource.slug}
-                label={resource.pluralModelLabel}
-                open={importing}
-                onOpenChange={setImporting}
-            />
-        </Suspense>
+    const isRunning = (action: Action) => runner.running === actionUrl(action);
+    const { importer, exporter } = resource.table;
+    const dialog = (
+        <>
+            {importer && importing !== undefined && (
+                <Suspense>
+                    <ImportDialog
+                        importer={importer}
+                        url={`${base}/import`}
+                        slug={resource.slug}
+                        label={resource.pluralModelLabel}
+                        open={importing}
+                        onOpenChange={setImporting}
+                    />
+                </Suspense>
+            )}
+            {exporter && exporting && (
+                <Suspense>
+                    <ExportDialog
+                        exporter={exporter}
+                        url={`${base}/exports`}
+                        label={resource.pluralModelLabel}
+                        keys={exporting.keys}
+                        count={exporting.count}
+                        open
+                        onOpenChange={(open) => !open && setExporting(null)}
+                    />
+                </Suspense>
+            )}
+        </>
     );
-    return { run, isRunning, dialog };
+    return { run, isRunning, exportSelection: setExporting, dialog };
 }
 
 /**

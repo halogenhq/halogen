@@ -8,7 +8,7 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{FormData, ImportMapping, TestFormAction, TestFormState};
+use super::{ExportChoice, FormData, ImportMapping, TestFormAction, TestFormState};
 use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
 };
@@ -224,24 +224,40 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.create_url::<R>())
     }
 
-    /// Starts an export of the list, as its search, filters, tab and sort select it, as the list's
-    /// Export button does: a redirect to the one-time link of a file to download, which
-    /// `follow_redirects` takes, or a queued export.
+    /// Starts an export of the list, as its search, filters, tab and sort select it, as the export's
+    /// dialog does with the columns that it starts with checked: a redirect to the one-time link of a
+    /// file to download, which `follow_redirects` takes, or a queued export.
     #[track_caller]
     pub fn export<R>(&self) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
         T: TableOf<R::Model>,
     {
-        self.app
-            .post(format!("{}/{}/exports", self.path, R::default().slug()))
-            .json(json!({ "query": self.query }))
+        self.export_with::<R>(ExportChoice::new())
     }
 
-    /// Imports `csv`, the text of a CSV file, as the list's import dialog sends it, with the headers
-    /// that `mapping` gives the import's columns.
+    /// Starts an export of the list as [`export`](Self::export) does, with the columns, the kind of
+    /// file and the selected records that `choice` picks in the export's dialog.
     #[track_caller]
-    pub fn import<R>(&self, csv: &str, mapping: ImportMapping<R::Model>) -> TestRequest
+    pub fn export_with<R>(&self, choice: ExportChoice) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        T: TableOf<R::Model>,
+    {
+        let mut body = json!({ "query": self.query });
+        body.as_object_mut()
+            .expect("the body is an object")
+            .extend(choice.into_body());
+        self.app
+            .post(format!("{}/{}/exports", self.path, R::default().slug()))
+            .json(body)
+    }
+
+    /// Imports `file`, the text of a CSV file or the bytes of one or of an Excel workbook, as the
+    /// list's import dialog sends it, with the headers that `mapping` gives the import's columns. The
+    /// file is named `import.xlsx` when its bytes are a workbook's, and `import.csv` otherwise.
+    #[track_caller]
+    pub fn import<R>(&self, file: impl AsRef<[u8]>, mapping: ImportMapping<R::Model>) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
     {
@@ -249,10 +265,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .into_pairs()
             .map(|(column, header)| (format!("mapping[{column}]"), header))
             .collect();
+        let name = match file.as_ref().starts_with(b"PK\x03\x04") {
+            true => "import.xlsx",
+            false => "import.csv",
+        };
         self.app
             .post(self.url::<R>("/import"))
             .form(mapping)
-            .attach("file", Attachment::from_data(csv.to_owned(), "import.csv"))
+            .attach("file", Attachment::from_data(file.as_ref().to_vec(), name))
     }
 
     /// Creates a record from the form's `input`, as JSON.

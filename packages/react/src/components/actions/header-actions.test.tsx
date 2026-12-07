@@ -16,13 +16,22 @@ const sync: Action = {
 };
 const exporting: Action = { name: 'export', label: 'Export', requiresConfirmation: false, isResourceAction: true };
 const publishSelected: Action = { name: 'publish-selected', label: 'Publish selected', requiresConfirmation: false };
+const exportSelected: Action = { name: 'export', label: 'Export', requiresConfirmation: false };
+const exporter = {
+    columns: [
+        { name: 'title', label: 'Title', isSelected: true },
+        { name: 'user__name', label: 'Author', isSelected: true },
+        { name: 'reading_time', label: 'Reading time' },
+    ],
+    formats: ['csv', 'xlsx'],
+};
 const resource = {
     slug: 'posts',
     modelLabel: 'post',
     pluralModelLabel: 'posts',
     recordRouteKeyName: 'id',
     recordTitleAttribute: 'title',
-    table: { toolbarActions: [publishSelected, sync], importer: null, maxSelectableRecords: 100 },
+    table: { toolbarActions: [publishSelected, sync], importer: null, exporter, maxSelectableRecords: 100 },
 } as unknown as Resource;
 const query: TableQuery = {
     search: null,
@@ -71,13 +80,21 @@ describe('ResourceHeaderActions', () => {
         expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
-    it("exports every record that the list's query selects, rather than its page", () => {
+    it("exports the checked columns of every record that the list's query selects, rather than its page", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(<ResourceHeaderActions resource={resource} actions={[exporting]} states={{ export: {} }} />);
         fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
+        expect(within(dialog).getByRole('checkbox', { name: 'Reading time' }).getAttribute('aria-checked')).toBe(
+            'false',
+        );
+        fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Reading time' }));
+        fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Title' }));
+        fireEvent.click(within(dialog).getByRole('radio', { name: 'Excel (XLSX)' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
         expect(post).toHaveBeenCalledWith(
             '/admin/posts/exports',
-            { query: 'search=rust&sort=-title' },
+            { query: 'search=rust&sort=-title', columns: ['user__name', 'reading_time'], format: 'xlsx' },
             expect.objectContaining({ preserveScroll: true }),
         );
     });
@@ -147,6 +164,22 @@ describe('DataTableBulkBar', () => {
         expect(await screen.findByText('Select records first.')).not.toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
         expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
+    });
+
+    it("exports the selected records' keys through the export's dialog", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const table = { ...resource.table, toolbarActions: [exportSelected] };
+        render(<Toolbar selected={['1', '3']} table={table} />);
+        const bar = screen.getByRole('region', { name: 'Selected posts' });
+        fireEvent.click(within(bar).getByRole('button', { name: 'Export' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
+        expect(within(dialog).getByText('The file holds 2 records. Choose its columns.')).not.toBeNull();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/exports',
+            { query: 'search=rust&sort=-title', columns: ['title', 'user__name'], format: 'csv', keys: ['1', '3'] },
+            expect.anything(),
+        );
     });
 
     it('enables the bulk actions once records are selected', () => {

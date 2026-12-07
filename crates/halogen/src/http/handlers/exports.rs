@@ -1,13 +1,14 @@
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
+use laravel::validation::InvalidInput;
 use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::export::owner;
+use crate::export::{ExportFormat, ExportRequest, owner};
 use crate::http::{PanelUser, throttle};
-use crate::resource::TableQuery;
+use crate::resource::{ResourceAbility, TableQuery};
 use crate::schema::Status;
 use crate::{Notification, Panel};
 
@@ -22,23 +23,37 @@ const STREAM_LIFETIME_MINUTES: i64 = 5;
 struct PendingStream {
     owner: String,
     resource: String,
-    query: String,
+    request: ExportRequest,
+}
+
+/// The body of `POST {resource}/exports`, as the export's dialog sends it.
+#[derive(Deserialize)]
+struct StoreExport {
+    query: Option<String>,
+    columns: Option<Vec<String>>,
+    format: Option<ExportFormat>,
+    keys: Option<Vec<String>>,
 }
 
 /// Starts an export of the list's records: `POST {panel}/{resource}/exports`, with the list's query
-/// string, the same as the list page's, as `query` in the body. It selects the records as the list
-/// does: its search, filters, tab and sort, with the table's defaults (see [`crate::export`]). A
-/// write, so that a cross-site page can't start one: `PreventRequestForgery` lets every `GET`
-/// through. Each user starts at most ten a minute. A table that is read-only for the user exports
-/// nothing, with a `403`, unless the list's header offers the export.
+/// string, the same as the list page's, as `query` in the body, the names of the chosen `columns`,
+/// the `format`, and the `keys` of the selected records for [`ExportBulkAction`]. It selects the
+/// records as the list does: its search, filters, tab and sort, with the table's defaults (see
+/// [`crate::export`]), and of those the selected ones. A write, so that a cross-site page can't start
+/// one: `PreventRequestForgery` lets every `GET` through. A user whom the policy doesn't let export
+/// gets a `403`, before anything else is read. Each user starts at most ten a minute. A table that is
+/// read-only for the user exports nothing, with a `403`, unless the list offers the export.
 ///
 /// A list within the export's row cap streams a CSV file during the request: the answer sends the
 /// browser to a signed link, which works once, within five minutes, for the user who started it. A
-/// list that matches more records than the row cap, and an export that is always queued, run over a
-/// queue batch instead: the list opens again with a toast, and a database notification links the
-/// user to the file once it is written. Without the panel's database notifications, a list above the
-/// row cap isn't exported, and the toast asks to narrow it. The panel's access rule is checked again
-/// before the batch, since counting the records may have taken long enough for it to change.
+/// list that matches more records than the row cap, an export that is always queued and an XLSX
+/// file run over a queue batch instead: the list opens again with a toast, and a database
+/// notification links the user to the file once it is written. Without the panel's database
+/// notifications, a list above the row cap isn't exported, and the toast asks to narrow it. The
+/// panel's access rule is checked again before the batch, since counting the records may have taken
+/// long enough for it to change.
+///
+/// [`ExportBulkAction`]: crate::export::ExportBulkAction
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -46,17 +61,27 @@ pub async fn store<U: PanelUser>(
     mut request: Request,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
+    if !resource.can(&user, ResourceAbility::Export).await? {
+        return Err(laravel::abort(403));
+    }
     super::resources::refuse_read_only(&**resource, &user, "export", super::resources::Run::NoRecord).await?;
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
-    let query_string = input.get("query").and_then(Value::as_str).unwrap_or_default();
+    let input: StoreExport = serde_json::from_value(Value::Object(input))
+        .map_err(|_| InvalidInput::new().with("format", panel.trans("exports.format.unknown", &[])))?;
     throttle(&panel, &format!("halogen.exports:{}", owner(&user)), START_LIMIT).await?;
-    let query = TableQuery::parse(query_string).with_defaults(&resource.schema().table, query_string);
+    let query_string = input.query.unwrap_or_default();
+    let export_request = ExportRequest {
+        query: TableQuery::parse(&query_string).with_defaults(&resource.schema().table, &query_string),
+        columns: input.columns,
+        format: input.format,
+        keys: input.keys,
+    };
     let export = resource
-        .export(&user, query)
+        .export(&user, export_request.clone())
         .await?
         .ok_or_else(|| laravel::abort(404))?;
-    let list = match query_string {
+    let list = match query_string.as_str() {
         "" => format!("/{slug}"),
         query => format!("/{slug}?{query}"),
     };
@@ -65,18 +90,15 @@ pub async fn store<U: PanelUser>(
         let pending = PendingStream {
             owner: owner(&user),
             resource: slug.clone(),
-            query: query_string.to_owned(),
+            request: export_request,
         };
         cache::put(&stream_key(&token), pending, STREAM_LIFETIME_MINUTES.minutes()).await?;
         let link = url::temporary_signed_route(streams::show::<U>, STREAM_LIFETIME_MINUTES.minutes(), (slug, token))?;
         return Ok(inertia::location(link)?.into_response());
     }
+    // An export that may queue whatever its size needs the notifications to boot, so only a list
+    // above the row cap gets here without them.
     if panel.database_notifications.is_none() {
-        if export.is_always_queued() {
-            return Err(laravel::Error::msg(
-                "a queued export links its file in a database notification: add `database_notifications` to the panel",
-            ));
-        }
         let (rows, cap) = (export.rows(), export.row_cap());
         Notification::new(panel.trans("exports.too_many_rows.title", &[]))
             .body(panel.trans("exports.too_many_rows.body", &[("rows", &rows), ("max", &cap)]))
@@ -108,13 +130,12 @@ pub mod streams {
     use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::owner;
     use crate::http::PanelUser;
-    use crate::resource::TableQuery;
 
     /// Streams the CSV file of an export that [`store`](super::store) started: `GET
     /// {panel}/{resource}/exports/streams/{token}`, behind `ValidateSignature`. The link works once,
     /// for the user who started the export: a second visit, another user's or one through another
-    /// resource's URL is a `404`. The records are read again, in the user's scope, and the panel's
-    /// access rule is checked before the first byte.
+    /// resource's URL is a `404`. The records are read again, in the user's scope, under the policy's
+    /// export ability, and the panel's access rule is checked before the first byte.
     pub async fn show<U: PanelUser>(
         panel: Inject<Panel<U>>,
         Authenticated(user): Authenticated<U>,
@@ -131,9 +152,8 @@ pub mod streams {
             return Err(laravel::abort(404));
         }
         let resource = panel.find(&slug)?;
-        let query = TableQuery::parse(&pending.query).with_defaults(&resource.schema().table, &pending.query);
         let export = resource
-            .export(&user, query)
+            .export(&user, pending.request)
             .await?
             .ok_or_else(|| laravel::abort(404))?;
         panel.access.check(&user).await?.authorize()?;
@@ -157,11 +177,12 @@ pub mod files {
     use crate::export::{ExportFormat, file_path, owner};
     use crate::form::disk;
     use crate::http::PanelUser;
+    use crate::resource::ResourceAbility;
 
     /// Downloads a file that a queued export wrote: `GET {panel}/{resource}/exports/{file}`, the link
     /// of the notification that the export sent. The file sits in the user's own directory for the
     /// resource, so that another user's file is a `404`, as is one of a resource whose records the user
-    /// may no longer list, even through the URL of a resource whose records they may.
+    /// may no longer export, even through the URL of a resource whose records they may.
     pub async fn show<U: PanelUser>(
         panel: Inject<Panel<U>>,
         Authenticated(user): Authenticated<U>,
@@ -174,7 +195,7 @@ pub mod files {
             Some((id, "xlsx")) if is_id(id) => ExportFormat::Xlsx,
             _ => return Err(laravel::abort(404)),
         };
-        if !resource.can_view_any(&user).await? {
+        if !resource.can(&user, ResourceAbility::Export).await? {
             return Err(laravel::abort(404));
         }
         let download = download(

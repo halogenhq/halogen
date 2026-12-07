@@ -235,7 +235,7 @@ pub(super) mod tests {
             );
         }
         assert!(!resource.contains("ExportColumn::new(Post::title)") && !resource.contains("Post::secret"));
-        assert!(resource.contains(".format(ExportFormat::Xlsx)"));
+        assert!(resource.contains(".formats([ExportFormat::Xlsx])"));
     }
 
     #[test]

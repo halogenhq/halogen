@@ -7,18 +7,19 @@ use serde_json::{Map, Value};
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::owner;
 use crate::http::{PanelUser, throttle};
-use crate::import::{QueuedImport, csv};
+use crate::import::{MAX_COLUMNS, QueuedImport, Refused};
+use crate::resource::ResourceAbility;
 use crate::schema::Status;
 use crate::{Notification, Panel};
 
 /// Imports one user starts a minute, across the panel's resources.
 const START_LIMIT: Limit = Limit::per_minute(5);
 
-/// A CSV file to import, and which of its columns each of the import's reads.
+/// A CSV file or an Excel workbook to import, and which of its columns each of the import's reads.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct StoreImport {
-    #[validate(required, file, extensions("csv", "txt"))]
+    #[validate(required, file, extensions("csv", "txt", "xlsx"))]
     file: UploadedFile,
     /// The header of the file's column that each of the import's columns reads, by name. A blank one
     /// leaves the column out, and a column that it doesn't name reads the header that is its name or
@@ -26,14 +27,17 @@ pub struct StoreImport {
     mapping: Option<Map<String, Value>>,
 }
 
-/// Imports a CSV file into the resource's records: `POST {panel}/{resource}/import`, a multipart form
-/// of `file` and `mapping` (see [`crate::import`]). The file is read and checked during the request:
-/// one that isn't UTF-8 CSV, that has no rows, that has more than the import's `max_rows`, or that
-/// lacks a column that the import requires is a `422`, before any row is written. Its rows then wait
-/// on the files disk for the queue batch that writes them, and the list opens again with a toast.
+/// Imports a CSV file or an Excel workbook into the resource's records: `POST {panel}/{resource}/import`,
+/// a multipart form of `file` and `mapping` (see [`crate::import`]). The file is read and checked
+/// during the request, off the async runtime's threads: one that is neither CSV nor a workbook, that
+/// reaches a cap of the import's bytes or rows or of the panel's columns or cell bytes, that has no
+/// rows, or that lacks a column that the import requires is a `422`, at the first of them and before
+/// any row is written. Its rows then wait on the files disk for the queue batch that writes them, and
+/// the list opens again with a toast.
 ///
-/// The user must be allowed to list the records: each row is then authorized as the create or the
-/// update that it is. Each user starts at most five imports a minute.
+/// The policy's `import`, or else its `create`, must let the user import, before anything else is
+/// read: each row is then authorized as the create or the update that it is. Each user starts at most
+/// five imports a minute.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -42,35 +46,31 @@ pub async fn store<U: PanelUser>(
 ) -> laravel::Result<Redirect> {
     let resource = panel.find(&slug)?;
     let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
-    if !resource.can_view_any(&user).await? {
+    if !resource.can(&user, ResourceAbility::Import).await? {
         return Err(laravel::abort(403));
     }
     throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await?;
-    if panel.database_notifications.is_none() {
-        return Err(laravel::Error::msg(
-            "an import sends how it went in a database notification: add `database_notifications` to the panel",
-        ));
-    }
     let invalid = |key: &str, replacements: &[(&str, &dyn std::fmt::Display)]| {
         laravel::Error::from(InvalidInput::new().with("file", panel.trans(key, replacements)))
     };
-    let text = String::from_utf8(input.file.bytes().await?).map_err(|_| invalid("imports.file.unreadable", &[]))?;
-    let mut rows = csv::parse(&text)
-        .ok_or_else(|| invalid("imports.file.unreadable", &[]))?
-        .into_iter();
-    let headers = rows.next().ok_or_else(|| invalid("imports.file.empty", &[]))?;
-    let rows: Vec<Vec<String>> = rows.collect();
-    if rows.is_empty() {
-        return Err(invalid("imports.file.empty", &[]));
+    let max_bytes = importer.max_bytes();
+    let refused = |refused: Refused| match refused {
+        Refused::Unreadable => invalid("imports.file.unreadable", &[]),
+        Refused::TooLarge => invalid("imports.file.too_large", &[("max", &megabytes(max_bytes))]),
+        Refused::Empty => invalid("imports.file.empty", &[]),
+        Refused::TooManyRows => invalid("imports.file.too_many_rows", &[("max", &importer.max_rows())]),
+        Refused::TooManyColumns => invalid("imports.file.too_many_columns", &[("max", &MAX_COLUMNS)]),
+        Refused::CellTooLong(row) => invalid("imports.file.cell_too_long", &[("row", &row)]),
+    };
+    if input.file.size() > max_bytes {
+        return Err(refused(Refused::TooLarge));
     }
-    let max = importer.max_rows();
-    if rows.len() as u64 > max {
-        let count = rows.len();
-        return Err(invalid(
-            "imports.file.too_many_rows",
-            &[("rows", &count), ("max", &max)],
-        ));
-    }
+    let bytes = input.file.bytes().await?;
+    let reader = importer.clone();
+    let (headers, rows) = laravel::task::spawn_blocking(move || reader.read(&bytes))
+        .await
+        .map_err(|error| laravel::Error::msg(error.to_string()))?
+        .map_err(refused)?;
     let schema = resource.schema().table.importer.unwrap_or_default();
     let mapping = importer
         .map(&headers, &input.mapping.unwrap_or_default(), &schema)
@@ -105,6 +105,44 @@ pub async fn store<U: PanelUser>(
     Ok(Redirect::back())
 }
 
+/// `bytes` in whole megabytes of 1,048,576 bytes, and at least one, as a refused file's message says
+/// them.
+fn megabytes(bytes: u64) -> u64 {
+    (bytes >> 20).max(1)
+}
+
+pub mod example {
+    use laravel::http::Download;
+    use laravel::prelude::*;
+
+    use crate::Panel;
+    use crate::export::ExportFormat;
+    use crate::http::PanelUser;
+    use crate::resource::ResourceAbility;
+
+    /// Downloads a CSV file of the import's columns, its header the columns' labels and its row their
+    /// examples, every cell kept from running as a formula: `GET {panel}/{resource}/import/example`,
+    /// the dialog's "Download example CSV". The policy's import ability decides who may download it,
+    /// as it does who may import.
+    pub async fn show<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params(slug): Params<String>,
+    ) -> laravel::Result<Response> {
+        let resource = panel.find(&slug)?;
+        let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
+        if !resource.can(&user, ResourceAbility::Import).await? {
+            return Err(laravel::abort(403));
+        }
+        let labels = resource.schema().table.importer.unwrap_or_default();
+        Ok(
+            Download::new(format!("{slug}-example.csv"), importer.example_csv(&labels))
+                .content_type(ExportFormat::Csv.content_type())
+                .into_response(),
+        )
+    }
+}
+
 pub mod failures {
     use laravel::prelude::*;
 
@@ -113,12 +151,13 @@ pub mod failures {
     use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, is_id};
     use crate::import::failures_name;
+    use crate::resource::ResourceAbility;
 
     /// Downloads the rows that an import didn't write, with why: `GET
     /// {panel}/{resource}/imports/{import}/failures`, the link of the notification that the import
     /// sent. The file sits in the user's own directory for the resource, so that another user's is a
-    /// `404`, as is one of a resource whose records the user may no longer list, even through the URL
-    /// of a resource whose records they may.
+    /// `404`, as is one of a resource whose records the user may no longer import, even through the
+    /// URL of a resource whose records they may.
     pub async fn show<U: PanelUser>(
         panel: Inject<Panel<U>>,
         Authenticated(user): Authenticated<U>,
@@ -128,7 +167,7 @@ pub mod failures {
         let Some(importer) = resource.importer() else {
             return Err(laravel::abort(404));
         };
-        if !is_id(&import) || !resource.can_view_any(&user).await? {
+        if !is_id(&import) || !resource.can(&user, ResourceAbility::Import).await? {
             return Err(laravel::abort(404));
         }
         let path = file_path(&owner(&user), resource.slug(), &failures_name(&import));

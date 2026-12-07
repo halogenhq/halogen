@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
 use crate::console::doctor::Inspection;
-use crate::export::{Export, QueuedExport};
+use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
@@ -30,8 +30,8 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 
 /// A model managed by a panel, which `#[halogen::resource]` implements.
 ///
-/// Every method that reads or writes records checks the policy: `view_any` for `index`,
-/// `matching_keys` and `export`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
+/// Every method that reads or writes records checks the policy: `view_any` for `index` and
+/// `matching_keys`, `view_any` and the optional `export` for `export`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
 /// `view_record`, `update` for `edit_record` and `update`, and the action's own `authorize` for
 /// `run_action`, `run_record_less_action` and each record of `run_bulk_action`, such as `delete` for
 /// the built-in `DeleteAction` and `DeleteBulkAction`. The relationship methods read the related models' records
@@ -234,17 +234,27 @@ pub trait Resource<U>: Send + Sync {
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
 
-    /// The CSV export of the records that the query's search, filters and tab match, in its sort, with
-    /// the table's columns as `user` sees them. None when the resource has no `export`, as a relation
-    /// manager has none.
-    fn export<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<Export>> {
-        let _ = (user, query);
+    /// Whether the policy lets `user` export or import the resource's records, which
+    /// [`ResourceAbility`] tells. False for a resource without the export or the import, as a
+    /// relation manager has neither.
+    fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
+        let _ = (user, ability);
+        Box::pin(async { Ok(false) })
+    }
+
+    /// The export of the records that the request's query selects, in its sort, or of those of the
+    /// selection among them, as the file of the columns and the kind that it chooses of those that
+    /// `user` may see. A `403` when the policy doesn't let `user` export them, and a `422` for a
+    /// column or a kind of file that the export doesn't offer. None when the resource has no
+    /// `export`, as a relation manager has none.
+    fn export<'a>(&'a self, user: &'a U, request: ExportRequest) -> BoxFuture<'a, Option<Export>> {
+        let _ = (user, request);
         Box::pin(async { Ok(None) })
     }
 
     /// Dispatches `export` as a queue batch: one job for each [`CHUNK_SIZE`](crate::export::CHUNK_SIZE)
-    /// records, which checks the panel's access rule and `view_any` again, then a callback that
-    /// writes the file and notifies `user`. A `404` for a resource without `export`.
+    /// records, which checks the panel's access rule and the export's ability again, then a callback
+    /// that writes the file and notifies `user`. A `404` for a resource without `export`.
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
         let _ = (user, export);
         Box::pin(async { Err(laravel::abort(404)) })
@@ -253,6 +263,12 @@ pub trait Resource<U>: Send + Sync {
     /// The disk that the export's `file_disk` named, if any, which holds its queued files.
     fn export_file_disk(&self) -> Option<&str> {
         None
+    }
+
+    /// Whether the export may run over a queue batch whatever the list's size, as a `queued` export
+    /// and one that offers an XLSX file do, so that the panel needs database notifications to boot.
+    fn has_queued_export(&self) -> bool {
+        false
     }
 
     /// The CSV import that the resource's `fn import` configures. None without one, as a relation
@@ -779,6 +795,14 @@ pub trait ModelResource: Send + Sync + 'static {
     /// asks.
     fn check_create(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
 
+    /// Whether `user` may export the resource's records, [`ResourceAbility::Export`], which
+    /// [`ExportBulkAction`](crate::export::ExportBulkAction) asks. Denied unless the resource says
+    /// otherwise, as a relation manager's records can't be exported.
+    fn check_export(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send {
+        let _ = user;
+        async { Ok(Access::deny_as_not_found()) }
+    }
+
     /// The URL of the list.
     fn index_url() -> laravel::Result<String>;
 
@@ -788,6 +812,20 @@ pub trait ModelResource: Send + Sync + 'static {
     /// Deletes `record` through the model, so that its hooks and events run, and dispatches
     /// [`RecordDeleted`](crate::events::RecordDeleted).
     fn delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+}
+
+/// What a policy lets a user do with a resource's records as a whole, which [`Resource::can`] asks.
+/// Each maps to an optional method of the policy, `pub fn export(user: &User)` or
+/// `pub fn import(user: &User)`, that returns what `view_any` returns; without it, the ability takes
+/// its default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResourceAbility {
+    /// Download the list's records, or the selected ones: the policy's `view_any`, then its
+    /// `export`, if any.
+    Export,
+    /// Write records from a file: the policy's `import`, or else its `create`, or its `view_any`
+    /// for an import that only updates records. Each row is authorized again as the save it makes.
+    Import,
 }
 
 /// What a policy lets a user do to a record, which [`ModelResource::check`] asks.
