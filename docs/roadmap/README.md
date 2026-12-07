@@ -136,7 +136,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3, M6 | R4, P27 | in progress |
 | [P30](phases/p30-file-upload.md) | FileUpload | M3, M6 | R4, P22 | done |
 | [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3, M6 | R4 | done |
-| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | todo |
+| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | in progress |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | in progress |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | todo |
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | review; T35.6–T35.7 todo |
@@ -162,7 +162,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5 | P17, P30, P14, P36, P18 | review |
 | [P47](phases/p47-request-efficiency.md) | Request efficiency: lazy props, lean queries, keyset exports, a static icon set | M5 | P22, P25, P11, P13 | in progress |
 | [P48](phases/p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options | M6 | P23, P24, P44, P8 | in progress |
-| [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | todo |
+| [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | in progress |
 | [P50](phases/p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | todo |
 | [P51](phases/p51-accounts.md) | Accounts: registration, email change verification, step-up confirmation, social login, impersonation, guest panels | M6 | P14, P15, P34, P27 | todo |
 | [P52](phases/p52-type-coverage-and-diagnostics.md) | Type coverage, diagnostics and API ergonomics: every column type, typed rules and relations, boot checks, diagnostics | M5 | P2, P22, P10 | in progress |
@@ -191,6 +191,7 @@ The maintainer's decisions of 2026-12-04 gave each gap found until then a phase.
 | A trend split by a related record in one query: each group's buckets from one `GROUP BY` of the bucket and a foreign key, labelled as a `Partition` is (`Trend::count(posts, Post::published_at).per(Interval::Week).by(Post::category_id).labels(Category::name)`), and a chart of one dataset per group | PostsPerWeek above the posts list, which runs one trend per section | P11 T11.6 |
 | A `Partition` over an enum column: one `GROUP BY` of a `HasOptions` enum's column, each count labelled by its option and a value that no row holds counted as 0, in place of a count query per value | SubscribersByStatus, the pie above the subscribers, which runs one count per status | P11 T11.6, wave M review |
 | A rich editor's custom blocks on a View page: `TextEntry::html()` renders the content as `rich_content::render` does with the blocks that the column's editor declares, where it sanitizes with the editor's default allow-list today, which drops every block | The post's View page, whose Article loses the meetup cards that the post holds | P31 T31.4, wave M review |
+| A typed upload in `halogen::testing`: a helper that posts a file to the panel's upload route for a resource's field, or an item field's path, and returns the token that a save sends, in place of each test's own request to `/admin/uploads` and its own reading of the token | The demo's upload tests, each with a hand-written helper: `tests/posts/uploads.rs`, `tests/events/{speakers,slides,description}.rs`, `tests/comments/form.rs`, `tests/audience/issues.rs` and `tests/staff/form.rs` | P32 and P49 review, wave N |
 
 Work decided for after v1 that no phase owns yet is listed here too, with its place in the demo, so the phase that takes it lands it there:
 
