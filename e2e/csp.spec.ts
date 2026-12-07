@@ -156,7 +156,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         .click();
     await page.waitForLoadState('networkidle');
     // A save's toast, which loads the toast manager and the `Toaster` with the first toast.
-    await visit(page, '/admin/categories/create');
+    await visit(page, '/admin/categories?create=1');
     await page.getByLabel('Name').fill(`CSP ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(toast(page, 'Category created')).toBeVisible();

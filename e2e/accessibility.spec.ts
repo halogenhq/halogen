@@ -28,11 +28,11 @@ const focused = (page: Page) =>
     });
 
 async function createCategory(page: Page, name: string) {
-    await page.goto('/admin/categories/create');
+    await page.goto('/admin/categories?create=1');
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByLabel('Slug', { exact: true }).fill(name.toLowerCase().replace(/\W+/g, '-'));
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/categories\/[^/]+\/edit$/);
+    await page.waitForURL('/admin/categories');
 }
 
 /** Fills the Issue wizard's first step, which the server finds valid, and opens the next. */
@@ -137,7 +137,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     ).toBeGreaterThan(0);
 
     // A save that the server rejects, here for a slug that the seeded "News" has, focuses the first invalid field.
-    await page.goto('/admin/categories/create');
+    await page.goto('/admin/categories?create=1');
     await page.getByLabel('Name', { exact: true }).fill('A11y');
     await page.getByLabel('Slug', { exact: true }).fill('news');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
@@ -146,7 +146,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
         'a failed save focuses the first invalid field',
     ).toBeFocused();
     await expect(page.getByLabel('Slug', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-    await audit(page, 'the create page with errors');
+    await audit(page, 'the create modal with errors');
 
     // A dialog returns the focus to its trigger, and a delete moves it to the next row, or else the caption.
     // A delete redirects to the list without its query, so this list has none.
