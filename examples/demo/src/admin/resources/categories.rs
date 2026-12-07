@@ -61,8 +61,7 @@ impl CategoryResource {
 
     /// The section's accent shows as its swatch, and a designer copies it into the website's theme.
     /// The magazine has a handful of sections, so the list shows them all on one page, and the
-    /// browser sorts and searches them without asking the server. Their order is the website's menu,
-    /// which the editors rearrange by dragging the rows.
+    /// browser sorts and searches them without asking the server.
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns((
@@ -72,7 +71,6 @@ impl CategoryResource {
                 TextColumn::count(Category::posts).label("Posts").sortable(),
             ))
             .client_side()
-            .reorderable(Category::position)
     }
 
     /// A category shows little, so its row opens it in a modal rather than on its own page, as its
