@@ -952,7 +952,7 @@ impl Widget for Growth {
 
 ### Table widgets
 
-`TableWidget::<CommentResource>::new()` shows a resource's table, authorized by the resource's `view_any`, so only a user who may list the records sees it, and narrowed to the records of the resource's scope for that user. The widget's heading heads the table. Its search, sort, filters and page live in the query string under the widget's name, as `pending-comments[page]=2`, apart from the page's own table and other widgets' tables, and each of them reloads that widget alone. The widget's content sets what a query string that sets nothing reads, and narrows the table:
+`TableWidget::<CommentResource>::new()` shows a resource's table, authorized by the resource's `view_any`, so only a user who may list the records sees it, and narrowed to the records of the resource's scope for that user. The widget's heading heads the table, which pages as the resource's list does: by numbered pages, or by cursor with previous and next for a list that [pages by cursor](columns.md#pages-without-a-count) or scrolls infinitely, since a widget never scrolls on its own. Its search, sort, filters and page live in the query string under the widget's name, as `pending-comments[cursor]=..` or `latest-posts[page]=2`, apart from the page's own table and other widgets' tables, and each of them reloads that widget alone. The widget's content sets what a query string that sets nothing reads, and narrows the table:
 
 - `columns((Comment::body, Comment::created_at))` shows only those columns of the table, in that order; a column the table hides from the user stays hidden.
 - `query(|query| query.filter(..))` narrows the records within the resource's scope, and the table's search, filters and sort apply within them. The closure captures whatever it reads of the widget's context.
@@ -961,7 +961,7 @@ impl Widget for Growth {
 - `limit(5)` shows the first five records of the sort with no pager, and `without_pagination()` the first page at the table's size, with no pager.
 - `with_actions()` offers the table's record actions on each row. They run, and are authorized, as they are on the resource's list, and their modals open over the dashboard.
 
-The Forge's moderators approve comments from the dashboard just as from the moderation queue:
+The Forge's moderators approve comments from the dashboard just as from the moderation queue, and page through them by cursor as the queue scrolls:
 
 ```rust
 # use app::*;
