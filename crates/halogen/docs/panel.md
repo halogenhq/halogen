@@ -17,7 +17,7 @@
 - [Languages](#languages)
 - [Time zones](#time-zones)
 - [Requests and writes](#requests-and-writes)
-- [The dashboard](#the-dashboard)
+- [Dashboards](#dashboards)
 - [Widgets](#widgets)
 - [Schema pages](#schema-pages)
 - [Database notifications](#database-notifications)
@@ -25,7 +25,7 @@
 
 ## Introduction
 
-A panel is a Laravel for Rust service provider. It mounts its pages, its login pages and its renderer's bundle under one path, `/admin` unless you choose another, and serves them through a middleware stack of its own rather than through the application's `web` routes: encrypted cookies, the session, CSRF protection, the request's locale, Inertia and a strict Content Security Policy. `halogen:install`, which [Installation](installation.md) runs, writes the panel into `src/admin/mod.rs` with an empty [dashboard](#the-dashboard) in `src/admin/dashboard.rs`, and registers it in `src/app.rs` with `providers.add(admin::panel())`.
+A panel is a Laravel for Rust service provider. It mounts its pages, its login pages and its renderer's bundle under one path, `/admin` unless you choose another, and serves them through a middleware stack of its own rather than through the application's `web` routes: encrypted cookies, the session, CSRF protection, the request's locale, Inertia and a strict Content Security Policy. `halogen:install`, which [Installation](installation.md) runs, writes the panel into `src/admin/mod.rs` with an empty [dashboard](#dashboards) for its home page in `src/admin/dashboard.rs`, and registers it in `src/app.rs` with `providers.add(admin::panel())`.
 
 The panel's type parameter is the application's user model, as in `Panel<User>`. Users log in through the session guard, with the model's login field and their password. `Panel::new` takes the rule that decides who may use the panel: a policy method that reads the user alone, without a record, such as `AdminPolicy::view_panel`. The panel asks it on every request of a logged-in user, so someone whose access is withdrawn is shut out at their next click. `halogen::any_user` lets every logged-in user in. It is meant for development, and [`halogen:doctor`](deployment.md#checking-a-release) reports it in any other environment.
 
@@ -43,6 +43,7 @@ use halogen::{
 use halogen_react::React;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
+use laravel::time::ToSpan;
 
 use crate::admin::actions::ClearMyDrafts;
 use crate::admin::auth::StaffLogin;
@@ -120,6 +121,7 @@ pub fn panel() -> Panel<User> {
             }
         })
         .dashboard::<dashboard::AdminDashboard>()
+        .dashboard::<dashboard::AudienceDashboard>()
         .resource::<resources::PostResource>()
         .resource::<resources::CommentResource>()
         .resource::<resources::CategoryResource>()
@@ -132,12 +134,13 @@ pub fn panel() -> Panel<User> {
         .max_pending_upload_bytes(64 * 1024 * 1024)
         .content_security_policy(|csp| csp.report_to_panel())
         .files_disk("local")
+        .exports_retention(2.days())
         .readiness_route()
 }
 # fn main() {}
 ```
 
-A panel is a single chain of builder calls. What the panel constructs itself is given by type: the renderer, the resources, the pages, the login page, the dashboard and the plugins, as in `.renderer::<React>()`, `.resource::<PostResource>()` and `.login::<StaffLogin>()`. Every value that can change from one deployment to the next accepts a `&'static str` or an owned `String`, so it can come from the configuration or the environment: the path, the brand name, the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
+A panel is a single chain of builder calls. What the panel constructs itself is given by type: the renderer, the resources, the pages, the login page, the dashboards and the plugins, as in `.renderer::<React>()`, `.resource::<PostResource>()` and `.login::<StaffLogin>()`. Every value that can change from one deployment to the next accepts a `&'static str` or an owned `String`, so it can come from the configuration or the environment: the path, the home URL, the brand name, the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
 
 The sections below take the panel in the order a user meets it: the renderer that draws it, the login, its look, the way around it, the keyboard, failures, its forms, its language and clock, and last the content of its pages. [The reference](#reference) lists every option.
 
@@ -205,7 +208,7 @@ The page's form is a Halogen form in one column, with the fields and layouts of 
 
 ## Branding and theme
 
-The panel's name heads the sidebar and closes the title of every browser tab, as in "Posts · The Forge". It is the application's name, `APP_NAME`, which the panel reads from the configuration as it registers, unless `brand_name` gives another; The Forge sets its name in its `.env`. Without a logo, the panel shows its name beside a monogram of its initials, in the sidebar and on the login page.
+The panel's name heads the sidebar and closes the title of every browser tab, as in "Posts · The Forge". It is the application's name, `APP_NAME`, which the panel reads from the configuration as it registers, unless `brand_name` gives another; The Forge sets its name in its `.env`. Without a logo, the panel shows its name beside a monogram of its initials, in the sidebar and on the login page. The name or the logo in the sidebar leads to the panel's [home page](#the-home-page).
 
 - `brand_logo("/logo.svg")` shows a logo in place of the name, in the sidebar and on the login page, with the name as the logo's text alternative. `dark_mode_brand_logo` gives dark mode a logo of its own, and `brand_logo_height` sets the height of both, `1.5rem` unless set.
 - `brand_logo_collapsed("/logo-mark.svg")` is the smaller mark that stands in for the monogram while the [sidebar](#navigation) is narrowed to its icons.
@@ -301,11 +304,11 @@ The Forge's screenshot tests hide its charts' dates with `[data-halogen-chart-la
 
 ## Icons
 
-The panel's icons are lucide's, named by `halogen::Icon`, as in `Icon::Newspaper`. They follow the lucide release whose list of icons the schema follows, which the renderer's lucide package draws. In some places the panel shows icons of its own, each named after its place, and `icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])` swaps them for other lucide icons or for icons that the application's asset module registers. The Forge gives the dashboard's item, the first in its sidebar, the anvil of its logo.
+The panel's icons are lucide's, named by `halogen::Icon`, as in `Icon::Newspaper`. They follow the lucide release whose list of icons the schema follows, which the renderer's lucide package draws. In some places the panel shows icons of its own, each named after its place, and `icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])` swaps them for other lucide icons or for icons that the application's asset module registers. The Forge gives the home dashboard's item, the first in its sidebar, the anvil of its logo.
 
 | `IconAlias` | Place |
 |---|---|
-| `DashboardNavigationItem` | The dashboard's item in the sidebar. |
+| `DashboardNavigationItem` | The [home dashboard](#the-home-page)'s item in the sidebar. |
 | `SidebarGroupCollapseButton` | The chevron of a collapsible sidebar group. |
 | `TopbarOpenDatabaseNotificationsButton` | The bell of the [database notifications](#database-notifications), in the bar above the page or in the sidebar. |
 | `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` | The theme choices in the user menu. |
@@ -332,7 +335,7 @@ registerHalogenIcon('forge-anvil', [
 
 ### The sidebar
 
-The sidebar lists the dashboard first, then the resources and pages in the order the panel registers them, sorted into the groups that their `navigation_group` names. A group is a value of a type that the application owns, usually an enum that derives `halogen::HasLabel`, so a misspelt group is a compile error rather than a stray heading. The Forge's groups are its desks, from `Desk::Newsroom` to `Desk::Administration`.
+The sidebar lists the home dashboard first, then the resources, pages and other dashboards in the order the panel registers them, sorted into the groups that their `navigation_group` names. A panel whose [home page](#the-home-page) is a URL rather than a dashboard has no Dashboard item. A group is a value of a type that the application owns, usually an enum that derives `halogen::HasLabel`, so a misspelt group is a compile error rather than a stray heading. The Forge's groups are its desks, from `Desk::Newsroom` to `Desk::Administration`.
 
 `navigation_groups([..])` declares the groups in the order they appear, each a `NavigationGroup` with an optional `icon`. `collapsible()` lets a group fold under its heading, `collapsed()` starts it folded, and the browser remembers which groups each user folded. A group with an icon shows it beside its heading, and its items then show none. A group that a resource names but `navigation_groups` doesn't declare comes after the declared ones, without an icon. Within a group, the items with a `navigation_sort` come first, lowest first. `navigation = false` keeps a resource or page out of the sidebar, and its URLs go on working.
 
@@ -350,13 +353,13 @@ The user menu sits at the foot of the sidebar, with the user's name and avatar, 
 
 `user_menu_items([..])` adds a group of items above the choice of theme, one group per call, with a divider between groups. An item is either a link, with an `icon`, a `color`, `open_url_in_new_tab()` and a `visible` of its own, or a typed `UserMenuAction`, added with `MenuItem::action::<ClearMyDrafts>()`. Such an action runs for the user at `{panel}/user-menu/actions/{name}`, after its confirmation or its modal if it has one (see [User menu actions](actions.md#user-menu-actions)); The Forge's writers clear their drafts with one when they start their pitches over. A [profile](#authentication-pages) page heads the menu under its navigation label, and the [translations](#languages) word the choice of theme and the logout.
 
-Logging out clears what the browser keeps for the panel under `halogen:` in its storage: the lists' last queries, the tables' column layouts, the folded sidebar groups and the [recent records](#command-palette), so the next person at that browser sees none of them. The switch for single-key shortcuts in the [shortcut sheet](#keyboard-shortcuts) stays as set, since it belongs to the person at the keyboard rather than to an account.
+Logging out clears what the browser keeps for the panel under `halogen:` in its storage: the lists' last queries, the dashboards' [remembered filters](#dashboard-filters), the tables' column layouts, the folded sidebar groups and the [recent records](#command-palette), so the next person at that browser sees none of them. The switch for single-key shortcuts in the [shortcut sheet](#keyboard-shortcuts) stays as set, since it belongs to the person at the keyboard rather than to an account.
 
 ## Layout
 
 In a wide window, a page's content stays in the middle, under a bar that spans the whole width. `max_content_width` bounds how wide the content grows, with a `halogen::Width` from `Width::Small` (24rem) to `Width::SevenExtraLarge` (80rem, 1280 px), the default, or `Width::Full` for no bound; [modals](actions.md#modals-and-input) take their widths from the same scale. A page may set a width of its own: a resource with `#[halogen::resource(max_content_width = Width::Full)]`, a schema page with the same argument to `#[halogen::page]`, and a [custom page](plugins.md#custom-pages) with `const MAX_CONTENT_WIDTH`. The Forge gives the whole window to its posts and meetups, its lists with the most columns, and to its month calendar. `simple_page_max_content_width` sets the width of the login, password reset and email verification pages, `Width::Small` unless set.
 
-Every page of the layout shares one header: the page's heading, with its actions beside it. The actions are a resource's, a [schema page](#schema-pages)'s or a [custom page](plugins.md#header-actions)'s, which the server authorizes for the user and the renderer draws, whatever renders the page's content.
+Every page of the layout shares one header: the page's heading, with its actions beside it. The actions are a resource's, a [schema page](#schema-pages)'s, a [dashboard](#more-dashboards)'s or a [custom page](plugins.md#header-actions)'s, which the server authorizes for the user and the renderer draws, whatever renders the page's content.
 
 From a desktop down to a phone, the layout adapts:
 
@@ -377,7 +380,7 @@ From then on, each visit loads only the next page's props. A sidebar link prefet
 
 - **Recent records**: the last five records whose edit or View page the user opened, the latest first, each with its model's label. The browser keeps only their titles and keys, for the user who opened them, and forgets them at logout.
 - **Actions**: "Create {model}" on a list whose policy lets the user create, and the page's shortcuts, which are the header actions that declare [key bindings](actions.md#key-bindings) and the form's save, each with its keys and disabled while it can't run.
-- **Pages**: the dashboard and the sidebar's items, under the labels of their groups. The server has already left out whatever the user may not open, so the palette never offers a resource that the user can't list, and an item that opens in another tab does so from the palette too.
+- **Pages**: the home dashboard and the sidebar's items, under the labels of their groups. The server has already left out whatever the user may not open, so the palette never offers a resource that the user can't list, and an item that opens in another tab does so from the palette too.
 - **Help**: the keyboard shortcuts, which open the [shortcut sheet](#keyboard-shortcuts) from here as well.
 
 The filter matches loosely, on the typed letters in order rather than on whole words, against each item's label and also against a record's model and a page's group, so "post" finds the recent posts through their model. It filters only what the palette lists, and doesn't search the records themselves. An action run from the palette opens its modal, if it has one, once the palette has closed, and the focus moves into the modal.
@@ -398,7 +401,7 @@ The panel checks the key bindings as it boots. Two actions on one page that shar
 
 ## Errors and breadcrumbs
 
-A user whom the panel admits sees a failed page inside the panel's layout, whether the record doesn't exist (`404`) or the policy refuses the edit page (`403`). The sidebar stays in place, the breadcrumbs lead to the sidebar item that the URL falls under, and the page shows a message for the status, or for a `403` the policy's own message, with links back and to the dashboard. Anyone else gets a standalone error page, which offers a guest the login.
+A user whom the panel admits sees a failed page inside the panel's layout, whether the record doesn't exist (`404`), the policy refuses the edit page (`403`) or a download has [expired](#requests-and-writes) (`410`). The sidebar stays in place, the breadcrumbs lead to the sidebar item that the URL falls under, and the page shows a message for the status, or for a `403` the policy's own message and for a `410` what expired, with links back and to the panel's [home page](#the-home-page). Anyone else gets a standalone error page, which offers a guest the login.
 
 ### Toasts
 
@@ -431,7 +434,7 @@ A reload in the background, such as a widget's poll, fails without a word under 
 
 ## Form defaults
 
-`form_defaults(FormDefaults::new()..)` sets how the fields of the panel's forms behave unless a field says otherwise. The defaults reach every form that a logged-in user opens: the forms of resources and relation managers, of schema pages and the profile, of action modals, and the dashboard's filters. `FormDefaults::new()` holds the defaults of a panel without the call, and each method changes one of them:
+`form_defaults(FormDefaults::new()..)` sets how the fields of the panel's forms behave unless a field says otherwise. The defaults reach every form that a logged-in user opens: the forms of resources and relation managers, of schema pages and the profile, of action modals, and the dashboards' filters. `FormDefaults::new()` holds the defaults of a panel without the call, and each method changes one of them:
 
 - `without_seconds()` leaves the seconds out of every `DateTimePicker` and `TimePicker`, so users set times to the minute. A picker's `seconds()` puts them back, and its `without_seconds()` leaves them out of one picker in a panel that shows them (see [Dates and times](fields.md#dates-and-times)). The Forge schedules its posts, meetups, agenda slots and issues to the minute.
 - `without_trim()` keeps the whitespace at the start and end of what users type. Otherwise a `TextInput`, a `Textarea` and a `TagsInput` trim their text before the form validates it, so a value of spaces alone fails `required` and the spaces around a pasted value never reach the database. A field's `trim()` and `without_trim()` override the panel, and a password is never trimmed (see [Trimming and stripping](fields.md#trimming-and-stripping)).
@@ -474,7 +477,7 @@ fn table(table: Table<Post>) -> Table<Post> {
 
 The messages usually live in files, as in `en = include_str!("../lang/newsroom/en.json")`. `.catalog::<Newsroom>()` registers the catalog, and the boot checks it against the panel's locales, `en` and the ones that `translations` adds. It fails when the catalog has no messages for a locale, when a locale lacks a key's message, and when the messages hold a key that the enum doesn't declare, such as a misspelt one.
 
-Fields, columns, filters, table tabs, entries, export columns and actions all take a catalog key as their label. The application's own code reaches the same messages, in the request's locale, through a key's `Display` or its `message()`, as it reaches the labels of a `HasLabel` enum, and `message_with(&[("count", &3)])` also fills in `:name` placeholders. Labels that macros and pages take as constants, such as a resource's `model_label` or a custom page's `TITLE`, stay as written.
+Fields, columns, filters, table tabs, entries, export columns and actions all take a catalog key as their label. The application's own code reaches the same messages, in the request's locale, through a key's `Display` or its `message()`, as it reaches the labels of a `HasLabel` enum, and `message_with(&[("count", &3)])` also fills in `:name` placeholders. Labels that macros and pages take as constants, such as a resource's `model_label` or a dashboard's `TITLE`, stay as written.
 
 ## Time zones
 
@@ -496,55 +499,68 @@ These options govern how the panel handles requests and writes:
 - `without_history_encryption()` leaves the pages in the browser's history unencrypted, along with the forms' [drafts](#drafts-and-network-failures) in them, which a panel served over plain HTTP needs (see [Security](security.md#history-encryption)).
 - `max_pending_upload_bytes(64 * 1024 * 1024)` caps how many bytes of uploads one user can have waiting for a save (see [Security](security.md#file-uploads-and-rich-editor-attachments)).
 - `files_disk("local")` names the private disk that holds the panel's own files, the uploads waiting for a save and the files of exports and imports, instead of the default disk. `allow_public_files_disk()` accepts a public disk (see [Security](security.md#exports-and-imports)).
+- `exports_retention(2.days())` keeps the files of queued exports and imports, the downloads that their notifications link to and the rows that an import failed on, for that long rather than for a week. A link to an older file answers `410` with a page that says the file expired after so many days and that running the export or the import again makes another, even before the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes it. The span is in days of 24 hours or shorter units: one that counts months or years, whose length varies, or that isn't positive, panics while the panel is built. The Forge's mailing service picks a workbook of readers' addresses up the day it's exported, so The Forge keeps the files two days.
 - `path("/backoffice")` mounts the panel under a path other than `/admin`.
 
-## The dashboard
+## Dashboards
 
-The panel opens on its dashboard: a grid of [widgets](#widgets), with an optional form of filters above it that the widgets read. A panel without a dashboard shows links to its pages there instead. A dashboard is a type that implements `Dashboard`, which `.dashboard::<AdminDashboard>()` registers. `halogen:install` writes one without widgets or filters into `src/admin/dashboard.rs` and registers it, and `make:halogen-widget` adds each widget that it writes to its list (see [Writing a widget](#writing-a-widget)).
+A dashboard is a page of [widgets](#widgets) in a grid, with an optional form of filters that the widgets read, under the panel's layout: an item in the sidebar, a policy, and actions in its header. A panel has as many dashboards as it needs. Each is a type that implements `PanelPage`, which names its user and its slug, and `Dashboard`, which lists its widgets, and `.dashboard::<AdminDashboard>()` registers it. The dashboard whose slug is empty is the panel's [home page](#the-home-page), at the panel's own path, and every other one lives at `{panel}/{slug}`. `halogen:install` writes a home dashboard without widgets or filters into `src/admin/dashboard.rs` and registers it, and `make:halogen-widget` adds each widget that it writes to that dashboard's list (see [Writing a widget](#writing-a-widget)).
 
-A dashboard's filters are a struct that derives `halogen::Input`, as an action's input does. The Forge's filters narrow its charts to a range of days:
+A dashboard's filters are a struct that derives `halogen::Input`, as an action's input does. The Forge's filters narrow its charts to a range of days, and on the home dashboard to a section of the magazine:
 
 ```rust
 use laravel::time::civil;
 use serde::{Deserialize, Serialize};
 
-/// The days that the dashboard's charts count, from the query string, as `filters[from]=2026-11-01`.
+/// What the dashboards' widgets count, from the query string, as `filters[from]=2026-11-01`.
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct DashboardFilters {
     /// The first day: 29 days before the last, unless set.
     pub from: Option<civil::Date>,
     /// The last day: today, unless set.
     pub to: Option<civil::Date>,
+    /// The section whose posts the charts count, by subsection: every section, unless set.
+    pub category_id: Option<i64>,
 }
 # fn main() {}
 ```
 
-`Dashboard::filters` lays out the form of the filters, and `Dashboard::widgets` lists the widgets in the order they appear:
+`Dashboard::filters` lays out the form of the filters, and `Dashboard::widgets` lists the widgets in the order they appear. The Forge's home dashboard is the editor-in-chief's morning:
 
 ```rust
 # use app::*;
 use std::time::Duration;
 
-use halogen::Dashboard;
-use halogen::form::{DatePicker, Form, Grid};
+use halogen::form::{DateRangePicker, Form, Select};
 use halogen::widgets::Widgets;
+use halogen::{Dashboard, PanelPage};
 use laravel::time::ToSpan;
 
 use crate::admin::dashboard::DashboardFilters;
 use crate::admin::widgets::{AudienceOverview, NewSubscribers, PendingComments, PostsByCategory, WriterFees};
-use crate::models::{PostPolicy, SubscriberPolicy, User};
+use crate::models::{Category, CategoryPolicy, PostPolicy, SubscriberPolicy, User};
 
 pub struct AdminDashboard;
 
-impl Dashboard for AdminDashboard {
+impl PanelPage for AdminDashboard {
     type User = User;
+    const SLUG: &'static str = "";
+}
+
+impl Dashboard for AdminDashboard {
     type Filters = DashboardFilters;
 
+    // The editor-in-chief looks at the same days and section each morning.
+    const SHOULD_PERSIST_FILTERS: bool = true;
+
     fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
-        form.components((Grid::new().columns(2).schema((
-            DatePicker::new(DashboardFilters::from).label("From"),
-            DatePicker::new(DashboardFilters::to).label("To").after_or_equal(DashboardFilters::from),
-        )),))
+        form.columns(2).components((
+            DateRangePicker::new(DashboardFilters::from, DashboardFilters::to).label("Days"),
+            Select::relationship(DashboardFilters::category_id, Category::name)
+                .label("Section")
+                .placeholder("Every section")
+                .visible_to(CategoryPolicy::view_any),
+        ))
     }
 
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
@@ -564,15 +580,89 @@ impl Dashboard for AdminDashboard {
 # fn main() {}
 ```
 
-A widget that declares `type Filters = DashboardFilters` reads the days that the form names, and a widget with `()` ignores them. `const TITLE` gives the dashboard a heading other than "Dashboard", and `fn columns()` gives its grid a number of columns other than two from the `md` breakpoint up.
+A widget that declares `type Filters = DashboardFilters` reads the values that the form names, and a widget with `()` ignores them, so one widget can sit on several dashboards that share a struct of filters. `fn columns()` gives the grid a number of columns other than two from the `md` breakpoint up.
+
+### The home page
+
+The panel's own path, `/admin`, opens its home page. A dashboard whose `SLUG` is empty is that page: it heads the sidebar under the item "Dashboard", in the user's language and with the `DashboardNavigationItem` [icon](#icons), and its heading and tab say "Dashboard" unless `const TITLE` gives another. The panel's logo leads to it, and so does an error page's link home. The Forge opens on its home dashboard.
+
+A panel whose users start their day elsewhere, such as in a list, sends its path there with `home_url("/admin/posts")` instead. The path then redirects to that URL, the logo and the error pages lead there, and the sidebar has no Dashboard item. The URL may be any path or address, as a value from the configuration. A panel can't have both, so its boot fails when a dashboard is its home page and `home_url` is set. A panel with neither shows, at its path, links to the pages that the user may open.
+
+### More dashboards
+
+A dashboard with a slug of its own lives at `{panel}/{slug}` and has an item of its own in the sidebar, which these constants of `Dashboard` describe:
+
+- `TITLE`, its heading and the title of its tab, which such a dashboard needs: the boot fails without one.
+- `NAVIGATION_LABEL`, its item's label, its title unless set, and `NAVIGATION_ICON`, `NAVIGATION_GROUP` and `NAVIGATION_SORT`, as a resource's. `SHOULD_REGISTER_NAVIGATION = false` keeps it out of the sidebar, and its URL goes on working.
+
+`fn authorize(user)` decides who opens it, usually through a policy method: everyone whom the panel admits, unless implemented. A user whom it refuses doesn't see its item, nor the palette's, and opening its URL answers `403` with the refusal's message. `fn header_actions` lists the [page actions](actions.md#page-actions) beside its heading, as a schema page's: `actions.add::<RemoveBouncedReaders>()`, where the action implements `PageAction<AudienceDashboard>`. They run at `POST {panel}/{slug}/actions/{action}` under the dashboard's `authorize` and the action's own.
+
+The Forge's community team has a dashboard of its own at `/admin/audience`, the first item of the Audience desk, for those who may list the readers. It shows the readers who joined each day and the comments that wait for a moderator, keeps its days behind the header's Filters button, and offers "Remove bounced readers", which clears the readers whose address no longer takes mail:
+
+```rust
+# use app::*;
+use std::time::Duration;
+
+use halogen::form::{DateRangePicker, Form};
+use halogen::widgets::{Breakpoint, Widgets};
+use halogen::{Dashboard, HasLabel, Icon, PanelPage};
+use laravel::auth::Access;
+use laravel::time::ToSpan;
+
+use crate::admin::dashboard::DashboardFilters;
+use crate::admin::navigation::Desk;
+use crate::admin::widgets::{NewSubscribers, PendingComments};
+use crate::models::{SubscriberPolicy, User};
+
+pub struct AudienceDashboard;
+
+impl PanelPage for AudienceDashboard {
+    type User = User;
+    const SLUG: &'static str = "audience";
+}
+
+impl Dashboard for AudienceDashboard {
+    type Filters = DashboardFilters;
+
+    const TITLE: Option<&'static str> = Some("Audience");
+    const NAVIGATION_LABEL: Option<&'static str> = Some("Overview");
+    const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Audience);
+    const NAVIGATION_SORT: Option<i32> = Some(0);
+    const HAS_FILTERS_IN_MODAL: bool = true;
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(SubscriberPolicy::view_any(user))
+    }
+
+    fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
+        form.components((DateRangePicker::new(DashboardFilters::from, DashboardFilters::to).label("Days"),))
+    }
+
+    fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
+        widgets
+            // A phone leaves the daily chart out, where its thirty days would be too narrow to read.
+            .add_with::<NewSubscribers>(|widget| widget.cache(10.minutes(), 1.hour()).visible_from(Breakpoint::Md))
+            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
+    }
+}
+# fn main() {}
+```
 
 ### Dashboard filters
 
-The filters' form is built like a schema page's form, over the `Filters` struct. Its values travel in the query string, as `filters[from]`, so a filtered dashboard is a link to share. Before any widget runs, each request validates the values against the fields' rules, which also fill in the defaults. Invalid filters show their errors on the form, and the widgets read the defaults in their place. A dashboard without filters declares `type Filters = ()`.
+The filters' form is built like a schema page's form, over the `Filters` struct, and takes the panel's [form defaults](#form-defaults). Its values travel in the query string, as `filters[from]`, so a filtered dashboard is a link to share. Before any widget runs, each request validates the values against the fields' rules, which also fill in the defaults. Invalid filters show their errors on the form, and the widgets read the defaults in their place. A dashboard without filters declares `type Filters = ()`.
+
+A relationship select among the filters offers the records of its related model's resource, under that resource's query scope and policy, as a resource's form does: The Forge's Section lists the categories that the user may see, and a user who may not list them doesn't see the filter. Its options load through the dashboard's own `{dashboard}/fields/{field}/options`, which also serves a select whose options follow another filter, and the form shows the chosen record's label from the first paint. The boot fails when a relationship select's model has no resource in the panel.
+
+Two constants change how the form behaves:
+
+- `SHOULD_PERSIST_FILTERS = true` makes the browser remember the filters that each user applied last, as a list remembers its query. A visit to the dashboard without filters in its query string, such as from the sidebar, returns to them, while a link that sets filters shows those, and clearing the filters forgets them. The browser forgets them at logout.
+- `HAS_FILTERS_IN_MODAL = true` puts the form in a modal behind a Filters button in the dashboard's header, which counts the filters that apply, rather than above the widgets.
 
 ## Widgets
 
-A widget is a type that implements `Widget`. `Content` is the kind of thing it shows, and `content` computes it from a `Context`, which holds the user, the dashboard's filters and, on a resource's page, the list's table query or the record's key. `HEADING` and `DESCRIPTION` give it a title. `fn heading(context)` computes the heading instead, for the user and the filters, such as one that names the days that the widget counts; it runs with the page, before the content. A widget counts only what its user may see: `context.scope::<Post>(Post::query())` narrows a query to the records that the user may list on the posts resource.
+A widget is a type that implements `Widget`. `Content` is the kind of thing it shows, and `content` computes it from a `Context`, which holds the user, the dashboard's filters and, on a resource's page, the list's table query or the record's key. `HEADING` and `DESCRIPTION` give it a title. `fn heading(context)` computes the heading instead, for the user and the filters, such as one that names the days that the widget counts, or The Forge's chart of published posts, which reads "by section" or, once a section is chosen, "by subsection"; it runs with the page, before the content. A widget counts only what its user may see: `context.scope::<Post>(Post::query())` narrows a query to the records that the user may list on the posts resource.
 
 | Content | Shows |
 |---|---|
@@ -684,6 +774,8 @@ A chart's kind sets how it draws its datasets:
 
 `Dataset::new("Posts", [3.0, 5.0])` adds the values of a dataset. `color(Color::Info)` gives a dataset its color, and the datasets without one take the colors of the panel's chart palette in turn, each at a contrast of 3:1 against a card in light and dark mode. Under the drawing, "Show the data" opens the chart's values as a table, which is what assistive technology reads, since the drawing itself is hidden from it.
 
+A chart asks for its data once it scrolls into view, rather than right after the page renders, and the chart's code loads with it, so a chart below the fold costs neither a query nor a download until the user reaches it. An `eager()` chart comes with the page.
+
 #### Trends
 
 A trend aggregates a model's records per bucket of a date column: `Trend::count(query, Post::published_at)` counts them, and `sum`, `avg`, `min` and `max` take the column to aggregate after the date. `per(..)` sets the bucket, `Interval::Minute`, `Hour`, `Day`, `Week`, `Month` or `Year`, a day unless set. `last(8)` covers the last eight buckets, the current one included, and `between(from, to)` the buckets of the rows dated from one day to the other; the last 30 unless set. Every bucket of the range has a value, `0` for one without records, so the chart's labels are evenly spaced.
@@ -731,7 +823,7 @@ impl Widget for WeeklyPosts {
 
 #### Partitions
 
-A partition aggregates a model's records per related record in one `GROUP BY`, which joins the related model for the groups' labels: `Partition::count(posts, Post::category_id).labels(Category::name).await?`. It groups by a foreign key, the column that a relationship select writes, and `labels` takes a text column of the model whose key that column holds, so a label of any other model fails to compile. A record without a related one is left out. `sum`, `avg`, `min` and `max` take the column to aggregate after the foreign key, and `chart.partition("Posts", &sections)` adds the groups as a dataset under their labels:
+A partition aggregates a model's records per related record in one `GROUP BY`, which joins the related model for the groups' labels: `Partition::count(posts, Post::category_id).labels(Category::name).await?`. It groups by a foreign key, the column that a relationship select writes, and `labels` takes a text column of the model whose key that column holds, so a label of any other model fails to compile. A record without a related one is left out. `sum`, `avg`, `min` and `max` take the column to aggregate after the foreign key, and `chart.partition("Posts", &sections)` adds the groups as a dataset under their labels. The Forge's home dashboard counts the published posts of each section, or of each subsection once its Section filter names one:
 
 ```rust
 # use app::*;
@@ -859,22 +951,24 @@ impl Widget for ModerationQueue {
 
 ### Placement and loading
 
-The panel authorizes every widget for the user before any of the widget's queries runs. Each widget's data is a page prop of its own, which the page asks for right after it renders, so a slow widget holds up no other and a failing one shows its error in its own place. `add` lists a widget as it is, and `add_with` sets its options:
+The panel authorizes every widget for the user before any of the widget's queries runs. Each widget's data is a page prop of its own, which the page asks for right after it renders, or for a [chart](#charts) once it scrolls into view, so a slow widget holds up no other and a failing one shows its error in its own place. `add` lists a widget as it is, and `add_with` sets its options:
 
 | Option | Does |
 |---|---|
 | `can_view(PostPolicy::view_fee)` | Shows the widget only to the users whom the policy method allows. Anyone else neither sees it nor receives its data, and its content never runs for them. |
-| `eager()` | Delivers its data with the page itself rather than just after it. |
+| `eager()` | Delivers its data with the page itself rather than after it. |
 | `poll(Duration::from_secs(30))` | Fetches its data again at that interval for as long as the page stays open, pausing while a save is in flight. |
 | `cache(10.minutes(), 1.hour())` | Caches its data, fresh for the first span and then, until the second, shown while it is computed again in the background. The cache key holds the widget, the filters, the table query or record, and the user. |
 | `column_span(2)`, `column_span_full()` | How many of the grid's columns it covers. |
+| `visible_from(Breakpoint::Md)` | Shows the widget from that breakpoint up, so a narrower window, such as a phone's, leaves it out of the grid. `Breakpoint` is in `halogen::widgets`. |
 | `placeholder_height(320)` | Holds its place at that many pixels while its data loads, rather than at its kind's height, so the page doesn't move when the data comes. |
+| `on(WidgetPage::Index)` | Shows a resource's widget on that page alone (see below). |
 
-A resource's pages hold widgets too: `header_widgets` lists the ones above its list and record pages, and `footer_widgets` the ones below. The Forge's posts list opens with the posts published each week, its subscribers list with the audience's growth, and a venue's page with the meetups it has held.
+A resource's pages hold widgets too: `header_widgets` lists the ones above its list and record pages, and `footer_widgets` the ones below (see [Defining a resource](resources.md#defining-a-resource)). Each shows on the list and on every record's edit and View pages, unless `on(WidgetPage::Index)`, `on(WidgetPage::Edit)` or `on(WidgetPage::View)` places it, once for each page that shows it. The other pages neither show the widget nor compute its data, nor load its code. On the list, a widget reads the table's query; on a record's page, the record's key. A dashboard shows each of its widgets, so the boot fails when a dashboard's widget is placed. The Forge's posts list opens with the posts published each week, which a post's own pages leave out, its subscribers list with the audience's growth, and a venue's View page alone with the meetups it has held.
 
 ### Writing a widget
 
-`laravel make:halogen-widget PostsOverview` writes a stats overview into `src/admin/widgets`, `--chart` a line chart, and `--table --resource PostResource` a table of the resource's records. `--model Post` starts a stats overview or a chart from a model: the stats count its records with `Stat::count::<Post>()`, and the chart is a trend of the records created each day of the last 30, by the model's `created_at` or its first timestamp. The generator adds the widget to the dashboard's list in `src/admin/dashboard.rs`, as `halogen:install` wrote it, and `--without-dashboard` leaves it for a resource's page.
+`laravel make:halogen-widget PostsOverview` writes a stats overview into `src/admin/widgets`, `--chart` a line chart, and `--table --resource PostResource` a table of the resource's records. `--model Post` starts a stats overview or a chart from a model: the stats count its records with `Stat::count::<Post>()`, and the chart is a trend of the records created each day of the last 30, by the model's `created_at` or its first timestamp. The generator adds the widget to the home dashboard's list in `src/admin/dashboard.rs`, as `halogen:install` wrote it, and `--without-dashboard` leaves it for a resource's page or another dashboard.
 
 ## Schema pages
 
@@ -961,7 +1055,7 @@ The page lives at `{panel}/{slug}`, here `{panel}/settings`. The sidebar shows i
 
 A page with a `submit` can hold [form actions](actions.md#form-actions) in its form, such as The Forge's "Send a test email" beside the contact address. The macro requires `policy`, and also takes `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation = false` and `max_content_width` (see [Layout](#layout)). Unless set, the slug and the title come from the type's name without `Page`. `laravel make:halogen-page Settings` writes a schema page.
 
-A schema page needs no frontend code from the application, so it renders the same under every renderer. A page that a form can't express, such as The Forge's month calendar of posts and meetups, is a [custom page](plugins.md#custom-pages) instead, whose content a component of the renderer or a custom element renders. A custom page lists its header actions as a schema page does, with the same `PageAction` types, and the layout draws them in the same header (see [Header actions](plugins.md#header-actions)).
+A schema page needs no frontend code from the application, so it renders the same under every renderer. A page that a form can't express, such as The Forge's month calendar of posts and meetups, is a [custom page](plugins.md#custom-pages) instead, whose content a component of the renderer or a custom element renders. A custom page lists its header actions as a schema page and a dashboard do, with the same `PageAction` types, and the layout draws them in the same header (see [Header actions](plugins.md#header-actions)).
 
 ## Database notifications
 
@@ -992,7 +1086,7 @@ The bell opens a drawer of the user's notifications, the latest first, which loa
 
 A notification's actions work in the drawer as they do in a toast: a link opens its URL, and `NotificationAction::run` runs a record action through that action's own endpoint, policy and throttle (see [Results and notifications](actions.md#results-and-notifications)). `mark_as_read()` and `mark_as_unread()` mark the notification first and only then open the URL or send the run, so that leaving the page can't cut the mark short; a link that opens in another tab goes at once. Picking a link closes the drawer, and so does a run whose action says `close()`.
 
-A notification sent inside a write's transaction is stored only if the write commits. Queued exports and imports tell their user that they are done in the same way, with a link to the file. [Testing](testing.md#database-notifications) shows how a test asserts on the notifications it sends.
+A notification sent inside a write's transaction is stored only if the write commits. Queued exports and imports tell their user that they are done in the same way, with a link to the file, which works for the panel's [exports retention](#requests-and-writes). [Testing](testing.md#database-notifications) shows how a test asserts on the notifications it sends.
 
 The bell refreshes its count every 30 seconds. `database_notifications_polling_interval` sets another interval, and `without_database_notifications_polling()` refreshes the count only as pages load. A store that fails to count, as when its table is missing, is reported through Laravel for Rust's error reporting, and the pages render without the bell rather than fail; [`halogen:doctor`](deployment.md#checking-a-release) names the missing table.
 
@@ -1017,8 +1111,9 @@ The bell refreshes its count every 30 seconds. `database_notifications_polling_i
 | `form_defaults` | The [defaults](#form-defaults) of the fields of every form: seconds, trimming and live validation. |
 | `translations`, `locale`, `locale_using`, `catalog` | [Languages](#languages). |
 | `timezone`, `timezone_using` | [Time zones](#time-zones). |
-| `database_transactions`, `resource_create_page_redirect`, `resource_edit_page_redirect`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
-| `dashboard` | The [dashboard](#the-dashboard) and its [widgets](#widgets). |
+| `database_transactions`, `resource_create_page_redirect`, `resource_edit_page_redirect`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk`, `exports_retention` | [Requests and writes](#requests-and-writes). |
+| `dashboard::<AdminDashboard>()` | Adds a [dashboard](#dashboards) with its [widgets](#widgets): the home page when its slug is empty. |
+| `home_url` | Sends the panel's path and its logo to a URL, for a panel without a home dashboard (see [The home page](#the-home-page)). |
 | `resource::<PostResource>()` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling`, `database_notifications_position` | [Database notifications](#database-notifications). |
@@ -1027,4 +1122,4 @@ The bell refreshes its count every 30 seconds. `database_notifications_polling_i
 
 Every panel has the command palette, the keyboard shortcuts, the drafts and the handling of network failures, which take no option.
 
-As the application boots, the panel checks its renderer, resources, pages, login pages, theme, catalogs, key bindings and plugins. When any of them has a problem, the boot fails with a list of every problem, rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+As the application boots, the panel checks its renderer, resources, pages, dashboards, login pages, theme, catalogs, key bindings and plugins. When any of them has a problem, the boot fails with a list of every problem, rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

@@ -19,7 +19,7 @@ A panel is part of your application and ships with it. The build, the server, th
 ## Before you deploy
 
 - **Write who may enter.** `halogen:install` writes an `AdminPolicy::view_panel` that admits users only while `APP_ENV` is `local` or `testing`. Until you replace it with your own rule, nobody enters a production panel (see [Installation](installation.md#who-may-enter-the-panel)). `halogen::any_user` is meant for development alone.
-- **Run the boot check in CI.** When the application starts, the panel checks its renderer, resources, pages and plugins, and refuses to start with a list of every problem it found. The `panel_boots` test runs the same check under `cargo test`, so a mistake fails your CI instead of your deploy (see [Testing](testing.md#the-boot-check)).
+- **Run the boot check in CI.** When the application starts, the panel checks its renderer, resources, pages, dashboards and plugins, and refuses to start with a list of every problem it found. The `panel_boots` test runs the same check under `cargo test`, so a mistake fails your CI instead of your deploy (see [Testing](testing.md#the-boot-check)).
 - **Run `halogen:doctor` against the release's database.** The boot check reads only the code, while the doctor also reads the database and the configuration (see [Checking a release](#checking-a-release)).
 - **Serve the panel over HTTPS.** The browser encrypts the panel's history only in a secure context (see [Security](security.md#history-encryption)). Trust your load balancer, so that the URLs that the panel signs and links to begin with `https://`.
 
@@ -40,7 +40,7 @@ An application with [custom components or pages](plugins.md#asset-modules) build
 Deploying a panel involves no `vendor:publish`, no asset build and no cache command:
 
 - **Assets** come from the renderer's crate that your application compiles against. The panel refuses to boot with a renderer built for a schema version other than `halogen`'s, so the bundle always matches the server's schema, and `cargo update -p halogen -p halogen-react` upgrades the two together. The panel serves its embedded bundle even when `public/vendor/halogen-react/` holds a copy, so no copy can pin an older bundle.
-- **Resources, pages and widgets** are registered in Rust and compiled into the binary, which leaves nothing to discover or index while the application runs. Each resource builds its form and table once, when the panel boots.
+- **Resources, pages, dashboards and widgets** are registered in Rust and compiled into the binary, which leaves nothing to discover or index while the application runs. Each resource builds its form and table once, when the panel boots.
 - **Icons** belong to the renderer's bundle. Each one loads the first time a page shows it, and the browser keeps it until a release changes it.
 - **Translations** are compiled in, from the JSON that `Panel::translations` takes.
 
@@ -110,7 +110,9 @@ A `FileUpload` keeps each upload on the panel's files disk, the disk that `Panel
 
 The files of a private disk are shown through signed URLs that last 30 minutes. Only the disk named `public`, or a field marked `visibility(FileVisibility::Public)`, serves public URLs. Queued exports and the failed rows of imports are files on the files disk as well, each in a directory of the user who asked for it. The panel refuses to start when its files disk is public (see [Security](security.md#exports-and-imports)), and `halogen:doctor` reports a files disk that it can't write to.
 
-Run the scheduler, as the deployment guide describes, and schedule `halogen:prune`. It deletes the uploads that no save took within a day, and the files of exports and imports that are older than a week:
+The files of exports and imports stay for the panel's [`exports_retention`](panel.md#requests-and-writes), a week unless set. Past it, a link to one answers `410` with a page that says the file expired, whether or not the file is still on the disk.
+
+Run the scheduler, as the deployment guide describes, and schedule `halogen:prune`. It deletes the uploads that no save took within a day, and the files of exports and imports older than the panel's exports retention:
 
 ```rust
 use laravel::schedule::{self, Schedule};
