@@ -1,7 +1,8 @@
 // Optimistic approval: a moderator's Approve shows the comment approved on its row at once, before the server answers,
 // and puts the row back with the refusal as a toast when the policy denies the run, here because an admin moved the
 // moderator to the authors' desk while their queue was open. It files a pending comment from a reader named for the
-// run, and gives the seeded moderator their role back as it ends.
+// run, and gives the seeded moderator their role back as it ends. The moderator works in Vietnamese, so the panel's own
+// words are the demo's `vi` catalog's.
 import type { Browser, Page } from '@playwright/test';
 
 import { expect, logIn, records, test, toast } from './support';
@@ -20,7 +21,7 @@ async function filePending(page: Page, name: string) {
     await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Pending', exact: true }).click();
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
 }
 
@@ -77,7 +78,7 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
         await expect(row, 'the row shows the comment approved at once').toContainText('Approved');
         release();
 
-        await expect(toast(page, 'Forbidden'), 'the refusal shows as a toast').toBeVisible();
+        await expect(toast(page, 'Forbidden', 'Thông báo'), 'the refusal shows as a toast').toBeVisible();
         await expect(row, 'the row rolls back to the comment as the server kept it').toContainText('Pending');
         await expect(page, 'the page stays on the queue rather than the error page').toHaveURL(/\/admin\/comments\?/);
     } finally {

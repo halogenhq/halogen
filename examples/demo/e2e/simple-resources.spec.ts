@@ -50,16 +50,19 @@ test("the list's modal creates and edits a tag, and a stale save asks", async ({
 
     // They rename the tag first: this session's rename asks which name to keep, and keeps its own.
     const theirModal = modal(theirs, /^Edit /);
-    await theirModal.getByLabel('Name', { exact: true }).fill(`Their ${run}`);
+    await theirModal.getByLabel('Name', { exact: true }).fill(`Their${run}`);
     await theirModal.getByRole('button', { name: 'Save changes', exact: true }).click();
     await toast(theirs, 'Tag saved').waitFor();
     const myModal = modal(mine, /^Edit /);
-    await myModal.getByLabel('Name', { exact: true }).fill(`Mine ${run}`);
+    await myModal.getByLabel('Name', { exact: true }).fill(`Mine${run}`);
     await myModal.getByRole('button', { name: 'Save changes', exact: true }).click();
     const dialog = mine.getByRole('alertdialog');
     await expect(dialog.getByText('Someone else saved this record'), 'the version check catches it').toBeVisible();
-    await dialog.getByRole('radio', { name: 'Keep mine' }).click();
+    // The name and the handle that follows it both changed on each side.
+    for (const keep of await dialog.getByRole('radio', { name: 'Keep mine' }).all()) await keep.click();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await toast(mine, 'Tag saved').waitFor();
-    await expect(records(tags(mine)).filter({ hasText: `Mine ${run}` }), 'the list shows the kept name').toHaveCount(1);
+    // The list keeps its search for the old handle, which the kept one no longer matches.
+    await mine.goto(`/admin/tags?search=mine${run}`);
+    await expect(records(tags(mine)).filter({ hasText: `Mine${run}` }), 'the list shows the kept name').toHaveCount(1);
 });

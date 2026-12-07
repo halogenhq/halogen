@@ -10,7 +10,9 @@ declare global {
     }
 }
 
-test("a viewer reads the settings under the submit policy's reason", async ({ page }) => {
+test("a viewer reads the settings under the submit policy's reason", async ({ page, errors }) => {
+    // The browser reports the submit's 403, which the scenario causes.
+    errors.allow(/403/);
     await logIn(page, 'viewer@example.com');
     await page.goto('/admin/website/settings');
 
