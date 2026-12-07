@@ -3105,8 +3105,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         }
                     }
                     #row_states
-                    // A row that a bulk action requiring versions may select carries its version.
-                    if bulk.contains_key(&key) && resource.toolbar_actions.requires_version() {
+                    // A row that a bulk action requiring versions may select, or whose cells write it,
+                    // carries its version.
+                    if (bulk.contains_key(&key) && resource.toolbar_actions.requires_version())
+                        || table.has_editable_columns()
+                    {
                         if let ::core::option::Option::Some(version) = current_version(resource, model)? {
                             versions.insert(key.clone(), version);
                         }
@@ -4401,6 +4404,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     database_transactions: bool,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
                     ::std::boxed::Box::pin(self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None))
+                }
+
+                fn transaction<'a>(
+                    &'a self,
+                    write: ::halogen::macro_support::BoxFuture<'a, ()>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                    ::std::boxed::Box::pin(transaction(true, async move || write.await))
                 }
 
                 fn run_bulk_action<'a>(

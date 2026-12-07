@@ -2,12 +2,11 @@
 //! the exact-phrase search, the post and date filters, its empty state and polling that a moderator
 //! may pause, its rows' Markdown and reader's email, and the pending
 //! count in the sidebar, its rows that select on a click and expand to the whole comment, the spam
-//! tinted, and the status that approves on a click.
+//! tinted.
 
 use app::admin::actions::Approve;
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role, User};
-use halogen::action::ActionName;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -454,26 +453,18 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
 }
 
 #[laravel::test]
-async fn spam_is_tinted_and_a_click_on_the_status_approves(app: Application) -> laravel::Result<()> {
+async fn spam_is_tinted(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
     let pending = pending_comment(&post).await?;
 
-    let page = app
-        .halogen()
+    app.halogen()
         .index::<CommentResource>()
         .acting_as(&moderator)
         .await
         .assert_halogen()
-        .clone();
-    let status = page
-        .prop("resource.table.columns")
-        .and_then(Value::as_array)
-        .and_then(|columns| columns.iter().find(|column| column["name"] == "status"))
-        .expect("the status column");
-    assert_eq!(status["action"], Approve::NAME);
-    page.assert_record_action_visible::<Approve>(pending.id)
+        .assert_record_action_visible::<Approve>(pending.id)
         .missing("records.data.0.$color");
 
     app.halogen()

@@ -9882,7 +9882,7 @@ grow?: boolean, } & ({ [key in string]: number | string | boolean | Array<JsonVa
  * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
  * carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn | { "component": "ColorColumn" } & ColorColumn;
+export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn | { "component": "ColorColumn" } & ColorColumn | { "component": "ToggleColumn" } & ToggleColumn | { "component": "CheckboxColumn" } & CheckboxColumn | { "component": "SelectColumn" } & SelectColumn | { "component": "TextInputColumn" } & TextInputColumn;
 
 /**
  * The props every built-in column has.
@@ -10483,6 +10483,355 @@ copyable?: boolean,
  * Whether the swatches of a list wrap onto more lines, rather than staying on one.
  */
 wrap?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
+ * A column whose cell is an on/off switch that writes the record's boolean column, through the
+ * column-update endpoint, as it is flipped.
+ */
+export type ToggleColumn = {
+/**
+ * The icon in the switch's thumb while it is on.
+ */
+onIcon?: Icon | null,
+/**
+ * The icon in the switch's thumb while it is off.
+ */
+offIcon?: Icon | null,
+/**
+ * The switch's color while it is on. It defaults to `primary`.
+ */
+onColor?: Color | null,
+/**
+ * The switch's color while it is off. It defaults to `gray`.
+ */
+offColor?: Color | null,
+/**
+ * Whether the cell shows the new value only once the server saved it, rather than at once.
+ */
+withoutOptimistic?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
+ * A column whose cell is a checkbox that writes the record's boolean column, through the
+ * column-update endpoint, as it is checked.
+ */
+export type CheckboxColumn = {
+/**
+ * Whether the cell shows the new value only once the server saved it, rather than at once.
+ */
+withoutOptimistic?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
+ * A column whose cell is a select that writes the record's column, through the column-update
+ * endpoint, as an option is chosen.
+ */
+export type SelectColumn = {
+/**
+ * The options, in the order they are shown.
+ */
+options?: Array<SelectOption>,
+/**
+ * The values of the options that are shown but can't be chosen.
+ */
+disabledOptions?: Array<string>,
+/**
+ * Whether the user can filter the options by typing.
+ */
+searchableOptions?: boolean,
+/**
+ * Whether the column takes `null`, which the cell sends when the choice is cleared.
+ */
+nullable?: boolean,
+/**
+ * The text shown while nothing is chosen, in place of the catalog's.
+ */
+placeholder?: string | null,
+/**
+ * Whether the user can't go back to no choice once one is made, even on a nullable column.
+ */
+withoutSelectablePlaceholder?: boolean,
+/**
+ * Whether the cell shows the new value only once the server saved it, rather than at once.
+ */
+withoutOptimistic?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
+ * A column whose cell is a single-line input that writes the record's column, through the
+ * column-update endpoint, as the input is left or Enter is pressed. A number input's value is a
+ * JSON number, or `null` for an empty input.
+ */
+export type TextInputColumn = {
+/**
+ * The input's `type`. It defaults to `text`.
+ */
+type?: TextInputType | null,
+/**
+ * The keyboard that the browser shows.
+ */
+inputMode?: InputMode | null,
+/**
+ * The interval a number input's arrows step by.
+ */
+step?: number,
+/**
+ * Whether the column takes `null`, which the cell sends for an empty input.
+ */
+nullable?: boolean,
+/**
+ * The text shown while the input is empty.
+ */
+placeholder?: string | null,
+/**
+ * Text shown before the input, such as a currency's sign.
+ */
+prefix?: string | null,
+/**
+ * Text shown after the input, such as a unit.
+ */
+suffix?: string | null,
+/**
+ * An icon shown before the input, after the prefix.
+ */
+prefixIcon?: Icon | null,
+/**
+ * An icon shown after the input, before the suffix.
+ */
+suffixIcon?: Icon | null,
+/**
+ * The color of the prefix icon.
+ */
+prefixIconColor?: Color | null,
+/**
+ * The color of the suffix icon.
+ */
+suffixIconColor?: Color | null,
+/**
+ * Whether the cell shows the new value only once the server saved it, rather than at once.
+ */
+withoutOptimistic?: boolean,
 /**
  * The column the cell shows, which is also the record's key.
  */

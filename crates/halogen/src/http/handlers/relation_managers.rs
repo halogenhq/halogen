@@ -581,7 +581,14 @@ pub mod bulk_actions {
                 panel.database_transactions,
             )
             .await?;
-        bulk_response(&panel, &action, &definition.label, outcome, request.header("referer"))
+        bulk_response(
+            &panel,
+            &action,
+            &definition.label,
+            outcome,
+            None,
+            request.header("referer"),
+        )
     }
 }
 

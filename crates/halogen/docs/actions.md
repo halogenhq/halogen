@@ -26,6 +26,7 @@
   - [Leaving the page](#leaving-the-page)
   - [Downloads](#downloads)
   - [Partial work and data](#partial-work-and-data)
+  - [Undoing a run](#undoing-a-run)
 - [Bulk actions](#bulk-actions)
   - [The selection bar](#the-selection-bar)
   - [The selection](#the-selection)
@@ -1171,6 +1172,56 @@ fn sent() -> ActionResult {
 ```
 
 A result can also carry the action's application data beside its presentation. `data(value)` takes any `Serialize` value, such as the time at which a post went out, as in `ActionResult::success("Published.").data(post.published_at)`. The panel's toast, redirect and download never show it, while the interfaces that read a run's outcome rather than its words return it. A value that doesn't serialize fails the run with a `500`.
+
+### Undoing a run
+
+`undoable()` lets the user take a run back from its toast. An "Undo" sits under the toast, after the actions that the result gives it, and closes the toast once the user picks it; a run whose result shows no toast gets the panel's "Done." to carry it. The Forge's moderators approve comments in bursts, from a row with `Approve` and from the selection with `ApproveSelected`, and both are undoable, so that a comment approved by a slip of the thumb goes back to the queue in one click:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{Action, ActionDefinition, BulkAction, Icon};
+use laravel::auth::Access;
+
+use crate::admin::resources::CommentResource;
+use crate::models::{Comment, CommentPolicy, CommentStatus, User};
+
+#[derive(Action)]
+pub struct ApproveSelected;
+
+impl BulkAction<CommentResource> for ApproveSelected {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
+        definition
+            .label("Approve")
+            .icon(Icon::Check)
+            .visible(|comment| comment.status != CommentStatus::Approved)
+            .undoable()
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: &()) -> laravel::Result<()> {
+        comment.update().status(CommentStatus::Approved).await
+    }
+}
+# fn main() {}
+```
+
+What the undo puts back comes from the run's write events. Each record that the run writes dispatches `ActionRan` or `BulkActionRan` with the values that the run changed in the form's fields, before and after (see [Transactions and write events](resources.md#transactions-and-write-events)). Once the run ends, the panel keeps, for each of those records that the run wrote, its values from before and its version as the run left it, in the application's cache, under an ID that works for the user who ran the action alone. The undo lasts as long as its toast: once the toast closes without the user picking Undo, the renderer forgets the undo with a `DELETE` to the same URL, after the writes in flight, and an undo whose toast never told the server expires after ten minutes. A bulk run keeps the records whose outcome is `Succeeded`, and none that it rolled back.
+
+The Undo posts to `{panel}/{resource}/undo/{id}`, which:
+
+1. finds the run's undo once: a second undo, another user's, one through another resource's URL, a forgotten one or an expired one answers `404`;
+2. writes, in one transaction, each record's values from before the run through the resource's update of those fields alone, so that the policy's `update`, the fields' rules, who may write them, the resource's hooks and `RecordUpdated` apply as they do to a save;
+3. keeps the values of a record whose version changed since the run, as a [stale save](resources.md#stale-saves) writes nothing, and of one that the user may no longer update;
+4. goes back with a toast: "Undone." as a success when it put every record back, as a warning whose body counts the records it kept when it kept some, as in "1 comment changed since and was kept.", and "Nothing undone." as a danger when it kept them all.
+
+A moderator who approves ten comments while a colleague marks one of them as spam gets nine back in the queue, and the spam stays spam. A resource that turns its version check off with `without_version_check` has no version to compare, so its undo writes every record back.
+
+The undo covers the form's fields, since those are what the events report. A column that the form doesn't show, a file or a related record that `handle` writes beside the record stays as the run left it, and so does a secret value, such as a password hash, which the events mask. Only the record and bulk actions of a resource offer an undo: an action that runs on no record panics while it is listed when it sets `undoable()`, and a relation manager's runs show no Undo. The panel hears the events through a listener, so a test that fakes them with `event::fake()` starts the fake after the run that it undoes (see [Testing](testing.md#undoing-a-run)).
 
 ## Bulk actions
 

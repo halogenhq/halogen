@@ -94,7 +94,8 @@ import { DataTablePagination, paginationSummary } from '@/components/data-table-
 import { DataTableScroll } from '@/components/data-table-scroll';
 import { AliasedIcon } from '@/components/icon';
 import { FiltersTrigger } from '@/components/filters/filters-button';
-import { ColumnCell } from '@/components/columns/column-cell';
+import type { CellEdit } from '@/components/columns/cell-write';
+import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -857,6 +858,9 @@ function ListTable({
             t,
         );
     const tableActions = actionsOf(resource.table.recordActions);
+    // The rows' versions as the latest visit sent them, which a write that waited for another sends.
+    const versions = useRef(recordVersions);
+    versions.current = recordVersions;
     const rowsContext: RowsContextValue = {
         target: rowTarget,
         selectRow: (id, selected, range) =>
@@ -876,6 +880,17 @@ function ListTable({
             const { states, run } = recordRun(record);
             if (!action || !states[name] || states[name].disabled) return null;
             return { label: action.label, run: (trigger) => run(action, trigger) };
+        },
+        edit: (record, column) => {
+            if (embedded || resource.table.readOnly === true || !allows(record, 'update')) return null;
+            const rowKey = key(record);
+            return {
+                url: `${recordUrl(base, resource, record)}/columns/${encodeURIComponent(column.name)}`,
+                slug: resource.slug,
+                keyName: resource.recordRouteKeyName,
+                key: rowKey,
+                version: () => versions.current[rowKey],
+            };
         },
         expandToggle: (record) => {
             const rowKey = key(record);
@@ -1740,6 +1755,8 @@ type RowsContextValue = {
     focusableLinks: boolean;
     /** Whether the rows' links open in a new tab. */
     newTab: boolean;
+    /** Where an editable column's cell of `record` writes, or `null` where the user may not change the record. */
+    edit: (record: ResourceRecord, column: Column) => CellEdit | null;
     /** The record action named `name` that a click on a column's value runs, unless the record doesn't offer it. */
     columnAction: (
         record: ResourceRecord,
@@ -1781,8 +1798,17 @@ function DataCell({ column, value, record }: { column: Column; value: unknown; r
                 </RowLink>
             )
           : undefined;
-    const cell = <ColumnCell column={column} value={value} record={record} link={wrap} />;
-    const kept = column.withoutClick === true ? <div data-without-click="">{cell}</div> : cell;
+    const editable = isEditableColumn(column);
+    const cell = (
+        <ColumnCell
+            column={column}
+            value={value}
+            record={record}
+            link={wrap}
+            edit={editable ? rows.edit(record, column) : undefined}
+        />
+    );
+    const kept = column.withoutClick === true || editable ? <div data-without-click="">{cell}</div> : cell;
     if (column.name !== rows.title) return kept;
     return <div className="max-w-[min(20rem,40vw)] truncate">{kept}</div>;
 }
@@ -1937,7 +1963,8 @@ function isLinkable(column: Column) {
         !column.tooltip &&
         column.html !== true &&
         !column.action &&
-        column.withoutClick !== true
+        column.withoutClick !== true &&
+        !isEditableColumn(column)
     );
 }
 

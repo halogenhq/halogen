@@ -824,6 +824,8 @@ async fn an_author_writes_a_post(app: Application) -> laravel::Result<()> {
 
 No `user_id` goes with the create: on create, the server sets the post's author itself (see [Fields](fields.md#who-sees-and-changes-a-field)), which makes the stored post the creator's.
 
+The cells of an editable column, such as The Forge's comment status, a `SelectColumn`, write their record one column at a time. `update_column::<R, _>(key, column, value)` makes that write: a `PATCH` to `{panel}/{resource}/{key}/columns/{name}` with the value and the row's version, which `versions` gives as the list's `recordVersions` prop holds it. The column is the model's, as in `update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)`, so a column of another model doesn't compile. The write checks the policy's `update` and the form field's rules, and goes back to the list with a toast: a column that the user's table doesn't edit answers `404`, a value that the field refuses `422`, and a version that another write overtook writes nothing and shows "The comment changed since you opened it."
+
 `create_url_with` on a resource builds the address of a create page that opens with [the values you give](resources.md#linking-to-a-resources-pages) already in its fields. Open it with `app.get(&url)`, and find each field's starting value at `form_field(name)["default"]`. At The Forge, a moderator files a comment starting from its post:
 
 ```rust,no_run,test_harness
@@ -1507,6 +1509,63 @@ async fn an_admin_downloads_a_fee_statement_once(app: Application) -> laravel::R
 }
 ```
 
+### Undoing a run
+
+The toast of an [undoable](actions.md#undoing-a-run) run offers its undo, whose URL `undo_url()` reads from the page that the run leads to, and panics when no toast offers one. Post to it as the user who ran the action, and assert on the toast of the page that it goes back to. The run's write events must reach the panel's listener for the run to offer an undo, so a test that fakes the events starts the fake after the run, as this one does to record the undo's `RecordUpdated`:
+
+```rust,no_run,test_harness
+use app::admin::actions::{ApproveSelected, MarkAsSpam};
+use app::admin::resources::CommentResource;
+use app::models::{Comment, CommentStatus, User};
+use halogen::events::RecordUpdated;
+use halogen::testing::prelude::*;
+use halogen::{Notification, Status};
+use laravel::event;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn an_undo_keeps_a_comment_changed_since(app: Application) -> laravel::Result<()> {
+    let moderator = User::factory().moderator().create().await?;
+    let colleague = User::factory().editor().create().await?;
+    let kept = Comment::factory().status(CommentStatus::Pending).create().await?;
+    let undone = Comment::factory().status(CommentStatus::Pending).create().await?;
+
+    let undo = app
+        .halogen()
+        .call_bulk_action::<CommentResource, ApproveSelected>([kept.id, undone.id], ())
+        .acting_as(&moderator)
+        .from("/admin/comments")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .undo_url();
+    app.halogen()
+        .call_action::<CommentResource, MarkAsSpam>(kept.id, ())
+        .acting_as(&colleague)
+        .await
+        .assert_redirect();
+
+    let events = event::fake();
+    app.post(&undo)
+        .acting_as(&moderator)
+        .from("/admin/comments")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notification(
+            Notification::new("Undone.")
+                .status(Status::Warning)
+                .body("1 comment changed since and was kept."),
+        );
+    assert_eq!(Comment::find_or_fail(undone.id).await?.status, CommentStatus::Pending);
+    events.assert_dispatched_times::<RecordUpdated>(1);
+    app.post(&undo).acting_as(&moderator).await.assert_not_found();
+    Ok(())
+}
+```
+
+An undo works once, for the user who ran the action, so a second post, another user's, one after `app.delete(&undo)`, which is what a toast that closes without its Undo sends, and one after ten minutes, which the framework's `travel` reaches, answer `404`.
+
 ### Opening an action from a link
 
 A resource's `action_url::<A>(&key)` addresses the list that [opens the action's modal](actions.md#linking-to-an-action) on one record. Visit it, reload the `actionModal` prop as the modal does when it opens, and assert on what the modal shows; a user whom the action refuses gets no modal:
@@ -1920,7 +1979,7 @@ async fn a_save_dispatches_its_changes(app: Application) -> laravel::Result<()> 
 }
 ```
 
-Write events are dispatched within the panel's transaction and reach the fake on commit, so nothing is recorded for a write that a hook rolled back. Neither does a save without changes, such as the autosave of a form nobody touched, dispatch `RecordUpdated`, as the framework's `events.assert_not_dispatched::<RecordUpdated>()` confirms.
+Write events are dispatched within the panel's transaction and reach the fake on commit, so nothing is recorded for a write that a hook rolled back. Neither does a save without changes, such as the autosave of a form nobody touched, dispatch `RecordUpdated`, as the framework's `events.assert_not_dispatched::<RecordUpdated>()` confirms. While the fake records them, no listener hears the events, the panel's own included, so a run under the fake offers no [undo](#undoing-a-run).
 
 ## Security events
 
@@ -2149,6 +2208,7 @@ For writes and form requests:
 | `update::<PostResource>(key, input)` | `PATCH /admin/posts/{key}`, with `input`, a `FormData<Post>`, as JSON |
 | `update_raw::<PostResource>(key, json)` | `PATCH /admin/posts/{key}`, with any JSON |
 | `autosave::<PostResource>(key, input)` | `PATCH /admin/posts/{key}?_autosave=1`, with `input`, a `FormData<Post>`, as JSON |
+| `update_column::<CommentResource, _>(key, column, value)` | `PATCH /admin/comments/{key}/columns/{name}`, with `{ "value": ..., "version": ... }`, the version when `versions` gives the record's |
 | `create_option::<PostResource, Tag>(field, input)` | `POST /admin/posts/fields/{field}/option-form`, with `input`, a `FormData<Tag>`, as JSON |
 | `update_option::<PostResource, Tag>(field, key, input)` | `PATCH /admin/posts/fields/{field}/option-form/{key}`, with `input`, a `FormData<Tag>`, as JSON |
 | `form_state::<PostResource>(input)` | A `TestFormState` for `POST /admin/posts/form-state`, built with `set`, `record` and `acting_as`, that answers a `FormStateResponse` |

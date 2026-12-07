@@ -381,6 +381,25 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.patch(self.record_url::<R>(key, "")).json(input)
     }
 
+    /// Writes `value` to the column `column` of the record whose route key is `key`, as the cell of
+    /// an editable column, such as a `ToggleColumn`, does, with the record's version from
+    /// [`versions`](Self::versions), as the list's row carries it:
+    /// `update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)`.
+    #[track_caller]
+    pub fn update_column<R, C>(&self, key: impl Display, column: C, value: impl Serialize) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        C: ModelColumn<R::Model>,
+    {
+        let key = key.to_string();
+        let url = self.record_url::<R>(&key, &format!("/columns/{}", column.name()));
+        let mut body = json!({ "value": value });
+        if let Some(version) = self.versions.get(&key) {
+            body["version"] = Value::String(version.clone());
+        }
+        self.app.patch(url).json(body)
+    }
+
     /// Saves the record whose route key is `key` from the form's `input`, as the edit page of a
     /// resource that autosaves does on its own: without a toast, back to the edit page.
     #[track_caller]

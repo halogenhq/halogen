@@ -1,7 +1,10 @@
 import {
+    UNDO_ACTION,
+    forgetUndo,
     proseClass,
     requestToaster,
     toastPanelPath,
+    undoUrl,
     type Color,
     type Notification,
     type Status,
@@ -35,7 +38,8 @@ export function preloadToasts(): void {
  * Shows a toast in the panel's `Toaster`: its icon in its color, its body, as text or as the HTML that the server
  * rendered from Markdown and sanitized, its actions, for its duration, tinted in its color, with the renderer's own
  * `button` beside them. A persistent toast stays until the user closes it. Picking a link or the button closes it, and
- * so does a run of a record action that says so (`NotificationAction::close`).
+ * so does a run of a record action that says so (`NotificationAction::close`). A toast that offers to undo a run
+ * forgets the undo on the server once it closes without the user picking Undo.
  *
  * A host's component shows its own toasts with it, such as `toast({ status: 'success', title: 'Rescheduled' })`.
  */
@@ -59,6 +63,8 @@ export async function toast({
             : null,
     ]);
     const [iconModule, actionsModule] = parts ?? [];
+    const undo = undoUrl({ actions });
+    let undone = false;
     const data: ToastData = {
         status,
         icon: icon && iconModule ? createElement(iconModule.Icon, { name: icon }) : undefined,
@@ -69,6 +75,10 @@ export async function toast({
                 ? createElement(actionsModule.NotificationActions, {
                       actions,
                       panelPath: toastPanelPath(),
+                      onAction: (action, _event, run) => {
+                          if (action.name === UNDO_ACTION) undone = true;
+                          run?.();
+                      },
                       onClose: () => toaster.dismiss(id),
                   })
                 : undefined,
@@ -81,6 +91,13 @@ export async function toast({
             : (body ?? undefined),
         duration: duration === 'persistent' ? Infinity : (duration ?? undefined),
         action: button && { label: button.label, onAction: button.onClick },
+        // A run's action closes its toast before it tells which action it is, so the check waits for the click to end.
+        onDismiss: undo
+            ? () =>
+                  queueMicrotask(() => {
+                      if (!undone) void forgetUndo(undo);
+                  })
+            : undefined,
         data,
     });
 }

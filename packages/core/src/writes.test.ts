@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { http, HttpNetworkError } from '@inertiajs/core';
 import { describe, expect, it } from 'vitest';
-import { afterWrites, isRequesting, isWriting } from './writes';
+import { afterRequests, afterWrites, isRequesting, isWriting, withRecordValue } from './writes';
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
@@ -52,5 +52,41 @@ describe('afterWrites', () => {
         fire('finish', 'put');
         await waiting;
         expect(resolved).toBe(true);
+    });
+});
+
+describe('afterRequests', () => {
+    it('resolves at once without a request, and otherwise once the last request finishes', async () => {
+        await expect(afterRequests()).resolves.toBeUndefined();
+        fire('start', 'get');
+        let resolved = false;
+        const waiting = afterRequests().then(() => (resolved = true));
+        await Promise.resolve();
+        expect(resolved).toBe(false);
+        fire('finish', 'get');
+        await waiting;
+        expect(resolved).toBe(true);
+    });
+});
+
+describe('withRecordValue', () => {
+    it('changes the one record whose key matches, and keeps the page', () => {
+        const records = {
+            data: [
+                { id: 1, status: 'pending' },
+                { id: 2, status: 'pending' },
+            ],
+            total: 2,
+        };
+        const changed = withRecordValue(records, 'id', '2', 'status', 'approved');
+        expect(changed).toEqual({
+            data: [
+                { id: 1, status: 'pending' },
+                { id: 2, status: 'approved' },
+            ],
+            total: 2,
+        });
+        expect(changed.data[0]).toBe(records.data[0]);
+        expect(records.data[1].status).toBe('pending');
     });
 });

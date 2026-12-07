@@ -16,10 +16,14 @@ mod tab;
 
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
+pub use columns::checkbox_column::CheckboxColumn;
 pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
+pub use columns::select_column::SelectColumn;
 pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
+pub use columns::text_input_column::TextInputColumn;
+pub use columns::toggle_column::ToggleColumn;
 pub use count::{limited_total, reversed_window};
 pub use filter::{
     Constraint, Filter, FilterValue, FiltersFormPart, FiltersGrid, FiltersSection, IntoFiltersFormParts,
@@ -1042,6 +1046,12 @@ impl<M: 'static> Table<M> {
     /// The columns the table shows.
     pub fn iter_columns(&self) -> impl Iterator<Item = &Column> {
         self.shown_columns().map(|column| column.column())
+    }
+
+    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, so that each row carries
+    /// its version, which the write sends.
+    pub fn has_editable_columns(&self) -> bool {
+        self.iter_columns().any(Column::is_editable)
     }
 
     /// Whether the table withholds the model column `name`: whether a column of it is hidden, or
