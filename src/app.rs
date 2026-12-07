@@ -19,6 +19,10 @@ pub fn configure() -> ApplicationBuilder {
             routing.web(routes::web::routes).health("/up");
         })
         .with_middleware(|middleware, _| {
+            // Behind a load balancer, the visitor's scheme, host and address arrive in its forwarded headers.
+            if let Ok(proxies) = std::env::var("TRUSTED_PROXIES") {
+                middleware.trust_proxies(proxies.split(','));
+            }
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
             });
