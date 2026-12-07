@@ -5,6 +5,7 @@ mod support;
 
 mod actions;
 mod agenda;
+mod agenda_pages;
 mod description;
 mod form;
 mod list;

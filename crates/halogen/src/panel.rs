@@ -1047,11 +1047,27 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
+    /// The resource at `slug`, other than a nested resource, whose pages live under a parent record
+    /// alone.
     pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()
-            .find(|r| r.slug() == slug)
+            .find(|r| r.slug() == slug && r.parent_model().is_none())
             .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The resource at `slug` nested under `parent`'s records.
+    pub(crate) fn find_nested(&self, parent: &dyn Resource<U>, slug: &str) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|r| r.slug() == slug && r.parent_model() == Some(parent.model()))
+    }
+
+    /// The resource of the model whose `TypeId` is `model` nested under `parent`'s records.
+    pub(crate) fn nested_resource_of(&self, parent: &dyn Resource<U>, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|r| r.model() == model && r.parent_model() == Some(parent.model()))
     }
 
     /// The panel's resource of the model whose `TypeId` is `model`.

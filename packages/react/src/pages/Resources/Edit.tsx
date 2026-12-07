@@ -1,8 +1,16 @@
-import { recordTitle, recordUrl, translator, type SharedProps, type ResourcesEditProps } from '@halogenhq/core';
+import {
+    breadcrumbItems,
+    recordTitle,
+    recordUrl,
+    translator,
+    type SharedProps,
+    type ResourcesEditProps,
+} from '@halogenhq/core';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { formWidth, ResourceForm } from '@/components/resource-form';
+import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -20,6 +28,7 @@ export default function Edit({
     relationManagersCombined,
     headerWidgets,
     footerWidgets,
+    subNavigation,
 }: Props) {
     const t = useTranslator();
     const form = (
@@ -35,20 +44,22 @@ export default function Edit({
     // The managers' tabs follow the form's own tab when the resource combines them.
     const combined = relationManagersCombined === true && relationManagers.length > 0;
     return (
-        // One column, the form's and its managers', whose edges they share.
-        <div className={cn('flex flex-col gap-8', formWidth(resource.form))}>
-            <Widgets widgets={headerWidgets} />
-            {!combined && form}
-            {relationManagers.length > 0 && (
-                <RelationManagers
-                    tabs={relationManagers}
-                    resource={resource}
-                    record={record}
-                    content={combined ? { label: t('actions.edit'), children: form } : undefined}
-                />
-            )}
-            <Widgets widgets={footerWidgets} />
-        </div>
+        <SubNavigation items={subNavigation}>
+            {/* One column, the form's and its managers', whose edges they share. */}
+            <div className={cn('flex flex-col gap-8', formWidth(resource.form))}>
+                <Widgets widgets={headerWidgets} />
+                {!combined && form}
+                {relationManagers.length > 0 && (
+                    <RelationManagers
+                        tabs={relationManagers}
+                        resource={resource}
+                        record={record}
+                        content={combined ? { label: t('actions.edit'), children: form } : undefined}
+                    />
+                )}
+                <Widgets widgets={footerWidgets} />
+            </div>
+        </SubNavigation>
     );
 }
 
@@ -61,6 +72,7 @@ Edit.layout = (props: Props & SharedProps): LayoutProps => {
         title: t('resources.pages.edit.title', { title: name }),
         maxContentWidth: resource.maxContentWidth,
         breadcrumbs: [
+            ...breadcrumbItems(resource.breadcrumbs),
             { title: resource.navigationLabel, href: list },
             { title: name, href: canView ? recordUrl(list, resource, record) : undefined },
             { title: t('resources.pages.edit.breadcrumb') },

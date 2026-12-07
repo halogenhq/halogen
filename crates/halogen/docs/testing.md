@@ -307,6 +307,8 @@ async fn authors_see_their_posts(app: Application) -> laravel::Result<()> {
 
 For the framework's `from` and for `submitted_from`, `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` give each page's URL.
 
+A [nested resource's](resources.md#nested-resources) pages live under a record of its parent, which `under::<MeetupResource>(meetup.id)` names before the resource's helper: `app.halogen().under::<MeetupResource>(meetup.id).index::<AgendaItemResource>()` lists a meetup's agenda at `/admin/meetups/{meetup}/agenda-items`, and `update`, `call_action` and the other helpers that follow reach the slots under that meetup alone, so a slot of another meetup answers `404`.
+
 ## Asserting on pages
 
 Like the framework's `assert_inertia()`, `response.assert_halogen()` reads the Inertia page out of the response, and it gives back an `AssertableHalogenPage`. Prefer it to `assert_inertia().component("Halogen/…")`, whose `component` expects a page file in your `resources/js/pages`, whereas Halogen's pages come in the bundle of the panel's renderer. A redirect has no page in it, and `assert_halogen()` panics on one, giving its status and where it leads; `follow_redirects()` gets the request to the page at the end.
@@ -1672,7 +1674,7 @@ async fn locate_on_map_pins_the_address(app: Application) -> laravel::Result<()>
 
 For the owner record with the route key `key`, `relation_manager::<StaffResource, PostsRelationManager>(key)` gives a `TestRelationManager`, through which requests reach one of its [relation managers](resources.md#relation-managers). It is typed by the manager: a manager of some other model's relation, or an action that this manager lacks, is a compile error.
 
-**The tab.** `page()` opens the owner's edit page with the manager's tab chosen, so the manager's table comes with the page, in the prop that `prop()` names. `reload(version)` requests that prop by itself, as the tab does the first time it shows, with the panel's asset version read from a page's `page().version`. `search`, `sort`, `filter` and `query` set the table's state under the relation's name, as `posts[search]`, and `sort` and `filter` take the related model's columns, as `sort(Post::title, SortDirection::Asc)`.
+**The page.** `page()` opens the page that shows the manager, so the manager's table comes with the page, in the prop that `prop()` names: the owner's edit page with the manager's tab chosen, or the manager's own [relation page](resources.md#relation-pages), `Halogen/Resources/Related`, when the owner's sub-navigation lists it, and `page_url()` gives that page's URL. `reload(version)` requests that prop by itself, as a tab does the first time it shows, with the panel's asset version read from a page's `page().version`. `search`, `sort`, `filter` and `query` set the table's state under the relation's name, as `posts[search]`, and `sort` and `filter` take the related model's columns, as `sort(Post::title, SortDirection::Asc)`.
 
 The badges on the tabs arrive after the page, in the deferred prop `relationManagerBadges`, keyed by the relation of each manager. `missing` confirms that the first response lacks it, and the framework's `deferred("default", &["relationManagerBadges"]).load_deferred_props()` loads it the way the browser does. When a manager's `is_visible` hides it for the owner, there is no tab, and every request to the manager answers `404`.
 
@@ -1685,7 +1687,7 @@ The badges on the tabs arrive after the page, in the deferred prop `relationMana
 - `link::<A>(keys)` links records through `AttachAction` or `AssociateAction`, and `linkable::<A>(search)` returns the picker's offer, bounded by its `search_columns` and `options_scope`;
 - `options(field, search)` returns what a relationship select of the manager's form offers.
 
-**Authorization.** Every request checks the owner record as its page would: `view` as the View page does, and the others as the edit page does, so a write by a user who may not update the owner answers `403`. A related record that isn't among the manager's records answers `404`, and an action that the record doesn't offer, or that the View page doesn't show, `403`.
+**Authorization.** Every request checks the owner record as its page would: `view` as the View page does, and the others as the edit page does, so a write by a user who may not update the owner answers `403`. A relation page's requests need the owner's View alone, and the related policy authorizes each write as it does in a tab. A related record that isn't among the manager's records answers `404`, and an action that the record doesn't offer, or that the View page doesn't show, `403`.
 
 ```rust,no_run,test_harness
 use app::admin::actions::{Publish, PublishInput};
@@ -1799,6 +1801,47 @@ async fn editors_keep_the_settings(app: Application) -> laravel::Result<()> {
 ```
 
 Two checks guard a page action: the page's policy, and then the action's own `authorize`. Failing either one means `403`, which is also the answer for an action that `visible` hides or `disabled` disables, whereas an action name missing from the page means `404`.
+
+A [record page](resources.md#record-pages) of a record whose route key is `key` opens with `record_page::<SeoPreviewPage>(key)` and saves with `submit_record_page::<ContactDetailsPage>(key, input)`, `input` a `FormData` of the page's data. The page's `subNavigation` and `breadcrumbs` props hold the record's pages and the way back to its list:
+
+```rust,no_run,test_harness
+use app::admin::pages::{Contact, ContactDetailsPage};
+use app::models::{Role, User};
+use halogen::Status;
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn an_editor_keeps_a_colleagues_contact_details(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+    let author = User::factory().author().create().await?;
+
+    app.halogen()
+        .record_page::<ContactDetailsPage>(author.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .component("Halogen/Pages/Show")
+        .equals("page.hasSubmit", true)
+        .equals("subNavigation.2.label", "Contact details")
+        .equals("subNavigation.2.isActive", true);
+
+    app.halogen()
+        .submit_record_page::<ContactDetailsPage>(
+            author.id,
+            FormData::new()
+                .set(Contact::email, "desk@theforge.example")
+                .set(Contact::timezone, Some("Asia/Tokyo".to_owned())),
+        )
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Saved.");
+    assert_eq!(User::find_or_fail(author.id).await?.role, Role::Author);
+    Ok(())
+}
+```
 
 ## Custom pages
 
@@ -2235,13 +2278,15 @@ For relation managers and for pages, schema, custom or dashboard:
 | Helper | Sends |
 |---|---|
 | `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` for `/admin/staff/{key}/relations/posts`, with `page()`, `reload(version)`, `store`, `edit`, `update`, `view`, `call_action`, `call_bulk_action`, `link`, `linkable`, `options`, `page_url()` and `prop()` |
+| `record_page::<SeoPreviewPage>(key)` | `GET /admin/posts/{key}/seo-preview`, for a record page (`#[halogen::page(resource = PostResource, record)]`) |
+| `submit_record_page::<ContactDetailsPage>(key, input)` | `PATCH /admin/staff/{key}/contact-details`, with `input`, a `FormData` of the record page's data, as JSON |
 | `page::<SettingsPage>()` | `GET /admin/settings`, for a schema page (`#[halogen::page]`), a custom page (`impl CustomPage`) or a dashboard (`impl Dashboard`), whose home dashboard is at `GET /admin` |
 | `submit::<SettingsPage>(input)` | `PATCH /admin/settings`, with `input`, a `FormData` of the schema page's data, as JSON |
 | `call_page_action::<SettingsPage, PurgeCache>(input)` | `POST /admin/settings/actions/purge-cache`, with `input` as JSON, for an action in the header of a schema page, a custom page or a dashboard |
 | `call_page_form_action::<SettingsPage, SendTestEmail>(input)` | A `TestFormAction` for `POST /admin/settings/form-actions/send-test-email`, with `input`, a `FormData` of the schema page's data |
 | `page_options::<AdminDashboard>(field)` | `GET /admin/fields/{field}/options`, the options of a relationship select among a dashboard's filters, under `/admin/{slug}` for a dashboard at a slug of its own |
 
-`search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of the resource requests and the `page_options` that follow them, and an export and a saved view carry that query string in their bodies. A page's visit, save and actions go to the page's URL alone. `versions` gives the records' versions to the action runs that follow it, and `path` addresses a panel that `Panel::path` mounts elsewhere (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the pages' URLs.
+`search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of the resource requests and the `page_options` that follow them, and an export and a saved view carry that query string in their bodies. A page's visit, save and actions go to the page's URL alone. `versions` gives the records' versions to the action runs that follow it, `under::<MeetupResource>(key)` puts the resource requests that follow it under a parent record, for a nested resource, and `path` addresses a panel that `Panel::path` mounts elsewhere (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the pages' URLs.
 
 ### Helpers without a request
 

@@ -60,14 +60,30 @@ pub async fn store<U: PanelUser>(
     Params((slug, key, action)): Params<(String, String, String)>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let input: Map<String, Value> = request.json()?;
     let resource = panel.find(&slug)?;
-    super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::Record).await?;
+    run(&panel, &user, resource, key, action, request).await
+}
+
+/// Runs the record action `action` of `resource` on the record whose route key is `key`, as
+/// [`store`] describes it. A nested resource's action that downloads a file or offers an undo is
+/// refused, since its link would name the resource without its parent record.
+pub(super) async fn run<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: String,
+    action: String,
+    request: Request,
+) -> laravel::Result<Response> {
+    let slug = resource.slug().to_owned();
+    let nested = resource.parent_model().is_some();
+    let input: Map<String, Value> = request.json()?;
+    super::resources::refuse_read_only(&**resource, user, &action, super::resources::Run::Record).await?;
     let related = panel.related_resources(&**resource);
     let version = sent_version(&request);
     let ran = resource
         .run_action(
-            &user,
+            user,
             &key,
             &action,
             input,
@@ -81,10 +97,14 @@ pub async fn store<U: PanelUser>(
     }
     match ran {
         Ok(mut result) => match result.take_pending_download() {
+            Some(_) if nested => Err(laravel::Error::msg(
+                "a nested resource's action can't download a file: its link would name the resource without its \
+                 parent record",
+            )),
             Some(input) => {
                 let token = laravel::str::ulid().to_string();
                 let pending = PendingDownload {
-                    owner: owner(&user),
+                    owner: owner(user),
                     resource: slug.clone(),
                     key,
                     action,
@@ -97,12 +117,15 @@ pub async fn store<U: PanelUser>(
                 Ok(inertia::location(link)?.into_response())
             }
             None => {
-                let undo = undo::offer(&panel, &user, &**resource, &slug, |ran| ran == key).await?;
+                let undo = match nested {
+                    true => None,
+                    false => undo::offer(panel, user, &**resource, &slug, |ran| ran == key).await?,
+                };
                 let result = match undo {
-                    Some(undo) => result.with_toast_action(undo, &*panel),
+                    Some(undo) => result.with_toast_action(undo, panel),
                     None => result,
                 };
-                result.respond(&*panel, request.header("referer"))
+                result.respond(panel, request.header("referer"))
             }
         },
         Err(error)

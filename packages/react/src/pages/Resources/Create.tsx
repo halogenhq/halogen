@@ -1,4 +1,4 @@
-import { translator, type SharedProps, type ResourcesCreateProps } from '@halogenhq/core';
+import { breadcrumbItems, translator, type SharedProps, type ResourcesCreateProps } from '@halogenhq/core';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { ResourceForm } from '@/components/resource-form';
 import type { LayoutProps } from '@/types';
@@ -18,6 +18,7 @@ Create.layout = (props: Props & SharedProps): LayoutProps => {
             label: resource.modelLabel.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase()),
         }),
         breadcrumbs: [
+            ...breadcrumbItems(resource.breadcrumbs),
             { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
             { title: t('resources.pages.create.breadcrumb') },
         ],

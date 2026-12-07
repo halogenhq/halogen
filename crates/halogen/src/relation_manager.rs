@@ -202,12 +202,14 @@ pub struct RelationManagerTab {
     pub managers: Vec<RelationManagerTab>,
 }
 
-/// A relation manager as its owner's resource lists it, with whether its table loads with the page.
+/// A relation manager as its owner's resource lists it, with whether its table loads with the page,
+/// or as a page of its own in the record's sub-navigation.
 pub struct RelationManager<U> {
     manager: Arc<dyn ManagesRelation<U>>,
     eager: bool,
     group: Option<Arc<Group>>,
     combined: bool,
+    page: bool,
 }
 
 /// The tab of a [`RelationGroup`], which its managers share.
@@ -225,7 +227,23 @@ impl<U> RelationManager<U> {
             eager: false,
             group: None,
             combined: false,
+            page: false,
         }
+    }
+
+    /// The manager `M` as a page of its own, a relation page, which a record's
+    /// [`SubNavigation`](crate::SubNavigation) lists rather than a tab.
+    pub(crate) fn page<M: ManagesRelation<U> + Default>() -> Self {
+        Self {
+            page: true,
+            ..Self::new::<M>()
+        }
+    }
+
+    /// Whether the manager is a relation page, whose table shows on a page of its own rather than in
+    /// a tab, and whose writes need the owner's `view` alone.
+    pub fn is_page(&self) -> bool {
+        self.page
     }
 
     /// Sends the manager's table with the page, rather than when its tab first shows.
@@ -289,6 +307,7 @@ impl<U> Clone for RelationManager<U> {
             eager: self.eager,
             group: self.group.clone(),
             combined: self.combined,
+            page: self.page,
         }
     }
 }

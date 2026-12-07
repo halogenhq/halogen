@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use laravel::auth::Access;
@@ -9,7 +10,8 @@ use serde_json::{Map, Value};
 
 use super::resources::respond;
 use super::{form_action_runs, verification};
-use crate::form::file_urls;
+use crate::action::Input;
+use crate::form::{FieldAccess, Form, Operation, file_urls};
 use crate::http::precognition::{self, Precognition};
 use crate::page::{Page, Registered, TABLE};
 use crate::schema::{self, PageComponent, Status};
@@ -52,23 +54,8 @@ pub async fn show<P: Page>(
     };
     let (record, file_urls, entry_urls) = match mounted {
         Some(data) => {
-            let attributes = object(serde_json::to_value(&data)?)?;
-            let entries = page.form().entry_states(operation, &data, &attributes)?;
-            let fields: Vec<&str> = page
-                .form()
-                .fields()
-                .filter(|field| !field.is_password())
-                .map(|field| field.name())
-                .collect();
-            let shown = attributes
-                .into_iter()
-                .filter(|(name, _)| fields.contains(&name.as_str()))
-                .collect();
-            let mut record = object(page.form().format_states(Value::Object(shown))?)?;
-            record.extend(entries.values);
-            access.hide_in(&mut record);
-            let urls = file_urls(page.form().fields(), &Value::Object(record.clone()), true).await?;
-            (Some(record), urls, entries.urls)
+            let (record, file_urls, entry_urls) = mounted_record(page.form(), operation, data, &access).await?;
+            (Some(record), file_urls, entry_urls)
         }
         None => (None, Map::new(), Default::default()),
     };
@@ -168,6 +155,137 @@ async fn submit<P: Page>(
     };
     let (data, files) = page.validate(user, input, mounted).await?;
     files.settle(P::submit(user, data).await).await
+}
+
+/// What a page's form shows of `data`, its mounted data: the form's fields other than passwords,
+/// with the states of its entries and without the fields hidden from the user, then the URLs of the
+/// files that its file fields hold and the URLs of its entries.
+async fn mounted_record<D: Input>(
+    form: &Form<D>,
+    operation: Operation,
+    data: D,
+    access: &FieldAccess,
+) -> laravel::Result<(Map<String, Value>, Map<String, Value>, BTreeMap<String, String>)> {
+    let attributes = object(serde_json::to_value(&data)?)?;
+    let entries = form.entry_states(operation, &data, &attributes)?;
+    let fields: Vec<&str> = form
+        .fields()
+        .filter(|field| !field.is_password())
+        .map(|field| field.name())
+        .collect();
+    let shown = attributes
+        .into_iter()
+        .filter(|(name, _)| fields.contains(&name.as_str()))
+        .collect();
+    let mut record = object(form.format_states(Value::Object(shown))?)?;
+    record.extend(entries.values);
+    access.hide_in(&mut record);
+    let urls = file_urls(form.fields(), &Value::Object(record.clone()), true).await?;
+    Ok((record, urls, entries.urls))
+}
+
+/// The pages of one record of a resource, which its sub-navigation lists and
+/// [`relation_pages`](super::relation_pages) routes to.
+pub(crate) mod record {
+    use super::*;
+    use crate::ModelResource;
+    use crate::http::PanelUser;
+    use crate::page::{RecordFrame, RecordPage, RegisteredRecordPage};
+
+    type User<P> = <<P as RecordPage>::Resource as ModelResource>::User;
+    type Model<P> = <<P as RecordPage>::Resource as ModelResource>::Model;
+
+    /// A record page, `GET {panel}/{resource}/{key}/{slug}`, under its `authorize`: its form as the
+    /// user may see it, with the data that `mount` reads from `record`, read-only when it has no
+    /// `submit` or its `authorize_submit` denies the user, under the denial's message.
+    pub(crate) async fn show<P: RecordPage>(
+        page: &RegisteredRecordPage<P>,
+        user: &User<P>,
+        record: Model<P>,
+        frame: RecordFrame,
+    ) -> laravel::Result<inertia::Page>
+    where
+        User<P>: PanelUser,
+    {
+        P::authorize(user, &record).await?.authorize()?;
+        let (form, access) = page.form().schema_for(user).await?;
+        let data = P::mount(user, &record).await?;
+        let submit_denial = match P::HAS_SUBMIT {
+            true => denial(P::authorize_submit(user, &record).await?),
+            false => None,
+        };
+        let has_submit = P::HAS_SUBMIT && submit_denial.is_none();
+        let operation = match has_submit {
+            true => Operation::Edit,
+            false => Operation::View,
+        };
+        let schema = schema::Page {
+            v: schema::Version,
+            slug: frame.slug,
+            title: P::title(user, &record, &data),
+            subheading: None,
+            form,
+            has_submit,
+            submit_denial,
+            header_actions: Vec::new(),
+            max_content_width: P::MAX_CONTENT_WIDTH,
+        };
+        let (shown, file_urls, entry_urls) = mounted_record(page.form(), operation, data, &access).await?;
+        let props = Props::new()
+            .with("page", schema)
+            .with("record", shown)
+            .with("fileUrls", file_urls)
+            .with("entryUrls", entry_urls)
+            .with("formActions", Map::new())
+            .with("isProfile", false)
+            .with("headerWidgets", Vec::<Value>::new())
+            .with("footerWidgets", Vec::<Value>::new())
+            .with("breadcrumbs", frame.breadcrumbs)
+            .with("subNavigation", frame.sub_navigation);
+        Ok(inertia::render(PageComponent::PagesShow, props).without_ssr())
+    }
+
+    /// Submits a record page's form, `PATCH {panel}/{resource}/{key}/{slug}`, under its `authorize`
+    /// and its `authorize_submit`, to its `submit` with `record` and the data that the fields' rules
+    /// validated, in the panel's database transaction when it has one, then shows its toast and goes
+    /// where it leads, or back to `url`, the page. A page without `submit` is a `404`, and a
+    /// Precognition request validates the input and submits nothing (D29).
+    pub(crate) async fn update<P: RecordPage>(
+        page: &RegisteredRecordPage<P>,
+        panel: &Panel<User<P>>,
+        user: &User<P>,
+        record: Model<P>,
+        input: Map<String, Value>,
+        url: String,
+    ) -> laravel::Result<Response>
+    where
+        User<P>: PanelUser,
+    {
+        P::authorize(user, &record).await?.authorize()?;
+        if !P::HAS_SUBMIT {
+            return Err(laravel::abort(404));
+        }
+        P::authorize_submit(user, &record).await?.authorize()?;
+        let submit = async {
+            let mounted = object(serde_json::to_value(P::mount(user, &record).await?)?)?;
+            let data = page.validate(user, input, mounted).await?;
+            P::submit(user, &record, data).await
+        };
+        let submitted = P::transaction(panel.database_transactions, Box::pin(submit)).await;
+        if Precognition::current().is_some() {
+            return precognition::respond(submitted);
+        }
+        match submitted {
+            Ok(result) => {
+                let (notification, redirect) = result.into_visit(panel)?;
+                notification
+                    .unwrap_or_else(|| Notification::new(panel.trans("resources.saved", &[])).status(Status::Success))
+                    .send()?;
+                Ok(Redirect::to(redirect.unwrap_or(url)).into_response())
+            }
+            Err(error) => respond(panel, Err::<(), _>(error), String::new(), |()| Redirect::back()),
+        }
+    }
 }
 
 /// The message of `access`'s denial, which the page shows above its read-only form.

@@ -1,9 +1,10 @@
-import { recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
+import { breadcrumbItems, recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordView } from '@/components/record-view';
 import { formWidth } from '@/components/resource-form';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
+import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -12,7 +13,8 @@ type Props = ResourcesViewProps;
 
 /**
  * The record's infolist, or its form read-only, above its relation managers, or as the first of their tabs when the
- * resource combines them. A lazy section of the infolist loads its entries into `lazyEntries` once it shows.
+ * resource combines them, beside the record's sub-navigation when it has one. A lazy section of the infolist loads
+ * its entries into `lazyEntries` once it shows.
  */
 export default function View({
     resource,
@@ -25,6 +27,7 @@ export default function View({
     relationManagersCombined,
     headerWidgets,
     footerWidgets,
+    subNavigation,
 }: Props) {
     const t = useTranslator();
     const view = (
@@ -40,22 +43,24 @@ export default function View({
     // The managers' tabs follow the record's own tab when the resource combines them.
     const combined = relationManagersCombined === true && relationManagers.length > 0;
     return (
-        // One column, the record's and its managers', whose edges they share: the content width, or a read-only
-        // form's own.
-        <div className={cn('flex flex-col gap-8', !resource.infolist && formWidth(resource.form))}>
-            <Widgets widgets={headerWidgets} />
-            {!combined && view}
-            {relationManagers.length > 0 && (
-                <RelationManagers
-                    tabs={relationManagers}
-                    resource={resource}
-                    record={record}
-                    readOnly
-                    content={combined ? { label: t('actions.view'), children: view } : undefined}
-                />
-            )}
-            <Widgets widgets={footerWidgets} />
-        </div>
+        <SubNavigation items={subNavigation}>
+            {/* One column, the record's and its managers', whose edges they share: the content width, or a read-only
+                form's own. */}
+            <div className={cn('flex flex-col gap-8', !resource.infolist && formWidth(resource.form))}>
+                <Widgets widgets={headerWidgets} />
+                {!combined && view}
+                {relationManagers.length > 0 && (
+                    <RelationManagers
+                        tabs={relationManagers}
+                        resource={resource}
+                        record={record}
+                        readOnly
+                        content={combined ? { label: t('actions.view'), children: view } : undefined}
+                    />
+                )}
+                <Widgets widgets={footerWidgets} />
+            </div>
+        </SubNavigation>
     );
 }
 
@@ -67,6 +72,7 @@ View.layout = (props: Props & SharedProps): LayoutProps => {
         title: t('resources.pages.view.title', { title: name }),
         maxContentWidth: resource.maxContentWidth,
         breadcrumbs: [
+            ...breadcrumbItems(resource.breadcrumbs),
             { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
             { title: name },
             { title: t('resources.pages.view.breadcrumb') },

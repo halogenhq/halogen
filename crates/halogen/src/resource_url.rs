@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::http::handlers::resources;
+use crate::resource::key_segment;
 
 /// A page of a resource, whose URL [`ResourcePage::url`] gives. `#[halogen::resource]` types `K`
 /// as the model's route key, so that `PostResource::url(ResourcePage::Edit(&post.id))` links to a
@@ -35,6 +36,20 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
             Self::Create => url::route(resources::create::<U>, slug),
             Self::Edit(key) => url::route(resources::edit::<U>, (slug, key)),
             Self::View(key) => url::route(resources::show::<U>, (slug, key)),
+        }
+    }
+
+    /// The URL of this page of the resource at `slug` nested under the record whose route key is
+    /// `parent_key` of the resource whose list is at `parent_index`: the parent record's path, then
+    /// the nested resource's pages as a resource's own follow its list. Each key is one path segment
+    /// however it reads.
+    pub fn nested_url(&self, parent_index: &str, parent_key: &(impl RouteParam + ?Sized), slug: &str) -> String {
+        let base = format!("{parent_index}/{}/{slug}", key_segment(&parent_key.to_route_param()));
+        match self {
+            Self::Index => base,
+            Self::Create => format!("{base}/create"),
+            Self::Edit(key) => format!("{base}/{}/edit", key_segment(&key.to_route_param())),
+            Self::View(key) => format!("{base}/{}", key_segment(&key.to_route_param())),
         }
     }
 }

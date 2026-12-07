@@ -15,7 +15,7 @@ pub use comments::CommentResource;
 pub use issues::IssueResource;
 pub use meetups::MeetupResource;
 pub use posts::PostResource;
-pub use staff::{StaffInput, StaffResource};
+pub use staff::{StaffInput, StaffResource, TIMEZONES};
 pub use subscribers::{SubscriberInput, SubscriberResource};
 pub use tags::TagResource;
 pub use venues::VenueResource;

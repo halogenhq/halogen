@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use super::{FileUrls, OptionLabels, ResourceRecord, SharedProps, WidgetData};
-use crate::{Dashboard, Page, RecordActionState, TableWidgetData, Widget};
+use crate::{Breadcrumb, Dashboard, Page, RecordActionState, SubNavigationItem, TableWidgetData, Widget};
 
 /// The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
 /// sends the shared ones alone.
@@ -105,6 +105,12 @@ pub struct PagesShowProps {
     /// The widgets below the page's content that the user may see.
     #[serde(default)]
     pub footer_widgets: Vec<Widget>,
+    /// A record page's breadcrumbs: its resource's list, its record and the page itself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breadcrumbs: Vec<Breadcrumb>,
+    /// A record page's sub-navigation: the pages of its record that the user may open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,

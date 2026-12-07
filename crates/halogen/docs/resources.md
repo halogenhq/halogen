@@ -8,6 +8,9 @@
 - [Labels, URLs and navigation](#labels-urls-and-navigation)
 - [The create and edit pages](#the-create-and-edit-pages)
 - [The View page](#the-view-page)
+- [A record's pages](#a-records-pages)
+  - [Record pages](#record-pages)
+  - [Relation pages](#relation-pages)
 - [Widgets on a resource's pages](#widgets-on-a-resources-pages)
 - [Rules that need the user](#rules-that-need-the-user)
 - [Records in a tree](#records-in-a-tree)
@@ -23,6 +26,7 @@
   - [A manager's actions](#a-managers-actions)
   - [Sections, tabs and badges](#sections-tabs-and-badges)
   - [What a manager declares](#what-a-manager-declares)
+- [Nested resources](#nested-resources)
 - [Exports and imports](#exports-and-imports)
   - [The export](#the-export)
   - [The import](#the-import)
@@ -33,7 +37,7 @@
 
 ## Introduction
 
-A resource puts a model in the panel. You write it as an `impl` block under `#[halogen::resource]`, and the model gets four pages from it: a list, a create page, an edit page and a View page. The block's functions return typed builders, namely the [form](fields.md), the [table](columns.md), the [infolist](entries.md) and the [actions](actions.md), and the macro writes everything else from them: the handlers behind the resource's routes, a policy check before every read and write, a typed write through the model's setters, and a struct for each page's props. Together the builders make a schema, which the panel's [renderer](renderers.md) draws as pages in the browser, so a resource needs no frontend code of yours.
+A resource puts a model in the panel. You write it as an `impl` block under `#[halogen::resource]`, and the model gets four pages from it: a list, a create page, an edit page and a View page, beside which a record may have pages of its own. The block's functions return typed builders, namely the [form](fields.md), the [table](columns.md), the [infolist](entries.md) and the [actions](actions.md), and the macro writes everything else from them: the handlers behind the resource's routes, a policy check before every read and write, a typed write through the model's setters, and a struct for each page's props. Together the builders make a schema, which the panel's [renderer](renderers.md) draws as pages in the browser, so a resource needs no frontend code of yours.
 
 `laravel make:halogen-resource Post` writes a resource, writes a policy too when the model has none, and registers the resource with the panel, as [Your first resource](installation.md#your-first-resource) shows step by step. This page is about the resource itself: what it declares, which records each user reaches, what happens around each read and write, which widgets its pages carry, and what its list exports and imports. The list's columns, filters, rows and layout, the form's fields and the actions each have a page of their own.
 
@@ -159,6 +163,7 @@ The macro takes these arguments, each with what it is when left out:
 | `autosave` | None. A `std::time::Duration`, as `autosave = Duration::from_secs(5)`: the edit page saves once the user has stopped changing the form for that long (see [Saving the form](#saving-the-form)). |
 | `without_sticky_form_actions` | Off. Puts the create and edit forms' buttons under the form instead of in a bar along the bottom of the window. |
 | `without_projection`, `without_version_check` | Off. Each opts out of a protection that [Security](security.md) describes. |
+| `parent`, `parent_relationship` | None. Both together nest the resource under another resource's records, as `parent = MeetupResource, parent_relationship = AgendaItem::meetup` (see [Nested resources](#nested-resources)). |
 
 The block must declare `form` and `table`. It may declare any of these functions besides:
 
@@ -178,6 +183,7 @@ The block must declare `form` and `table`. It may declare any of these functions
 | `toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` | The table's toolbar: the [bulk actions](actions.md#bulk-actions) on the selected rows, and the actions that run on no record. |
 | `index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions` | The header's actions on the list, the create page, the edit page and the View page, each an `Actions<Self>` (see [Listing a resource's actions](actions.md#listing-a-resources-actions)). |
 | `relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>` | The [relation managers](#relation-managers) of the edit and View pages, in a section under the record or in tabs. |
+| `record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` | The record's pages, which each of them lists beside its content (see [A record's pages](#a-records-pages)). |
 | `header_widgets(widgets: Widgets<User>) -> Widgets<User>`, `footer_widgets` | The widgets above and below the list and the records' edit and View pages, each placed on some of them or on all three (see [Widgets on a resource's pages](#widgets-on-a-resources-pages)). |
 | `navigation_badge(user: &User) -> laravel::Result<Option<Badge>>` | The badge on the resource's sidebar item (see [Labels, URLs and navigation](#labels-urls-and-navigation)). |
 | `export`, `import` | The list's [export and import](#exports-and-imports). |
@@ -353,6 +359,105 @@ A resource that declares `infolist` lays the page out with its [entries](entries
 The policy's `update` authorizes the View page unless the resource sets `view = true`, which hands the decision to the policy's `view(user, record)`. A user whom `view` allows and `update` refuses then opens a record's View page from its row, where everyone else opens its edit page.
 
 The View page's header holds Edit alone, unless `view_header_actions` lists [other actions](actions.md#listing-a-resources-actions). The Forge's issues add Send there, since the editor reads an issue through before sending it. A record that holds little can open in a modal over the list instead of on its View page, as a category does through its `ViewAction` with `in_modal()`.
+
+## A record's pages
+
+A record that holds a lot reads better on several pages than on one long edit page. `record_sub_navigation` lists the record's pages in their order: its View and edit pages, [record pages](#record-pages) of its own, [relation pages](#relation-pages) that each show one of its relation managers, and the lists of the resources [nested](#nested-resources) under it. Each of those pages shows the list beside its content, the open page marked, and starts its breadcrumbs with the resource's list and the record. The Forge's posts keep their comments, their tags and their listing in search engines on pages of their own:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::form::{Form, TextInput, Textarea};
+use halogen::table::{Table, TextColumn};
+use halogen::{Icon, Input, SubNavigation};
+use serde::{Deserialize, Serialize};
+
+use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
+use crate::models::{Post, PostPolicy, User};
+
+#[halogen::resource(model = Post, policy = PostPolicy, view = true, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required().max_length(255),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+
+    /// A post's pages: the post, its editing, its readers' comments, its tags and its search listing.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages
+            .view()
+            .edit()
+            .relation::<CommentsRelationManager>()
+            .relation::<TagsRelationManager>()
+            .page::<SeoPreviewPage>()
+    }
+}
+
+/// What a search engine shows of a post.
+#[derive(Input, Serialize, Deserialize)]
+pub struct SearchListing {
+    /// The SEO title, or the headline while nobody shortened it.
+    pub title: String,
+    /// The excerpt, which engines show under the title.
+    pub description: Option<String>,
+}
+
+/// The editors check what a reader sees in the results before the post goes out. The page only
+/// reads, and the edit page changes what it shows.
+#[halogen::page(resource = PostResource, record, title = "SEO preview", navigation_icon = Icon::Search)]
+impl SeoPreviewPage {
+    fn components(form: Form<SearchListing>) -> Form<SearchListing> {
+        form.components((
+            TextInput::new(SearchListing::title).max_length(60),
+            Textarea::new(SearchListing::description).max_length(160),
+        ))
+    }
+
+    async fn mount(_user: &User, post: &Post) -> laravel::Result<SearchListing> {
+        Ok(SearchListing {
+            title: post.seo_title.clone().unwrap_or_else(|| post.title.clone()),
+            description: post.excerpt.clone(),
+        })
+    }
+}
+# fn main() {}
+```
+
+The list shows each user the pages that they may open, and leaves out the rest, so a link never leads to a refusal:
+
+| Item | Shows to a user who may |
+|---|---|
+| `view()`, the View page | View the record, under the policy's `view` with `view = true`, or else its `update`. |
+| `edit()`, the edit page | Update the record. |
+| `page::<P>()`, a record page | View the record, and open the page under its `authorize`. |
+| `relation::<M>()`, a relation page | View the record, and list the related records under their resource's `view_any`. |
+| `resource::<N>()`, a nested resource's list | View the record, and list the nested records under `N`'s `view_any`. |
+
+A user who types the URL of a page left out of their list is refused with a `403`, as the page itself checks the same rules. The Forge's contributors, who open no View page of a post, see the edit page of their own drafts alone, and the comments, the tags and the SEO preview stay the editors', the moderators' and the readers'. The panel won't boot when the list names a page twice, when a record page's slug is one of the record's own routes (`edit`, `actions`, `columns` or `relations`), or when a relation page's manager decides with `is_visible` which owners have it, which only a tab can follow.
+
+### Record pages
+
+A record page is a form of the record's that is neither the edit page nor the View page, at its slug under the record, as `/admin/posts/{key}/seo-preview`. `#[halogen::page(resource = PostResource, record)]` declares one, with the same arguments as a [schema page](panel.md#schema-pages) has, its `slug`, `title`, `navigation_label`, `navigation_icon` and `max_content_width`, and without a sidebar's group or sort, since it shows in the record's list rather than the sidebar. Its block declares:
+
+| Function | What it does | Without it |
+|---|---|---|
+| `components(form: Form<Data>) -> Form<Data>` | The page's fields, entries and layouts, over a struct that derives `halogen::Input`. | Required. |
+| `mount(user, record) -> laravel::Result<Data>` | Reads the form's data from the record. | Required. |
+| `submit(user, record, data) -> laravel::Result<ActionResult>` | Writes the data, which the fields' rules validated, with the toast and the redirect of its `ActionResult`, in the panel's database transaction when it has one. | The form is read-only, and its submit answers `404`. |
+| `authorize_submit(user, record)` | Whether the user may submit, as a `bool` or an `Access`. A denial shows the form read-only under its message, and refuses the submit with a `403`. | The resource's policy's `update`. |
+| `title(user, record, data) -> String` | The page's heading for the record. | The `title` argument, or the type's name in words. |
+
+The page opens under the resource's policy's `view`, or under the policy method that `policy = PostPolicy::view_seo` names, and only for a record within the resource's `query` scope, so a record outside it is a `404`. The Forge's staff records keep a member's address and time zone on a Contact details page beside their profile, which the editors keep current for a colleague and the writers for themselves, through the staff policy's `update`.
+
+A record page's form has no resource behind it, so the panel won't boot when it holds a file field, a field that looks up a relationship's records, a `unique` rule or a select whose options follow another field: those belong on the record's edit page.
+
+### Relation pages
+
+`relation::<M>()` shows the relation manager `M` on a page of its own, at the relation's name under the record in kebab case, as `/admin/posts/{key}/comments`. The page holds the manager's table alone, under the manager's label, with the header's, rows' and toolbar's actions that the manager declares, which run under the manager's URL as they do in a tab (see [A manager's actions](#a-managers-actions)). A manager is either a page or a tab, and the panel won't boot when a resource lists one manager in both `record_sub_navigation` and `relation_managers`.
+
+A relation page belongs to a record that the user may view, so its writes need the owner's View alone, where a tab's need the edit page's `update`. The related resource's policy still authorizes each of them, its `update` for an edit, an attach or a detach and its `delete` for a delete, so The Forge's moderators approve and mark as spam the comments on a post's Comments page, which they may only view, and its readers see the Tags page without a single action.
 
 ## Widgets on a resource's pages
 
@@ -957,7 +1062,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-`managers.add` compiles only with a manager of the resource's own model. The panel also needs a resource of the related model, because the manager reads through it: the table lists the post's tags that the tags resource gives the user, under that resource's `query` scope and policy, and the related policy's `view_any` decides whether the manager shows at all. Everything else follows the owner's authorization. A manager writes on the edit page, which the owner's `update` authorizes, and attaches each tag it creates there to the post. On the View page it only shows its records: each row keeps its `ViewAction` alone, and the header and toolbar are empty.
+A manager may also be a page of its own in the record's sub-navigation, as The Forge's post comments and tags are (see [Relation pages](#relation-pages)). `managers.add` compiles only with a manager of the resource's own model. The panel also needs a resource of the related model, because the manager reads through it: the table lists the post's tags that the tags resource gives the user, under that resource's `query` scope and policy, and the related policy's `view_any` decides whether the manager shows at all. Everything else follows the owner's authorization. A manager writes on the edit page, which the owner's `update` authorizes, and attaches each tag it creates there to the post. On the View page it only shows its records: each row keeps its `ViewAction` alone, and the header and toolbar are empty.
 
 The managers sit in the record's column, edge to edge with the form or infolist above them, so a form's [`max_width`](#the-create-and-edit-pages) narrows them as well.
 
@@ -1046,6 +1151,77 @@ A manager builds its table with a resource's builders. Its block may declare tho
 - [`form_locked`](#locking-the-form), asked of the related record that the update holds locked. A locked record's edit modal shows its fields read-only under the reason, with nothing to save, and an update of that record answers with the reason.
 
 Some functions belong to the related model's resource, and a manager that declares one fails to compile with an error that points to that resource: a `query` scope, an `infolist`, an export, an import and a `navigation_badge`. Others need pages that a manager doesn't have, and fail to compile in the same way: `create_page_redirect` and `edit_page_redirect`, since its modal stays on the owner's page, and a page's header actions, such as `index_header_actions`.
+
+## Nested resources
+
+A relation manager edits related records in modals. When the related records need pages of their own, with a full form, a View page and actions on each of them, the related model's resource nests under the owner's resource instead. The Forge's meetups each have a programme of slots, which the community team plans on the meetup's Agenda page:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::SubNavigation;
+use halogen::form::{Form, TextInput, TimePicker};
+use halogen::table::{SortDirection, Table, TextColumn};
+
+use crate::models::{AgendaItem, AgendaItemPolicy, Meetup, MeetupPolicy};
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
+impl MeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required().max_length(255),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title).searchable(),))
+    }
+
+    /// A meetup's pages: the meetup, its editing, and its programme.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages.view().edit().resource::<AgendaItemResource>()
+    }
+}
+
+/// The slots of a meetup's programme, at `/admin/meetups/{meetup}/agenda-items`.
+#[halogen::resource(
+    model = AgendaItem,
+    policy = AgendaItemPolicy,
+    parent = MeetupResource,
+    parent_relationship = AgendaItem::meetup,
+    navigation_label = "Agenda",
+    record_title_attribute = AgendaItem::title
+)]
+impl AgendaItemResource {
+    fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
+        form.components((
+            TextInput::new(AgendaItem::title).required().max_length(255),
+            TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
+        ))
+    }
+
+    fn table(table: Table<AgendaItem>) -> Table<AgendaItem> {
+        table
+            .columns((
+                TextColumn::new(AgendaItem::title).searchable(),
+                TextColumn::new(AgendaItem::starts_at),
+            ))
+            .default_sort(AgendaItem::position, SortDirection::Asc)
+    }
+}
+# fn main() {}
+```
+
+`parent` names the owner's resource, and `parent_relationship` the nested model's `#[belongs_to]` relation to the owner's model, so a relation to any other model fails to compile. Every page of a nested resource lives under a record of its parent, with the parent's list and record at the head of its breadcrumbs:
+
+| Page | URL |
+|---|---|
+| The list, which the parent record's sub-navigation lists | `/admin/meetups/{meetup}/agenda-items` |
+| The create page | `/admin/meetups/{meetup}/agenda-items/create` |
+| The View and edit pages | `/admin/meetups/{meetup}/agenda-items/{key}` and `.../{key}/edit` |
+
+The parent record comes first. A request finds it within the parent resource's `query` scope, and needs the user to view it under the parent's policy, before the nested resource's own policy authorizes the list, the record or the write. The nested resource then reaches only the parent record's related records, so a slot asked for under another meetup is a `404`, and a create writes the new slot's `meetup_id` itself, whatever the form sends. The nested resource has no sidebar item, its list being one of the parent record's pages, and its `query` scope, rules, hooks, row actions and the header actions of its edit and View pages work as a resource's do.
+
+Some parts of a resource call the panel back by the resource's slug alone, which names no parent record, and a nested resource can't have them: an export or an import, bulk actions and the list's header actions, relation managers and a sub-navigation of its own, widgets and a navigation badge each fail to compile, and the panel won't boot for a live field, a form action, a file field, a relationship select, a select whose options follow another field or an editable column.
+
+The `halogen:doctor` command expects a nested list's sort to find an index that leads with the parent's key, such as `agenda_items(meetup_id, position)`, since each of its queries filters by the parent record.
 
 ## Exports and imports
 
@@ -1291,7 +1467,7 @@ pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result
 # fn main() {}
 ```
 
-Code that can't name the resource's type builds the URL from the panel's user type and the resource's slug instead, as `ResourcePage::Edit(&key).url::<User>("posts")`. A link to `PostResource::action_url::<Publish>(&post.id)` opens the list with an action's modal open on a record (see [Linking to an action](actions.md#linking-to-an-action)).
+Code that can't name the resource's type builds the URL from the panel's user type and the resource's slug instead, as `ResourcePage::Edit(&key).url::<User>("posts")`. A [nested resource's](#nested-resources) pages live under a parent record, so its `url` takes the parent's key first, as `AgendaItemResource::url(&meetup.id, ResourcePage::Index)` for a meetup's Agenda page, and a [record page](#record-pages) builds its URL from the record, as `SeoPreviewPage::url(&post)`. A link to `PostResource::action_url::<Publish>(&post.id)` opens the list with an action's modal open on a record (see [Linking to an action](actions.md#linking-to-an-action)).
 
 The create page fills its fields from its URL's `fill` query, as in `/admin/comments/create?fill[post_id]=12`, with `fill[tags][]=..` repeated for each item of a list. `create_url_with` builds such a URL from typed values. A post's View page offers "Add comment", a [URL action](actions.md#url-actions) that opens the comment form with the post already chosen:
 
@@ -1315,6 +1491,6 @@ Most surprises make sense once you follow a request along its path:
 
 1. The panel's own middleware stack receives the request, with its cookies, session, CSRF protection and Inertia, and your `web` middleware never sees it.
 2. `Authenticate` sends a guest to the panel's login page, and answers `403` to a logged-in user whom the panel's access rule refuses. For a user it lets in, it hands the panel's [form defaults](panel.md#form-defaults) to the forms that the request builds.
-3. The resource's handler asks the policy, and finds the record within the resource's `query` scope.
+3. The resource's handler asks the policy, and finds the record within the resource's `query` scope. A nested resource's handler finds its parent record first, and then the record among the parent's.
 4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, checks its relationship choices, applies the changes to the form's data, runs the `before_*` hook, calls the model's setter for each field that the page shows and the user may change, dispatches its write event and runs the `after_*` hook. It then redirects, with its toast, to the page that [After a save](#after-a-save) chooses.
 5. The response is an Inertia page whose props, typed in Rust, hold the resource's schema with its `v` version, and the records, each cut down to what the page shows. The panel's chosen [renderer](renderers.md) draws the page from those props: with `.renderer::<React>()`, that is the React bundle which the `halogen-react` crate embeds and the panel serves under `/vendor/halogen-react/`. The browser keeps the page encrypted in its history, so it can't be restored after a logout (see [Security](security.md#history-encryption)).

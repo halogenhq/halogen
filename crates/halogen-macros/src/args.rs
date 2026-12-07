@@ -46,6 +46,11 @@ pub struct Args {
     /// The `#[derive(halogen::Input)]` struct of the form's extra inputs, which no column holds, and
     /// which the write hooks that take it receive, typed.
     pub input: Option<Path>,
+    /// The resource that the resource is nested under, `MeetupResource` in `parent = MeetupResource`.
+    pub parent: Option<Path>,
+    /// The model's `#[belongs_to]` relation to the parent's model, `meetup` in
+    /// `parent_relationship = AgendaItem::meetup`.
+    pub parent_relationship: Option<Ident>,
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
@@ -53,6 +58,7 @@ const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPo
 impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version, mut input) = (None, None, None, None, None);
+        let (mut parent, mut parent_relationship): (Option<Path>, Option<Expr>) = (None, None);
         let (mut record_title_attribute, mut max_content_width): (Option<Expr>, Option<Expr>) = (None, None);
         let mut autosave: Option<Expr> = None;
         let (mut without_projection, mut without_version_check) = (false, false);
@@ -123,6 +129,16 @@ impl Args {
             if meta.path.is_ident("input") {
                 return set(&mut input, &meta);
             }
+            if meta.path.is_ident("parent") {
+                return set(&mut parent, &meta);
+            }
+            if meta.path.is_ident("parent_relationship") {
+                if parent_relationship.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                parent_relationship = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
             if meta.path.is_ident("max_content_width") {
                 if max_content_width.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -186,7 +202,8 @@ impl Args {
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
                  `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
-                 `without_version_check`, `max_content_width`, `without_sticky_form_actions`, `autosave` or `input`",
+                 `without_version_check`, `max_content_width`, `without_sticky_form_actions`, `autosave`, `input`, \
+                 `parent` or `parent_relationship`",
             ))
         });
         parser.parse2(tokens)?;
@@ -205,6 +222,31 @@ impl Args {
         let record_title_attribute = record_title_attribute
             .map(|column| title_column(column, &model))
             .transpose()?;
+        let parent_relationship = match (&parent, parent_relationship) {
+            (Some(_), Some(relation)) => Some(parent_column(relation, &model)?),
+            (None, None) => None,
+            (Some(parent), None) => {
+                return Err(syn::Error::new_spanned(
+                    parent,
+                    "a nested resource names the relation to its parent: \
+                     `parent = MeetupResource, parent_relationship = AgendaItem::meetup`",
+                ));
+            }
+            (None, Some(relation)) => {
+                return Err(syn::Error::new_spanned(
+                    relation,
+                    "`parent_relationship` nests the resource under the records of `parent`, which it needs: \
+                     `parent = MeetupResource, parent_relationship = AgendaItem::meetup`",
+                ));
+            }
+        };
+        if let (Some(parent), Some(true)) = (&parent, navigation) {
+            return Err(syn::Error::new_spanned(
+                parent,
+                "a nested resource's list is a page of its parent record, which its sub-navigation links to, so the \
+                 sidebar has no item for it: remove `navigation = true`",
+            ));
+        }
         Ok(Self {
             model,
             policy: Some(policy.ok_or_else(|| missing("policy"))?),
@@ -216,7 +258,7 @@ impl Args {
             navigation_icon,
             navigation_group,
             navigation_sort,
-            navigation: navigation.unwrap_or(true),
+            navigation: navigation.unwrap_or(parent.is_none()),
             record_title_attribute,
             without_projection,
             view: view.unwrap_or(false),
@@ -227,7 +269,31 @@ impl Args {
             without_sticky_form_actions,
             autosave,
             input,
+            parent,
+            parent_relationship,
         })
+    }
+}
+
+/// The relation of `model` that `parent_relationship` names, `meetup` in `AgendaItem::meetup`, which
+/// the expansion reads as `ResourceModel::meetup`, so that a misspelt relation doesn't compile.
+fn parent_column(relation: Expr, model: &Path) -> syn::Result<Ident> {
+    let model = &model.segments.last().expect("a path has a segment").ident;
+    let error = |relation: &dyn quote::ToTokens| {
+        syn::Error::new_spanned(
+            relation,
+            format!(
+                "`parent_relationship` takes a `#[belongs_to]` relation of `{model}`, such as \
+                 `parent_relationship = {model}::meetup`"
+            ),
+        )
+    };
+    let Expr::Path(path) = &relation else {
+        return Err(error(&relation));
+    };
+    match &path.path.segments.iter().collect::<Vec<_>>()[..] {
+        [.., owner, relation] if owner.ident == *model => Ok(relation.ident.clone()),
+        _ => Err(error(&relation)),
     }
 }
 

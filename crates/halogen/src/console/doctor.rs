@@ -35,6 +35,9 @@ pub struct Inspection {
     pub model_columns: Vec<&'static str>,
     /// The model's columns that hold the key of a `#[belongs_to]` relation.
     pub relation_keys: Vec<&'static str>,
+    /// A nested resource's column that holds its parent record's key, which every query of its list
+    /// filters by, so an index serves its sorts after that column.
+    pub parent_key: Option<&'static str>,
     /// The table's columns, none when the table doesn't exist.
     pub columns: Vec<DatabaseColumn>,
     /// The table's indexes, with its primary key.
@@ -143,10 +146,14 @@ impl Inspection {
         {
             sorts.push(&sort.column);
         }
+        let sorted_by = |column: &str| match self.parent_key {
+            Some(parent) => vec![parent.to_owned(), column.to_owned()],
+            None => vec![column.to_owned()],
+        };
         for column in sorts
             .into_iter()
             .filter(own)
-            .filter(|column| !self.leads_an_index(&[(*column).to_owned()]))
+            .filter(|column| !self.leads_an_index(&sorted_by(column)))
         {
             findings.push(format!(
                 "`{name}.{column}` sorts the list with no index, so each sort reads the whole table."
@@ -401,6 +408,7 @@ mod tests {
             table: "posts",
             model_columns: vec!["id", "user_id", "title", "body"],
             relation_keys: vec!["user_id"],
+            parent_key: None,
             columns: vec![
                 column("id", false),
                 column("user_id", false),
@@ -485,6 +493,24 @@ mod tests {
             findings(&inspection(), vec![scoped], Table::new()),
             Vec::<String>::new()
         );
+    }
+
+    #[test]
+    fn a_nested_resource_sorts_by_an_index_after_its_parent_key() {
+        let sorted = || Table::<Post>::new().columns([TextColumn::new(Post::TITLE).sortable()]);
+        let mut nested = inspection();
+        nested.parent_key = Some("user_id");
+        assert_eq!(findings(&nested, Vec::new(), sorted()), Vec::<String>::new());
+
+        // Neither the parent key's own index nor the column's serves both the filter and the sort.
+        nested.indexes.retain(|index| index.columns[0] != "user_id");
+        nested.indexes.push(DatabaseIndex {
+            columns: vec!["user_id".to_owned()],
+            unique: false,
+        });
+        let found = findings(&nested, Vec::new(), sorted());
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(found[0].starts_with("`posts.title` sorts the list with no index"));
     }
 
     #[test]

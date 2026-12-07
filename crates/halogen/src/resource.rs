@@ -20,6 +20,7 @@ use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
+use crate::page::SubNavigationPage;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::props::{RecordGroup, SortLevel};
 use crate::schema::{self, Icon};
@@ -534,6 +535,68 @@ pub trait Resource<U>: Send + Sync {
         record: &'a (dyn Any + Send + Sync),
         ability: RecordAbility,
     ) -> BoxFuture<'a, Access>;
+
+    /// The pages of the sub-navigation of the resource's records, in order. None by default.
+    fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
+        &[]
+    }
+
+    /// The title of `record`, a record of the resource's model: the value of its
+    /// `record_title_attribute`, or its route key. A record of another model is a `500`.
+    fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
+        let _ = record;
+        Err(laravel::abort(500))
+    }
+
+    /// The model of a nested resource's parent records, or none for a resource that isn't nested.
+    fn parent_model(&self) -> Option<TypeId> {
+        None
+    }
+
+    /// The nested resource bound to `parent`, whose records it reads and writes alone: its slug is
+    /// its path under the panel, below the parent record's. A resource that isn't nested is a `404`.
+    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+        let _ = parent;
+        Err(laravel::abort(404))
+    }
+}
+
+/// A nested resource's parent record, which [`Resource::nest`] binds the resource to.
+pub struct ParentRecord {
+    /// The parent record, which its resource found in the user's query scope and authorized.
+    pub record: Owner,
+    /// The path of the parent record's pages under the panel, such as `meetups/12`.
+    pub path: String,
+    /// The breadcrumbs above the nested resource's pages: the parent's list and the parent record.
+    pub breadcrumbs: Vec<schema::Breadcrumb>,
+}
+
+/// The prefix of the keys of the request's context under which a nested resource's parent record is
+/// kept, by the nested resource's slug.
+const NESTED_PARENT: &str = "halogen.nested_parent.";
+
+/// Keeps in the request's context that the nested resource at `slug` is bound to the parent record
+/// whose route key is `key`, so that the URLs of its records' pages name that record.
+pub(crate) fn bind_parent(slug: &str, key: &str) {
+    laravel::context::add_hidden(&format!("{NESTED_PARENT}{slug}"), key);
+}
+
+/// The route key of the parent record that binds the nested resource at `slug` in the current
+/// request, which the URLs of its records' pages name.
+///
+/// # Errors
+///
+/// Fails outside a request under a parent record, where a URL names the parent record itself
+/// through the nested resource's `url`.
+pub fn nested_parent(slug: &str) -> laravel::Result<String> {
+    laravel::context::Context::current()
+        .and_then(|_| laravel::context::get_hidden(&format!("{NESTED_PARENT}{slug}")))
+        .ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the pages of the nested resource `{slug}` are under a parent record: name it with the resource's \
+                 `url(&parent_key, page)`"
+            ))
+        })
 }
 
 type ModifyFn =
@@ -1386,6 +1449,7 @@ mod tests {
             max_content_width: None,
             form_actions_are_sticky: true,
             autosave: None,
+            breadcrumbs: Vec::new(),
         }
     }
 

@@ -62,8 +62,8 @@ pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
-    MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
-    UserMenuPosition,
+    Breadcrumb, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible,
+    SubNavigationItem, ThemeMode, UserMenu, UserMenuPosition,
 };
 pub use notification::{
     DatabaseNotification, DatabaseNotificationsPosition, Notification, NotificationDuration, NotificationsPosition,
@@ -290,6 +290,11 @@ pub struct Resource {
     /// form on its own, when the resource autosaves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autosave: Option<u32>,
+    /// The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
+    /// and its parent record. A nested resource's `slug` is then its path under the panel, below its
+    /// parent record's, such as `meetups/12/agenda-items`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breadcrumbs: Vec<Breadcrumb>,
 }
 
 /// A page of the panel besides the resources', such as its settings: a form of fields, entries and
@@ -1254,6 +1259,10 @@ mod tests {
             max_content_width: Some(Width::Full),
             form_actions_are_sticky: true,
             autosave: Some(3000),
+            breadcrumbs: vec![Breadcrumb {
+                title: "Teams".into(),
+                url: Some("/admin/teams".into()),
+            }],
         }
     }
 
@@ -1265,6 +1274,10 @@ mod tests {
         assert_eq!(json["recordTitleAttribute"], json!("name"));
         assert_eq!(json["formActionsAreSticky"], json!(true));
         assert_eq!(json["autosave"], json!(3000));
+        assert_eq!(
+            json["breadcrumbs"],
+            json!([{ "title": "Teams", "url": "/admin/teams" }])
+        );
         assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
