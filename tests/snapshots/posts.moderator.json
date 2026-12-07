@@ -922,6 +922,11 @@
         "name": "mine",
         "label": "My posts",
         "toggle": true
+      },
+      {
+        "component": "TernaryFilter",
+        "name": "has_comments",
+        "label": "Has comments"
       }
     ],
     "recordActions": [
@@ -1059,8 +1064,26 @@
       }
     ],
     "headerActions": [],
+    "defaultSort": {
+      "column": "stage",
+      "descending": false
+    },
+    "defaultSortThen": [
+      {
+        "column": "published_at",
+        "descending": true
+      }
+    ],
     "createAnother": true,
     "searchable": true,
+    "searchPlaceholder": "Search title, author, slug or ID",
+    "groups": [
+      {
+        "name": "stage",
+        "label": "Stage",
+        "collapsible": true
+      }
+    ],
     "importer": {
       "columns": [
         {
@@ -1180,6 +1203,25 @@
     "selectable": true,
     "columnManagerLayout": "modal",
     "columnManagerColumns": 2,
+    "tabs": [
+      {
+        "name": "all",
+        "label": "All"
+      },
+      {
+        "name": "needs_review",
+        "label": "Needs review",
+        "icon": "scan-eye",
+        "badgeCount": true,
+        "badgeColor": "warning"
+      },
+      {
+        "name": "scheduled",
+        "label": "Scheduled",
+        "icon": "clock",
+        "badgeCount": true
+      }
+    ],
     "filtersLayout": "aboveContent",
     "filtersFormColumns": {
       "sm": 2,
