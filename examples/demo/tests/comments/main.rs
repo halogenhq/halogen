@@ -7,3 +7,4 @@ mod support;
 mod form;
 mod moderation;
 mod queue;
+mod saved_views;
