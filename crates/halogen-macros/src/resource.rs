@@ -1552,7 +1552,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 mut input: Map<String, Value>,
                 related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 database_transactions: bool,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                 ::std::boxed::Box::pin(async move {
                     let ::core::option::Option::Some(import) = &self.import else {
                         return ::core::result::Result::Err(::laravel::abort(404));
@@ -1586,13 +1586,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             self.update_input(user, &key, input, related, database_transactions, ::core::option::Option::Some(&imported))
                                 .await?;
                         }
+                        ::core::option::Option::None if import.is_update_only() => {
+                            return ::core::result::Result::Ok(false);
+                        }
                         ::core::option::Option::None => {
                             importer.fill(&mut input);
                             self.store_input(user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()))
                                 .await?;
                         }
                     }
-                    ::core::result::Result::Ok(())
+                    ::core::result::Result::Ok(true)
                 })
             }
 

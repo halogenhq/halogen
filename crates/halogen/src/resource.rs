@@ -287,19 +287,21 @@ pub trait Resource<U>: Send + Sync {
     }
 
     /// Writes one row of an import, `input`: updates the record of `user`'s query scope that the
-    /// import's `resolve_record` column finds as [`update`](Self::update) does, with the columns that
-    /// the file has alone, or else creates one with the import's `fill_on_create` values as
-    /// [`store`](Self::store) does, with the same policy checks, validation, hooks and write events.
-    /// The import's columns are written even when the form shows their fields disabled or read-only,
-    /// as a URL "set on import"; a field that the user may not see or change, or that a condition
-    /// hides, still writes nothing. A `404` for a resource without `import`.
+    /// import's `resolve_record` column finds, by the value that its field writes, as
+    /// [`update`](Self::update) does, with the columns that the file has alone, or else creates one
+    /// with the import's `fill_on_create` values as [`store`](Self::store) does, with the same policy
+    /// checks, validation, hooks and write events. The import's columns are written even when the form
+    /// shows their fields disabled or read-only, as a URL "set on import"; a field that the user may
+    /// not see or change, or that a condition hides, still writes nothing. Answers whether it wrote a
+    /// record: an `update_only` import writes nothing when no record matches. A `404` for a resource
+    /// without `import`.
     fn import_row<'a>(
         &'a self,
         user: &'a U,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
-    ) -> BoxFuture<'a, ()> {
+    ) -> BoxFuture<'a, bool> {
         let _ = (user, input, related, database_transactions);
         Box::pin(async { Err(laravel::abort(404)) })
     }

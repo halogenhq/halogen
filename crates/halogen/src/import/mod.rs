@@ -716,17 +716,16 @@ pub(crate) async fn write_row<U: PanelUser>(
         }
         input.insert(name.clone(), value);
     }
-    if importer.is_update_only {
-        let resolve = importer.resolve.unwrap_or_default();
-        let value = input.get(resolve).cloned().unwrap_or(Value::Null);
-        if value.is_null() || resource.find_key(user, resolve, value).await?.is_none() {
-            let message = panel.trans("imports.row.no_record", &[]);
-            return Err(InvalidInput::new().with(resolve, message).into());
-        }
-    }
-    resource
+    let written = resource
         .import_row(user, input, related, panel.database_transactions)
-        .await
+        .await?;
+    if !written {
+        let message = panel.trans("imports.row.no_record", &[]);
+        return Err(InvalidInput::new()
+            .with(importer.resolve.unwrap_or_default(), message)
+            .into());
+    }
+    Ok(())
 }
 
 /// The name of the file of the failed rows of the import `id`.
