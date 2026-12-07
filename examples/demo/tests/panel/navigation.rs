@@ -45,10 +45,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             ],
             ["Events", ["Meetups", "Venues"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],
-            [
-                "Administration",
-                ["Staff", "Redirects", "Website", "Analytics", "Search Console"]
-            ],
+            ["Administration", ["Staff", "Website", "Analytics", "Search Console"]],
         ])
     );
     page.equals("panel.navigation.0.icon", "newspaper")
@@ -63,11 +60,11 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .equals("panel.navigation.0.items.0.children.0.icon", "folder")
         .equals("panel.navigation.0.items.1.url", "http://localhost/admin/posts/create")
         .missing("panel.navigation.0.items.1.shouldOpenUrlInNewTab")
-        .equals("panel.navigation.3.items.2.url", "/admin/website")
-        .equals("panel.navigation.3.items.2.icon", "globe")
-        .equals("panel.navigation.3.items.3.url", "https://analytics.theforge.example")
-        .equals("panel.navigation.3.items.3.icon", "chart-line")
-        .equals("panel.navigation.3.items.3.shouldOpenUrlInNewTab", true);
+        .equals("panel.navigation.3.items.1.url", "/admin/website")
+        .equals("panel.navigation.3.items.1.icon", "globe")
+        .equals("panel.navigation.3.items.2.url", "https://analytics.theforge.example")
+        .equals("panel.navigation.3.items.2.icon", "chart-line")
+        .equals("panel.navigation.3.items.2.shouldOpenUrlInNewTab", true);
     Ok(())
 }
 

@@ -5,6 +5,7 @@
 //! are a plugin and a resource of this test.
 
 use app::admin::dashboard::AdminDashboard;
+use app::admin::navigation::WebsiteCluster;
 use app::admin::panel;
 use app::admin::plugins::Redirects;
 use app::admin::widgets::NextMeetupData;
@@ -35,8 +36,14 @@ fn the_plugin_added_twice_fails_the_boot_naming_it() {
     );
 }
 
-/// Files categories under `redirects`, the Redirects plugin's slug.
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "redirects")]
+/// Files categories under `website/redirects`, the Redirects plugin's path in the Website cluster.
+#[halogen::resource(
+    model = Category,
+    policy = CategoryPolicy,
+    user = User,
+    slug = "redirects",
+    cluster = WebsiteCluster
+)]
 impl CategoryRedirectResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -55,8 +62,8 @@ fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
     assert_eq!(
         boot_report(&panel().resource::<CategoryRedirectResource>()),
         "the panel at `/admin` can't boot:
-- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `redirects`, so only the \
-         first would be reachable: give each its own"
+- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `website/redirects`, so only \
+         the first would be reachable: give each its own"
     );
 }
 

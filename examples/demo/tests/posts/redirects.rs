@@ -218,7 +218,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
                 .set(Redirect::to_path, "/about"),
         )
         .acting_as(&masthead.viewer)
-        .from("/admin/redirects")
+        .from("/admin/website/redirects")
         .follow_redirects()
         .await
         .assert_halogen()
