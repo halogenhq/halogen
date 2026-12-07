@@ -187,6 +187,7 @@ function ListPage({ scene: { resource, records, props } }: { scene: ListScene })
         to: records.length || null,
         links: [],
     };
+    page.props.savedViews = props?.savedViews ?? null;
     if (resource.table.headerActions.length > 0) {
         page.props[managerProp('posts')] = {
             resource,

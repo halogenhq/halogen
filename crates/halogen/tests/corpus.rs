@@ -3168,6 +3168,50 @@ fn table_layout() -> Vec<Value> {
     ]
 }
 
+fn saved_views() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::title), TextColumn::new(Post::status).sortable()))
+        .to_schema();
+    vec![clicking(
+        with_props(
+            list(
+                "a Views menu with the user's own default view and one that the team shares",
+                table.clone(),
+                posts(),
+                vec![
+                    role("menuitemradio", "Drafts to edit"),
+                    role("menuitemradio", "This week's tutorials"),
+                    role_named("menuitem", "table.views.save"),
+                ],
+            ),
+            json!({
+                "savedViews": {
+                    "views": [
+                        {
+                            "id": "01JE0000000000000000000001",
+                            "name": "Drafts to edit",
+                            "state": { "query": "filter%5Bstatus%5D=draft", "layout": null },
+                            "shared": false,
+                            "isDefault": false,
+                            "isOwn": true,
+                        },
+                        {
+                            "id": "01JE0000000000000000000002",
+                            "name": "This week's tutorials",
+                            "state": { "query": "sort=-title", "layout": null },
+                            "shared": true,
+                            "isDefault": false,
+                            "isOwn": false,
+                        },
+                    ],
+                    "canShare": false,
+                },
+            }),
+        ),
+        role_named("button", "table.views.label"),
+    )]
+}
+
 fn table_chrome() -> Vec<Value> {
     let table = |position: RecordActionsPosition| {
         let mut table = Table::<Post>::new()
@@ -3850,6 +3894,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "table-layout",
             "A table's selection without bulk actions, density, query persistence and column manager.",
             table_layout(),
+        ),
+        (
+            "saved-views",
+            "A list's Views menu of the user's own views and those that the team shares.",
+            saved_views(),
         ),
         (
             "table-chrome",

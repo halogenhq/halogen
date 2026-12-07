@@ -1,0 +1,142 @@
+{
+    "description": "A list's Views menu of the user's own views and those that the team shares.",
+    "cases": [
+        {
+            "name": "a Views menu with the user's own default view and one that the team shares",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "menuitemradio",
+                    "name": "Drafts to edit"
+                },
+                {
+                    "role": "menuitemradio",
+                    "name": "This week's tutorials"
+                },
+                {
+                    "role": "menuitem",
+                    "name": {
+                        "message": "table.views.save"
+                    }
+                }
+            ],
+            "props": {
+                "savedViews": {
+                    "views": [
+                        {
+                            "id": "01JE0000000000000000000001",
+                            "name": "Drafts to edit",
+                            "state": {
+                                "query": "filter%5Bstatus%5D=draft",
+                                "layout": null
+                            },
+                            "shared": false,
+                            "isDefault": false,
+                            "isOwn": true
+                        },
+                        {
+                            "id": "01JE0000000000000000000002",
+                            "name": "This week's tutorials",
+                            "state": {
+                                "query": "sort=-title",
+                                "layout": null
+                            },
+                            "shared": true,
+                            "isDefault": false,
+                            "isOwn": false
+                        }
+                    ],
+                    "canShare": false
+                }
+            },
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.views.label"
+                }
+            }
+        }
+    ]
+}
