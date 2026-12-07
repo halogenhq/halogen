@@ -824,6 +824,8 @@ async fn an_author_writes_a_post(app: Application) -> laravel::Result<()> {
 
 No `user_id` goes with the create: on create, the server sets the post's author itself (see [Fields](fields.md#who-sees-and-changes-a-field)), which makes the stored post the creator's.
 
+The cells of an editable column, such as The Forge's comment status, a `SelectColumn`, write their record one column at a time. `update_column::<R, _>(key, column, value)` makes that write: a `PATCH` to `{panel}/{resource}/{key}/columns/{name}` with the value and the row's version, which `versions` gives as the list's `recordVersions` prop holds it. The column is the model's, as in `update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)`, so a column of another model doesn't compile. The write checks the policy's `update` and the form field's rules, and goes back to the list with a toast: a column that the user's table doesn't edit answers `404`, a value that the field refuses `422`, and a version that another write overtook writes nothing and shows "The comment changed since you opened it."
+
 `create_url_with` on a resource builds the address of a create page that opens with [the values you give](resources.md#linking-to-a-resources-pages) already in its fields. Open it with `app.get(&url)`, and find each field's starting value at `form_field(name)["default"]`. At The Forge, a moderator files a comment starting from its post:
 
 ```rust,no_run,test_harness
@@ -2149,6 +2151,7 @@ For writes and form requests:
 | `update::<PostResource>(key, input)` | `PATCH /admin/posts/{key}`, with `input`, a `FormData<Post>`, as JSON |
 | `update_raw::<PostResource>(key, json)` | `PATCH /admin/posts/{key}`, with any JSON |
 | `autosave::<PostResource>(key, input)` | `PATCH /admin/posts/{key}?_autosave=1`, with `input`, a `FormData<Post>`, as JSON |
+| `update_column::<CommentResource, _>(key, column, value)` | `PATCH /admin/comments/{key}/columns/{name}`, with `{ "value": ..., "version": ... }`, the version when `versions` gives the record's |
 | `create_option::<PostResource, Tag>(field, input)` | `POST /admin/posts/fields/{field}/option-form`, with `input`, a `FormData<Tag>`, as JSON |
 | `update_option::<PostResource, Tag>(field, key, input)` | `PATCH /admin/posts/fields/{field}/option-form/{key}`, with `input`, a `FormData<Tag>`, as JSON |
 | `form_state::<PostResource>(input)` | A `TestFormState` for `POST /admin/posts/form-state`, built with `set`, `record` and `acting_as`, that answers a `FormStateResponse` |
