@@ -1,12 +1,13 @@
 // Import and export: an admin imports a partner's feed of syndicated posts through the list's dialog, which reads
 // the file's header, guesses the Original URL column by its label and leaves the others to choose, then finds the
 // post filed under its original URL and the notification that says how the import went; axe on the dialog in light
-// and dark mode. The subscribers' workbook export, which is queued: the list opens again with a toast, and the
-// notification links the admin to the file in a new tab. The server's queue is `sync`, so each batch runs during
-// its request. The scenario adds one post, under a title and URL unique to the run, and two read notifications.
+// and dark mode. The workbook of the subscribers selected for a sponsor's report, which is queued once its dialog
+// confirms the columns: the list opens again with a toast, and the notification links the admin to the file in a new
+// tab. The server's queue is `sync`, so each batch runs during its request. The scenario adds one post, under a title and URL unique to the run,
+// and two read notifications.
 import type { Browser, Page } from '@playwright/test';
 
-import { audit, expect, logIn, test, toast } from './support';
+import { audit, expect, logIn, records, test, toast } from './support';
 
 async function newPage(browser: Browser, colorScheme: 'light' | 'dark' = 'light') {
     const context = await browser.newContext({ colorScheme });
@@ -68,7 +69,14 @@ test('a partner feed is imported as syndicated posts, filed under their original
 test("the mailing list's workbook reaches the admin who asked for it", async ({ browser }) => {
     const page = await newPage(browser);
     await page.goto('/admin/subscribers');
+    // A sponsor's report holds the readers that the team selects.
+    const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));
+    await readers.nth(0).getByRole('checkbox', { name: 'Select row' }).check();
+    await readers.nth(1).getByRole('checkbox', { name: 'Select row' }).check();
     await page.getByRole('button', { name: 'Export', exact: true }).click();
+    // The dialog chooses the file's columns, all of them to begin with.
+    const dialog = page.getByRole('dialog', { name: 'Export Subscribers' });
+    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     await page.waitForURL(/\/admin\/subscribers(\?|$)/);
     await expect(toast(page, 'Export started')).toBeVisible();
 

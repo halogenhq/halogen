@@ -1,5 +1,6 @@
-// The dashboard, the editor-in-chief's morning: the audience figures show with the page and the other widgets load
-// after it, from skeletons; the new subscribers' chart with its table of values, which the From and To filters narrow;
+// The dashboard, the editor-in-chief's morning: the audience figures show with the page, against the 30 days before,
+// and the pending comments lead to the moderation queue; the other widgets load after it, from skeletons, and the
+// charts once they scroll into view; the new subscribers' chart with its table of values, which the days narrow;
 // the pending comments in the moderation queue's own table, whose pages keep apart from the page's query; the next
 // meetup with its place on the map; the writer fees and the subscribers' chart, which only those allowed see; an
 // invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle; and axe finds no
@@ -24,15 +25,33 @@ async function loaded(page: Page, region: string) {
         .waitFor({ state: 'detached' });
 }
 
+/** Scrolls each chart into view, where it loads, and waits until it draws. */
+async function drawCharts(page: Page) {
+    for (const name of ['New subscribers', 'Published posts by section']) {
+        const chart = page.getByRole('region', { name });
+        await chart.scrollIntoViewIfNeeded();
+        await chart.getByRole('img', { includeHidden: true }).waitFor();
+    }
+}
+
 test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await logIn(page);
 
-    await expect(page.getByText('New each day over 30 days'), 'the audience figures show with the page').toHaveCount(1);
+    await expect(
+        page.getByText('vs the previous 30 days'),
+        'the audience figures show with the page, against the 30 days before',
+    ).toHaveCount(1);
+    await expect(
+        page.getByRole('link', { name: /^Pending comments/ }),
+        'the pending comments lead to the moderation queue',
+    ).toHaveAttribute('href', /\/admin\/comments\?filter%5Btab%5D=pending$/);
     const subscribers = page.getByRole('region', { name: 'New subscribers' });
+    await subscribers.scrollIntoViewIfNeeded();
     await expect(
         subscribers.getByRole('img', { includeHidden: true }),
-        "the new subscribers' chart draws once its data loads",
+        "the new subscribers' chart draws once it scrolls into view and its data loads",
     ).toBeVisible();
+    await drawCharts(page);
     await expect(page.getByRole('status', { name: /^Loading / }), 'no widget still shows its skeleton').toHaveCount(0);
     await expect(subscribers.getByRole('img'), 'the drawing is hidden from assistive technology').toHaveCount(0);
     await subscribers.getByText('Show the data').click();
@@ -51,10 +70,10 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     );
 
     const pending = page.getByRole('region', { name: 'Pending comments' });
-    const queue = pending.getByRole('table', { name: 'Comments' });
+    const queue = pending.getByRole('table', { name: 'Pending comments' });
     await expect(
-        queue.getByRole('cell', { name: 'Pending', exact: true }),
-        'the pending comments show in the moderation queue’s table',
+        queue.getByRole('button', { name: /^Pending\b/ }),
+        'the pending comments show in the moderation queue’s table, each with its status that approves it',
     ).toHaveCount(10);
     await pending.getByRole('button', { name: 'Next' }).click();
     await page.waitForURL((url) => url.search.includes('pending-comments'));
@@ -77,7 +96,7 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     // axe opens a page of its own in the context, which a context of `browser.newPage()` refuses.
     const dark = await (await browser.newContext({ colorScheme: 'dark' })).newPage();
     await logIn(dark);
-    await dark.getByRole('region', { name: 'New subscribers' }).getByRole('img', { includeHidden: true }).waitFor();
+    await drawCharts(dark);
     await loaded(dark, 'New subscribers');
     await audit(dark, 'the dashboard in dark mode');
 
@@ -94,6 +113,7 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     // The filters narrow the charts to their days, and an end before the start is an error.
     await page.goto(`/admin?filters[from]=${day(-6)}&filters[to]=${day(0)}`);
     const week = page.getByRole('region', { name: 'New subscribers' });
+    await drawCharts(page);
     await week.getByText('Show the data').click();
     await expect(week.getByRole('table').getByRole('row'), 'From and To narrow the chart to their days').toHaveCount(8);
     await page.goto(`/admin?filters[from]=${day(0)}&filters[to]=${day(-6)}`);
