@@ -23,6 +23,9 @@
   - [Sections, tabs and badges](#sections-tabs-and-badges)
   - [What a manager declares](#what-a-manager-declares)
 - [Exports and imports](#exports-and-imports)
+  - [The export](#the-export)
+  - [The import](#the-import)
+  - [Who may export and import](#who-may-export-and-import)
 - [Linking to a resource's pages](#linking-to-a-resources-pages)
 - [How a request goes through Halogen](#how-a-request-goes-through-halogen)
 
@@ -188,11 +191,13 @@ A resource asks its policy before each read and each write. It calls the policy'
 
 | Method | What it authorizes |
 |---|---|
-| `view_any(user)` | The list and its item in the sidebar, with the list's endpoints: the search, the filters' options, the export and the import. |
+| `view_any(user)` | The list and its item in the sidebar, with the list's endpoints, such as the search and the filters' options. |
 | `create(user)` | The create page, and the write it sends. |
 | `update(user, record)` | The edit page and the write it sends, and the View page too unless the resource sets `view = true`. |
 | `view(user, record)` | The View page, when the resource sets `view = true`. |
 | `delete(user, record)` | A delete, and every record of a bulk delete. |
+
+Two methods are optional, and the resource asks them only when it configures an export or an import: `export(user)` and `import(user)` (see [Who may export and import](#who-may-export-and-import)). A policy without them builds, and the resource falls back on `view_any` and `create`.
 
 A method returns a `bool` or a `laravel::auth::Access`, and the pages act on the answer. A user whom `create` refuses has no "New category" button, a row offers no Edit or Delete to a user whom `update` or `delete` refuses for its record, and a refused write returns to the form with the `Access::deny` message in a toast. The list carries the abilities that the policy grants for each row, so the browser never guesses them.
 
@@ -249,6 +254,7 @@ impl PostResource {
 - the edit modal of a select's `edit_option_form()` finds the chosen record within it;
 - a [relationship entry](entries.md#relationships-and-lists) on another resource's View page shows only the records inside it;
 - a relation manager's records keep to the scope of the related model's resource;
+- an import's relationship column finds the related record within it;
 - a widget counts within it through [`Context::scope`](panel.md#widgets).
 
 Your own code, such as a custom page or a [resource action](actions.md#resource-actions), reuses a `pub` scope as `PostResource::query(Post::query(), user)`.
@@ -1005,16 +1011,18 @@ A manager can't declare what belongs to the related model's resource, and the co
 
 ## Exports and imports
 
-`fn export` configures the list's export, which downloads the records that the list's search, filters, tab and sort select, with the columns that the table shows and any you add. `fn import` configures the list's import, whose dialog writes records from a CSV file. Both are [built-in actions](actions.md#built-in-actions) that the list's header shows, unless the resource places them elsewhere: `add_export()` and `add_import()` put one in `index_header_actions` or `toolbar_actions` (see [Resource actions](actions.md#resource-actions)). The panel won't boot when a resource places one that it doesn't configure, configures one that it places nowhere, or places one anywhere else. The Forge's editors send their syndication partners the list with each post's original URL, and import the partners' feeds back:
+`fn export` configures the list's export, which downloads the records that the list's search, filters, tab and sort select, or the records selected in the table. `fn import` configures the list's import, which writes records from a CSV file or an Excel workbook. Both are [built-in actions](actions.md#built-in-actions) that the list's header shows, unless the resource places them elsewhere: `add_export()` and `add_import()` put one in `index_header_actions` or `toolbar_actions` (see [Resource actions](actions.md#resource-actions)), and `ExportBulkAction` exports the selection from among the bulk actions. The panel won't boot when a resource places one that it doesn't configure, configures one that it places nowhere, or places one anywhere else.
+
+The Forge's editors send their syndication partners the list with each post's original URL and tags, and import the partners' feeds back. A partner names sections of its own and dates the end of its licence day first, so the import reads that date into the expiry, and files a section that the magazine lacks under News:
 
 ```rust
 # use app::*;
 use halogen::export::{ExportAction, ExportColumn};
-use halogen::form::{Form, Select, TextInput};
+use halogen::form::{DatePicker, Form, Select, TextInput};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Table, TextColumn};
 
-use crate::models::{Category, Post, PostPolicy};
+use crate::models::{Category, Post, PostPolicy, Tag};
 
 #[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
@@ -1024,6 +1032,7 @@ impl PostResource {
             TextInput::new(Post::canonical_url).url(),
             TextInput::new(Post::excerpt).max_length(500),
             Select::relationship(Post::category_id, Category::name),
+            DatePicker::new(Post::expires_on),
         ))
     }
 
@@ -1032,38 +1041,188 @@ impl PostResource {
     }
 
     fn export(action: ExportAction<Post>) -> ExportAction<Post> {
-        action.columns([ExportColumn::new(Post::canonical_url).label("Original URL")])
+        action.columns((
+            ExportColumn::new(Post::canonical_url).label("Original URL"),
+            ExportColumn::relationship(Post::tags, Tag::name)
+                .label("Tags")
+                .separator("; "),
+        ))
     }
 
     /// A partner's feed imported again updates its posts rather than filing them twice.
     fn import(action: ImportAction<Post>) -> ImportAction<Post> {
         action
             .columns([
-                ImportColumn::new(Post::title).required_mapping(),
+                ImportColumn::new(Post::title).required_mapping().example("Async traits land"),
                 ImportColumn::new(Post::canonical_url)
                     .label("Original URL")
-                    .required_mapping(),
+                    .required_mapping()
+                    .example("https://partner.example/async-traits"),
                 ImportColumn::new(Post::excerpt),
-                ImportColumn::relationship(Post::category_id, Category::name).label("Category"),
+                ImportColumn::relationship(Post::category_id, Category::name)
+                    .label("Category")
+                    .fallback("News"),
+                ImportColumn::new(Post::expires_on)
+                    .label("Licence ends")
+                    .cast(day_first)
+                    .example("31/12/2026"),
             ])
             .resolve_record(Post::canonical_url)
+    }
+}
+
+/// A partner's `31/12/2026`, day first, as the `2026-12-31` that a date field reads. Any other text
+/// is left for the field to refuse.
+fn day_first(cell: &str) -> Option<String> {
+    match cell.split('/').collect::<Vec<_>>()[..] {
+        [day, month, year] => Some(format!("{year}-{month:0>2}-{day:0>2}")),
+        _ => Some(cell.to_owned()),
     }
 }
 # fn main() {}
 ```
 
-A CSV export streams as it is written, with no queue worker, up to `max_rows` rows (50,000 by default) within `timeout` (5 minutes). It reads the records 500 at a time in the list's order, with the relations that its columns show, and each batch starts after the last record of the batch before, by the sorted columns and the key. A batch deep in a large list costs what the first one does, and records that sort alike are each written once. A larger list, an export marked `queued()`, and an XLSX workbook, `format(ExportFormat::Xlsx)`, run over a queue batch instead, and a [database notification](panel.md#database-notifications) gives the user who asked a link to the file; a panel without database notifications refuses them. `laravel make:halogen-exporter Post` writes `fn export`, with `--generate` for the model's columns that the table doesn't show and `--xlsx` for a workbook.
+A queued export's or import's files stay for a week on the panel's [files disk](panel.md#requests-and-writes), or on the disk that `file_disk("exports")` names on the `ExportAction` or the `ImportAction`, until the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes them. Formula injection, the caps on an import's file, who may download the files, and which disks may hold them are covered in [Security](security.md#exports-and-imports).
 
-The import's dialog reads a CSV file and maps its headers to the import's columns, matching each by its name or its label. Each row goes through the resource's form, as a write from the create or the edit page does:
+### The export
+
+The export writes the table's columns as the user sees them, with their formatting but without what only a screen shows, such as colors, icons and cut text. An `ExportColumn` of one of them changes how the export writes it, and one of a column that the table doesn't show adds it. `columns` takes a tuple of columns of any types, or an array of columns of one type. A column that the table withholds from the user, because it is hidden or its `visible_when` denies them, stays out of their file.
+
+| `ExportColumn` | What it writes |
+|---|---|
+| `new(Post::canonical_url)` | The column's value. |
+| `relationship(Post::tags, Tag::name)` | The related records' values, a to-many relation's separated by commas, or by `separator("; ")`. |
+| `count(Post::comments)`, `sum(..)`, `avg(..)` | An aggregate of the related records, as the table's aggregate columns compute it. |
+| `.state(\|post: &Post\| post.word_count())` | What the closure computes from the record. |
+| `.format(\|stage: Stage\| stage.to_string())` | Each value as the closure gives it, a list's items one by one. |
+| `.label(..)`, `.prefix(..)`, `.suffix(..)`, `.limit(n)` | The header's text, text before or after each cell that isn't empty, and a cell cut to `n` characters. |
+| `.without_formula_injection_protection()` | The cells as they are, for a column whose values are all trusted (see [Security](security.md#exports-and-imports)). |
+
+The Export button opens a dialog that says how many records the file holds, and lists the export's columns as checkboxes, checked as the table shows them and unchecked when the table hides them until the user shows them. `without_default_selection()` starts with every column unchecked. `formats([ExportFormat::Xlsx, ExportFormat::Csv])` offers each kind of file in the dialog, the first chosen until the user picks another; the default is CSV alone. The file keeps the export's order of the columns, whatever order the user checks them in.
+
+A CSV export streams as it is written, with no queue worker, up to `max_rows` rows (50,000 by default) within `timeout` (5 minutes). It reads the records 500 at a time in the list's order, with the relations that its columns show, and each batch starts after the last record of the batch before, by the sorted columns and the key. A batch deep in a large list costs what the first one does, and records that sort alike are each written once. A larger list, an export marked `queued()`, and an XLSX workbook, which the `xlsx` feature writes and which is on by default, run over a queue batch instead, and a [database notification](panel.md#database-notifications) gives the user who asked a link to the file. A panel without database notifications fails to boot with an export that may queue, and refuses a streamed export's list above its cap.
+
+`ExportBulkAction`, among the toolbar's bulk actions, opens the same dialog for the selected records, and its file holds them alone, among those that the list's search, filters and tab select. The Forge's community team sends a sponsor the readers who opted into its edition:
+
+```rust
+# use app::*;
+use halogen::action::{BulkActions, DeleteBulkAction};
+use halogen::export::{ExportAction, ExportBulkAction, ExportFormat};
+use halogen::form::{Form, TextInput};
+use halogen::import::{ImportAction, ImportColumn};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Subscriber, SubscriberPolicy};
+
+#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = Subscriber::email)]
+impl SubscriberResource {
+    fn form(form: Form<Subscriber>) -> Form<Subscriber> {
+        form.components((
+            TextInput::new(Subscriber::email).email().required().max_length(255),
+            TextInput::new(Subscriber::first_name).required().max_length(100),
+            TextInput::new(Subscriber::last_name).max_length(100),
+        ))
+    }
+
+    fn table(table: Table<Subscriber>) -> Table<Subscriber> {
+        table.columns((TextColumn::new(Subscriber::email).searchable(),))
+    }
+
+    /// The mailing service wants a workbook, and a quick count a CSV file.
+    fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
+        action.formats([ExportFormat::Xlsx, ExportFormat::Csv])
+    }
+
+    /// A sponsor's report holds the readers selected for it.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<ExportBulkAction>().add::<DeleteBulkAction>()
+    }
+
+    /// The meetups' sign-up sheets, from Excel, which name the address in their own words.
+    fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber> {
+        action
+            .columns([
+                ImportColumn::new(Subscriber::email)
+                    .required_mapping()
+                    .guess(["E-mail", "Email address"]),
+                ImportColumn::new(Subscriber::first_name).required_mapping(),
+                ImportColumn::new(Subscriber::last_name).ignore_blank_state(),
+            ])
+            .resolve_record(Subscriber::email)
+    }
+}
+# fn main() {}
+```
+
+`laravel make:halogen-exporter Post` writes `fn export`, with `--generate` for the model's columns that the table doesn't show and `--xlsx` for a workbook.
+
+### The import
+
+The import's dialog takes a file and maps its headers to the import's columns. A column reads the header that the user picks, or else the one that matches its label, its name or one of its `guess`es, ignoring case. The panel reads the file during the request:
+
+- a CSV file's cells are separated by the commas, semicolons, tabs or bars that its header holds most, and a file is UTF-8 or UTF-16 by its byte order mark, UTF-8 when it reads as UTF-8, and Windows-1252 otherwise, as Excel saves a CSV file on Windows;
+- an Excel workbook, `.xlsx`, reads its first sheet through the `xlsx` feature, a date as `2026-12-07`, a whole number without a trailing `.0` and a formula as its last result;
+- `header_offset(n)` skips the `n` rows above the header, such as a sheet's title, and blank rows count for nothing;
+- the file is refused with a `422`, before any row is written, at the first cap that it reaches: `max_bytes` (20 MiB), `max_rows` (10,000), 200 columns, or 32 KiB in a cell. The route takes uploads of the largest `max_bytes` of the panel's imports.
+
+Each row goes through the resource's form, as a write from the create or the edit page does:
 
 - the form's rules validate it, and the policy's `create` or `update` authorizes it;
 - the query scope bounds the records that it may update, and a [locked form](#locking-the-form) refuses the row that would update its record;
 - the hooks, the changes to the form's data and the write events run;
 - a row carries no [extra input](#extra-inputs), so its hooks receive each one at its `#[serde(default)]`.
 
-With `resolve_record(Post::canonical_url)`, a row updates the record whose column matches its value, or creates one when none does. `fill_on_create(Subscriber::source, "import")` sets a column on the records that the import creates, and on no others. The import runs over a queue batch, in chunks of `chunk_size` rows (100), refuses a file of more than `max_rows` rows (10,000), and notifies the user when it finishes, with a CSV of the rows that failed and why. `laravel make:halogen-importer Post` writes an `fn import` with a column for each of the form's fields.
+A cell becomes the value that its field sends, as a query string's text does: `"true"` or `"1"` for a boolean, `"5"` for a number, a list's items separated by commas, and a blank cell `null`. An `ImportColumn` shapes how it reads:
 
-A queued export's or import's files stay for a week on the panel's [files disk](panel.md#requests-and-writes), or on the disk that `file_disk("exports")` names on the `ExportAction` or the `ImportAction`, until the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes them. Formula injection, who may download the files, and which disks may hold them are covered in [Security](security.md#exports-and-imports).
+| `ImportColumn` | What it does |
+|---|---|
+| `new(Post::title)` | Writes the column through its form field, which validates it. |
+| `relationship(Post::category_id, Category::name)` | Writes the key of the related record whose `name` is the cell, among those of the related resource's scope. A cell that matches none fails its row. |
+| `.fallback("News")` | Takes the related record named `"News"` when a relationship column's cell matches none. |
+| `.cast(\|cell\| ..)` | Rewrites the cell's text first, as a date written day first. `None` leaves the cell blank. |
+| `.separator("\|")` | Splits a list column's cell at another separator than a comma. |
+| `.ignore_blank_state()` | Leaves the record's value as it is when the cell is blank, rather than clearing it. |
+| `.guess(["E-mail"])` | Maps more headers to the column. |
+| `.required_mapping()` | Refuses a file that maps no header to the column. |
+| `.sensitive()` | Leaves the column's cells out of the file of the rows that failed. |
+| `.example("ann@example.com")` | The value of the column's cell in the example file. |
+| `.label(..)` | The column's name in the dialog, which defaults to its form field's label. |
+
+With `resolve_record(Post::canonical_url)`, a row updates the record whose column matches its value, or creates one when none does. `update_only()` updates the records that it finds and creates none: a row that finds no record fails. `fill_on_create(Subscriber::source, "import")` sets a column on the records that the import creates, and on no others. The import runs over a queue batch, in chunks of `chunk_size` rows (100), and notifies the user when it finishes, with a CSV of the rows that failed and why. The panel won't boot with an import and without database notifications.
+
+`GET {panel}/{resource}/import/example` downloads an example CSV file: a header of the columns' labels, and a row of their examples, each cell kept from running as a formula. `laravel make:halogen-importer Post` writes an `fn import` with a column for each of the form's fields.
+
+### Who may export and import
+
+The policy's optional `export(user)` and `import(user)` decide who may export and import a resource's records. The resource asks them through `halogen::ResourceAbility::Export` and `ResourceAbility::Import`, and falls back on the policy's other methods when one is missing:
+
+| Ability | What it needs |
+|---|---|
+| `Export` | `view_any`, then the policy's `export`, which allows when the policy has none. |
+| `Import` | The policy's `import`, or without one `create`, or `view_any` for an import that is `update_only()`. |
+
+The list leaves out the Export and Import buttons, and `ExportBulkAction`, for a user whom the ability refuses. The panel asks it again when an export or an import starts, before a download, in every job, and for the file of an import's failed rows and the example file. At The Forge, the readers' addresses leave the panel through the community team alone:
+
+```rust
+# use app::*;
+use laravel::auth::Access;
+
+use crate::models::{Role, User};
+
+pub struct SubscriberPolicy;
+
+impl SubscriberPolicy {
+    /// The mailing list leaves the panel for the mailing service and the sponsors alone, which the
+    /// admins and the moderators deal with.
+    pub fn export(user: &User) -> Access {
+        match user.role {
+            Role::Admin | Role::Moderator => Access::allow(),
+            _ => Access::deny("Only admins and moderators export the mailing list."),
+        }
+    }
+}
+# fn main() {}
+```
 
 ## Linking to a resource's pages
 

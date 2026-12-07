@@ -59,6 +59,13 @@ A [login page of the application's own](panel.md#login-pages-of-your-own) can ch
 
 The policy judges the record as it stood before the write. A rule about what the user writes, such as who may become a post's owner, belongs in the resource's [`rules`](resources.md#rules-that-need-the-user).
 
+**Exports and imports have abilities of their own.** A policy may add `export` and `import` methods, which the resource finds when they exist and replaces with a default when they don't, so a policy without them still builds. The panel asks them through `ResourceAbility::Export` and `ResourceAbility::Import`:
+
+- an export needs `view_any`, then the policy's `export`, which allows by default;
+- an import needs the policy's `import`, which defaults to `create`, or to `view_any` for an import that only updates records.
+
+The panel leaves the Export and Import buttons, and the export's bulk action, out of the pages of a user whom the ability refuses, and asks it again on every request that starts, downloads or runs the work, as [Exports and imports](#exports-and-imports) describes.
+
 **Every request is checked afresh.** The access rule runs on each request of a logged-in user, so a user whose access is revoked is out by their next click. Every page, endpoint and action repeats its own check on each request too: a schema page asks its `policy`, a custom page its `authorize`, a relation manager the related resource's policy, a widget its `can_view`, and a table widget its resource's `view_any`. A [live field](fields.md#live-fields)'s request passes the check that saving its page would pass: `create` on the create page, and on the edit page `update` of the record, which it looks up within the query scope.
 
 **Every action authorizes itself.** An action is a type whose `authorize` method is required, so no action exists without one. Before an action runs, the panel looks its record up within the resource's query scope and confirms that the record offers the action to the user. A [bulk action](actions.md#bulk-actions) asks for each selected record, and passes over those it refuses rather than failing the whole selection. A toast's button that [runs a record action](actions.md#notification-actions) posts to that action's own endpoint, so it passes the checks of the record's own trigger, whoever received the toast.
@@ -75,7 +82,7 @@ A relationship whose related model has a resource stays inside that resource's s
 
 - A relationship select offers only the related records within the user's scope, and a create or update that submits any other key fails on the field, whether or not the user may list the related records.
 - A relationship entry on the View page lists only the related records within that scope, and none at all for a user whom the related resource's policy refuses `view_any`.
-- A relation manager follows the related resource's scope and policy, and so do an import's updates.
+- A relation manager follows the related resource's scope and policy, and so do an import's updates and the related records that its relationship columns look up.
 
 No column name travels from the query string to the database: a list sorts, searches and filters only by the columns that its table declares for each.
 
@@ -136,14 +143,22 @@ Files on a private disk are shown through signed URLs that expire after 30 minut
 
 ## Exports and imports
 
-**Formula injection.** A spreadsheet reads a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A CSV export, and the file of an import's failed rows, put a single quote in front of every such cell, except a signed number such as `-5`. An XLSX export writes text and numbers and never a formula. `ExportColumn::without_formula_injection_protection()` exempts a column whose values are all trusted.
+**Formula injection.** A spreadsheet reads a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A CSV export, the file of an import's failed rows and an import's example file put a single quote in front of every such cell, except a signed number such as `-5`. An XLSX export writes text and numbers and never a formula. `ExportColumn::without_formula_injection_protection()` exempts a column whose values are all trusted.
 
-**Exports** start with a `POST` to `{panel}/{resource}/exports`, whose body carries the list's query string. They pick their records as the list does: within the resource's scope, under its policy's `view_any`, and by the search, filters and sort that the table declares.
+**Exports** start with a `POST` to `{panel}/{resource}/exports`, whose body carries the list's query string, the columns and the kind of file that the dialog chose, and the keys of the selected records for the export of a selection. They pick their records as the list does: within the resource's scope, under the export ability, and by the search, filters and sort that the table declares. A column that the export doesn't offer, or a kind of file that it doesn't write, is a `422`. The keys of a selection only narrow the list's records, so a key outside the user's scope writes nothing.
 
-- A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`. The link works once, for five minutes, and only for the user who started the export, even when two requests for it race. The download reads the records afresh, and checks the panel's access rule again before it sends anything.
-- A queued export checks the access rule in each of its jobs. Its file lands in its user's own directory for its resource, and only that user's download through that resource reaches it, for as long as the policy's `view_any` still lets them list the records. Only the notification sent to that user links to it.
+- A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`. The link works once, for five minutes, and only for the user who started the export, even when two requests for it race. The download reads the records afresh, and checks the panel's access rule and the export ability again before it sends anything.
+- A queued export checks the access rule and the export ability in each of its jobs, and keeps the columns that its user chose, which a job refuses with `403` once the export no longer offers them. Its file lands in its user's own directory for its resource, and only that user's download through that resource reaches it, for as long as the export ability still lets them export the records. Only the notification sent to that user links to it.
 
-**Imports** pass each row through the resource's form, as the create and edit pages do: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of these goes to the file of failures with its reason, and the others are written. Each job checks the panel's access rule again before it writes, and runs at most once, so no row is written twice. The file of failures is kept as a queued export's file is.
+**Imports** start with a `POST` to `{panel}/{resource}/import`, under the import ability. The panel reads the file during the request, in a thread of its own, and stops at the first cap that it reaches, before it reads the rest:
+
+- the file's bytes, [`ImportAction::max_bytes`](resources.md#exports-and-imports), 20 MiB by default, which the route's upload limit follows;
+- its rows, `ImportAction::max_rows`;
+- 200 columns in a row, and 32 KiB in a cell.
+
+A file over a cap, a file that is neither CSV nor an Excel workbook, and a file without rows answer `422` on the file, and no row is written. A 16 MB line of commas is thus refused at its two hundred and first cell, without holding more than that line in memory.
+
+Each row then passes through the resource's form, as the create and edit pages write it: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of these goes to the file of failures with its reason, and the others are written. Each job checks the panel's access rule and the import ability again before it writes, and runs at most once, so no row is written twice. The file of failures leaves out the cells of an [`ImportColumn::sensitive`](resources.md#exports-and-imports) column, and is kept as a queued export's file is, for as long as the import ability still lets its user import. The example file at `{panel}/{resource}/import/example` is under the import ability as well.
 
 **Private files.** Uploads that wait for a save, queued exports' files, and imports' rows and failures live on the panel's files disk, [`Panel::files_disk("local")`](panel.md#requests-and-writes), which defaults to the application's default disk, or on the disk that an export's or import's `file_disk(..)` names. The panel hands them out only through its own authorized downloads, so it refuses to boot when one of those disks is unconfigured or public: the `public` disk, a local disk marked `public()`, a public Laravel Cloud bucket, or a read-through disk over any of them. `Panel::allow_public_files_disk()` lifts the check. An S3 bucket's policy, which decides who reaches its files, is beyond the panel's view, so keep such a bucket private.
 
@@ -186,7 +201,9 @@ A single request can ask the panel for only so much work, so a crafted query str
 | Values of a multiple select, a `belongs_to_many` select, a checkbox list or a tags input, `max_items_for_processing` | 500; more is a `422` on the field before any value is read. A `belongs_to_many` field's keys are de-duplicated, and those that the record doesn't link yet are checked with one `in (..)` query |
 | Items a repeatable entry processes | 1,000 |
 | Rows a streamed export writes, `ExportAction::max_rows` | 50,000, within the 5 minutes of `timeout`; a longer list is queued, or refused when the panel has no database notifications |
-| Rows an import file holds, `ImportAction::max_rows` | 10,000; a longer file is refused before any row is written |
+| Bytes an import file holds, `ImportAction::max_bytes` | 20 MiB; a larger file is refused before it is read, and a form larger than the panel's largest import, plus 1 MiB, is a `413` |
+| Rows an import file holds, `ImportAction::max_rows` | 10,000; a longer file is refused at its first row over the cap, before any row is written |
+| Columns of an import file's row, and bytes of one of its cells | 200 and 32 KiB; a file over either is refused where it first goes over, before any row is written |
 
 ## History encryption
 
@@ -282,7 +299,8 @@ While the application boots, the panel inspects its resources, pages and plugins
 - a login page's slug that isn't a single path segment;
 - an empty label;
 - a relationship whose related model has no resource to scope and authorize its records, or a relationship select of a column that no relation of the model holds;
-- a form field that its resource can't save, a create that could leave a required column out, or an invalid `regex`.
+- a form field that its resource can't save, a create that could leave a required column out, or an invalid `regex`;
+- an import, a queued export or an XLSX export on a panel without `database_notifications`, which would leave its user no word of how it went and no link to its file.
 
 The `panel_boots` test that `halogen:install` writes runs the same checks under `cargo test` (see [Testing](testing.md#the-boot-check)).
 
