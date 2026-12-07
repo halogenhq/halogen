@@ -1,6 +1,6 @@
 # P30: FileUpload
 
-- **Status:** review
+- **Status:** done
 - **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T30.4–T30.6, and the earlier tasks stay done.
 - **Effort:** 6 d (+6 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`

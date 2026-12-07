@@ -1,6 +1,6 @@
 # P31: RichEditor and MarkdownEditor
 
-- **Status:** review
+- **Status:** done
 - **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T31.3–T31.5, and the earlier tasks stay done.
 - **Effort:** 4 d (+7 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
