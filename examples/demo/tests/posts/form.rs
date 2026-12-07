@@ -1,6 +1,9 @@
 //! How the post form behaves: fields that depend on the role or on other fields, the selects whose
 //! options come from the server, and the tags it syncs through the join table.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use app::admin::resources::PostResource;
 use app::models::{Category, Post, Stage, Tag, User};
 use halogen::Status;
@@ -884,18 +887,18 @@ async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) 
             .acting_as(&editor)
     };
 
-    // 100k keys, a 1.9 MB body, answer at once, before a key is parsed or a tag is looked up.
+    // 100k keys, a 1.9 MB body, are refused before any of them reaches a query.
+    let widest = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&widest);
+    laravel::db::listen(move |query| {
+        seen.fetch_max(query.bindings.len(), Ordering::SeqCst);
+    });
     let keys: Vec<String> = (0..100_000).map(|key| key.to_string()).collect();
-    let started = std::time::Instant::now();
     update(json!(keys))
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("tags", "The tags field has more than 500 items.")]);
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(1),
-        "{:?}",
-        started.elapsed()
-    );
+    assert!(widest.load(Ordering::SeqCst) < 500);
 
     // Up to the cap, repeated keys count as one, and every new tag is checked in one query.
     let mut repeated = vec![rust.id; 400];
