@@ -1,17 +1,21 @@
-//! The dashboard (T11.1–T11.3): the editor-in-chief's morning. Its widgets are authorized before they
-//! compute anything and load after the page, but for the overview, which comes with it; the chart of
-//! new subscribers is cached, the pending comments poll, and the filters are validated before any
+//! The dashboard (T11.1–T11.3, T11.6, T11.7): the editor-in-chief's morning. Its widgets are
+//! authorized before they compute anything and load after the page, but for the overview, which comes
+//! with it; the chart of new subscribers is cached, the pending comments poll and approve as the
+//! queue does, the posts by section are one grouped query, and the filters are validated before any
 //! widget reads them.
 
+use app::admin::actions::Approve;
+use app::admin::resources::CommentResource;
 use app::admin::widgets::{AudienceOverview, NewSubscribers, PostsByCategory, WriterFees};
 use app::models::{Category, Comment, CommentStatus, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue};
+use halogen::Status;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Interval, Stat, Trend};
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::{Timestamp, ToSpan, civil};
+use laravel::time::{Timestamp, ToSpan, Weekday, civil};
 use serde_json::{Value, json};
 
 use crate::support::{Queries, names, staff};
@@ -90,6 +94,7 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
         .equals("dashboard.widgets.2.heading", "New subscribers")
         .equals("dashboard.widgets.4.component", "TableWidget")
         .equals("dashboard.widgets.4.pollingInterval", 30_000)
+        .equals("dashboard.widgets.4.placeholderHeight", 320)
         .equals("dashboard.widgets.5.component", "NextMeetup")
         .equals("dashboard.filters.components.0.children.0.name", "from")
         .equals("dashboard.filters.components.0.children.1.name", "to")
@@ -99,7 +104,7 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
     assert_eq!(widget_names(&page), WIDGETS);
     // The overview comes with the page.
     let overview = page.widget_data::<AudienceOverview>().await;
-    assert_eq!(overview.stats[0].label, "Subscribers");
+    assert_eq!(overview.stats[0].label, "New subscribers");
     assert_eq!(overview.stats[0].value, 1);
     // Each other widget loads in a group of its own, right after the page.
     let inertia = response.assert_inertia();
@@ -278,7 +283,8 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
         .equals("widget:pending-comments.records.per_page", 10)
         .equals("widget:pending-comments.records.total", 11)
         .has_count("widget:pending-comments.records.data", 10)
-        .equals("widget:pending-comments.resource.table.recordActions", json!([]));
+        .equals("widget:pending-comments.resource.table.toolbarActions", json!([]))
+        .equals("widget:pending-comments.paginated", true);
 
     reload(&app, &moderator, "pending-comments[page]=2", "widget:pending-comments")
         .await
@@ -334,7 +340,7 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
         Ok(trend
             .await?
             .into_iter()
-            .map(|value| (value.date, value.aggregate))
+            .map(|value| (value.label(), value.aggregate))
             .collect())
     };
     let count = || Trend::count(Subscriber::query(), Subscriber::created_at);
@@ -363,21 +369,89 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
         ]
     );
     assert_eq!(ranged.count(), 1);
+    // Weeks start on Monday, unless the trend says otherwise, and read alike on every database.
+    let weekly = || {
+        count()
+            .per(Interval::Week)
+            .between(civil::date(2026, 11, 23), civil::date(2026, 12, 6))
+    };
+    assert_eq!(
+        trend(weekly()).await?,
+        [("2026-11-23".into(), 1.0), ("2026-11-30".into(), 4.0)]
+    );
+    assert_eq!(
+        trend(weekly().week_starts_on(Weekday::Sunday)).await?,
+        [
+            ("2026-11-22".into(), 0.0),
+            ("2026-11-29".into(), 5.0),
+            ("2026-12-06".into(), 0.0)
+        ]
+    );
+    let hourly = count()
+        .per(Interval::Hour)
+        .between(civil::date(2026, 12, 1), civil::date(2026, 12, 1));
+    let hours = trend(hourly).await?;
+    assert_eq!(hours.len(), 24);
+    assert_eq!(hours[0], ("2026-12-01T00:00:00Z".into(), 1.0));
+    assert_eq!(hours[12], ("2026-12-01T12:00:00Z".into(), 1.0));
+    assert_eq!(hours.iter().map(|(_, count)| count).sum::<f64>(), 2.0);
+    let minutes = trend(
+        count()
+            .per(Interval::Minute)
+            .between(civil::date(2026, 12, 1), civil::date(2026, 12, 1)),
+    )
+    .await?;
+    assert_eq!(minutes.len(), 24 * 60);
+    assert_eq!(minutes[12 * 60 + 30], ("2026-12-01T12:30:00Z".into(), 1.0));
     let monthly = count()
         .per(Interval::Month)
         .between(civil::date(2026, 11, 1), civil::date(2027, 1, 31));
     assert_eq!(
         trend(monthly).await?,
         [
-            ("2026-11".into(), 2.0),
-            ("2026-12".into(), 3.0),
-            ("2027-01".into(), 1.0)
+            ("2026-11-01".into(), 2.0),
+            ("2026-12-01".into(), 3.0),
+            ("2027-01-01".into(), 1.0)
         ]
     );
     let yearly = count()
         .per(Interval::Year)
         .between(civil::date(2026, 1, 1), civil::date(2027, 12, 31));
-    assert_eq!(trend(yearly).await?, [("2026".into(), 5.0), ("2027".into(), 1.0)]);
+    assert_eq!(
+        trend(yearly).await?,
+        [("2026-01-01".into(), 5.0), ("2027-01-01".into(), 1.0)]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_posts_by_section_are_counted_in_one_grouped_query(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let news = create!(Category {
+        name: "News",
+        slug: "news"
+    })
+    .await?;
+    let guides = create!(Category {
+        name: "Guides",
+        slug: "guides"
+    })
+    .await?;
+    for section in [&news, &news, &guides] {
+        create!(Post::factory().published() { category_id: section.id }).await?;
+    }
+    create!(Post::factory() { category_id: guides.id }).await?;
+    Post::factory().published().create().await?;
+    let grouped = Queries::matching(|sql| names(sql, "posts") && sql.contains(" group by "));
+    let posts = Queries::matching(|sql| names(sql, "posts"));
+
+    reload(&app, &admin, "", "widget:posts-by-category")
+        .await
+        .assert_halogen()
+        .equals("widget:posts-by-category.type", "doughnut")
+        .equals("widget:posts-by-category.labels", json!(["Guides", "News"]))
+        .equals("widget:posts-by-category.datasets.0.data", json!([1.0, 2.0]));
+    assert_eq!((grouped.count(), posts.count()), (1, 1));
     Ok(())
 }
 
@@ -421,6 +495,79 @@ async fn the_overview_counts_the_readers_comments_and_meetups_ahead(app: Applica
     page.equals("widget:audience-overview.stats.0.value", 1)
         .has_count("widget:audience-overview.stats.0.chart", 30)
         .equals("widget:audience-overview.stats.1.value", 1)
+        .equals(
+            "widget:audience-overview.stats.1.url",
+            "http://localhost/admin/comments?filter%5Btab%5D=pending",
+        )
         .equals("widget:audience-overview.stats.2.value", 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_new_subscribers_are_compared_with_the_thirty_days_before(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let days_ago = |days: i64| Timestamp::now() - (days * 24).hours();
+    for created_at in [
+        days_ago(1),
+        days_ago(2),
+        days_ago(3),
+        days_ago(40),
+        days_ago(45),
+        days_ago(90),
+    ] {
+        create!(Subscriber::factory() { created_at: created_at }).await?;
+    }
+
+    app.get("/admin")
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("widget:audience-overview.stats.0.label", "New subscribers")
+        .equals("widget:audience-overview.stats.0.value", 3)
+        .equals(
+            "widget:audience-overview.stats.0.comparison",
+            json!({ "change": 0.5, "days": 30 }),
+        );
+    Ok(())
+}
+
+#[laravel::test]
+async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let author = staff(Role::Author).await?;
+    let comment = Comment::factory().status(CommentStatus::Pending).create().await?;
+    let state = format!("widget:pending-comments.recordActions.{}.approve", comment.id);
+
+    // The widget offers the queue's row actions, each in the state that the queue gives it.
+    reload(&app, &moderator, "", "widget:pending-comments")
+        .await
+        .assert_halogen()
+        .equals(
+            "widget:pending-comments.resource.table.recordActions.0.group.0.name",
+            "approve",
+        )
+        .equals(&state, json!({}));
+    reload(&app, &author, "", "widget:pending-comments")
+        .await
+        .assert_halogen()
+        .missing(&state);
+
+    // It runs through the queue's own action, under the action's authorization.
+    app.halogen()
+        .call_action::<CommentResource, Approve>(comment.id, ())
+        .acting_as(&author)
+        .from("/admin")
+        .await
+        .assert_forbidden();
+    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
+    app.halogen()
+        .call_action::<CommentResource, Approve>(comment.id, ())
+        .acting_as(&moderator)
+        .from("/admin")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Comment approved.");
+    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
     Ok(())
 }
