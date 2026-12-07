@@ -7,11 +7,13 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::record_less::{RecordLessAction, Runner};
+use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin};
+use crate::Width;
 use crate::form::{FileRules, Form};
 use crate::page::PanelPage;
 use crate::resource::BoxFuture;
-use crate::schema;
+use crate::schema::{self, DropdownPlacement};
 
 /// An action in the header of the page `P`, a schema [`Page`](crate::Page) or a
 /// [`CustomPage`](crate::custom::CustomPage), such as sending a test email from a settings page. It
@@ -41,7 +43,8 @@ use crate::schema;
 /// ```
 ///
 /// The page lists it in `fn header_actions(actions: PageActions<Self>) -> PageActions<Self>`, as
-/// `actions.add::<RegenerateApiToken>()`.
+/// `actions.add::<RegenerateApiToken>()`, or in a [`PageActionGroup`]'s menu there. It runs in the
+/// panel's database transaction, as the page's submit does (see [`PanelPage::transaction`]).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an action of the page `{P}`",
     label = "no `impl halogen::action::PageAction<{P}>` for this type",
@@ -63,15 +66,16 @@ pub trait PageAction<P: PanelPage>: ActionName + Send + Sync + 'static {
     fn handle(user: &P::User, input: Self::Input) -> impl Future<Output = laravel::Result<ActionResult>> + Send;
 }
 
-/// The actions in the header of the page `P`, schema or custom, in their order.
+/// The actions in the header of the page `P`, schema or custom, in their order, each on its own or in
+/// a [`PageActionGroup`]'s menu.
 pub struct PageActions<P: PanelPage> {
-    actions: Vec<RecordLessAction<P::User>>,
+    entries: Vec<Entry<P>>,
 }
 
 impl<P: PanelPage> PageActions<P> {
     /// No actions.
     pub fn new() -> Self {
-        Self { actions: Vec::new() }
+        Self { entries: Vec::new() }
     }
 
     /// Adds the action `A`.
@@ -82,46 +86,39 @@ impl<P: PanelPage> PageActions<P> {
     /// when the action's modal can't be submitted: its fields' conditions read one another in a
     /// cycle, or a field is `unique`, or a relationship select, which needs a resource of its records.
     pub fn add<A: PageAction<P>>(mut self) -> Self {
-        assert_not_builtin::<A>(A::NAME);
-        assert!(
-            self.actions.iter().all(|action| action.name() != A::NAME),
-            "the action `{}` is added twice",
-            A::NAME,
-        );
-        let (action, form) = RecordLessAction::defined(A::NAME, A::definition(ActionDefinition::new()));
-        if let Some(field) = form
-            .iter()
-            .flat_map(Form::fields)
-            .find(|field| field.relationship().is_some())
-        {
-            panic!(
-                "the action `{}` can't show the relationship select `{}`: a page has no resource of its records",
-                A::NAME,
-                field.name(),
-            );
-        }
-        self.actions.push(action.with_runner(Box::new(Typed::<A, P> {
-            form,
-            action: PhantomData,
-        })));
+        let action = typed::<A, P>();
+        assert_new(self.actions(), action.name());
+        self.entries.push(Entry::Action(action));
         self
+    }
+
+    /// Adds `group`, whose actions show together in one menu.
+    ///
+    /// # Panics
+    ///
+    /// When the page has an action of the same name as one of the group's.
+    pub fn group(mut self, group: PageActionGroup<P>) -> Self {
+        for action in group.actions() {
+            assert_new(self.actions(), action.name());
+        }
+        self.entries.push(Entry::Group(group));
+        self
+    }
+
+    /// Every action, in a group or not, in order.
+    fn actions(&self) -> Vec<&RecordLessAction<P::User>> {
+        self.entries.iter().flat_map(Entry::actions).collect()
     }
 
     /// The actions as the schema has them, with every field of their modals.
     pub(crate) fn to_schema(&self) -> Vec<schema::ActionItem> {
-        self.actions.iter().map(|action| action.schema.clone().into()).collect()
+        self.entries.iter().map(Entry::to_schema).collect()
     }
 
     /// The actions that the page shows `user`, as the page receives them, with their modals as `user`
-    /// may see them.
+    /// may see them, and the groups that keep one of them at least.
     pub(crate) async fn to_schema_for(&self, user: &P::User) -> laravel::Result<Vec<schema::ActionItem>> {
-        let mut items = Vec::new();
-        for action in &self.actions {
-            if action.page_state(user).await?.is_some() {
-                items.push(action.schema_for(user).await?.into());
-            }
-        }
-        Ok(items)
+        items_for(&self.entries, user).await
     }
 
     /// Runs the action named `name` for `user` with the modal's `input`, once it checks that the page
@@ -133,11 +130,7 @@ impl<P: PanelPage> PageActions<P> {
         name: &str,
         input: Map<String, Value>,
     ) -> laravel::Result<ActionResult> {
-        let action = self
-            .actions
-            .iter()
-            .find(|action| action.name() == name)
-            .ok_or_else(|| laravel::abort(404))?;
+        let action = self.find(name)?;
         action.authorize(user).await?;
         action.throttle(user, &format!("page:{}", P::SLUG)).await?;
         action
@@ -148,12 +141,14 @@ impl<P: PanelPage> PageActions<P> {
     /// The rules of the file field at `path` of the modal of the action named `name`, for which
     /// `user` uploads a file, once it checks that the page offers the action to them, as a run does.
     pub(crate) async fn upload_rules(&self, user: &P::User, name: &str, path: &str) -> laravel::Result<FileRules> {
-        let action = self
-            .actions
-            .iter()
+        self.find(name)?.upload_rules(user, path).await
+    }
+
+    fn find(&self, name: &str) -> laravel::Result<&RecordLessAction<P::User>> {
+        self.actions()
+            .into_iter()
             .find(|action| action.name() == name)
-            .ok_or_else(|| laravel::abort(404))?;
-        action.upload_rules(user, path).await
+            .ok_or_else(|| laravel::abort(404))
     }
 }
 
@@ -161,6 +156,185 @@ impl<P: PanelPage> Default for PageActions<P> {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Actions of a page's header shown together in one menu, whose trigger is an icon button unless
+/// [`button`](Self::button) or [`link`](Self::link) shows it otherwise. A group added to the group
+/// with [`group`](Self::group) is a section of the menu, set apart from the others by a divider.
+///
+/// ```ignore
+/// actions.add::<InviteStaff>().group(
+///     PageActionGroup::new()
+///         .label("Upkeep")
+///         .icon(Icon::Wrench)
+///         .button()
+///         .add::<PurgeCache>()
+///         .add::<RebuildSearchIndex>(),
+/// )
+/// ```
+///
+/// The menu shows the actions that the user may see, and a group that hides every action from the
+/// user doesn't show.
+pub struct PageActionGroup<P: PanelPage> {
+    trigger: Trigger,
+    dropdown_placement: Option<DropdownPlacement>,
+    dropdown_width: Option<Width>,
+    entries: Vec<Entry<P>>,
+}
+
+impl<P: PanelPage> PageActionGroup<P> {
+    /// A group with no actions.
+    pub fn new() -> Self {
+        Self {
+            trigger: Trigger::default(),
+            dropdown_placement: None,
+            dropdown_width: None,
+            entries: Vec::new(),
+        }
+    }
+
+    trigger_methods!();
+
+    trigger_style_methods!();
+
+    /// Adds the action `A` to the menu.
+    ///
+    /// # Panics
+    ///
+    /// As [`PageActions::add`] does.
+    pub fn add<A: PageAction<P>>(mut self) -> Self {
+        let action = typed::<A, P>();
+        assert_new(self.actions(), action.name());
+        self.entries.push(Entry::Action(action));
+        self
+    }
+
+    /// Adds `section`'s actions to the menu as a section of their own, set apart from the actions
+    /// around them by a divider, under its label when it has one.
+    ///
+    /// # Panics
+    ///
+    /// When the group has an action of the same name as one of the section's.
+    pub fn group(mut self, section: PageActionGroup<P>) -> Self {
+        for action in section.actions() {
+            assert_new(self.actions(), action.name());
+        }
+        self.entries.push(Entry::Group(section));
+        self
+    }
+
+    /// Where the menu opens beside its trigger. It opens below the trigger, up to its end, by default.
+    pub fn dropdown_placement(mut self, placement: DropdownPlacement) -> Self {
+        self.dropdown_placement = Some(placement);
+        self
+    }
+
+    /// How wide the menu is, which defaults to its longest label.
+    pub fn dropdown_width(mut self, width: Width) -> Self {
+        self.dropdown_width = Some(width);
+        self
+    }
+
+    fn actions(&self) -> Vec<&RecordLessAction<P::User>> {
+        self.entries.iter().flat_map(Entry::actions).collect()
+    }
+
+    fn to_schema(&self, group: Vec<schema::ActionItem>) -> schema::ActionGroup {
+        schema::ActionGroup {
+            group,
+            dropdown_placement: self.dropdown_placement,
+            dropdown_width: self.dropdown_width,
+            ..self.trigger.to_group()
+        }
+    }
+}
+
+impl<P: PanelPage> Default for PageActionGroup<P> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// An action of a page's header, or a menu of them.
+enum Entry<P: PanelPage> {
+    Action(RecordLessAction<P::User>),
+    Group(PageActionGroup<P>),
+}
+
+impl<P: PanelPage> Entry<P> {
+    fn actions(&self) -> Vec<&RecordLessAction<P::User>> {
+        match self {
+            Self::Action(action) => vec![action],
+            Self::Group(group) => group.actions(),
+        }
+    }
+
+    fn to_schema(&self) -> schema::ActionItem {
+        match self {
+            Self::Action(action) => action.schema.clone().into(),
+            Self::Group(group) => {
+                schema::ActionItem::Group(group.to_schema(group.entries.iter().map(Self::to_schema).collect()))
+            }
+        }
+    }
+}
+
+/// The items of `entries` that `user` sees: the actions the page shows them, and the groups that keep
+/// one of them at least.
+fn items_for<'a, P: PanelPage>(entries: &'a [Entry<P>], user: &'a P::User) -> BoxFuture<'a, Vec<schema::ActionItem>> {
+    Box::pin(async move {
+        let mut items = Vec::new();
+        for entry in entries {
+            match entry {
+                Entry::Action(action) => {
+                    if action.page_state(user).await?.is_some() {
+                        items.push(action.schema_for(user).await?.into());
+                    }
+                }
+                Entry::Group(group) => {
+                    let section = items_for(&group.entries, user).await?;
+                    if !section.is_empty() {
+                        items.push(schema::ActionItem::Group(group.to_schema(section)));
+                    }
+                }
+            }
+        }
+        Ok(items)
+    })
+}
+
+#[track_caller]
+fn assert_new<U: Send + Sync + 'static>(actions: Vec<&RecordLessAction<U>>, name: &str) {
+    assert!(
+        actions.iter().all(|action| action.name() != name),
+        "the action `{name}` is added twice",
+    );
+}
+
+/// The page action `A`, typed for its page.
+///
+/// # Panics
+///
+/// As [`PageActions::add`] does.
+#[track_caller]
+fn typed<A: PageAction<P>, P: PanelPage>() -> RecordLessAction<P::User> {
+    assert_not_builtin::<A>(A::NAME);
+    let (action, form) = RecordLessAction::defined(A::NAME, A::definition(ActionDefinition::new()));
+    if let Some(field) = form
+        .iter()
+        .flat_map(Form::fields)
+        .find(|field| field.relationship().is_some())
+    {
+        panic!(
+            "the action `{}` can't show the relationship select `{}`: a page has no resource of its records",
+            A::NAME,
+            field.name(),
+        );
+    }
+    action.with_runner(Box::new(Typed::<A, P> {
+        form,
+        action: PhantomData,
+    }))
 }
 
 struct Typed<A: PageAction<P>, P: PanelPage> {

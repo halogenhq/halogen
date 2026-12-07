@@ -115,7 +115,7 @@ pub use self::form_action::{ClientAction, FormAction};
 pub use self::group::ActionGroup;
 pub use self::input::{Input, InputField};
 use self::modal::RecordModal;
-pub use self::page::{PageAction, PageActions};
+pub use self::page::{PageAction, PageActionGroup, PageActions};
 pub use self::record_less::{RecordLessAction, ResourceAction};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
