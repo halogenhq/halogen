@@ -45,6 +45,11 @@
             "types": "./dist/chart.d.ts",
             "import": "./dist/chart.js"
         },
+        "./import": {
+            "@halogenhq/source": "./src/import.ts",
+            "types": "./dist/import.d.ts",
+            "import": "./dist/import.js"
+        },
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
         "./fonts.css": "./css/fonts.css"

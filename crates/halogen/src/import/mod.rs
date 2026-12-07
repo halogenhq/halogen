@@ -351,6 +351,7 @@ impl<M: 'static> ImportAction<M> {
                 })
                 .collect(),
             max_rows: self.importer.max_rows,
+            header_offset: self.importer.header_offset as u64,
         }
     }
 }

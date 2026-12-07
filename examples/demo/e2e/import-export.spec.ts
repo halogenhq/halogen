@@ -1,5 +1,6 @@
-// Import and export: an admin imports a partner's feed of syndicated posts through the list's dialog, which reads
-// the file's header, guesses the Original URL column by its label and leaves the others to choose, then finds the
+// Import and export: an admin imports a partner's feed of syndicated posts through the list's dialog, which offers the
+// example file, reads the header of the partner's semicolon-separated file, guesses the Original URL column by its
+// label and leaves the others to choose, then finds the
 // post filed under its original URL and the notification that says how the import went; axe on the dialog in light
 // and dark mode. The workbook of the subscribers selected for a sponsor's report, which is queued once its dialog
 // confirms the columns: the list opens again with a toast, and the notification links the admin to the file in a new
@@ -30,10 +31,14 @@ test('a partner feed is imported as syndicated posts, filed under their original
     await page.goto('/admin/posts');
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Import Posts' });
-    await dialog.getByLabel('CSV file').setInputFiles({
+    await expect(dialog.getByRole('link', { name: 'Download example CSV' })).toHaveAttribute(
+        'href',
+        /\/admin\/posts\/import\/example$/,
+    );
+    await dialog.getByLabel('File', { exact: true }).setInputFiles({
         name: 'feed.csv',
         mimeType: 'text/csv',
-        buffer: Buffer.from(`Headline,Original URL,Section\r\n${title},${url},Opinion\r\n`),
+        buffer: Buffer.from(`Headline;Original URL;Section\r\n${title};${url};Opinion\r\n`),
     });
     // The file's Original URL matches the column's label; Headline and Section are for the user to choose.
     await expect(dialog.getByRole('combobox', { name: 'Original URL' })).toContainText('Original URL');

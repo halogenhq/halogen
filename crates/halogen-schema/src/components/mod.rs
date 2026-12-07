@@ -325,3 +325,7 @@ impl From<BuiltinColumn> for Column {
 pub(crate) fn is_false(value: &bool) -> bool {
     !value
 }
+
+pub(crate) fn is_zero(value: &u64) -> bool {
+    *value == 0
+}

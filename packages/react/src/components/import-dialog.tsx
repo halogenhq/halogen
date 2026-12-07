@@ -1,6 +1,7 @@
 import { resourceCacheTag, type Importer } from '@halogenhq/core';
+import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
 import { router } from '@inertiajs/react';
-import { LoaderCircleIcon } from 'lucide-react';
+import { DownloadIcon, LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,17 +12,25 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
+import {
+    Field,
+    FieldDescription,
+    FieldError,
+    FieldGroup,
+    FieldLabel,
+    FieldLegend,
+    FieldSet,
+} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
 
-/** How much of the file the dialog reads for its header row. */
-const HEADER_BYTES = 64 * 1024;
+/** The files that the import reads: CSV files and Excel workbooks. */
+const ACCEPT = '.csv,.txt,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 type Props = {
     importer: Importer;
-    /** The endpoint that starts the import. */
+    /** The endpoint that starts the import, under which its example file is. */
     url: string;
     /** The resource's slug, whose cached pages an import invalidates. */
     slug: string;
@@ -32,30 +41,33 @@ type Props = {
 };
 
 /**
- * The dialog of a list's CSV import: the file, then for each of the import's columns, the file's column that it reads,
- * guessed from the header row by the column's label or name. The server reads the file again and checks it before any
- * row is written, then writes the rows over a queue batch and notifies the user once it's done.
+ * The dialog of a list's import: the file, a CSV file or an Excel workbook, then for each of the import's columns, the
+ * file's column that it reads. The dialog reads a CSV file's header row and guesses each column's header by its label,
+ * name or guesses; a workbook's headers are the server's to read, which matches them by the same rules. The server
+ * reads the file again and checks it before any row is written, then writes the rows over a queue batch and notifies
+ * the user once it's done.
  */
 export function ImportDialog({ importer, url, slug, label, open, onOpenChange }: Props) {
     const t = useTranslator();
     const id = useId();
     const [file, setFile] = useState<File | null>(null);
     const [headers, setHeaders] = useState<string[]>([]);
-    const [mapping, setMapping] = useState<Record<string, string>>({});
+    const [picked, setPicked] = useState<Record<string, string>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
 
     const choose = async (chosen: File | null) => {
         setFile(chosen);
         setErrors({});
-        const found = chosen ? headerRow(await chosen.slice(0, HEADER_BYTES).text()) : [];
-        setHeaders(found);
-        setMapping(Object.fromEntries(importer.columns.map((column) => [column.name, guess(column, found)])));
+        setPicked({});
+        const isCsv = chosen && !isWorkbook(chosen.name);
+        const start = isCsv ? new Uint8Array(await chosen.slice(0, IMPORT_HEADER_BYTES).arrayBuffer()) : undefined;
+        setHeaders(start ? importHeaders(start, importer) : []);
     };
     const submit = () =>
         router.post(
             url,
-            { file, mapping },
+            { file, mapping: importMapping(importer, headers, picked) },
             {
                 forceFormData: true,
                 preserveScroll: true,
@@ -67,11 +79,20 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                     onOpenChange(false);
                     setFile(null);
                     setHeaders([]);
+                    setPicked({});
                 },
             },
         );
     const skip = t('imports.dialog.skip');
     const items = [{ value: '', label: skip }, ...headers.map((header) => ({ value: header, label: header }))];
+    const workbook = file !== null && isWorkbook(file.name);
+    // Without a header row to pick from, a column's missing header is an error of the file.
+    const fileErrors = [
+        errors.file,
+        ...(headers.length > 0
+            ? []
+            : importer.columns.map((column) => errors[`mapping.${column.name}`]).filter(Boolean)),
+    ].filter(Boolean);
 
     return (
         <Dialog open={open} onOpenChange={(next) => !processing && onOpenChange(next)}>
@@ -81,16 +102,17 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                     <DialogDescription>{t('imports.dialog.description', { max: importer.maxRows })}</DialogDescription>
                 </DialogHeader>
                 <FieldGroup>
-                    <Field data-invalid={!!errors.file || undefined}>
+                    <Field data-invalid={fileErrors.length > 0 || undefined}>
                         <FieldLabel htmlFor={`${id}-file`}>{t('imports.dialog.file')}</FieldLabel>
                         <Input
                             id={`${id}-file`}
                             type="file"
-                            accept=".csv,.txt,text/csv"
-                            aria-invalid={!!errors.file || undefined}
+                            accept={ACCEPT}
+                            aria-invalid={fileErrors.length > 0 || undefined}
                             onChange={(event) => void choose(event.target.files?.[0] ?? null)}
                         />
-                        <FieldError>{errors.file}</FieldError>
+                        {workbook && <FieldDescription>{t('imports.dialog.workbook')}</FieldDescription>}
+                        <FieldError errors={fileErrors.map((message) => ({ message }))} />
                     </Field>
                     {headers.length > 0 && (
                         <FieldSet>
@@ -114,9 +136,9 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                                         <div className="flex flex-1 flex-col gap-1">
                                             <Select
                                                 items={items}
-                                                value={mapping[column.name] ?? ''}
+                                                value={picked[column.name] ?? guessHeader(column, headers) ?? ''}
                                                 onValueChange={(value) =>
-                                                    setMapping((current) => ({
+                                                    setPicked((current) => ({
                                                         ...current,
                                                         [column.name]: value ?? '',
                                                     }))
@@ -146,6 +168,10 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                     )}
                 </FieldGroup>
                 <DialogFooter>
+                    <Button variant="ghost" className="sm:me-auto" render={<a href={`${url}/example`} download />}>
+                        <DownloadIcon aria-hidden="true" />
+                        {t('imports.dialog.example')}
+                    </Button>
                     <Button variant="outline" disabled={processing} onClick={() => onOpenChange(false)}>
                         {t('actions.cancel')}
                     </Button>
@@ -157,36 +183,4 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
             </DialogContent>
         </Dialog>
     );
-}
-
-/** The header that the column reads unless the user chooses another: the one that is its label or name. */
-function guess(column: Importer['columns'][number], headers: string[]): string {
-    const names = [column.label, column.name].map((name) => name.trim().toLowerCase());
-    return headers.find((header) => names.includes(header.trim().toLowerCase())) ?? '';
-}
-
-/** The cells of the first row of a CSV file's text, as RFC 4180 quotes them, after any byte order mark. */
-export function headerRow(text: string): string[] {
-    const cells: string[] = [];
-    let cell = '';
-    let quoted = false;
-    const source = text.replace(/^﻿/, '');
-    for (let index = 0; index < source.length; index++) {
-        const char = source[index];
-        if (quoted && char === '"' && source[index + 1] === '"') {
-            cell += '"';
-            index++;
-        } else if (char === '"' && (quoted || cell === '')) {
-            quoted = !quoted;
-        } else if (char === ',' && !quoted) {
-            cells.push(cell);
-            cell = '';
-        } else if ((char === '\n' || char === '\r') && !quoted) {
-            break;
-        } else {
-            cell += char;
-        }
-    }
-    cells.push(cell);
-    return cells.some((header) => header.trim() !== '') ? cells : [];
 }

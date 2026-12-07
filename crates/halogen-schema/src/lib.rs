@@ -571,6 +571,10 @@ pub struct Importer {
     pub columns: Vec<ImportColumn>,
     /// The most rows that a file may hold.
     pub max_rows: u64,
+    /// The rows above the header, such as a sheet's title, which the dialog skips as the import does
+    /// before it reads the header's cells. Blank rows count for nothing.
+    #[serde(default, skip_serializing_if = "components::is_zero")]
+    pub header_offset: u64,
 }
 
 /// An export of a list's records, whose dialog chooses its columns and its kind of file.
@@ -877,6 +881,7 @@ mod tests {
                         ..ImportColumn::default()
                     }],
                     max_rows: 10_000,
+                    header_offset: 0,
                 }),
                 exporter: None,
                 pagination_page_options: vec![10, 25, 50],

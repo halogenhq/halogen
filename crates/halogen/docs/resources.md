@@ -1159,7 +1159,7 @@ impl SubscriberResource {
 
 ### The import
 
-The import's dialog takes a file and maps its headers to the import's columns. A column reads the header that the user picks, or else the one that matches its label, its name or one of its `guess`es, ignoring case. The panel reads the file during the request:
+The import's dialog takes a CSV file or an Excel workbook and maps its headers to the import's columns. A column reads the header that the user picks, or else the one that matches its label, its name or one of its `guess`es, ignoring case. The dialog reads a CSV file's header row as the server does, and offers its headers for each column with that match already picked; a workbook's headers are matched on the server alone. The panel reads the file during the request:
 
 - a CSV file's cells are separated by the commas, semicolons, tabs or bars that its header holds most, and a file is UTF-8 or UTF-16 by its byte order mark, UTF-8 when it reads as UTF-8, and Windows-1252 otherwise, as Excel saves a CSV file on Windows;
 - an Excel workbook, `.xlsx`, reads its first sheet through the `xlsx` feature, a date as `2026-12-07`, a whole number without a trailing `.0` and a formula as its last result;
@@ -1191,7 +1191,7 @@ A cell becomes the value that its field sends, as a query string's text does: `"
 
 With `resolve_record(Post::canonical_url)`, a row updates the record whose column holds the value that the row's field writes, after its `cast`, or creates one when none does. `update_only()` updates the records that it finds and creates none: a row that finds no record fails. `fill_on_create(Subscriber::source, "import")` sets a column on the records that the import creates, and on no others. The import runs over a queue batch, in chunks of `chunk_size` rows (100), and notifies the user when it finishes, with a CSV of the rows that failed and why. The panel won't boot with an import and without database notifications.
 
-`GET {panel}/{resource}/import/example` downloads an example CSV file: a header of the columns' labels, and a row of their examples, each cell kept from running as a formula. `laravel make:halogen-importer Post` writes an `fn import` with a column for each of the form's fields.
+The dialog's "Download example CSV", `GET {panel}/{resource}/import/example`, downloads an example CSV file: a header of the columns' labels, and a row of their examples, each cell kept from running as a formula. `laravel make:halogen-importer Post` writes an `fn import` with a column for each of the form's fields.
 
 ### Who may export and import
 
