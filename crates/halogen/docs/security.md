@@ -272,7 +272,7 @@ In debug mode, the framework's error page for a server error goes out without th
 
 `content_security_policy` allows the sources that the application's own content needs, such as a CDN that serves the users' avatars:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::Panel;
 use halogen::csp::Directive;
@@ -302,7 +302,7 @@ Before a change that could make the policy refuse something that the panel shows
 3. Fix each source, by giving its `<style>` the nonce or by allowing its origin with `add`, until no more reports arrive.
 4. Drop `report_only()`, and keep the reports on, to catch what a later change breaks.
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::Panel;
 

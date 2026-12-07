@@ -72,7 +72,7 @@ Through the page's [import map](renderers.md#the-import-map), a module shares th
 
 A custom field is a form field whose control is a component from an asset module. Its type implements `CustomField`, which gives the name the module registers the component under and the type of the props the control receives, a struct that derives ts-rs's `TS` through `halogen::TS`. A venue of The Forge marks its place on a map:
 
-```rust
+```rust,standalone_crate
 use halogen::custom::CustomField;
 use serde::Serialize;
 
@@ -102,7 +102,7 @@ The control receives the field's schema as `component`, with the props in `compo
 
 Table cells and the entries of a View page take components in the same way, through `CustomColumn` and `CustomEntry`. The Forge's list of venues links each venue's coordinates to the map, and a venue's View page shows its place on a static map:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::custom::CustomColumn;
 use halogen::form::{Form, TextInput};
@@ -153,7 +153,7 @@ Some pages are neither a form nor a table, such as The Forge's calendar of the m
 - `props` computes what the component receives, a struct that ts-rs exports;
 - `header_actions` lists the [actions of its header](#header-actions).
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use std::future::Future;
 
@@ -394,7 +394,7 @@ The panel creates the plugin with `Default`, so a plugin has no fields to set in
 
 The Forge's Redirects plugin keeps the old links of retitled posts working. A post's slug follows its headline, so without the plugin, a better headline would break every link that readers and search engines keep to the post. The plugin brings the redirects' resource, a page that checks where a reader's link leads, a Search Console link for editors, and its notice in the sidebar, which is a [custom element](#custom-elements):
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::{AssetModule, CustomElements, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
 use laravel::config::Section;

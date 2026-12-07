@@ -41,7 +41,7 @@ A resource puts a model in the panel. You write it as an `impl` block under `#[h
 
 Halogen's builders take a model's columns as typed values, `Category::name` and never the string `"name"`. One line under the model, `halogen::columns!`, generates those values from its columns and relations. Binding a field to another model's column, or to a column whose type the field can't edit, therefore fails to compile. The Forge files its posts under categories, and names a category in its URLs by its slug:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use laravel::model::{BelongsTo, HasMany, model};
 use laravel::time::Timestamp;
@@ -75,7 +75,7 @@ A column's Rust type decides which fields and table columns may bind to it: a te
 
 The Forge's categories nest under each other. Their resource declares a form that picks the parent from a tree, a table, and a menu of actions on each row:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::Icon;
 use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction};
@@ -218,7 +218,7 @@ A resource's policy keeps guarding its records when another resource's form crea
 
 `query` narrows every read of a resource to the records that the user may reach: the list and its exports, a row's expansion, the bulk actions, the View and edit pages, the record actions and the writes. A record outside the scope is a `404`, so the user can't even learn that it exists. The Forge's authors and contributors reach only their own posts:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{FilterValue, QueryFilter, Table, TextColumn};
@@ -268,7 +268,7 @@ A `pub` scope serves your own code too, such as a custom page or a [resource act
 
 A resource takes its labels from the model's name: `Category` gives "category" and "categories", the sidebar's "Categories", and the URL `/admin/categories`. The macro's arguments rename it, as The Forge does for its users, who are the magazine's staff:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::Icon;
 use halogen::form::{Form, TextInput};
@@ -304,7 +304,7 @@ The panel uses these labels wherever it names the model: in the page titles, on 
 
 `navigation_badge` puts a badge, such as a count, on the resource's sidebar item, and may be `async`. The sidebar loads its badges once the page has shown, so a slow count never holds up a visit. The Forge's moderators see how many comments are waiting for them:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -358,7 +358,7 @@ The View page's header holds Edit alone, unless `view_header_actions` lists [oth
 
 `header_widgets` lists the widgets above a resource's list and its records' pages, and `footer_widgets` the widgets below them. Both take and return the panel's `Widgets<User>`, the list that a dashboard fills too, and each widget is written once and placed wherever it fits (see [Widgets](panel.md#widgets)). A widget shows on the list and on every record's edit and View pages unless `on(WidgetPage::Index)`, `on(WidgetPage::Edit)` or `on(WidgetPage::View)` places it, once for each page that shows it. The pages left out neither show the widget, nor compute its data, nor load its code. The Forge's weekly chart of posts heads the list, and leaves a post's own pages to the post:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -391,7 +391,7 @@ A widget learns where it shows from its `Context`: `page()` names the resource's
 
 A field's rules see nothing but its own value, and the policy sees the record as it stood before the write. `rules` adds the checks that need the acting user or the record under edit. The Forge's admins manage the staff, and nobody may change their own role, so the magazine can never lose its last admin:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -443,7 +443,7 @@ Once the form is valid, the write decodes the struct and passes it, typed, to ea
 
 The Forge's community team adds readers who signed up by phone or at a meetup's desk. Some of them confirmed their address on the spot and need no confirmation email, so the create form lets the team leave it unsent:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, Operation, Select, TextInput, Toggle, field};
 use halogen::table::{Table, TextColumn};
@@ -524,7 +524,7 @@ Some records have to stop changing once they reach a certain state, yet their us
 
 The update asks a second time inside its transaction, on the row it holds locked, so a write that locks the form, such as an issue's send, can't slip between the check and the save. That is why a resource with `form_locked` runs every update in a transaction. The Forge sends each issue of its newsletter once, and a sent issue stays as its readers received it:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{DateTimePicker, Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -572,7 +572,7 @@ Every hook returns `laravel::Result<()>` and may be `async`. An error stops the 
 
 A `before_*` hook is where a write is refused, and an `after_*` hook is where work that needs the saved record goes. The Forge caps a writer's drafts, takes a published post out of its writer's hands, deletes a post's licensed cover along with the post, and keeps every member of staff who still writes posts:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -660,7 +660,7 @@ Three hooks rework the form's values as a whole, through a `&mut halogen::form::
 
 `data.get(Post::title)` is `None` when the form has no value for the column, and `data.set(Post::title, "..")` takes a value of the column's type. A write takes the form's columns and no others, so a value set on a column that has no field is dropped. Each of these hooks returns `laravel::Result<()>` and may be `async`, and an error stops the write just as any [hook's](#hooks) does. The Forge dates a post that an editor publishes without a date, and opens a post that has no reading time with an estimate from its word count:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{DateTimePicker, Form, FormData, TextInput, Toggle};
 use halogen::table::{Table, TextColumn};
@@ -728,7 +728,7 @@ The form holds on to what the user types until it is saved:
 
 `autosave` has the edit page save by itself once the user has stopped changing the form for the delay it gives. The Forge's writers draft long posts that a closed tab must never lose, so a post's edit page saves five seconds after they stop typing:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use std::time::Duration;
 
@@ -769,7 +769,7 @@ A saved create opens the record it created and a saved edit stays on its record,
 
 `create_page_redirect(record)` and `edit_page_redirect(record)` choose the page for a single resource, returning a `ResourcePage` typed by the model's route key. The Forge's community team adds readers from support requests one after another, so a created subscriber takes the team back to the list:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::ResourcePage;
 use halogen::form::{Form, TextInput};
@@ -802,7 +802,7 @@ A save's toast names the model and the record: "Post created" or "Post saved" as
 
 `created_notification(record)` and `saved_notification(record)` replace that toast with a `halogen::Notification` of their own, or with none when they return `None`. At The Forge, whoever saves a published post learns that readers see the change straight away:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput, Toggle};
 use halogen::table::{Table, TextColumn};
@@ -860,7 +860,7 @@ Every write dispatches one of the events in `halogen::events`: `RecordCreated`, 
 
 A listener marked `at_dispatch` runs inside the write's transaction, and what it stores commits or rolls back along with the write. The Forge keeps its audit log that way:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::events::RecordUpdated;
 use laravel::db::Json;
@@ -898,7 +898,7 @@ laravel make:halogen-relation-manager Post tags --generate
 
 The command reads the `tags` relation of `Post`, writes `TagsRelationManager`, with a form and a table of `Tag`, to `src/admin/relation_managers/tags.rs`, and adds it to `PostResource`. The Forge's manager creates tags and attaches existing ones, which editors know by their handle as often as by their name. It detaches tags one at a time, or several at once when a post is retagged, and the tags themselves stay:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::Icon;
 use halogen::action::{Actions, AttachAction, BulkActions, CreateAction, DetachAction, DetachBulkAction, EditAction};
@@ -1002,7 +1002,7 @@ A manager may put a badge on its tab, and may decide from the owner record wheth
 
 The Forge's staff records count a writer's posts on their Posts tab, and a moderator, who writes none, has no such tab:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -1053,7 +1053,7 @@ A resource's list can hand its records out as a file and take records in from on
 
 The Forge's editors send their syndication partners the list of posts with each one's original URL and tags, and import the partners' feeds back. A partner names sections of its own and writes the end of its licence day first, so the import reads that date into the post's expiry, and files an article whose section the magazine lacks under News:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{DatePicker, Form, Select, TextInput};
@@ -1142,7 +1142,7 @@ Some exports run over a queue batch instead, and a [database notification](panel
 
 `ExportBulkAction`, among the toolbar's bulk actions, opens the same dialog for the selected records, with the export's columns, formats, row cap and queue. Its file holds the selected records alone, among those that the list's search, filters and tab select, and the panel won't boot when the resource has no `fn export`. The Forge's community team sends a sponsor the readers who opted into the sponsor's edition:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::action::{BulkActions, DeleteBulkAction};
 use halogen::export::{ExportAction, ExportBulkAction, ExportFormat};
@@ -1243,7 +1243,7 @@ Two optional policy methods, `export(user)` and `import(user)`, decide who may e
 
 For a user whom the ability refuses, the list leaves out the Export and Import buttons and `ExportBulkAction`. The panel asks again when an export or an import starts, before a download, in every job, and for the file of an import's failed rows and for the example file. At The Forge, readers' addresses leave the panel only through the community team:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use laravel::auth::Access;
 
@@ -1272,7 +1272,7 @@ A queued export's file, and an import's rows and the file of its failures, live 
 
 A resource builds the absolute URLs of its own pages, under the panel's path, from a `ResourcePage`: `Index`, `Create`, `Edit(&key)` or `View(&key)`, as in `PostResource::url(ResourcePage::Edit(&post.id))`. The key is typed as the model's route key, so passing a key of any other type fails to compile. The Forge's notifications about a post link to its edit page, where the post's writer and reviewer work on it:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
 
@@ -1295,7 +1295,7 @@ Code that can't name the resource's type builds the URL from the panel's user ty
 
 The create page fills its fields from its URL's `fill` query, as in `/admin/comments/create?fill[post_id]=12`, with `fill[tags][]=..` repeated for each item of a list. `create_url_with` builds such a URL from typed values. A post's View page offers "Add comment", a [URL action](actions.md#url-actions) that opens the comment form with the post already chosen:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, Post};

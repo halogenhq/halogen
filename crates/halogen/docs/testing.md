@@ -755,7 +755,7 @@ A `FormData::<Post>::new()` is the input that a post's form submits when it crea
 
 Leave a field out of the input and an update keeps its value, while a create gives it its default. Before validating, the server [trims and strips](fields.md#trimming-and-stripping) a text field's value, `set`'s included, so a title made only of spaces fails `required`.
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::testing::FormData;
 use laravel::time::civil;
