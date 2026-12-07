@@ -599,8 +599,8 @@ async fn make_halogen_page_writes_a_form_and_a_read_only_page_with_their_tests()
     assert!(!read("tests/usage_page.rs").contains(".submit::<"));
     let _ = fs::remove_dir_all(&base);
     // The panel takes them as its pages: the form's with a submit, the read-only one's without.
-    assert!(<newsletter::NewsletterPage as Page>::HAS_SUBMIT);
-    assert!(!<usage::UsagePage as Page>::HAS_SUBMIT);
+    const { assert!(<newsletter::NewsletterPage as Page>::HAS_SUBMIT) };
+    const { assert!(!<usage::UsagePage as Page>::HAS_SUBMIT) };
 }
 
 /// A resource of the skeleton's users, whose table shows their name and email, as a host writes it.

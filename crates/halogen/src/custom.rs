@@ -510,10 +510,13 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
     }
 }
 
+/// Adds a handler's route to the router at the path it is given.
+type AddRoute = fn(&mut Router, &str);
+
 /// The typed `POST` handlers of the custom page `P`, which its
 /// [`handlers`](CustomPage::handlers) lists.
 pub struct PageHandlers<P: CustomPage> {
-    routes: Vec<(&'static str, fn(&mut Router, &str))>,
+    routes: Vec<(&'static str, AddRoute)>,
     page: PhantomData<fn() -> P>,
 }
 

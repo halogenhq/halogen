@@ -88,7 +88,7 @@ impl<P: PanelPage> PageActions<P> {
     pub fn add<A: PageAction<P>>(mut self) -> Self {
         let action = typed::<A, P>();
         assert_new(self.actions(), action.name());
-        self.entries.push(Entry::Action(action));
+        self.entries.push(Entry::Action(Box::new(action)));
         self
     }
 
@@ -205,7 +205,7 @@ impl<P: PanelPage> PageActionGroup<P> {
     pub fn add<A: PageAction<P>>(mut self) -> Self {
         let action = typed::<A, P>();
         assert_new(self.actions(), action.name());
-        self.entries.push(Entry::Action(action));
+        self.entries.push(Entry::Action(Box::new(action)));
         self
     }
 
@@ -257,14 +257,14 @@ impl<P: PanelPage> Default for PageActionGroup<P> {
 
 /// An action of a page's header, or a menu of them.
 enum Entry<P: PanelPage> {
-    Action(RecordLessAction<P::User>),
+    Action(Box<RecordLessAction<P::User>>),
     Group(PageActionGroup<P>),
 }
 
 impl<P: PanelPage> Entry<P> {
     fn actions(&self) -> Vec<&RecordLessAction<P::User>> {
         match self {
-            Self::Action(action) => vec![action],
+            Self::Action(action) => vec![action.as_ref()],
             Self::Group(group) => group.actions(),
         }
     }
