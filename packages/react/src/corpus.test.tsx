@@ -178,7 +178,6 @@ function ListPage({ scene: { resource, records, props } }: { scene: ListScene })
         ...props?.query,
     };
     const paginator = {
-        data: records,
         current_page: 1,
         last_page: 1,
         per_page: query.perPage ?? 10,
@@ -186,6 +185,8 @@ function ListPage({ scene: { resource, records, props } }: { scene: ListScene })
         from: records.length ? 1 : null,
         to: records.length || null,
         links: [],
+        ...props?.paginator,
+        data: records,
     };
     if (resource.table.headerActions.length > 0) {
         page.props[managerProp('posts')] = {

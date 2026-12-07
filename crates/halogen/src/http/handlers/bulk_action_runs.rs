@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use laravel::inertia;
 use laravel::prelude::*;
@@ -6,7 +6,7 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::action::{BulkOutcome, BulkReason, Outcome, version_text};
+use crate::action::{BulkOutcome, BulkReason, Outcome, Selection, version_text};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
@@ -15,9 +15,9 @@ use crate::schema::{ActionItem, BuiltinActionName, Status};
 use crate::{ActionResult, Notification, Panel, Resource};
 
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
-/// table's search and filters in the query string match, as the "select all" banner offers, with
-/// the modal's `input`. `versions` holds the selected rows' versions as the list showed them, by
-/// route key, for an action that requires them.
+/// table's search, filters and tab in the query string match but those in `except`, as the "select
+/// all" banner offers, with the modal's `input`. `versions` holds the selected rows' versions as
+/// the list showed them, by route key, for an action that requires them.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
 pub struct BulkActionRun {
@@ -26,12 +26,24 @@ pub struct BulkActionRun {
     #[serde(default)]
     all: bool,
     #[serde(default)]
+    except: Vec<String>,
+    #[serde(default)]
     versions: BTreeMap<String, Value>,
     #[serde(default)]
     pub(super) input: Map<String, Value>,
 }
 
 impl BulkActionRun {
+    /// The records that the run selects.
+    fn selection(&self) -> Selection {
+        match self.all {
+            true => Selection::All {
+                except: self.except.clone(),
+            },
+            false => Selection::Keys(self.keys.clone()),
+        }
+    }
+
     /// The selected rows' versions, as text.
     pub(super) fn versions(&self) -> BTreeMap<String, String> {
         self.versions
@@ -41,9 +53,9 @@ impl BulkActionRun {
     }
 }
 
-/// The route keys of the records of `resource` that `run` selects: its `keys`, or with `all`, those of
-/// every record that the table's search and filters in `query` match. None when they are more than
-/// the table's `max_selectable_records`, which a danger toast then tells (D12).
+/// The route keys of the records of `resource` that `run` selects, as its [`Selection`] resolves
+/// them with the table's search, filters and tab in `query`. None when they are more than the
+/// table's `max_selectable_records`, which a danger toast then tells (D12).
 pub(super) async fn selected_keys<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -51,27 +63,17 @@ pub(super) async fn selected_keys<U: PanelUser>(
     run: &BulkActionRun,
     query: &str,
 ) -> laravel::Result<Option<Vec<String>>> {
-    let max = resource.schema().table.max_selectable_records;
-    let keys: Vec<String> = if run.all {
-        resource
-            .matching_keys(user, TableQuery::parse(query), max.saturating_add(1))
-            .await?
-    } else {
-        distinct(&run.keys)
-    };
-    if keys.len() as u64 > max {
+    let keys = run
+        .selection()
+        .resolve(resource, user, TableQuery::parse(query))
+        .await?;
+    if keys.is_none() {
+        let max = resource.schema().table.max_selectable_records;
         Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
             .status(Status::Danger)
             .send()?;
-        return Ok(None);
     }
-    Ok(Some(keys))
-}
-
-/// `keys` without repeats, in the order of the selection, which the run's outcome and its toast keep.
-fn distinct(keys: &[String]) -> Vec<String> {
-    let mut seen = BTreeSet::new();
-    keys.iter().filter(|key| seen.insert(key.as_str())).cloned().collect()
+    Ok(keys)
 }
 
 /// Runs a bulk action, `POST {panel}/{resource}/bulk-actions/{action}`, on the selected records,
@@ -246,16 +248,5 @@ fn records<U: PanelUser>(panel: &Panel<U>, group: &BulkReason) -> String {
     match group.titles.len().checked_sub(NAMED_RECORDS) {
         Some(more) if more > 0 => panel.trans("bulk_actions.records_and_more", &[("records", &named), ("more", &more)]),
         _ => named,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::distinct;
-
-    #[test]
-    fn a_selection_keeps_its_order_without_repeats() {
-        let keys = ["99", "100", "7", "99", "100"].map(String::from);
-        assert_eq!(distinct(&keys), ["99", "100", "7"]);
     }
 }

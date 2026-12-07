@@ -1,7 +1,10 @@
 import type { EntryStates, Infolist, ResourcesIndexProps } from '@halogenhq/core';
 import type { Page } from '@inertiajs/core';
 import { http, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
+import { ChevronRightIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
@@ -71,5 +74,38 @@ export function RowExpansion({ id, infolist, url, recordKey, title }: ExpansionP
                 </div>
             )}
         </div>
+    );
+}
+
+type ExpandToggleProps = {
+    expanded: boolean;
+    /** The ID of what the toggle shows. */
+    controls: string;
+    /** The record's title, which names the toggle. */
+    title: string;
+    onToggle: () => void;
+};
+
+/** The button that shows and hides a row's expansion, named for what it shows more of. */
+export function ExpandToggle({ expanded, controls, title, onToggle }: ExpandToggleProps) {
+    const t = useTranslator();
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-expanded={expanded}
+            aria-controls={controls}
+            aria-label={t(expanded ? 'table.expand.hide' : 'table.expand.show', { title })}
+            onClick={onToggle}
+        >
+            <ChevronRightIcon
+                aria-hidden
+                className={cn(
+                    'transition-transform duration-(--duration-fast) rtl:rotate-180',
+                    expanded && 'rotate-90',
+                )}
+            />
+        </Button>
     );
 }

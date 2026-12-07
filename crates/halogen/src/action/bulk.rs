@@ -14,14 +14,63 @@ use super::{
     ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_new, assert_no_uploads,
     check_modal, find_record_less, modal_for, record_less_states, throttle, validate, version_text,
 };
+use crate::Resource;
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::i18n::Label;
-use crate::resource::{BoxFuture, ModelResource};
+use crate::resource::{BoxFuture, ModelResource, TableQuery};
 use crate::schema::{self, BuiltinActionName};
 
 /// How many selected records a bulk action loads at once.
 pub const BULK_CHUNK: usize = 100;
+
+/// The records that a run of a bulk action selects: the rows that the user ticked, by route key,
+/// or every record that the list's search, filters and tab match, but the rows that the user
+/// unticked since, `{ "all": true, "except": [..] }`. Wherever a selection comes from, the table's
+/// "select all", a test or another client, it [resolves](Self::resolve) to the same keys, under
+/// the table's [`max_selectable_records`](crate::table::Table::max_selectable_records) (D12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Selection {
+    /// The rows with these route keys, in the order of the selection.
+    Keys(Vec<String>),
+    /// Every record that the query matches, but those with these route keys.
+    All {
+        /// The route keys of the rows that the user unticked.
+        except: Vec<String>,
+    },
+}
+
+impl Selection {
+    /// The route keys of the records of `resource` that the selection holds for `user`: its keys,
+    /// without repeats, or of every record that the search, filters and tab of `query` match within
+    /// the resource's scope, those that `except` doesn't name, in key order. A key of `except` that
+    /// the scope doesn't hold, or that isn't a key at all, is ignored, so that the run never tells
+    /// whether such a record exists. `None` when the selection holds more records than the table's
+    /// `max_selectable_records`, on which no bulk action runs.
+    pub async fn resolve<U: Send + Sync + 'static>(
+        &self,
+        resource: &dyn Resource<U>,
+        user: &U,
+        query: TableQuery,
+    ) -> laravel::Result<Option<Vec<String>>> {
+        let max = resource.schema().table.max_selectable_records;
+        let keys = match self {
+            Self::Keys(keys) => distinct(keys),
+            Self::All { except } => {
+                resource
+                    .matching_keys(user, query, distinct(except), max.saturating_add(1))
+                    .await?
+            }
+        };
+        Ok((keys.len() as u64 <= max).then_some(keys))
+    }
+}
+
+/// `keys` without repeats, in their order, which a run's outcome and its toast keep.
+fn distinct(keys: &[String]) -> Vec<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    keys.iter().filter(|key| seen.insert(key.as_str())).cloned().collect()
+}
 
 /// An action on the selected records of the resource `R`, such as publishing the selected posts. It
 /// is declared as an [`Action`](super::Action) is, and runs on each record on its own:
@@ -1105,6 +1154,12 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_selection_keeps_its_order_without_repeats() {
+        let keys = ["99", "100", "7", "99", "100"].map(String::from);
+        assert_eq!(distinct(&keys), ["99", "100", "7"]);
+    }
 
     fn keys(count: usize) -> Vec<String> {
         (1..=count).map(|key| key.to_string()).collect()

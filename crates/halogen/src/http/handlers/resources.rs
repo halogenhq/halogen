@@ -68,26 +68,39 @@ pub async fn index<U: PanelUser>(
     let expansion = expansion_prop(&user, &resource, query_string);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let read_only = schema.table.read_only;
+    let infinite = schema.table.infinite_scroll;
     let page = (&resource, &user, &query);
+    // A list that scrolls infinitely appends each page's records, and what goes with them, to the
+    // pages it shows.
+    let row_prop = |pick| match infinite {
+        true => records_prop(page, pick).merge(),
+        false => records_prop(page, pick),
+    };
     let props = props! {
             resource => schema_prop,
             filters => filters,
-            records => records_prop(page, |page| page.records.clone()),
-            can => records_prop(page, |page| page.can.clone()),
-            recordUrls => records_prop(page, |page| page.record_urls.clone()),
+            records => match infinite {
+                true => {
+                    let page = records(&resource, &user, &query);
+                    inertia::scroll_with(async move || page.await.map(ScrollPage))
+                }
+                false => records_prop(page, |page| page.records.clone()),
+            },
+            can => row_prop(|page| json(&page.can)),
+            recordUrls => row_prop(|page| json(&page.record_urls)),
             recordActions => match read_only {
                 true => inertia::null(),
-                false => records_prop(page, |page| page.record_actions.clone()),
+                false => row_prop(|page| json(&page.record_actions)),
             },
             bulkActions => match read_only {
                 true => inertia::null(),
-                false => records_prop(page, |page| page.bulk_actions.clone()),
+                false => row_prop(|page| json(&page.bulk_actions)),
             },
             recordVersions => match read_only {
                 true => inertia::null(),
-                false => records_prop(page, |page| page.record_versions.clone()),
+                false => row_prop(|page| json(&page.record_versions)),
             },
-            groups => records_prop(page, |page| page.groups.clone()),
+            groups => row_prop(|page| json(&page.groups)),
             query => inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, &user, &query));
                 async move || page.await.map(|page| with_current_page(query, &page))
@@ -194,6 +207,32 @@ fn records<U: PanelUser>(
     )
 }
 
+/// A page of the list's records with the cursors of the pages around it, as the records prop of a
+/// list that scrolls infinitely holds it.
+struct ScrollPage(Arc<IndexRecords>);
+
+impl Serialize for ScrollPage {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.records.serialize(serializer)
+    }
+}
+
+impl inertia::ProvidesScrollMetadata for ScrollPage {
+    fn scroll_metadata(&self) -> inertia::ScrollMetadata {
+        self.0.scroll.clone().unwrap_or_else(|| inertia::ScrollMetadata {
+            page_name: "cursor".to_owned(),
+            previous_page: None,
+            next_page: None,
+            current_page: None,
+        })
+    }
+}
+
+/// A value of the page of the list's records as JSON, which the props that a list merges share.
+fn json(value: &impl Serialize) -> Value {
+    serde_json::to_value(value).unwrap_or_default()
+}
+
 /// A prop of the list that `pick` reads from the page of its records (see [`records`]).
 fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
     (resource, user, query): (&Arc<dyn Resource<U>>, &U, &TableQuery),
@@ -239,8 +278,7 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
 }
 
 /// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
-/// which lists no records. A table that doesn't count its records, because it pages without a total,
-/// has none.
+/// which lists no records, however the table pages.
 async fn tab_counts<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -252,9 +290,7 @@ async fn tab_counts<U: PanelUser>(
             filters: BTreeMap::from([(TAB.to_owned(), FilterValue::One(tab.clone()))]),
             ..TableQuery::default()
         };
-        if let Some(count) = resource.count(user, query).await? {
-            counts.insert(tab, count);
-        }
+        counts.insert(tab, resource.count(user, query).await?);
     }
     Ok(counts)
 }

@@ -220,7 +220,7 @@ describe('table options', () => {
         const table = renderTable(undefined, {
             expansion: { components: [{ component: 'TextEntry', name: 'body', label: 'Comment' }] },
         } as unknown as Partial<Resource['table']>);
-        const toggle = within(table).getByRole('button', { name: 'Show more of Rust in production' });
+        const toggle = await within(table).findByRole('button', { name: 'Show more of Rust in production' });
         await act(async () => {
             fireEvent.click(toggle);
         });
@@ -258,7 +258,7 @@ describe('table options', () => {
         expect(within(second).queryByRole('button', { name: /Approve/ })).toBeNull();
     });
 
-    it('offers the actions that the empty state names', () => {
+    it('offers the actions that the empty state names', async () => {
         const headerActions = [
             { type: 'action', name: 'sync', label: 'Sync partner feed', requiresConfirmation: false },
             { type: 'action', name: 'other', label: 'Other', requiresConfirmation: false },
@@ -273,7 +273,7 @@ describe('table options', () => {
                 toolbarStates={{ sync: {}, other: {} }}
             />,
         );
-        expect(screen.getByRole('button', { name: 'Sync partner feed' })).not.toBeNull();
+        expect(await screen.findByRole('button', { name: 'Sync partner feed' })).not.toBeNull();
         expect(screen.queryByRole('button', { name: 'Other' })).toBeNull();
     });
 });
@@ -520,5 +520,117 @@ describe('the table’s query', () => {
         expect(router.get).not.toHaveBeenCalled();
         fireEvent.focusOut(input);
         expect(visited().search).toBe('async');
+    });
+});
+
+describe('pages and selection', () => {
+    const visited = () => vi.mocked(router.get).mock.lastCall?.[1] as Record<string, unknown>;
+    const pager = () => screen.getByRole('navigation', { name: t('table.pagination.label') });
+    const link = (page: number | null) => ({ url: null, label: page ? String(page) : '...', page, active: page === 3 });
+
+    it('leads to the first and the last pages, and to a typed page when the links leave pages out', () => {
+        renderTable(
+            undefined,
+            { extremePaginationLinks: true },
+            {
+                records: {
+                    ...records,
+                    current_page: 3,
+                    last_page: 9,
+                    total: 90,
+                    links: [link(null), link(1), link(2), link(3), link(4), link(null), link(9), link(null)],
+                } as unknown as Records,
+            },
+        );
+        fireEvent.click(within(pager()).getByRole('button', { name: t('table.pagination.last') }));
+        expect(visited().page).toBe(9);
+        fireEvent.click(within(pager()).getByRole('button', { name: t('table.pagination.first') }));
+        expect(visited().page).toBe(1);
+        const jump = within(pager()).getByRole('spinbutton', { name: t('table.pagination.jump') });
+        fireEvent.input(jump, { target: { value: '12' } });
+        fireEvent.keyDown(jump, { key: 'Enter' });
+        expect(visited().page).toBe(1);
+        fireEvent.input(jump, { target: { value: '6' } });
+        fireEvent.keyDown(jump, { key: 'Enter' });
+        expect(visited().page).toBe(6);
+    });
+
+    it('shows one page without a pager for a table without pagination', () => {
+        renderTable(
+            undefined,
+            { withoutPagination: true, paginationPageOptions: [1000] },
+            {
+                records: {
+                    data,
+                    current_page: 1,
+                    per_page: 1000,
+                    from: 1,
+                    to: 2,
+                    next_page_url: null,
+                    prev_page_url: null,
+                } as unknown as Records,
+            },
+        );
+        expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
+        expect(screen.getByText('Showing 1 to 2')).toBeTruthy();
+    });
+
+    it('selects the rows between the last one clicked and a shift-clicked one', () => {
+        const three = [...data, { id: 3, title: 'Zero-cost futures', status: 'draft' }];
+        const keys = three.map((record) => String(record.id));
+        render(
+            <DataTable
+                resource={resource()}
+                records={{ ...records, data: three, total: 3, to: 3 } as unknown as Records}
+                can={Object.fromEntries(keys.map((key) => [key, ['view']]))}
+                bulkActions={Object.fromEntries(keys.map((key) => [key, ['delete']]))}
+                query={query}
+            />,
+        );
+        const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+        fireEvent.click(within(rows[0]).getByRole('checkbox'));
+        fireEvent.click(within(rows[2]).getByRole('checkbox'), { shiftKey: true });
+        expect(rows.map((row) => row.dataset.state)).toEqual(['selected', 'selected', 'selected']);
+        fireEvent.click(within(rows[1]).getByRole('checkbox'));
+        fireEvent.click(within(rows[0]).getByRole('checkbox'), { shiftKey: true });
+        expect(rows.map((row) => row.dataset.state)).toEqual([undefined, undefined, 'selected']);
+    });
+
+    it('counts every matching record but the rows deselected after selecting them all', async () => {
+        const table = renderTable(
+            undefined,
+            { maxSelectableRecords: 1000 },
+            { records: { ...records, total: 40, last_page: 4 } as unknown as Records },
+        );
+        fireEvent.click(within(table).getAllByRole('checkbox')[0]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Select all 40 posts matching' }));
+        expect(screen.getByRole('status').textContent).toBe('All 40 posts matching are selected.');
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        expect(screen.getByRole('status').textContent).toBe('39 of 40 posts matching are selected.');
+    });
+
+    it('lets the viewer pause the polling, which the browser keeps', async () => {
+        renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
+        fireEvent.click(await screen.findByRole('button', { name: t('table.polling.pause') }));
+        expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBe('paused');
+        cleanup();
+
+        renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
+        fireEvent.click(await screen.findByRole('button', { name: t('table.polling.resume') }));
+        expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBeNull();
+    });
+
+    it('sorts a client-side table in the browser, showing the sort in the address alone', async () => {
+        const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
+        renderTable(undefined, {
+            clientSide: true,
+            withoutPagination: true,
+            columns: [{ ...column('title', 'Title'), sortable: true }],
+        } as Partial<Resource['table']>);
+        // The table sorts on the server until the features that sort in the browser have loaded.
+        await act(() => vi.dynamicImportSettled());
+        fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: /^Title/ }));
+        expect(router.get).not.toHaveBeenCalled();
+        expect(replace.mock.lastCall?.[0].url).toContain('sort=title');
     });
 });

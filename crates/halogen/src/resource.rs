@@ -229,12 +229,20 @@ pub trait Resource<U>: Send + Sync {
     fn index<'a>(&'a self, user: &'a U, query: TableQuery, narrowing: Narrowing) -> BoxFuture<'a, IndexRecords>;
 
     /// How many records the query's search, filters and tab match, which one count query reads without
-    /// listing any. None when the table doesn't count its records, because it pages without a total.
-    fn count<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<u64>>;
+    /// listing any, as a tab's badge shows them, however the table pages.
+    fn count<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, u64>;
 
-    /// The route keys of the records that the query's search and filters match, at most `limit`
-    /// of them, in key order. The sort and page are ignored.
-    fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
+    /// The route keys of the records that the query's search, filters and tab match, but those that
+    /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so
+    /// is a key of `except` that isn't one of the model's. A [`Selection`](crate::action::Selection)
+    /// of every matching record resolves through it.
+    fn matching_keys<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        except: Vec<String>,
+        limit: u64,
+    ) -> BoxFuture<'a, Vec<String>>;
 
     /// Whether the policy lets `user` export or import the resource's records, which
     /// [`ResourceAbility`] tells. False for a resource without the export or the import, as a
@@ -954,6 +962,9 @@ pub struct IndexRecords {
     /// The chips of the custom filters that the query sets, by filter name, as their `indicators`
     /// give them.
     pub filter_indicators: BTreeMap<String, Vec<schema::FilterIndicator>>,
+    /// The cursors of the page before and after this one, for a table that loads its pages as the
+    /// list scrolls, whose records the list page sends as an infinite scroll prop.
+    pub scroll: Option<laravel::inertia::ScrollMetadata>,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]

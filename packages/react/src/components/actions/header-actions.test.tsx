@@ -133,13 +133,15 @@ describe('DataTableBulkBar', () => {
                 table={{
                     getSelectedRowIds: () => selected,
                     getIsAllPageRowsSelected: () => false,
-                    toggleAllPageRowsSelected: () => {},
                 }}
                 selection={{
                     rowSelection: {},
                     onRowSelectionChange: () => {},
+                    toggle: () => {},
                     allMatching,
-                    setAllMatching: () => {},
+                    selectAll: () => {},
+                    except: [],
+                    selection: allMatching ? { all: true, except: [] } : { keys: selected },
                     clear: () => {},
                 }}
                 resource={{ ...resource, table }}

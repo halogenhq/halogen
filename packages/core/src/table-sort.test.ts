@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelParam, MAX_SORT_LEVELS, sortParam } from './table-sort';
+import { levelParam, MAX_SORT_LEVELS, sortLevels, sortParam } from './table-sort';
 
 describe('table sort', () => {
     it('writes each level in turn, a descending one after a dash', () => {
@@ -20,5 +20,14 @@ describe('table sort', () => {
             descending: false,
         }));
         expect(sortParam(levels)?.split(',')).toHaveLength(MAX_SORT_LEVELS);
+    });
+
+    it('reads the levels back from what it writes', () => {
+        const levels = [
+            { name: 'published_at', descending: true },
+            { name: 'title', descending: false },
+        ];
+        expect(sortLevels(sortParam(levels))).toEqual(levels);
+        expect(sortLevels(undefined)).toEqual([]);
     });
 });

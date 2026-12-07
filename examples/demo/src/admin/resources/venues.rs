@@ -182,6 +182,9 @@ impl VenueResource {
                 xl: Some(3),
                 ..Breakpoints::default()
             })
+            // The meetups' venues stay a few dozen, which an organiser sorts and searches in the
+            // browser while planning.
+            .client_side()
     }
 
     /// An organiser reading about a venue plans the next night there.

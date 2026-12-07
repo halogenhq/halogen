@@ -1454,7 +1454,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
                     let matching = filtered(table, &request.query, user, scope)?;
                     let ::core::option::Option::Some(keys) = &request.keys else {
-                        return ::core::result::Result::Ok(matching);
+                        return ::core::result::Result::Ok(without_keys(matching, &request.except, self.table.selection_limit()));
                     };
                     let keys = Value::from(::core::clone::Clone::clone(keys));
                     let wanted: ::std::vec::Vec<RouteKey> =
@@ -1860,18 +1860,30 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             ::core::stringify!(#model_name),
                         ));
                     }
-                    if table.pagination_mode() == ::halogen::table::PaginationMode::Cursor {
-                        if table.has_groups() {
-                            problems.push(::std::format!(
-                                "{} can't group its records: a cursor-paginated table pages by its sort's columns \
-                                 alone. Remove `groups(..)` or `cursor_paginate()`",
-                                ::core::stringify!(#resource),
-                            ));
+                    if table.pagination_mode().is_cursor() {
+                        let paging = match table.pagination_mode() {
+                            ::halogen::table::PaginationMode::Infinite => "infinite_scroll()",
+                            _ => "cursor_paginate()",
+                        };
+                        for (column, labelled) in table.group_columns() {
+                            if labelled {
+                                problems.push(::std::format!(
+                                    "{} can't order its `{column}` groups by their labels: a cursor-paginated table \
+                                     orders by columns alone. Remove the group's `labels(..)` or `{paging}`",
+                                    ::core::stringify!(#resource),
+                                ));
+                            } else if is_nullable(column) {
+                                problems.push(::std::format!(
+                                    "{} can't group by `{column}`: a cursor-paginated table can't order by a \
+                                     column that holds NULL. Remove the group or `{paging}`",
+                                    ::core::stringify!(#resource),
+                                ));
+                            }
                         }
                         for method in table.sort_methods() {
                             problems.push(::std::format!(
                                 "{} can't sort by `{method}`: a cursor-paginated table can't sort through a method. \
-                                 Remove `Sort::using({method:?}, ..)` or `cursor_paginate()`",
+                                 Remove `Sort::using({method:?}, ..)` or `{paging}`",
                                 ::core::stringify!(#resource),
                             ));
                         }
@@ -1881,27 +1893,28 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 if is_nullable(column) && column == sortable {
                                     problems.push(::std::format!(
                                         "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column \
-                                         that holds NULL. Remove `sortable()` or `cursor_paginate()`",
+                                         that holds NULL. Remove `sortable()` or `{paging}`",
                                         ::core::stringify!(#resource),
                                     ));
                                 } else if is_nullable(column) {
                                     problems.push(::std::format!(
                                         "{} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort \
                                          by a column that holds NULL. Sort it by columns that hold none, or remove \
-                                         `cursor_paginate()`",
+                                         `{paging}`",
                                         ::core::stringify!(#resource),
                                     ));
                                 }
                                 if counts.contains(&column) {
                                     problems.push(::std::format!(
                                         "{} can't sort by `{column}`: a cursor-paginated table can't sort by a count. \
-                                         Remove `sortable()` or `cursor_paginate()`",
+                                         Remove `sortable()` or `{paging}`",
                                         ::core::stringify!(#resource),
                                     ));
                                 }
                             }
                         }
                     }
+                    problems.extend(table.list_problems(::core::stringify!(#resource)));
                     #boot_checks
                     let infolist = #infolist;
                     let export = #export_action;
@@ -2273,12 +2286,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::halogen::macro_support::IndexRecords> {
                 let table = &resource.table.visible_to(user).await?;
+                let query = client_query(table, query);
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
                 #index_names
                 let row = |model: &ResourceModel, record: Value| #index_row_of;
                 let builder = sorted(eager(narrowing.narrow(filtered(table, &query, user, scope)?), &shown), table, &query)?;
                 let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
                 // The framework serializes the paginator, around the projected records.
+                let mut scroll = ::core::option::Option::None;
                 let (mut records, groups, (can, record_urls, record_actions, bulk_actions, record_versions)) = match table.pagination_mode() {
                     _ if narrowing.limit().is_some() => {
                         let page = simple_page(&builder, per_page, ::core::option::Option::None).await?;
@@ -2301,8 +2316,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let mut rows = rows.into_iter();
                         (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
                     }
-                    ::halogen::table::PaginationMode::Cursor => {
+                    ::halogen::table::PaginationMode::Cursor | ::halogen::table::PaginationMode::Infinite => {
                         let page = cursor_page(builder, per_page, query.cursor.clone()).await?;
+                        scroll = ::core::option::Option::Some(::laravel::inertia::ProvidesScrollMetadata::scroll_metadata(&page));
                         let groups = record_groups(table, &query, page.items())?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                         let mut rows = rows.into_iter();
@@ -2321,7 +2337,45 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     record_versions,
                     groups,
                     filter_indicators: table.filter_indicators(&query.filters),
+                    scroll,
                 })
+            }
+
+            /// `matching` without the records whose route keys `except` names, those that a selection of
+            /// every matching record leaves out: at most `limit` of them, beyond which none is left out.
+            fn without_keys(
+                matching: ::laravel::db::Builder<ResourceModel>,
+                except: &[::std::string::String],
+                limit: u64,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let keys: ::std::vec::Vec<RouteKey> = except
+                    .iter()
+                    .take(limit as usize)
+                    .filter_map(|key| ::halogen::macro_support::decode_key(&Value::from(key.as_str())))
+                    .collect();
+                match keys.is_empty() {
+                    true => matching,
+                    false => {
+                        let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                        matching.filter(column(route_key_name).is_not_in(keys))
+                    }
+                }
+            }
+
+            /// `query` as the server reads it for `table`: without its search when the browser
+            /// searches the records of a client-side table itself.
+            fn client_query(
+                table: &::halogen::table::Table<ResourceModel>,
+                query: ::halogen::macro_support::TableQuery,
+            ) -> ::halogen::macro_support::TableQuery {
+                match table.is_client_side() {
+                    true => ::halogen::macro_support::TableQuery {
+                        search: ::core::option::Option::None,
+                        search_columns: ::core::default::Default::default(),
+                        ..query
+                    },
+                    false => query,
+                }
             }
 
             /// The groups of a page's `records` when `query` groups them: each run of records with one
@@ -2424,7 +2478,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let direction = |descending: bool| if descending { Direction::Desc } else { Direction::Asc };
                     // A cursor compares the columns as they are, so a cursor-paginated table orders by
                     // them alone, never by an expression.
-                    let cursor = table.pagination_mode() == ::halogen::table::PaginationMode::Cursor;
+                    let cursor = table.pagination_mode().is_cursor();
                     let driver = connection()?.driver();
                     let ordering = |sort: &str| {
                         (!cursor).then(|| Ordering {
@@ -3871,18 +3925,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     query: ::halogen::macro_support::TableQuery,
-                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<u64>> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, u64> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
                         let table = self.table.visible_to(user).await?;
-                        if table.pagination_mode() != ::halogen::table::PaginationMode::Default {
-                            return ::core::result::Result::Ok(::core::option::Option::None);
-                        }
-                        let query = ::halogen::macro_support::validate_filters(&table, query).await?;
-                        let count = trace.query(filtered(&table, &query, user, scope)?.count()).await?;
-                        ::core::result::Result::Ok(::core::option::Option::Some(count))
+                        let query = ::halogen::macro_support::validate_filters(&table, client_query(&table, query)).await?;
+                        trace.query(filtered(&table, &query, user, scope)?.count()).await
                     })
                 }
 
@@ -3890,6 +3940,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     query: ::halogen::macro_support::TableQuery,
+                    except: ::std::vec::Vec<::std::string::String>,
                     limit: u64,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
                     ::std::boxed::Box::pin(async move {
@@ -3899,7 +3950,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let table = self.table.visible_to(user).await?;
                         let query = ::halogen::macro_support::validate_filters(&table, query).await?;
-                        let records = filtered(&table, &query, user, scope)?
+                        let query = client_query(&table, query);
+                        let records = without_keys(filtered(&table, &query, user, scope)?, &except, table.selection_limit())
                             .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
                             .limit(limit)
                             .get();

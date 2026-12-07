@@ -495,6 +495,25 @@ pub struct Table {
     /// Whether the list leaves out the offer to select every matching record.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub select_current_page_only: bool,
+    /// Whether the per-page selector offers "All", the page size of `maxSelectableRecords`, which
+    /// `paginationPageOptions` then holds.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub all_pagination_page_option: bool,
+    /// Whether the list shows its records on one page, of up to `maxSelectableRecords`, with no
+    /// page sizes, and previous and next only when more records match.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_pagination: bool,
+    /// Whether the pages' links lead to the first and the last page as well.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub extreme_pagination_links: bool,
+    /// Whether the list pages by cursor and loads the next page as its end scrolls into view, the
+    /// records of each joining those above them.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub infinite_scroll: bool,
+    /// Whether the browser sorts and searches the records, which the list receives all at once, up
+    /// to `maxSelectableRecords`, while its filters and tabs still ask the server.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub client_side: bool,
     /// Whether the rows can be selected without a bulk action that allows them, for the record
     /// actions that read the selection.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -552,6 +571,10 @@ pub struct Table {
     /// How often the list reloads its records, in milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
+    /// Whether the list offers its viewer to pause and resume the polling, which the browser keeps
+    /// per user.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub polling_toggle: bool,
     /// Where the row actions show, after the other columns without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_actions_position: Option<RecordActionsPosition>,
