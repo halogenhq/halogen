@@ -184,7 +184,7 @@ Behind Filament stand years of features, plugins and users. Halogen hasn't had a
 
 - global search, multi-factor authentication, several panels in one application, and tenancy;
 - inline editing in tables, records that can be reordered, soft deletes, and undo;
-- realtime updates, saved views of a table, and an activity log of every write;
+- realtime updates and an activity log of every write;
 - lists that count and search quickly at a million rows on every engine, and a first load of a list under 150 KB of JavaScript, both as the [benchmark](#benchmark) measures them;
 - a design system of Halogen's own, in the Precision direction.
 
