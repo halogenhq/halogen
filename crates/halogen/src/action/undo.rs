@@ -2,10 +2,12 @@
 //!
 //! The run's [`ActionRan`] and [`BulkActionRan`] events report each record's values before and
 //! after it, inside the run's transaction. While an undoable run lasts, a listener keeps them in the
-//! request's hidden context; once it ends, [`offer`] stores what puts each record back, its previous
-//! values and its version as the run left it, in the cache, and answers with the "Undo" under the
-//! run's toast, whose endpoint [`take`] finds it again for the user who ran it, until the toast
-//! closes and forgets it.
+//! request's hidden context, beside each record's version as the run left it, which the generated
+//! code reads inside the same transaction ([`keep_version`]), so that no write that commits after the run
+//! passes for the run's own. Once the run ends, [`offer`] stores what puts each record back, its
+//! previous values and that version, in the cache, and answers with the "Undo" under the run's
+//! toast, whose endpoint [`take`] finds it again for the user who ran it, until the toast closes and
+//! forgets it.
 
 use std::collections::BTreeSet;
 
@@ -35,12 +37,24 @@ const COLLECTING: &str = "halogen.undo.collecting";
 /// The hidden context value that holds the changes that the run's events reported.
 const WRITES: &str = "halogen.undo.writes";
 
+/// The hidden context value that holds each record's version as the run left it.
+const VERSIONS: &str = "halogen.undo.versions";
+
 /// What one of the run's events reported of one record.
 #[derive(Serialize, Deserialize)]
 struct Write {
     resource: String,
     key: Value,
     changes: Vec<FieldChange>,
+}
+
+/// A record's version as the run left it, read inside the run's transaction: null for a resource
+/// that checks no versions.
+#[derive(Serialize, Deserialize)]
+struct Left {
+    resource: String,
+    key: Value,
+    version: Value,
 }
 
 /// A run that its toast offers to undo, which the undo's ID names in the cache: the records whose
@@ -76,8 +90,36 @@ pub(crate) struct Undone {
 pub(crate) fn collect() {
     if Context::current().is_some() {
         context::forget_hidden(WRITES);
+        context::forget_hidden(VERSIONS);
         context::add_hidden(COLLECTING, true);
     }
+}
+
+/// Whether the run under way is undoable, so that it keeps the versions that it leaves.
+fn is_collecting() -> bool {
+    Context::current().is_some() && context::get_hidden::<bool>(COLLECTING) == Some(true)
+}
+
+/// Keeps `version`, the version of the record of `resource` whose key is `key` as an undoable run left
+/// it, which the generated code reads inside the run's transaction, once the record is written: what
+/// the undo then compares, so that a write that committed after the run keeps its values. Nothing
+/// happens outside an undoable run, where `version` isn't called.
+pub fn keep_version(
+    resource: &str,
+    key: &Value,
+    version: impl FnOnce() -> laravel::Result<Option<Value>>,
+) -> laravel::Result<()> {
+    if !is_collecting() {
+        return Ok(());
+    }
+    let mut versions: Vec<Left> = context::get_hidden(VERSIONS).unwrap_or_default();
+    versions.push(Left {
+        resource: resource.to_owned(),
+        key: key.clone(),
+        version: version()?.unwrap_or(Value::Null),
+    });
+    context::add_hidden(VERSIONS, versions);
+    Ok(())
 }
 
 #[listener(at_dispatch)]
@@ -92,7 +134,7 @@ async fn bulk_action_ran(event: Event<BulkActionRan>) {
 
 /// Keeps what an event reports of the record of `resource` whose key is `key`, during an undoable run.
 fn keep(resource: &str, key: &Value, changes: &[FieldChange]) {
-    if Context::current().is_none() || context::get_hidden::<bool>(COLLECTING) != Some(true) {
+    if !is_collecting() {
         return;
     }
     let mut writes: Vec<Write> = context::get_hidden(WRITES).unwrap_or_default();
@@ -105,9 +147,10 @@ fn keep(resource: &str, key: &Value, changes: &[FieldChange]) {
 }
 
 /// The "Undo" under the toast of the run that just ended on the records of `resource`, at `slug`,
-/// for `user`, on those whose route keys `ran` holds: none when the action isn't undoable, or the
-/// run changed no form field of a record that the user may still edit. The undo is stored until its
-/// toast forgets it, for [`LIFETIME_MINUTES`] at most.
+/// its whole slug, for `user`, on those whose route keys `ran` holds: none when the action isn't
+/// undoable, or the run changed no form field of a record that the user may still edit. Each record
+/// keeps the version that the run left it at, read inside its transaction. The undo is stored until
+/// its toast forgets it, for [`LIFETIME_MINUTES`] at most.
 pub(crate) async fn offer<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -115,15 +158,20 @@ pub(crate) async fn offer<U: PanelUser>(
     slug: &str,
     ran: impl Fn(&str) -> bool,
 ) -> laravel::Result<Option<NotificationAction>> {
-    if Context::current().is_none() || context::get_hidden::<bool>(COLLECTING) != Some(true) {
+    if !is_collecting() {
         return Ok(None);
     }
     let writes: Vec<Write> = context::get_hidden(WRITES).unwrap_or_default();
+    let versions: Vec<Left> = context::get_hidden(VERSIONS).unwrap_or_default();
     context::forget_hidden(COLLECTING);
     context::forget_hidden(WRITES);
+    context::forget_hidden(VERSIONS);
     let mut records = Vec::new();
     let mut seen = BTreeSet::new();
     for write in writes.into_iter().filter(|write| write.resource == slug) {
+        let Some(version) = version_left(&versions, &write) else {
+            continue;
+        };
         let previous: Map<String, Value> = write
             .changes
             .into_iter()
@@ -142,11 +190,12 @@ pub(crate) async fn offer<U: PanelUser>(
         if !ran(&key) || !seen.insert(key.clone()) {
             continue;
         }
-        let version = match resource.edit_record(user, &key).await {
-            Ok(record) => record.record["version"].clone(),
+        // A record that the user may no longer edit has no undo to offer.
+        match resource.edit_record(user, &key).await {
+            Ok(_) => {}
             Err(error) if error.status().is_client_error() => continue,
             Err(error) => return Err(error),
-        };
+        }
         records.push(UndoRecord { key, version, previous });
     }
     if records.is_empty() {
@@ -290,6 +339,16 @@ impl Undone {
     }
 }
 
+/// The version that the run left the record of `write` at, the last that it kept of the record: none
+/// when the run kept none, as a run outside a resource's own rows doesn't.
+fn version_left(versions: &[Left], write: &Write) -> Option<Value> {
+    versions
+        .iter()
+        .rev()
+        .find(|left| left.resource == write.resource && left.key == write.key)
+        .map(|left| left.version.clone())
+}
+
 /// The cache key of the undo `id`.
 fn cache_key(id: &str) -> String {
     format!("halogen.undo:{id}")
@@ -318,6 +377,34 @@ mod tests {
     #[test]
     fn collecting_outside_the_application_does_nothing() {
         keep("comments", &Value::from(1), &[]);
+        keep_version("comments", &Value::from(1), || unreachable!("no run collects")).unwrap();
         collect();
+    }
+
+    fn left_at(resource: &str, key: i64, version: &str) -> Left {
+        Left {
+            resource: resource.into(),
+            key: Value::from(key),
+            version: Value::from(version),
+        }
+    }
+
+    #[test]
+    fn an_undo_keeps_the_version_that_the_run_left_inside_its_transaction() {
+        let write = Write {
+            resource: "comments".into(),
+            key: Value::from(7),
+            changes: Vec::new(),
+        };
+        // A bulk run that wrote the record twice left it at its second version; whatever a later
+        // write changed after the run committed isn't among them.
+        let versions = [
+            left_at("comments", 7, "10:00:00.1"),
+            left_at("posts", 7, "10:00:00.2"),
+            left_at("comments", 8, "10:00:00.3"),
+            left_at("comments", 7, "10:00:00.4"),
+        ];
+        assert_eq!(version_left(&versions, &write), Some(Value::from("10:00:00.4")));
+        assert_eq!(version_left(&versions[1..3], &write), None, "no version kept, no undo");
     }
 }

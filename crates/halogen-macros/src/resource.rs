@@ -4741,13 +4741,15 @@ pub(crate) fn bulk_items(
             }
             let before = ::core::clone::Clone::clone(&record);
             #write
-            bulk_action_ran(slug, user, run.name(), &before, &record).await?;
+            bulk_action_ran(resource, slug, user, run.name(), &before, &record).await?;
             ::core::result::Result::Ok(true)
         }
 
         /// Dispatches `BulkActionRan` with what the bulk action named `action` changed in the form's
-        /// columns of `record`, which was `before`.
+        /// columns of `record`, which was `before`, and keeps the version that the run left `record` at,
+        /// inside its transaction, for an undoable run's undo.
         async fn bulk_action_ran(
+            resource: &#resource,
             slug: &str,
             user: &#user,
             action: &str,
@@ -4755,10 +4757,12 @@ pub(crate) fn bulk_items(
             record: &ResourceModel,
         ) -> ::laravel::Result<()> {
             let (panel, actor) = ::halogen::macro_support::origin(user)?;
+            let key = key_value(record)?;
+            ::halogen::macro_support::keep_undo_version(slug, &key, || current_version(resource, record))?;
             ::laravel::event::dispatch(::halogen::events::BulkActionRan {
                 panel,
                 resource: ::std::string::String::from(slug),
-                key: key_value(record)?,
+                key,
                 actor,
                 action: ::std::string::String::from(action),
                 changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
@@ -4849,7 +4853,7 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
                 let before = ::core::clone::Clone::clone(&records);
                 let result = trace.write(run.run_all(user, &mut records)).await?;
                 for (before, record) in before.iter().zip(&records) {
-                    bulk_action_ran(slug, user, run.name(), before, record).await?;
+                    bulk_action_ran(self, slug, user, run.name(), before, record).await?;
                 }
                 ::core::result::Result::Ok((ran_on, result))
             })
@@ -5184,8 +5188,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         }
 
         /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan`
-        /// with what the action changed in the form's columns. The files that the run stored
-        /// settle once the run's transaction commits, as a save's do.
+        /// with what the action changed in the form's columns, keeping the version that the run left
+        /// the record at for an undoable run's undo. The files that the run stored settle once the
+        /// run's transaction commits, as a save's do.
         async fn run_record_action(
             resource: &#resource,
             user: &#user,
@@ -5202,10 +5207,12 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             }
             let ran = async {
                 let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                let key = key_value(record)?;
+                ::halogen::macro_support::keep_undo_version(&resource.labels.slug, &key, || current_version(resource, record))?;
                 ::laravel::event::dispatch(::halogen::events::ActionRan {
                     panel,
                     resource: resource.labels.slug.clone(),
-                    key: key_value(record)?,
+                    key,
                     actor,
                     action: action.name().into(),
                     changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
