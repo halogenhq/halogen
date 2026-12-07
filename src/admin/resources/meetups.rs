@@ -189,7 +189,8 @@ impl MeetupResource {
                     .helper_text("The speakers' decks, after the meetup.")
                     .column_span_full(),
                 Hidden::new(Meetup::slide_names),
-                // Guest speakers have no account; a keynote speaker leaves an email.
+                // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
+                // share a GitHub account, and the event page shows each one's headshot.
                 Repeater::new(Meetup::speakers)
                     .schema(|speaker: Form<Speaker>| {
                         speaker.columns(2).components((
@@ -198,13 +199,21 @@ impl MeetupResource {
                             TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
                             TextInput::new(Speaker::github)
                                 .label("GitHub")
+                                .validation_attribute("GitHub account")
                                 .alpha_dash()
                                 .max_length(39)
-                                .prefix("github.com/"),
+                                .prefix("github.com/")
+                                .distinct(),
                             Toggle::new(Speaker::keynote),
                             TextInput::new(Speaker::email)
                                 .email()
                                 .required_if_accepted(Speaker::keynote),
+                            FileUpload::new(Speaker::headshot)
+                                .avatar()
+                                .disk("public")
+                                .directory("speakers")
+                                .visibility(FileVisibility::Public)
+                                .max_size_kb(1024),
                         ))
                     })
                     .item_label(Speaker::name)

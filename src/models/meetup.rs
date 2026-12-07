@@ -94,6 +94,9 @@ pub struct Speaker {
     /// The speaker's GitHub user name.
     #[serde(default)]
     pub github: Option<String>,
+    /// The path of the speaker's photo on the public disk, which the event page shows.
+    #[serde(default)]
+    pub headshot: Option<String>,
 }
 
 /// A community meetup: a talk, a workshop or a social evening, at a venue or online.
