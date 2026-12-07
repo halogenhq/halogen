@@ -3,10 +3,10 @@ import {
     recordTitle,
     recordUrl,
     translator,
-    withHeading,
     type SharedProps,
     type ResourcesEditProps,
 } from '@halogenhq/core';
+import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';

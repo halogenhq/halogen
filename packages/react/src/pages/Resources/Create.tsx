@@ -1,4 +1,5 @@
-import { breadcrumbItems, translator, withHeading, type SharedProps, type ResourcesCreateProps } from '@halogenhq/core';
+import { breadcrumbItems, translator, type SharedProps, type ResourcesCreateProps } from '@halogenhq/core';
+import { withHeading } from '@halogenhq/core/heading';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { ResourceForm } from '@/components/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';

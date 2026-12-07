@@ -1,0 +1,1 @@
+var e=`recordModal`,t={only:[e],preserveState:!0,preserveScroll:!0};function n(e,t){let n=new URL(e,`http://localhost`),r=n.searchParams;return r.delete(`create`),r.delete(`edit`),t===null?r.set(`create`,`1`):t!==void 0&&r.set(`edit`,t),n.pathname+n.search+n.hash}export{t as n,n as r,e as t};

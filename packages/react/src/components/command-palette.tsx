@@ -1,4 +1,5 @@
-import { RECORD_MODAL_VISIT, recordModalUrl, type Resource } from '@halogenhq/core';
+import type { Resource } from '@halogenhq/core';
+import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { FileTextIcon, HistoryIcon, KeyboardIcon, LayoutGridIcon, PlusIcon, ZapIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
@@ -106,7 +107,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                     label={create}
                                     onSelect={() =>
                                         props.simple
-                                            ? select(() => router.visit(recordModalUrl(url), RECORD_MODAL_VISIT))
+                                            ? select(() => router.visit(recordModalUrl(url, null), RECORD_MODAL_VISIT))
                                             : visit(`${panel.path}/${props.resource?.slug}/create`)
                                     }
                                 >

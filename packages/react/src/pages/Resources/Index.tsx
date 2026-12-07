@@ -1,18 +1,11 @@
-import {
-    RECORD_MODAL,
-    RECORD_MODAL_VISIT,
-    breadcrumbItems,
-    openedRecordModal,
-    recordKey,
-    recordModalUrl,
-    translator,
-    withHeading,
-    type SharedProps,
-    type ResourcesIndexProps,
-} from '@halogenhq/core';
-import { Link, router, usePage } from '@inertiajs/react';
+import { breadcrumbItems, recordKey, translator, type SharedProps, type ResourcesIndexProps } from '@halogenhq/core';
+import { withHeading } from '@halogenhq/core/heading';
+import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
+import { Link, usePage } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
+import { actionsOf } from '@/components/actions/action-group-menu';
+import { builtinName } from '@/components/actions/builtin-actions';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
 import { DataTable, RECORD_PROPS } from '@/components/data-table';
@@ -28,7 +21,8 @@ const RecordModal = lazy(() => import('@/components/record-modal').then((module)
 
 /**
  * A resource's list: its table, between its widgets, beside its sub-navigation. A simple resource's list creates and
- * edits its records in a modal, which its URL opens, as `?edit=12`, through a partial reload of the modal's prop.
+ * edits its records in a modal, which its URL opens, as `?edit=12`: the server sends what the modal starts from with
+ * a visit to that URL, and the list's links ask for it alone, through a partial reload of the modal's prop.
  */
 export default function Index({
     resource: schema,
@@ -60,11 +54,6 @@ export default function Index({
         () => (filters ? { ...schema, table: { ...schema.table, filters } } : schema),
         [schema, filters],
     );
-    // A visit to a URL that opens the modal, such as a link to a record's edit, asks for what it starts from.
-    const opened = simple ? openedRecordModal(url) : undefined;
-    useEffect(() => {
-        if (opened !== undefined && !recordModal) router.reload({ only: [RECORD_MODAL] });
-    }, [opened, recordModal]);
     const saved = [...RECORD_PROPS, 'tabCounts', ...widgetProps];
     return (
         <SubNavigation items={subNavigation}>
@@ -100,18 +89,29 @@ export default function Index({
             </div>
             {simple && recordModal && (
                 <Suspense>
-                    <RecordModal resource={schema} modal={recordModal} only={saved} />
+                    <RecordModal
+                        resource={schema}
+                        modal={recordModal}
+                        action={modalAction(schema, recordModal.record ? 'edit' : 'create')}
+                        only={saved}
+                    />
                 </Suspense>
             )}
         </SubNavigation>
     );
 }
 
+/** The resource's Create or Edit action, whose slide-over and width its modal takes when it has one. */
+function modalAction(resource: Props['resource'], name: 'create' | 'edit') {
+    const items = name === 'edit' ? resource.table.recordActions : resource.table.headerActions;
+    return actionsOf(items).find((action) => builtinName(action) === name);
+}
+
 /** The New button of a simple resource's list, which opens the create modal on the list. */
 function CreateInModal({ label }: { label: string }) {
     const { url } = usePage();
     return (
-        <Button render={<Link href={recordModalUrl(url)} {...RECORD_MODAL_VISIT} />}>
+        <Button render={<Link href={recordModalUrl(url, null)} {...RECORD_MODAL_VISIT} />}>
             <PlusIcon />
             {label}
         </Button>

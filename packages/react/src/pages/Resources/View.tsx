@@ -1,11 +1,5 @@
-import {
-    breadcrumbItems,
-    recordTitle,
-    translator,
-    withHeading,
-    type SharedProps,
-    type ResourcesViewProps,
-} from '@halogenhq/core';
+import { breadcrumbItems, recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
+import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordView } from '@/components/record-view';
