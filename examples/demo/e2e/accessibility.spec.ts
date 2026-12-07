@@ -67,7 +67,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 await page.goto(view.replace(/\/edit$/, ''));
                 await audit(page, `a ${resource.slice(0, -1).toLowerCase()}'s View page`);
             }
-            await page.goto('/admin/settings');
+            await page.goto('/admin/website/settings');
             await audit(page, 'the Settings page');
             await page.goto('/admin/calendar');
             await audit(page, 'the Calendar');
@@ -461,7 +461,7 @@ async function walkControls(page: Page, check: (view: string) => Promise<void>) 
     await page.getByRole('listbox').waitFor();
     await check("the Role select's options");
     await page.keyboard.press('Escape');
-    await page.goto('/admin/settings');
+    await page.goto('/admin/website/settings');
     await check('the Settings page');
 }
 
@@ -539,7 +539,7 @@ test.describe('with reduced motion', () => {
         await page.keyboard.press('Escape');
         await page.getByRole('alertdialog').waitFor({ state: 'detached' });
 
-        await page.goto('/admin/settings');
+        await page.goto('/admin/website/settings');
         await page.getByRole('button', { name: 'Tools' }).click();
         await page.getByRole('menuitem', { name: 'Invite staff' }).click();
         const sheet = await motion(page.getByRole('dialog'));

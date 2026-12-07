@@ -1,5 +1,5 @@
 //! The sidebar: the magazine's four desks with their sorted items, the panel's own items, Categories
-//! under Posts (T50.7), the resources left out of it, the items each role may see (T23.1), the
+//! under Posts (T50.7), the Website cluster's one item (T50.3), the resources left out of it, the items each role may see (T23.1), the
 //! Calendar's badge and the sidebar's collapsed state (T23.6).
 
 use app::admin::resources::TagResource;
@@ -47,14 +47,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             [
                 "Administration",
-                [
-                    "Staff",
-                    "Redirects",
-                    "Settings",
-                    "Check a link",
-                    "Analytics",
-                    "Search Console"
-                ]
+                ["Staff", "Redirects", "Website", "Analytics", "Search Console"]
             ],
         ])
     );
@@ -70,9 +63,11 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .equals("panel.navigation.0.items.0.children.0.icon", "folder")
         .equals("panel.navigation.0.items.1.url", "http://localhost/admin/posts/create")
         .missing("panel.navigation.0.items.1.shouldOpenUrlInNewTab")
-        .equals("panel.navigation.3.items.4.url", "https://analytics.theforge.example")
-        .equals("panel.navigation.3.items.4.icon", "chart-line")
-        .equals("panel.navigation.3.items.4.shouldOpenUrlInNewTab", true);
+        .equals("panel.navigation.3.items.2.url", "/admin/website")
+        .equals("panel.navigation.3.items.2.icon", "globe")
+        .equals("panel.navigation.3.items.3.url", "https://analytics.theforge.example")
+        .equals("panel.navigation.3.items.3.icon", "chart-line")
+        .equals("panel.navigation.3.items.3.shouldOpenUrlInNewTab", true);
     Ok(())
 }
 
@@ -89,7 +84,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
                 ],
                 ["Events", ["Meetups", "Venues"]],
                 ["Audience", ["Issues"]],
-                ["Administration", ["Staff", "Settings"]],
+                ["Administration", ["Staff", "Website"]],
             ]),
         ),
         (

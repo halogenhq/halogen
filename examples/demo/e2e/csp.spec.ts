@@ -90,11 +90,11 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         '/admin/subscribers',
         '/admin/issues/create',
         '/admin/staff',
-        '/admin/settings',
+        '/admin/website/settings',
         '/admin/calendar',
         '/admin/meetups',
         '/admin/redirects',
-        '/admin/check-link',
+        '/admin/website/check-link',
     ]) {
         await visit(page, path);
     }

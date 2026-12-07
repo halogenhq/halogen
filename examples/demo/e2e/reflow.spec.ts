@@ -78,7 +78,7 @@ test('no page is wider than the window at any width', async ({ page }) => {
         for (const record of await recordPages(page, list)) if (!pages.includes(record)) pages.push(record);
     }
     expect(pages, 'every list, form and page of the panel').toEqual(
-        expect.arrayContaining(['/admin/posts', '/admin/posts/create', '/admin/meetups', '/admin/settings']),
+        expect.arrayContaining(['/admin/posts', '/admin/posts/create', '/admin/meetups', '/admin/website/settings']),
     );
 
     for (const url of pages) {

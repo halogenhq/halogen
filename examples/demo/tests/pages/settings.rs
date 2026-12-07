@@ -53,7 +53,7 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .assert_ok()
         .assert_halogen()
         .component("Halogen/Pages/Show")
-        .equals("page.slug", "settings")
+        .equals("page.slug", "website/settings")
         .equals("page.title", "Settings")
         .equals("page.hasSubmit", true)
         .equals("page.form.components.0.component", "Section")
@@ -88,7 +88,7 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
 }
 
 #[laravel::test]
-async fn the_page_leads_the_administration_group_for_whom_it_lets_in(app: Application) -> laravel::Result<()> {
+async fn the_page_leads_the_website_cluster_for_whom_it_lets_in(app: Application) -> laravel::Result<()> {
     publication().await?;
     let sidebar = async |role: Role| -> laravel::Result<String> {
         let page = app.get("/admin").acting_as(&staff(role).await?).await;
@@ -96,9 +96,13 @@ async fn the_page_leads_the_administration_group_for_whom_it_lets_in(app: Applic
     };
 
     let navigation = sidebar(Role::Editor).await?;
-    assert!(navigation.contains(r#""url":"/admin/settings""#), "{navigation}");
+    assert!(navigation.contains(r#""url":"/admin/website""#), "{navigation}");
     assert!(navigation.contains(r#""label":"Administration""#), "{navigation}");
-    assert!(!sidebar(Role::Moderator).await?.contains("/admin/settings"));
+    assert!(!sidebar(Role::Moderator).await?.contains("/admin/website"));
+    app.get("/admin/website")
+        .acting_as(&staff(Role::Author).await?)
+        .await
+        .assert_redirect_to("/admin/website/settings");
     Ok(())
 }
 
