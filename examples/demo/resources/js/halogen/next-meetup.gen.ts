@@ -20,4 +20,8 @@ venue: string | null,
 /**
  * The venue's place, as `{ lat, lng }`.
  */
-location: { lat: number, lng: number } | null, };
+location: { lat: number, lng: number } | null, 
+/**
+ * The calendar of the meetup's month.
+ */
+calendarUrl: string | null, };

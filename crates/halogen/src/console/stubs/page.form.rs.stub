@@ -1,0 +1,32 @@
+use halogen::form::{Form, TextInput};
+use halogen::{ActionResult, Input};
+use serde::{Deserialize, Serialize};
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+/// What the {{ title }} page edits.
+#[derive(Input, Serialize, Deserialize)]
+pub struct {{ name }} {
+    pub title: String,
+}
+
+/// A schema page whose form `mount` fills and `submit` saves, in the panel's transaction, which needs no
+/// Node. Add the page's fields to `{{ name }}` and the form, read them in `mount` and write them in
+/// `submit`.
+#[halogen::page(policy = AdminPolicy::view_panel)]
+impl {{ page }} {
+    fn components(form: Form<{{ name }}>) -> Form<{{ name }}> {
+        form.components((TextInput::new({{ name }}::title).required().max_length(255),))
+    }
+
+    async fn mount(_user: &User) -> laravel::Result<{{ name }}> {
+        Ok({{ name }} {
+            title: "{{ title }}".to_owned(),
+        })
+    }
+
+    async fn submit(_user: &User, _data: {{ name }}) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}

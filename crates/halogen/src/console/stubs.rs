@@ -13,7 +13,7 @@ use crate::renderer::PanelRenderer;
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 31] = [
+const STUBS: [(&str, &str); 35] = [
     ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
     (
         "action.bulk.test.rs.stub",
@@ -38,9 +38,13 @@ const STUBS: [(&str, &str); 31] = [
     ("element.hook.js.stub", include_str!("stubs/element.hook.js.stub")),
     ("element.page.js.stub", include_str!("stubs/element.page.js.stub")),
     ("element.widget.js.stub", include_str!("stubs/element.widget.js.stub")),
-    ("page.profile.rs.stub", include_str!("stubs/page.profile.rs.stub")),
     ("page.custom.rs.stub", include_str!("stubs/page.custom.rs.stub")),
+    ("page.form.rs.stub", include_str!("stubs/page.form.rs.stub")),
+    ("page.form.test.rs.stub", include_str!("stubs/page.form.test.rs.stub")),
+    ("page.profile.rs.stub", include_str!("stubs/page.profile.rs.stub")),
+    ("page.read-only.rs.stub", include_str!("stubs/page.read-only.rs.stub")),
     ("page.rs.stub", include_str!("stubs/page.rs.stub")),
+    ("page.test.rs.stub", include_str!("stubs/page.test.rs.stub")),
     ("plugin.crate.rs.stub", include_str!("stubs/plugin.crate.rs.stub")),
     ("plugin.crate.toml.stub", include_str!("stubs/plugin.crate.toml.stub")),
     ("plugin.rs.stub", include_str!("stubs/plugin.rs.stub")),
@@ -165,7 +169,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 37 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 41 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         // The renderer's, by their contract's names, with a component's and a page's in its extension.

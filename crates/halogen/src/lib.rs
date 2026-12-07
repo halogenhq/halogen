@@ -68,7 +68,7 @@ pub use model_column::{
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
-pub use page::{Page, PanelPage};
+pub use page::{Page, PageTable, PanelPage};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use plugin::{AssetModule, ModuleTarget, Plugin};
 #[cfg(feature = "custom-components")]

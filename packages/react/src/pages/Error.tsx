@@ -5,7 +5,10 @@ import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
-type Props = ErrorProps;
+type Props = ErrorProps & {
+    /** What the page says in place of its status's message, as for a host's page that doesn't render. */
+    description?: string;
+};
 
 /**
  * The page of a visit that failed, such as to a record that doesn't exist or a page the policy denies. A member of the
@@ -13,12 +16,13 @@ type Props = ErrorProps;
  * else on a page of its own, which offers a guest the login. A `403` shows the policy's message, and a `410` what
  * expired, both written for the user.
  */
-export default function Error({ error }: Props) {
+export default function Error({ error, description: own }: Props) {
     const props = usePage<SharedProps>().props;
     const t = useTranslator();
     const { title, description } = describeError(t, error.status);
     const member = isMember(props);
-    const message = (error.status === 403 || error.status === 410) && error.message ? error.message : description;
+    const message =
+        own ?? ((error.status === 403 || error.status === 410) && error.message ? error.message : description);
     const actions = (
         <div className="flex flex-wrap gap-2">
             {window.history.length > 1 && (

@@ -8,7 +8,8 @@ use crate::{ActionResult, Notification, Panel};
 
 /// Runs an action in the header of a page, schema or custom, `POST {panel}/{slug}/actions/{action}`,
 /// with the modal's input as the JSON body, under the page's policy and the action's `authorize`,
-/// then shows the action's toast and goes where it leads, or back (see [`respond`]).
+/// in the panel's database transaction when it has one (see [`PanelPage::transaction`]), then shows
+/// the action's toast and goes where it leads, or back (see [`respond`]).
 pub async fn store<P: PanelPage>(
     panel: Inject<Panel<P::User>>,
     Authenticated(user): Authenticated<P::User>,
@@ -17,7 +18,12 @@ pub async fn store<P: PanelPage>(
 ) -> laravel::Result<Response> {
     let (page, actions) = panel.find_page_actions::<P>()?;
     page.authorize(&user).await?.authorize()?;
-    respond(&*panel, actions.run(&user, &action, input).await)
+    let ran = P::transaction(
+        panel.database_transactions,
+        Box::pin(actions.run(&user, &action, input)),
+    )
+    .await;
+    respond(&*panel, ran)
 }
 
 /// The answer to a run of an action that runs on no record, a schema page's or a resource's: its

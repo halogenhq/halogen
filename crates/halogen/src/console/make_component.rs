@@ -3,6 +3,7 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::prelude::Inject;
 use laravel::str::Str;
+use serde_json::{Map, Value};
 
 use super::edit;
 use super::project::{Flags, Note, Project, report};
@@ -13,9 +14,17 @@ use crate::renderer::PanelRenderer;
 /// which the panel loads through `Panel::asset_module` once it is built.
 pub(super) const EXTENSIONS: &str = "resources/js/halogen-extensions.ts";
 
+/// The Vite configuration that builds [`EXTENSIONS`], from the renderer's `extensions.vite.config`
+/// template, and the URL of what it builds, in the public directory.
+const VITE_CONFIG: &str = "vite.halogen.config.ts";
+const BUILT: &str = "/build/halogen-extensions.js";
+
 /// The host's custom-element module, which registers its components and pages written as custom
 /// elements, a plain ES module that needs no build, and which the panel loads on every renderer.
 pub(super) const ELEMENTS: &str = "public/halogen/elements.js";
+
+const PANEL: &str = "src/admin/mod.rs";
+const PACKAGE: &str = "package.json";
 
 /// Create a field, column or entry whose component is the host's own, written for the panel's
 /// renderer, or with `--element`, a field, column, entry, widget or render hook written as a custom
@@ -107,8 +116,8 @@ impl Module<'_> {
     }
 
     /// Registers the component or page `name`, written at `file`, with the registry's `function`, or as
-    /// a custom element `tag`, with the import the module needs. A missing module is created, and the
-    /// notes then say how to build it, from the renderer's template, and how to load it.
+    /// a custom element `tag`, with the import the module needs. A missing module is created, with
+    /// what builds and loads it (`create`).
     pub(super) fn register(
         &self,
         project: &Project,
@@ -134,12 +143,17 @@ impl Module<'_> {
                 format!("registerHalogenElement('{name}', '{tag}', () => import('./{import}'));"),
             ),
         };
-        let source = project.read(entry).unwrap_or_else(|_| self.create(project, notes));
+        let source = match project.read(entry) {
+            Ok(source) => source,
+            Err(_) => self.create(project, notes)?,
+        };
         register_in(project, entry, &source, function, &registration, notes)
     }
 
-    /// The header of a new module, after the notes on building and loading it.
-    fn create(&self, project: &Project, notes: &mut Vec<Note>) -> String {
+    /// The header of a new module. For the renderer's module, it writes the Vite configuration that
+    /// builds it from the renderer's template, with the panel's modules left external, and the scripts
+    /// that run it; either module it loads in the panel.
+    fn create(&self, project: &Project, notes: &mut Vec<Note>) -> Result<String, String> {
         match self {
             Self::Extensions(renderer) => {
                 // The specifiers that the panel's import map resolves, so the build can't drift from it.
@@ -148,37 +162,146 @@ impl Module<'_> {
                     .map(|(specifier, _)| format!("'{specifier}'"))
                     .collect::<Vec<_>>()
                     .join(", ");
+                let config = render(
+                    &project.renderer_stub(renderer, "extensions.vite.config"),
+                    &[("external", &external)],
+                );
+                if !project.exists(VITE_CONFIG) {
+                    project.write(VITE_CONFIG, &config)?;
+                    notes.push(Note::Done(format!("Created {VITE_CONFIG}.")));
+                }
+                add_scripts(project, notes)?;
+                let packages = std::iter::once(renderer.package)
+                    .chain(imported_packages(&config))
+                    .collect::<Vec<_>>()
+                    .join(" ");
                 notes.push(Note::Snippet(
-                    format!("Build {EXTENSIONS} into public/build with the panel's modules left external"),
-                    render(
-                        &project.renderer_stub(renderer, "extensions.vite.config"),
-                        &[("external", &external)],
-                    ),
+                    "Install the renderer's package and the build's, then build the module".into(),
+                    format!("npm install --save-dev {packages}\nnpm run build:halogen"),
                 ));
-                notes.push(Note::Snippet(
-                    "Load it in the panel".into(),
-                    format!(
-                        r#".asset_module(halogen::AssetModule::new::<{}>("/build/halogen-extensions.js"))"#,
+                load_in_panel(
+                    project,
+                    &format!(
+                        r#".asset_module(halogen::AssetModule::new::<{}>("{BUILT}"))"#,
                         renderer.path
                     ),
-                ));
-                "// Registers the host's components and pages with the panel, which loads it through \
-                 `Panel::asset_module`.\n"
-                    .to_owned()
+                    BUILT,
+                    notes,
+                )?;
+                Ok(
+                    "// Registers the host's components and pages with the panel, which loads it through \
+                    `Panel::asset_module`.\n"
+                        .to_owned(),
+                )
             }
             Self::Elements => {
-                notes.push(Note::Snippet(
-                    "Load it in the panel, on whatever renderer draws it".into(),
-                    r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js"))"#
-                        .into(),
-                ));
-                "// Registers the host's components and pages written as custom elements, which every renderer \
-                 hosts. A plain ES\n// module that imports no framework and needs no build, which the panel loads \
-                 through `Panel::asset_module`.\n"
-                    .to_owned()
+                load_in_panel(
+                    project,
+                    r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js"))"#,
+                    "/halogen/elements.js",
+                    notes,
+                )?;
+                Ok(
+                    "// Registers the host's components and pages written as custom elements, which every renderer \
+                    hosts. A plain ES\n// module that imports no framework and needs no build, which the panel \
+                    loads through `Panel::asset_module`.\n"
+                        .to_owned(),
+                )
             }
         }
     }
+}
+
+/// Adds the scripts that build the renderer's module once and on each change, `build:halogen` and
+/// `watch:halogen`, to the project's `package.json`, which it creates as an ES module package when
+/// there is none, in the indentation that the file has.
+fn add_scripts(project: &Project, notes: &mut Vec<Note>) -> Result<(), String> {
+    let source = project.read(PACKAGE).ok();
+    let mut manifest: Map<String, Value> = match &source {
+        Some(source) => serde_json::from_str(source).map_err(|error| format!("{PACKAGE} isn't JSON: {error}."))?,
+        None => Map::from_iter([
+            ("private".to_owned(), Value::Bool(true)),
+            ("type".to_owned(), Value::from("module")),
+        ]),
+    };
+    let scripts = manifest
+        .entry("scripts")
+        .or_insert_with(|| Value::Object(Map::new()))
+        .as_object_mut()
+        .ok_or_else(|| format!("The scripts of {PACKAGE} aren't an object."))?;
+    let build = format!("vite build --config {VITE_CONFIG}");
+    let mut added = Vec::new();
+    for (script, command) in [
+        ("build:halogen", build.clone()),
+        ("watch:halogen", format!("{build} --watch")),
+    ] {
+        if !scripts.contains_key(script) {
+            scripts.insert(script.to_owned(), Value::from(command));
+            added.push(script);
+        }
+    }
+    if added.is_empty() {
+        return Ok(());
+    }
+    // npm's own two spaces, unless the file indents otherwise.
+    let indent = source
+        .as_deref()
+        .and_then(|source| source.lines().nth(1))
+        .map(|line| &line[..line.len() - line.trim_start().len()])
+        .filter(|indent| !indent.is_empty())
+        .unwrap_or("  ");
+    let mut out = Vec::new();
+    let formatter = serde_json::ser::PrettyFormatter::with_indent(indent.as_bytes());
+    let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
+    serde::Serialize::serialize(&manifest, &mut serializer).map_err(|error| error.to_string())?;
+    project.write(PACKAGE, &(String::from_utf8_lossy(&out).into_owned() + "\n"))?;
+    notes.push(Note::Done(format!(
+        "Added {} to the scripts of {PACKAGE}.",
+        added.join(" and ")
+    )));
+    Ok(())
+}
+
+/// The npm packages that the module `source` imports, such as `vite` and `@scope/plugin` from
+/// `import plugin from '@scope/plugin/sub'`, in their order, without Node's own modules.
+fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
+    source
+        .lines()
+        .filter(|line| line.starts_with("import "))
+        .filter_map(|line| line.rsplit_once(" from "))
+        .map(|(_, specifier)| specifier.trim().trim_end_matches(';').trim_matches(['\'', '"']))
+        .filter(|specifier| !specifier.starts_with('.') && !specifier.starts_with("node:"))
+        .map(|specifier| {
+            let parts = if specifier.starts_with('@') { 2 } else { 1 };
+            let end = specifier
+                .match_indices('/')
+                .nth(parts - 1)
+                .map_or(specifier.len(), |(at, _)| at);
+            &specifier[..end]
+        })
+}
+
+/// Adds `call`, which loads the module at `url`, to the panel, unless the panel loads that URL
+/// already; a note gives the call when there's no panel to add it to.
+fn load_in_panel(project: &Project, call: &str, url: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+    let source = project.read(PANEL).ok();
+    if source
+        .as_deref()
+        .is_some_and(|source| source.contains(&format!("\"{url}\"")))
+    {
+        return Ok(());
+    }
+    match source.as_deref().and_then(|source| edit::add_to_panel(source, call)) {
+        Some(edited) => {
+            project.write(PANEL, &edited)?;
+            notes.push(Note::Done(format!("Loaded the module in the panel in {PANEL}.")));
+        }
+        None => notes.push(Note::Snippet(
+            format!("Load the module in the panel in {PANEL}"),
+            call.to_owned(),
+        )),
+    }
+    Ok(())
 }
 
 /// The tag of the host's custom element `kebab`: Angular's `app-` prefix for an application's own
@@ -254,8 +377,8 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         &mut notes,
     )?;
     let (entry, built) = match module {
-        Module::Extensions(_) => (EXTENSIONS, format!(", build {EXTENSIONS}")),
-        Module::Elements => (ELEMENTS, String::new()),
+        Module::Extensions(_) => (EXTENSIONS, ", run `npm run build:halogen`"),
+        Module::Elements => (ELEMENTS, ""),
     };
     let using = match kind {
         Kind::Widget => format!("as the `Content` of a `Widget`, with `{trait_name}` in scope"),
@@ -393,23 +516,96 @@ mod tests {
              `Panel::asset_module`.\nimport { registerHalogenComponent } from '@halogenhq/core/registry';\n\n\
              registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'));\n"
         );
+        // With no panel to add the call to, a note gives it.
         assert!(notes.iter().any(|note| matches!(note, Note::Snippet(_, code)
             if code.contains("AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions.js\")"))));
-        // The build leaves external every specifier of the import map, Halogen's and the renderer's.
+        // The build, from the renderer's template, leaves external every specifier of the import map, Halogen's
+        // and the renderer's, and its scripts run it.
+        let config = project.read(VITE_CONFIG);
         assert!(
-            notes
-                .iter()
-                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(
-                    "external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']"
-                ))),
-            "{notes:?}"
+            config.contains(
+                "external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']"
+            ),
+            "{config}"
         );
+        assert_eq!(
+            project.read(PACKAGE),
+            "{\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"build:halogen\": \"vite build \
+             --config vite.halogen.config.ts\",\n    \"watch:halogen\": \"vite build --config vite.halogen.config.ts \
+             --watch\"\n  }\n}\n"
+        );
+        // The renderer's package, and what the build's configuration imports.
+        assert!(notes.contains(&Note::Snippet(
+            "Install the renderer's package and the build's, then build the module".into(),
+            "npm install --save-dev @halogenhq/fixture vite\nnpm run build:halogen".into()
+        )));
 
         let notes = make(&project.0, &module, "MapPicker", Kind::Field, true).unwrap();
         assert_eq!(project.read(EXTENSIONS).matches("'MapPicker'").count(), 1);
         assert!(
             !notes.iter().any(|note| matches!(note, Note::Snippet(..))),
             "the module exists now"
+        );
+    }
+
+    #[test]
+    fn a_new_module_is_built_by_the_projects_scripts_and_loaded_in_its_panel() {
+        let project = Scratch::new("pipeline");
+        project.write(
+            PANEL,
+            "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
+             .resource::<resources::PostResource>()\n}\n",
+        );
+        project.write(
+            PACKAGE,
+            "{\n    \"name\": \"forge\",\n    \"scripts\": {\n        \"build:theme\": \"tailwindcss\",\n        \
+             \"watch:halogen\": \"ours\"\n    },\n    \"devDependencies\": {}\n}\n",
+        );
+        project.write(VITE_CONFIG, "// ours\n");
+
+        let renderer = PanelRenderer::of::<Fixture>();
+        let notes = make(
+            &project.0,
+            &Module::Extensions(&renderer),
+            "MapPicker",
+            Kind::Field,
+            false,
+        )
+        .unwrap();
+
+        // As rustfmt formats the call.
+        assert!(project.read(PANEL).contains(
+            "        .resource::<resources::PostResource>()\n        \
+             .asset_module(halogen::AssetModule::new::<support::renderer::Fixture>(\n            \
+             \"/build/halogen-extensions.js\",\n        ))\n}"
+        ));
+        assert!(notes.contains(&Note::Done(format!("Loaded the module in the panel in {PANEL}."))));
+        // The project's own configuration and scripts stay, in their order and indentation.
+        assert_eq!(project.read(VITE_CONFIG), "// ours\n");
+        assert_eq!(
+            project.read(PACKAGE),
+            "{\n    \"name\": \"forge\",\n    \"scripts\": {\n        \"build:theme\": \"tailwindcss\",\n        \
+             \"watch:halogen\": \"ours\",\n        \"build:halogen\": \"vite build --config vite.halogen.config.ts\"\n    \
+             },\n    \"devDependencies\": {}\n}\n"
+        );
+        assert!(notes.contains(&Note::Done(
+            "Added build:halogen to the scripts of package.json.".into()
+        )));
+
+        // A panel that loads the module already keeps its call.
+        fs::remove_file(project.0.join(EXTENSIONS)).unwrap();
+        let panel = project.read(PANEL);
+        make(&project.0, &Module::Extensions(&renderer), "Rating", Kind::Entry, false).unwrap();
+        assert_eq!(project.read(PANEL), panel);
+    }
+
+    #[test]
+    fn the_packages_of_a_build_are_what_its_configuration_imports() {
+        let config = "// Builds it.\nimport legacy from '@vitejs/plugin-legacy';\nimport { defineConfig } from \"vite\";\n\
+                      import { join } from 'node:path';\nimport tokens from './tokens';\nimport x from '@scope/kit/sub';\n";
+        assert_eq!(
+            imported_packages(config).collect::<Vec<_>>(),
+            ["@vitejs/plugin-legacy", "vite", "@scope/kit"]
         );
     }
 
@@ -482,7 +678,7 @@ mod tests {
         );
         assert!(!project.0.join(EXTENSIONS).exists());
         assert!(notes.contains(&Note::Snippet(
-            "Load it in the panel, on whatever renderer draws it".into(),
+            format!("Load the module in the panel in {PANEL}"),
             r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js"))"#.into()
         )));
 

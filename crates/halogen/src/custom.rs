@@ -16,10 +16,14 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::{Access, Authenticated};
+use laravel::http::{Json, Query, QueryInput, Request};
 use laravel::inertia::{self, props};
 use laravel::prelude::Inject;
 use laravel::routing::Router;
+use laravel::url;
+use laravel::validation::{Valid, ValidatesRequest};
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 use ts_rs::TS;
 
@@ -34,7 +38,9 @@ use crate::model_column::ModelColumn;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PanelPage};
-use crate::resource::BoxFuture;
+/// The boxed future of a write that a page's [`transaction`](CustomPage::transaction) runs, as
+/// `futures::future::BoxFuture<'a, laravel::Result<T>>` is.
+pub use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon, Width};
 use crate::table::{Column, TableColumn, column};
 
@@ -267,6 +273,7 @@ form_entry!([] HostEntry<M>);
 /// impl CustomPage for ReportsPage {
 ///     type User = User;
 ///     type Props = ReportsProps;
+///     type Query = ();
 ///
 ///     const COMPONENT: &'static str = "Reports";
 ///     const SLUG: &'static str = "reports";
@@ -276,7 +283,7 @@ form_entry!([] HostEntry<M>);
 ///         Ability::check(AdminPolicy::view_reports, Some(user), ())
 ///     }
 ///
-///     async fn props(_user: &User) -> laravel::Result<ReportsProps> {
+///     async fn props(_user: &User, _query: ()) -> laravel::Result<ReportsProps> {
 ///         Ok(ReportsProps { posts: Post::query().count().await? })
 ///     }
 /// }
@@ -286,6 +293,12 @@ form_entry!([] HostEntry<M>);
 ///
 /// A visit to the page swaps only the content: the sidebar stays mounted, as between Halogen's
 /// own pages. A schema page, which needs no Node, is a [`Page`](crate::Page).
+///
+/// The page's [`Query`](Self::Query) reads its parameters from the query string, such as the month
+/// that a calendar shows, and its `props` are a partial prop: the component reloads them alone for
+/// other parameters with `router.reload({ only: ['props'], data: { month } })`. Its
+/// [`PageHandler`]s take typed `POST`s at `{panel}/{slug}/{handler}`, as when the user drags a meetup
+/// to another day, and its [`url`](Self::url) is its typed URL.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a custom page",
     label = "no `impl halogen::custom::CustomPage` for this type",
@@ -297,6 +310,11 @@ pub trait CustomPage: Send + Sync + 'static {
 
     /// What the page component receives as `props`.
     type Props: Serialize + TS + Send;
+
+    /// The page's parameters in the query string, which [`props`](Self::props) receives: `()` for
+    /// none, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, whose fields with a
+    /// fallback fall back to it when the query string leaves them out or holds what they can't read.
+    type Query: PageQuery;
 
     /// The name that the asset module registers the page component under, as in
     /// `registerHalogenPage('Reports', ..)`.
@@ -332,8 +350,8 @@ pub trait CustomPage: Send + Sync + 'static {
     /// sees the page's item nor may open the page, which is a `403` with the denial's message.
     fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
 
-    /// What the page component receives for `user`.
-    fn props(user: &Self::User) -> impl Future<Output = laravel::Result<Self::Props>> + Send;
+    /// What the page component receives for `user` and the page's `query`.
+    fn props(user: &Self::User, query: Self::Query) -> impl Future<Output = laravel::Result<Self::Props>> + Send;
 
     /// The badge of its item for `user`, such as a count, which loads after the page: `None`, by
     /// default, for no badge, or a future of the badge, which may still find none:
@@ -360,24 +378,222 @@ pub trait CustomPage: Send + Sync + 'static {
     {
         actions
     }
+
+    /// The page's typed `POST` handlers, built on `handlers`: `handlers.add::<MoveMeetup>()`, where
+    /// `MoveMeetup` implements [`PageHandler<Self>`]. None by default.
+    fn handlers(handlers: PageHandlers<Self>) -> PageHandlers<Self>
+    where
+        Self: Sized,
+    {
+        handlers
+    }
+
+    /// Runs `write`, one of the page's header actions or handlers, in a database transaction when
+    /// `enabled`, as [`PanelPage::transaction`] says. Halogen has no database driver of its own, so a
+    /// page that writes implements it as `laravel::db::transaction(async move |_| write.await)` when
+    /// `enabled`. It runs `write` alone by default.
+    fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
+        let _ = enabled;
+        write
+    }
+
+    /// The page's absolute URL, which follows the panel's path.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel registers the page.
+    fn url() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        url::route(show::<Self>, ())
+    }
 }
 
 impl<P: CustomPage> PanelPage for P {
     type User = <P as CustomPage>::User;
 
     const SLUG: &'static str = <P as CustomPage>::SLUG;
+
+    fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
+        <P as CustomPage>::transaction(enabled, write)
+    }
+}
+
+/// The parameters of a [`CustomPage`] in the query string.
+pub trait PageQuery: Send + Sized + 'static {
+    /// Reads the parameters from `request`'s query string.
+    fn read(request: &Request) -> impl Future<Output = laravel::Result<Self>> + Send;
+}
+
+impl PageQuery for () {
+    async fn read(_request: &Request) -> laravel::Result<Self> {
+        Ok(())
+    }
+}
+
+impl<T: DeserializeOwned + QueryInput + Send + 'static> PageQuery for Query<T> {
+    async fn read(request: &Request) -> laravel::Result<Self> {
+        Ok(Self(request.query::<T>().await?))
+    }
+}
+
+/// A typed `POST` handler of the custom page `P`, at `{panel}/{slug}/{NAME}`, such as moving a meetup
+/// to the day that the user drops it on:
+///
+/// ```ignore
+/// #[laravel::input]
+/// pub struct MoveMeetupInput {
+///     pub meetup: i64,
+///     #[validate(date)]
+///     pub day: String,
+/// }
+///
+/// #[derive(Serialize, TS)]
+/// pub struct MovedMeetup { pub message: String }
+///
+/// pub struct MoveMeetup;
+///
+/// impl PageHandler<CalendarPage> for MoveMeetup {
+///     const NAME: &'static str = "move-meetup";
+///     type Input = MoveMeetupInput;
+///     type Output = MovedMeetup;
+///
+///     async fn authorize(user: &User) -> laravel::Result<Access> {
+///         Ok(Access::from(AdminPolicy::schedule_meetups(user)))
+///     }
+///
+///     async fn handle(user: &User, input: MoveMeetupInput) -> laravel::Result<MovedMeetup> { .. }
+/// }
+/// ```
+///
+/// The request carries the input as JSON, which its rules validate, as `Valid<Input>` does: invalid
+/// input is a `422` with the fields' errors. The handler runs under the page's policy and its own
+/// `authorize`, whose denial is a `403` with its message, in the page's
+/// [`transaction`](CustomPage::transaction), and answers its output as JSON, which `Output`'s
+/// TypeScript types for the component. [`url`](Self::url) is its typed URL.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a handler of the page `{P}`",
+    label = "no `impl halogen::custom::PageHandler<{P}>` for this type",
+    note = "implement `halogen::custom::PageHandler<{P}>` for `{Self}`, and add it to the page's `handlers`"
+)]
+pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
+    /// The handler's path segment under the page, in kebab case, such as `move-meetup`.
+    const NAME: &'static str;
+
+    /// What the request's JSON body holds, which its rules validate: a `#[laravel::input]` struct.
+    type Input: DeserializeOwned + ValidatesRequest + Send;
+
+    /// What the handler answers, as JSON.
+    type Output: Serialize + TS + Send;
+
+    /// Whether `user`, who may open the page, may call the handler. Everyone who may open the page
+    /// may by default.
+    fn authorize(user: &P::User) -> impl Future<Output = laravel::Result<Access>> + Send {
+        let _ = user;
+        async { Ok(Access::allow()) }
+    }
+
+    /// Handles the validated `input` for `user`.
+    fn handle(user: &P::User, input: Self::Input) -> impl Future<Output = laravel::Result<Self::Output>> + Send;
+
+    /// The handler's absolute URL, which follows the panel's path, for the component to post to.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel registers the page.
+    fn url() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        url::route(handle::<P, Self>, ())
+    }
+}
+
+/// Adds a handler's route to the router at the path it is given.
+type AddRoute = fn(&mut Router, &str);
+
+/// The typed `POST` handlers of the custom page `P`, which its
+/// [`handlers`](CustomPage::handlers) lists.
+pub struct PageHandlers<P: CustomPage> {
+    routes: Vec<(&'static str, AddRoute)>,
+    page: PhantomData<fn() -> P>,
+}
+
+impl<P: CustomPage> PageHandlers<P> {
+    /// No handlers.
+    pub fn new() -> Self {
+        Self {
+            routes: Vec::new(),
+            page: PhantomData,
+        }
+    }
+
+    /// Adds the handler `H`.
+    ///
+    /// # Panics
+    ///
+    /// When the page has a handler of the same name, or the name is `actions`, which the page's
+    /// header actions take, or isn't one kebab-case path segment.
+    #[track_caller]
+    pub fn add<H: PageHandler<P>>(mut self) -> Self {
+        let name = H::NAME;
+        assert!(
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'),
+            "the handler name `{name}` of the page `{}` isn't one kebab-case path segment",
+            P::SLUG,
+        );
+        assert!(
+            name != "actions",
+            "the handler name `actions` is the page's header actions'"
+        );
+        assert!(
+            self.routes.iter().all(|(added, _)| *added != name),
+            "the handler `{name}` is added twice to the page `{}`",
+            P::SLUG,
+        );
+        self.routes.push((name, |route, path| {
+            route.post(path, handle::<P, H>);
+        }));
+        self
+    }
+}
+
+impl<P: CustomPage> Default for PageHandlers<P> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A typed handler of a custom page, `POST {panel}/{slug}/{handler}`, under the page's policy and the
+/// handler's `authorize`, with the JSON body that the input's rules validated, in the page's
+/// transaction (see [`PageHandler`]).
+pub async fn handle<P: CustomPage, H: PageHandler<P>>(
+    panel: Inject<Panel<P::User>>,
+    Authenticated(user): Authenticated<P::User>,
+    Valid(input): Valid<H::Input>,
+) -> laravel::Result<Json<H::Output>> {
+    P::authorize(&user).await?.authorize()?;
+    H::authorize(&user).await?.authorize()?;
+    let output = <P as CustomPage>::transaction(panel.database_transactions, Box::pin(H::handle(&user, input))).await?;
+    Ok(Json(output))
 }
 
 /// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered, with the
-/// actions in its header built once.
+/// actions in its header and its handlers built once.
 pub(crate) struct RegisteredPage<P: CustomPage> {
     actions: PageActions<P>,
+    handlers: PageHandlers<P>,
 }
 
 impl<P: CustomPage> RegisteredPage<P> {
     pub(crate) fn new() -> Self {
         Self {
             actions: P::header_actions(PageActions::new()),
+            handlers: P::handlers(PageHandlers::new()),
         }
     }
 
@@ -445,27 +661,32 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         route
             .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P>)
             .middleware(HandlePrecognitiveRequests);
+        for (name, add) in &self.handlers.routes {
+            add(route, &format!("{path}/{name}"));
+        }
     }
 }
 
 /// A custom page, `GET {panel}/{slug}`, under the page's policy: its component with its title, its
 /// content's width, the actions in its header that the user may see, as `headerActions`, and the
-/// props that the page gives the user.
+/// props that the page gives the user for the query string's parameters, which a partial reload of
+/// `props` asks for alone.
 pub async fn show<P: CustomPage>(
     panel: Inject<Panel<P::User>>,
     Authenticated(user): Authenticated<P::User>,
+    request: Request,
 ) -> laravel::Result<inertia::Page> {
     P::authorize(&user).await?.authorize()?;
     let (_, actions) = panel.find_page_actions::<P>()?;
     let header_actions = actions.to_schema_for(&user).await?;
-    let props = P::props(&user).await?;
+    let query = P::Query::read(&request).await?;
     Ok(inertia::render(
         P::COMPONENT,
         props! {
             title => P::TITLE,
             maxContentWidth => P::MAX_CONTENT_WIDTH,
             headerActions => header_actions,
-            props => props,
+            props => inertia::lazy(async move || P::props(&user, query).await),
         },
     )
     .without_ssr())

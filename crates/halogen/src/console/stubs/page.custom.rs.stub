@@ -20,6 +20,7 @@ pub struct {{ page }};
 impl CustomPage for {{ page }} {
     type User = User;
     type Props = {{ name }}Props;
+    type Query = ();
 
     const COMPONENT: &'static str = "{{ name }}";
     const SLUG: &'static str = "{{ kebab }}";
@@ -29,7 +30,7 @@ impl CustomPage for {{ page }} {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
     }
 
-    async fn props(_user: &User) -> laravel::Result<{{ name }}Props> {
+    async fn props(_user: &User, _query: ()) -> laravel::Result<{{ name }}Props> {
         Ok({{ name }}Props {})
     }
 }

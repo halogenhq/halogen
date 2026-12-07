@@ -74,6 +74,7 @@ impl Widget for CategoriesMeetup {
             starts_at: None,
             venue: None,
             location: None,
+            calendar_url: None,
         })
     }
 }

@@ -329,7 +329,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
 
     next().await.assert_halogen().equals(
         "widget:next-meetup",
-        json!({ "title": null, "startsAt": null, "venue": null, "location": null }),
+        json!({ "title": null, "startsAt": null, "venue": null, "location": null, "calendarUrl": null }),
     );
 
     let place = json!({ "lat": 21.0285, "lng": 105.8542 });
@@ -337,12 +337,20 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
     create!(Meetup::factory() { title: "Rust Hanoi", venue_id: venue.id }).await?;
     create!(Meetup::factory() { title: "Held last month", starts_at: Timestamp::now() - (30 * 24).hours() }).await?;
     create!(Meetup::factory() { title: "Later", starts_at: Timestamp::now() + (60 * 24).hours() }).await?;
-    next()
-        .await
-        .assert_halogen()
-        .equals("widget:next-meetup.title", "Rust Hanoi")
+    let page = next().await.assert_halogen();
+    page.equals("widget:next-meetup.title", "Rust Hanoi")
         .equals("widget:next-meetup.venue", "The Hanoi Hub")
         .equals("widget:next-meetup.location", place);
+    // Its month on the Calendar, through the page's typed URL.
+    let calendar = page
+        .prop("widget:next-meetup.calendarUrl")
+        .and_then(Value::as_str)
+        .expect("the link to the Calendar")
+        .to_owned();
+    assert!(
+        calendar.starts_with("http://localhost/admin/calendar?month="),
+        "{calendar}"
+    );
     Ok(())
 }
 

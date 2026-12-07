@@ -147,6 +147,13 @@ impl<R: ModelResource> TableWidget<R> {
     }
 }
 
+impl<R> TableWidget<R> {
+    /// What the table reads, for a page's table rather than a widget's.
+    pub(crate) fn into_defaults(self) -> TableDefaults {
+        self.defaults
+    }
+}
+
 /// The query of the model of the resource `R`, `laravel::db::Builder<R::Model>`.
 pub type ModelQueryOf<R> = <<R as ModelResource>::Model as HasQuery>::Query;
 

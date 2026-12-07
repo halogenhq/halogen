@@ -28,7 +28,8 @@ halogen-macros = { path = "../halogen-macros", version = "0.1.0" }
 halogen-schema = { path = "../halogen-schema", version = "0.1.0" }
 laravel-rust.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# `preserve_order` keeps the keys of the host's `package.json` in their order as a generator adds its scripts.
+serde_json = { workspace = true, features = ["preserve_order"] }
 form_urlencoded = "1"
 percent-encoding = "2"
 # Only for `sqlx::types::Json`, the type of laravel-rust's JSON columns. `laravel::db` re-exports it,

@@ -1,9 +1,12 @@
+use halogen::custom::CustomPage;
+use halogen::i18n::timezone;
 use halogen::widgets::{Context, CustomWidget, Widget};
 use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::admin::dashboard::DashboardFilters;
+use crate::admin::pages::CalendarPage;
 use crate::models::{Meetup, User, Venue};
 
 /// What the `NextMeetup` component receives, which `cargo test` exports to
@@ -25,6 +28,8 @@ pub struct NextMeetupData {
     /// The venue's place, as `{ lat, lng }`.
     #[ts(type = "{ lat: number, lng: number } | null")]
     pub location: Option<Value>,
+    /// The calendar of the meetup's month.
+    pub calendar_url: Option<String>,
 }
 
 impl CustomWidget for NextMeetupData {
@@ -53,13 +58,16 @@ impl Widget for NextMeetup {
                 starts_at: None,
                 venue: None,
                 location: None,
+                calendar_url: None,
             });
         };
         let venue = match meetup.venue_id {
             Some(id) => Venue::find(id).await?,
             None => None,
         };
+        let month = meetup.starts_at.to_zoned_datetime(timezone()).date().strftime("%Y-%m");
         Ok(NextMeetupData {
+            calendar_url: Some(format!("{}?month={month}", CalendarPage::url()?)),
             title: Some(meetup.title),
             starts_at: Some(meetup.starts_at.to_string()),
             location: venue
