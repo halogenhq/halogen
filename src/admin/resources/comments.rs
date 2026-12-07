@@ -4,10 +4,10 @@ use halogen::action::{ActionGroup, Actions, BulkActionGroup, BulkActions, Delete
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
 use halogen::table::{
-    DateFilter, Group, RecordActionsPosition, RecordClick, SelectFilter, SortDirection, Tab, Table, TableDensity,
-    TextColumn, VerticalAlignment,
+    DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab, Table,
+    TableDensity, TextColumn, VerticalAlignment,
 };
-use halogen::{Badge, Color, HasOptions, Icon};
+use halogen::{Badge, Color, Icon};
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use crate::admin::navigation::Desk;
@@ -65,8 +65,8 @@ impl CommentResource {
     /// Moderators paste an exact spam phrase into the search, and moderate from the row's actions,
     /// which lead each row, on comfortable rows that read the comment's two lines, as the reader
     /// formatted them, and take a tap on a phone, where each comment is a card. A click on a row
-    /// selects it for the bulk actions, its chevron opens the whole comment under it, and a click
-    /// on a pending comment's status approves it. Spam reads in danger, wherever it shows. The
+    /// selects it for the bulk actions, its chevron opens the whole comment under it, and its status
+    /// changes right in the row, at once, as the moderator picks another. Spam reads in danger. The
     /// reader's email under their name tells a regular from a spammer who changes names, and the
     /// exact time of a comment shows on hover. The comment takes the room that the other columns
     /// leave, and its status and time stay level with its first line.
@@ -82,14 +82,8 @@ impl CommentResource {
                     .markdown()
                     .line_clamp(2)
                     .grow(),
-                TextColumn::new(Comment::status)
-                    .badge()
-                    .labels(CommentStatus::options())
-                    .colors([
-                        (CommentStatus::Approved, Color::Success),
-                        (CommentStatus::Spam, Color::Danger),
-                    ])
-                    .action::<Approve>()
+                SelectColumn::new(Comment::status)
+                    .enum_options()
                     .width("8rem")
                     .vertical_alignment(VerticalAlignment::Start),
                 TextColumn::new(Comment::created_at)
