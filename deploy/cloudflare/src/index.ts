@@ -100,7 +100,7 @@ export default {
 		// The Forge is its panel, so its home is the panel's.
 		const url = new URL(request.url);
 		if (url.pathname === "/") return Response.redirect(new URL("/admin", url), 302);
-		// One instance serves every visitor, so they all see the same demo.
-		return env.FORGE.getByName("demo").fetch(request);
+		// One instance per host serves every visitor, so they all see the same demo, and the app's URL is that host's.
+		return env.FORGE.getByName(url.host).fetch(request);
 	},
 } satisfies ExportedHandler<Env>;

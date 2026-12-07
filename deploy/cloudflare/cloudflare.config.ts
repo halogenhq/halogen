@@ -16,6 +16,8 @@ export default defineConfig({
 		name: "halogen-demo",
 		entrypoint,
 		compatibilityDate: "2026-12-07",
+		domains: ["demo.halogenhq.dev"],
+		workersDev: false,
 		env: {
 			APP_KEY: bindings.secret(),
 			FORGE: bindings.durableObject({ worker: "halogen-demo", exportName: "Forge" }),
