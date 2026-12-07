@@ -4,8 +4,8 @@ use halogen::export::{ExportAction, ExportBulkAction, ExportFormat};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{
-    DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SelectConstraint, SelectFilter, Table,
-    TernaryFilter, TextColumn, TextConstraint,
+    DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode, SelectConstraint,
+    SelectFilter, Table, TernaryFilter, TextColumn, TextConstraint,
 };
 use halogen::widgets::Widgets;
 use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
@@ -148,11 +148,11 @@ impl SubscriberResource {
         ))
     }
 
-    /// A long list, which pages by cursor so that no page counts it, with the confirmed readers who
-    /// get the newsletter first. A cursor holds the sorted columns' values, so Name sorts by the
-    /// first name and the address, which every reader has, rather than the last name, which some
-    /// lack. Staff search it by readers' email addresses, which the browser doesn't keep once they
-    /// leave the list. Its rows are striped, which keeps the eye on one reader across the row.
+    /// A long list, which counts up to 10,000 readers, with the confirmed readers who get the
+    /// newsletter first. Name sorts by the first name and the address, which every reader has,
+    /// rather than the last name, which some lack. Staff search it by part of a reader's email
+    /// address or name, which the browser doesn't keep once they leave the list. Its rows are
+    /// striped, which keeps the eye on one reader across the row.
     ///
     /// The filters sit in a sidebar beside the list, which the team collapses to read wide rows. A
     /// sponsor's report or a cleanup starts from a segment that the query builder puts together, such
@@ -216,6 +216,11 @@ impl SubscriberResource {
                     .filters(["builder"]),
             ))
             .striped()
+            // A part of an address or a name finds a reader among a million through a trigram index.
+            .search_mode(SearchMode::Trigram)
+            // The team searches and filters the list rather than reading it to its end, so the list
+            // counts its first 10,000 readers and no more, and a search narrows it to an exact count.
+            .count_limit(10_000)
             .extreme_pagination_links()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)

@@ -18,12 +18,14 @@
 - [Phones and cards](#phones-and-cards)
   - [Layouts of cards](#layouts-of-cards)
 - [Search](#search)
+  - [Search modes](#search-modes)
   - [Searching one column](#searching-one-column)
   - [Searching through a method](#searching-through-a-method)
 - [Sorting](#sorting)
 - [Grouping](#grouping)
 - [Tabs](#tabs)
 - [Pagination](#pagination)
+  - [Counting the records](#counting-the-records)
   - [Pages without a count](#pages-without-a-count)
   - [Infinite scroll](#infinite-scroll)
 - [Client-side tables](#client-side-tables)
@@ -45,7 +47,7 @@ A resource's list page shows the table that the resource's `table` method builds
 
 Columns are typed. Each one names a column of the model, such as `Post::title`, never a string, and its formatting options exist only where the value's type suits them: `date_time()` compiles on a timestamp or a date, `money("VND")` on a number, `bulleted()` on a list and `IconColumn::boolean()` on a `bool`, and any of them on another type is a compile error.
 
-A list keeps its whole query in its URL, as in `/admin/posts?search=rust&sort=-published_at,title&group=stage&filter[stage][]=draft&page=2`, so a bookmark, or a link that one colleague sends another, opens the same filtered list. Of that URL, the server reads only what the table declares, which is its searchable and sortable columns, its column searches, its sort methods, its groups, its filters and its tabs, and it ignores every other parameter.
+A list keeps its whole query in its URL, as in `/admin/posts?search=rust&sort=-published_at,title&group=stage&filter[stage][]=draft&page=2`, so a bookmark, or a link that one colleague sends another, opens the same filtered list. Of that URL, the server reads only what the table declares, which is its searchable and sortable columns, its column searches, its sort methods, its groups, its filters and its tabs, beside the page, its size and the total that a page carries (see [Counting the records](#counting-the-records)), and it ignores every other parameter.
 
 The browser remembers each user's last query of every list. Coming back to a list without a query, from the sidebar or after a save or a delete, brings that query back, while a list that loads from its address, through a bookmark or a reload, shows what the address asks for. What the browser keeps, it keeps under the user's ID: the queries of their lists, the [layouts](#the-viewers-layout) of their tables, the lists whose [polling](#empty-states-and-polling) they paused and the records they opened last. Someone else on the same browser sees none of it, and logging out erases it all.
 
@@ -493,7 +495,7 @@ impl VenueResource {
 
 ## Search
 
-A list shows its search box as soon as it has something to search. A text column joins the search with its own `searchable()`, and the table's `.searchable((Post::id, Post::slug))` adds model columns of any type, whether the table shows them or not. A computed column has no database column of its own to search, so `searchable_by([Subscriber::first_name])` names the model columns that it is searched in, and another call adds columns of another type. A text column matches the words that it contains, and any other column matches a word that parses as its type and equals its value, so `42` finds post 42.
+A list shows its search box as soon as it has something to search. A text column joins the search with its own `searchable()`, and the table's `.searchable((Post::id, Post::slug))` adds model columns of any type, whether the table shows them or not. A computed column has no database column of its own to search, so `searchable_by([Subscriber::first_name])` names the model columns that it is searched in, and another call adds columns of another type. A text column matches the words that it contains, a relationship's column the records whose related record contains them, and any other column a word that parses as its type and equals its value, so `42` finds post 42 through the key's own index, whatever else the search looks in.
 
 The search splits its input into words, and a record matches when every word, or every `"quoted phrase"`, is found in one of the searchable columns: "rust release" finds "Release notes for Rust". `.split_search_terms(false)` searches for the input as one piece instead, which The Forge's moderators need when they paste a spam phrase as it was posted. The server reads at most the first 1,000 characters of a search, and takes an input of more than 50 words as one piece. [Markdown and HTML](#markdown-and-html) columns are searched in the text that the database holds.
 
@@ -532,15 +534,141 @@ TextColumn::new(Redirect::from_path)
 # fn main() {}
 ```
 
-The box's placeholder says where the search looks, as "Search Title or Author", and `.search_placeholder("Search title, author, slug or ID")` replaces it with the table's own words: The Forge's editors paste a post's address or its ID from a link, and the posts list's placeholder tells them it takes either. The box searches half a second after the user stops typing, or after the time that `.search_debounce(Duration::from_millis(250))` sets. `.search_on_blur()` searches only when the box loses the focus or the user presses Enter, for a search that is costly for the database.
+A relationship's column searches the related table first. The list reads the keys of the related records that contain the word, up to 1,000 of them (`MAX_RELATED_MATCHES`), and keeps its records whose foreign key is one of those keys, which the foreign key's index finds. Past that many, or through a relation whose key isn't on the record, it keeps the records that have such a related record, through a subquery.
+
+The box's placeholder says where the search looks, as "Search Title or Author", and `.search_placeholder("Search text, author, slug or ID")` replaces it with the table's own words: The Forge's editors look a post up by a phrase of its text, its writer, or the address or the ID that a link gives them, and the posts list's placeholder tells them it takes any of these. The box searches half a second after the user stops typing, or after the time that `.search_debounce(Duration::from_millis(250))` sets. `.search_on_blur()` searches only when the box loses the focus or the user presses Enter, for a search that is costly for the database.
+
+### Search modes
+
+`.search_mode(SearchMode::..)` sets how the search finds its words in the text columns, and with it which index the database reads. In every mode, the relationship columns and the columns of other types match as above.
+
+| `SearchMode` | A word matches | Suits |
+|---|---|---|
+| `Contains` | Text that contains it, through `LIKE`, which reads every row: the default | Tables of up to some hundred thousand records |
+| `Trigram` | Text that contains it, through a trigram index on PostgreSQL | Large tables searched by part of a word, such as an address or a name |
+| `FullText` | A word of the text, through a full-text index, the most relevant records first | Long text searched by its words, such as articles |
+| `Engine` | A record that the model's search engine finds | Models that a search engine already indexes |
+
+**`Trigram`** matches on PostgreSQL through `immutable_unaccent(column)`, `unaccent` marked immutable, which an index may call where `unaccent` itself can't be. A `gin_trgm_ops` index of the `pg_trgm` extension over the same expression then finds the rows that contain a word without reading every row. MySQL, MariaDB and SQLite have no trigram index, and match as `Contains` does. The Forge's support staff find a reader among a million by part of their address or their name, through a migration like this one. PostgreSQL builds an index with no schema on its search path, so the function names `unaccent`'s schema:
+
+```rust,standalone_crate
+use laravel::db::{AnyTransaction, Driver};
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    if tx.driver() != Driver::Postgres {
+        return Ok(());
+    }
+    for statement in [
+        "CREATE EXTENSION IF NOT EXISTS pg_trgm",
+        "CREATE OR REPLACE FUNCTION immutable_unaccent(text) RETURNS text \
+         LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT \
+         AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$",
+        "CREATE INDEX subscribers_email_trigram ON subscribers \
+         USING gin (immutable_unaccent(email) gin_trgm_ops)",
+    ] {
+        tx.query(statement).statement().await?;
+    }
+    Ok(())
+}
+# fn main() {}
+```
+
+A column `without_search_folding()` matches its exact text, which an index of the folded text can't find, so it reads every row as in `Contains`.
+
+**`FullText`** finds each word, or each quoted phrase, in a full-text index of the table's searchable text columns, which matches a word's other forms as the language has them, so "releases" finds "Release notes". The words have to be in the index, the relationship columns and the other columns match as usual, and a record matches when either finds it: "linh tran" finds Linh Tran's posts by their author, and a post's ID finds the post. While the user hasn't picked a sort, the most relevant records come first, and a sort that the user picks orders them instead. A column's own box searches that column as `Contains` does. Each database reads its own index:
+
+- **PostgreSQL** reads the search with `websearch_to_tsquery` in the text search configuration that `.search_language("english_unaccent")` names, `english` unless set, against an index that `full_text([..]).language(..)` creates in the same configuration over the table's searchable text columns, in the order in which the table names them. A configuration that maps the words through `unaccent` ignores accents.
+- **MySQL and MariaDB** read it with `MATCH .. AGAINST` in boolean mode, against a `FULLTEXT` index over the same columns, in the same order. A word that InnoDB's index leaves out, a stop word or a word under three characters, isn't required. InnoDB's index holds committed rows alone, so a test that runs in a transaction that never commits finds no record through it.
+- **SQLite** reads it in an FTS5 table named after the model's table, as `posts_fts`, whose `content` is the model's table and whose `content_rowid` is its key, kept in step with it by triggers. Its `unicode61` tokenizer with `remove_diacritics 2` ignores case and accents. A full-text table on SQLite never searches its text with `LIKE`.
+
+The posts list searches its articles in full, and finds a post by its writer, its address or its ID:
+
+```rust,standalone_crate
+# use app::models::Post;
+use halogen::table::{SearchMode, Table};
+
+# fn table(table: Table<Post>) -> Table<Post> {
+table
+    .searchable((Post::id, Post::slug, Post::excerpt, Post::content))
+    .search_mode(SearchMode::FullText)
+    .search_language("english_unaccent")
+# }
+# fn main() {}
+```
+
+Its index, on each database:
+
+```rust,standalone_crate
+use laravel::db::{AnyTransaction, Driver};
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    let columns = ["title", "slug", "excerpt", "content"];
+    match tx.driver() {
+        Driver::Postgres => {
+            for statement in [
+                "CREATE TEXT SEARCH CONFIGURATION english_unaccent (COPY = english)",
+                "ALTER TEXT SEARCH CONFIGURATION english_unaccent \
+                 ALTER MAPPING FOR hword, hword_part, word WITH unaccent, english_stem",
+            ] {
+                tx.query(statement).statement().await?;
+            }
+            tx.schema()
+                .alter("posts", |table| {
+                    table.full_text(columns).language("english_unaccent");
+                })
+                .await
+        }
+        Driver::MySql | Driver::MariaDb => {
+            tx.schema()
+                .alter("posts", |table| {
+                    table.full_text(columns);
+                })
+                .await
+        }
+        Driver::Sqlite => {
+            for statement in [
+                "CREATE VIRTUAL TABLE posts_fts USING fts5(title, slug, excerpt, content, content = 'posts', \
+                 content_rowid = 'id', tokenize = 'unicode61 remove_diacritics 2')",
+                "CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts BEGIN \
+                 INSERT INTO posts_fts (rowid, title, slug, excerpt, content) \
+                 VALUES (new.id, new.title, new.slug, new.excerpt, new.content); END",
+                "CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts BEGIN \
+                 INSERT INTO posts_fts (posts_fts, rowid, title, slug, excerpt, content) \
+                 VALUES ('delete', old.id, old.title, old.slug, old.excerpt, old.content); END",
+                "CREATE TRIGGER posts_fts_update AFTER UPDATE ON posts BEGIN \
+                 INSERT INTO posts_fts (posts_fts, rowid, title, slug, excerpt, content) \
+                 VALUES ('delete', old.id, old.title, old.slug, old.excerpt, old.content); \
+                 INSERT INTO posts_fts (rowid, title, slug, excerpt, content) \
+                 VALUES (new.id, new.title, new.slug, new.excerpt, new.content); END",
+                "INSERT INTO posts_fts (posts_fts) VALUES ('rebuild')",
+            ] {
+                tx.query(statement).statement().await?;
+            }
+            Ok(())
+        }
+    }
+}
+# fn main() {}
+```
+
+Relevance is no column that a cursor can hold, so a full-text table that pages by cursor, or scrolls infinitely, stops the panel's boot.
+
+**`Engine`** hands the search to the search engine of a model that laravel-rust's search sets up, a `#[model(searchable)]` model that implements `Searchable`. The list reads up to 1,000 of the keys that the engine finds (`MAX_ENGINE_RESULTS`) and keeps those that its own query keeps, within the resource's scope, the tab and the filters, in the list's sort, so the engine never shows a user a record that the list wouldn't. When the engine finds more, the list's total counts those first keys alone and reads as that many and more, and a line under the table asks the user to refine the search. The mode comes with Halogen's `search` feature, off by default, beside laravel-rust's own `search` feature:
+
+```toml
+[dependencies]
+halogen = { git = "https://github.com/halogenhq/halogen", features = ["search"] }
+```
+
+The resource macro writes the engine's search only for a `table` that names `SearchMode::Engine` itself: without the feature, such a resource doesn't compile, and the panel refuses to boot when the mode comes from anywhere else. The Forge keeps no search engine, so none of its lists searches this way.
 
 ### Searching one column
 
-`searchable_individually()` gives a column a box of its own beside the list's, named after the column, as "Search Email", which searches that column alone and goes into the URL as `search_columns[email]=..`. The server takes such a search only for a column that the user sees and that is searchable this way. The column stays in the list's search as well, unless `without_global_search()` keeps it to its own box. The Forge's support staff look a reader up by the address in a bounce, or by the name a reader signs with, and never want either to find the other, so the subscribers list gives each its own box (see [Pagination](#pagination)).
+`searchable_individually()` gives a column a box of its own beside the list's, named after the column, as "Search Email", which searches that column alone and goes into the URL as `search_columns[email]=..`. The server takes such a search only for a column that the user sees and that is searchable this way. The column stays in the list's search as well, unless `without_global_search()` keeps it to its own box. A column's box finds what the text contains, through the trigram index in a `Trigram` table. The Forge's support staff look a reader up by the address in a bounce, or by the name a reader signs with, and never want either to find the other, so the subscribers list gives each its own box (see [Pagination](#pagination)).
 
 ### Searching through a method
 
-`.search_using("full_text")` hands the list's search to the resource's method marked `#[search("full_text")]`, as `fn full_text(query: Builder<Post>, user: &User, search: &str) -> Builder<Post>`, for a search in something that no column's text holds, such as a full-text index. The method gets the whole search, the searchable columns play no part in it, and the placeholder names no column. The list shows its search box for the method even when no column is searchable, and the columns' own boxes go on searching their columns. The panel refuses to boot when the table names a method that the resource doesn't mark, or the resource marks one that the table doesn't name.
+`.search_using("full_text")` hands the list's search to the resource's method marked `#[search("full_text")]`, as `fn full_text(query: Builder<Post>, user: &User, search: &str) -> Builder<Post>`, for a search that no mode covers, such as one in a column's JSON or through a database function of the application's own. The method is what the modes are built on: it gets the whole search, as the modes do, and adds its own conditions to the list's query. The searchable columns play no part in it, and the placeholder names no column. The list shows its search box for the method even when no column is searchable, and the columns' own boxes go on searching their columns. The panel refuses to boot when the table names a method that the resource doesn't mark, when the resource marks one that the table doesn't name, and when the table sets a `search_mode` beside the method, which would go unused.
 
 A [client-side table](#client-side-tables) searches in the browser, by rules of its own.
 
@@ -763,12 +891,29 @@ The pager offers the previous and the next page, a button for each page near the
 
 `.without_pagination()` puts every record on one page, without page sizes, for a table that only ever holds a few records. That page also holds no more records than a selection may, and when more records match, previous and next page past them. A table on one page pages by no cursor, so `cursor_paginate()` or `infinite_scroll()` after `without_pagination()` stops the panel's boot.
 
-The Forge's subscribers run to many pages, so their list links to its first and last pages, where support finds the earliest readers and the latest. Not every reader gives a last name, so the name column sorts by first name and then by the email address, which every reader has, and is searched in both names. Support has a search box for the address and another for the name. The rows are striped to keep the eye on one reader, and since staff search the list by readers' email addresses, it remembers no query and keeps no saved views:
+### Counting the records
+
+A table that pages by number counts the records that its query matches, with a `count(*)` that runs at the same time as the page's own query. A page that the pager turns to carries the list's total in its URL, as `total=1250`, and the server takes it rather than counting again, so turning the pages of a long list costs one query each. It counts again when the page comes back shorter than the total says, as when records were deleted meanwhile, and for each of the last pages, below. The browser doesn't keep the total in the query that it [remembers](#introduction), so a list that the user comes back to counts afresh.
+
+The last pages of a list that sorts by its columns alone come from its far end: when a page lies in the second half, the server reads the list in the reverse order, skips the records after the page rather than those before it, and puts the page's records back in the list's order, so the last page loads as fast as the first. The posts list's last page holds The Forge's oldest posts, which editors open to bring an old article up to date.
+
+`.count_limit(10_000)` counts at most that many records, as `SELECT count(*) FROM (SELECT … LIMIT 10001)` on every database, which stops reading once the count passes the limit. Past it, the summary reads "Showing 1 to 50 of 10000+ results", the pager offers previous and next beside the current page's number, without the page buttons, the "Go to page" field or a last page, and the list doesn't offer to [select every matching record](#selecting-records). Below it, the count is exact, so a search or a filter that narrows the list shows its exact total and every page again. A table that pages without a count has nothing to limit, so `count_limit` beside `simple_paginate()`, `cursor_paginate()`, `infinite_scroll()` or `without_pagination()` stops the panel's boot.
+
+Which way to count depends on how the list is used:
+
+| The list | Pages |
+|---|---|
+| Up to some hundred thousand records, or one that users read to its end | By number, counted exactly: the default |
+| Millions of records that users search and filter rather than read through | By number, up to `count_limit` |
+| Records that users read from the top, such as the latest, and seldom far | `simple_paginate()`, without a count |
+| A feed that users page or scroll through deeply, in the order of its columns | `cursor_paginate()` or `infinite_scroll()`, without a count |
+
+The Forge's subscribers run to a million readers, whom support finds by part of an address or a name, and whom the team narrows with filters and segments rather than reads through, so the list counts its first 10,000 readers and no more, and links to its first page, and to its last once a search or a filter brings it under that count. Not every reader gives a last name, so the name column sorts by first name and then by the email address, which every reader has, and is searched in both names. Support has a search box for the address and another for the name, which trigram indexes answer (see [Search modes](#search-modes)). The rows are striped to keep the eye on one reader, and since staff search the list by readers' email addresses, it remembers no query and keeps no saved views:
 
 ```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{SearchMode, Table, TextColumn};
 
 use crate::models::{Subscriber, SubscriberPolicy};
 
@@ -793,6 +938,8 @@ impl SubscriberResource {
                 TextColumn::new(Subscriber::created_at).label("Subscribed").date().sortable(),
             ))
             .striped()
+            .search_mode(SearchMode::Trigram)
+            .count_limit(10_000)
             .extreme_pagination_links()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
@@ -805,13 +952,13 @@ impl SubscriberResource {
 
 ### Pages without a count
 
-Counting a large table's records is slow in itself, so three modes page without a count:
+Three modes page without counting the records at all:
 
 - `.simple_paginate()` offers previous and next alone, and reads one record more than the page shows to know whether a next page exists. With `extreme_pagination_links`, it links to the first page only, as it knows of no last page.
 - `.cursor_paginate()` offers previous and next alone too, but pages after a cursor rather than an offset, so a distant page loads as fast as the first. The Forge's talks page through their reviews like this, in the Reviews relation manager.
 - `.infinite_scroll()` pages by cursor as well, and loads the next page when the end of the list comes into view (see [Infinite scroll](#infinite-scroll)).
 
-A cursor holds the values of the sorted columns, which can't be `NULL`. A table that pages by cursor therefore sorts only by columns that never hold `NULL`, `sortable_by`'s and the default sort's included, and never by a `count` or a `Sort::using` method, and it groups only by such columns, as [Grouping](#grouping) explains. Any other sort or group stops the panel's boot with an error that names it and its column. A list without a total doesn't offer to [select every matching record](#selecting-records).
+A cursor holds the values of the sorted columns, which can't be `NULL`. A table that pages by cursor therefore sorts only by columns that never hold `NULL`, `sortable_by`'s and the default sort's included, and never by a `count`, a `Sort::using` method or a [full-text search's](#search-modes) relevance, and it groups only by such columns, as [Grouping](#grouping) explains. Any other sort or group stops the panel's boot with an error that names it and its column. A list without a total doesn't offer to [select every matching record](#selecting-records).
 
 ### Infinite scroll
 
@@ -829,7 +976,7 @@ The browser can't do all that the server does, so the panel refuses to boot when
 
 - a group;
 - a sort through a `Sort::using` method, or through columns other than the column's own, as a computed column's `sortable_by` sorts;
-- a search through `search_using`, or in a model column that no column of the table shows;
+- a search through `search_using`, in a [mode](#search-modes) other than `Contains`, or in a model column that no column of the table shows;
 - pages by cursor, as `cursor_paginate` or `infinite_scroll` after it ask for;
 - a `max_selectable_records` above the row cap, which is the 1,000 records that a client-side table sends at most.
 
@@ -902,7 +1049,7 @@ The rows' checkboxes select them for the bulk actions, and a record has a checkb
 
 A selection is either the rows that the user ticked, on any pages, or every record that the list matches except the rows that the user has unticked since. A change of the search, a column search, a filter or the tab empties it. Once a row is selected, the [selection bar](actions.md#the-selection-bar) floats over the table and leaves the rows where they are. It stays in sight at the table's top while the page scrolls, or at the bottom of the screen on a phone or a touch screen. It counts the selection, as "498 of 500 comments matching are selected." once two rows are unticked from every match, offers to extend the selection to every record that the list matches, and shows two or three bulk actions as buttons and any others in a "More actions" menu.
 
-A bulk action runs on at most 1,000 records, or the number that `.max_selectable_records(500)` sets, and refuses a larger selection outright. The bar offers every matching record only when the list knows its total, which a table that [pages without a count](#pages-without-a-count) doesn't, and that total fits under the limit. A run sends such a selection as every match except the unticked rows, and the server resolves it against the list's search, column searches, filters and tab, within the resource's scope and under the same limit (see [Bulk actions](actions.md#bulk-actions)). `.select_current_page_only()` takes the offer away, so a selection holds the rows ticked page by page.
+A bulk action runs on at most 1,000 records, or the number that `.max_selectable_records(500)` sets, and refuses a larger selection outright. The bar offers every matching record only when the list knows its exact total, which neither a table that [pages without a count](#pages-without-a-count) nor one past its [count limit](#counting-the-records) does, and that total fits under the limit. A run sends such a selection as every match except the unticked rows, and the server resolves it against the list's search, column searches, filters and tab, within the resource's scope and under the same limit (see [Bulk actions](actions.md#bulk-actions)). `.select_current_page_only()` takes the offer away, so a selection holds the rows ticked page by page.
 
 `.selectable()` gives the rows checkboxes on a table without bulk actions too, for the record actions that read the selection through [`access_selected_records`](actions.md#actions-that-read-the-selection). An editor at The Forge copies a post's category to the posts selected beside it this way.
 

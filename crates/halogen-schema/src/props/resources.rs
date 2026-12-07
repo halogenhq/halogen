@@ -57,6 +57,10 @@ pub struct ResourcesIndexProps {
     /// The table's search, sort, group, filters, tab and page.
     #[serde(default)]
     pub query: TableQuery,
+    /// Whether the search engine found more records than the list reads of it, so that the search
+    /// should be refined.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub search_capped: bool,
     /// What the custom filters that the query sets keep, by filter name, as their `indicators`
     /// say: none for a filter without them, whose chip shows its label.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

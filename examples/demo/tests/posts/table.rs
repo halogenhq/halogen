@@ -1,4 +1,6 @@
-//! The posts table: its columns and their formats, its search, its sorts and its filters.
+//! The posts table: its columns and their formats, its search, its sorts, its pages and its filters.
+
+use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
 use app::models::{Category, Comment, Post, Role, Stage, User};
@@ -178,39 +180,49 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
 }
 
 #[laravel::test]
-async fn each_word_of_the_search_matches_one_of_the_searchable_columns(app: Application) -> laravel::Result<()> {
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
+)]
+async fn a_search_finds_the_posts_whose_text_holds_each_of_its_words(app: Application) -> laravel::Result<()> {
     let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
     let rusty = create!(User::factory() { name: "Rusty Quill", email: "rusty@example.test" }).await?;
     let notes = create!(Post::factory() { user: &editor, title: "Release notes for Rust" }).await?;
     let by_rusty = create!(Post::factory() { user: &rusty, title: "Release party" }).await?;
     let tips = create!(Post::factory() { user: &editor, title: "Rust tips" }).await?;
     let party = create!(Post::factory() { user: &editor, title: "Launch party" }).await?;
+    let teaser = create!(Post::factory() {
+        user: &editor,
+        title: "Cargo workspaces",
+        excerpt: "How a release of the Rust package manager splits a project",
+    })
+    .await?;
 
-    app.halogen()
-        .search("rust   release")
-        .index::<PostResource>()
-        .acting_as(&editor)
+    let found = |search: &'static str| app.halogen().search(search).index::<PostResource>().acting_as(&editor);
+    // The text is the title, the slug, the excerpt and the content.
+    found("rust   release")
         .await
         .assert_halogen()
         .equals("resource.table.searchable", true)
+        .equals("resource.table.searchMode", "fullText")
         .assert_count_table_records(2)
-        .assert_can_see_table_records([notes.id, by_rusty.id])
-        .assert_can_not_see_table_records([tips.id, party.id]);
-    app.halogen()
-        .search(r#""party" launch"#)
-        .index::<PostResource>()
-        .acting_as(&editor)
+        .assert_can_see_table_records([notes.id, teaser.id])
+        .assert_can_not_see_table_records([by_rusty.id, tips.id, party.id]);
+    found(r#""party" launch"#)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
         .assert_can_see_table_records([party.id]);
+    // The author's name holds no word of the text: "Rusty" finds Rusty Quill's posts, and no other.
+    found("rusty")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([by_rusty.id]);
 
     // A quoted phrase is searched as a whole.
     let train = create!(Post::factory() { user: &editor, title: "The rust release train" }).await?;
-    app.halogen()
-        .search(r#""rust release""#)
-        .index::<PostResource>()
-        .acting_as(&editor)
+    found(r#""rust release""#)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -220,6 +232,57 @@ async fn each_word_of_the_search_matches_one_of_the_searchable_columns(app: Appl
 }
 
 #[laravel::test]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
+)]
+async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_chosen(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    create!(Post::factory() {
+        user: &editor,
+        title: "Ownership in practice",
+        excerpt: "A borrow checker story",
+        content: "<p>Lifetimes, then traits.</p>",
+    })
+    .await?;
+    create!(Post::factory() {
+        user: &editor,
+        title: "Borrow checker errors, explained",
+        excerpt: "Every borrow checker error that the borrow checker shows",
+        content: "<p>The borrow checker, borrow by borrow.</p>",
+    })
+    .await?;
+
+    let search = || app.halogen().search("borrow checker");
+    let page = search()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(
+        titles(&page),
+        ["Borrow checker errors, explained", "Ownership in practice"]
+    );
+    let page = search()
+        .sort(Post::title, SortDirection::Desc)
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(
+        titles(&page),
+        ["Ownership in practice", "Borrow checker errors, explained"]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
+)]
 async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     let first = create!(Post::factory() { user: &editor, title: "First post" }).await?;
@@ -595,7 +658,11 @@ async fn a_moderators_author_filter_offers_no_one(app: Application) -> laravel::
 #[laravel::test]
 #[cfg_attr(
     feature = "sqlite",
-    ignore = "SQLite's `like` folds the case of ASCII letters only, until U23"
+    ignore = "FTS5 keeps Đ a letter of its own, and SQLite's `like` folds the case of ASCII letters only, until U23"
+)]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
 )]
 async fn the_search_ignores_case_and_accents_in_vietnamese_titles_and_names(app: Application) -> laravel::Result<()> {
     let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
@@ -719,6 +786,58 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
         .equals("query.sort", json!([{ "name": "title", "descending": true }]))
         .equals("query.perPage", 25)
         .equals("query.search", "the");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_last_pages_come_in_the_lists_order_and_a_visit_that_carries_the_total_counts_nothing(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    for number in 1..=23 {
+        create!(Post::factory() { user: &editor, title: format!("Post {number:02}") }).await?;
+    }
+    let queries = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&queries);
+    laravel::db::listen(move |query| seen.lock().unwrap().push(query.sql.to_lowercase()));
+    let counts = || {
+        std::mem::take(&mut *queries.lock().unwrap())
+            .iter()
+            .filter(|sql| sql.contains("count(") && sql.contains("posts"))
+            .count()
+    };
+    let page = async |pairs: &[(&str, &str)]| {
+        app.halogen()
+            .query([("sort", "title"), ("per_page", "10")])
+            .query(pairs.iter().copied())
+            .index::<PostResource>()
+            .acting_as(&editor)
+            .await
+            .assert_halogen()
+    };
+
+    // The last page lies in the second half of the order, which it reads from the end.
+    let last = page(&[("page", "3")]).await;
+    assert_eq!(titles(&last), ["Post 21", "Post 22", "Post 23"]);
+    last.equals("records.total", 23).equals("records.last_page", 3);
+    let second = page(&[("page", "2")]).await;
+    assert_eq!(titles(&second)[0], "Post 11");
+    counts();
+
+    // A visit to another page carries the total, which the list doesn't count again, but for a
+    // page that it reads from the end, which a changed total would shift.
+    let carried = page(&[("page", "2"), ("total", "23")]).await;
+    assert_eq!(titles(&carried)[0], "Post 11");
+    assert_eq!(counts(), 0);
+    let carried = page(&[("page", "3"), ("total", "40")]).await;
+    assert_eq!(titles(&carried), ["Post 21", "Post 22", "Post 23"]);
+    carried.equals("records.total", 23);
+    assert_eq!(counts(), 1);
+    // A total that the posts no longer match is counted again when the page comes back short.
+    let stale = page(&[("page", "1"), ("total", "3")]).await;
+    assert_eq!(titles(&stale).len(), 10);
+    stale.equals("records.total", 23);
+    assert_eq!(counts(), 1);
     Ok(())
 }
 

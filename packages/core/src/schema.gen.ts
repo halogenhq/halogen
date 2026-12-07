@@ -280,6 +280,11 @@ groups?: Array<RecordGroup> | null,
  */
 query: TableQuery,
 /**
+ * Whether the search engine found more records than the list reads of it, so that the search
+ * should be refined.
+ */
+searchCapped?: boolean,
+/**
  * What the custom filters that the query sets keep, by filter name, as their `indicators`
  * say: none for a filter without them, whose chip shows its label.
  */
@@ -9246,6 +9251,10 @@ searchDebounce?: number | null,
  */
 searchOnBlur?: boolean,
 /**
+ * How the search matches the searchable columns, when not by the text that they contain.
+ */
+searchMode?: SearchMode,
+/**
  * The groups that the user may group the records by, `group=name`, each of which keeps its
  * records together under a row of its own.
  */
@@ -9299,6 +9308,11 @@ withoutPagination?: boolean,
  * Whether the pages' links lead to the first and the last page as well.
  */
 extremePaginationLinks?: boolean,
+/**
+ * The most records that the list counts: past it, the total reads as this many and more, and
+ * the list has no last page.
+ */
+countLimit?: number | null,
 /**
  * Whether the list pages by cursor and loads the next page as its end scrolls into view, the
  * records of each joining those above them.
@@ -9646,6 +9660,11 @@ filters: Array<string>, };
  * How much room a table's rows take.
  */
 export type TableDensity = "compact" | "comfortable";
+
+/**
+ * How a table's search matches the searchable columns (D41).
+ */
+export type SearchMode = "contains" | "trigram" | "fullText" | "engine";
 
 /**
  * Where a table's column manager opens.

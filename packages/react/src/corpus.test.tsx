@@ -218,6 +218,7 @@ function ListPage({ scene: { resource, records, props } }: { scene: ListScene })
             query={query}
             groups={props?.groups}
             tabCounts={props?.tabCounts}
+            searchCapped={props?.searchCapped}
         />
     );
 }

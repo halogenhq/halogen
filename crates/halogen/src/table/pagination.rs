@@ -49,6 +49,7 @@ pub(super) struct Pagination {
     paginated: bool,
     extreme_links: bool,
     client_side: bool,
+    pub(super) count_limit: Option<u64>,
     pub(super) max_selectable_records: u64,
     pub(super) select_current_page_only: bool,
 }
@@ -63,6 +64,7 @@ impl Default for Pagination {
             paginated: true,
             extreme_links: false,
             client_side: false,
+            count_limit: None,
             max_selectable_records: MAX_SELECTABLE_RECORDS,
             select_current_page_only: false,
         }
@@ -308,6 +310,7 @@ impl<M: 'static> Table<M> {
         table.extreme_pagination_links = pagination.extreme_links;
         table.infinite_scroll = pagination.mode == PaginationMode::Infinite;
         table.client_side = pagination.client_side;
+        table.count_limit = pagination.count_limit;
     }
 }
 

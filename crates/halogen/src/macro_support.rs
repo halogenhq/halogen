@@ -23,7 +23,9 @@ pub use crate::resource::{
 };
 pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::filters::select_filter::option_text;
-pub use crate::table::search::{contains_pattern, quote_identifier};
+pub use crate::table::search::{
+    contains_pattern, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query, quote_identifier,
+};
 pub use crate::trace::Trace;
 
 use laravel::auth::Authenticatable;

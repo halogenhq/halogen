@@ -1,8 +1,8 @@
-import type { Exporter, ExportFormat, Records } from '@halogenhq/core';
+import type { Exporter, ExportFormat, Records, Resource } from '@halogenhq/core';
+import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
-import { recordsTotal } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -19,10 +19,13 @@ import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
 /** The query string parameters of the list that an export leaves out, as it holds every matching record. */
-const PAGING = ['page', 'per_page', 'cursor'];
+const PAGING = ['page', 'per_page', 'cursor', 'total'];
 
 /** The names of the kinds of file, as the dialog offers them. */
-const FORMATS: Record<ExportFormat, string> = { csv: 'CSV', xlsx: 'Excel (XLSX)' };
+const FORMATS: Record<ExportFormat, string> = {
+    csv: 'CSV',
+    xlsx: 'Excel (XLSX)',
+};
 
 type Props = {
     exporter: Exporter;
@@ -50,14 +53,17 @@ type Props = {
 export function ExportDialog({ exporter, url, label, keys, except, count, open, onOpenChange }: Props) {
     const t = useTranslator();
     const id = useId();
-    const { url: pageUrl, props } = usePage<{ records?: Records }>();
+    const { url: pageUrl, props } = usePage<{
+        records?: Records;
+        resource?: Resource;
+    }>();
     const [columns, setColumns] = useState(() =>
         exporter.columns.filter((column) => column.isSelected).map((column) => column.name),
     );
     const [format, setFormat] = useState<ExportFormat>(exporter.formats[0] ?? 'csv');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
-    const rows = count ?? (props.records ? recordsTotal(props.records) : null);
+    const rows = count ?? (props.records ? recordsTotal(props.records, props.resource?.table.countLimit) : null);
 
     const check = (name: string, on: boolean) =>
         // The file keeps the export's order of its columns, whatever order the user checks them in.

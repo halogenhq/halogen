@@ -13,6 +13,10 @@ categories.workspace = true
 [lib]
 proc-macro = true
 
+[features]
+# `SearchMode::Engine`, whose search the generated code runs through `laravel::search`.
+search = []
+
 [dependencies]
 proc-macro2 = "1"
 quote = "1"
