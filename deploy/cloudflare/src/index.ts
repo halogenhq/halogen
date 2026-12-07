@@ -62,6 +62,8 @@ export class Forge extends DurableObject<Env> {
 					APP_URL: origin,
 					SESSION_SECURE_COOKIE: "true",
 					TRUSTED_PROXIES: "*",
+					DEMO_LOGIN_EMAIL: "test@example.com",
+					DEMO_LOGIN_PASSWORD: "password",
 				},
 			});
 		}
