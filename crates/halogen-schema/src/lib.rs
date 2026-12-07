@@ -437,6 +437,10 @@ pub struct Table {
     /// The sort of a list whose query asks for none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_sort: Option<DefaultSort>,
+    /// The levels of the default sort after `defaultSort`, which order the records that it orders
+    /// alike, in turn.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub default_sort_then: Vec<DefaultSort>,
     /// Whether the create page offers "Create & create another".
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub create_another: bool,
@@ -444,6 +448,32 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
+    /// The labels that the search input's default placeholder names, in order, when they aren't
+    /// those of the columns marked `searchable`: the table also searches model columns that no
+    /// column shows, or, empty, it searches through a method of the resource's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_labels: Option<Vec<String>>,
+    /// The search input's placeholder, in the place of the default that names the searched columns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_placeholder: Option<String>,
+    /// How long the search input waits after the last keystroke before it searches, in
+    /// milliseconds: 500 without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_debounce: Option<u64>,
+    /// Whether the search input searches only as it loses the focus or the user presses Enter,
+    /// rather than as the user types.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub search_on_blur: bool,
+    /// The groups that the user may group the records by, `group=name`, each of which keeps its
+    /// records together under a row of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<TableGroup>,
+    /// The group of a list whose query names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_group: Option<DefaultSort>,
+    /// The tab that is open until the user opens another, rather than the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_tab: Option<String>,
     /// The import that writes the list's records from a CSV file, which the built-in `import` action
     /// opens wherever the resource places it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -649,6 +679,32 @@ pub struct TableTab {
     /// Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub badge_count: bool,
+    /// The color of the tab's badge, gray without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge_color: Option<Color>,
+}
+
+/// A group that a table's records may be grouped by: its records follow each other, in the group's
+/// order, under a row that names their group.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TableGroup {
+    /// The group's value in the `group` query string.
+    pub name: String,
+    /// The group's text in the list's grouping control, as in "Stage".
+    pub label: String,
+    /// Whether each group's row collapses and expands its records.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub collapsible: bool,
+    /// Whether the groups are days, whose titles are ISO 8601 dates that the renderer shows in the
+    /// panel's locale.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub date: bool,
+    /// Whether choosing the group orders the groups from the highest value down, as the days of a
+    /// queue newest first.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub descending: bool,
 }
 
 /// Where a table shows its filters.
@@ -697,11 +753,12 @@ pub enum RecordActionsPosition {
     BeforeCells,
 }
 
-/// The column a table is sorted by when its query asks for no sort, and the direction.
+/// A column a table is sorted by when its query asks for no sort, or the group it is grouped by
+/// when its query names none, and the direction.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct DefaultSort {
-    /// The name of the column the table is sorted by.
+    /// The name of the column the table is sorted by, or of the group.
     pub column: String,
     /// Whether the sort runs from the highest value down.
     pub descending: bool,
@@ -736,6 +793,9 @@ pub struct Column {
     pub sortable: bool,
     /// Whether the table's search looks in the column.
     pub searchable: bool,
+    /// Whether the column has a search of its own under its header, `search_columns[name]=..`.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub searchable_individually: bool,
     /// Whether the user can hide and show the column.
     pub toggleable: bool,
     /// The props of every column that the table lays out, as [`ColumnBase`] describes them.
@@ -898,6 +958,7 @@ mod tests {
                     label: "Verified".into(),
                     icon: None,
                     badge_count: true,
+                    badge_color: None,
                 }],
                 filters_layout: Some(FiltersLayout::AboveContent),
                 filters_form_columns: Some(Breakpoints {

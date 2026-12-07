@@ -19,6 +19,7 @@
   - [Layouts of cards](#layouts-of-cards)
 - [Search](#search)
 - [Sorting](#sorting)
+- [Grouping](#grouping)
 - [Pagination](#pagination)
 - [Tabs](#tabs)
 - [Empty states and polling](#empty-states-and-polling)
@@ -34,25 +35,25 @@
 
 ## Introduction
 
-Each resource builds the table of its list page in its `table` method. The table holds the columns and everything around them: the [filters](filters.md), the tabs, the search, the sort and the pagination. `columns` accepts a tuple of up to 32 columns, in any mix of kinds, or an array or a `Vec` of columns of one kind. Every call appends its columns to those declared before it, and so do [`column_group`](#column-groups-and-headers) and [`columns_layout`](#layouts-of-cards).
+Each resource builds the table of its list page in its `table` method. The table holds the columns and everything around them: the [filters](filters.md), the tabs, the search, the sort, the groups and the pagination. `columns` accepts a tuple of up to 32 columns, in any mix of kinds, or an array or a `Vec` of columns of one kind. Every call appends its columns to those declared before it, and so do [`column_group`](#column-groups-and-headers) and [`columns_layout`](#layouts-of-cards).
 
 A column names a typed column of the model, such as `Post::title`, and never a string. Its formatting options exist only for the value types they fit: `date_time()` compiles on a timestamp or a date, `money("VND")` on a number, `bulleted()` on a list and `IconColumn::boolean()` on a `bool`, and each fails to compile on any other type.
 
-The URL carries the list's whole query, as in `/admin/posts?search=rust&sort=-published_at&filter[stage][]=draft&page=2`, so a bookmark or a link that one colleague sends another opens the same filtered list. The server takes from the URL only what the table declares, which is its searchable and sortable columns, its filters and its tabs, and disregards every other parameter.
+The URL carries the list's whole query, as in `/admin/posts?search=rust&sort=-published_at,title&group=stage&filter[stage][]=draft&page=2`, so a bookmark or a link that one colleague sends another opens the same filtered list. The server takes from the URL only what the table declares, which is its searchable and sortable columns, its sort methods, its groups, its filters and its tabs, and disregards every other parameter.
 
 The browser also keeps each user's last query on every list. A user who returns to a list without a query, through the sidebar or after a save or a delete, finds that query restored, while a list opened by its address, from a bookmark or a reload, shows what the address asks for. Everything the browser keeps for a user is stored under their ID: their lists' queries, their tables' [layouts](#the-viewers-layout) and the records they opened last. Other people who use the same browser never see it, and logging out erases all of it. A list whose searches are private in themselves calls `.without_query_persistence()` and keeps no query at all: The Forge's staff look subscribers up by email address, and the browser drops those searches as soon as they leave the list.
 
-Whenever a search, a filter, a tab, a sort or a page change is loading, the current rows dim but keep their place, and the next rows take over when they arrive. Screen readers hear what the table holds once its records have been still for half a second, through the pagination's summary, such as "Showing 1 to 10 of 12 results", which announces a search typed one letter at a time just once. A long page paints its first 20 rows straight away and the remainder right after them.
+Whenever a search, a filter, a tab, a sort, a group or a page change is loading, the current rows dim but keep their place, and the next rows take over when they arrive. Screen readers hear what the table holds once its records have been still for half a second, through the pagination's summary, such as "Showing 1 to 10 of 12 results", which announces a search typed one letter at a time just once. A long page paints its first 20 rows straight away and the remainder right after them.
 
 ## Available columns
 
 | Column | Shows | Options of its own |
 |---|---|---|
-| `TextColumn` | A column of any type | `sortable`, `searchable` (on text), `without_search_folding`, `sort_collation`, `description`, `limit`, `words`, `wrap`, `line_clamp`, `size`, `weight`, `font_family`, `copyable`, `badge`, `color`, `colors`, `labels`, `prefix`, `suffix`, `placeholder`, `default`, `icon`, `tooltip`, `action::<A>()`, `without_click`, and the [closures](#cells-that-follow-their-record) `description_using`, `tooltip_using`, `color_using` and `icon_using`; on text, `markdown`, `html` and `separator`; on a number, `numeric(0)`, `money("VND")`, `divide_by`, `locale` and `compact`; on a `Timestamp`, `civil::Date` or `civil::DateTime`, `date`, `date_time`, `time`, `since`, `date_style`, `time_style`, `timezone` and their tooltips; on a list such as `Json<Vec<String>>`, `list`, `bulleted`, `limit_list(2)` and `expandable_limited_list` |
+| `TextColumn` | A column of any type | `sortable`, `searchable` (on text), `searchable_individually` and `without_global_search` (on text), `without_search_folding`, `sort_collation`, `description`, `limit`, `words`, `wrap`, `line_clamp`, `size`, `weight`, `font_family`, `copyable`, `badge`, `color`, `colors`, `labels`, `prefix`, `suffix`, `placeholder`, `default`, `icon`, `tooltip`, `action::<A>()`, `without_click`, and the [closures](#cells-that-follow-their-record) `description_using`, `tooltip_using`, `color_using` and `icon_using`; on text, `markdown`, `html` and `separator`; on a number, `numeric(0)`, `money("VND")`, `divide_by`, `locale` and `compact`; on a `Timestamp`, `civil::Date` or `civil::DateTime`, `date`, `date_time`, `time`, `since`, `date_style`, `time_style`, `timezone` and their tooltips; on a list such as `Json<Vec<String>>`, `list`, `bulleted`, `limit_list(2)` and `expandable_limited_list` |
 | `TextColumn::relationship(Post::user, User::name)` | A column of the related record | Those of `TextColumn`; `sortable` only through a `#[belongs_to]` relation |
 | `TextColumn::count(Post::comments)` | The number of related records | Those of `TextColumn` |
-| `TextColumn::exists`, `sum(User::posts, Post::fee)`, `avg` | Whether there is any related record, as Yes or No, or the sum or the average of a column of the related records | Those of `TextColumn`, except `sortable` and `searchable` |
-| `TextColumn::computed("name", \|subscriber: &Subscriber\| ..)` | A value that a closure computes from the record | Those of `TextColumn`, with `sortable_by([..])` in place of `sortable` and `searchable` |
+| `TextColumn::exists`, `sum(User::posts, Post::fee)`, `avg` | Whether there is any related record, as Yes or No, or the sum or the average of a column of the related records | Those of `TextColumn`, except `sortable` and the searches |
+| `TextColumn::computed("name", \|subscriber: &Subscriber\| ..)` | A value that a closure computes from the record | Those of `TextColumn`, with `sortable_by([..])` in place of `sortable` and `searchable_by([..])` in place of `searchable` |
 | `IconColumn` | A column of any type, drawn as icons | `sortable`, `icons`, `colors`, `size`, `tooltip_using`, `color_using`, `icon_using`; on a `bool`, `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
 | `IconColumn::list(Meetup::audiences)` | A list, drawn as an icon for each item | Those of `IconColumn` except `sortable`, and `wrap` |
 | `IconColumn::exists(Meetup::agenda_items)` | Whether there is any related record, as a check or a cross | Those of a boolean `IconColumn`, except `sortable` |
@@ -387,7 +388,7 @@ impl CategoryResource {
 
 `.column_group(ColumnGroup::new("Publishing", (..)))` appends its columns to the table as `columns` does, and heads them with its label in a row above their own headers, which screen readers read as the heading of the columns beneath it. The Forge's posts list gathers whether a post is published, when, and until when it stays up under "Publishing". A group's heading is centered unless `alignment(Alignment::Start)` names another side, and `wrap_header()` breaks a long one over several lines.
 
-A group spans those of its columns that show side by side. A column that a user [hides](#the-viewers-layout) leaves the group, and a column that a user moves away from its group splits the heading in two. A group whose columns are all hidden from a user, by `visible_when` or `hidden()`, disappears from their page.
+A group spans those of its columns that show side by side. A column that a user [hides](#the-viewers-layout) leaves the group, and a column that a user moves away from its group splits the heading in two. A group whose columns are all hidden from a user, by `visible_when` or `hidden()`, disappears from their page. A column group arranges the headers; [grouping](#grouping) the records is another feature.
 
 Any column header can use `wrap_header()` as well, when it is longer than every value under it. Where one tall cell stretches a row, the row's other cells center their content vertically, or with `vertical_alignment(VerticalAlignment::Start)` hold it at the top, level with the tall cell's first line. `grow()` makes one column absorb the spare width when the table is narrower than its page, instead of spreading that width over every column.
 
@@ -413,7 +414,7 @@ The row actions follow every other column, as `RecordActionsPosition::AfterColum
 
 On a phone, a row holding every column would run several screens wide. So beneath the `sm` breakpoint, 640 pixels, each record becomes a card, in the manner of Filament's `stackedOnMobile()`, and Halogen makes this the rule for all tables: any list may be the one someone works through on a phone, as The Forge's moderators clear the comment queue from theirs.
 
-Each card begins with the record's title, which holds the link to the record (see [Opening a record](#opening-a-record)), followed by the user's other visible columns with their labels above their values. The checkbox sits at the card's start and the row actions at its end, all reachable without sideways scrolling. With no header to click, cards get a sort select above them, listing each sortable column in both directions, plus the default order when the table has no default sort of its own. The search, the filters, the tabs, the selection bar and the pagination work above the cards as they do above rows.
+Each card begins with the record's title, which holds the link to the record (see [Opening a record](#opening-a-record)), followed by the user's other visible columns with their labels above their values. The checkbox sits at the card's start and the row actions at its end, all reachable without sideways scrolling. With no header to click, cards get a sort select above them, listing each sortable column in both directions, plus the default order when the table has no default sort of its own; a sort of [several levels](#sorting) shows there as none of them. A [grouped](#grouping) list heads each group's cards with the group's title. The search, the filters, the tabs, the grouping, the selection bar and the pagination work above the cards as they do above rows.
 
 To keep rows on phones, call `.without_stacked_on_mobile()`; the rows then scroll sideways there as on any other screen (see [Wide tables](#wide-tables)).
 
@@ -479,9 +480,15 @@ impl VenueResource {
 
 ## Search
 
-The search box appears once the list has a searchable column, and not before. A text column becomes searchable with its own `searchable()`, while the table-level `.searchable((Post::id, Post::slug))` brings in columns of any type, shown in the table or not. Text columns match the words inside them; every other column matches a word that parses to its type and equals its value, so typing `42` finds post 42.
+The search box appears once the list has something to search, and not before. A text column becomes searchable with its own `searchable()`, while the table-level `.searchable((Post::id, Post::slug))` brings in model columns of any type, shown in the table or not. A computed column has no database column to search in, so `searchable_by([Subscriber::first_name])` names the model columns that stand in for it, and another call appends columns of another type. Text columns match the words inside them; every other column matches a word that parses to its type and equals its value, so typing `42` finds post 42.
 
 The input is broken into words, and a record matches when each word, or each `"quoted phrase"`, occurs in some searchable column, so "rust release" finds "Release notes for Rust". With `.split_search_terms(false)` the input is searched as one piece, which is what The Forge's moderators want when they paste a spam phrase verbatim. The server reads no more than the first 1,000 characters of a search, and treats an input longer than 50 words as a single piece. [Markdown and HTML](#markdown-and-html) columns are searched in the text the database stores.
+
+The box's placeholder names what the search looks in, as "Search Title or Author", and `.search_placeholder("Search title, author, slug or ID")` puts the table's own words in its place: The Forge's editors paste a post's address or its ID from a link, and the posts list's placeholder says that it takes them. The box searches once the user has stopped typing for half a second, or for as long as `.search_debounce(Duration::from_millis(250))` sets. `.search_on_blur()` searches only as the box loses the focus or the user presses Enter, for a search that costs the database much.
+
+A column with `searchable_individually()` gets a box of its own beside the list's, which searches that column alone and travels in the URL as `search_columns[email]=..`. The server takes such a search only for a column that the user sees and that searches this way. The column stays in the list's own search too, unless `without_global_search()` keeps it to its box. The Forge's support staff look a reader up by the address that a bounce names, or by the name that a reader signs with, and never want one to find the other, so the subscribers list gives each its own box (see [Pagination](#pagination)).
+
+`.search_using("full_text")` hands the list's search to the resource's method marked `#[search("full_text")]`, as in `fn full_text(query: Builder<Post>, user: &User, search: &str) -> Builder<Post>`, for a search that no column's text holds, such as a full-text index. The method then receives the whole search, the searchable columns no longer take part in it, and the placeholder names no column. The columns' own boxes keep searching their columns. The panel refuses to boot when the table names a method that the resource doesn't mark, or the resource marks one that the table never names.
 
 Searches are blind to case and accents: "pho" and "PHỞ" each find "Phở", and "huong" turns up Trần Thị Hương's posts through the author column. The databases get there differently:
 
@@ -520,14 +527,80 @@ TextColumn::new(Redirect::from_path)
 
 ## Sorting
 
-Clicking a `sortable()` column's header sorts the list by that column, recorded in the URL as `sort=title`, or `sort=-title` for descending; on phones, the select above the [cards](#phones-and-cards) takes the header's place. `.default_sort(Comment::created_at, SortDirection::Desc)` applies when the URL requests no sort, shows the arrow in that column's header, and permits that sort even on a column that isn't `sortable()`. A computed column lacks a database column to sort on, so `sortable_by([Subscriber::first_name, Subscriber::email])` lists the model columns that stand in for it, one after the other, and another call appends tie-breakers of a different type.
+Clicking a `sortable()` column's header sorts the list by that column, recorded in the URL as `sort=title`, or `sort=-title` for descending, and clicking it again turns the order around. A shift-click adds the column to the sort as its next level instead: `sort=stage,-published_at` sorts by stage, and the posts of one stage by their publication time, the latest first. A list sorts by five levels at most, and the server keeps only the levels that the table allows. With several levels, each sorted header shows its level's place in the sort, and the first level's header tells screen readers how the list is sorted. On phones, the select above the [cards](#phones-and-cards) takes the headers' place.
 
-On every database, two rules govern each column that a sort uses, those of `sortable_by` and `default_sort` among them:
+`.default_sort(Comment::created_at, SortDirection::Desc)` applies when the URL requests no sort, shows the arrow in that column's header, and permits that sort even on a column that isn't `sortable()`. `.default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])` sets a default of several levels, as the posts list reads in the order of the workflow's stages, the latest published first within each. A computed column lacks a database column to sort on, so `sortable_by([Subscriber::first_name, Subscriber::email])` lists the model columns that stand in for it, one after the other, and another call appends tie-breakers of a different type.
+
+Some orders live in no column. `Sort::using("next_occurrence", SortDirection::Asc)` among the levels of `default_sort_by` sorts through the resource's method marked `#[sort("next_occurrence")]`, which receives the query and the direction and adds its own orders, and the URL may then name it as a level of its own, as `sort=-next_occurrence`. The panel refuses to boot when a sort names a method that the resource doesn't mark, or the resource marks one that no sort names. Organisers plan ahead, so the meetups list puts the coming meetups first, the soonest on top, then the cancelled ones, then those past:
+
+```rust
+# use app::*;
+use halogen::form::{Form, TextInput};
+use halogen::table::{Sort, SortDirection, Table, TextColumn};
+use laravel::db::{Builder, Direction, expr};
+use laravel::time::Timestamp;
+
+use crate::models::{Meetup, MeetupPolicy};
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
+impl MeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required(),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table
+            .columns((
+                TextColumn::new(Meetup::title).sortable().searchable(),
+                TextColumn::new(Meetup::starts_at).date_time().sortable(),
+            ))
+            .default_sort_by([Sort::using("next_occurrence", SortDirection::Asc)])
+    }
+
+    #[sort("next_occurrence")]
+    fn next_occurrence(query: Builder<Meetup>, direction: Direction) -> Builder<Meetup> {
+        query
+            .order_by(expr(Meetup::starts_at.lt(Timestamp::now())).order(direction))
+            .order_by(expr(Meetup::cancelled_at.is_not_null()).order(direction))
+            .order_by(Meetup::starts_at.expr().order(direction))
+    }
+}
+# fn main() {}
+```
+
+On every database, two rules govern each column that a sort uses, those of `sortable_by` and `default_sort_by` among them:
 
 - Empty values go last, ascending or descending. Drafts at The Forge have no publication date, so sorting by Published at puts them after the published posts both ways. `sort_nulls(Nulls::First)` sends them to the top instead, which the newsletter uses to list unscheduled issues before scheduled ones.
 - Text is ordered alphabetically with upper and lower case mixed together. PostgreSQL, MySQL and MariaDB use the database's collation, which for a UTF-8 database follows the language, and SQLite uses `NOCASE`, which folds only ASCII letters. `sort_collation(Collation::Binary)` orders a text column by code point instead, capitals first, which suits paths and codes.
 
-A cursor-paginated table pages by comparing the stored values of its sort columns, so its text follows the database's own order.
+The records' key ends every sort, in the direction of its last level, so records that every level orders alike keep one order from page to page. A cursor-paginated table pages by comparing the stored values of its sort columns, so its text follows the database's own order.
+
+## Grouping
+
+`.groups([..])` lets the user group the list's records, from a "Group by" select above the table. Grouped, each group's records follow each other under a row that names the group, and the URL records the group as `group=stage`, or `group=-stage` from the highest value down. The server orders the records by the group before the sort, so the sort orders the records within each group, and keeps `group` only when it names one of the table's groups. Each page carries where its groups start and end, read with its records, and a group that a page ends inside goes on under its row again at the top of the next page.
+
+- `Group::new(Post::stage)` groups by a column's value, each group titled by the value, and records without a value gather under "None". `labels(Stage::options())` titles each group by its value's label instead, and orders the groups as the labels are, rather than by value, with the values that have no label after them.
+- `Group::date(Comment::created_at)` groups a timestamp, date or date-time column by its day in the [panel's time zone](panel.md#time-zones), each row showing its day in full in the viewer's locale.
+- `label("Received")` names the group in the select, which otherwise names it after its column.
+- `collapsible()` makes each group's row a button that hides its records and shows them again.
+- `descending()` orders the groups from the highest value down when the user picks the group, as a queue shows its newest day first. The select offers every group in both orders.
+
+`.default_group(Group::date(Comment::created_at).label("Received").descending())` groups the list while the URL names no group, and an empty `group=` lists the records ungrouped. A cursor-paginated table pages by its sort's columns alone, so it offers no groups, and the panel refuses to boot with both.
+
+The editors' weekly plan at The Forge is the posts list grouped by stage, in the workflow's order from Pitch to Published, with each stage's posts sorted by their publication time; an editor collapses a stage once it is dealt with. The moderation queue under [Tabs](#tabs) works through the comments a day at a time, grouped by the day they arrived:
+
+```rust
+# use app::models::{Post, Stage};
+use halogen::HasOptions;
+use halogen::table::{Group, Sort, Table};
+
+# fn table(table: Table<Post>) -> Table<Post> {
+table
+    .groups([Group::new(Post::stage).labels(Stage::options()).collapsible()])
+    .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
+# }
+# fn main() {}
+```
 
 ## Pagination
 
@@ -536,9 +609,9 @@ Unless told otherwise, a table pages by number and reports its total number of r
 On a large table the count itself is slow, so two modes do without it:
 
 - `.simple_paginate()` gives only previous and next buttons, and loads one more record than the page shows to find out whether there is a next page.
-- `.cursor_paginate()` gives only previous and next as well, but pages from a cursor instead of an offset, so far-off pages load as fast as the first. The cursor stores the sorted columns' values, which can't be `NULL`, so such a table may sort only by columns that never hold `NULL`, `sortable_by` and `default_sort` included, and never by a `count`. Any other sort keeps the panel from booting, and the error names the sort and the column.
+- `.cursor_paginate()` gives only previous and next as well, but pages from a cursor instead of an offset, so far-off pages load as fast as the first. The cursor stores the sorted columns' values, which can't be `NULL`, so such a table may sort only by columns that never hold `NULL`, `sortable_by` and the default sort included, and never by a `count` or a `Sort::using` method, and it offers no groups. Any other sort keeps the panel from booting, and the error names the sort and the column.
 
-Subscribers at The Forge are many, so their list pages by cursor. Not every reader gives a last name, so the name column sorts by first name, then by the email address that every reader has. The rows are striped to help the eye stay on one reader, and the list remembers no query, because staff search it by readers' email addresses:
+Subscribers at The Forge are many, so their list pages by cursor. Not every reader gives a last name, so the name column sorts by first name, then by the email address that every reader has, and searches both names. The address and the name each have a search box of their own for support. The rows are striped to help the eye stay on one reader, and the list remembers no query, because staff search it by readers' email addresses:
 
 ```rust
 # use app::*;
@@ -556,15 +629,17 @@ impl SubscriberResource {
     fn table(table: Table<Subscriber>) -> Table<Subscriber> {
         table
             .columns((
-                TextColumn::new(Subscriber::email).sortable().searchable(),
+                TextColumn::new(Subscriber::email).sortable().searchable_individually(),
                 TextColumn::computed("name", |subscriber: &Subscriber| match &subscriber.last_name {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),
                 })
-                .sortable_by([Subscriber::first_name, Subscriber::email]),
+                .sortable_by([Subscriber::first_name, Subscriber::email])
+                .searchable_by([Subscriber::first_name])
+                .searchable_by([Subscriber::last_name])
+                .searchable_individually(),
                 TextColumn::new(Subscriber::created_at).label("Subscribed").date().sortable(),
             ))
-            .searchable((Subscriber::first_name, Subscriber::last_name))
             .striped()
             .cursor_paginate()
             .select_current_page_only()
@@ -578,11 +653,57 @@ impl SubscriberResource {
 
 ## Tabs
 
-`.tabs([..])` adds a row of tabs above the list. The open tab is named in the URL, as `?tab=pending`, and with no tab named the first one is open. `Tab::new("pending")` is labeled "Pending" after its name until `label` gives it other words or a catalog key, and `icon` sets an icon before the label.
+`.tabs([..])` adds a row of tabs above the list. The open tab is named in the URL, as `?tab=pending`, and with no tab named the first one is open, or the one that `.default_tab("approved")` names; a name that no tab has fails the panel's boot. `Tab::new("pending")` is labeled "Pending" after its name until `label` gives it other words or a catalog key, and `icon` sets an icon before the label.
 
-`filter(Comment::status, CommentStatus::Pending)` restricts the tab to records whose column equals the value, or is `NULL` for a value of `None`. Further `filter` calls restrict it more, since a record must satisfy every one. `badge_count()` displays the tab's number of records, which only tables paging by number compute.
+Three options keep a tab to some of the records, and a record must satisfy every one that the tab sets:
 
-The moderation queue at The Forge gives each comment status a tab and puts the newest comments first. Every row presents the comment with its reader's formatting, puts the reader's email under their name to expose a spammer posting under several names, and gives the comment's exact time on hover. The comment fills the width the other columns leave, with its status and time aligned to its first line. Clicking a row selects it for the bulk actions, the chevron unfolds the full comment, clicking a pending comment's status approves it, and spam is tinted in danger. The same table also sets the empty state, the polling, the selection's limit, the position of the row actions and the density that other sections of this page describe:
+- `filter(Comment::status, CommentStatus::Pending)` keeps the records whose column equals the value, or is `NULL` for a value of `None`.
+- `constraint(Post::reviewer_id, Is::Null)` keeps the records whose column is as an `Is` says: `Null`, `NotNull`, `Above`, `AtLeast`, `Below` or `AtMost` a value, or `OneOf` several.
+- `query("scheduled")` keeps the records that the resource's method marked `#[tab("scheduled")]` keeps, for a condition that no column holds, such as one on the time of the request. The panel refuses to boot when a tab names a method that the resource doesn't mark, or the resource marks one that no tab names.
+
+`badge_count()` displays the tab's number of records, which only tables paging by number compute, and `badge_color(Color::Warning)` colors the badge, which is gray otherwise.
+
+The posts list gives the editors their queue, "Needs review", of the posts in review that no editor has taken on yet, its count in warning, and "Scheduled", of the posts whose publication time is still to come, which the site will publish by itself:
+
+```rust
+# use app::*;
+use halogen::form::{Form, TextInput};
+use halogen::table::{Is, Tab, Table, TextColumn};
+use halogen::{Color, Icon};
+use laravel::db::Builder;
+use laravel::time::Timestamp;
+
+use crate::models::{Post, PostPolicy, Stage, User};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).searchable(),)).tabs([
+            Tab::new("all"),
+            Tab::new("needs_review")
+                .label("Needs review")
+                .icon(Icon::ScanEye)
+                .filter(Post::stage, Stage::InReview)
+                .constraint(Post::reviewer_id, Is::Null)
+                .badge_count()
+                .badge_color(Color::Warning),
+            Tab::new("scheduled").icon(Icon::Clock).query("scheduled").badge_count(),
+        ])
+    }
+
+    #[tab("scheduled")]
+    fn scheduled(query: Builder<Post>, _user: &User) -> Builder<Post> {
+        query.filter(Post::published_at.gt(Timestamp::now()))
+    }
+}
+# fn main() {}
+```
+
+The moderation queue at The Forge gives each comment status a tab, with the pending comments' count in warning and the spam's in danger, and works through the comments a day at a time, grouped by the day they arrived with the newest day and the newest comments first. Every row presents the comment with its reader's formatting, puts the reader's email under their name to expose a spammer posting under several names, and gives the comment's exact time on hover. The comment fills the width the other columns leave, with its status and time aligned to its first line. Clicking a row selects it for the bulk actions, the chevron unfolds the full comment, clicking a pending comment's status approves it, and spam is tinted in danger. The same table also sets the empty state, the polling, the selection's limit, the position of the row actions and the density that other sections of this page describe:
 
 ```rust
 # use app::*;
@@ -591,7 +712,7 @@ use std::time::Duration;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, TextInput};
 use halogen::table::{
-    RecordActionsPosition, RecordClick, SortDirection, Tab, Table, TableDensity, TextColumn, VerticalAlignment,
+    Group, RecordActionsPosition, RecordClick, SortDirection, Tab, Table, TableDensity, TextColumn, VerticalAlignment,
 };
 use halogen::{Color, HasOptions, Icon};
 
@@ -633,14 +754,17 @@ impl CommentResource {
                 Tab::new("pending")
                     .icon(Icon::Clock)
                     .filter(Comment::status, CommentStatus::Pending)
-                    .badge_count(),
+                    .badge_count()
+                    .badge_color(Color::Warning),
                 Tab::new("approved").icon(Icon::Check).filter(Comment::status, CommentStatus::Approved),
                 Tab::new("spam")
                     .icon(Icon::ShieldX)
                     .filter(Comment::status, CommentStatus::Spam)
-                    .badge_count(),
+                    .badge_count()
+                    .badge_color(Color::Danger),
             ])
             .default_sort(Comment::created_at, SortDirection::Desc)
+            .default_group(Group::date(Comment::created_at).label("Received").descending())
             .empty_state_heading("No comments yet")
             .empty_state_description("Comments show here once a reader writes one.")
             .empty_state_icon(Icon::MessageSquare)
@@ -728,7 +852,7 @@ A bulk action handles 1,000 records at most, or the number set by `.max_selectab
 
 ## Read-only tables
 
-`.read_only_when(PostPolicy::read_only)` turns the table read-only for each user whom that `#[policy]` method without a record allows, and the panel asks it again on every request. Those users still read, search, filter, sort and page the list and open its records, but the table withholds all of its actions from them:
+`.read_only_when(PostPolicy::read_only)` turns the table read-only for each user whom that `#[policy]` method without a record allows, and the panel asks it again on every request. Those users still read, search, filter, sort, group and page the list and open its records, but the table withholds all of its actions from them:
 
 - the row actions, the toolbar actions with the export among them, and the table's header actions;
 - the checkboxes, which would select for bulk actions that aren't there;

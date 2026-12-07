@@ -87,6 +87,7 @@ pub async fn index<U: PanelUser>(
                 true => inertia::null(),
                 false => records_prop(page, |page| page.record_versions.clone()),
             },
+            groups => records_prop(page, |page| page.groups.clone()),
             query => inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, &user, &query));
                 async move || page.await.map(|page| with_current_page(query, &page))
@@ -103,22 +104,37 @@ pub async fn index<U: PanelUser>(
 }
 
 /// What the list applies of the query that the request asks for, which the `query` prop returns,
-/// so that the list shows what its records hold rather than what the query string said: a sort by
-/// a column that the table sorts by, a page size that the table offers or else its default, a search
-/// of a table that searches, and the filters that the table has, a select filter with only the
-/// options it offers.
+/// so that the list shows what its records hold rather than what the query string said: the levels
+/// of the sort by what the table sorts by, a group among the table's, a page size that the table
+/// offers or else its default, a search of a table that searches, the searches of the columns that
+/// search on their own, and the filters that the table has, a select filter with only the options
+/// it offers.
 fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
     let sorts = |name: &str| {
         table
             .columns
             .iter()
             .any(|column| column.sortable && column.name == name)
-            || table.default_sort.as_ref().is_some_and(|sort| sort.column == name)
+            || table
+                .default_sort
+                .iter()
+                .chain(&table.default_sort_then)
+                .any(|sort| sort.column == name)
     };
-    if !query.sort.as_deref().is_some_and(sorts) {
-        query.sort = None;
-        query.descending = false;
+    query.sort.retain(|level| sorts(&level.name));
+    if !query
+        .group
+        .as_ref()
+        .is_some_and(|group| table.groups.iter().any(|known| known.name == group.name))
+    {
+        query.group = None;
     }
+    query.search_columns.retain(|name, _| {
+        table
+            .columns
+            .iter()
+            .any(|column| column.searchable_individually && column.name == *name)
+    });
     query.per_page = query
         .per_page
         .map(|size| match table.pagination_page_options.contains(&size) {

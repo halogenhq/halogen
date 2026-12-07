@@ -35,8 +35,9 @@ const resource = {
 } as unknown as Resource;
 const query: TableQuery = {
     search: null,
-    sort: null,
-    descending: false,
+    searchColumns: {},
+    sort: [],
+    group: null,
     page: 1,
     cursor: null,
     perPage: 10,

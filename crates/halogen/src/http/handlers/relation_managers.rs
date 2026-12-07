@@ -24,6 +24,7 @@ use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
 use crate::resource::{FormRecord, IndexRecords, Narrowing, RecordPage, SavedRecord, TableQuery, Update};
+use crate::schema::props::RecordGroup;
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::{Notification, Panel, Resource};
@@ -236,6 +237,9 @@ struct ManagerPage {
     /// The version of each record that a toolbar action requiring versions may select.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     record_versions: BTreeMap<String, Value>,
+    /// The groups of the page's records, in order, when the query groups them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    groups: Option<Vec<RecordGroup>>,
     query: TableQuery,
 }
 
@@ -274,6 +278,7 @@ async fn manager_page<U: PanelUser>(
         record_actions,
         bulk_actions,
         record_versions,
+        groups,
         ..
     } = manager.index(user, query.clone(), Narrowing::default()).await?;
     if read_only {
@@ -311,6 +316,7 @@ async fn manager_page<U: PanelUser>(
             true => BTreeMap::new(),
             false => record_versions,
         },
+        groups,
         query,
     })
 }

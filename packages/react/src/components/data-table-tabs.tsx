@@ -1,5 +1,7 @@
 import type { TableTab } from '@halogenhq/core';
+import { cn } from 'cn';
 import type { ReactNode } from 'react';
+import { badgeColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,8 +21,8 @@ type Props = {
 };
 
 /**
- * The list's tabs, each of which keeps the records it matches, above the list as their panel. Opening one visits the
- * list with its `tab`.
+ * The list's tabs, each of which keeps the records it matches, above the list as their panel, a tab's badge in its
+ * `badgeColor` when it sets one. Opening one visits the list with its `tab`.
  */
 export function DataTableTabs({ tabs, value, counts, label, onChange, children }: Props) {
     const t = useTranslator();
@@ -32,7 +34,10 @@ export function DataTableTabs({ tabs, value, counts, label, onChange, children }
                         {tab.icon && <Icon name={tab.icon} aria-hidden="true" />}
                         {tab.label}
                         {tab.badgeCount && counts?.[tab.name] !== undefined && (
-                            <Badge variant="secondary" className="tabular-nums">
+                            <Badge
+                                variant="secondary"
+                                className={cn('tabular-nums', tab.badgeColor && badgeColor(tab.badgeColor))}
+                            >
                                 {counts[tab.name]}
                             </Badge>
                         )}

@@ -831,8 +831,7 @@ mod tests {
         );
         let table = TableQuery::parse_in(query, "posts");
         assert_eq!(table.search.as_deref(), Some("ann"));
-        assert_eq!(table.sort.as_deref(), Some("title"));
-        assert!(table.descending);
+        assert_eq!(crate::table::sort_param(&table.sort), "-title");
         assert_eq!(table.page, Some(2));
         assert_eq!(table.filters["status"], ["draft", "review"].into());
         assert_eq!(table.filters["mine"], FilterValue::One("1".into()));

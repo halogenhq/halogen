@@ -122,6 +122,26 @@ impl<M, V> TextColumn<M, V> {
         self
     }
 
+    /// Gives the column a search of its own under its header, `search_columns[name]=..`, which
+    /// keeps the records whose column contains each of its words, beside the table's search. It
+    /// makes the column searchable.
+    pub fn searchable_individually(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable_individually();
+        self
+    }
+
+    /// Leaves the column out of the table's search, which a column searched on its own may not need.
+    pub fn without_global_search(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_without_global_search();
+        self
+    }
+
     /// Sets how a sort by the column orders its text, as in `Collation::Binary`. It sorts
     /// alphabetically, upper and lower case together, by default.
     pub fn sort_collation(mut self, collation: Collation) -> Self
@@ -154,6 +174,28 @@ impl<M, V> TextColumn<M, V, Computed> {
     pub fn sortable_by<C: ModelColumn<M>>(mut self, columns: impl IntoIterator<Item = C>) -> Self {
         self.column
             .add_sort_columns(columns.into_iter().map(|column| column.name()));
+        self
+    }
+
+    /// Includes the column in the table's search, which looks in `columns`, the model columns it is
+    /// computed from, as in a name computed from `first_name` and `last_name`. Call it again to add
+    /// columns of another type.
+    pub fn searchable_by<C: ModelColumn<M>>(mut self, columns: impl IntoIterator<Item = C>) -> Self {
+        self.column
+            .add_search_columns(columns.into_iter().map(|column| column.name()));
+        self
+    }
+
+    /// Gives the column a search of its own under its header, `search_columns[name]=..`, in the
+    /// columns that [`searchable_by`](Self::searchable_by) names.
+    pub fn searchable_individually(mut self) -> Self {
+        self.column.set_searchable_individually();
+        self
+    }
+
+    /// Leaves the column out of the table's search, which a column searched on its own may not need.
+    pub fn without_global_search(mut self) -> Self {
+        self.column.set_without_global_search();
         self
     }
 }
@@ -203,6 +245,26 @@ impl<M, V> TextColumn<M, V, Related> {
         V: Searchable,
     {
         self.column.set_collation(collation);
+        self
+    }
+
+    /// Gives the column a search of its own under its header, `search_columns[name]=..`, which
+    /// keeps the records whose column contains each of its words, beside the table's search. It
+    /// makes the column searchable.
+    pub fn searchable_individually(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable_individually();
+        self
+    }
+
+    /// Leaves the column out of the table's search, which a column searched on its own may not need.
+    pub fn without_global_search(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_without_global_search();
         self
     }
 }

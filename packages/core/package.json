@@ -50,6 +50,11 @@
             "types": "./dist/import.d.ts",
             "import": "./dist/import.js"
         },
+        "./table": {
+            "@halogenhq/source": "./src/table.ts",
+            "types": "./dist/table.d.ts",
+            "import": "./dist/table.js"
+        },
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
         "./fonts.css": "./css/fonts.css"

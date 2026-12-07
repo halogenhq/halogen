@@ -19,6 +19,7 @@ export default function Index({
     recordActions,
     bulkActions,
     recordVersions,
+    groups,
     query,
     tabCounts,
     canCreate,
@@ -47,6 +48,7 @@ export default function Index({
                 toolbarStates={actionStates}
                 headerActions={headerActions}
                 query={query}
+                groups={groups}
                 tabCounts={tabCounts}
                 canCreate={canCreate}
                 queryProps={widgetProps}

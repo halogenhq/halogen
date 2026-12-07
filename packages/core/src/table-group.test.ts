@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import type { MessageKey } from './i18n';
+import type { RecordGroup, Table } from './schema.gen';
+import { groupId, groupParam, groupRows, groupTitle } from './table-group';
+
+const t = (key: MessageKey) => key;
+
+const table = { columns: [], filters: [], recordActions: [] } as unknown as Table;
+
+const group = (key: string | null, start: number, count: number): RecordGroup => ({ key, title: key, start, count });
+
+describe('table groups', () => {
+    it('write the group, or an empty one that turns a default group off', () => {
+        expect(groupParam(table, { name: 'stage', descending: true })).toBe('-stage');
+        expect(groupParam(table, null)).toBeUndefined();
+        const grouped = { ...table, defaultGroup: { column: 'created_at', descending: true } };
+        expect(groupParam(grouped, null)).toBe('');
+        expect(groupParam(grouped, { name: 'created_at', descending: false })).toBe('created_at');
+    });
+
+    it("run a page's rows under the groups that the server marks", () => {
+        const rows = ['a', 'b', 'c', 'd', 'e'];
+        expect(groupRows(rows, [group('draft', 2, 3), group('pitch', 0, 2)])).toEqual([
+            { group: group('pitch', 0, 2), rows: ['a', 'b'] },
+            { group: group('draft', 2, 3), rows: ['c', 'd', 'e'] },
+        ]);
+    });
+
+    it('run the rows that no group covers under none', () => {
+        const rows = ['a', 'b', 'c', 'd'];
+        expect(groupRows(rows, null)).toEqual([{ group: null, rows }]);
+        expect(groupRows([], [])).toEqual([]);
+        expect(groupRows(rows, [group('draft', 1, 2)])).toEqual([
+            { group: null, rows: ['a'] },
+            { group: group('draft', 1, 2), rows: ['b', 'c'] },
+            { group: null, rows: ['d'] },
+        ]);
+    });
+
+    it('tell the records without a value apart from a group of the text "null"', () => {
+        expect(groupId(group(null, 0, 1))).not.toBe(groupId(group('null', 0, 1)));
+    });
+
+    it('title a group by its value, a day in the locale, or the word for none', () => {
+        expect(groupTitle({ ...group('ready', 0, 1), title: 'Ready' }, undefined, t)).toBe('Ready');
+        expect(groupTitle(group(null, 0, 1), undefined, t)).toBe('table.group.blank');
+        const day = { name: 'created_at', label: 'Received', date: true };
+        const title = groupTitle(group('2026-03-04', 0, 1), day, t);
+        expect(title).toContain('2026');
+        expect(title).not.toBe('2026-03-04');
+    });
+});

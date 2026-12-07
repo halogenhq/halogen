@@ -57,8 +57,9 @@ const records = {
 
 const query: TableQuery = {
     search: null,
-    sort: null,
-    descending: false,
+    searchColumns: {},
+    sort: [],
+    group: null,
     page: 1,
     cursor: null,
     perPage: 10,
@@ -321,5 +322,122 @@ describe('filters', () => {
             },
         );
         expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
+    });
+});
+
+describe('the table’s query', () => {
+    const sortable = [
+        { ...column('title', 'Title'), sortable: true },
+        { ...column('status', 'Status'), sortable: true },
+    ];
+    /** The query string of the table's last visit. */
+    const visited = () => vi.mocked(router.get).mock.lastCall?.[1] as Record<string, unknown>;
+
+    it('sorts by a header, and adds the next level with a shift-click, numbering each', () => {
+        const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>, {
+            query: { ...query, sort: [{ name: 'title', descending: true }] },
+        });
+        fireEvent.click(within(table).getByRole('button', { name: /^Status/ }), { shiftKey: true });
+        expect(visited().sort).toBe('-title,status');
+        fireEvent.click(within(table).getByRole('button', { name: /^Status/ }));
+        expect(visited().sort).toBe('status');
+        cleanup();
+
+        const sorted = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>, {
+            query: {
+                ...query,
+                sort: [
+                    { name: 'status', descending: false },
+                    { name: 'title', descending: true },
+                ],
+            },
+        });
+        const [title, status] = within(sorted).getAllByRole('columnheader').slice(1, 3);
+        expect(status.getAttribute('aria-sort')).toBe('ascending');
+        expect(title.getAttribute('aria-sort')).toBe('none');
+        expect(within(title).getByRole('button').textContent).toBe('Title2');
+    });
+
+    it('runs the rows of a grouped page under their groups’ rows, which collapse them', async () => {
+        const table = renderTable(
+            undefined,
+            { groups: [{ name: 'status', label: 'Status', collapsible: true }] } as Partial<Resource['table']>,
+            {
+                query: { ...query, group: { name: 'status', descending: false } },
+                groups: [
+                    { key: 'published', title: 'Published', start: 0, count: 1 },
+                    { key: 'draft', title: 'Draft', start: 1, count: 1 },
+                ],
+            },
+        );
+        const draft = await within(table).findByRole('button', { name: 'Draft' });
+        expect(
+            within(table)
+                .getAllByRole('row')
+                .map((row) => row.textContent),
+        ).toEqual([
+            expect.anything(),
+            'Published',
+            expect.stringContaining('Rust in production'),
+            'Draft',
+            expect.stringContaining('Draft: async traits'),
+        ]);
+        expect(draft.getAttribute('aria-expanded')).toBe('true');
+        fireEvent.click(draft);
+        expect(draft.getAttribute('aria-expanded')).toBe('false');
+        expect(within(table).queryByText('Draft: async traits')).toBeNull();
+        expect(within(table).getByText('Rust in production')).not.toBeNull();
+    });
+
+    it('groups by nothing with an empty group, which turns a default group off', async () => {
+        renderTable(
+            undefined,
+            {
+                groups: [{ name: 'status', label: 'Status' }],
+                defaultGroup: { column: 'status', descending: false },
+            } as Partial<Resource['table']>,
+            { query: { ...query, group: { name: 'status', descending: false } } },
+        );
+        fireEvent.click(await screen.findByRole('combobox', { name: t('table.group.label') }));
+        fireEvent.click(screen.getByRole('option', { name: t('table.group.none') }));
+        expect(visited().group).toBe('');
+    });
+
+    it('names the searched columns, and searches a column on its own once the input is still', async () => {
+        vi.useFakeTimers();
+        try {
+            renderTable(
+                undefined,
+                {
+                    searchable: true,
+                    searchLabels: ['Title', 'Status'],
+                    searchDebounce: 200,
+                    columns: [
+                        column('title', 'Title'),
+                        { ...column('status', 'Status'), searchableIndividually: true },
+                    ],
+                } as Partial<Resource['table']>,
+                { query: { ...query, search: 'rust' } },
+            );
+            expect(screen.getByRole('textbox', { name: t('table.search') }).getAttribute('placeholder')).toBe(
+                'Search Title or Status',
+            );
+            fireEvent.input(screen.getByRole('textbox', { name: 'Search Status' }), { target: { value: 'draft' } });
+            await act(async () => {
+                vi.advanceTimersByTime(200);
+            });
+            expect(visited()).toMatchObject({ search: 'rust', 'search_columns[status]': 'draft' });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('searches as the input loses the focus, for a table that waits for it', () => {
+        renderTable(undefined, { searchable: true, searchOnBlur: true } as Partial<Resource['table']>);
+        const input = screen.getByRole('textbox', { name: t('table.search') });
+        fireEvent.input(input, { target: { value: 'async' } });
+        expect(router.get).not.toHaveBeenCalled();
+        fireEvent.focusOut(input);
+        expect(visited().search).toBe('async');
     });
 });

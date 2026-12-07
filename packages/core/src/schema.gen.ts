@@ -272,7 +272,11 @@ bulkActions?: BulkActionNames | null,
  */
 recordVersions?: RecordVersions | null,
 /**
- * The table's search, sort, filters, tab and page.
+ * The groups of the page's records, in order, when the query groups them.
+ */
+groups?: Array<RecordGroup> | null,
+/**
+ * The table's search, sort, group, filters, tab and page.
  */
 query: TableQuery,
 /**
@@ -539,12 +543,16 @@ bulkActions: BulkActionNames,
  */
 recordVersions?: RecordVersions | null,
 /**
- * The table's search, sort, filters, tab and page.
+ * The groups of the page's records, in order, when the query groups them.
+ */
+groups?: Array<RecordGroup> | null,
+/**
+ * The table's search, sort, group, filters, tab and page.
  */
 query: TableQuery, };
 
 /**
- * A table's search, sort, filters, tab and page, as its query string sets them.
+ * A table's search, sort, group, filters, tab and page, as its query string sets them.
  */
 export type TableQuery = {
 /**
@@ -552,13 +560,20 @@ export type TableQuery = {
  */
 search: string | null,
 /**
- * The column to sort by, `?sort=name`, or `?sort=-name` for a descending sort.
+ * The searches of the columns that search on their own, by column name,
+ * `?search_columns[email]=..`.
  */
-sort: string | null,
+searchColumns: { [key in string]: string },
 /**
- * Whether the sort is descending.
+ * The columns to sort by, in turn, `?sort=-published_at,title`: each later one orders the
+ * records that the ones before it order alike.
  */
-descending: boolean,
+sort: Array<SortLevel>,
+/**
+ * The group that keeps the records together, which orders them before the sort, `?group=stage`
+ * or `?group=-stage` for the groups from the highest value down.
+ */
+group: SortLevel | null,
 /**
  * The page, `?page=..`.
  */
@@ -575,6 +590,48 @@ perPage: number | null,
  * The filters' values, by filter name, and the open tab under `tab`.
  */
 filters: { [key in string]: FilterValue }, };
+
+/**
+ * A level of a table's sort, or its group, and its direction: `name` in the query string, or
+ * `-name` from the highest value down.
+ */
+export type SortLevel = {
+/**
+ * The column or the group.
+ */
+name: string,
+/**
+ * Whether it runs from the highest value down.
+ */
+descending: boolean, };
+
+/**
+ * The records of one group on a page of a grouped list: they follow each other from `start`, and a
+ * group goes on to the next page when the page ends inside it.
+ */
+export type RecordGroup = {
+/**
+ * The group's value as text, which tells the groups apart, or none for the records without a
+ * value.
+ */
+key: string | null,
+/**
+ * What the group's row says: the value's label, a related record's title or a day in ISO 8601,
+ * or none for the records without a value.
+ */
+title: string | null,
+/**
+ * The index on the page of the group's first record.
+ */
+start: number,
+/**
+ * How many of the page's records the group holds.
+ */
+count: number,
+/**
+ * The group's summaries, by column name, which the columns' summarizers fill.
+ */
+summaries?: { [key in string]: JsonValue }, };
 
 /**
  * A filter's value in the query string: one for `filter[name]`, or a list for a repeated
@@ -8811,6 +8868,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -8880,6 +8941,11 @@ live?: Live | null,
  */
 defaultSort?: DefaultSort | null,
 /**
+ * The levels of the default sort after `defaultSort`, which order the records that it orders
+ * alike, in turn.
+ */
+defaultSortThen?: Array<DefaultSort>,
+/**
  * Whether the create page offers "Create & create another".
  */
 createAnother?: boolean,
@@ -8888,6 +8954,39 @@ createAnother?: boolean,
  * search input.
  */
 searchable?: boolean,
+/**
+ * The labels that the search input's default placeholder names, in order, when they aren't
+ * those of the columns marked `searchable`: the table also searches model columns that no
+ * column shows, or, empty, it searches through a method of the resource's.
+ */
+searchLabels?: Array<string> | null,
+/**
+ * The search input's placeholder, in the place of the default that names the searched columns.
+ */
+searchPlaceholder?: string | null,
+/**
+ * How long the search input waits after the last keystroke before it searches, in
+ * milliseconds: 500 without one.
+ */
+searchDebounce?: number | null,
+/**
+ * Whether the search input searches only as it loses the focus or the user presses Enter,
+ * rather than as the user types.
+ */
+searchOnBlur?: boolean,
+/**
+ * The groups that the user may group the records by, `group=name`, each of which keeps its
+ * records together under a row of its own.
+ */
+groups?: Array<TableGroup>,
+/**
+ * The group of a list whose query names none.
+ */
+defaultGroup?: DefaultSort | null,
+/**
+ * The tab that is open until the user opens another, rather than the first.
+ */
+defaultTab?: string | null,
 /**
  * The import that writes the list's records from a CSV file, which the built-in `import` action
  * opens wherever the resource places it.
@@ -9136,7 +9235,39 @@ icon?: Icon | null,
 /**
  * Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
  */
-badgeCount?: boolean, };
+badgeCount?: boolean,
+/**
+ * The color of the tab's badge, gray without one.
+ */
+badgeColor?: Color | null, };
+
+/**
+ * A group that a table's records may be grouped by: its records follow each other, in the group's
+ * order, under a row that names their group.
+ */
+export type TableGroup = {
+/**
+ * The group's value in the `group` query string.
+ */
+name: string,
+/**
+ * The group's text in the list's grouping control, as in "Stage".
+ */
+label: string,
+/**
+ * Whether each group's row collapses and expands its records.
+ */
+collapsible?: boolean,
+/**
+ * Whether the groups are days, whose titles are ISO 8601 dates that the renderer shows in the
+ * panel's locale.
+ */
+date?: boolean,
+/**
+ * Whether choosing the group orders the groups from the highest value down, as the days of a
+ * queue newest first.
+ */
+descending?: boolean, };
 
 /**
  * Where a table shows its filters.
@@ -9252,11 +9383,12 @@ export type Live = {
 auto?: boolean, };
 
 /**
- * The column a table is sorted by when its query asks for no sort, and the direction.
+ * A column a table is sorted by when its query asks for no sort, or the group it is grouped by
+ * when its query names none, and the direction.
  */
 export type DefaultSort = {
 /**
- * The name of the column the table is sorted by.
+ * The name of the column the table is sorted by, or of the group.
  */
 column: string,
 /**
@@ -9292,6 +9424,10 @@ sortable: boolean,
  * Whether the table's search looks in the column.
  */
 searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
 /**
  * Whether the user can hide and show the column.
  */
@@ -9355,6 +9491,10 @@ sortable: boolean,
  * Whether the table's search looks in the column.
  */
 searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
 /**
  * Whether the user can hide and show the column.
  */
@@ -9595,6 +9735,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -9744,6 +9888,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -9869,6 +10017,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -9934,6 +10086,10 @@ sortable: boolean,
  * Whether the table's search looks in the column.
  */
 searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
 /**
  * Whether the user can hide and show the column.
  */

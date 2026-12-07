@@ -51,7 +51,10 @@ pub struct ResourcesIndexProps {
     /// The version of each record that a bulk action requiring versions may select.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_versions: Option<RecordVersions>,
-    /// The table's search, sort, filters, tab and page.
+    /// The groups of the page's records, in order, when the query groups them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<Vec<RecordGroup>>,
+    /// The table's search, sort, group, filters, tab and page.
     #[serde(default)]
     pub query: TableQuery,
     /// How many records each tab with a badge keeps, by name, which load after the page: none
@@ -338,21 +341,32 @@ pub struct RelationManagerTable {
     /// The version of each record that a toolbar action requiring versions may select.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_versions: Option<RecordVersions>,
-    /// The table's search, sort, filters, tab and page.
+    /// The groups of the page's records, in order, when the query groups them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<Vec<RecordGroup>>,
+    /// The table's search, sort, group, filters, tab and page.
     pub query: TableQuery,
 }
 
-/// A table's search, sort, filters, tab and page, as its query string sets them.
+/// A table's search, sort, group, filters, tab and page, as its query string sets them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableQuery {
     /// The search, `?search=..`.
     pub search: Option<String>,
-    /// The column to sort by, `?sort=name`, or `?sort=-name` for a descending sort.
-    pub sort: Option<String>,
-    /// Whether the sort is descending.
-    pub descending: bool,
+    /// The searches of the columns that search on their own, by column name,
+    /// `?search_columns[email]=..`.
+    #[serde(default)]
+    pub search_columns: BTreeMap<String, String>,
+    /// The columns to sort by, in turn, `?sort=-published_at,title`: each later one orders the
+    /// records that the ones before it order alike.
+    #[serde(default)]
+    pub sort: Vec<SortLevel>,
+    /// The group that keeps the records together, which orders them before the sort, `?group=stage`
+    /// or `?group=-stage` for the groups from the highest value down.
+    #[serde(default)]
+    pub group: Option<SortLevel>,
     /// The page, `?page=..`.
     pub page: Option<u64>,
     /// The page of a cursor-paginated table, `?cursor=..`.
@@ -361,6 +375,39 @@ pub struct TableQuery {
     pub per_page: Option<u64>,
     /// The filters' values, by filter name, and the open tab under `tab`.
     pub filters: BTreeMap<String, FilterValue>,
+}
+
+/// A level of a table's sort, or its group, and its direction: `name` in the query string, or
+/// `-name` from the highest value down.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct SortLevel {
+    /// The column or the group.
+    pub name: String,
+    /// Whether it runs from the highest value down.
+    pub descending: bool,
+}
+
+/// The records of one group on a page of a grouped list: they follow each other from `start`, and a
+/// group goes on to the next page when the page ends inside it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecordGroup {
+    /// The group's value as text, which tells the groups apart, or none for the records without a
+    /// value.
+    pub key: Option<String>,
+    /// What the group's row says: the value's label, a related record's title or a day in ISO 8601,
+    /// or none for the records without a value.
+    pub title: Option<String>,
+    /// The index on the page of the group's first record.
+    pub start: u64,
+    /// How many of the page's records the group holds.
+    pub count: u64,
+    /// The group's summaries, by column name, which the columns' summarizers fill.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub summaries: BTreeMap<String, Value>,
 }
 
 /// A filter's value in the query string: one for `filter[name]`, or a list for a repeated
@@ -452,7 +499,7 @@ mod tests {
         let table = json!({
             "resource": serde_json::to_value(crate::tests::resource()).unwrap(), "optionLabels": {}, "records": { "data": [] }, "can": {},
             "recordActions": {}, "bulkActions": {},
-            "query": { "search": null, "sort": null, "descending": false, "page": null, "cursor": null,
+            "query": { "search": null, "searchColumns": {}, "sort": [], "group": null, "page": null, "cursor": null,
                 "perPage": null, "filters": {} },
         });
         let page = json!({

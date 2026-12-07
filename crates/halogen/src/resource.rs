@@ -21,6 +21,7 @@ use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
+use crate::schema::props::{RecordGroup, SortLevel};
 use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
 use crate::widgets::WidgetConfiguration;
@@ -948,6 +949,8 @@ pub struct IndexRecords {
     /// The version of each record that a bulk action requiring versions may select, by route key,
     /// which the run of that action sends back.
     pub record_versions: BTreeMap<String, Value>,
+    /// The groups of the page's records, in order, when the query groups them.
+    pub groups: Option<Vec<RecordGroup>>,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
@@ -1161,17 +1164,23 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
     }
 }
 
-/// A table's search, sort, filters, tab and page, read from a query string such as
-/// `?search=ann&sort=-name&filter[verified]=1&filter[status][]=draft&filter[status][]=review&tab=mine&page=2`.
+/// A table's search, sort, group, filters, tab and page, read from a query string such as
+/// `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
     /// The search, `?search=..`.
     pub search: Option<String>,
-    /// The column to sort by, `?sort=name`, or `?sort=-name` for a descending sort.
-    pub sort: Option<String>,
-    /// Whether the sort is descending, as a leading `-` in `?sort=` asks.
-    pub descending: bool,
+    /// The searches of the columns searched on their own, by column name,
+    /// `?search_columns[email]=..`.
+    pub search_columns: BTreeMap<String, String>,
+    /// The levels of the sort, in turn, `?sort=-published_at,title`: at most
+    /// [`MAX_SORT_LEVELS`](crate::table::MAX_SORT_LEVELS), each a column, or `-column` from the
+    /// highest value down.
+    pub sort: Vec<SortLevel>,
+    /// The group that keeps the records together before the sort, `?group=stage`, or
+    /// `?group=-stage` for the groups from the highest value down.
+    pub group: Option<SortLevel>,
     /// The page, `?page=..`.
     pub page: Option<u64>,
     /// The page of a cursor-paginated table, `?cursor=..`, which the table reads from here rather
@@ -1195,10 +1204,8 @@ impl TableQuery {
             }
             match &*key {
                 "search" => table.search = Some(value.to_owned()),
-                "sort" => {
-                    table.descending = value.starts_with('-');
-                    table.sort = Some(value.trim_start_matches('-').to_owned());
-                }
+                "sort" => table.sort = crate::table::sort::parse_levels(value),
+                "group" => table.group = Some(crate::table::sort::parse_level(value)),
                 "page" => table.page = value.parse().ok(),
                 "cursor" => table.cursor = Some(value.to_owned()),
                 "per_page" => table.per_page = value.parse().ok(),
@@ -1206,6 +1213,15 @@ impl TableQuery {
                     table.filters.insert(TAB.to_owned(), value.into());
                 }
                 key => {
+                    if let Some(name) = key
+                        .strip_prefix("search_columns[")
+                        .and_then(|name| name.strip_suffix(']'))
+                    {
+                        if table.search_columns.len() < MAX_FILTER_VALUES || table.search_columns.contains_key(name) {
+                            table.search_columns.insert(name.to_owned(), value.to_owned());
+                        }
+                        continue;
+                    }
                     let Some(name) = key.strip_prefix("filter[") else {
                         continue;
                     };
@@ -1401,10 +1417,16 @@ mod tests {
 
     #[test]
     fn parses_a_table_query_string() {
-        let query = TableQuery::parse("search=ann&sort=-name&page=2&per_page=&filter%5Bverified%5D=1&x=y");
+        let query = TableQuery::parse(
+            "search=ann&sort=-name,email&group=-role&search_columns%5Bemail%5D=ann%40&page=2&per_page=&filter%5Bverified%5D=1&x=y",
+        );
         assert_eq!(query.search.as_deref(), Some("ann"));
-        assert_eq!(query.sort.as_deref(), Some("name"));
-        assert!(query.descending);
+        assert_eq!(crate::table::sort_param(&query.sort), "-name,email");
+        assert_eq!(
+            query.group.as_ref().map(crate::table::level_param).as_deref(),
+            Some("-role")
+        );
+        assert_eq!(query.search_columns["email"], "ann@");
         assert_eq!(query.page, Some(2));
         assert_eq!(query.per_page, None);
         assert_eq!(query.filters.get("verified"), Some(&"1".into()));

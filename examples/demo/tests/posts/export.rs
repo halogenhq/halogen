@@ -86,11 +86,7 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     let all = rows(&export.text());
     assert_eq!(all.len(), 1 + 10_000);
     assert!(!column(&all, "Title").contains(&"Zyzzyva elsewhere".to_owned()));
-    let ids = column(&all, "ID");
-    assert!(
-        ids.is_sorted_by_key(|id| id.parse::<i64>().unwrap()),
-        "the list's order, by key"
-    );
+    assert!(column(&all, "Stage").is_sorted(), "the list's order, by stage first");
 
     // The list's search, and its filters with it.
     let searched = rows(
@@ -103,7 +99,8 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
             .assert_ok()
             .text(),
     );
-    assert_eq!(column(&searched, "ID"), [notes.id.to_string(), pitch.id.to_string()]);
+    // By stage first: the draft pitch before the published notes.
+    assert_eq!(column(&searched, "ID"), [pitch.id.to_string(), notes.id.to_string()]);
     let published = app
         .halogen()
         .search("zyzzyva")
@@ -341,10 +338,9 @@ async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> lar
             .assert_ok()
             .text(),
     );
-    assert_eq!(
-        column(&export, "Title"),
-        ["'=HYPERLINK(\"https://evil.example\",\"Open\")", "-5"]
-    );
+    let mut titles = column(&export, "Title");
+    titles.sort();
+    assert_eq!(titles, ["'=HYPERLINK(\"https://evil.example\",\"Open\")", "-5"]);
     Ok(())
 }
 

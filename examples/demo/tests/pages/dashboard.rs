@@ -286,14 +286,16 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
     let page = reload(&app, &moderator, "sort=author_name", "widget:pending-comments")
         .await
         .assert_halogen();
-    page.equals("widget:pending-comments.query.sort", "created_at")
-        .equals("widget:pending-comments.query.descending", true)
-        .equals("widget:pending-comments.query.filters.tab", "pending")
-        .equals("widget:pending-comments.records.per_page", 10)
-        .equals("widget:pending-comments.records.total", 11)
-        .has_count("widget:pending-comments.records.data", 10)
-        .equals("widget:pending-comments.resource.table.toolbarActions", json!([]))
-        .equals("widget:pending-comments.paginated", true);
+    page.equals(
+        "widget:pending-comments.query.sort",
+        json!([{ "name": "created_at", "descending": true }]),
+    )
+    .equals("widget:pending-comments.query.filters.tab", "pending")
+    .equals("widget:pending-comments.records.per_page", 10)
+    .equals("widget:pending-comments.records.total", 11)
+    .has_count("widget:pending-comments.records.data", 10)
+    .equals("widget:pending-comments.resource.table.toolbarActions", json!([]))
+    .equals("widget:pending-comments.paginated", true);
 
     reload(&app, &moderator, "pending-comments[page]=2", "widget:pending-comments")
         .await
