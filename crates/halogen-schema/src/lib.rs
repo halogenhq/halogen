@@ -503,6 +503,9 @@ pub struct Table {
     /// it, rather than returning to them.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_query_persistence: bool,
+    /// Whether the list offers no Views menu, though the panel keeps saved views.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_saved_views: bool,
     /// How dense the rows are until the viewer chooses, compact without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub density: Option<TableDensity>,

@@ -24,6 +24,8 @@ const MODELS: &str = "src/models/mod.rs";
 const NOTIFICATION_MODEL: &str = "src/models/database_notification.rs";
 const MIGRATIONS: &str = "database/migrations";
 const NOTIFICATIONS_MIGRATION: &str = "_create_notifications_table.rs";
+const SAVED_VIEW_MODEL: &str = "src/models/saved_view.rs";
+const SAVED_VIEWS_MIGRATION: &str = "_create_saved_views_table.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
@@ -79,6 +81,9 @@ pub async fn install(
     /// Also write the model and the migration of the users' database notifications.
     #[arg(long)]
     notifications: bool,
+    /// Also write the model and the migration of the users' saved views of the lists.
+    #[arg(long)]
+    saved_views: bool,
     /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with the script that finds
     /// the docs of the installed Halogen.
     #[arg(long)]
@@ -86,7 +91,12 @@ pub async fn install(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    report(console, scaffold(&base, &renderer, Options { notifications, agents }))
+    let options = Options {
+        notifications,
+        saved_views,
+        agents,
+    };
+    report(console, scaffold(&base, &renderer, options))
 }
 
 /// What `halogen:install` writes besides the panel.
@@ -94,6 +104,8 @@ pub async fn install(
 pub(crate) struct Options {
     /// The table of the users' database notifications.
     pub(crate) notifications: bool,
+    /// The table of the users' saved views.
+    pub(crate) saved_views: bool,
     /// The agent skill.
     pub(crate) agents: bool,
 }
@@ -117,6 +129,9 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     project.user_command(user.as_deref(), &mut notes)?;
     if options.notifications {
         project.notifications(user.as_deref(), &mut notes)?;
+    }
+    if options.saved_views {
+        project.saved_views(user.as_deref(), &mut notes)?;
     }
     if options.agents {
         project.agents(&mut notes)?;
@@ -241,19 +256,7 @@ impl Project<'_> {
             notes.push(Note::Done(format!("Exported `DatabaseNotification` from {MODELS}.")));
         }
 
-        let migrated = fs::read_dir(self.base.join(MIGRATIONS)).is_ok_and(|files| {
-            files
-                .flatten()
-                .any(|file| file.file_name().to_string_lossy().ends_with(NOTIFICATIONS_MIGRATION))
-        });
-        if !migrated {
-            let prefix = Timestamp::now().strftime("%Y_%m_%d_%H%M%S");
-            let file = format!("{MIGRATIONS}/{prefix}{NOTIFICATIONS_MIGRATION}");
-            self.write(&file, &notifications_migration(&key))?;
-            notes.push(Note::Done(format!(
-                "Created {file}. Run `migrate` to create the table."
-            )));
-        }
+        self.migration(NOTIFICATIONS_MIGRATION, &notifications_migration(&key), notes)?;
 
         if !self
             .read(PANEL)
@@ -266,6 +269,57 @@ impl Project<'_> {
                  .database_notifications::<DatabaseNotification>()"
                     .to_owned(),
             ));
+        }
+        Ok(())
+    }
+
+    /// Writes the model of the users' saved views and the migration of its table, and exports the
+    /// model from `crate::models`.
+    fn saved_views(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
+        let key = match user {
+            Some(source) => UserKey::of(source)?,
+            None => {
+                notes.push(Note::Warn(format!(
+                    "Can't read {USER_MODEL}, so the saved views' `user_id` is an `i64`."
+                )));
+                UserKey::INTEGER
+            }
+        };
+        if !self.exists(SAVED_VIEW_MODEL) {
+            self.write(SAVED_VIEW_MODEL, &saved_view_model(&key))?;
+            notes.push(Note::Done(format!("Created {SAVED_VIEW_MODEL}.")));
+        }
+        let source = self.read(MODELS).unwrap_or_default();
+        let edited = edit::add_module(&source, "saved_view", "SavedView");
+        if edited != source {
+            self.write(MODELS, &edited)?;
+            notes.push(Note::Done(format!("Exported `SavedView` from {MODELS}.")));
+        }
+        self.migration(SAVED_VIEWS_MIGRATION, &saved_views_migration(&key), notes)?;
+        if !self.read(PANEL).unwrap_or_default().contains(".saved_views::<") {
+            notes.push(Note::Snippet(
+                format!("Give the lists their Views menus, in {PANEL}"),
+                "use crate::models::SavedView;\n\nPanel::new(AdminPolicy::view_panel)\n    .saved_views::<SavedView>()"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Writes the migration `contents` under a name that ends in `suffix`, unless one does already.
+    fn migration(&self, suffix: &str, contents: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+        let migrated = fs::read_dir(self.base.join(MIGRATIONS)).is_ok_and(|files| {
+            files
+                .flatten()
+                .any(|file| file.file_name().to_string_lossy().ends_with(suffix))
+        });
+        if !migrated {
+            let prefix = Timestamp::now().strftime("%Y_%m_%d_%H%M%S");
+            let file = format!("{MIGRATIONS}/{prefix}{suffix}");
+            self.write(&file, contents)?;
+            notes.push(Note::Done(format!(
+                "Created {file}. Run `migrate` to create the table."
+            )));
         }
         Ok(())
     }
@@ -376,7 +430,8 @@ impl Project<'_> {
     }
 }
 
-/// The type of the users' key, which the notifications' `user_id` holds, and the column it takes.
+/// The type of the users' key, which the notifications' and the saved views' `user_id` holds, and the
+/// column it takes.
 #[derive(Debug, PartialEq, Eq)]
 struct UserKey {
     ty: &'static str,
@@ -479,6 +534,68 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
 
             table.index([\"user_id\", \"created_at\", \"id\"]);
             table.index([\"user_id\", \"read_at\"]);
+        }})
+        .await
+}}
+",
+        column = key.column,
+    )
+}
+
+/// The model of the users' saved views.
+fn saved_view_model(key: &UserKey) -> String {
+    let ids = match key.ty {
+        "Uuid" => "{Ulid, Uuid}",
+        _ => "Ulid",
+    };
+    format!(
+        "use halogen::schema::props::TableState;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+use crate::models::User;
+
+/// A list's state that a user keeps under a name, which the list's Views menu applies.
+#[model(table = \"saved_views\")]
+#[halogen::saved_view(user = User)]
+pub struct SavedView {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub panel: String,
+    pub resource: String,
+    pub name: String,
+    pub state: Json<TableState>,
+    pub shared: bool,
+    pub is_default: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}}
+",
+        ty = key.ty,
+    )
+}
+
+/// The migration of the users' saved views, whose rows go with their user.
+fn saved_views_migration(key: &UserKey) -> String {
+    format!(
+        "use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
+    tx.schema()
+        .create(\"saved_views\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.string(\"panel\");
+            table.string(\"resource\");
+            table.string(\"name\");
+            table.json(\"state\");
+            table.boolean(\"shared\").default(false);
+            table.boolean(\"is_default\").default(false);
+            table.timestamps();
+
+            table.index([\"panel\", \"resource\", \"user_id\"]);
         }})
         .await
 }}
@@ -1021,11 +1138,19 @@ pub struct User {
 
     const NOTIFICATIONS: Options = Options {
         notifications: true,
+        saved_views: false,
+        agents: false,
+    };
+
+    const SAVED_VIEWS: Options = Options {
+        notifications: false,
+        saved_views: true,
         agents: false,
     };
 
     const AGENTS: Options = Options {
         notifications: false,
+        saved_views: false,
         agents: true,
     };
 
@@ -1081,6 +1206,40 @@ pub struct User {
     }
 
     #[test]
+    fn writes_the_saved_views_model_and_migration_once() {
+        let project = Scratch::new("saved-views");
+        project.write(MODELS, "mod user;\n\npub use user::User;\n");
+
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), SAVED_VIEWS).unwrap();
+        let model = project.read(SAVED_VIEW_MODEL);
+        assert!(model.contains("#[halogen::saved_view(user = User)]\npub struct SavedView {"));
+        assert!(model.contains("    pub user_id: i64,\n"));
+        assert!(model.contains("    pub state: Json<TableState>,\n"));
+        assert_eq!(
+            project.read(MODELS),
+            "mod saved_view;\nmod user;\n\npub use saved_view::SavedView;\npub use user::User;\n"
+        );
+        let [migration] = &migrations(&project)[..] else {
+            panic!("expected one migration");
+        };
+        assert!(migration.ends_with(SAVED_VIEWS_MIGRATION), "{migration}");
+        let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
+        assert!(migration.contains("table.foreign_id(\"user_id\").constrained().cascade_on_delete();"));
+        assert!(migration.contains("table.json(\"state\");"));
+        assert!(migration.contains("table.index([\"panel\", \"resource\", \"user_id\"]);"));
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".saved_views::<SavedView>()")))
+        );
+
+        let installed = migrations(&project);
+        scaffold(&project.0, &PanelRenderer::of::<Fixture>(), SAVED_VIEWS).unwrap();
+        assert_eq!(migrations(&project), installed);
+        assert_eq!(project.read(SAVED_VIEW_MODEL), model);
+    }
+
+    #[test]
     fn the_user_id_takes_the_users_key_type() {
         let user = |id: &str| format!("#[model]\npub struct User {{\n    pub id: {id},\n}}\n");
         for (id, ty, column) in [
@@ -1096,6 +1255,8 @@ pub struct User {
         assert!(notification_model(&uuid).contains("use laravel::str::{Ulid, Uuid};\n"));
         assert!(notification_model(&uuid).contains("    pub user_id: Uuid,\n"));
         assert!(notifications_migration(&uuid).contains("table.foreign_uuid(\"user_id\").constrained()"));
+        assert!(saved_view_model(&uuid).contains("    pub user_id: Uuid,\n"));
+        assert!(saved_views_migration(&uuid).contains("table.foreign_uuid(\"user_id\").constrained()"));
 
         let error = UserKey::of(&user("UserId")).unwrap_err();
         assert!(error.contains("Can't tell the column of `User::id`"), "{error}");

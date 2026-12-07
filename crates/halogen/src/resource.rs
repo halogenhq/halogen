@@ -244,6 +244,13 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Ok(false) })
     }
 
+    /// Whether the policy lets `user` share their saved views of the list with the team: its
+    /// optional `share_views` method, after `view_any`. False without the method.
+    fn can_share_views<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        let _ = user;
+        Box::pin(async { Ok(false) })
+    }
+
     /// The export of the records that the request's query selects, in its sort, or of those of the
     /// selection among them, as the file of the columns and the kind that it chooses of those that
     /// `user` may see. A `403` when the policy doesn't let `user` export them, and a `422` for a

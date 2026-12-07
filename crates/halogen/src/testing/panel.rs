@@ -8,7 +8,8 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{ExportChoice, FormData, ImportMapping, TestFormAction, TestFormState};
+use super::saved_views::changes_body;
+use super::{ExportChoice, FormData, ImportMapping, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
 };
@@ -16,7 +17,7 @@ use crate::form::relation_name;
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
 use crate::table::SortDirection;
-use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, Resource};
+use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, Resource, SavedViewChanges};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`, and to its pages, schema or custom, such as
@@ -253,6 +254,40 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app
             .post(format!("{}/{}/exports", self.path, R::default().slug()))
             .json(body)
+    }
+
+    /// Saves the list's query, as [`query`](Self::query), [`search`](Self::search),
+    /// [`sort`](Self::sort) and [`filter`](Self::filter) build it, as one of the user's views, as the
+    /// Views menu's dialog does with `view`'s name and choices. It redirects back, to the list.
+    #[track_caller]
+    pub fn save_view<R>(&self, view: SavedViewChoice) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        T: TableOf<R::Model>,
+    {
+        self.app
+            .post(self.saved_views_url::<R>(""))
+            .from(&self.url::<R>(""))
+            .json(view.into_body(&self.query))
+    }
+
+    /// Changes what `changes` sets of the user's view whose id is `id`: its name, the list's state
+    /// that it keeps, whether the team sees it and whether it opens the list. Another user's view,
+    /// shared or not, is a `404`.
+    #[track_caller]
+    pub fn update_view<R: Resource<U> + Default>(&self, id: &str, changes: SavedViewChanges) -> TestRequest {
+        self.app
+            .patch(self.saved_views_url::<R>(&format!("/{}", key_segment(id))))
+            .from(&self.url::<R>(""))
+            .json(changes_body(changes))
+    }
+
+    /// Deletes the user's view whose id is `id`. Another user's view, shared or not, is a `404`.
+    #[track_caller]
+    pub fn delete_view<R: Resource<U> + Default>(&self, id: &str) -> TestRequest {
+        self.app
+            .delete(self.saved_views_url::<R>(&format!("/{}", key_segment(id))))
+            .from(&self.url::<R>(""))
     }
 
     /// Imports `file`, the text of a CSV file or the bytes of one or of an Excel workbook, as the
@@ -593,6 +628,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     fn bulk_action<R: Resource<U> + Default, A: ActionName>(&self, body: Value) -> TestRequest {
         let path = format!("/bulk-actions/{}", A::NAME);
         self.app.post(self.url::<R>(&path)).json(body)
+    }
+
+    /// The URL of the list's saved views, with `path` after it, without the query string.
+    fn saved_views_url<R: Resource<U> + Default>(&self, path: &str) -> String {
+        format!("{}/{}/saved-views{path}", self.path, R::default().slug())
     }
 
     fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {

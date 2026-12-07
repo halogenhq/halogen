@@ -42,6 +42,8 @@ use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::renderer::{PanelRenderer, Renderer};
 use crate::resource::{BoxAbility, Resource};
 use crate::resource_url::RedirectPage;
+use crate::saved_views::SavedViewStore;
+use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{self, DatabaseNotificationsPosition, Icon, IconAlias, NotificationsPosition, Width};
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
@@ -119,6 +121,8 @@ pub struct Panel<U> {
     pub(crate) database_notifications_position: DatabaseNotificationsPosition,
     /// Where the toasts show, which [`notifications_position`](Self::notifications_position) sets.
     pub(crate) notifications_position: NotificationsPosition,
+    /// The store of the users' saved views of the lists, which [`saved_views`](Self::saved_views) chose.
+    pub(crate) saved_views: Option<Arc<dyn UserSavedViews<U>>>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
@@ -216,6 +220,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             database_notifications_position: DatabaseNotificationsPosition::Topbar,
             notifications_position: NotificationsPosition::BottomEnd,
+            saved_views: None,
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),
@@ -817,6 +822,33 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Keeps each user's views of the resources' lists in the table of the model `S`, which
+    /// `#[halogen::saved_view]` declares and `halogen:install --saved-views` writes, and gives every
+    /// list a Views menu in its toolbar, unless its table is
+    /// [`without_saved_views`](crate::table::Table::without_saved_views):
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).saved_views::<SavedView>()
+    /// ```
+    ///
+    /// A user saves the list's query and the layout of its columns under a name, then renames the
+    /// view, saves the list's state into it again, deletes it, or marks it as their default, which a
+    /// visit to the list without a query applies. A view is the user's own unless they share it with
+    /// the team, which the resource's policy allows with a `share_views` method, and denies without
+    /// one:
+    ///
+    /// ```ignore
+    /// pub fn share_views(user: &User) -> bool {
+    ///     user.role.can_edit()
+    /// }
+    /// ```
+    ///
+    /// Others apply a shared view or save a copy of their own, and only its owner changes it.
+    pub fn saved_views<S: SavedViewStore<U>>(mut self) -> Self {
+        self.saved_views = Some(saved_view_store::of::<S, U>());
+        self
+    }
+
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
@@ -1207,6 +1239,7 @@ impl<U> Clone for Panel<U> {
             database_notifications_polling_interval: self.database_notifications_polling_interval,
             database_notifications_position: self.database_notifications_position,
             notifications_position: self.notifications_position,
+            saved_views: self.saved_views.clone(),
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),

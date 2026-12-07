@@ -15,7 +15,7 @@ use crate::action::{ActionName, UrlAction};
 use crate::schema::props::{
     AuthEmailVerificationPromptProps, AuthLoginProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
     DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
-    ResourcesViewProps,
+    ResourcesViewProps, SavedView, SavedViews,
 };
 use crate::schema::{self, Color, Expr, Operation, Outcome, PageComponent, Status};
 use crate::widgets::{self, Widget};
@@ -600,6 +600,50 @@ impl<R> AssertableHalogenPage<R> {
         };
         serde_json::from_value(outcome.clone())
             .unwrap_or_else(|error| panic!("the flash's `bulkOutcome` doesn't read as one: {error}"))
+    }
+
+    /// The user's saved views of the list, as its Views menu lists them, each with its state through
+    /// the table's whitelist, and whether the user may share theirs.
+    ///
+    /// # Panics
+    ///
+    /// When the list has no Views menu: its panel keeps no saved views, or its table is
+    /// [`without_saved_views`](crate::table::Table::without_saved_views).
+    #[track_caller]
+    pub fn saved_views(&self) -> SavedViews {
+        let views = self.expect("savedViews");
+        if views.is_null() {
+            self.fail("expected the list to have a Views menu, but its `savedViews` is null".to_owned());
+        }
+        serde_json::from_value(views.clone())
+            .unwrap_or_else(|error| self.fail(format!("the prop `savedViews` doesn't read as one: {error}")))
+    }
+
+    /// The view named `name` among the user's saved views of the list.
+    ///
+    /// # Panics
+    ///
+    /// When the list has no Views menu, or the user may not apply a view of that name.
+    #[track_caller]
+    pub fn saved_view(&self, name: &str) -> SavedView {
+        let views = self.saved_views().views;
+        let names: Vec<&str> = views.iter().map(|view| view.name.as_str()).collect();
+        match views.iter().find(|view| view.name == name) {
+            Some(view) => view.clone(),
+            None => self.fail(format!(
+                "expected the saved view `{name}`, but the user's are {names:?}"
+            )),
+        }
+    }
+
+    /// Assert that the user may not apply a saved view named `name`: it is another user's, and
+    /// private, or it is gone.
+    #[track_caller]
+    pub fn assert_saved_view_missing(&self, name: &str) -> &Self {
+        let views = self.saved_views().views;
+        self.check(views.iter().all(|view| view.name != name), || {
+            format!("expected no saved view `{name}`, but the user may apply it")
+        })
     }
 
     /// The notifications that the page shows as toasts, in the order they were sent.

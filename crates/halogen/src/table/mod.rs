@@ -7,6 +7,7 @@ pub(crate) mod filters;
 mod group;
 mod layout;
 mod pagination;
+pub(crate) mod saved_view;
 pub(crate) mod search;
 pub(crate) mod sort;
 mod source;
@@ -265,6 +266,7 @@ pub struct Table<M> {
     poll: Option<Duration>,
     selectable: bool,
     without_query_persistence: bool,
+    pub(crate) without_saved_views: bool,
     density: Option<TableDensity>,
     column_manager_layout: Option<ColumnManagerLayout>,
     column_manager_columns: Option<u8>,
@@ -371,6 +373,7 @@ impl<M: 'static> Table<M> {
             poll: None,
             selectable: false,
             without_query_persistence: false,
+            without_saved_views: false,
             density: None,
             column_manager_layout: None,
             column_manager_columns: None,
@@ -1504,6 +1507,7 @@ impl<M: 'static> Table<M> {
             select_current_page_only: self.pagination.select_current_page_only,
             selectable: self.selectable,
             without_query_persistence: self.without_query_persistence,
+            without_saved_views: self.without_saved_views,
             density: self.density,
             column_manager_layout: self.column_manager_layout,
             column_manager_columns: self.column_manager_columns,
@@ -1624,6 +1628,7 @@ impl<M> Clone for Table<M> {
             poll: self.poll,
             selectable: self.selectable,
             without_query_persistence: self.without_query_persistence,
+            without_saved_views: self.without_saved_views,
             density: self.density,
             column_manager_layout: self.column_manager_layout,
             column_manager_columns: self.column_manager_columns,

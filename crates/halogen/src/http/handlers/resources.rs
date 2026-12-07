@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::relation_managers::{self, manager_props};
-use super::{action_runs, form_action_runs};
+use super::{action_runs, form_action_runs, saved_views};
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
 use crate::http::middleware::note_denial;
@@ -39,9 +39,12 @@ pub async fn index<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     request: Request,
-) -> laravel::Result<Page> {
+) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
     let (schema, _, schema_prop) = page_schema(&user, &resource).await?;
+    if let Some(default_view) = saved_views::default_view(&panel, &user, &*resource, &schema.table, &request).await? {
+        return Ok(default_view.into_response());
+    }
     let query_string = request.uri().query().unwrap_or_default();
     let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
     if !resource.can_view_any(&user).await? {
@@ -67,6 +70,7 @@ pub async fn index<U: PanelUser>(
     let action_modal = action_runs::modal_prop(&panel, &user, &resource, query_string);
     let expansion = expansion_prop(&user, &resource, query_string);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
+    let saved_views = saved_views::prop(&panel, &user, &resource, &schema.table);
     let read_only = schema.table.read_only;
     let page = (&resource, &user, &query);
     let props = props! {
@@ -99,9 +103,12 @@ pub async fn index<U: PanelUser>(
             actionStates => action_states,
             actionModal => action_modal,
             expansion => expansion,
+            savedViews => saved_views,
     };
     let props = props.into_iter().chain(widgets).collect::<Props>();
-    Ok(inertia::render(PageComponent::ResourcesIndex, props).without_ssr())
+    Ok(inertia::render(PageComponent::ResourcesIndex, props)
+        .without_ssr()
+        .into_response())
 }
 
 /// What the list applies of the query that the request asks for, which the `query` prop returns,
@@ -110,7 +117,7 @@ pub async fn index<U: PanelUser>(
 /// offers or else its default, a search of a table that searches, the searches of the columns that
 /// search on their own, and the filters that the table has, a select filter with only the options
 /// it offers.
-fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
+pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
     let sorts = |name: &str| {
         table
             .columns
