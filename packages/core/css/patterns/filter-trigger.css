@@ -1,0 +1,48 @@
+/*
+ * The filter trigger's chips: the active filters under the toolbar, each removable, wrapping within the list's width.
+ */
+
+@utility filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+@utility filter-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    min-height: 1.5rem;
+    padding-inline: 0.5rem 0.125rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--card);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+
+    & > [data-filter-chip-label] {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+/* The filters' count on the trigger. */
+@utility filter-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding-inline: 0.25rem;
+    border-radius: 9999px;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: var(--text-small);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}

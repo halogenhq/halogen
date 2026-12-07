@@ -1,22 +1,19 @@
-import type { Breakpoint } from '@halogenhq/core';
-import { useCallback, useSyncExternalStore } from 'react';
+import * as React from "react"
 
-/** Tailwind's breakpoints, which `Breakpoint` names. */
-const BREAKPOINTS: Record<Breakpoint, string> = { sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem' };
+const MOBILE_BREAKPOINT = 768
 
-/**
- * Whether the window is narrower than `breakpoint`, as Tailwind's `max-*` variants match, from the first render on, so
- * that a layout that differs below it never shows the other one first.
- */
-export function useIsMobile(breakpoint: Breakpoint) {
-    const query = `(width < ${BREAKPOINTS[breakpoint]})`;
-    const subscribe = useCallback(
-        (onChange: () => void) => {
-            const media = window.matchMedia(query);
-            media.addEventListener('change', onChange);
-            return () => media.removeEventListener('change', onChange);
-        },
-        [query],
-    );
-    return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
+export function useIsMobile() {
+  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)
+
+  React.useEffect(() => {
+    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
+    const onChange = () => {
+      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
+    }
+    mql.addEventListener("change", onChange)
+    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
+    return () => mql.removeEventListener("change", onChange)
+  }, [])
+
+  return !!isMobile
 }

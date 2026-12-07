@@ -15,7 +15,7 @@ import { useActionRunner, type ActionRunner } from '@/components/actions/action-
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { RecordActions } from '@/components/actions/record-actions';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsBelow } from '@/components/patterns/use-breakpoint';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { toast } from '@/lib/toast';
 
@@ -214,7 +214,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner): Re
  * others fold into one "Open actions" menu, rather than each taking a line of its own. From `sm` up, they are as given.
  */
 export function useFoldedActions(items: ActionItem[], isShown: (action: Action) => boolean): ActionItem[] {
-    const isNarrow = useIsMobile('sm');
+    const isNarrow = useIsBelow('sm');
     const shown = items.filter((item) => ('group' in item ? actionsOf(item.group).some(isShown) : isShown(item)));
     if (!isNarrow || shown.length < 3) return items;
     return [shown[0], { group: actionsOf(shown.slice(1)) }];

@@ -164,12 +164,12 @@ export function MarkdownEditorField(props: Props) {
                 value={tab}
                 onValueChange={(next) => next !== null && setTab(next)}
                 className={cn(
-                    'gap-0 overflow-hidden rounded-lg border border-input-border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring dark:bg-input',
+                    'gap-0 overflow-hidden rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring dark:bg-input/30',
                     error && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
                     disabled && 'opacity-50',
                 )}
             >
-                <TabsList className="h-9 w-full justify-start rounded-none border-b border-input-border px-1">
+                <TabsList className="h-9 w-full justify-start rounded-none border-b border-input px-1">
                     <TabsTrigger value="write" className="flex-none px-2">
                         {t('forms.fields.editor.write')}
                     </TabsTrigger>

@@ -1,0 +1,44 @@
+/*
+ * A banner: a message across its region, in the colour map's surface for its tone (info, success, warning or danger),
+ * with its icon, its title and text, and its actions at the end, which wrap under the text when the region the banner
+ * sits in is narrow.
+ */
+
+@utility status-banner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.25rem 0.625rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid;
+    border-radius: var(--radius-lg);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+
+    & > svg {
+        width: 1rem;
+        height: 1rem;
+        margin-top: 0.125rem;
+    }
+
+    & > [data-banner-actions] {
+        grid-column: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    @container (width >= 36rem) {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+
+        & > [data-banner-actions] {
+            grid-column: 3;
+            grid-row: 1;
+        }
+    }
+}
+
+@utility status-banner-title {
+    font-weight: 500;
+}

@@ -15,6 +15,7 @@ import {
     SidebarRail,
     useSidebar,
 } from '@/components/ui/sidebar';
+import { useTranslator } from '@/lib/i18n';
 
 /**
  * The panel's sidebar: the brand, the navigation, the bell when the panel places it here, and the user menu, on the
@@ -25,6 +26,7 @@ import {
  */
 export function AppSidebar() {
     const { panel } = usePage().props;
+    const t = useTranslator();
     const { state, isMobile } = useSidebar();
     const collapsible = panel.sidebar?.collapsible ?? 'icon';
     const collapsed = state === 'collapsed' && !isMobile;
@@ -66,7 +68,9 @@ export function AppSidebar() {
                 <NavUser placement="sidebar" />
                 <RenderHook hook="userMenuAfter" />
             </SidebarFooter>
-            {collapsible !== 'none' && <SidebarRail />}
+            {collapsible !== 'none' && (
+                <SidebarRail aria-label={t('layout.sidebar.toggle')} title={t('layout.sidebar.toggle')} />
+            )}
         </Sidebar>
     );
 }

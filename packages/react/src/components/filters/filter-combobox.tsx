@@ -24,7 +24,7 @@ import {
     ComboboxList,
     ComboboxTrigger,
 } from '@/components/ui/combobox';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsBelow } from '@/components/patterns/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 
 /** How long the search waits for the user to stop typing before it asks the server. */
@@ -54,7 +54,7 @@ export function FilterCombobox({
     const multiple = filter.multiple === true;
     const remote = searchesServer(filter);
     const preloaded = filter.options !== undefined;
-    const sheet = useIsMobile('sm');
+    const sheet = useIsBelow('sm');
     const url = `${optionsUrl}/filters/${encodeURIComponent(filter.name)}/options`;
     const found = useAsyncOptions<FilterOption>(
         async (search, { signal }) => {
@@ -116,7 +116,7 @@ export function FilterCombobox({
                     <Button
                         variant="outline"
                         className={cn(
-                            'w-full justify-between border-input-border bg-input font-normal',
+                            'w-full justify-between border-input bg-transparent dark:bg-input/30 font-normal',
                             value === undefined && 'text-muted-foreground',
                         )}
                     />

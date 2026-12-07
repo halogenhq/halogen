@@ -1,0 +1,22 @@
+/*
+ * A responsive dialog or popover: centred in the window or anchored to its trigger from `sm` up, and below it UI SDK's
+ * sheet, which rises from the bottom of the screen and is swiped away. The sheet places and moves itself, so the
+ * popup's own placement, its width, its translation and its zoom give way to the sheet's (`revert-layer`) while it
+ * presents as one, and the sheet takes the window's width, at most 88 % of its height, above the safe area.
+ */
+
+@utility responsive-dialog {
+    &[data-presentation='sheet'] {
+        position: revert-layer;
+        inset: revert-layer;
+        translate: revert-layer;
+        transform: revert-layer;
+        animation: revert-layer;
+        width: 100%;
+        max-width: none;
+        max-height: 88dvh;
+        overflow-y: auto;
+        border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+}

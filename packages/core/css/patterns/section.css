@@ -1,0 +1,74 @@
+/*
+ * A section: a card with a title, a description and header actions above its content, whose body is a container, so
+ * that what it holds lays out by the section's own width, on a page, in a modal or in an aside. Its variant is
+ * `data-variant` on the section: `flat` drops the card's chrome, `compact` tightens its padding, and `aside` sets the
+ * title beside the content (`section-aside`) once the section is wide enough for both. A collapsible section's header
+ * holds its trigger.
+ */
+
+@utility section-card {
+    container: section / inline-size;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--elevation-xs);
+    --section-inset: var(--section-padding);
+
+    &[data-variant='compact'] {
+        --section-inset: 1rem;
+    }
+
+    &[data-variant='flat'] {
+        border-color: transparent;
+        background-color: transparent;
+        box-shadow: none;
+        --section-inset: 0px;
+    }
+}
+
+@utility section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    min-width: 0;
+    padding: var(--section-inset) var(--section-inset) 0;
+}
+
+@utility section-title {
+    font-size: var(--text-section-title);
+    line-height: var(--text-section-title--line-height);
+    font-weight: var(--text-section-title--font-weight);
+}
+
+@utility section-description {
+    margin-top: 0.125rem;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--muted-foreground);
+}
+
+@utility section-body {
+    container-type: inline-size;
+    min-width: 0;
+    padding: var(--section-inset);
+}
+
+/* The aside variant's header and body, side by side from 48 rem with the title a third of the width. */
+@utility section-aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+
+    @container section (width >= 48rem) {
+        grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
+
+        & > :first-child {
+            padding-bottom: var(--section-inset);
+        }
+    }
+}

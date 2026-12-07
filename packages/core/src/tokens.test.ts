@@ -4,10 +4,15 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../css/tokens.css', import.meta.url), 'utf8');
 
-/** The declarations of the top-level rule whose selector is `selector`, outside any `@media`. */
-function declarations(selector: string): Map<string, string> {
-    const body = new RegExp(`^${selector.replace('.', '\\.')} \\{([^}]*)\\}`, 'm').exec(css)?.[1];
-    if (body === undefined) throw new Error(`tokens.css has no \`${selector}\` rule`);
+/** The declarations of the rule whose selector list is `selector`, at the top level or inside `@media (media)`. */
+function declarations(selector: string, media?: string): Map<string, string> {
+    const escaped = selector.replace(/[.[\]'=]/g, '\\$&').replace(/,\s*/g, ',\\s*');
+    const rule = media
+        ? new RegExp(`@media \\(${media.replace(/[()]/g, '\\$&')}\\) \\{\\s*${escaped} \\{([^}]*)\\}`)
+        : new RegExp(`^${escaped} \\{([^}]*)\\}`, 'm');
+    const body = rule.exec(css)?.[1];
+    if (body === undefined)
+        throw new Error(`tokens.css has no \`${selector}\` rule${media ? ` in @media (${media})` : ''}`);
     const values = new Map<string, string>();
     for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) values.set(name, value.trim());
     return values;
@@ -15,6 +20,11 @@ function declarations(selector: string): Map<string, string> {
 
 const light = declarations(':root');
 const dark = new Map([...light, ...declarations('.dark')]);
+const densities = {
+    comfortable: declarations("[data-halogen-density='comfortable']"),
+    compact: declarations("[data-halogen-density='compact']"),
+};
+const coarse = declarations(':root,\n    [data-halogen-density]', 'pointer: coarse');
 
 /** The token's value in `theme`, through the `var()`s it refers to. */
 function resolve(theme: Map<string, string>, token: string): string {
@@ -34,7 +44,14 @@ function contrast(theme: Map<string, string>, foreground: string, background: st
     return wcagContrast(a, b);
 }
 
-const surfaces = ['background', 'inset', 'card', 'popover', 'input'];
+/** A length in rem, as the tokens write sizes. */
+function rem(value: string): number {
+    const match = /^([\d.]+)rem$/.exec(value);
+    if (!match) throw new Error(`\`${value}\` isn't a length in rem`);
+    return Number(match[1]);
+}
+
+const surfaces = ['background', 'inset', 'card', 'popover'];
 const colors = ['primary', 'success', 'warning', 'info', 'danger', 'gray'];
 
 /** Text, and what reads as text such as icons beside it: 4.5:1 (WCAG 1.4.3). */
@@ -59,7 +76,7 @@ const text: [string, string][] = [
         [`${color}-foreground`, color],
         [`${color}-foreground`, `${color}-hover`],
         [`${color}-text`, `${color}-subtle`],
-        ...['background', 'inset', 'card', 'popover'].map((surface): [string, string] => [`${color}-text`, surface]),
+        ...surfaces.map((surface): [string, string] => [`${color}-text`, surface]),
     ]),
 ];
 
@@ -70,7 +87,7 @@ const text: [string, string][] = [
  */
 const nonText: [string, string][] = [
     ...surfaces.flatMap((surface): [string, string][] => [
-        ['input-border', surface],
+        ['input', surface],
         ['ring', surface],
     ]),
     ['border-strong', 'card'],
@@ -82,15 +99,76 @@ const nonText: [string, string][] = [
     ...['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'].map((chart): [string, string] => [chart, 'card']),
 ];
 
-describe.each([
-    ['light', light],
-    ['dark', dark],
-])('the %s theme', (_, theme) => {
+describe.each(
+    Object.entries(densities).flatMap(([density, overrides]) => [
+        [`light ${density}`, new Map([...light, ...overrides])],
+        [`dark ${density}`, new Map([...dark, ...overrides])],
+    ]),
+)('the %s theme', (_, theme) => {
     it.each(text)('sets %s on %s at 4.5:1 or more', (foreground, background) => {
         expect(contrast(theme, foreground, background)).toBeGreaterThanOrEqual(4.5);
     });
 
     it.each(nonText)('sets %s on %s at 3:1 or more', (foreground, background) => {
         expect(contrast(theme, foreground, background)).toBeGreaterThanOrEqual(3);
+    });
+});
+
+describe('density', () => {
+    it('overrides sizes, gaps and paddings alone, the same tokens in both densities', () => {
+        const sizes = [
+            'control-h',
+            'control-h-sm',
+            'control-h-lg',
+            'row-h',
+            'nav-item-h',
+            'section-padding',
+            'field-gap-y',
+        ];
+        expect([...densities.comfortable.keys()].sort()).toEqual([...sizes].sort());
+        expect([...densities.compact.keys()].sort()).toEqual([...sizes].sort());
+    });
+
+    it('restates the defaults as comfortable and makes compact smaller', () => {
+        for (const [token, value] of densities.comfortable) {
+            expect(light.get(token)).toBe(value);
+            expect(rem(densities.compact.get(token)!)).toBeLessThan(rem(value));
+        }
+    });
+
+    it('keeps every control and hit area at least 24 px with a mouse in either density', () => {
+        for (const theme of [light, densities.compact]) {
+            for (const token of ['control-h-sm', 'nav-item-h'])
+                expect(rem(theme.get(token)!)).toBeGreaterThanOrEqual(1.5);
+        }
+        expect(rem(light.get('hit')!)).toBeGreaterThanOrEqual(1.5);
+    });
+
+    it('grows every control and hit area to 44 px on a coarse pointer, whatever the density', () => {
+        for (const token of ['control-h', 'control-h-sm', 'control-h-lg', 'hit', 'nav-item-h', 'row-h']) {
+            expect(rem(coarse.get(token)!)).toBeGreaterThanOrEqual(2.75);
+        }
+    });
+});
+
+describe('layout', () => {
+    it('pads the page by 16 px on a phone, 24 px from `sm` and 32 px from `xl`', () => {
+        expect(light.get('page-padding')).toBe('1rem');
+        expect(declarations(':root', 'width >= --theme(--breakpoint-sm)').get('page-padding')).toBe('1.5rem');
+        expect(declarations(':root', 'width >= --theme(--breakpoint-xl)').get('page-padding')).toBe('2rem');
+    });
+
+    it('keeps a column at least 14 rem wide, the aside at 320 px and the content at 1280 px', () => {
+        expect(light.get('column-min')).toBe('14rem');
+        expect(light.get('aside-width')).toBe('20rem');
+        expect(light.get('content-width')).toBe('80rem');
+        expect(light.get('topbar-height')).toBe('3.5rem');
+    });
+
+    it('stacks the layers in order: raised, sticky, the shell, overlays, toasts', () => {
+        const layers = ['raised', 'sticky', 'shell', 'overlay', 'toast'].map((layer) =>
+            Number(light.get(`layer-${layer}`)),
+        );
+        expect(layers).toEqual([...layers].sort((a, b) => a - b));
     });
 });

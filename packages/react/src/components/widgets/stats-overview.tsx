@@ -1,4 +1,6 @@
 import {
+    chartColor,
+    colorClass,
     formatNumber,
     type Stat,
     type StatComparison,
@@ -9,11 +11,9 @@ import { comparisonChange } from '@halogenhq/core/chart';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ChartNoAxesColumnIcon } from 'lucide-react';
-import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { chartColor } from '@/components/widgets/chart-color';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -48,7 +48,7 @@ function StatCard({ stat }: { stat: Stat }) {
                 <p
                     className={cn(
                         'flex items-center gap-1 text-sm',
-                        descriptionColor ? textColor(descriptionColor) : 'text-muted-foreground',
+                        descriptionColor ? colorClass(descriptionColor, 'text') : 'text-muted-foreground',
                     )}
                 >
                     {stat.descriptionIcon && <Icon name={stat.descriptionIcon} aria-hidden className="size-4" />}
@@ -84,7 +84,9 @@ function Comparison({ comparison }: { comparison: StatComparison }) {
     const tone = color[change.direction];
     const name = icon[change.direction];
     return (
-        <dd className={cn('flex items-center gap-1 text-sm', tone ? textColor(tone) : 'text-muted-foreground')}>
+        <dd
+            className={cn('flex items-center gap-1 text-sm', tone ? colorClass(tone, 'text') : 'text-muted-foreground')}
+        >
             {name && <Icon name={name} aria-hidden className="size-4" />}
             {t('widgets.stats.compared', { change: change.text, count: comparison.days })}
         </dd>

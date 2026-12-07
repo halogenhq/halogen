@@ -1,20 +1,10 @@
-import type { Color, JsonValue, TextInputColumn } from '@halogenhq/core';
+import { colorClass, type Color, type JsonValue, type TextInputColumn } from '@halogenhq/core';
 import { cn } from 'cn';
 import { useState, type KeyboardEvent } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Icon } from '@/components/icon';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
-
-/** The color of an affix's icon. */
-const iconColors: Record<Color, string> = {
-    primary: 'text-primary',
-    gray: 'text-gray',
-    success: 'text-success',
-    warning: 'text-warning',
-    danger: 'text-danger',
-    info: 'text-info',
-};
 
 /** The text an input shows for the record's value: a dash's empty input for none. */
 function textOf(value: unknown) {
@@ -47,7 +37,7 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
         if (event.key === 'Enter') commit();
         if (event.key === 'Escape') setDraft(shown);
     };
-    const color = (icon: Color | null | undefined) => icon && iconColors[icon];
+    const color = (icon: Color | null | undefined) => icon && colorClass(icon, 'solidText');
 
     return (
         <CellControl error={error}>

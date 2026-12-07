@@ -1,12 +1,13 @@
 import {
     cellState,
+    colorClass,
+    type FontFamily,
+    type FontWeight,
     formatDate,
     formatNumber,
     limitWords,
     proseClass,
     splitList,
-    type FontFamily,
-    type FontWeight,
     type TextColumn,
     type TextSize,
     type Translator,
@@ -15,7 +16,7 @@ import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
-import { badgeColor, forValue, textColor } from '@/components/columns/color';
+import { forValue } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
@@ -226,9 +227,9 @@ export function TextItem({ format, item, last }: ItemProps) {
             {format.suffix}
         </>
     );
-    if (format.badge) return <Badge className={badgeColor(tone ?? 'gray')}>{content}</Badge>;
+    if (format.badge) return <Badge className={colorClass(tone ?? 'gray', 'subtle')}>{content}</Badge>;
     return (
-        <span className={tone && textColor(tone)}>
+        <span className={tone && colorClass(tone, 'text')}>
             {content}
             {!last && ', '}
         </span>

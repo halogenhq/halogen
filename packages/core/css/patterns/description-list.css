@@ -1,0 +1,45 @@
+/*
+ * A description list: label and value pairs for a View page and a card. Each pair stacks its label over its value, and
+ * sets them side by side once the list's container is 28 rem wide. The list is a container itself, so it lays out by
+ * the room it has, in a section, a card or a modal.
+ */
+
+@utility description-list {
+    container: description-list / inline-size;
+    min-width: 0;
+
+    & > dl {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    & > dl > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+        min-width: 0;
+    }
+
+    & dt {
+        font-size: var(--text-sm);
+        line-height: var(--text-sm--line-height);
+        font-weight: 500;
+        color: var(--muted-foreground);
+    }
+
+    & dd {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: var(--text-sm);
+        line-height: var(--text-sm--line-height);
+        color: var(--foreground);
+    }
+
+    @container description-list (width >= 28rem) {
+        & > dl > div {
+            grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+            gap: 1rem;
+        }
+    }
+}

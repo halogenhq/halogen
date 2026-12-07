@@ -1,0 +1,48 @@
+/*
+ * The page header: the breadcrumbs, then the title and its description beside the header's actions, which a toolbar
+ * holds and moves into its "More" menu as the header narrows. The header is a container, so the actions wrap under the
+ * title only when the header itself is narrow, beside a docked sidebar as on a phone.
+ */
+
+@utility page-header {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+@utility page-header-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+
+    @container (width >= 32rem) {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+}
+
+/* The page title, 24 / 32 semibold, and 20 / 28 on a phone, where the window is the page. */
+@utility page-title {
+    font-size: var(--text-xl);
+    line-height: var(--text-xl--line-height);
+    font-weight: var(--text-page-title--font-weight);
+    letter-spacing: var(--text-page-title--letter-spacing);
+    overflow-wrap: anywhere;
+
+    @variant sm {
+        font-size: var(--text-page-title);
+        line-height: var(--text-page-title--line-height);
+    }
+}
+
+@utility page-description {
+    margin-top: 0.25rem;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--muted-foreground);
+}

@@ -29,8 +29,8 @@ import { useTranslator } from '@/lib/i18n';
 import { cn } from 'cn';
 
 /** A text prefix or suffix sits on a muted add-on of its own, apart from what the user types. */
-const MUTED_PREFIX = 'self-stretch rounded-s-[inherit] border-e border-input-border bg-inset pe-2.5';
-const MUTED_SUFFIX = 'self-stretch rounded-e-[inherit] border-s border-input-border bg-inset ps-2.5';
+const MUTED_PREFIX = 'self-stretch rounded-s-[inherit] border-e border-input bg-inset pe-2.5';
+const MUTED_SUFFIX = 'self-stretch rounded-e-[inherit] border-s border-input bg-inset ps-2.5';
 
 /**
  * A single-line input of text, a number or a password. A number input writes a JSON number, or `null` when it is

@@ -30,7 +30,7 @@ export function CheckboxMark() {
     return (
         <span
             aria-hidden="true"
-            className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input-border bg-input text-primary-foreground in-data-selected:border-primary in-data-selected:bg-primary"
+            className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input bg-transparent dark:bg-input/30 text-primary-foreground in-data-selected:border-primary in-data-selected:bg-primary"
         >
             <CheckIcon className="hidden size-3.5 in-data-selected:block" />
         </span>

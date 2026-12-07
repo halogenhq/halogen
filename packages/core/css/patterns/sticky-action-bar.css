@@ -1,0 +1,28 @@
+/*
+ * The sticky action bar: a form's actions, held at the bottom of the window while the form scrolls, across the form's
+ * width on the chrome's tone, above the safe area. While one is on the page, toasts rise above it by
+ * `--toast-offset-bottom`, so that a toast never covers the form's actions.
+ */
+
+@utility sticky-action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--layer-sticky);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background-color: color-mix(in oklch, var(--background) 92%, transparent);
+    backdrop-filter: blur(8px);
+}
+
+:root {
+    --toast-offset-bottom: 1rem;
+}
+
+:root:has([data-sticky-action-bar]) {
+    --toast-offset-bottom: calc(var(--control-h) + 2.5rem + env(safe-area-inset-bottom));
+}
