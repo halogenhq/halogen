@@ -303,11 +303,16 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
         .expect("the widget's first page leads to the next")
         .to_owned();
 
-    reload(&app, &moderator, &format!("pending-comments[cursor]={next}"), "widget:pending-comments")
-        .await
-        .assert_halogen()
-        .has_count("widget:pending-comments.records.data", 1)
-        .equals("widget:pending-comments.records.next_cursor", Value::Null);
+    reload(
+        &app,
+        &moderator,
+        &format!("pending-comments[cursor]={next}"),
+        "widget:pending-comments",
+    )
+    .await
+    .assert_halogen()
+    .has_count("widget:pending-comments.records.data", 1)
+    .equals("widget:pending-comments.records.next_cursor", Value::Null);
     // Nor is the page's own `cursor`.
     reload(&app, &moderator, &format!("cursor={next}"), "widget:pending-comments")
         .await
