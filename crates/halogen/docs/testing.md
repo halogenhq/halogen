@@ -39,7 +39,7 @@ The module holds:
 - `assert_resource_smoke`, which takes a resource through its list, its pages and its writes, and checks that the panel refuses whatever the policy denies;
 - `assert_schema_snapshot`, which keeps what each role sees of a resource in a file;
 - assertions on the framework's event, notification and queue fakes, for write and security events, database notifications, and exports and imports that run on the queue;
-- `import_row` and `export_rows`, which write one row of an import and read the rows of an export with neither a file nor a queue.
+- `import_row`, `export_rows` and `export_rows_with`, which write one row of an import and read the rows of an export with neither a file nor a queue.
 
 Authorization is tested end to end, as The Forge's feature tests do it: log in a user of each role and send the request through the panel's routes. What the browser does without asking the server, such as key bindings, the command palette, the column manager and whatever a custom component draws, calls for a browser test.
 
@@ -882,7 +882,7 @@ async fn choosing_a_venue_fills_the_capacity(app: Application) -> laravel::Resul
 
 A relationship select asks the server for its options while the user types. `options::<R>(field)` sends that request for the select on `field`, narrowed by the panel's `search`, and the answer is a JSON list of `value` and `label` pairs. On an edit page, `query([("record", key)])` names the record being edited, which a select that ignores it leaves out of its options. A select whose options follow other fields' values sends the same request with those values: `query([("parent", 3)])` for one parent, or a `parent[]` pair for each of several, in their order. A field that `visible_to` keeps from the user, or a relationship select that they may not change, answers `403`, and a field with no options to load answers `404`.
 
-`filter_options::<R>(filter)` does the same for a relationship filter. With `query([("values[]", key)])`, it fetches the options of the keys given instead, as the list does to label the chips of its active filters.
+`filter_options::<R>(filter)` does the same for a relationship filter. With `query([("values[]", key)])`, it fetches the options of the keys given instead, as the list does to label the chips of its active filters. `page_options::<P>(field)` sends the request of a relationship select on a page rather than a resource's form, such as a dashboard's filter: `page_options::<AdminDashboard>("category_id")` asks the dashboard for the sections that its Section filter offers, within the categories resource's scope and policy.
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -1609,9 +1609,11 @@ Without the fake, the notification reaches the user's drawer. Every page carries
 
 ## Exports and imports
 
-`export::<R>()` starts the list's [export](resources.md#exports-and-imports), as the Export button does, of the records that the query string's search, filters, tab and sort select. A streamed export redirects to a link that works once, which `follow_redirects()` downloads, and a queued export goes back to the list with a toast.
+`export::<R>()` starts the list's [export](resources.md#exports-and-imports), as the Export button does, of the records that the query string's search, filters, tab and sort select, with the dialog's columns checked as it opens and its first kind of file. A streamed export redirects to a link that works once, which `follow_redirects()` downloads, and a queued export goes back to the list with a toast.
 
-`import::<R>(csv, mapping)` sends CSV text as the import dialog sends a file. An `ImportMapping`, typed by the model's columns, assigns the file's headers to the import's columns, as `ImportMapping::new().column(Subscriber::first_name, "Name")`. A column left unmapped reads the header that matches its name or label, whatever its case.
+`export_with::<R>(choice)` starts it with what the user picks in the dialog. An `ExportChoice` leaves the dialog as it opens until its methods change it: `columns(["email"])` checks the columns of those names alone, a relation column by its name in the table, such as `tags__name` or `comments_count`; `format(ExportFormat::Xlsx)` picks the kind of file; and `keys([ann.id, chi.id])` exports those records alone, as `ExportBulkAction` exports a selection. A column that the export doesn't offer is a `422`.
+
+`import::<R>(file, mapping)` sends a file as the import dialog does. It takes anything that is `AsRef<[u8]>`: CSV text, the bytes of a CSV file in another encoding, such as Windows-1252, or the bytes of an Excel workbook, which it names `import.xlsx` when they start as a workbook's archive does, and `import.csv` otherwise. An `ImportMapping`, typed by the model's columns, assigns the file's headers to the import's columns, as `ImportMapping::new().column(Subscriber::first_name, "Name")`. A column left unmapped reads the header that matches its name, its label or one of its guesses, whatever its case.
 
 A queued export or import runs as a queue batch, which the framework's queue fake holds without running. `assert_export_queued::<R, _>(jobs)` and `assert_import_queued::<R, _>(jobs)` check that the batch was queued with that many jobs:
 
@@ -1642,7 +1644,7 @@ Without the queue fake, the tests' `sync` queue runs the batch's jobs and its ca
 
 `import_row::<R>(&user, cells, mapping)` tests what an import does with one row: it writes the row as one of the batch's jobs would, with no file, no queue and no notification. `cells` pairs the file's headers with the row's values. The result is `ImportOutcome::Imported` when the row created or updated a record, and otherwise `ImportOutcome::Failed`, with the reason that the file of failed rows would give: the fields' validation messages or the policy's message. It fails where the import's request would fail: `404` when the resource has no import, `403` when the user may not list its records, and a validation error when the row lacks a column that the import requires.
 
-`export_rows::<R>(&user)` returns the rows of the export as its CSV file holds them, for the records that the panel's search, sort and filters select, under the table's defaults: the header row, then each row as a list of cells. A cell that a spreadsheet would evaluate as a formula keeps the leading `'` that makes it text.
+`export_rows::<R>(&user)` returns the rows of the export as its CSV file holds them, for the records that the panel's search, sort and filters select, under the table's defaults: the header row, then each row as a list of cells. A cell that a spreadsheet would evaluate as a formula keeps the leading `'` that makes it text. `export_rows_with::<R>(&user, choice)` reads them with the columns and the records that an `ExportChoice` picks, always as CSV, so a sponsor's report checks `ExportChoice::new().columns(["email"]).keys([ann.id, chi.id])` and finds the header `Email` and those two addresses alone.
 
 ```rust,no_run,test_harness
 use app::admin::resources::{PostResource, SubscriberResource};
@@ -1706,7 +1708,8 @@ Writes and form requests:
 | `form_state::<PostResource>(input)` | A `TestFormState` for `POST /admin/posts/form-state`, built with `set`, `record` and `acting_as`, that answers a `FormStateResponse` |
 | `call_form_action::<StaffResource, RegenerateApiToken>(input)` | A `TestFormAction` for `POST /admin/staff/form-actions/regenerate-api-token`, built with `record` and `acting_as`, that answers a `FormStateResponse` |
 | `export::<PostResource>()` | `POST /admin/posts/exports`, with the query string in the body |
-| `import::<PostResource>(csv, mapping)` | `POST /admin/posts/import`, a multipart form of `file` and `mapping[column]`, from an `ImportMapping<Post>` |
+| `export_with::<PostResource>(choice)` | `POST /admin/posts/exports`, with the query string and the `columns`, `format` and `keys` that an `ExportChoice` picks |
+| `import::<PostResource>(file, mapping)` | `POST /admin/posts/import`, a multipart form of `file`, named `import.xlsx` or `import.csv` by its bytes, and `mapping[column]`, from an `ImportMapping<Post>` |
 
 Actions:
 
@@ -1724,6 +1727,7 @@ Relation managers and pages, schema or custom:
 |---|---|
 | `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` for `/admin/staff/{key}/relations/posts`, with `page()`, `reload(version)`, `store`, `edit`, `update`, `view`, `call_action`, `call_bulk_action`, `link`, `linkable`, `options`, `page_url()` and `prop()` |
 | `page::<SettingsPage>()` | `GET /admin/settings`, for a schema page (`#[halogen::page]`) or a custom page (`impl CustomPage`) |
+| `page_options::<AdminDashboard>(field)` | `GET /admin/fields/{field}/options`, the options of a relationship select on a page, such as a dashboard's filter, under `/admin/{slug}` for a page with a slug |
 | `submit::<SettingsPage>(input)` | `PATCH /admin/settings`, with `input`, a `FormData` of the schema page's data, as JSON |
 | `call_page_action::<SettingsPage, PurgeCache>(input)` | `POST /admin/settings/actions/purge-cache`, with `input` as JSON, for an action in the header of a schema or custom page |
 | `call_page_form_action::<SettingsPage, SendTestEmail>(input)` | A `TestFormAction` for `POST /admin/settings/form-actions/send-test-email`, with `input`, a `FormData` of the schema page's data |
@@ -1736,6 +1740,7 @@ Relation managers and pages, schema or custom:
 |---|---|
 | `import_row::<R>(&user, cells, mapping).await` | Writes one row of `R`'s import as `user`, and answers an `ImportOutcome` (see [Exports and imports](#exports-and-imports)). |
 | `export_rows::<R>(&user).await` | Reads the rows of `R`'s export as `user`, for the records that the query string selects. |
+| `export_rows_with::<R>(&user, choice).await` | Reads them with the columns and the records that an `ExportChoice` picks, as CSV. |
 | `assert_panel_boots(&panel)` | Asserts that the panel boots (see [The boot check](#the-boot-check)). |
 | `assert_plugin_conforms::<User, P, R>()` | Asserts that the plugin `P` meets the panel's contract, in a panel that the renderer `R` draws. |
 | `assert_renderer_conforms::<R>()` | Asserts that the renderer `R` keeps the renderer contract (see [A renderer's contract](#a-renderers-contract)). |
@@ -1756,4 +1761,4 @@ Relation managers and pages, schema or custom:
 | `DatabaseNotificationAssertions` | the notification fake | `assert_database_notification_sent::<T>(&user, matches)`, `assert_database_notification_not_sent::<T>(&user)` |
 | `BatchAssertions` | the queue fake | `assert_export_queued::<R, _>(jobs)`, `assert_import_queued::<R, _>(jobs)` |
 
-Beside them, it brings `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ImportMapping`, `ImportOutcome`, `SortDirection` and `Outcome`, with the functions `assert_panel_boots`, `assert_plugin_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays out of it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` accepts for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
+Beside them, it brings `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SortDirection` and `Outcome`, with the functions `assert_panel_boots`, `assert_plugin_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays out of it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` accepts for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.

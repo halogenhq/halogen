@@ -173,7 +173,7 @@ A list that the resource declares replaces the default whole: the edit page keep
 The compiler accepts an action in a list only when it belongs to the list's resource. At boot, the panel checks every place again, and refuses to start, with a report that names the place and the action, when:
 
 - a record action stands where no record exists, such as the list's header or the create page's, or a resource action stands in a row;
-- the export or the import appears anywhere but the list's header or the toolbar, or appears without the `fn export` or `fn import` that configures it, or the resource configures one that no place lists;
+- the export or the import appears anywhere but the list's header or the toolbar, or appears without the `fn export` or `fn import` that configures it, or the resource configures one that no place lists, and so does an `ExportBulkAction` on a resource without `fn export`;
 - two actions of one place share a name, or an action uses a built-in action's name;
 - a modal could never be submitted, since the conditions of its fields depend on one another in a cycle (see [Modals and input](#modals-and-input));
 - two of a page's [key bindings](#key-bindings) clash, or a binding is one the browser can't match.
@@ -1549,7 +1549,7 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
 # fn main() {}
 ```
 
-Whether it sits in the header or in the toolbar, the export downloads the records that the list's search, filters, tab and sort select. `halogen::testing` runs a resource action with `call_resource_action::<PostResource, SyncPartnerFeed>(())`, and `assert_header_action_visible` finds it in the header of any of the resource's pages (see [Testing](testing.md#actions)).
+Whether it sits in the header or in the toolbar, the export downloads the records that the list's search, filters, tab and sort select. `ExportBulkAction`, a bulk action, exports the selected rows instead (see [Built-in actions](#built-in-actions)). `halogen::testing` runs a resource action with `call_resource_action::<PostResource, SyncPartnerFeed>(())`, and `assert_header_action_visible` finds it in the header of any of the resource's pages (see [Testing](testing.md#actions)).
 
 ## Page actions
 
@@ -1910,14 +1910,15 @@ Halogen's own actions are types too. `actions.add::<DeleteAction>()` lists one, 
 | `ReplicateAction` | Rows, the edit and View pages' headers | Copies the record through the resource's form, once the policy's `create` allows it and the user confirms (see [Copying a record](#copying-a-record)). |
 | `DeleteBulkAction` | The toolbar, a relation manager's toolbar | Deletes each selected record that the policy's `delete` allows, once the user confirms how many will go, and clears the selection. |
 | `SaveSectionAction` | A form section's `footer_actions`, on the edit page | Saves the section's fields alone, through the page's own save, and leaves the changes to the other fields unsaved in the form (see [Saving a section alone](fields.md#saving-a-section-alone)). |
-| The export, `add_export()` | The list's header or the toolbar | Downloads the records that the list's search, filters, tab and sort select, as the resource's `fn export` configures it. |
-| The import, `add_import()` | The list's header or the toolbar | Opens the dialog that the resource's `fn import` configures, which writes records from a CSV file. |
+| The export, `add_export()` | The list's header or the toolbar | Opens the export's dialog, which says how many records the file holds and offers the columns and the kinds of file that the resource's `fn export` configures, then downloads the records that the list's search, filters, tab and sort select. |
+| `ExportBulkAction` | The toolbar, among the bulk actions | Opens the same dialog from the selection bar, and downloads the selected records alone, among those that the list's search, filters and tab select, with the export's columns, formats, row cap and queue. It is named `export`, and the policy's `export`, or its `view_any` without one, decides who sees it. |
+| The import, `add_import()` | The list's header or the toolbar | Opens the dialog that the resource's `fn import` configures, which writes records from a CSV file or an Excel workbook. |
 | `CreateAction` | A relation manager's header | Creates a related record through the relation, in a modal that holds the manager's form. |
 | `AttachAction`, `DetachAction` | A `#[belongs_to_many]` relation manager's header and rows | Links existing records to the owner, and unlinks one, under the related policy's `update`, while the records themselves stay. |
 | `AssociateAction`, `DissociateAction` | The header and rows of a relation manager with a `foreign_key` | Sets the foreign key of existing records to the owner, and clears it on one, under the related policy's `update`. |
 | `DetachBulkAction`, `DissociateBulkAction` | A relation manager's toolbar | Detaches or dissociates each selected record, as `DetachAction` and `DissociateAction` do one, while the records themselves stay. |
 
-All of them are in `halogen::action`, and the relation managers' own, from `CreateAction` down, in `halogen::relation_manager` as well (see [Relation managers](resources.md#relation-managers), which also covers the pickers of Attach and Associate). The export and the import run at the list's own endpoints, under the checks that [Exports and imports](resources.md#exports-and-imports) describes.
+All of them are in `halogen::action`, except `ExportBulkAction`, which is in `halogen::export`, and the relation managers' own, from `CreateAction` down, are in `halogen::relation_manager` as well (see [Relation managers](resources.md#relation-managers), which also covers the pickers of Attach and Associate). The export, `ExportBulkAction` and the import run at the list's own endpoints, under the checks that [Exports and imports](resources.md#exports-and-imports) describes.
 
 ### Copying a record
 
