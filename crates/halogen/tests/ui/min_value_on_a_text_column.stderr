@@ -1,11 +1,11 @@
-error[E0277]: a number modifier can't apply to a column of type `String`
+error[E0277]: a number modifier or constraint can't apply to a column of type `String`
   --> tests/ui/min_value_on_a_text_column.rs:10:47
    |
 10 |         TextInput::new(Post::title).numeric().min_value(0),
    |                                               ^^^^^^^^^ this column isn't a number
    |
    = help: the trait `halogen::Numeric` is not implemented for `String`
-   = note: `min_value`, `max_value` and `step` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
+   = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
    = help: the following other types implement trait `halogen::Numeric`:
              Option<T>
              f32

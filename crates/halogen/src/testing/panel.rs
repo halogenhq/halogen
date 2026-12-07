@@ -148,7 +148,9 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// Sets the table's filter `name` to `value`, for a filter that no column names: a query filter,
     /// which the resource's `#[filter("name")]` method applies, as `filter_named("mine", true)`, or
-    /// a filter that the resource renamed with `name`.
+    /// a filter that the resource renamed with `name`. An object sets a custom filter's form, as
+    /// `filter_named("reading_time", json!({ "min": 5 }))`, or a query builder's rules, as the
+    /// browser does, by nested keys such as `filter[builder][0][constraint]`.
     #[track_caller]
     pub fn filter_named(self, name: &str, value: impl Serialize) -> Self {
         self.query(filter_pairs(name, value))
@@ -630,18 +632,36 @@ fn sort_value(column: &str, direction: SortDirection) -> String {
 /// boolean as JSON writes it, and each value of a list as `filter[name][]`.
 #[track_caller]
 fn filter_pairs(name: &str, value: impl Serialize) -> Vec<(String, String)> {
-    let text = |value: &Value| match value {
-        Value::String(text) => text.clone(),
-        Value::Number(_) | Value::Bool(_) => value.to_string(),
-        other => panic!("the filter `{name}` takes text, a number or a boolean, not {other}"),
-    };
-    match serde_json::to_value(value) {
-        Ok(Value::Array(values)) => values
-            .iter()
-            .map(|value| (format!("filter[{name}][]"), text(value)))
-            .collect(),
-        Ok(value) => vec![(format!("filter[{name}]"), text(&value))],
-        Err(error) => panic!("the value of the filter `{name}` doesn't serialize: {error}"),
+    let value = serde_json::to_value(value)
+        .unwrap_or_else(|error| panic!("the value of the filter `{name}` doesn't serialize: {error}"));
+    let mut pairs = Vec::new();
+    nested_pairs(format!("filter[{name}]"), &value, &mut pairs);
+    pairs
+}
+
+/// The query pairs of `value` under `key`: a list's items as `key[]`, or as `key[0]` when they are
+/// objects, and an object's fields as `key[field]`.
+#[track_caller]
+fn nested_pairs(key: String, value: &Value, pairs: &mut Vec<(String, String)>) {
+    match value {
+        Value::String(text) => pairs.push((key, text.clone())),
+        Value::Number(_) | Value::Bool(_) => pairs.push((key, value.to_string())),
+        Value::Array(items) if items.iter().any(Value::is_object) => {
+            for (position, item) in items.iter().enumerate() {
+                nested_pairs(format!("{key}[{position}]"), item, pairs);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                nested_pairs(format!("{key}[]"), item, pairs);
+            }
+        }
+        Value::Object(fields) => {
+            for (field, value) in fields {
+                nested_pairs(format!("{key}[{field}]"), value, pairs);
+            }
+        }
+        Value::Null => {}
     }
 }
 

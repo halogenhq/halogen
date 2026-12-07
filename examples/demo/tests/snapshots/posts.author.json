@@ -920,6 +920,40 @@
         "name": "mine",
         "label": "My posts",
         "toggle": true
+      },
+      {
+        "component": "QueryFilter",
+        "name": "reading_time",
+        "label": "Reading time",
+        "form": {
+          "columns": {
+            "sm": 2
+          },
+          "components": [
+            {
+              "component": "TextInput",
+              "suffix": "min",
+              "name": "min",
+              "label": "From",
+              "required": false,
+              "type": "number",
+              "nullable": true,
+              "inputMode": "numeric",
+              "minValue": 1
+            },
+            {
+              "component": "TextInput",
+              "suffix": "min",
+              "name": "max",
+              "label": "To",
+              "required": false,
+              "type": "number",
+              "nullable": true,
+              "inputMode": "numeric",
+              "minValue": 1
+            }
+          ]
+        }
       }
     ],
     "recordActions": [
@@ -1179,10 +1213,33 @@
     "columnManagerLayout": "modal",
     "columnManagerColumns": 2,
     "filtersLayout": "aboveContent",
-    "filtersFormColumns": {
-      "sm": 2,
-      "lg": 3
-    },
+    "filtersFormSchema": [
+      {
+        "component": "Grid",
+        "columns": {
+          "sm": 2,
+          "lg": 3,
+          "xl": 6
+        },
+        "filters": [
+          "published",
+          "cover",
+          "stage",
+          "user",
+          "category",
+          "mine"
+        ]
+      },
+      {
+        "component": "Grid",
+        "columns": {
+          "sm": 2
+        },
+        "filters": [
+          "reading_time"
+        ]
+      }
+    ],
     "columnGroups": [
       {
         "label": "Publishing",

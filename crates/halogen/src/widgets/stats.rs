@@ -176,15 +176,8 @@ impl<R: ModelResource> ListUrl<R> {
     /// Sets the list's filter `name` to `value`, for a filter named apart from a column, such as a
     /// query filter.
     pub fn filter_named(mut self, name: &str, value: impl Into<FilterValue>) -> Self {
-        match value.into() {
-            FilterValue::One(value) => {
-                self.query.append_pair(&format!("filter[{name}]"), &value);
-            }
-            FilterValue::Many(values) => {
-                for value in values {
-                    self.query.append_pair(&format!("filter[{name}][]"), &value);
-                }
-            }
+        for (key, value) in value.into().query_pairs(&format!("filter[{name}]")) {
+            self.query.append_pair(&key, &value);
         }
         self
     }

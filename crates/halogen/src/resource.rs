@@ -22,7 +22,7 @@ use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::{self, Icon};
-use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
+use crate::table::{FilterValue, TAB, read_filter_key};
 use crate::widgets::WidgetConfiguration;
 
 /// The boxed future that [`Resource`]'s methods return, of a `laravel::Result<T>`.
@@ -948,6 +948,9 @@ pub struct IndexRecords {
     /// The version of each record that a bulk action requiring versions may select, by route key,
     /// which the run of that action sends back.
     pub record_versions: BTreeMap<String, Value>,
+    /// The chips of the custom filters that the query sets, by filter name, as their `indicators`
+    /// give them.
+    pub filter_indicators: BTreeMap<String, Vec<schema::FilterIndicator>>,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
@@ -1180,7 +1183,8 @@ pub struct TableQuery {
     /// The page size, `?per_page=..`.
     pub per_page: Option<u64>,
     /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
-    /// `filter[name][]`, of at most [`MAX_FILTER_VALUES`] values, and the open tab under [`TAB`].
+    /// `filter[name][]`, or fields for `filter[name][key]`, of at most
+    /// [`MAX_FILTER_VALUES`](crate::table::MAX_FILTER_VALUES) values, and the open tab under [`TAB`].
     pub filters: BTreeMap<String, FilterValue>,
 }
 
@@ -1206,21 +1210,8 @@ impl TableQuery {
                     table.filters.insert(TAB.to_owned(), value.into());
                 }
                 key => {
-                    let Some(name) = key.strip_prefix("filter[") else {
-                        continue;
-                    };
-                    if let Some(name) = name.strip_suffix("][]") {
-                        let entry = table.filters.entry(name.to_owned());
-                        let values = entry.or_insert_with(|| FilterValue::Many(Vec::new()));
-                        match values {
-                            FilterValue::Many(values) if values.len() < MAX_FILTER_VALUES => {
-                                values.push(value.to_owned());
-                            }
-                            FilterValue::Many(_) => {}
-                            one => *one = FilterValue::Many(vec![value.to_owned()]),
-                        }
-                    } else if let Some(name) = name.strip_suffix(']') {
-                        table.filters.insert(name.to_owned(), value.into());
+                    if let Some(brackets) = key.strip_prefix("filter") {
+                        read_filter_key(&mut table.filters, brackets, value);
                     }
                 }
             }
@@ -1419,7 +1410,10 @@ mod tests {
         assert_eq!(query.filters["mine"], "1".into());
         assert_eq!(query.filters["x"], ["2"].into());
 
-        let many = "filter[id][]=1&".repeat(MAX_FILTER_VALUES + 5);
-        assert_eq!(TableQuery::parse(&many).filters["id"].values().len(), MAX_FILTER_VALUES);
+        let many = "filter[id][]=1&".repeat(crate::table::MAX_FILTER_VALUES + 5);
+        assert_eq!(
+            TableQuery::parse(&many).filters["id"].values().len(),
+            crate::table::MAX_FILTER_VALUES
+        );
     }
 }

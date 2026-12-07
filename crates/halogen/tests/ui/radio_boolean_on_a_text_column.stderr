@@ -4,9 +4,9 @@ error[E0277]: a boolean component can't show a column of type `String`
 8 |     let _ = Form::<Post>::new().components([Radio::new(Post::title).boolean()]);
   |                                                                     ^^^^^^^ this column isn't `bool`
   |
-  = help: the trait `Boolean` is not implemented for `String`
+  = help: the trait `halogen::Boolean` is not implemented for `String`
   = note: `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column
-help: the trait `Boolean` is implemented for `bool`
+help: the trait `halogen::Boolean` is implemented for `bool`
  --> src/model_column.rs
   |
   | impl Boolean for bool {}

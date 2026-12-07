@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::i18n::Label;
 use crate::model_column::label_for;
-use crate::schema;
+use crate::schema::{self, Breakpoints};
 
 /// What every table filter shares: the `filter[name]` key it reads, the column it constrains, and
 /// its label.
@@ -11,6 +13,7 @@ use crate::schema;
 pub struct Filter {
     name: &'static str,
     column: Option<&'static str>,
+    query: bool,
     label: Option<Label>,
     props: Map<String, Value>,
 }
@@ -19,18 +22,34 @@ impl Filter {
     pub(crate) fn new(column: &'static str) -> Self {
         Self {
             column: Some(column),
-            ..Self::query(column)
+            ..Self::columns(column)
         }
     }
 
     /// A filter on no column, which the resource's `#[filter(name)]` method applies.
     pub(crate) fn query(name: &'static str) -> Self {
         Self {
+            query: true,
+            ..Self::columns(name)
+        }
+    }
+
+    /// A filter that constrains several columns itself, as a [`QueryBuilder`](super::QueryBuilder)
+    /// does.
+    pub(crate) fn columns(name: &'static str) -> Self {
+        Self {
             name,
             column: None,
+            query: false,
             label: None,
             props: Map::new(),
         }
+    }
+
+    /// Whether the resource's `#[filter(name)]` method applies the filter, as a
+    /// [`QueryFilter`](super::QueryFilter)'s.
+    pub fn is_query(&self) -> bool {
+        self.query
     }
 
     /// The key the filter reads from the query string, as in `filter[name]=value`.
@@ -39,7 +58,8 @@ impl Filter {
     }
 
     /// The model column the filter constrains, or `None` for a [`QueryFilter`](super::QueryFilter),
-    /// whose method constrains the query as it likes.
+    /// whose method constrains the query as it likes, and a [`QueryBuilder`](super::QueryBuilder),
+    /// whose rules constrain several.
     pub fn column(&self) -> Option<&'static str> {
         self.column
     }
@@ -47,6 +67,16 @@ impl Filter {
     /// The filter's label, which defaults to its name in sentence case.
     pub fn label(&self) -> String {
         self.label.as_ref().map_or_else(|| label_for(self.name), Label::text)
+    }
+
+    /// Whether the filter shows whatever the user chose, which `always_on` says.
+    pub fn is_always_on(&self) -> bool {
+        self.props.get("alwaysOn") == Some(&Value::Bool(true))
+    }
+
+    /// Whether the filter has the prop `key`.
+    pub(crate) fn has_prop(&self, key: &str) -> bool {
+        self.props.contains_key(key)
     }
 
     /// Sets a prop only this filter type knows about.
@@ -72,12 +102,19 @@ impl Filter {
     }
 }
 
-/// The most values that one filter takes from a repeated `filter[name][]`. The query string's
-/// further values are ignored, so that it can't expand into an unbounded list.
+/// The most values that one filter takes from a repeated `filter[name][]`, or from all of its
+/// `filter[name][..]` keys. The query string's further values are ignored, so that it can't expand
+/// into an unbounded list.
 pub const MAX_FILTER_VALUES: usize = 1000;
 
-/// A filter's value in the query string: `filter[name]=value` holds one, and a repeated
-/// `filter[name][]=value` a list.
+/// The most keys that a filter's value nests under its name, as `[0][or][1][0][value]` does in
+/// `filter[builder][0][or][1][0][value]`. The query string's keys that nest deeper are ignored.
+pub const MAX_FILTER_DEPTH: usize = 16;
+
+/// A filter's value in the query string: `filter[name]=value` holds one, a repeated
+/// `filter[name][]=value` a list, and `filter[name][key]=value` the values of the filter's fields by
+/// key, as a custom filter's form and a query builder's rules send them. A field's value may be a
+/// list or hold fields of its own, as in `filter[builder][0][value][]=draft`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum FilterValue {
@@ -85,28 +122,75 @@ pub enum FilterValue {
     One(String),
     /// A list of values, from a repeated `filter[name][]=value`.
     Many(Vec<String>),
+    /// The values of the filter's fields, by key, from `filter[name][key]=value`.
+    Fields(BTreeMap<String, FilterValue>),
 }
 
 impl FilterValue {
-    /// The value, unless it is a list.
+    /// The value, unless it is a list or fields.
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::One(value) => Some(value),
-            Self::Many(_) => None,
+            Self::Many(_) | Self::Fields(_) => None,
         }
     }
 
-    /// The values: the one value, or the list.
+    /// The values: the one value, or the list. Fields have none.
     pub fn values(&self) -> &[String] {
         match self {
             Self::One(value) => std::slice::from_ref(value),
             Self::Many(values) => values,
+            Self::Fields(_) => &[],
+        }
+    }
+
+    /// The fields' values by key, unless the value is one or a list.
+    pub fn fields(&self) -> Option<&BTreeMap<String, FilterValue>> {
+        match self {
+            Self::Fields(fields) => Some(fields),
+            Self::One(_) | Self::Many(_) => None,
         }
     }
 
     /// Whether the value turns a checkbox or a toggle on: `1` or `true`.
     pub fn is_on(&self) -> bool {
         matches!(self.as_str(), Some("1" | "true"))
+    }
+
+    /// The value as JSON: text, a list of text, or an object of the fields' values.
+    pub fn to_json(&self) -> Value {
+        match self {
+            Self::One(value) => Value::String(value.clone()),
+            Self::Many(values) => values.iter().cloned().map(Value::String).collect(),
+            Self::Fields(fields) => Value::Object(
+                fields
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.to_json()))
+                    .collect(),
+            ),
+        }
+    }
+
+    /// The query string's pairs that set the value under `key`, such as `filter[status]`: one pair
+    /// for one value, a `{key}[]` pair per value of a list, and a `{key}[field]` key per field.
+    pub fn query_pairs(&self, key: &str) -> Vec<(String, String)> {
+        match self {
+            Self::One(value) => vec![(key.to_owned(), value.clone())],
+            Self::Many(values) => values.iter().map(|value| (format!("{key}[]"), value.clone())).collect(),
+            Self::Fields(fields) => fields
+                .iter()
+                .flat_map(|(field, value)| value.query_pairs(&format!("{key}[{field}]")))
+                .collect(),
+        }
+    }
+
+    /// How many values the value holds, its fields' all told.
+    fn len(&self) -> usize {
+        match self {
+            Self::One(_) => 1,
+            Self::Many(values) => values.len(),
+            Self::Fields(fields) => fields.values().map(Self::len).sum(),
+        }
     }
 }
 
@@ -120,6 +204,62 @@ impl<const N: usize> From<[&str; N]> for FilterValue {
     fn from(values: [&str; N]) -> Self {
         Self::Many(values.map(str::to_owned).to_vec())
     }
+}
+
+impl<const N: usize> From<[(&str, FilterValue); N]> for FilterValue {
+    fn from(fields: [(&str, FilterValue); N]) -> Self {
+        Self::Fields(fields.map(|(key, value)| (key.to_owned(), value)).into())
+    }
+}
+
+/// Reads the query string's `filter{brackets}=value` into `filters`, where `brackets` is what
+/// follows `filter`, such as `[status]`, `[status][]` or `[builder][0][value]`. A key whose brackets
+/// don't close, that nests past [`MAX_FILTER_DEPTH`], or that would give its filter more than
+/// [`MAX_FILTER_VALUES`] values, is ignored.
+pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brackets: &str, value: &str) {
+    let mut keys = Vec::new();
+    let mut rest = brackets;
+    while let Some(inner) = rest.strip_prefix('[') {
+        let Some((key, after)) = inner.split_once(']') else {
+            return;
+        };
+        keys.push(key);
+        rest = after;
+    }
+    let (Some((&name, path)), "") = (keys.split_first(), rest) else {
+        return;
+    };
+    if name.is_empty() || path.len() > MAX_FILTER_DEPTH {
+        return;
+    }
+    if filters
+        .get(name)
+        .is_some_and(|filter| filter.len() >= MAX_FILTER_VALUES)
+    {
+        return;
+    }
+    let mut slot = filters
+        .entry(name.to_owned())
+        .or_insert_with(|| FilterValue::Many(Vec::new()));
+    for (index, key) in path.iter().enumerate() {
+        if key.is_empty() && index + 1 == path.len() {
+            match slot {
+                FilterValue::Many(values) => values.push(value.to_owned()),
+                other => *other = FilterValue::Many(vec![value.to_owned()]),
+            }
+            return;
+        }
+        if !matches!(slot, FilterValue::Fields(_)) {
+            *slot = FilterValue::Fields(BTreeMap::new());
+        }
+        let FilterValue::Fields(fields) = slot else {
+            unreachable!("the value was just made fields");
+        };
+        slot = fields
+            .entry((*key).to_owned())
+            .or_insert_with(|| FilterValue::Many(Vec::new()));
+    }
+    *slot = FilterValue::One(value.to_owned());
 }
 
 /// What a filter's value asks of the list query. The host turns it into a database condition,
@@ -144,10 +284,22 @@ pub enum Constraint {
     Lte(&'static str, Value),
     /// The column lies between the two values, inclusive.
     Between(&'static str, Value, Value),
+    /// The text column contains the text, ignoring case as the database's `like` does.
+    Contains(&'static str, String),
+    /// The text column starts with the text, ignoring case as the database's `like` does.
+    StartsWith(&'static str, String),
+    /// The text column ends with the text, ignoring case as the database's `like` does.
+    EndsWith(&'static str, String),
     /// The relation of this name relates a record whose key is one of the values.
     Related(&'static str, Vec<Value>),
     /// The relation of this name relates no record.
     Unrelated(&'static str),
+    /// Every one of the constraints holds, as a group of a query builder's rules asks.
+    All(Vec<Constraint>),
+    /// One of the constraints holds, as a query builder's "or" block asks.
+    Any(Vec<Constraint>),
+    /// The constraint doesn't hold, as a query builder's inverse operator asks.
+    Not(Box<Constraint>),
     /// The resource's `#[filter(name)]` method constrains the query, given the filter's value.
     Query(&'static str, FilterValue),
 }
@@ -163,17 +315,233 @@ macro_rules! filter {
                 self
             }
 
-            /// Sets the label, as words or a key of the application's
-            /// [`Catalog`]($crate::i18n::Catalog). It defaults to the filter's name, as in "Email verified at".
-            pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
-                self.filter.set_label(label.into());
-                self
+            $crate::table::filter_modifiers!();
+        }
+    };
+}
+
+/// The modifiers of every filter but its name, which a filter type that names itself, such as a
+/// [`QueryFilter`](super::QueryFilter), takes alone.
+macro_rules! filter_modifiers {
+    () => {
+        /// Sets the label, as words or a key of the application's
+        /// [`Catalog`]($crate::i18n::Catalog). It defaults to the filter's name, as in "Email verified at".
+        pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
+            self.filter.set_label(label.into());
+            self
+        }
+
+        /// Shows the filter whatever the user chooses. Once one of a table's filters is always on,
+        /// each of the others shows as the user adds it from an "Add filter" menu, or while it
+        /// filters the list.
+        pub fn always_on(mut self) -> Self {
+            self.filter.prop("alwaysOn", true);
+            self
+        }
+    };
+}
+
+pub(crate) use {filter, filter_modifiers};
+
+/// How a table's filters form behaves and lays its filters out, beyond its layout and columns.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct FiltersForm {
+    pub defer: Option<bool>,
+    pub width: Option<schema::Width>,
+    pub max_height: Option<String>,
+    pub parts: Vec<schema::FiltersFormComponent>,
+}
+
+/// A grid of some of a table's filters in its filters form, in columns of its own:
+///
+/// ```ignore
+/// table.filters_form_schema((FiltersGrid::new(6).filters(["stage", "author", "category", "tags", "featured", "created_at"]),))
+/// ```
+#[derive(Debug, Clone)]
+pub struct FiltersGrid {
+    columns: Breakpoints<u8>,
+    filters: Vec<&'static str>,
+}
+
+impl FiltersGrid {
+    /// A grid of `columns` of equal width at each breakpoint, as in
+    /// `FiltersGrid::new(Breakpoints { sm: Some(2), lg: Some(4), ..Breakpoints::default() })`.
+    pub fn new(columns: impl Into<Breakpoints<u8>>) -> Self {
+        Self {
+            columns: columns.into(),
+            filters: Vec::new(),
+        }
+    }
+
+    /// Lays out the filters of these names, in order.
+    pub fn filters(mut self, names: impl IntoIterator<Item = &'static str>) -> Self {
+        self.filters.extend(names);
+        self
+    }
+}
+
+/// Some of a table's filters under a heading in its filters form:
+///
+/// ```ignore
+/// FiltersSection::new("Audience").columns(2).filters(["status", "locale"])
+/// ```
+#[derive(Debug, Clone)]
+pub struct FiltersSection {
+    heading: String,
+    description: Option<String>,
+    columns: Option<Breakpoints<u8>>,
+    collapsible: bool,
+    filters: Vec<&'static str>,
+}
+
+impl FiltersSection {
+    /// A section under `heading`, whose filters take one column.
+    pub fn new(heading: impl Into<String>) -> Self {
+        Self {
+            heading: heading.into(),
+            description: None,
+            columns: None,
+            collapsible: false,
+            filters: Vec::new(),
+        }
+    }
+
+    /// Sets the text under the heading.
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Lays the section's filters out in `columns` of equal width at each breakpoint.
+    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.columns = Some(columns.into());
+        self
+    }
+
+    /// Lets the heading fold the section away.
+    pub fn collapsible(mut self) -> Self {
+        self.collapsible = true;
+        self
+    }
+
+    /// Lays out the filters of these names, in order.
+    pub fn filters(mut self, names: impl IntoIterator<Item = &'static str>) -> Self {
+        self.filters.extend(names);
+        self
+    }
+}
+
+/// A part of a table's filters form: a [`FiltersGrid`] or a [`FiltersSection`].
+pub trait FiltersFormPart {
+    /// The part's schema.
+    fn to_schema(&self) -> schema::FiltersFormComponent;
+}
+
+impl FiltersFormPart for FiltersGrid {
+    fn to_schema(&self) -> schema::FiltersFormComponent {
+        schema::FiltersFormComponent::Grid(schema::FiltersFormGrid {
+            columns: self.columns,
+            filters: self.filters.iter().map(|&name| name.to_owned()).collect(),
+        })
+    }
+}
+
+impl FiltersFormPart for FiltersSection {
+    fn to_schema(&self) -> schema::FiltersFormComponent {
+        schema::FiltersFormComponent::Section(schema::FiltersFormSection {
+            heading: self.heading.clone(),
+            description: self.description.clone(),
+            columns: self.columns,
+            collapsible: self.collapsible,
+            filters: self.filters.iter().map(|&name| name.to_owned()).collect(),
+        })
+    }
+}
+
+/// The parts that [`Table::filters_form_schema`](super::Table::filters_form_schema) accepts: a
+/// tuple of up to 8 [`FiltersGrid`]s and [`FiltersSection`]s, or an array or `Vec` of one of them.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of filters form parts",
+    label = "expected a tuple, array or `Vec` of `FiltersGrid`s and `FiltersSection`s",
+    note = "write the parts as a tuple to mix them: `(FiltersSection::new(\"Audience\").filters([..]), FiltersGrid::new(2).filters([..]))`"
+)]
+pub trait IntoFiltersFormParts {
+    /// The parts' schemas.
+    fn into_parts(self) -> Vec<schema::FiltersFormComponent>;
+}
+
+impl<P: FiltersFormPart, const N: usize> IntoFiltersFormParts for [P; N] {
+    fn into_parts(self) -> Vec<schema::FiltersFormComponent> {
+        self.iter().map(FiltersFormPart::to_schema).collect()
+    }
+}
+
+impl<P: FiltersFormPart> IntoFiltersFormParts for Vec<P> {
+    fn into_parts(self) -> Vec<schema::FiltersFormComponent> {
+        self.iter().map(FiltersFormPart::to_schema).collect()
+    }
+}
+
+macro_rules! tuple_parts {
+    ($($p:ident),+) => {
+        impl<$($p: FiltersFormPart),+> IntoFiltersFormParts for ($($p,)+) {
+            #[allow(non_snake_case)]
+            fn into_parts(self) -> Vec<schema::FiltersFormComponent> {
+                let ($($p,)+) = self;
+                vec![$($p.to_schema()),+]
             }
         }
     };
 }
 
-pub(crate) use filter;
+tuple_parts!(P1);
+tuple_parts!(P1, P2);
+tuple_parts!(P1, P2, P3);
+tuple_parts!(P1, P2, P3, P4);
+tuple_parts!(P1, P2, P3, P4, P5);
+tuple_parts!(P1, P2, P3, P4, P5, P6);
+tuple_parts!(P1, P2, P3, P4, P5, P6, P7);
+tuple_parts!(P1, P2, P3, P4, P5, P6, P7, P8);
+
+/// Whether `height` is a CSS length that a filters form's height may take: a positive number of
+/// `px`, `rem`, `em`, `vh`, `dvh` or `svh`.
+pub(crate) fn is_css_length(height: &str) -> bool {
+    let number = ["px", "rem", "em", "dvh", "svh", "vh"]
+        .iter()
+        .find_map(|unit| height.strip_suffix(unit));
+    number.is_some_and(|number| {
+        !number.is_empty()
+            && number
+                .chars()
+                .all(|character| character.is_ascii_digit() || character == '.')
+            && number.parse::<f64>().is_ok_and(|number| number > 0.0)
+    })
+}
+
+/// What the filters form of `owner`'s table, whose schema is `table`, names that the table lacks: a
+/// filter that its grids and sections name but the table hasn't, or that two of them name. The
+/// panel fails to boot on them.
+pub(crate) fn filters_form_problems(owner: &str, table: &schema::Table) -> Vec<String> {
+    let mut named: Vec<&str> = Vec::new();
+    let mut problems = Vec::new();
+    for part in &table.filters_form_schema {
+        let names = match part {
+            schema::FiltersFormComponent::Grid(grid) => &grid.filters,
+            schema::FiltersFormComponent::Section(section) => &section.filters,
+        };
+        for name in names {
+            if named.contains(&name.as_str()) {
+                problems.push(format!("{owner}'s filters form lays the `{name}` filter out twice"));
+            } else if !table.filters.iter().any(|filter| filter.name == *name) {
+                problems.push(format!(
+                    "{owner}'s filters form lays out a `{name}` filter, which isn't among its table's filters"
+                ));
+            }
+            named.push(name);
+        }
+    }
+    problems
+}
 
 #[cfg(test)]
 mod tests {
@@ -194,5 +562,52 @@ mod tests {
         assert_eq!(many.values(), ["draft", "published"]);
         assert!(!many.is_on() && !FilterValue::from("0").is_on() && !FilterValue::from(["1"]).is_on());
         assert_eq!(serde_json::to_value(&many).unwrap(), json!(["draft", "published"]));
+    }
+
+    fn read(query: &[(&str, &str)]) -> BTreeMap<String, FilterValue> {
+        let mut filters = BTreeMap::new();
+        for (key, value) in query {
+            read_filter_key(&mut filters, key, value);
+        }
+        filters
+    }
+
+    #[test]
+    fn keys_nest_into_fields_and_lists() {
+        let filters = read(&[
+            ("[status]", "draft"),
+            ("[tags][]", "rust"),
+            ("[tags][]", "web"),
+            ("[reading][min]", "5"),
+            ("[builder][0][constraint]", "email"),
+            ("[builder][0][value][]", "a"),
+        ]);
+        assert_eq!(
+            serde_json::to_value(&filters).unwrap(),
+            json!({
+                "status": "draft",
+                "tags": ["rust", "web"],
+                "reading": { "min": "5" },
+                "builder": { "0": { "constraint": "email", "value": ["a"] } },
+            })
+        );
+        assert_eq!(filters["reading"].to_json(), json!({ "min": "5" }));
+        assert_eq!(filters["reading"].values(), [] as [String; 0]);
+        assert_eq!(
+            serde_json::from_value::<FilterValue>(json!({ "min": "5" })).unwrap(),
+            FilterValue::from([("min", "5".into())])
+        );
+    }
+
+    #[test]
+    fn keys_that_dont_close_nest_too_deep_or_hold_too_many_values_are_ignored() {
+        let deep = format!("[x]{}", "[a]".repeat(MAX_FILTER_DEPTH + 1));
+        let filters = read(&[("[a", "1"), ("[]", "1"), ("[b]x", "1"), (&deep, "1")]);
+        assert!(filters.is_empty(), "{filters:?}");
+        let mut filters = BTreeMap::new();
+        for index in 0..MAX_FILTER_VALUES + 5 {
+            read_filter_key(&mut filters, &format!("[builder][{index}][value]"), "x");
+        }
+        assert_eq!(filters["builder"].len(), MAX_FILTER_VALUES);
     }
 }

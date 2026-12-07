@@ -288,7 +288,15 @@ async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()>
     let index = index(&app, &editor).await;
     index
         .equals("resource.table.filtersLayout", "aboveContent")
-        .equals("resource.table.filtersFormColumns", json!({ "sm": 2, "lg": 3 }))
+        .equals(
+            "resource.table.filtersFormSchema.0",
+            json!({
+                "component": "Grid",
+                "columns": { "sm": 2, "lg": 3, "xl": 6 },
+                "filters": ["published", "cover", "stage", "user", "category", "mine"],
+            }),
+        )
+        .equals("resource.table.filtersFormSchema.1.filters", json!(["reading_time"]))
         .assert_table_filter_exists("published")
         .assert_table_filter_exists("mine");
     assert_eq!(
@@ -311,6 +319,58 @@ async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()>
         filter(&index, "mine"),
         &json!({ "component": "QueryFilter", "name": "mine", "label": "My posts", "toggle": true })
     );
+    Ok(())
+}
+
+/// The reading time's form takes the shortest and the longest read, which its method receives
+/// validated, and each bound shows as a chip that clears it alone.
+#[laravel::test]
+async fn the_reading_time_filter_keeps_the_posts_read_in_its_minutes(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let quick = create!(Post::factory() { user: &editor, reading_time: Some(3) }).await?;
+    let usual = create!(Post::factory() { user: &editor, reading_time: Some(8) }).await?;
+    let long = create!(Post::factory() { user: &editor, reading_time: Some(25) }).await?;
+    let list = |value: Value| {
+        app.halogen()
+            .filter_named("reading_time", value)
+            .index::<PostResource>()
+            .acting_as(&editor)
+    };
+
+    let index = index(&app, &editor).await;
+    let form = &filter(&index, "reading_time")["form"];
+    assert_eq!(
+        (
+            &form["columns"],
+            &form["components"][0]["name"],
+            &form["components"][1]["minValue"]
+        ),
+        (&json!({ "sm": 2 }), &json!("min"), &json!(1))
+    );
+
+    list(json!({ "min": 5, "max": 10 }))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([usual.id])
+        .assert_can_not_see_table_records([quick.id, long.id])
+        .equals(
+            "filterIndicators.reading_time",
+            json!([
+                { "label": "Reads in 5 min or more", "removable": true, "field": "min" },
+                { "label": "Reads in 10 min or less", "removable": true, "field": "max" },
+            ]),
+        );
+    list(json!({ "max": 5 }))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([quick.id])
+        .assert_can_not_see_table_records([usual.id, long.id]);
+    // A value that the form's rules refuse leaves the list unfiltered, without a chip.
+    list(json!({ "min": 0 }))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([quick.id, usual.id, long.id])
+        .missing("filterIndicators.reading_time");
     Ok(())
 }
 

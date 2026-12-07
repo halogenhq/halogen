@@ -194,7 +194,7 @@ pub fn option_text(value: &Value) -> Option<String> {
 }
 
 /// The query-string value as the JSON of the column's type, or `None` when it isn't one.
-fn decode<T>(value: &str) -> Option<Value>
+pub(crate) fn decode<T>(value: &str) -> Option<Value>
 where
     T: FormValue,
     T::Input: Serialize,
@@ -235,6 +235,7 @@ impl<M: 'static> TableFilter<M> for SelectFilter<M> {
             (_, true) => (!values.is_empty()).then_some(Constraint::Related(column, values)),
             (FilterValue::One(_), false) => Some(Constraint::Equals(column, values.into_iter().next()?)),
             (FilterValue::Many(_), false) => (!values.is_empty()).then_some(Constraint::In(column, values)),
+            (FilterValue::Fields(_), false) => None,
         }
     }
 }
