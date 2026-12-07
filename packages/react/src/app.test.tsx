@@ -103,12 +103,12 @@ describe("a host's page that doesn't render", () => {
             auth: { user: { name: 'Ada' } },
             translations,
         };
-        vi.mocked(usePage).mockReturnValue({ url: '/admin/calendar', props } as unknown as ReturnType<
-            typeof usePage
-        >);
-        const Component = await resolve(name, { component: name, props, url: '/admin/calendar' } as unknown as Page<
-            SharedProps
-        >);
+        vi.mocked(usePage).mockReturnValue({ url: '/admin/calendar', props } as unknown as ReturnType<typeof usePage>);
+        const Component = await resolve(name, {
+            component: name,
+            props,
+            url: '/admin/calendar',
+        } as unknown as Page<SharedProps>);
         render(<Component />);
         return Component.layout(props);
     }
