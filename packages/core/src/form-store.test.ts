@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     chosenOptionLabel,
     derivedValues,
@@ -11,6 +11,7 @@ import {
     mergeConflict,
     numberValue,
     resolveForm,
+    runTransform,
     shownFields,
     siblingChoices,
     textValue,
@@ -98,6 +99,33 @@ describe('initialValues', () => {
     it("starts from the record's values", () => {
         const record = { title: 'Hello', published: true, token: 'abc', views: 3 };
         expect(initialValues(fields, record)).toEqual({ title: 'Hello', published: true, token: 'abc' });
+    });
+
+    it('starts a repeater with its default items, and never fewer than its min items', () => {
+        const children = [field('TextInput', { name: 'title', default: 'Untitled' })];
+        const repeater = (props: object) => field('Repeater', { name: 'agenda', default: [], children, ...props });
+        expect(initialValues([repeater({ defaultItems: 1 })])).toEqual({ agenda: [{ title: 'Untitled' }] });
+        expect(initialValues([repeater({ defaultItems: 1, minItems: 2 })])).toEqual({
+            agenda: [{ title: 'Untitled' }, { title: 'Untitled' }],
+        });
+        expect(initialValues([repeater({})])).toEqual({ agenda: [] });
+        expect(initialValues([repeater({ defaultItems: 2 })], { agenda: [] })).toEqual({ agenda: [] });
+    });
+});
+
+describe('runTransform', () => {
+    const fields = [field('TextInput', { name: 'title' }), field('TextInput', { name: 'slug' })];
+    const values = { title: 'Hello, World!', slug: '' };
+
+    it("sets a field to the value it derives from another, unless it's locked", () => {
+        const setValue = vi.fn();
+        const form = { fields, values, setValue, copied: () => {} };
+        const transform = { type: 'set', field: 'slug', from: 'title', using: 'slug' } as const;
+        runTransform(transform, { ...form, isLocked: () => false });
+        expect(setValue).toHaveBeenCalledWith('slug', 'hello-world');
+        setValue.mockClear();
+        runTransform(transform, { ...form, isLocked: () => true });
+        expect(setValue).not.toHaveBeenCalled();
     });
 });
 

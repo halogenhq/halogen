@@ -9,12 +9,14 @@ use sqlx::types::Json;
 
 use super::file_upload::uploads;
 use super::repeater_relationship::{HasMany, Relation};
-use crate::action::Input;
+use crate::action::form_action::FormActionEntry;
+use crate::action::{ClientAction, Input};
 use crate::form::expr::FieldStates;
-use crate::form::{Field, FieldAccess, Form, FormValue, Operation, RuleKind, field};
+use crate::form::{Breakpoints, Field, FieldAccess, Form, FormComponent, FormValue, Operation, RuleKind, field};
+use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
-use crate::schema;
+use crate::schema::{self, Alignment, FormTransform};
 
 /// How many items a [`Repeater`] processes by default, as Filament's.
 pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
@@ -59,20 +61,39 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
 ///
 /// A repeater of a model's related records is [`has_many`](Self::has_many). Its items are records of
 /// their own, which upload no files.
+///
+/// The items show as cards, one under another or in a [`grid`](Self::grid), as the rows of a
+/// [`table`](Self::table), or as their one field each with [`simple`](Self::simple). The user drags
+/// an item by its handle to move it, or moves it from the keyboard, as screen readers hear, and
+/// [`reorderable_with_buttons`](Self::reorderable_with_buttons) adds buttons that move it up and
+/// down. A form without a value, such as a create page's, starts with
+/// [`default_items`](Self::default_items), and at least [`min_items`](Self::min_items).
 pub struct Repeater<M, I> {
     field: Field,
     form: Arc<Form<I>>,
     max_items_for_processing: Option<usize>,
     min_items: Option<u32>,
+    default_items: Option<u32>,
     max_items: Option<u32>,
     item_label: Option<&'static str>,
+    item_numbers: bool,
+    truncate_item_label: bool,
     add_action_label: Option<String>,
+    add_action_alignment: Option<Alignment>,
+    add_between: bool,
     addable: bool,
     deletable: bool,
     pub(super) reorderable: bool,
+    reorderable_with_buttons: bool,
+    requires_delete_confirmation: bool,
     cloneable: bool,
     collapsible: bool,
     collapsed: bool,
+    compact: bool,
+    grid: Option<Breakpoints<u8>>,
+    table: Vec<TableColumn>,
+    simple: bool,
+    extra_item_actions: Vec<FormActionEntry>,
     /// The relation of a has-many repeater, whose items are related records.
     pub(super) relation: Option<Relation>,
     model: PhantomData<fn() -> M>,
@@ -104,15 +125,27 @@ impl<M, I: 'static> Repeater<M, I> {
             form: Arc::new(Form::new().columns(1)),
             max_items_for_processing: Some(MAX_ITEMS_FOR_PROCESSING),
             min_items: None,
+            default_items: None,
             max_items: None,
             item_label: None,
+            item_numbers: false,
+            truncate_item_label: true,
             add_action_label: None,
+            add_action_alignment: None,
+            add_between: false,
             addable: true,
             deletable: true,
             reorderable: true,
+            reorderable_with_buttons: false,
+            requires_delete_confirmation: false,
             cloneable: false,
             collapsible: false,
             collapsed: false,
+            compact: false,
+            grid: None,
+            table: Vec::new(),
+            simple: false,
+            extra_item_actions: Vec::new(),
             relation: None,
             model: PhantomData,
         }
@@ -128,28 +161,105 @@ impl<M, I: 'static> Repeater<M, I> {
     /// `after_state_updated`, or shows a form action, both of which run on a form's own state, when
     /// it is a has-many repeater or a select with option forms, which only a form's own fields can
     /// be, when its conditions read one another in a cycle, or when it uploads files in the items of
-    /// a has-many repeater, which are records of their own, so that the panel fails to boot.
+    /// a has-many repeater, which are records of their own, so that the panel fails to boot. Also
+    /// when the repeater's [`table`](Self::table) has another number of columns than the form has
+    /// components, or one of its [`extra_item_actions`](Self::extra_item_actions) names a field
+    /// that the form doesn't hold.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = build(Form::new().columns(1));
         check_item_form(&form, &format!("`{}` repeater's items", self.field.name()));
         self.form = Arc::new(form);
+        self.check_table();
+        self.check_item_actions();
         self.with_items()
     }
 
-    /// Requires at least `count` items, with the `min_items` rule.
+    /// Makes each item the one field `field`, which shows alone, without a card or a heading, as a
+    /// list of links or of email addresses reads best: `simple(TextInput::new(Link::url).url())`.
+    /// The items stay objects of `I`, as `[{ "url": .. }]`, so that the column keeps its type. A list
+    /// of plain text is a [`TagsInput`](crate::form::TagsInput)'s.
+    ///
+    /// # Panics
+    ///
+    /// As [`schema`](Self::schema) does.
+    #[track_caller]
+    pub fn simple(mut self, field: impl FormComponent<I> + 'static) -> Self
+    where
+        I: 'static,
+    {
+        self.simple = true;
+        self.schema(|item| item.components((field,)))
+    }
+
+    /// Shows the items as the rows of a table, whose `columns` head the item form's components in
+    /// the same order, as in `table([TableColumn::new("Title"), TableColumn::new("Starts")])`. Each
+    /// field's own label then goes to screen readers alone.
+    ///
+    /// # Panics
+    ///
+    /// When the item form has another number of components than `columns`, so that the panel fails
+    /// to boot.
+    #[track_caller]
+    pub fn table(mut self, columns: impl IntoIterator<Item = TableColumn>) -> Self {
+        self.table = columns.into_iter().collect();
+        self.check_table();
+        self
+    }
+
+    /// Fits the items into less room: a table's tighter cells, or tighter cards.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
+    }
+
+    /// Lays the cards of the items out in `columns`, as in `grid(2)`, rather than one under another.
+    pub fn grid(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.grid = Some(columns.into());
+        self
+    }
+
+    /// Requires at least `count` items, with the `min_items` rule. A form without a value starts
+    /// with `count` items.
+    ///
+    /// # Panics
+    ///
+    /// When `count` is more than [`max_items`](Self::max_items), so that the panel fails to boot.
+    #[track_caller]
     pub fn min_items(mut self, count: u32) -> Self {
         self.min_items = Some(count);
+        self.check_counts();
         self.field
             .rules_mut()
             .add(RuleKind::MinItems, Rule::min_items(count as usize));
         self
     }
 
+    /// Starts a form without a value, such as a create page's or an action's modal, with `count`
+    /// items of the item form's defaults, or [`min_items`](Self::min_items) when that is more. An
+    /// edit page shows the record's items, however few.
+    ///
+    /// # Panics
+    ///
+    /// When `count` is more than [`max_items`](Self::max_items), so that the panel fails to boot.
+    #[track_caller]
+    pub fn default_items(mut self, count: u32) -> Self {
+        self.default_items = Some(count);
+        self.check_counts();
+        self
+    }
+
     /// Allows at most `count` items, with the `max_items` rule. The renderer stops offering to add
     /// one once there are `count`.
+    ///
+    /// # Panics
+    ///
+    /// When `count` is fewer than [`min_items`](Self::min_items) or
+    /// [`default_items`](Self::default_items), so that the panel fails to boot.
+    #[track_caller]
     pub fn max_items(mut self, count: u32) -> Self {
         self.max_items = Some(count);
+        self.check_counts();
         self.field
             .rules_mut()
             .add(RuleKind::MaxItems, Rule::max_items(count as usize));
@@ -174,9 +284,33 @@ impl<M, I: 'static> Repeater<M, I> {
         self
     }
 
+    /// Starts each item's heading with its position in the list, as in "2. Ada Lovelace".
+    pub fn item_numbers(mut self) -> Self {
+        self.item_numbers = true;
+        self
+    }
+
+    /// Wraps a long heading of an item onto more lines, rather than cutting it to one.
+    pub fn without_item_label_truncation(mut self) -> Self {
+        self.truncate_item_label = false;
+        self
+    }
+
     /// Labels the button that adds an item with `label`, rather than "Add to" and the field's label.
     pub fn add_action_label(mut self, label: impl Into<String>) -> Self {
         self.add_action_label = Some(label.into());
+        self
+    }
+
+    /// Places the button that adds an item under the list at `alignment`, rather than at its start.
+    pub fn add_action_alignment(mut self, alignment: Alignment) -> Self {
+        self.add_action_alignment = Some(alignment);
+        self
+    }
+
+    /// Offers a button between each two items that adds one there, rather than at the end alone.
+    pub fn add_between(mut self) -> Self {
+        self.add_between = true;
         self
     }
 
@@ -193,9 +327,39 @@ impl<M, I: 'static> Repeater<M, I> {
         self.with_items()
     }
 
-    /// Keeps the user from moving items up and down, which they can by default.
+    /// Keeps the user from moving items, which they can by default: by dragging an item's handle,
+    /// or from the keyboard, with Space on the handle, the arrow keys and Space again.
     pub fn without_reordering(mut self) -> Self {
         self.reorderable = false;
+        self
+    }
+
+    /// Adds buttons that move each item up and down, beside its handle, for a user who moves one
+    /// item by a step or two.
+    pub fn reorderable_with_buttons(mut self) -> Self {
+        self.reorderable = true;
+        self.reorderable_with_buttons = true;
+        self
+    }
+
+    /// Asks the user to confirm before an item is deleted, as for items that take long to fill in.
+    pub fn requires_delete_confirmation(mut self) -> Self {
+        self.requires_delete_confirmation = true;
+        self
+    }
+
+    /// Adds `actions` to each item, beside its own buttons, which the browser runs on the item's
+    /// values, as in `extra_item_actions([ClientAction::copy("Copy email", Invitee::email)])`.
+    ///
+    /// # Panics
+    ///
+    /// When an action names a field that the item form doesn't hold, so that the panel fails to
+    /// boot.
+    #[track_caller]
+    pub fn extra_item_actions(mut self, actions: impl IntoIterator<Item = ClientAction<I>>) -> Self {
+        self.extra_item_actions
+            .extend(actions.into_iter().map(|action| FormActionEntry::client(&action)));
+        self.check_item_actions();
         self
     }
 
@@ -253,22 +417,145 @@ impl<M, I: 'static> Repeater<M, I> {
         self
     }
 
+    /// Panics when the item form has components and the table has another number of columns.
+    #[track_caller]
+    fn check_table(&self) {
+        let components = self.form.to_schema().components.len();
+        if !self.table.is_empty() && components > 0 && components != self.table.len() {
+            panic!(
+                "the `{}` repeater's table has {} columns for the {components} components of its items",
+                self.field.name(),
+                self.table.len(),
+            );
+        }
+    }
+
+    /// Panics when the item form has fields and an extra item action names a field it doesn't hold.
+    #[track_caller]
+    fn check_item_actions(&self) {
+        let fields: Vec<&str> = self.form.fields().map(Field::name).collect();
+        if fields.is_empty() {
+            return;
+        }
+        for action in &self.extra_item_actions {
+            let schema = action.to_schema();
+            let named: Vec<&str> = match &schema.transform {
+                Some(FormTransform::Set { field, from, .. }) => vec![field.as_str(), from.as_str()],
+                Some(FormTransform::Copy { field }) => vec![field.as_str()],
+                None => Vec::new(),
+            }
+            .into_iter()
+            .filter(|name| !fields.contains(name))
+            .collect();
+            if let Some(name) = named.first() {
+                panic!(
+                    "the `{}` repeater's item action `{}` names the field `{name}`, which its items don't hold",
+                    self.field.name(),
+                    action.name(),
+                );
+            }
+        }
+    }
+
+    /// Panics when the items that a form starts with, or must hold, are more than it may hold.
+    #[track_caller]
+    fn check_counts(&self) {
+        let Some(max) = self.max_items else {
+            return;
+        };
+        let start = self.min_items.max(self.default_items).unwrap_or(0);
+        if start > max {
+            panic!(
+                "the `{}` repeater starts with {start} items, but holds at most {max}",
+                self.field.name()
+            );
+        }
+    }
+
     fn to_builtin(&self) -> schema::Repeater {
         let form = self.form.to_schema();
         schema::Repeater {
             field: self.field.base(),
             columns: form.columns,
             min_items: self.min_items,
+            default_items: self.default_items,
             max_items: self.max_items,
             item_label: self.item_label.map(Into::into),
+            item_numbers: self.item_numbers,
+            truncate_item_label: self.truncate_item_label,
             add_action_label: self.add_action_label.clone(),
+            add_action_alignment: self.add_action_alignment,
+            add_between: self.add_between,
             addable: self.addable,
             deletable: self.deletable,
             reorderable: self.reorderable,
+            reorderable_with_buttons: self.reorderable_with_buttons,
+            requires_delete_confirmation: self.requires_delete_confirmation,
             cloneable: self.cloneable,
             collapsible: self.collapsible,
             collapsed: self.collapsed,
+            compact: self.compact,
+            grid: self.grid,
+            table: self.table.iter().map(TableColumn::to_schema).collect(),
+            simple: self.simple,
+            extra_item_actions: self.extra_item_actions.iter().map(FormActionEntry::to_schema).collect(),
             children: form.components,
+        }
+    }
+}
+
+/// A column of a [`Repeater`]'s [`table`](Repeater::table), which heads the cells of the item form's
+/// component in the same place.
+#[derive(Debug, Clone)]
+pub struct TableColumn {
+    label: Label,
+    builtin: schema::RepeaterColumn,
+}
+
+impl TableColumn {
+    /// A column headed `label`, as words or a key of the application's
+    /// [`Catalog`](crate::i18n::Catalog).
+    pub fn new(label: impl Into<Label>) -> Self {
+        Self {
+            label: label.into(),
+            builtin: schema::RepeaterColumn::default(),
+        }
+    }
+
+    /// Hides the header from sight, which screen readers still read out.
+    pub fn hidden_header_label(mut self) -> Self {
+        self.builtin.hidden_header_label = true;
+        self
+    }
+
+    /// Marks the header as required, as a required field's label is.
+    pub fn mark_as_required(mut self) -> Self {
+        self.builtin.required = true;
+        self
+    }
+
+    /// Wraps a long header onto more lines.
+    pub fn wrap_header(mut self) -> Self {
+        self.builtin.wrap_header = true;
+        self
+    }
+
+    /// Aligns the header and its cells, as in `Alignment::End` for numbers.
+    pub fn alignment(mut self, alignment: Alignment) -> Self {
+        self.builtin.alignment = Some(alignment);
+        self
+    }
+
+    /// Sets the column's width, as a CSS length such as `"12rem"`.
+    pub fn width(mut self, width: impl Into<String>) -> Self {
+        self.builtin.width = Some(width.into());
+        self
+    }
+
+    fn to_schema(&self) -> schema::RepeaterColumn {
+        schema::RepeaterColumn {
+            label: self.label.text(),
+            ..self.builtin.clone()
         }
     }
 }
@@ -1281,6 +1568,106 @@ mod tests {
                 ("members.photo".to_owned(), "members.1".to_owned()),
             ]
         );
+    }
+
+    #[test]
+    fn its_modes_and_ordering_reach_the_schema() {
+        let repeater = members()
+            .table([
+                TableColumn::new("Name").mark_as_required().width("40%"),
+                TableColumn::new("Role").alignment(Alignment::Center),
+                TableColumn::new("Email").hidden_header_label().wrap_header(),
+            ])
+            .compact()
+            .grid(2)
+            .default_items(2)
+            .max_items(3)
+            .item_numbers()
+            .without_item_label_truncation()
+            .add_action_alignment(Alignment::End)
+            .add_between()
+            .reorderable_with_buttons()
+            .requires_delete_confirmation()
+            .extra_item_actions([ClientAction::copy("Copy email", Member::EMAIL)]);
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&repeater)).unwrap();
+        assert_eq!(
+            schema["table"],
+            json!([
+                { "label": "Name", "required": true, "width": "40%" },
+                { "label": "Role", "alignment": "center" },
+                { "label": "Email", "hiddenHeaderLabel": true, "wrapHeader": true },
+            ])
+        );
+        assert_eq!(
+            (&schema["compact"], &schema["grid"], &schema["defaultItems"]),
+            (&json!(true), &json!({ "sm": 2 }), &json!(2))
+        );
+        assert_eq!(
+            (&schema["itemNumbers"], &schema["truncateItemLabel"]),
+            (&json!(true), &json!(false))
+        );
+        assert_eq!(
+            (&schema["addActionAlignment"], &schema["addBetween"]),
+            (&json!("end"), &json!(true))
+        );
+        assert_eq!(
+            (&schema["reorderableWithButtons"], &schema["requiresDeleteConfirmation"]),
+            (&json!(true), &json!(true))
+        );
+        assert_eq!(
+            schema["extraItemActions"][0]["transform"],
+            json!({ "type": "copy", "field": "email" })
+        );
+        assert!(schema.get("reorderable").is_none() && schema.get("simple").is_none());
+    }
+
+    #[test]
+    fn a_simple_repeater_holds_its_one_field() {
+        let repeater = Repeater::<Post, Member>::new(Members).simple(TextInput::new(Member::EMAIL).email());
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&repeater)).unwrap();
+        assert_eq!(schema["simple"], json!(true));
+        assert_eq!(schema["children"].as_array().map(Vec::len), Some(1));
+        assert_eq!(schema["children"][0]["name"], json!("email"));
+    }
+
+    #[test]
+    #[should_panic(expected = "the `members` repeater's table has 2 columns for the 3 components of its items")]
+    fn a_table_heads_each_component() {
+        let _ = members().table([TableColumn::new("Name"), TableColumn::new("Role")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `members` repeater's table has 1 columns for the 3 components of its items")]
+    fn a_table_set_first_heads_each_component_of_the_schema() {
+        let _ = Repeater::<Post, Member>::new(Members)
+            .table([TableColumn::new("Name")])
+            .schema(|item| {
+                item.components((
+                    TextInput::new(Member::NAME),
+                    TextInput::new(Member::ROLE),
+                    TextInput::new(Member::EMAIL),
+                ))
+            });
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `members` repeater's item action `copy-photo` names the field `photo`, which its items don't hold"
+    )]
+    fn an_item_action_names_a_field_of_the_items() {
+        let _ = members().extra_item_actions([ClientAction::copy("Copy photo", Member::PHOTO)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `members` repeater starts with 4 items, but holds at most 3")]
+    fn it_starts_with_no_more_items_than_it_holds() {
+        let _ = members().max_items(3).default_items(4);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `members` repeater starts with 2 items, but holds at most 1")]
+    fn it_requires_no_more_items_than_it_holds() {
+        let _ = members().min_items(2).max_items(1);
     }
 
     #[test]

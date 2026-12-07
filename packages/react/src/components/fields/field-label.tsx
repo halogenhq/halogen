@@ -110,7 +110,7 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
 const ASTERISK = '*';
 
 /** The mark of a required field: an asterisk that assistive technology skips, and "required" for it alone. */
-function RequiredMark() {
+export function RequiredMark() {
     const t = useTranslator();
     return (
         <>

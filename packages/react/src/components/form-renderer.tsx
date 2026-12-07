@@ -773,16 +773,17 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                 />
             );
         case 'Repeater': {
-            const columns = grid.gridColumns(component.columns);
+            // A table's cell holds one of the item's components, across the whole cell.
+            const columns = grid.gridColumns(component.table?.length ? {} : component.columns);
             return (
                 <RepeaterField
                     component={component}
                     {...props}
                     store={store}
-                    renderItem={(item, idPrefix, siblings) => (
+                    renderItem={(item, idPrefix, siblings, components = component.children) => (
                         <grid.GridLayout columns={columns}>
                             <Items
-                                components={component.children}
+                                components={components}
                                 columns={columns}
                                 fallback={1}
                                 context={{

@@ -105,6 +105,18 @@ async fn a_has_many_repeater_describes_its_item_form_to_the_page(app: Applicatio
         .collect();
     assert_eq!(children, ["title", "starts_at", "minutes"]);
     assert_eq!(
+        (&agenda["table"], &agenda["compact"]),
+        (
+            &json!([
+                { "label": "Title", "required": true },
+                { "label": "Starts at", "required": true, "width": "10rem" },
+                { "label": "Minutes", "width": "8rem" },
+            ]),
+            &json!(true)
+        ),
+        "the agenda reads as a running order, a row per slot"
+    );
+    assert_eq!(
         (
             &agenda["children"][1]["component"],
             &agenda["children"][1]["withoutSeconds"]

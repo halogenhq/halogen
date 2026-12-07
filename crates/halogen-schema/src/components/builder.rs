@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::repeater::{allowed, is_allowed};
-use super::{Breakpoints, FieldBase, is_false};
+use super::{Alignment, Breakpoints, FieldBase, is_false};
 use crate::{Component, Icon, Width};
 
 /// A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
@@ -28,15 +28,27 @@ pub struct Builder {
     /// The label of the button that adds a block. The renderer's default is the catalog's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_action_label: Option<String>,
+    /// Where the button that adds a block sits under the list: at its start unless set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub add_action_alignment: Option<Alignment>,
+    /// Whether a button between two blocks adds one there.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub add_between: bool,
     /// Whether the user may add blocks.
     #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
     pub addable: bool,
     /// Whether the user may delete blocks.
     #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
     pub deletable: bool,
-    /// Whether the user may move blocks up and down.
+    /// Whether the user may move blocks, by dragging them or with the keyboard.
     #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
     pub reorderable: bool,
+    /// Whether each block also has buttons that move it up and down.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reorderable_with_buttons: bool,
+    /// Whether deleting a block asks the user to confirm first.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub requires_delete_confirmation: bool,
     /// Whether the user may add a copy of a block after it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub cloneable: bool,
@@ -58,6 +70,9 @@ pub struct Builder {
     /// Whether each block's heading carries its position in the list.
     #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
     pub block_numbers: bool,
+    /// Whether a long heading of a block is cut to one line, as it is unless the builder says not.
+    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
+    pub truncate_block_label: bool,
     /// Whether each block's heading carries its type's icon, which the picker shows anyway.
     #[serde(default, skip_serializing_if = "is_false")]
     pub block_icons: bool,
@@ -75,9 +90,13 @@ impl Default for Builder {
             min_items: None,
             max_items: None,
             add_action_label: None,
+            add_action_alignment: None,
+            add_between: false,
             addable: true,
             deletable: true,
             reorderable: true,
+            reorderable_with_buttons: false,
+            requires_delete_confirmation: false,
             cloneable: false,
             collapsible: false,
             collapsed: false,
@@ -85,6 +104,7 @@ impl Default for Builder {
             block_picker_width: None,
             searchable: false,
             block_numbers: true,
+            truncate_block_label: true,
             block_icons: false,
             block_previews: false,
         }

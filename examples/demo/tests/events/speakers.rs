@@ -58,6 +58,18 @@ async fn a_repeater_describes_its_item_form_to_the_page(app: Application) -> lar
         (&speakers["cloneable"], &speakers["collapsible"], &speakers["columns"]),
         (&json!(true), &json!(true), &json!({ "sm": 2 }))
     );
+    assert!(
+        speakers.get("reorderable").is_none(),
+        "the organisers drag the speakers into their running order"
+    );
+    assert_eq!(speakers["itemNumbers"], json!(true));
+    assert_eq!(
+        (
+            &speakers["extraItemActions"][0]["label"],
+            &speakers["extraItemActions"][0]["transform"]
+        ),
+        (&json!("Copy email"), &json!({ "type": "copy", "field": "email" }))
+    );
     let children: Vec<_> = speakers["children"]
         .as_array()
         .unwrap()

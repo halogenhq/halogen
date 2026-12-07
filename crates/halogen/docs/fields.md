@@ -54,15 +54,15 @@ The page first walks through what the fields edit, from one line of text to a li
 | `Slider` | An integer, a float or a `Decimal`, a `Json<[T; 2]>` pair of one, or an `Option` of either | `min_value`, `max_value`, `step` |
 | `Hidden` | Any column that a form writes | `default`, `default_with` |
 | `Hidden::fill_on_create(Post::user_id, \|user: &User\| user.id)` | Any column that a form writes | None: no page shows or sends it |
-| `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `avatar`, `image_editor`, `image_editor_aspect_ratios`, `circle_cropper`, `automatically_crop_to`, `automatically_resize_to_width`, `accepted_file_types`, `min_size_kb`, `max_size_kb`, `image_dimensions`, `image_aspect_ratio`, `downloadable`, `openable`, `without_previews`, `without_deleting`, `without_pasting`, `panel_layout`, `max_parallel_uploads`, `store_file_names_in`, `file_name_using`; on a list, `min_files`, `max_files`, `reorderable`, `append_files` |
+| `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `avatar`, `image_editor`, `image_editor_aspect_ratios`, `circle_cropper`, `automatically_crop_to`, `automatically_resize_to_width`, `accepted_file_types`, `min_size_kb`, `max_size_kb`, `image_dimensions`, `image_aspect_ratio`, `downloadable`, `openable`, `without_previews`, `without_deleting`, `without_pasting`, `panel_layout`, `max_parallel_uploads`, `store_file_names_in`, `file_name_using`; on a list, `min_files`, `max_files`, `reorderable`, `reorderable_with_buttons`, `append_files` |
 | `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `floating_toolbars`, `text_colors`, `without_sticky_toolbar`, `min_height`, `max_height`, `resizable_images`, `link_protocols`, `plugin`, `custom_block`, `mentions`, `merge_tags`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
 | `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `min_height`, `max_height`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb`, `default`, `default_with`, the text rules |
 | `CodeEditor` | `String`, `Json<Value>`, or an `Option` of one | `language`, `default` |
-| `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions`, `tag_prefix`, `tag_suffix`, `split_keys`, `color`, `min_items`, `max_items`, `tag_rules`, `max_items_for_processing`, `trim`, `without_trim`, `strip_characters` |
+| `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions`, `tag_prefix`, `tag_suffix`, `split_keys`, `color`, `min_items`, `max_items`, `tag_rules`, `reorderable`, `reorderable_with_buttons`, `max_items_for_processing`, `trim`, `without_trim`, `strip_characters` |
 | `KeyValue` | `Json<BTreeMap<String, String>>`, or an `Option` of one | `key_label`, `value_label`, `key_placeholder`, `value_placeholder`, `without_adding`, `without_deleting`, `without_editing_keys`, `without_editing_values` |
-| `Repeater` | A `Json<Vec<T>>` of a struct that derives `halogen::Input`, or an `Option` of one | `schema`, `item_label`, `add_action_label`, `min_items`, `max_items`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `without_adding`, `without_deleting`, `max_items_for_processing`, `without_max_items_for_processing` |
+| `Repeater` | A `Json<Vec<T>>` of a struct that derives `halogen::Input`, or an `Option` of one | `schema`, `simple`, `table`, `grid`, `compact`, `item_label`, `item_numbers`, `without_item_label_truncation`, `add_action_label`, `add_action_alignment`, `add_between`, `min_items`, `default_items`, `max_items`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `reorderable_with_buttons`, `without_adding`, `without_deleting`, `requires_delete_confirmation`, `extra_item_actions`, `max_items_for_processing`, `without_max_items_for_processing` |
 | `Repeater::has_many(Meetup::agenda_items)` | No column: a `#[has_many]` relation | Those of `Repeater`, and `order_column` |
-| `Builder` | A `Json<Vec<E>>` of an enum that derives `halogen::Blocks`, or an `Option` of one | `block`, whose type takes `label`, `icon`, `group` and `max_items`; `block_picker_columns`, `block_picker_width`, `searchable`, `block_icons`, `without_block_numbers`, `block_previews`; and the options of `Repeater` but `schema` and `item_label` |
+| `Builder` | A `Json<Vec<E>>` of an enum that derives `halogen::Blocks`, or an `Option` of one | `block`, whose type takes `label`, `icon`, `group` and `max_items`; `block_picker_columns`, `block_picker_width`, `searchable`, `block_icons`, `without_block_numbers`, `without_block_label_truncation`, `block_previews`; and the repeater's `add_action_label`, `add_action_alignment`, `add_between`, `min_items`, `max_items`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `reorderable_with_buttons`, `without_adding`, `without_deleting`, `requires_delete_confirmation`, `max_items_for_processing` and `without_max_items_for_processing` |
 
 An [extra input](resources.md#extra-inputs) of the resource takes the same fields as a column of its Rust type: `TextInput::new(StaffInput::password_confirmation)` binds to a `String`. The form validates the extra input and hands its value to the resource's hooks, and the record never stores it.
 
@@ -947,7 +947,7 @@ The edit and View pages show each stored file with its preview, a thumbnail for 
 | `without_deleting()` | Keeps the user from removing a chosen file: they replace it, or add others. |
 | `without_pasting()` | Ignores a file pasted into the drop zone. |
 | `panel_layout(PanelLayout::Grid)` | Lays the files out as large thumbnails side by side, for photos, rather than as a list. |
-| `reorderable()`, on a list | Lets the user put the files in order, which the column keeps. |
+| `reorderable()`, on a list | Lets the user put the files in order, which the column keeps: by dragging a file's handle, or with its keys, as [Ordering items](#ordering-items) describes. `reorderable_with_buttons()` adds buttons that move a file up and down. |
 | `append_files()`, on a list | Adds the files that the user picks at the end of the list rather than at its start. |
 | `max_parallel_uploads(2)` | Uploads at most two of the files picked together at a time, and the rest as those end. |
 
@@ -1434,13 +1434,14 @@ A few fields need the form's own state or its own record, and the panel fails to
 - an item without a key creates one;
 - a record that no item names is deleted, unless the repeater has `without_deleting()`.
 
-The policy of the related model's resource authorizes each of these writes, and a denial rolls back the whole save, the records written before it included. `order_column` keeps the items' order in an integer column. The items are records of their own, so a field that uploads files, a rich editor's attachments included, keeps the panel from booting there. A has-many repeater suits a few records that mean something only with their owner. Many records, or records with a table and actions of their own, belong in a [relation manager](resources.md#relation-managers).
+The policy of the related model's resource authorizes each of these writes, and a denial rolls back the whole save, the records written before it included. `order_column` keeps the items' order in an integer column, and without it the items of a has-many repeater keep the order of their keys and don't move. The items are records of their own, so a field that uploads files, a rich editor's attachments included, keeps the panel from booting there. A has-many repeater suits a few records that mean something only with their owner. Many records, or records with a table and actions of their own, belong in a [relation manager](resources.md#relation-managers).
 
-A meetup's guest speakers have no account, each one with a headshot and a GitHub account of their own, and its agenda is a list of records:
+A meetup's guest speakers have no account, each one with a headshot and a GitHub account of their own, numbered in the order they take the stage, and its agenda is a list of records, which reads as a running order with a row per slot:
 
 ```rust
 # use app::*;
-use halogen::form::{FileUpload, FileVisibility, Form, Repeater, TextInput, TimePicker, Toggle};
+use halogen::action::ClientAction;
+use halogen::form::{FileUpload, FileVisibility, Form, Repeater, TableColumn, TextInput, TimePicker, Toggle};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
@@ -1449,7 +1450,8 @@ use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
-            // A guest speaker has no account, and a keynote speaker leaves an email.
+            // A guest speaker has no account, and a keynote speaker leaves an email, which the
+            // organisers copy to write to them about the night.
             Repeater::new(Meetup::speakers)
                 .schema(|speaker: Form<Speaker>| {
                     speaker.columns(2).components((
@@ -1474,6 +1476,8 @@ impl MeetupResource {
                     ))
                 })
                 .item_label(Speaker::name)
+                .item_numbers()
+                .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)])
                 .add_action_label("Add speaker")
                 .max_items(8)
                 .cloneable()
@@ -1482,12 +1486,18 @@ impl MeetupResource {
             // starts on a five-minute mark of the printed programme.
             Repeater::has_many(Meetup::agenda_items)
                 .schema(|slot: Form<AgendaItem>| {
-                    slot.columns(3).components((
+                    slot.components((
                         TextInput::new(AgendaItem::title).required().max_length(255),
                         TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
                         TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                     ))
                 })
+                .table([
+                    TableColumn::new("Title").mark_as_required(),
+                    TableColumn::new("Starts at").mark_as_required().width("10rem"),
+                    TableColumn::new("Minutes").width("8rem"),
+                ])
+                .compact()
                 .label("Agenda")
                 .item_label(AgendaItem::title)
                 .add_action_label("Add slot")
@@ -1505,9 +1515,42 @@ impl MeetupResource {
 
 A repeater or a builder processes 500 items at most. Beyond that, a save that submits the list, or an edit page that loads it, fails with a `413` before any item is validated. `max_items_for_processing` sets another limit and `without_max_items_for_processing()` removes it. Neither is `max_items`, a validation rule whose error the user sees on the field.
 
+### Tables, grids and simple items
+
+Each item shows as a card under its heading, which is its `item_label` field's value, or "Item 2" while that value is blank. Three modes lay the items out otherwise:
+
+- **`table([TableColumn::new("Title"), ..])`** shows each item as a row of a table, under columns that head the item form's components in their order. Each cell holds its field without the label, which the column's header shows and screen readers still read out. The panel fails to boot when the table has another number of columns than the item form has components. A `TableColumn` takes `mark_as_required()`, which shows the required mark in its header, `hidden_header_label()`, which leaves the header to screen readers, `wrap_header()`, `alignment(Alignment::End)` and `width("8rem")`, a CSS length. A table wider than the page scrolls sideways rather than squeezing its cells.
+- **`grid(2)`** lays the cards out in columns, or in `Breakpoints` whose count follows the screen's width, rather than one under another.
+- **`simple(TextInput::new(Link::url).url())`** makes each item the one field it takes, which shows alone between the item's handle and its buttons, without a card or a heading, as a list of links or of email addresses reads best. The items stay objects of the item struct, as `[{ "url": .. }]`, so that the column keeps its type. A list of plain texts is a [`TagsInput`](#tags-and-pairs)'s.
+
+`compact()` fits the items into less room, the table's cells or the cards. `item_numbers()` starts each heading with the item's position, as "2. Ada Lovelace", and a heading longer than its line is cut with an ellipsis unless `without_item_label_truncation()` wraps it.
+
+### Ordering items
+
+The user drags an item by its handle, the grip at the start of its heading, its row or its line. The handle is a button, so the keyboard reaches it too: Space or Enter picks the item up, the arrow keys move it, Home and End take it to the start or the end, Space or Enter drops it, and Escape puts it back where it was. Screen readers hear each step, such as "Dropped Keynote at position 1 of 3.", in the panel's language, and each handle describes the keys. A move changes the field once, when the item drops, and the focus stays on the handle.
+
+- `without_reordering()` keeps the items in the order they were added, for a list whose order means nothing, such as the speakers that a modal appends to a lineup.
+- `reorderable_with_buttons()` adds buttons that move an item up and down beside its handle, for a user who moves one item by a step or two.
+- A has-many repeater moves its items only with an `order_column`, which holds their order.
+
+The same handle and keys reorder a builder's blocks, the files of a [`FileUpload`](#showing-and-keeping-files) on a list with `reorderable()`, and the tags of a [`TagsInput`](#tags-and-pairs) with `reorderable()`, and each of them takes `reorderable_with_buttons()`. A `KeyValue`'s pairs keep no order: its column is a map, and a database's JSON column orders an object's keys its own way.
+
+### Adding and deleting items
+
+A button under the list adds an item of the item form's defaults, "Add to" and the field's label unless `add_action_label` names it, at the list's start unless `add_action_alignment(Alignment::End)` or `Alignment::Center` places it. `add_between()` also puts a button between each two items that adds one there; a table or a grid adds at its end alone.
+
+- `min_items(1)` and `max_items(8)` bound how many items the value holds. The add button and the clone buttons stop at the maximum, and a save outside the bounds fails on the list.
+- A form without a value, such as a create page's or an action's modal, starts with `min_items` blank items, or `default_items(2)` when that is more, so that a modal that needs one item opens with it. An edit page shows the record's items, however few. The panel fails to boot when the start is more than `max_items`.
+- `cloneable()` adds a button that copies an item after it.
+- Each item has a button that deletes it, which `requires_delete_confirmation()` makes ask first, for items that take a while to fill in. `without_adding()` and `without_deleting()` leave out the buttons that add and delete items, while `min_items` and `max_items` still validate what a save submits.
+- `collapsible()` lets the user fold each card to its heading, and `collapsed()` starts them folded. A folded item unfolds when one of its fields has an error.
+- `extra_item_actions([ClientAction::copy("Copy email", Speaker::email)])` adds [client actions](actions.md#form-actions) of the item struct to each item, beside its own buttons, which the browser runs on that item's values: `ClientAction::copy` copies a field's value, and `ClientAction::set` fills a field from another as the item's [derived values](#derived-and-transformed-values) do. The panel fails to boot on an action that names a field the item form doesn't hold.
+
+### Blocks
+
 A `Builder` composes a list from blocks of several types. It binds to a `Json<Vec<E>>` column of an enum that derives `halogen::Blocks`, with `#[serde(tag = "type", content = "data")]`, whose variants each hold a struct that derives `halogen::Input`. `block` declares one type of block with its form, which takes only the fields of that variant's struct. A block's form is an item form, with everything above, and its fields name themselves under the block's type, such as `sections.story.post_id`. The server validates each block as it does a repeater's item, and reports its errors under a path such as `sections.0.data.title`.
 
-The user adds a block from a picker, which lists the types in the order the builder declares them. Each type is a `Block`, such as `IssueSection::sponsor`, which takes options of its own:
+The user adds a block from a picker, which lists the types in the order the builder declares them, under the list or, with `add_between()`, between two blocks. Each type is a `Block`, such as `IssueSection::sponsor`, which takes options of its own:
 
 - `label("Sponsor")` names it in the picker and on its blocks, rather than the variant's label, and `icon(Icon::BadgeDollarSign)` shows an icon beside that label.
 - `group("Media")` files it under a heading of the picker, after the types of no group.
@@ -1521,9 +1564,10 @@ The builder shapes the picker and the blocks:
 | `searchable()` | Filters the picker's types by label as the user types, in the browser, for a builder of many types. |
 | `block_icons()` | Shows each block's icon in its heading, beside its type's label. |
 | `without_block_numbers()` | Leaves each block's position out of its heading. |
+| `without_block_label_truncation()` | Wraps a long heading rather than cutting it to one line. |
 | `block_previews()` | Shows each block's values as a View page would, with a button that opens its form, so a long list reads as the page that it makes. |
 
-The other options of a repeater, from `min_items` to `collapsed`, shape a builder's blocks in the same way. A newsletter issue is made of headings, stories, each of which may be one of the magazine's posts, and one sponsor at most, with its logo:
+A builder takes the repeater's options for adding, ordering and deleting: `min_items`, `max_items`, `add_action_label`, `add_action_alignment`, `add_between`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `reorderable_with_buttons`, `without_adding`, `without_deleting` and `requires_delete_confirmation`. Its blocks have no table, grid or simple mode, and since each type has a struct of its own, no extra item actions, and a form without a value starts with no block, whose type only the user can choose. A newsletter issue is made of headings, stories, each of which may be one of the magazine's posts, and one sponsor at most, with its logo, and a late story goes in between the sections around it:
 
 ```rust
 # use app::*;
@@ -1566,6 +1610,8 @@ impl IssueResource {
                 })
                 .block_icons()
                 .add_action_label("Add a section")
+                .add_between()
+                .requires_delete_confirmation()
                 .max_items(20)
                 .cloneable()
                 .collapsed(),
@@ -1587,8 +1633,9 @@ Two lighter fields edit lists of text. A `TagsInput` takes short texts, each a c
 - `tag_prefix("#")` and `tag_suffix(..)` frame each tag in its chip without entering the value, and `color(Color::Info)` colors the chips.
 - `min_items` and `max_items` bound how many tags the value holds, and once it holds the maximum, the input takes no more.
 - `tag_rules([Rule::alpha_dash(), Rule::max_length(30)])` requires each tag to pass those `laravel::validation::Rule`s, as text, and the error of a failing tag names its place, such as `topics.2`.
+- `reorderable()` puts a handle in each chip, which drags the tag or moves it with the keys of [Ordering items](#ordering-items), and `reorderable_with_buttons()` adds buttons that move it back and forward.
 
-A `KeyValue` takes pairs of text, with a `key_label`, a `value_label` and a placeholder for each half. `without_adding()` and `without_deleting()` leave out the buttons that add and delete a row, `without_editing_keys()` keeps the stored keys as they are, and `without_editing_values()` every value. These four shape only the page: the server still writes whatever pairs a request sends, so a set of keys that must hold belongs in the resource's [`rules`](resources.md#rules-that-need-the-user).
+A `KeyValue` takes pairs of text, with a `key_label`, a `value_label` and a placeholder for each half. `without_adding()` and `without_deleting()` leave out the buttons that add and delete a row, `without_editing_keys()` keeps the stored keys as they are, and `without_editing_values()` every value. These four shape only the page: the server still writes whatever pairs a request sends, so a set of keys that must hold belongs in the resource's [`rules`](resources.md#rules-that-need-the-user). The pairs are a map, which keeps no order of its own, so they don't reorder.
 
 ```rust
 # use app::*;

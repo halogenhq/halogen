@@ -65,6 +65,11 @@
             "types": "./dist/import.d.ts",
             "import": "./dist/import.js"
         },
+        "./sortable": {
+            "@halogenhq/source": "./src/sortable.ts",
+            "types": "./dist/sortable.d.ts",
+            "import": "./dist/sortable.js"
+        },
         "./table": {
             "@halogenhq/source": "./src/table.ts",
             "types": "./dist/table.d.ts",

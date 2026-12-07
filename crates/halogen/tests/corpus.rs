@@ -1532,6 +1532,124 @@ fn list_items() -> Vec<Value> {
         ),
     ]
 }
+fn list_modes() -> Vec<Value> {
+    let credits = || [("Ada Lovelace", "edit"), ("Grace Hopper", "photo")];
+    let record = json!({ "credits": credits().map(|(name, role)| json!({ "name": name, "role": role })) });
+    vec![
+        form(
+            "compact items in the rows of a table, under columns that head their fields",
+            Operation::Edit,
+            Form::<Post>::new().components((Repeater::new(Post::credits)
+                .schema(|item: Form<Credit>| {
+                    item.components((
+                        TextInput::new(Credit::name).required(),
+                        Select::new(Credit::role).options([("photo", "Photography"), ("edit", "Editing")]),
+                    ))
+                })
+                .table([
+                    halogen::form::TableColumn::new("Name").mark_as_required(),
+                    halogen::form::TableColumn::new("Role")
+                        .width("12rem")
+                        .alignment(Alignment::Start),
+                ])
+                .compact()
+                .item_label(Credit::name),)),
+            record.clone(),
+            vec![
+                role("columnheader", "Role"),
+                role("button", "Reorder Grace Hopper"),
+                role("textbox", "Name"),
+            ],
+        ),
+        clicking(
+            form(
+                "numbered cards in a grid, moved by buttons too, deleted once confirmed, with an action of their own",
+                Operation::Edit,
+                Form::<Post>::new().components((Repeater::new(Post::credits)
+                    .schema(|item: Form<Credit>| {
+                        item.components((TextInput::new(Credit::name), TextInput::new(Credit::role)))
+                    })
+                    .grid(2)
+                    .item_label(Credit::name)
+                    .item_numbers()
+                    .without_item_label_truncation()
+                    .reorderable_with_buttons()
+                    .requires_delete_confirmation()
+                    .extra_item_actions([ClientAction::copy("Copy name", Credit::name)])
+                    .add_action_alignment(Alignment::End),)),
+                record.clone(),
+                vec![
+                    role("group", "2. Grace Hopper"),
+                    role("button", "Move 2. Grace Hopper up"),
+                    role("button", "Copy name"),
+                    role("alertdialog", "Delete 1. Ada Lovelace?"),
+                ],
+            ),
+            role("button", "Delete 1. Ada Lovelace"),
+        ),
+        form(
+            "items of one field each, with a button between two that adds one there",
+            Operation::Edit,
+            Form::<Post>::new().components((Repeater::new(Post::credits)
+                .simple(TextInput::new(Credit::name))
+                .item_label(Credit::name)
+                .add_between(),)),
+            record,
+            vec![
+                role("group", "Ada Lovelace"),
+                role("button", "Insert after Ada Lovelace"),
+            ],
+        ),
+        form(
+            "a new record that starts with two items",
+            Operation::Create,
+            Form::<Post>::new().components((Repeater::new(Post::credits)
+                .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name),)))
+                .default_items(2)
+                .min_items(1),)),
+            json!({}),
+            vec![role("group", "Item 2")],
+        ),
+        form(
+            "blocks with a button between two, deleted once confirmed",
+            Operation::Edit,
+            Form::<Post>::new().components((Builder::new(Post::blocks)
+                .block(ContentBlock::quote, |block| {
+                    block.components((TextInput::new(Quote::text),))
+                })
+                .add_between()
+                .add_action_alignment(Alignment::Center)
+                .reorderable_with_buttons()
+                .requires_delete_confirmation()
+                .without_block_label_truncation(),)),
+            json!({ "blocks": [
+                { "type": "quote", "data": { "text": "Ship it." } },
+                { "type": "quote", "data": { "text": "Then fix it." } },
+            ] }),
+            vec![
+                role("button", "Reorder Quote 2"),
+                role("button", "Move Quote 2 up"),
+                role("button", "Insert after Quote 1"),
+            ],
+        ),
+        form(
+            "files and tags that the user reorders by handle and by buttons",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                FileUpload::new(Post::gallery).reorderable_with_buttons(),
+                TagsInput::new(Post::tags).reorderable_with_buttons(),
+            )),
+            json!({ "gallery": ["a.png", "b.png"], "tags": ["rust", "web"] }),
+            vec![
+                role("button", "Reorder b.png"),
+                role("button", "Move b.png up"),
+                role("button", "Reorder web"),
+                role("button", "Move web back"),
+            ],
+        ),
+    ]
+}
+
 fn section_actions() -> Vec<Value> {
     vec![form(
         "a section that saves alone on the edit page",
@@ -3754,6 +3872,12 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "A Builder's block picker, block icons, previews and per-block limits, and a Repeater's items whose \
              options another item chose.",
             list_items(),
+        ),
+        (
+            "list-modes",
+            "A Repeater's table, grid and simple modes, item numbers, start items, buttons, add-between, delete \
+             confirmation and extra item actions, a Builder's ordering options, and reorderable files and tags.",
+            list_modes(),
         ),
         (
             "form-layouts",

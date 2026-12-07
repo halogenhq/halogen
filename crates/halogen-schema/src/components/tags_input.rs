@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::FieldBase;
+use super::{FieldBase, is_false};
 use crate::Color;
 
 /// An input that collects tags, each typed and added on its own. The wire carries them as a list of
@@ -40,6 +40,12 @@ pub struct TagsInput {
     /// The most tags that may be added. The renderer stops taking more once they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
+    /// Whether the user may reorder the tags, by dragging their chips or with the keyboard.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reorderable: bool,
+    /// Whether each chip of a reorderable list also has buttons that move it back and forth.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reorderable_with_buttons: bool,
 }
 
 builtin!(TagsInput);

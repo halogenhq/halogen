@@ -5413,6 +5413,14 @@ minItems?: number | null,
  */
 maxItems?: number | null,
 /**
+ * Whether the user may reorder the tags, by dragging their chips or with the keyboard.
+ */
+reorderable?: boolean,
+/**
+ * Whether each chip of a reorderable list also has buttons that move it back and forth.
+ */
+reorderableWithButtons?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -6694,9 +6702,13 @@ export type FileUpload = {
  */
 multiple?: boolean,
 /**
- * Whether the user may reorder the files of a list.
+ * Whether the user may reorder the files of a list, by dragging them or with the keyboard.
  */
 reorderable?: boolean,
+/**
+ * Whether each file of a reorderable list also has buttons that move it up and down.
+ */
+reorderableWithButtons?: boolean,
 /**
  * Whether the files are images, which the field previews.
  */
@@ -7530,7 +7542,8 @@ export type MarkdownEditorTool = "bold" | "italic" | "strike" | "link" | "headin
 /**
  * A list of items that each fill the form of its `children`, laid out in its `columns`. The value
  * is a JSON array of objects, each the values of an item's fields by name, and an item's errors
- * are keyed by its path, such as `members.0.name`.
+ * are keyed by its path, such as `members.0.name`. The items show as cards, one under another or
+ * in its `grid`, as the rows of its `table`, or, `simple`, as their one field each.
  */
 export type Repeater = {
 /**
@@ -7538,9 +7551,13 @@ export type Repeater = {
  */
 columns: Breakpoints<number>,
 /**
- * The fewest items the list takes.
+ * The fewest items the list takes, which a form without a value starts with.
  */
 minItems?: number | null,
+/**
+ * How many items a form without a value starts with, when more than `min_items`.
+ */
+defaultItems?: number | null,
 /**
  * The most items the list takes, past which it can't add one.
  */
@@ -7550,9 +7567,25 @@ maxItems?: number | null,
  */
 itemLabel?: string | null,
 /**
+ * Whether each item's heading starts with its position in the list.
+ */
+itemNumbers?: boolean,
+/**
+ * Whether a long heading of an item is cut to one line, as it is unless the repeater says not.
+ */
+truncateItemLabel?: boolean,
+/**
  * The label of the button that adds an item. The renderer's default is the catalog's.
  */
 addActionLabel?: string | null,
+/**
+ * Where the button that adds an item sits under the list: at its start unless set.
+ */
+addActionAlignment?: Alignment | null,
+/**
+ * Whether a button between two items adds one there.
+ */
+addBetween?: boolean,
 /**
  * Whether the user may add items.
  */
@@ -7562,9 +7595,17 @@ addable?: boolean,
  */
 deletable?: boolean,
 /**
- * Whether the user may move items up and down.
+ * Whether the user may move items, by dragging them or with the keyboard.
  */
 reorderable?: boolean,
+/**
+ * Whether each item also has buttons that move it up and down.
+ */
+reorderableWithButtons?: boolean,
+/**
+ * Whether deleting an item asks the user to confirm first.
+ */
+requiresDeleteConfirmation?: boolean,
 /**
  * Whether the user may add a copy of an item after it.
  */
@@ -7577,6 +7618,27 @@ collapsible?: boolean,
  * Whether collapsible items start collapsed.
  */
 collapsed?: boolean,
+/**
+ * Whether the items take less room: tighter cards, or a table's tighter cells.
+ */
+compact?: boolean,
+/**
+ * The columns that the cards of the items are laid out in, one under another when unset.
+ */
+grid?: Breakpoints<number> | null,
+/**
+ * The columns of the table whose rows are the items, each heading the cell of the component
+ * of `children` in the same place. Empty for cards.
+ */
+table?: Array<RepeaterColumn>,
+/**
+ * Whether each item shows its one field alone, without a card or a heading.
+ */
+simple?: boolean,
+/**
+ * The actions on each item beside its own buttons, which the browser runs on the item's values.
+ */
+extraItemActions?: Array<FormAction>,
 /**
  * The fields and layouts of each item.
  */
@@ -7734,6 +7796,35 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
+ * A column of a [`Repeater`]'s `table`, which heads the cells of one of its components.
+ */
+export type RepeaterColumn = {
+/**
+ * The header, which screen readers read out even when it is hidden.
+ */
+label: string,
+/**
+ * Whether the header is hidden from sight.
+ */
+hiddenHeaderLabel?: boolean,
+/**
+ * Whether the header carries the required mark.
+ */
+required?: boolean,
+/**
+ * Whether a long header wraps onto more lines.
+ */
+wrapHeader?: boolean,
+/**
+ * How the header and its cells align.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's width, as a CSS length.
+ */
+width?: string | null, };
+
+/**
  * A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
  * JSON array of `{ "type": .., "data": .. }` objects, `data` holding the values of the block's
  * fields by name, and a block's errors are keyed by its path, such as `content.0.data.title`.
@@ -7756,6 +7847,14 @@ maxItems?: number | null,
  */
 addActionLabel?: string | null,
 /**
+ * Where the button that adds a block sits under the list: at its start unless set.
+ */
+addActionAlignment?: Alignment | null,
+/**
+ * Whether a button between two blocks adds one there.
+ */
+addBetween?: boolean,
+/**
  * Whether the user may add blocks.
  */
 addable?: boolean,
@@ -7764,9 +7863,17 @@ addable?: boolean,
  */
 deletable?: boolean,
 /**
- * Whether the user may move blocks up and down.
+ * Whether the user may move blocks, by dragging them or with the keyboard.
  */
 reorderable?: boolean,
+/**
+ * Whether each block also has buttons that move it up and down.
+ */
+reorderableWithButtons?: boolean,
+/**
+ * Whether deleting a block asks the user to confirm first.
+ */
+requiresDeleteConfirmation?: boolean,
 /**
  * Whether the user may add a copy of a block after it.
  */
@@ -7795,6 +7902,10 @@ searchable?: boolean,
  * Whether each block's heading carries its position in the list.
  */
 blockNumbers?: boolean,
+/**
+ * Whether a long heading of a block is cut to one line, as it is unless the builder says not.
+ */
+truncateBlockLabel?: boolean,
 /**
  * Whether each block's heading carries its type's icon, which the picker shows anyway.
  */

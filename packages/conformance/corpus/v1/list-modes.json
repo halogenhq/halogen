@@ -1,0 +1,398 @@
+{
+    "description": "A Repeater's table, grid and simple modes, item numbers, start items, buttons, add-between, delete confirmation and extra item actions, a Builder's ordering options, and reorderable files and tags.",
+    "cases": [
+        {
+            "name": "compact items in the rows of a table, under columns that head their fields",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": true,
+                                "name": "name",
+                                "label": "Name"
+                            },
+                            {
+                                "component": "Select",
+                                "options": [
+                                    {
+                                        "value": "photo",
+                                        "label": "Photography"
+                                    },
+                                    {
+                                        "value": "edit",
+                                        "label": "Editing"
+                                    }
+                                ],
+                                "name": "role",
+                                "label": "Role",
+                                "required": false
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "columns": {
+                            "sm": 1
+                        },
+                        "itemLabel": "name",
+                        "compact": true,
+                        "table": [
+                            {
+                                "label": "Name",
+                                "required": true
+                            },
+                            {
+                                "label": "Role",
+                                "alignment": "start",
+                                "width": "12rem"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "credits": [
+                    {
+                        "name": "Ada Lovelace",
+                        "role": "edit"
+                    },
+                    {
+                        "name": "Grace Hopper",
+                        "role": "photo"
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "columnheader",
+                    "name": "Role"
+                },
+                {
+                    "role": "button",
+                    "name": "Reorder Grace Hopper"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Name"
+                }
+            ]
+        },
+        {
+            "name": "numbered cards in a grid, moved by buttons too, deleted once confirmed, with an action of their own",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "name",
+                                "label": "Name"
+                            },
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "role",
+                                "label": "Role"
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "columns": {
+                            "sm": 1
+                        },
+                        "itemLabel": "name",
+                        "itemNumbers": true,
+                        "truncateItemLabel": false,
+                        "addActionAlignment": "end",
+                        "reorderableWithButtons": true,
+                        "requiresDeleteConfirmation": true,
+                        "grid": {
+                            "sm": 2
+                        },
+                        "extraItemActions": [
+                            {
+                                "name": "copy-name",
+                                "label": "Copy name",
+                                "requiresConfirmation": false,
+                                "transform": {
+                                    "type": "copy",
+                                    "field": "name"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "credits": [
+                    {
+                        "name": "Ada Lovelace",
+                        "role": "edit"
+                    },
+                    {
+                        "name": "Grace Hopper",
+                        "role": "photo"
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "2. Grace Hopper"
+                },
+                {
+                    "role": "button",
+                    "name": "Move 2. Grace Hopper up"
+                },
+                {
+                    "role": "button",
+                    "name": "Copy name"
+                },
+                {
+                    "role": "alertdialog",
+                    "name": "Delete 1. Ada Lovelace?"
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": "Delete 1. Ada Lovelace"
+            }
+        },
+        {
+            "name": "items of one field each, with a button between two that adds one there",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "name",
+                                "label": "Name"
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "columns": {
+                            "sm": 1
+                        },
+                        "itemLabel": "name",
+                        "addBetween": true,
+                        "simple": true
+                    }
+                ]
+            },
+            "record": {
+                "credits": [
+                    {
+                        "name": "Ada Lovelace",
+                        "role": "edit"
+                    },
+                    {
+                        "name": "Grace Hopper",
+                        "role": "photo"
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "Ada Lovelace"
+                },
+                {
+                    "role": "button",
+                    "name": "Insert after Ada Lovelace"
+                }
+            ]
+        },
+        {
+            "name": "a new record that starts with two items",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "name",
+                                "label": "Name"
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "columns": {
+                            "sm": 1
+                        },
+                        "minItems": 1,
+                        "defaultItems": 2
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "Item 2"
+                }
+            ]
+        },
+        {
+            "name": "blocks with a button between two, deleted once confirmed",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Builder",
+                        "truncateBlockLabel": false,
+                        "name": "blocks",
+                        "label": "Blocks",
+                        "required": false,
+                        "default": [],
+                        "blocks": [
+                            {
+                                "name": "quote",
+                                "label": "Quote",
+                                "columns": {
+                                    "sm": 1
+                                },
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "text",
+                                        "label": "Text"
+                                    }
+                                ]
+                            }
+                        ],
+                        "addActionAlignment": "center",
+                        "addBetween": true,
+                        "reorderableWithButtons": true,
+                        "requiresDeleteConfirmation": true
+                    }
+                ]
+            },
+            "record": {
+                "blocks": [
+                    {
+                        "type": "quote",
+                        "data": {
+                            "text": "Ship it."
+                        }
+                    },
+                    {
+                        "type": "quote",
+                        "data": {
+                            "text": "Then fix it."
+                        }
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Reorder Quote 2"
+                },
+                {
+                    "role": "button",
+                    "name": "Move Quote 2 up"
+                },
+                {
+                    "role": "button",
+                    "name": "Insert after Quote 1"
+                }
+            ]
+        },
+        {
+            "name": "files and tags that the user reorders by handle and by buttons",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "FileUpload",
+                        "reorderableWithButtons": true,
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "required": false,
+                        "default": [],
+                        "multiple": true,
+                        "reorderable": true
+                    },
+                    {
+                        "component": "TagsInput",
+                        "reorderableWithButtons": true,
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": [],
+                        "reorderable": true
+                    }
+                ]
+            },
+            "record": {
+                "gallery": [
+                    "a.png",
+                    "b.png"
+                ],
+                "tags": [
+                    "rust",
+                    "web"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Reorder b.png"
+                },
+                {
+                    "role": "button",
+                    "name": "Move b.png up"
+                },
+                {
+                    "role": "button",
+                    "name": "Reorder web"
+                },
+                {
+                    "role": "button",
+                    "name": "Move web back"
+                }
+            ]
+        }
+    ]
+}

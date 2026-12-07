@@ -15,15 +15,18 @@ import {
     UserIcon,
     XIcon,
 } from 'lucide-react';
-import { lazy, Suspense, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
 // The image editor brings UI SDK's cropper, so it loads the first time a field opens it.
 const ImageEditor = lazy(() =>
-    import('@/components/fields/image-editor').then((module) => ({ default: module.ImageEditor })),
+    import('@/components/fields/image-editor').then((module) => ({
+        default: module.ImageEditor,
+    })),
 );
 
 type Props = FieldProps<FileUpload> & {
@@ -43,7 +46,13 @@ type Props = FieldProps<FileUpload> & {
 type Uploaded = { name: string; preview?: string };
 
 /** A file that uploads now, or that failed to. */
-type Pending = { key: number; name: string; progress: number; error?: string; controller: AbortController };
+type Pending = {
+    key: number;
+    name: string;
+    progress: number;
+    error?: string;
+    controller: AbortController;
+};
 
 /** An image that waits for the user to crop it in the image editor before it uploads. */
 type Editing = { key: number; file: File };
@@ -69,8 +78,9 @@ let nextKey = 0;
  * The files show as a list, a grid with `panelLayout`, or for an `avatar`, one round portrait, under the names that
  * `fileNamesField` keeps, with their previews unless `withoutPreviews`: a stored file's from its URL in `urls`, and an
  * upload's from the file itself. A stored file links to its download with `downloadable`, and to a new tab with
- * `openable`. Each file has a button that removes it, unless `withoutDeleting`, and in a `reorderable` list, buttons
- * that move it. The form doesn't save while a file uploads.
+ * `openable`. Each file has a button that removes it, unless `withoutDeleting`. In a `reorderable` list, the user
+ * drags a file by its handle, or moves it with the handle's keys, which screen readers announce, and with
+ * `reorderableWithButtons`, with buttons too. The form doesn't save while a file uploads.
  */
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
@@ -92,6 +102,8 @@ export function FileUploadField(props: Props) {
     const taken = values.length + pending.filter((file) => !file.error).length + editing.length;
     const room = multiple ? (maxFiles ?? Infinity) - taken : component.withoutDeleting ? 1 : 1 - taken;
     const layout = avatar ? 'avatar' : (component.panelLayout ?? 'list');
+    const sortable = !locked && !!reorderable && !!multiple;
+    const instructions = useId();
 
     const items: Item[] = values.map((item) => ({
         value: item,
@@ -138,7 +150,9 @@ export function FileUploadField(props: Props) {
             else write(component.appendFiles ? [...latest.current, token] : [token, ...latest.current]);
         } catch (failure) {
             if (!controller.signal.aborted) {
-                update(key, { error: uploadError(failure) ?? t('forms.fields.file_upload.failed') });
+                update(key, {
+                    error: uploadError(failure) ?? t('forms.fields.file_upload.failed'),
+                });
             }
         } finally {
             end?.();
@@ -195,47 +209,68 @@ export function FileUploadField(props: Props) {
         </FileDropZone>
     );
 
-    const rows = (
+    const rows = (order: string[]) => (
         <>
-            {items.map((item, index) => (
-                <FileItem key={item.value} item={item} layout={layout} component={component}>
-                    {!locked && reorderable && multiple && (
-                        <>
+            {order.map((value) => {
+                const index = values.indexOf(value);
+                const item = items[index];
+                if (!item) return null;
+                return (
+                    <FileItem
+                        key={item.value}
+                        item={item}
+                        layout={layout}
+                        component={component}
+                        handle={
+                            sortable && (
+                                <SortableHandle value={item.value} label={item.label} instructions={instructions} />
+                            )
+                        }
+                    >
+                        {sortable && component.reorderableWithButtons && (
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={index === 0}
+                                    aria-label={t('forms.fields.file_upload.move_up', {
+                                        label: item.label,
+                                    })}
+                                    onClick={() => move(index, index - 1)}
+                                >
+                                    <ArrowUpIcon aria-hidden="true" />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={index === items.length - 1}
+                                    aria-label={t('forms.fields.file_upload.move_down', {
+                                        label: item.label,
+                                    })}
+                                    onClick={() => move(index, index + 1)}
+                                >
+                                    <ArrowDownIcon aria-hidden="true" />
+                                </Button>
+                            </>
+                        )}
+                        {removable && (
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
-                                disabled={index === 0}
-                                aria-label={t('forms.fields.file_upload.move_up', { label: item.label })}
-                                onClick={() => move(index, index - 1)}
+                                aria-label={t('forms.fields.file_upload.remove', {
+                                    label: item.label,
+                                })}
+                                onClick={() => remove(item.value)}
                             >
-                                <ArrowUpIcon aria-hidden="true" />
+                                <XIcon aria-hidden="true" />
                             </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                disabled={index === items.length - 1}
-                                aria-label={t('forms.fields.file_upload.move_down', { label: item.label })}
-                                onClick={() => move(index, index + 1)}
-                            >
-                                <ArrowDownIcon aria-hidden="true" />
-                            </Button>
-                        </>
-                    )}
-                    {removable && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('forms.fields.file_upload.remove', { label: item.label })}
-                            onClick={() => remove(item.value)}
-                        >
-                            <XIcon aria-hidden="true" />
-                        </Button>
-                    )}
-                </FileItem>
-            ))}
+                        )}
+                    </FileItem>
+                );
+            })}
             {editing.map(({ key, file }) => (
                 <PendingItem key={key} name={file.name} layout={layout}>
                     <span role="status" className="text-sm text-muted-foreground">
@@ -253,7 +288,9 @@ export function FileUploadField(props: Props) {
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={t('forms.fields.file_upload.remove', { label: file.name })}
+                            aria-label={t('forms.fields.file_upload.remove', {
+                                label: file.name,
+                            })}
                             onClick={() => {
                                 file.controller.abort();
                                 dismiss(file.key);
@@ -270,7 +307,9 @@ export function FileUploadField(props: Props) {
                     ) : (
                         <div
                             role="progressbar"
-                            aria-label={t('forms.fields.file_upload.uploading', { label: file.name })}
+                            aria-label={t('forms.fields.file_upload.uploading', {
+                                label: file.name,
+                            })}
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={file.progress}
@@ -287,6 +326,20 @@ export function FileUploadField(props: Props) {
         </>
     );
     const listed = items.length > 0 || pending.length > 0 || editing.length > 0;
+    const list = (className: string) =>
+        sortable ? (
+            <SortableList
+                keys={values}
+                onReorder={write}
+                labelOf={(key) => items[values.indexOf(key)]?.label ?? key}
+                orientation={layout === 'grid' ? 'grid' : 'vertical'}
+                render={<ul className={className} />}
+            >
+                {rows}
+            </SortableList>
+        ) : (
+            <ul className={className}>{rows(values)}</ul>
+        );
 
     return (
         <Field data-invalid={!!error}>
@@ -294,7 +347,7 @@ export function FileUploadField(props: Props) {
             {layout === 'avatar' ? (
                 <div className="flex flex-wrap items-start gap-4">
                     {listed ? (
-                        <ul className="flex flex-col gap-2">{rows}</ul>
+                        list('flex flex-col gap-2')
                     ) : (
                         <span className="flex size-24 shrink-0 items-center justify-center rounded-full bg-muted">
                             <UserIcon aria-hidden="true" className="size-8 text-muted-foreground" />
@@ -304,17 +357,12 @@ export function FileUploadField(props: Props) {
                 </div>
             ) : (
                 <>
-                    {listed && (
-                        <ul
-                            className={cn(
-                                layout === 'grid'
-                                    ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
-                                    : 'flex flex-col gap-2',
-                            )}
-                        >
-                            {rows}
-                        </ul>
-                    )}
+                    {listed &&
+                        list(
+                            layout === 'grid'
+                                ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
+                                : 'flex flex-col gap-2',
+                        )}
                     {zone}
                 </>
             )}
@@ -323,6 +371,7 @@ export function FileUploadField(props: Props) {
                     <ImageEditor key={editing[0].key} file={editing[0].file} component={component} onDone={edited} />
                 </Suspense>
             )}
+            {sortable && <SortableInstructions id={instructions} />}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
@@ -434,10 +483,19 @@ export function FileDropZone({
     );
 }
 
-type ItemProps = { item: Item; layout: string; component: FileUpload; children: ReactNode };
+type ItemProps = {
+    item: Item;
+    layout: string;
+    component: FileUpload;
+    handle?: ReactNode;
+    children: ReactNode;
+};
 
-/** A file of the value, with its preview, its name, its links and the buttons that `children` give. */
-function FileItem({ item, layout, component, children }: ItemProps) {
+/**
+ * A file of the value, with its preview, its name, its links and the buttons that `children` give. With a `handle`,
+ * it is an item of the field's sortable list, which the handle moves.
+ */
+function FileItem({ item, layout, component, handle, children }: ItemProps) {
     const t = useTranslator();
     const links = item.url && (
         <>
@@ -445,7 +503,9 @@ function FileItem({ item, layout, component, children }: ItemProps) {
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={t('forms.fields.file_upload.download', { label: item.label })}
+                    aria-label={t('forms.fields.file_upload.download', {
+                        label: item.label,
+                    })}
                     render={<a href={item.url} download={item.label} />}
                 >
                     <DownloadIcon aria-hidden="true" />
@@ -463,41 +523,60 @@ function FileItem({ item, layout, component, children }: ItemProps) {
             )}
         </>
     );
+    const row = (className: string, content: ReactNode) =>
+        handle ? (
+            <SortableItem value={item.value} className={className} render={<li />}>
+                {content}
+            </SortableItem>
+        ) : (
+            <li className={className}>{content}</li>
+        );
     if (layout === 'avatar') {
-        return (
-            <li className="flex flex-col items-center gap-2">
+        return row(
+            'flex flex-col items-center gap-2',
+            <>
                 <Thumbnail preview={item.preview} className="size-24 rounded-full" />
                 <span className="sr-only">{item.label}</span>
                 <div className="flex items-center gap-1">
+                    {handle}
                     {links}
                     {children}
                 </div>
-            </li>
+            </>,
         );
     }
     if (layout === 'grid') {
-        return (
-            <li className="flex min-w-0 flex-col overflow-hidden rounded-md border bg-background">
+        return row(
+            'flex min-w-0 flex-col overflow-hidden rounded-md border bg-background',
+            <>
                 <Thumbnail preview={item.preview} className="aspect-square w-full rounded-none" />
-                <div className="flex items-center gap-1 p-1 ps-2">
+                <div className={cn('flex items-center gap-1 p-1', handle ? 'ps-1' : 'ps-2')}>
+                    {handle}
                     <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
                     {links}
                     {children}
                 </div>
-            </li>
+            </>,
         );
     }
-    return (
-        <li className="flex items-center gap-3 rounded-md border bg-background p-2">
+    return row(
+        'flex items-center gap-3 rounded-md border bg-background p-2',
+        <>
+            {handle}
             <Thumbnail preview={item.preview} />
             <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
             {links}
             {children}
-        </li>
+        </>,
     );
 }
 
-type PendingProps = { name: string; layout: string; action?: ReactNode; children: ReactNode };
+type PendingProps = {
+    name: string;
+    layout: string;
+    action?: ReactNode;
+    children: ReactNode;
+};
 
 /** A file on its way: one that waits for the image editor, uploads or failed to, with its state in `children`. */
 function PendingItem({ name, layout, action, children }: PendingProps) {
@@ -538,10 +617,16 @@ function Thumbnail({ preview, className }: { preview?: string; className?: strin
 /** What's wrong with the size of a file that the field would upload, as the message that says it. */
 function sizeProblem(file: File, minSize?: number | null, maxSize?: number | null) {
     if (maxSize != null && file.size > maxSize * 1024) {
-        return { message: 'forms.fields.file_upload.too_large', size: maxSize } as const;
+        return {
+            message: 'forms.fields.file_upload.too_large',
+            size: maxSize,
+        } as const;
     }
     if (minSize != null && file.size < minSize * 1024) {
-        return { message: 'forms.fields.file_upload.too_small', size: minSize } as const;
+        return {
+            message: 'forms.fields.file_upload.too_small',
+            size: minSize,
+        } as const;
     }
     return undefined;
 }
