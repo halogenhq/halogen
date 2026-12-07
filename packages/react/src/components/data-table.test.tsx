@@ -2,10 +2,15 @@
 import type { Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { DataTable } from '@/components/data-table';
+
+// Inertia's infinite scroll needs the app's context, which the table's own tests leave out.
+vi.mock('@/components/data-table-scroll', () => ({
+    DataTableScroll: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 
 const column = (name: string, label: string) => ({
     component: 'TextColumn',
@@ -618,6 +623,15 @@ describe('pages and selection', () => {
         renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
         fireEvent.click(await screen.findByRole('button', { name: t('table.polling.resume') }));
         expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBeNull();
+    });
+
+    it('keeps the focus in a row of a list that scrolls infinitely as the rest of its code loads', async () => {
+        const table = renderTable(undefined, { infiniteScroll: true });
+        const row = within(table).getAllByRole('row')[1];
+        row.focus();
+        await act(() => vi.dynamicImportSettled());
+        expect(document.activeElement).toBe(row);
+        expect(row.isConnected).toBe(true);
     });
 
     it('sorts a client-side table in the browser, showing the sort in the address alone', async () => {

@@ -89,6 +89,7 @@ import { isShown, recordActionRun, RowActions, rowSlots } from '@/components/act
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
+import { DataTableScroll } from '@/components/data-table-scroll';
 import { AliasedIcon } from '@/components/icon';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import { ColumnCell } from '@/components/columns/column-cell';
@@ -162,9 +163,6 @@ const FilterIndicators = lazy(() =>
 );
 const DataTablePolling = lazy(() =>
     import('@/components/data-table-polling').then((module) => ({ default: module.DataTablePolling })),
-);
-const DataTableScroll = lazy(() =>
-    import('@/components/data-table-scroll').then((module) => ({ default: module.DataTableScroll })),
 );
 
 const helper = createColumnHelper<ListFeatures, ResourceRecord>();
@@ -935,15 +933,12 @@ function ListTable({
         </div>
     );
 
-    /** The rows or cards of a list that scrolls infinitely, which load the next page as their end shows. */
+    /**
+     * The rows or cards of a list that scrolls infinitely, which load the next page as their end shows. The scroll comes
+     * with the table's own code: a lazy one would mount the rows again once it loaded, taking the focus out of them.
+     */
     const scrolled = (content: ReactNode) =>
-        infinite ? (
-            <Suspense fallback={content}>
-                <DataTableScroll props={RECORD_PROPS}>{content}</DataTableScroll>
-            </Suspense>
-        ) : (
-            content
-        );
+        infinite ? <DataTableScroll props={RECORD_PROPS}>{content}</DataTableScroll> : content;
 
     const heading = resource.table.heading;
     const listBody = (
