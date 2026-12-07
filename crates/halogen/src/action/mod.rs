@@ -648,14 +648,28 @@ fn allowed_url(url: String) -> laravel::Result<String> {
 
 /// `to`, with the query string of `referer` when both are the same page, such as the list, ignoring
 /// the origin, which the application's URL may not share with the request's. The redirect keeps
-/// `to`'s own path, so a forged `Referer` can't lead elsewhere.
+/// `to`'s own path, so a forged `Referer` can't lead elsewhere. It leaves out the `create` and `edit`
+/// that open a simple resource's modals, which the run closed, as a delete does its record's.
 fn keep_list_query(to: String, referer: Option<&str>) -> String {
     let Some((path, query)) = referer.and_then(|referer| path_and_query(referer).split_once('?')) else {
         return to;
     };
-    match path == path_and_query(&to) && !query.is_empty() {
-        true => format!("{to}?{query}"),
-        false => to,
+    if path != path_and_query(&to) {
+        return to;
+    }
+    let query = query
+        .split('&')
+        .filter(|pair| {
+            !matches!(
+                pair.split_once('=').map_or(*pair, |(name, _)| name),
+                "" | "create" | "edit"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("&");
+    match query.is_empty() {
+        true => to,
+        false => format!("{to}?{query}"),
     }
 }
 
@@ -2013,7 +2027,12 @@ mod tests {
             format!("{}?search=a", list())
         );
         assert_eq!(kept("/admin/posts?search=a"), format!("{}?search=a", list()));
+        assert_eq!(
+            kept("http://localhost/admin/posts?search=a&edit=12"),
+            format!("{}?search=a", list())
+        );
         for referer in [
+            "http://localhost/admin/posts?create=1",
             "http://localhost/admin/posts",
             "http://localhost/admin/posts?",
             "http://localhost/admin/posts/1/edit?tab=2",
