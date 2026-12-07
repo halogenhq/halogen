@@ -89,6 +89,37 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
 }
 
 #[laravel::test]
+async fn a_partners_section_that_the_magazine_lacks_files_the_article_under_news_until_its_licence_ends(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let feed = "Title,Original URL,Category,Licence ends\r\n\
+                Gardening for coders,https://partner.example/gardening,Gardening,31/12/2026\r\n\
+                No licence date,https://partner.example/undated,,\r\n";
+
+    app.halogen()
+        .import::<PostResource>(feed, ImportMapping::new())
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+
+    let gardening = &syndicated("https://partner.example/gardening").await?[0];
+    assert_eq!(gardening.category_id, Some(news.id));
+    assert_eq!(
+        gardening.expires_on.map(|day| day.to_string()).as_deref(),
+        Some("2026-12-31")
+    );
+    let undated = &syndicated("https://partner.example/undated").await?[0];
+    assert_eq!(
+        (undated.category_id, undated.expires_on),
+        (None, None),
+        "a blank section stays blank"
+    );
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
     app: Application,
 ) -> laravel::Result<()> {

@@ -1,6 +1,7 @@
 //! The sign-up sheets of the meetups and the lists of partner newsletters, which the community team
 //! imports: a reader already on the list is updated by their address, and a new one is added as an
-//! import and gets the double opt-in.
+//! import and gets the double opt-in. The organizers keep their sheets in Excel, and send a workbook
+//! or the CSV file that Excel saves, with semicolons and in Windows-1252 on a European machine.
 
 use std::sync::Mutex;
 
@@ -12,6 +13,7 @@ use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{notification, queue};
+use rust_xlsxwriter::Workbook;
 
 use crate::support::staff;
 
@@ -87,10 +89,121 @@ async fn a_sheet_above_the_row_cap_is_refused_before_any_row_is_written(app: App
     response.assert_unprocessable();
     assert_eq!(
         response.json()["errors"]["file"][0],
-        "The file has 10001 rows, and an import holds at most 10000."
+        "The file has more than 10000 rows, the most that an import holds."
     );
     queue.assert_nothing_batched();
     assert_eq!(Subscriber::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sheet_that_excel_saved_with_semicolons_reads_as_the_organizers_typed_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() {
+        email: "helene@example.com",
+        first_name: "Helene",
+        last_name: Some("Dubois".to_owned()),
+    })
+    .await?;
+    let notifications = notification::fake();
+    // Excel on a French machine: semicolons between the cells, and Windows-1252's é and ü.
+    let sheet =
+        b"E-mail;First name;Last name\r\nhelene@example.com;H\xe9l\xe8ne;\r\nlukas@example.com;L\xfckas;M\xfcller\r\n";
+
+    app.halogen()
+        .import::<SubscriberResource>(sheet, ImportMapping::new())
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+
+    let helene = by_email("helene@example.com").await?.expect("Hélène stays on the list");
+    assert_eq!(helene.first_name, "Hélène");
+    assert_eq!(
+        helene.last_name.as_deref(),
+        Some("Dubois"),
+        "a blank last name keeps the one on the list"
+    );
+    let lukas = by_email("lukas@example.com").await?.expect("Lukas is added");
+    assert_eq!(
+        (lukas.first_name.as_str(), lukas.last_name.as_deref()),
+        ("Lükas", Some("Müller"))
+    );
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.body.as_deref() == Some("2 rows imported.")
+    });
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_meetups_workbook_adds_the_readers_of_its_first_sheet(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let mut workbook = Workbook::new();
+    let sheet = workbook.add_worksheet().set_name("Sign-ups")?;
+    for (column, header) in [(0, "Email address"), (1, "First name"), (2, "Editions")] {
+        sheet.write_string(0, column, header)?;
+    }
+    sheet.write_string(1, 0, "Mai@Example.com")?;
+    sheet.write_string(1, 1, "Mai")?;
+    sheet.write_string(1, 2, "events")?;
+    workbook
+        .add_worksheet()
+        .set_name("Notes")?
+        .write_string(0, 0, "Doors at 18:30")?;
+
+    app.halogen()
+        .import::<SubscriberResource>(workbook.save_to_buffer()?, ImportMapping::new())
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+
+    let mai = by_email("mai@example.com").await?.expect("Mai is added");
+    assert_eq!(mai.first_name, "Mai");
+    assert_eq!(mai.interests, Json(vec!["events".to_owned()]));
+    assert_eq!(Subscriber::query().count().await?, 1, "the other sheet is no list");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sixteen_megabyte_line_of_commas_is_refused_at_its_columns(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let queue = queue::fake();
+
+    let response = app
+        .halogen()
+        .import::<SubscriberResource>(",".repeat(16 << 20), ImportMapping::new())
+        .acting_as(&moderator)
+        .header("accept", "application/json")
+        .await;
+    response.assert_unprocessable();
+    assert_eq!(
+        response.json()["errors"]["file"][0],
+        "A row of the file has more than 200 columns."
+    );
+    queue.assert_nothing_batched();
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let author = staff(Role::Author).await?;
+
+    let file = app.get("/admin/subscribers/import/example").acting_as(&moderator).await;
+    file.assert_ok()
+        .assert_download("subscribers-example.csv")
+        .assert_header("content-type", "text/csv; charset=utf-8");
+    assert_eq!(
+        file.text(),
+        "\u{feff}Email,First name,Last name,Editions,Language\r\n\
+         ann@example.com,Ann,Lee,\"weekly, events\",en\r\n"
+    );
+    // Readers' addresses are private to the community team, as their import is.
+    app.get("/admin/subscribers/import/example")
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
     Ok(())
 }
 
