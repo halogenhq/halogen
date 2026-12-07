@@ -1,9 +1,21 @@
-import { breadcrumbItems, translator, type SharedProps, type ResourcesIndexProps } from '@halogenhq/core';
+import {
+    RECORD_MODAL,
+    RECORD_MODAL_VISIT,
+    breadcrumbItems,
+    openedRecordModal,
+    recordKey,
+    recordModalUrl,
+    translator,
+    withHeading,
+    type SharedProps,
+    type ResourcesIndexProps,
+} from '@halogenhq/core';
+import { Link, router, usePage } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
-import { useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
-import { DataTable } from '@/components/data-table';
+import { DataTable, RECORD_PROPS } from '@/components/data-table';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
@@ -11,6 +23,13 @@ import type { LayoutProps } from '@/types';
 
 type Props = ResourcesIndexProps;
 
+/** A simple resource's create and edit modal, whose form loads once the list opens it. */
+const RecordModal = lazy(() => import('@/components/record-modal').then((module) => ({ default: module.RecordModal })));
+
+/**
+ * A resource's list: its table, between its widgets, beside its sub-navigation. A simple resource's list creates and
+ * edits its records in a modal, which its URL opens, as `?edit=12`, through a partial reload of the modal's prop.
+ */
 export default function Index({
     resource: schema,
     filters,
@@ -31,13 +50,22 @@ export default function Index({
     headerWidgets,
     footerWidgets,
     subNavigation,
+    simple = false,
+    recordModal,
 }: Props) {
+    const { url } = usePage();
     // The widgets read the table's query, so each visit that changes it reloads their data with the records.
     const widgetProps = [...headerWidgets, ...footerWidgets].map((widget) => widgetProp(widget.name));
     const resource = useMemo(
         () => (filters ? { ...schema, table: { ...schema.table, filters } } : schema),
         [schema, filters],
     );
+    // A visit to a URL that opens the modal, such as a link to a record's edit, asks for what it starts from.
+    const opened = simple ? openedRecordModal(url) : undefined;
+    useEffect(() => {
+        if (opened !== undefined && !recordModal) router.reload({ only: [RECORD_MODAL] });
+    }, [opened, recordModal]);
+    const saved = [...RECORD_PROPS, 'tabCounts', ...widgetProps];
     return (
         <SubNavigation items={subNavigation}>
             <div className="flex flex-col gap-6">
@@ -59,31 +87,63 @@ export default function Index({
                     searchCapped={searchCapped}
                     canCreate={canCreate}
                     queryProps={widgetProps}
+                    editInModal={
+                        simple
+                            ? {
+                                  url: (record) => recordModalUrl(url, recordKey(schema, record)),
+                                  only: RECORD_MODAL_VISIT.only,
+                              }
+                            : undefined
+                    }
                 />
                 <Widgets widgets={footerWidgets} />
             </div>
+            {simple && recordModal && (
+                <Suspense>
+                    <RecordModal resource={schema} modal={recordModal} only={saved} />
+                </Suspense>
+            )}
         </SubNavigation>
     );
 }
 
+/** The New button of a simple resource's list, which opens the create modal on the list. */
+function CreateInModal({ label }: { label: string }) {
+    const { url } = usePage();
+    return (
+        <Button render={<Link href={recordModalUrl(url)} {...RECORD_MODAL_VISIT} />}>
+            <PlusIcon />
+            {label}
+        </Button>
+    );
+}
+
 Index.layout = (props: Props & SharedProps): LayoutProps => {
-    const { resource, canCreate, headerActions, actionStates, panel } = props;
-    // A nested resource's list is a page of its parent record, under the parent's list and record.
+    const { resource, canCreate, headerActions, actionStates, panel, heading, simple } = props;
+    const label = translator(props)('resources.actions.new', { label: resource.modelLabel });
+    // A nested resource's list is a page of its parent record, under the parent's list and record, and a resource of a
+    // cluster's under the cluster.
     const parents = breadcrumbItems(resource.breadcrumbs);
-    return {
-        title: resource.navigationLabel,
-        maxContentWidth: resource.maxContentWidth,
-        breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
-        actions: (
-            <div className="flex flex-wrap items-center justify-end gap-3">
-                <ResourceHeaderActions resource={resource} actions={headerActions} states={actionStates} />
-                {canCreate && (
-                    <Button render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}>
-                        <PlusIcon />
-                        {translator(props)('resources.actions.new', { label: resource.modelLabel })}
-                    </Button>
-                )}
-            </div>
-        ),
-    };
+    return withHeading(
+        {
+            title: resource.navigationLabel,
+            maxContentWidth: resource.maxContentWidth,
+            breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
+            actions: (
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                    <ResourceHeaderActions resource={resource} actions={headerActions} states={actionStates} />
+                    {canCreate &&
+                        (simple ? (
+                            <CreateInModal label={label} />
+                        ) : (
+                            <Button render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}>
+                                <PlusIcon />
+                                {label}
+                            </Button>
+                        ))}
+                </div>
+            ),
+        },
+        heading,
+    );
 };

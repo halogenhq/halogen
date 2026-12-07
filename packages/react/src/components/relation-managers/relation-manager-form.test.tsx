@@ -32,7 +32,7 @@ function open(lockedForm?: Form) {
             resource={resource}
             managerUrl="/admin/staff/1/relations/posts"
             record={record}
-            prop="relationManagers.posts"
+            only={['relationManagers.posts']}
             lockedForm={lockedForm}
             onClosed={() => {}}
         />,

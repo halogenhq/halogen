@@ -253,11 +253,17 @@ type Props = {
     /** Other props of the page that read the list's query, such as its widgets', which each change of it reloads. */
     queryProps?: string[];
     embedded?: EmbeddedTable;
+    /**
+     * A simple resource's list, which edits its records in its modal: the URL of the list that opens the modal on a
+     * record, which a row that the user may update leads to through a partial reload of `only`, rather than to the
+     * record's edit page.
+     */
+    editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
 };
 type Params = Record<string, FilterValue | number | undefined>;
 
 /** The props that change with the list's query: its records, and what they allow. */
-const RECORD_PROPS = [
+export const RECORD_PROPS = [
     'records',
     'groups',
     'can',
@@ -377,6 +383,7 @@ function ListTable({
     canCreate = false,
     queryProps = NO_QUERY_PROPS,
     embedded,
+    editInModal,
     client,
 }: Props & { client?: ClientTable }) {
     const { panel, auth, savedViews } = usePage<{
@@ -398,6 +405,8 @@ function ListTable({
             return url === null || !isSafeUrl(url) ? null : { url, cacheTags: linkCacheTags(panel.path, url) };
         }
         const cacheTags = [resourceCacheTag(resource.slug), recordCacheTag(resource.slug, rowKey)];
+        if (editInModal && allows(record, 'update'))
+            return { url: editInModal.url(record), cacheTags: [], only: editInModal.only };
         if (allows(record, 'update')) return { url: `${recordUrl(base, resource, record)}/edit`, cacheTags };
         if (allows(record, 'view')) return { url: recordUrl(base, resource, record), cacheTags };
         return null;
@@ -992,7 +1001,7 @@ function ListTable({
             <DataTableEmpty
                 resource={resource}
                 narrowed={narrowed}
-                createUrl={canCreate && !embedded ? `${base}/create` : null}
+                createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
                 actions={
                     emptyActions.length > 0 && (
                         <ResourceHeaderActions resource={resource} actions={emptyActions} states={toolbarStates} />
@@ -2013,8 +2022,11 @@ function isRowClick(event: ReactMouseEvent<HTMLElement>) {
     return event.type === 'mousedown' || document.getSelection()?.isCollapsed !== false;
 }
 
-/** Where a row leads, and the cache tags of its prefetch. */
-type RowTarget = { url: string; cacheTags: string[] };
+/**
+ * Where a row leads, and the cache tags of its prefetch, or the props of the page that it reloads alone, as a simple
+ * resource's row does to open its modal, with no prefetch.
+ */
+type RowTarget = { url: string; cacheTags: string[]; only?: string[] };
 
 type RowLinkProps = {
     target: RowTarget;
@@ -2044,6 +2056,19 @@ function RowLink({ target, panelPath, focusable, newTab, children }: RowLinkProp
             >
                 {children}
             </a>
+        );
+    if (target.only)
+        return (
+            <Link
+                href={target.url}
+                only={target.only}
+                preserveState
+                preserveScroll
+                tabIndex={tabIndex}
+                data-row-link=""
+            >
+                {children}
+            </Link>
         );
     return (
         <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} tabIndex={tabIndex} data-row-link="">

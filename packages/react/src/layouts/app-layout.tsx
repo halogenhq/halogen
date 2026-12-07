@@ -26,8 +26,9 @@ const ShortcutSheet = lazy(() =>
 const CONTENT_ID = 'halogen-content';
 
 /**
- * The persistent layout of the panel's pages: the sidebar stays mounted across visits. Each page passes its title,
- * breadcrumbs, header actions and its own content width through its `layout` property. A skip link leads past the
+ * The persistent layout of the panel's pages: the sidebar stays mounted across visits. Each page passes its title, its
+ * heading when it differs, the line under the heading, its breadcrumbs, header actions and its own content width
+ * through its `layout` property. A skip link leads past the
  * sidebar and the header to the page's heading, where the focus also lands after a visit. The render hooks of the
  * document and the content render here, and those of the sidebar in `AppSidebar`.
  *
@@ -45,6 +46,8 @@ const CONTENT_ID = 'halogen-content';
  */
 export default function AppLayout({
     title,
+    heading: headingText,
+    description,
     breadcrumbs = [],
     actions,
     maxContentWidth,
@@ -103,14 +106,17 @@ export default function AppLayout({
                         <ContentBreadcrumbs title={title} breadcrumbs={crumbs} withToggle={!!panel.withoutTopbar} />
                     )}
                     <div data-halogen-page-header="" className="flex flex-wrap items-center justify-between gap-4">
-                        <h1
-                            id={CONTENT_ID}
-                            ref={heading}
-                            tabIndex={-1}
-                            className="min-w-0 text-2xl font-semibold tracking-tight wrap-break-word outline-none"
-                        >
-                            {title}
-                        </h1>
+                        <div className="flex min-w-0 flex-col gap-1">
+                            <h1
+                                id={CONTENT_ID}
+                                ref={heading}
+                                tabIndex={-1}
+                                className="min-w-0 text-2xl font-semibold tracking-tight wrap-break-word outline-none"
+                            >
+                                {headingText ?? title}
+                            </h1>
+                            {description && <p className="text-sm text-muted-foreground">{description}</p>}
+                        </div>
                         {actions && (
                             <div data-slot="page-header-actions" className="min-w-0">
                                 {actions}

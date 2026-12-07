@@ -247,6 +247,20 @@ describe('table options', () => {
         expect(first.dataset.state).toBe('selected');
     });
 
+    it('leads a simple resource’s rows to the list’s modal rather than the edit page', () => {
+        const table = renderTable(
+            undefined,
+            {},
+            {
+                editInModal: { url: (record) => `/admin/posts?edit=${record.id}`, only: ['recordModal'] },
+            },
+        );
+        const [first] = within(table).getAllByRole('row').slice(1);
+        expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
+            '/admin/posts?edit=1',
+        );
+    });
+
     it('runs a column’s action from its value, which holds no link', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const table = renderTable(
