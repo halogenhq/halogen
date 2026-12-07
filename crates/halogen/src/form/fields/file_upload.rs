@@ -947,9 +947,11 @@ impl Settling<'_> {
         let binding = self.target.binding(path);
         let mut settled = BTreeMap::new();
         let mut names = BTreeMap::new();
+        let mut retained = Vec::new();
         for item in items {
             if stored.contains(&item) {
                 kept.insert(item.clone());
+                retained.push(item.clone());
                 settled.insert(item.clone(), item);
                 continue;
             }
@@ -999,20 +1001,24 @@ impl Settling<'_> {
         if let Some(column) = upload.names {
             let previous = container.get(column).cloned().unwrap_or(Value::Null);
             let settled = container.get(field.name()).cloned().unwrap_or(Value::Null);
-            container.insert(column.to_owned(), file_names(&settled, &names, stored_names(&previous)));
+            container.insert(
+                column.to_owned(),
+                file_names(&settled, &names, stored_names(&previous, &retained)),
+            );
         }
         Ok(())
     }
 }
 
-/// The names that the names column of a record holds, by path: a list's object, or none for one
-/// file's name, which a save of one file replaces.
-fn stored_names(value: &Value) -> BTreeMap<String, String> {
-    match value {
-        Value::Object(names) => names
+/// The names that the names column of a record holds, by path: a list's object, or one file's name,
+/// which belongs to the one path of `retained`, the stored paths that the save keeps.
+fn stored_names(value: &Value, retained: &[String]) -> BTreeMap<String, String> {
+    match (value, retained) {
+        (Value::Object(names), _) => names
             .iter()
             .filter_map(|(path, name)| Some((path.clone(), name.as_str()?.to_owned())))
             .collect(),
+        (Value::String(name), [path]) => BTreeMap::from([(path.clone(), name.clone())]),
         _ => BTreeMap::new(),
     }
 }
@@ -1463,7 +1469,16 @@ mod tests {
             json!("Rust.pdf")
         );
         assert_eq!(file_names(&Value::Null, &uploaded, BTreeMap::new()), Value::Null);
-        assert_eq!(stored_names(&json!("Rust.pdf")), BTreeMap::new());
+        assert_eq!(stored_names(&json!("Rust.pdf"), &[]), BTreeMap::new());
+        let kept = ["slides/a.pdf".to_owned()];
+        assert_eq!(
+            file_names(
+                &json!("slides/a.pdf"),
+                &BTreeMap::new(),
+                stored_names(&json!("Intro.pdf"), &kept)
+            ),
+            json!("Intro.pdf")
+        );
     }
 
     /// A photo of a gallery, as `#[derive(halogen::Input)]` would make it an item.
