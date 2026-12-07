@@ -14,4 +14,4 @@
 @import '@halogenhq/react/app.css';
 
 /* Your components, whose classes Tailwind compiles beside Halogen's. */
-@source '../../../public/build/halogen/*.js';
+@source '../../js/halogen';

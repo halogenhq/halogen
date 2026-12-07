@@ -31,9 +31,9 @@ at: string,
  */
 url: string | null, 
 /**
- * The meetup's key, when the user may move it to another day.
+ * The meetup's key, when the user may move it to another day: a JSON number.
  */
-meetup: bigint | null, };
+meetup: number | null, };
 
 /**
  * What a calendar event is.
@@ -66,7 +66,11 @@ moveUrl: string | null, };
 /**
  * The meetup that an organiser drops on another day of the calendar, and that day.
  */
-export type MoveMeetupInput = { meetup: bigint, 
+export type MoveMeetupInput = { 
+/**
+ * The meetup's key, a JSON number.
+ */
+meetup: number, 
 /**
  * The day, as `2026-12-10`.
  */
