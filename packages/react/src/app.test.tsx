@@ -92,3 +92,51 @@ describe("a host's page", () => {
         expect(second.component).toBe(first.component);
     });
 });
+
+describe("a host's page that doesn't render", () => {
+    const navigation = [{ label: null, items: [{ label: 'Calendar', url: '/admin/calendar', activePattern: '' }] }];
+
+    /** The page `name` as a member visits it, with the panel's asset modules at `assetModules`. */
+    async function missingPage(name: string, assetModules: string[]) {
+        const props = {
+            panel: { path: '/admin', locale: 'en', navigation, assetModules },
+            auth: { user: { name: 'Ada' } },
+            translations,
+        };
+        vi.mocked(usePage).mockReturnValue({ url: '/admin/calendar', props } as unknown as ReturnType<
+            typeof usePage
+        >);
+        const Component = await resolve(name, { component: name, props, url: '/admin/calendar' } as unknown as Page<
+            SharedProps
+        >);
+        render(<Component />);
+        return Component.layout(props);
+    }
+
+    it('is the panel’s error page, which names the page and the asset module that failed to load', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const layout = await missingPage('ReportsPage', ['/build/missing-extensions.js']);
+
+        expect(layout.title).toBe('Not found');
+        expect(
+            screen.getByText(
+                "ReportsPage can't show, since the asset module /build/missing-extensions.js failed to load.",
+            ),
+        ).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Go to dashboard' })).toBeTruthy();
+    });
+
+    it('names the page that no asset module registers', async () => {
+        await missingPage('ReportsPage', []);
+
+        expect(screen.getByText('No asset module registers ReportsPage, since the panel loads none.')).toBeTruthy();
+    });
+
+    it('says when the code of a registered page fails to load', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        registerHalogenPage('BrokenPage', () => Promise.reject(new Error('404')));
+        await missingPage('BrokenPage', []);
+
+        expect(screen.getByText('The code of BrokenPage failed to load. Reload the page to try again.')).toBeTruthy();
+    });
+});

@@ -2,12 +2,15 @@
 import type { AnyComponent, CustomFieldProps, FormStore, ResourceRecord } from '@halogenhq/core';
 import { registerHalogenComponent, registerHalogenIcon } from '@halogenhq/core/registry';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
 import { useFormStore } from '@/lib/form-store';
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
 
 type Point = { lat: number; lng: number };
 
@@ -62,9 +65,22 @@ describe('the host registry', () => {
         expect((await screen.findByLabelText('Location')).textContent).toBe('10,106');
     });
 
-    it('shows a component that no asset module registers as unknown', () => {
+    it('shows a component that no asset module registers as unknown, and says why', () => {
         renderForm([{ ...picker, component: 'Missing' } as AnyComponent]);
-        expect(screen.getByRole('alert').textContent).toBe('Unknown component Missing');
+        expect(screen.getByRole('alert').textContent).toBe(
+            'Unknown component MissingNo asset module registers Missing, since the panel loads none.',
+        );
+    });
+
+    it('shows a component whose code fails to load as unknown, and keeps the rest of the form', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        registerHalogenComponent('BrokenPicker', () => Promise.reject(new Error('404')));
+        renderForm([{ ...picker, name: 'venue', component: 'BrokenPicker' } as AnyComponent, picker]);
+
+        expect((await screen.findByRole('alert')).textContent).toContain(
+            'The code of BrokenPicker failed to load. Reload the page to try again.',
+        );
+        expect(screen.getByLabelText('Location')).toBeTruthy();
     });
 
     it('draws a custom icon from the node that its asset module registers, and leaves an unregistered one empty', () => {

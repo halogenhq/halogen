@@ -1,4 +1,5 @@
 import { isBuiltin } from './components';
+import type { Translator } from './i18n';
 
 /**
  * The host's own components, pages and icons, which the host's asset modules (`Panel::asset_module`) register by the
@@ -162,10 +163,12 @@ export function defineHalogenElement(name: string): Promise<string | undefined> 
 }
 
 const loaded = new Map<string, Promise<void>>();
+const failed = new Set<string>();
 
 /**
  * Imports the host's asset modules at `urls`, each once, which register their components and pages as they run. A
- * module that fails to load is reported, and its components render as unknown, so that the rest of the panel works.
+ * module that fails to load is reported, and its components and pages render as missing (`describeMissing`), so that
+ * the rest of the panel works.
  */
 export function loadAssetModules(urls: string[]): Promise<void> {
     return Promise.all(
@@ -174,11 +177,27 @@ export function loadAssetModules(urls: string[]): Promise<void> {
             if (!module) {
                 module = import(/* @vite-ignore */ url).then(
                     () => undefined,
-                    (error: unknown) => console.error('halogen: an asset module failed to load:', url, error),
+                    (error: unknown) => {
+                        failed.add(url);
+                        console.error('halogen: an asset module failed to load:', url, error);
+                    },
                 );
                 loaded.set(url, module);
             }
             return module;
         }),
     ).then(() => undefined);
+}
+
+/**
+ * Why the host's component or page `name` doesn't render, which the notice or the error page in its place says: its
+ * own code failed to load when `isBroken`, or else the panel's asset modules at `urls` failed to load, or loaded and
+ * register no such name, or there are none.
+ */
+export function describeMissing(t: Translator, name: string, urls: string[], isBroken = false): string {
+    if (isBroken) return t('errors.descriptions.component_failed', { component: name });
+    const broken = urls.filter((url) => failed.has(url));
+    if (broken.length) return t('errors.descriptions.module_failed', { component: name, module: broken.join(', ') });
+    if (urls.length) return t('errors.descriptions.unregistered', { component: name, module: urls.join(', ') });
+    return t('errors.descriptions.no_asset_modules', { component: name });
 }
