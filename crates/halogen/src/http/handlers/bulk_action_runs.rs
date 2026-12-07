@@ -148,15 +148,17 @@ pub async fn store<U: PanelUser>(
         .map(|record| record.key.as_str())
         .collect();
     // A delete on a resource that soft-deletes its records is undone by restoring them, from a toast
-    // that stays until the user closes it.
+    // that stays until the user closes it. The undo names the resource by its whole slug, under its
+    // cluster's path too, as its write events do.
+    let slug = resource.slug();
     let undo = match action == BuiltinActionName::Delete.as_str() {
         true => {
             let deleted: Vec<String> = ran.iter().map(|key| (*key).to_owned()).collect();
-            undo::offer_restore(&panel, &user, &**resource, &slug, &deleted)
+            undo::offer_restore(&panel, &user, &**resource, slug, &deleted)
                 .await?
                 .map(|action| (action, true))
         }
-        false => undo::offer(&panel, &user, &**resource, &slug, |key| ran.contains(key))
+        false => undo::offer(&panel, &user, &**resource, slug, |key| ran.contains(key))
             .await?
             .map(|action| (action, false)),
     };
