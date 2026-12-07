@@ -1,6 +1,22 @@
 # Halogen
 
-Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA". Try it on [the live demo](https://demo.halogenhq.dev).
+Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA". You describe your back office in Rust, and Halogen serves it as a single-page app: lists, forms, actions and dashboards, in light and dark mode.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/orders-dark.webp">
+  <img alt="A Halogen panel's orders list, with status tabs and their counts, a search, colored status badges, a Mark as shipped action on each row, bulk actions and pagination" src="art/orders-light.webp">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/product-dark.webp">
+  <img width="49%" alt="A product's edit form, in sections with a rich text editor, a money input and a side column for its status and category" src="art/product-light.webp">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/dashboard-dark.webp">
+  <img width="49%" alt="A dashboard of revenue, order and customer stats with trends and sparklines, a revenue chart and an orders by status chart" src="art/dashboard-light.webp">
+</picture>
+
+Try it on [the live demo](https://demo.halogenhq.dev).
 
 > **Status:** a preview. The 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](crates/halogen/docs/upgrade.md) describes, and the [roadmap](docs/roadmap/README.md) lists what comes before 1.0.
 
