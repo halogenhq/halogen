@@ -91,7 +91,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
 - No speculative abstractions. Files are cohesive and read top-down.
 - Keep the tree clean (D36):
   - In the same change, delete code, tests, docs and dependencies that are dead, unused, redundant, incorrect or superseded.
-  - Nothing is published before launch, so there are no compatibility aliases, shims, deprecated paths or "kept for now" leftovers.
+  - Before 1.0 a minor release may change the public API (`upgrade.md`), so there are no compatibility aliases, shims, deprecated paths or "kept for now" leftovers.
   - Never leave commented-out code or TODO stubs.
 - Write HTTP feature tests in the demo app, in the domain area where the feature lives, and unit tests for pure logic. A resource defined in a test is only a fixture of misuse, a hostile configuration, a race or a security opt-out. Don't test the framework itself. Any async feature (write events, broadcasts, queued work) ships with its fake-based assertion in `halogen::testing` in the same change (D35).
 
