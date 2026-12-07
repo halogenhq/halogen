@@ -243,6 +243,10 @@ export function calendarProps(component: DateTimePicker, zone: string) {
 export const INPUT =
     'h-(--control-h) w-full min-w-0 rounded-lg border border-input-border bg-input px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-danger aria-invalid:focus-visible:ring-danger data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
 
+/** A time input's segments, each as wide as two digits, which take the focus one by one. */
+export const TIME_SEGMENTS =
+    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-[calc(2ch+4px)] [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground';
+
 /** A prefix or suffix icon inside the date's input, as an input group's add-on draws it. */
 const AFFIX = 'pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground';
 
@@ -331,7 +335,7 @@ export function TimeControl(props: TimeControlProps) {
             className={cn(
                 INPUT,
                 'inline-flex w-full shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring sm:w-fit',
-                '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-[calc(2ch+4px)] [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
+                TIME_SEGMENTS,
             )}
         />
     );

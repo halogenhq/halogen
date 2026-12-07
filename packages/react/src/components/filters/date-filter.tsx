@@ -19,7 +19,7 @@ import {
 import { TimeInput } from '@ui-sdk/react/time-input';
 import { cn } from 'cn';
 import { CalendarIcon } from 'lucide-react';
-import { INPUT, POPUP } from '@/components/fields/date-time-picker';
+import { INPUT, POPUP, TIME_SEGMENTS } from '@/components/fields/date-time-picker';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/ui/calendar';
@@ -40,16 +40,16 @@ const PRESET_LABELS: Record<DatePreset, MessageKey> = {
 /** The box of a time beside a day, as the form's time input draws it. */
 const TIME = cn(
     INPUT,
-    'inline-flex w-full items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring sm:w-24',
-    '[&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
+    'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring',
+    TIME_SEGMENTS,
 );
 
 /**
  * A range of days on one calendar, with presets such as the last seven days computed from today in the panel's zone:
  * `filter[name]` is `from..until`, and absent while the range is empty. A column with a time takes a time beside each
- * end, which narrows it to the minute. The ends stand side by side from `sm` up and one above the other below it, and
- * the calendar opens in a sheet on a small touch screen. A range that the query string leaves open at one end shows in
- * the filter's chip, and the calendar picks both ends.
+ * end, which narrows it to the minute. The ends stand side by side where the filter's cell has the room, and one above
+ * the other where it hasn't, and the calendar opens in a sheet on a small touch screen. A range that the query string
+ * leaves open at one end shows in the filter's chip, and the calendar picks both ends.
  */
 export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
     const t = useTranslator();
@@ -85,38 +85,53 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
             }}
             today={today}
         >
-            <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                {ends.map(({ end, isEnd, label, timeLabel }) => (
-                    <div key={label} className="flex min-w-0 flex-1 gap-2">
-                        <div className="relative min-w-0 flex-1">
-                            <DatePickerInput end={isEnd} aria-label={label} className={cn(INPUT, !isEnd && 'pe-9')} />
-                            {!isEnd && (
-                                <DatePickerTrigger
-                                    aria-label={t('forms.fields.date.choose', { label: filter.label })}
-                                    render={
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-xs"
-                                            className="absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                                        />
-                                    }
-                                >
-                                    <CalendarIcon aria-hidden="true" />
-                                </DatePickerTrigger>
+            <div className="@container/date-filter">
+                <div
+                    role="group"
+                    aria-labelledby={labelId}
+                    className={cn(
+                        'flex flex-col gap-2',
+                        hasTime
+                            ? '@lg/date-filter:flex-row @lg/date-filter:items-center'
+                            : '@2xs/date-filter:flex-row @2xs/date-filter:items-center',
+                    )}
+                >
+                    {ends.map(({ end, isEnd, label, timeLabel }) => (
+                        <div key={label} className="flex min-w-0 flex-1 gap-2">
+                            <div className="relative min-w-0 flex-1">
+                                <DatePickerInput
+                                    end={isEnd}
+                                    aria-label={label}
+                                    className={cn(INPUT, !isEnd && 'pe-9')}
+                                />
+                                {!isEnd && (
+                                    <DatePickerTrigger
+                                        aria-label={t('forms.fields.date.choose', { label: filter.label })}
+                                        render={
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                className="absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                                            />
+                                        }
+                                    >
+                                        <CalendarIcon aria-hidden="true" />
+                                    </DatePickerTrigger>
+                                )}
+                            </div>
+                            {hasTime && (
+                                <TimeInput
+                                    aria-label={timeLabel}
+                                    granularity="minute"
+                                    value={end.time}
+                                    disabled={!end.date}
+                                    onValueChange={(time) => changeTime(isEnd, time)}
+                                    className={TIME}
+                                />
                             )}
                         </div>
-                        {hasTime && (
-                            <TimeInput
-                                aria-label={timeLabel}
-                                granularity="minute"
-                                value={end.time}
-                                disabled={!end.date}
-                                onValueChange={(time) => changeTime(isEnd, time)}
-                                className={cn(TIME, 'w-24 shrink-0')}
-                            />
-                        )}
-                    </div>
-                ))}
+                    ))}
+                </div>
             </div>
             <DatePickerContent className={cn(POPUP, 'flex flex-col gap-2 p-2 sm:flex-row')}>
                 <div
