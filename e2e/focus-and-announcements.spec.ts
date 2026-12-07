@@ -80,7 +80,7 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
     await deletion.waitFor({ state: 'detached' });
 
     // Invite staff, a slide-over in the Tools menu.
-    await page.goto('/admin/settings');
+    await page.goto('/admin/website/settings');
     await page.getByRole('button', { name: 'Tools' }).click();
     await page.getByRole('menuitem', { name: 'Invite staff' }).click();
     const invite = page.getByRole('dialog', { name: 'Invite staff' });

@@ -111,7 +111,7 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await page.waitForURL(/\/admin\/posts\/\d+\/edit/);
     // The post's tags are a page of their own, which the post's sub-navigation leads to.
     partials.length = 0;
-    await page.getByRole('navigation', { name: 'Record pages' }).getByRole('link', { name: 'Tags' }).click();
+    await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Tags' }).click();
     await page.waitForURL(/\/admin\/posts\/\d+\/tags/);
     await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
     const tags = page.getByRole('main');

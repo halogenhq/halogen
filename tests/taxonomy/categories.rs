@@ -1,7 +1,8 @@
-//! Categories: found by their slug, which follows the name and keeps clear of the website's reserved
-//! paths, a name unique among the top-level sections, the parent, which never nests a section under
-//! one of its own, the accent color, the View modal and the posts count, and the list that holds
-//! every section on one page, which the browser sorts and searches. The editors keep them.
+//! Categories: a simple resource, created and edited in its list's modal, found by their slug,
+//! which follows the name and keeps clear of the website's reserved paths, a name unique among the
+//! top-level sections, the parent, which never nests a section under one of its own, the accent
+//! color, the View modal and the posts count, and the list that holds every section on one page,
+//! which the browser sorts and searches. The editors keep them.
 
 use app::admin::resources::CategoryResource;
 use app::models::{Category, Post, Role};
@@ -12,6 +13,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use crate::support::staff;
+
+const LIST: &str = "/admin/categories";
 
 fn section(name: &str, slug: &str) -> FormData<Category> {
     FormData::new().set(Category::name, name).set(Category::slug, slug)
@@ -34,8 +37,8 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("record.slug", "news")
-        .equals("record.name", "News");
+        .equals("recordModal.record.slug", "news")
+        .equals("recordModal.record.name", "News");
     app.halogen()
         .edit::<CategoryResource>(news.id)
         .acting_as(&editor)
@@ -45,8 +48,9 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     app.halogen()
         .update::<CategoryResource>("news", section("Latest news", "news"))
         .acting_as(&editor)
+        .from(LIST)
         .await
-        .assert_redirect_to("/admin/categories/news/edit");
+        .assert_redirect_to(LIST);
     app.assert_database_has("categories", json!({ "id": news.id, "name": "Latest news" }))
         .await;
     app.halogen()
@@ -129,8 +133,9 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
     app.halogen()
         .store::<CategoryResource>(section("Guides", "guides"))
         .acting_as(&editor)
+        .from(LIST)
         .await
-        .assert_redirect_to("/admin/categories/guides/edit");
+        .assert_redirect_to(LIST);
     app.assert_database_has("categories", json!({ "slug": "guides" })).await;
     Ok(())
 }
@@ -194,14 +199,16 @@ async fn a_name_is_unique_among_the_top_level_categories(app: Application) -> la
     app.halogen()
         .store::<CategoryResource>(section("Releases", "news-releases").set(Category::parent_id, Some(news.id)))
         .acting_as(&editor)
+        .from(LIST)
         .await
-        .assert_redirect_to("/admin/categories/news-releases/edit");
+        .assert_redirect_to(LIST);
     // A category keeps its own name.
     app.halogen()
         .update::<CategoryResource>("news", section("News", "news"))
         .acting_as(&editor)
+        .from(LIST)
         .await
-        .assert_redirect_to("/admin/categories/news/edit");
+        .assert_redirect_to(LIST);
     Ok(())
 }
 
@@ -230,7 +237,7 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
         page.form_field("parent_id")["relationship"],
         json!({ "titleAttribute": "name", "preload": true, "ignoreRecord": true })
     );
-    page.equals("optionLabels", json!({}));
+    page.equals("recordModal.optionLabels", json!({}));
     let options = app
         .halogen()
         .query([("record", "news")])
@@ -243,19 +250,20 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
         json!([{ "value": reviews.id.to_string(), "label": "Reviews" }])
     );
 
-    // The edit page names the chosen parent before any search.
+    // The edit modal names the chosen parent before any search.
     app.halogen()
         .store::<CategoryResource>(section("Releases", "releases").set(Category::parent_id, Some(news.id)))
         .acting_as(&editor)
+        .from(LIST)
         .await
-        .assert_redirect_to("/admin/categories/releases/edit");
+        .assert_redirect_to(LIST);
     app.halogen()
         .edit::<CategoryResource>("releases")
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("record.parent_id", news.id)
-        .equals("optionLabels", json!({ "parent_id": "News" }));
+        .equals("recordModal.record.parent_id", news.id)
+        .equals("recordModal.optionLabels", json!({ "parent_id": "News" }));
 
     // Each category sits under its parent in the tree.
     let releases = Category::first_where(Category::slug.eq("releases"))
@@ -306,16 +314,18 @@ async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> 
             section("News", "news").set(Category::parent_id, Some(reviews.id)),
         )
         .acting_as(&editor)
+        .from(LIST)
         .await
-        .assert_redirect_to("/admin/categories/news/edit");
+        .assert_redirect_to(LIST);
     app.halogen()
         .update::<CategoryResource>(
             "archive",
             section("Archive", "archive").set(Category::parent_id, Some(news.id)),
         )
         .acting_as(&editor)
+        .from(LIST)
         .await
-        .assert_redirect_to("/admin/categories/archive/edit");
+        .assert_redirect_to(LIST);
     assert_eq!(Category::find_or_fail(news.id).await?.parent_id, Some(reviews.id));
     assert_eq!(Category::find_or_fail(archive.id).await?.parent_id, Some(news.id));
     Ok(())
@@ -363,8 +373,9 @@ async fn the_accent_is_a_hex_color(app: Application) -> laravel::Result<()> {
     app.halogen()
         .store::<CategoryResource>(section("Guides", "guides").set(Category::color, Some("#f59e0b".to_owned())))
         .acting_as(&editor)
+        .from(LIST)
         .await
-        .assert_redirect_contains("/edit");
+        .assert_redirect_to(LIST);
     app.assert_database_has("categories", json!({ "slug": "guides", "color": "#f59e0b" }))
         .await;
     Ok(())

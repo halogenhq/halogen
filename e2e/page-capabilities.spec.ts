@@ -12,7 +12,7 @@ declare global {
 
 test("a viewer reads the settings under the submit policy's reason", async ({ page }) => {
     await logIn(page, 'viewer@example.com');
-    await page.goto('/admin/settings');
+    await page.goto('/admin/website/settings');
 
     await expect(page.getByRole('note'), 'the reason shows above the form').toContainText(
         'Only editors change the settings.',
@@ -26,7 +26,7 @@ test("a viewer reads the settings under the submit policy's reason", async ({ pa
             .split('; ')
             .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
             ?.slice('XSRF-TOKEN='.length);
-        const response = await fetch('/admin/settings', {
+        const response = await fetch('/admin/website/settings', {
             method: 'PATCH',
             headers: {
                 Accept: 'application/json',
