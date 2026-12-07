@@ -1,5 +1,5 @@
-import type { SubNavigationItem } from '@halogenhq/core';
-import { Link } from '@inertiajs/react';
+import type { SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
+import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icon';
@@ -13,18 +13,28 @@ type Props = {
 };
 
 /**
- * The sub-navigation of a record's pages, or of a cluster's resources and pages, beside the content of each of them, as
- * Filament's start position draws it: a column of links at the start of the content on wide screens, and a row above
- * it, which scrolls sideways, on narrow ones. The open page's link is the current page for assistive technology. A page
- * without items shows its content alone.
+ * The sub-navigation of a record's pages, or of a cluster's resources and pages, beside the content of each of them, at
+ * the panel's `subNavigationPosition`, as Filament's positions draw it. At the start, its default, or at the end, it is
+ * a column of links beside the content on wide screens; above the content, `top`, it is a row of links. On narrow
+ * screens it is always a row above the content, which scrolls sideways. The open page's link is the current page for
+ * assistive technology. A page without items shows its content alone.
  */
 export function SubNavigation({ items, children }: Props) {
     const t = useTranslator();
+    const position: SubNavigationPosition = usePage().props.panel.subNavigationPosition ?? 'start';
     if (!items?.length) return children;
+    const column = position !== 'top';
     return (
-        <div data-halogen-sub-navigation="" className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start">
-            <nav aria-label={t('layout.sub_navigation')} className="min-w-0 lg:w-56 lg:shrink-0">
-                <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+        <div
+            data-halogen-sub-navigation={position}
+            className={cn(
+                'flex min-w-0 flex-col gap-6',
+                column && 'lg:flex-row lg:items-start',
+                position === 'end' && 'lg:flex-row-reverse',
+            )}
+        >
+            <nav aria-label={t('layout.sub_navigation')} className={cn('min-w-0', column && 'lg:w-56 lg:shrink-0')}>
+                <ul className={cn('flex gap-1 overflow-x-auto', column && 'lg:flex-col lg:overflow-visible')}>
                     {items.map((item) => (
                         <li key={item.url} className="shrink-0">
                             <Link
