@@ -973,7 +973,7 @@ async fn an_editor_renames_a_tag_in_the_lists_modal(app: Application) -> laravel
 
 ### Editable cells
 
-An editable column, such as The Forge's comment status, a `SelectColumn` in each row of the moderation queue, writes its record one column at a time. `update_column::<R, _>(key, column, value)` makes that write as the cell does: a `PATCH` to `{panel}/{resource}/{key}/columns/{name}` with the value, and the row's version when `versions` gives it, which the list's `recordVersions` prop holds by route key. The column is the model's, as in `update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)`, so a column of another model doesn't compile.
+An [editable column](columns.md#editable-columns), such as The Forge's comment status, a `SelectColumn` in each row of the moderation queue, writes its record one column at a time. `update_column::<R, _>(key, column, value)` makes that write as the cell does: a `PATCH` to `{panel}/{resource}/{key}/columns/{name}` with the value, and the row's version when `versions` gives it, which the list's `recordVersions` prop holds by route key. The column is the model's, as in `update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)`, so a column of another model doesn't compile.
 
 The write is the edit page's save of that one field. It checks the policy's `update`, the field's rules, its `visible_to` and `editable_by`, and the row's version, runs the save's hooks and write events, and goes back with the save's toast:
 
