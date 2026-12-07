@@ -135,7 +135,7 @@ export function DataTablePagination({ records, table, onChange }: Props) {
                     </>
                 )}
                 {pager && (
-                    <nav aria-label={t('table.pagination.label')} className="flex items-center gap-1">
+                    <nav aria-label={t('table.pagination.label')} className="flex flex-wrap items-center gap-1">
                         {table.extremePaginationLinks && (
                             <Button
                                 variant="outline"

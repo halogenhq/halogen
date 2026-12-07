@@ -1,0 +1,1 @@
+import{C as e}from"./app-CSPA7CEg.js";function t(){return e().props.panel.timezone}export{t};

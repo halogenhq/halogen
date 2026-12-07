@@ -984,7 +984,7 @@ function ListTable({
                         className="w-full max-w-48 min-w-0"
                     />
                 ))}
-                <div className="ms-auto flex shrink-0 items-center gap-2">
+                <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
                     {!!polling && (
                         <Suspense>
                             <DataTablePolling
