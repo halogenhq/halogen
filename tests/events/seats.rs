@@ -1,6 +1,6 @@
-//! The meetup's seats: the callout that warns the organiser once the sponsors' reserved seats take
-//! the whole capacity, a condition that compares two fields in the browser, and the list's capacity,
-//! colored as the sponsors take the seats.
+//! The meetup's seats: the sponsors' count that a capacity asks for, the callout that warns the
+//! organiser once the sponsors' reserved seats take the whole capacity, a condition that compares two
+//! fields in the browser, and the list's capacity, colored as the sponsors take the seats.
 
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role};
@@ -11,7 +11,27 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan};
 use serde_json::json;
 
+use crate::input;
 use crate::support::staff;
+
+#[laravel::test]
+async fn a_capacity_asks_how_many_of_its_seats_the_sponsors_hold(app: Application) -> laravel::Result<()> {
+    let organiser = staff(Role::Moderator).await?;
+    let create = app
+        .halogen()
+        .create::<MeetupResource>()
+        .acting_as(&organiser)
+        .await
+        .assert_halogen();
+    assert_eq!(create.form_field("reserved_seats")["required"], json!(true));
+    app.halogen()
+        .store_raw::<MeetupResource>(input("Rust Hanoi", json!({ "capacity": 40, "reserved_seats": null })))
+        .acting_as(&organiser)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["reserved_seats"]);
+    Ok(())
+}
 
 #[laravel::test]
 async fn a_callout_warns_once_the_reserved_seats_reach_the_capacity(app: Application) -> laravel::Result<()> {
