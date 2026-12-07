@@ -1,21 +1,22 @@
 // The width of the Post form: from the `xl` breakpoint up, its `Flex` row puts the Content section beside the
-// Publishing and Search engines sections, which keep an aside's fixed width, and its Tags manager below it shares the
-// form's left and right edges. Below the breakpoint the sections stack. It writes nothing.
+// Publishing and Search engines sections, which keep an aside's fixed width, beside the post's sub-navigation. Below
+// the breakpoint the sections stack. A staff member's Posts and Reviews tabs, under their form, share the form's left
+// and right edges. It writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, logIn, records, test } from './support';
 
 const section = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
 
-/** Opens the edit page of the first post in the index. */
-async function editPost(page: Page) {
-    await page.goto('/admin/posts');
-    await records(page.getByRole('table', { name: 'Posts', exact: true }))
+/** Opens the edit page of the first record of the list at `list`, whose table is `table`. */
+async function editFirst(page: Page, list: string, table: string) {
+    await page.goto(`/admin/${list}`);
+    await records(page.getByRole('table', { name: table, exact: true }))
         .first()
         .getByRole('link')
         .first()
         .click();
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/[a-z]+\/\d+\/edit/);
 }
 
 async function box(locator: Locator) {
@@ -27,21 +28,16 @@ async function box(locator: Locator) {
 test('the post form lays its sections out in two columns on a wide screen', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await logIn(page);
-    await editPost(page);
+    await editFirst(page, 'posts', 'Posts');
 
+    const pages = await box(page.getByRole('navigation', { name: 'Pages' }));
     const content = await box(section(page, 'Content'));
     const publishing = await box(section(page, 'Publishing'));
+    expect(content.x, "the form starts after the post's sub-navigation").toBeGreaterThanOrEqual(pages.x + pages.width);
     expect(publishing.y, 'the aside starts level with the main column').toBe(content.y);
     expect(publishing.x, 'the aside sits beside the main column').toBeGreaterThanOrEqual(content.x + content.width);
     expect(publishing.width, 'the aside keeps its fixed width').toBe(320);
     expect(content.width, 'the main column takes the room that is left').toBeGreaterThan(publishing.width);
-
-    const form = await box(page.locator('[data-halogen-form]'));
-    const tags = page.getByRole('region', { name: 'Tags' });
-    await tags.scrollIntoViewIfNeeded();
-    const manager = await box(tags);
-    expect(manager.x, "the Tags manager starts at the form's left edge").toBe(form.x);
-    expect(manager.x + manager.width, 'and ends at its right edge').toBe(form.x + form.width);
 
     await page.setViewportSize({ width: 1024, height: 900 });
     const stacked = await box(section(page, 'Content'));
@@ -50,4 +46,18 @@ test('the post form lays its sections out in two columns on a wide screen', asyn
         stacked.y + stacked.height,
     );
     expect(under.width, 'and as wide as it').toBe(stacked.width);
+});
+
+test("a record's relation managers share its form's edges", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await logIn(page);
+    // A writer's record, which has both tabs.
+    await editFirst(page, 'staff?search=author%40example.com', 'Staff');
+
+    const form = await box(page.locator('[data-halogen-form]'));
+    const related = page.getByRole('region', { name: 'Related records' });
+    await related.scrollIntoViewIfNeeded();
+    const managers = await box(related);
+    expect(managers.x, "the managers start at the form's left edge").toBe(form.x);
+    expect(managers.x + managers.width, 'and end at its right edge').toBe(form.x + form.width);
 });

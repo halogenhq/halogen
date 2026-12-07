@@ -39,7 +39,8 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
         );
 
     // A search keystroke reloads only the records, their groups, abilities, URLs, actions and versions, the filters'
-    // indicators, the query, and the header widget, which follows the list's search.
+    // indicators, whether the search stopped at its cap, the query, and the header widget, which follows the list's
+    // search.
     await page.goto('/admin/posts');
     await page.getByLabel('Search').waitFor();
     const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
@@ -48,7 +49,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     const headers = request.headers();
     expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
     expect(headers['x-inertia-partial-data'], 'the search asks for the table and the widget alone').toBe(
-        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,filterIndicators,query,widget:posts-per-week',
+        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,filterIndicators,searchCapped,query,widget:posts-per-week',
     );
     const { props } = await (await request.response())!.json();
     expect(Object.keys(props), 'the search response holds the records and the query').toEqual(

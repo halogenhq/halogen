@@ -6,7 +6,7 @@ use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
 use super::RedirectsConfig;
-use crate::admin::navigation::Desk;
+use crate::admin::navigation::WebsiteCluster;
 use crate::models::{Redirect, RedirectPolicy, User};
 
 /// What the Check a link page shows of the website's links.
@@ -24,7 +24,7 @@ pub struct LinksOverview {
     title = "Check a link",
     policy = RedirectPolicy::view_any,
     navigation_icon = Icon::Search,
-    navigation_group = Desk::Administration
+    cluster = WebsiteCluster
 )]
 impl CheckLinkPage {
     fn components(form: Form<LinksOverview>) -> Form<LinksOverview> {

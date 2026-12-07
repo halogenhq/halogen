@@ -10,17 +10,16 @@ use halogen::form::{
     Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
 use halogen::table::{
     Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
-    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, SelectFilter, Sort, Tab, Table, TernaryFilter,
-    TextColumn, TextSize,
+    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, SearchMode, SelectFilter, Sort, Tab, Table,
+    TernaryFilter, TextColumn, TextSize,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
     Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status,
-    Width,
+    SubNavigation, Width,
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
@@ -36,7 +35,8 @@ use crate::admin::actions::{
 };
 use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
-use crate::admin::relation_managers::TagsRelationManager;
+use crate::admin::pages::SeoPreviewPage;
+use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, Tag, User, Visibility};
@@ -87,12 +87,12 @@ impl PostResource {
     }
 
     /// "Has comments": the posts that readers answered, or with no, the ones still waiting for a
-    /// first comment.
+    /// first comment, without the comments in the trash.
     #[ternary("has_comments")]
     fn has_comments(query: Builder<Post>, _user: &User, value: Option<bool>) -> Builder<Post> {
         match value {
-            Some(true) => query.has(Post::comments),
-            Some(false) => query.doesnt_have(Post::comments),
+            Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
+            Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
             None => query,
         }
     }
@@ -625,7 +625,7 @@ impl PostResource {
                 .labels(Stage::options())
                 .collapsible()])
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
-            .search_placeholder("Search title, author, slug or ID")
+            .search_placeholder("Search text, author, slug or ID")
             .filters_layout(FiltersLayout::AboveContent)
             // The six choices on one row of a desk's wide screen, in two rows of three on a laptop's,
             // under the search and Columns, and "Has comments" beside the reading time's two fields on a row below.
@@ -643,7 +643,11 @@ impl PostResource {
                 })
                 .filters(["has_comments", "reading_time"]),
             ))
-            .searchable((Post::id, Post::slug))
+            // An editor finds a post by a phrase of its text, its writer, its URL or its ID, the most
+            // relevant first, among the archive's years of posts.
+            .searchable((Post::id, Post::slug, Post::excerpt, Post::content))
+            .search_mode(SearchMode::FullText)
+            .search_language("english_unaccent")
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)
@@ -732,8 +736,15 @@ impl PostResource {
         widgets.add_with::<PostsPerWeek>(|widget| widget.on(WidgetPage::Index))
     }
 
-    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-        managers.add::<TagsRelationManager>()
+    /// A post's pages: the article, its editing, the readers' comments that the moderators work
+    /// through, its tags, and how search engines list it.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages
+            .view()
+            .edit()
+            .relation::<CommentsRelationManager>()
+            .relation::<TagsRelationManager>()
+            .page::<SeoPreviewPage>()
     }
 }
 

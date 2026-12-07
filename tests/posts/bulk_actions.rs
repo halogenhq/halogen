@@ -155,7 +155,7 @@ async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Applicat
     let laravel = create!(Post::factory() { user: &editor, title: "Laravel tips" }).await?;
 
     app.halogen()
-        .search("rust")
+        .search(&rust.id.to_string())
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
         .acting_as(&editor)
         .from("/admin/posts")

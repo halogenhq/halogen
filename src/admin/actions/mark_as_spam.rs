@@ -1,14 +1,15 @@
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, ModelResource, RowPatch};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-/// Hides a comment from the website as spam. Staff who may not moderate see it disabled, with the reason.
+/// Hides a comment from the website as spam, from the comment queue or a post's Comments page, which
+/// its row shows at once. Staff who may not moderate see it disabled, with the reason.
 #[derive(Action)]
 pub struct MarkAsSpam;
 
-impl Action<CommentResource> for MarkAsSpam {
+impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
     type Input = ();
 
     fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
@@ -20,6 +21,7 @@ impl Action<CommentResource> for MarkAsSpam {
             .tooltip("Hide from the website as spam")
             .authorization_tooltip()
             .visible(|comment| comment.status != CommentStatus::Spam)
+            .optimistic(|_| RowPatch::new().set(Comment::status, CommentStatus::Spam))
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {

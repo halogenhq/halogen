@@ -108,7 +108,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 await logIn(page);
                 await page.goto('/admin/posts');
                 await draft(page).getByRole('button', { name: 'Publish', exact: true }).click();
-                await matches(page, 'publish-modal', page.getByRole('dialog', { name: 'Publish' }));
+                const publish = page.getByRole('dialog', { name: 'Publish' });
+                // The date and time picker's chunk loads as the modal opens, behind a placeholder that marks nothing busy.
+                await publish.getByText('Leave it empty to publish now.').waitFor();
+                await matches(page, 'publish-modal', publish);
                 await page.keyboard.press('Escape');
                 await page.getByRole('dialog').waitFor({ state: 'detached' });
                 await draft(page).getByRole('button', { name: 'Open actions' }).click();
