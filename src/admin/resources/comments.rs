@@ -4,8 +4,8 @@ use halogen::action::{ActionGroup, Actions, BulkActionGroup, BulkActions, Delete
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
 use halogen::table::{
-    DateFilter, RecordActionsPosition, RecordClick, SelectFilter, SortDirection, Tab, Table, TableDensity, TextColumn,
-    VerticalAlignment,
+    DateFilter, Group, RecordActionsPosition, RecordClick, SelectFilter, SortDirection, Tab, Table, TableDensity,
+    TextColumn, VerticalAlignment,
 };
 use halogen::{Badge, Color, HasOptions, Icon};
 
@@ -111,16 +111,20 @@ impl CommentResource {
                 Tab::new("pending")
                     .icon(Icon::Clock)
                     .filter(Comment::status, CommentStatus::Pending)
-                    .badge_count(),
+                    .badge_count()
+                    .badge_color(Color::Warning),
                 Tab::new("approved")
                     .icon(Icon::Check)
                     .filter(Comment::status, CommentStatus::Approved),
                 Tab::new("spam")
                     .icon(Icon::ShieldX)
                     .filter(Comment::status, CommentStatus::Spam)
-                    .badge_count(),
+                    .badge_count()
+                    .badge_color(Color::Danger),
             ])
             .default_sort(Comment::created_at, SortDirection::Desc)
+            // The queue by the day each comment arrived, the newest day first.
+            .default_group(Group::date(Comment::created_at).label("Received").descending())
             .empty_state_heading("No comments yet")
             .empty_state_description("Comments show here once a reader writes one.")
             .empty_state_icon(Icon::MessageSquare)

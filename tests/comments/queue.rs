@@ -31,13 +31,17 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
         .equals(
             "resource.table.tabs",
             json!([
-                { "name": "pending", "label": "Pending", "icon": "clock", "badgeCount": true },
+                { "name": "pending", "label": "Pending", "icon": "clock", "badgeCount": true, "badgeColor": "warning" },
                 { "name": "approved", "label": "Approved", "icon": "check" },
-                { "name": "spam", "label": "Spam", "icon": "shield-x", "badgeCount": true },
+                { "name": "spam", "label": "Spam", "icon": "shield-x", "badgeCount": true, "badgeColor": "danger" },
             ]),
         )
         .equals(
             "resource.table.defaultSort",
+            json!({ "column": "created_at", "descending": true }),
+        )
+        .equals(
+            "resource.table.defaultGroup",
             json!({ "column": "created_at", "descending": true }),
         )
         .equals("query.filters.tab", "pending")
@@ -190,6 +194,64 @@ async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application
             .await
             .assert_halogen()
             .assert_count_table_records(count);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators_zone(
+    app: Application,
+) -> laravel::Result<()> {
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    // In Hanoi, 20:00 UTC on 4 March is already 5 March, the day of the 23:00 comment too.
+    let mut received = Vec::new();
+    for at in ["2026-03-04T08:00:00Z", "2026-03-04T20:00:00Z", "2026-03-04T23:00:00Z"] {
+        let created_at: Timestamp = at.parse()?;
+        received.push(
+            create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: created_at }).await?,
+        );
+    }
+    let hanoi = staff(Role::Moderator).await?;
+    let berlin = create!(User::factory().moderator() { timezone: Some("Europe/Berlin") }).await?;
+
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&hanoi)
+        .await
+        .assert_halogen()
+        .equals("query.group", json!({ "name": "created_at", "descending": true }))
+        .equals("records.data.0.id", received[2].id)
+        .equals("records.data.2.id", received[0].id)
+        .equals(
+            "groups",
+            json!([
+                { "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 2 },
+                { "key": "2026-03-04", "title": "2026-03-04", "start": 2, "count": 1 },
+            ]),
+        );
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&berlin)
+        .await
+        .assert_halogen()
+        .equals(
+            "groups.0",
+            json!({ "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 1 }),
+        )
+        .equals(
+            "groups.1",
+            json!({ "key": "2026-03-04", "title": "2026-03-04", "start": 1, "count": 2 }),
+        );
+    // An empty `group` lists the queue ungrouped, and a group the table lacks is ignored.
+    for group in ["", "body"] {
+        app.halogen()
+            .query([("group", group)])
+            .index::<CommentResource>()
+            .acting_as(&hanoi)
+            .await
+            .assert_halogen()
+            .equals("query.group", Value::Null)
+            .equals("groups", Value::Null);
     }
     Ok(())
 }
