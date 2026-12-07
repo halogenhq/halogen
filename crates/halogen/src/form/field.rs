@@ -52,6 +52,7 @@ pub struct Field {
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     nullable: bool,
+    needs_value: bool,
     default: Option<Value>,
     default_with: Option<UserDefault>,
     fill_on_create: Option<UserDefault>,
@@ -129,6 +130,7 @@ impl Field {
             column_start: Responsive::default(),
             column_order: Responsive::default(),
             nullable,
+            needs_value: false,
             default: None,
             default_with: None,
             fill_on_create: None,
@@ -192,9 +194,11 @@ impl Field {
         self.is_required_on(Operation::Create) && self.is_required_on(Operation::Edit)
     }
 
-    /// Whether `operation`'s page requires a value.
+    /// Whether `operation`'s page requires a value: the field says so, or its column takes no empty
+    /// value, as a number that isn't an `Option`, and the page writes it without a `default`.
     pub fn is_required_on(&self, operation: Operation) -> bool {
         self.rules.is_required_on(operation)
+            || (self.needs_value && self.is_writable_on(operation) && !self.has_default())
     }
 
     /// Whether the column takes `null`: it is an `Option`.
@@ -457,7 +461,10 @@ impl Field {
             required_on: if required {
                 Vec::new()
             } else {
-                self.rules.required_on().to_vec()
+                OPERATIONS
+                    .into_iter()
+                    .filter(|operation| self.is_required_on(*operation))
+                    .collect()
             },
             hidden_on: OPERATIONS
                 .into_iter()
@@ -659,6 +666,11 @@ impl Field {
 
     pub(crate) fn set_fill_on_create(&mut self, fill: UserDefault) {
         self.fill_on_create = Some(fill);
+    }
+
+    /// Marks the column as one that an empty input can't write, which the field then requires.
+    pub(crate) fn set_needs_value(&mut self) {
+        self.needs_value = true;
     }
 
     pub(crate) fn set_password(&mut self) {
