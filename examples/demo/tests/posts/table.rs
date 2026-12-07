@@ -291,7 +291,7 @@ async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()>
         .equals(
             "resource.table.filtersFormSchema.0",
             json!({
-                "component": "Grid",
+                "kind": "grid",
                 "columns": { "sm": 2, "lg": 3, "xl": 6 },
                 "filters": ["published", "cover", "stage", "user", "category", "mine"],
             }),

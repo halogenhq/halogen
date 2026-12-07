@@ -696,7 +696,7 @@ pub enum FiltersLayout {
 /// A part of a table's filters form, which lays out the filters it names.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
-#[serde(tag = "component")]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FiltersFormComponent {
     /// The filters in columns of equal width at each breakpoint.
     Grid(FiltersFormGrid),

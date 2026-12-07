@@ -287,7 +287,13 @@ describe('filters', () => {
     };
     const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
 
-    it('heads the dropdown of filters, with a Reset while a filter filters the table', () => {
+    /** Opens the dropdown of filters once its chunk loads, as the popover's trigger takes the place of the button. */
+    async function openFilters() {
+        fireEvent.click(await screen.findByRole('button', { name: /^Filters/, expanded: false }));
+        return screen.getByRole('dialog', { name: t('table.filters.label') });
+    }
+
+    it('heads the dropdown of filters, with a Reset while a filter filters the table', async () => {
         renderTable(
             undefined,
             { filters: [stage, featured], filtersLayout: 'dropdown' } as Partial<Resource['table']>,
@@ -295,8 +301,7 @@ describe('filters', () => {
                 query: { ...query, filters: { stage: ['pitch', 'ready'] } },
             },
         );
-        fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
-        const dialog = screen.getByRole('dialog', { name: t('table.filters.label') });
+        const dialog = await openFilters();
         expect(within(dialog).getByRole('heading', { name: t('table.filters.label') })).not.toBeNull();
         expect(within(dialog).getByRole('combobox', { name: 'Stage' }).textContent).toContain('2 selected');
         fireEvent.click(within(dialog).getByRole('button', { name: t('table.filters.reset') }));
@@ -308,8 +313,83 @@ describe('filters', () => {
             Resource['table']
         >);
         const group = screen.getByRole('group', { name: t('table.filters.label') });
-        expect(group.style.getPropertyValue('--grid-columns-lg')).toBe('repeat(3, minmax(0, 1fr))');
+        const grid = within(group).getByRole('combobox', { name: 'Stage' }).closest<HTMLElement>('[style]')!;
+        expect(grid.style.getPropertyValue('--grid-columns-lg')).toBe('repeat(3, minmax(0, 1fr))');
         expect(within(group).getByRole('combobox', { name: 'Stage' }).textContent).toContain(t('table.filters.all'));
+    });
+
+    const toggle = (name: string, label: string) => ({ component: 'QueryFilter', name, label });
+
+    it('runs one list query for three changes of deferred filters, once Apply counts them', async () => {
+        renderTable(undefined, {
+            filters: [toggle('mine', 'Mine'), toggle('long', 'Long reads'), toggle('old', 'Old')],
+            filtersLayout: 'dropdown',
+        } as Partial<Resource['table']>);
+        const dialog = await openFilters();
+        const apply = within(dialog).getByRole('button', { name: new RegExp(`^${t('table.filters.apply')}`) });
+        expect(apply.hasAttribute('disabled')).toBe(true);
+        for (const label of ['Mine', 'Long reads', 'Old']) fireEvent.click(within(dialog).getByLabelText(label));
+        expect(router.get).not.toHaveBeenCalled();
+        expect(apply.textContent).toContain('3');
+        fireEvent.click(apply);
+        expect(router.get).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(router.get).mock.calls[0][1]).toMatchObject({
+            'filter[mine]': '1',
+            'filter[long]': '1',
+            'filter[old]': '1',
+        });
+    });
+
+    it('applies the filters beside the list as they change, unless the table defers them', () => {
+        renderTable(undefined, { filters: [toggle('mine', 'Mine')], filtersLayout: 'beforeContent' } as Partial<
+            Resource['table']
+        >);
+        expect(screen.getByRole('complementary', { name: t('table.filters.label') })).not.toBeNull();
+        fireEvent.click(screen.getByLabelText('Mine'));
+        expect(router.get).toHaveBeenCalledTimes(1);
+        cleanup();
+        vi.mocked(router.get).mockClear();
+
+        renderTable(undefined, {
+            filters: [toggle('mine', 'Mine')],
+            filtersLayout: 'beforeContent',
+            deferFilters: true,
+        } as Partial<Resource['table']>);
+        fireEvent.click(screen.getByLabelText('Mine'));
+        expect(router.get).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('table.filters.apply')}`) }));
+        expect(router.get).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the filters always on, and the others as the user adds them', async () => {
+        renderTable(undefined, {
+            filters: [{ ...toggle('mine', 'Mine'), alwaysOn: true }, toggle('old', 'Old')],
+            filtersLayout: 'aboveContent',
+        } as Partial<Resource['table']>);
+        expect(screen.queryByLabelText('Old')).toBeNull();
+        fireEvent.click(await screen.findByRole('button', { name: t('table.filters.add') }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Old' }));
+        expect(screen.getByLabelText('Old')).not.toBeNull();
+    });
+
+    it('shows a custom filter’s own chips, which clear the field they name', () => {
+        renderTable(
+            undefined,
+            {
+                filters: [{ component: 'QueryFilter', name: 'reading_time', label: 'Reading time', form: {} }],
+                filtersLayout: 'dropdown',
+            } as Partial<Resource['table']>,
+            {
+                query: { ...query, filters: { reading_time: { min: '5', max: '10' } } },
+                filterIndicators: {
+                    reading_time: [{ label: 'From 5 min', removable: true, field: 'min' }, { label: 'Up to 10 min' }],
+                },
+            },
+        );
+        expect(screen.getByText('Up to 10 min')).not.toBeNull();
+        expect(screen.queryByRole('button', { name: 'Remove Up to 10 min' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Remove From 5 min' }));
+        expect(vi.mocked(router.get).mock.calls[0][1]).toMatchObject({ 'filter[reading_time]': { max: '10' } });
     });
 
     it('shows no pagination under an empty first page', () => {

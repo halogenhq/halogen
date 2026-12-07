@@ -1,13 +1,5 @@
-import {
-    afterWrites,
-    searchesServer,
-    selectOptions,
-    ternaryOptions,
-    toList,
-    type Filter,
-    type FilterOption,
-    type FilterValue,
-} from '@halogenhq/core';
+import { afterWrites, type Filter, type FilterValue } from '@halogenhq/core';
+import { searchesServer, selectOptions, ternaryOptions, toList, type FilterOption } from '@halogenhq/core/filters';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useTranslator } from '@/lib/i18n';

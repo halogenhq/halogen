@@ -9192,7 +9192,7 @@ export type FiltersLayout = "dropdown" | "modal" | "aboveContent" | "aboveConten
 /**
  * A part of a table's filters form, which lays out the filters it names.
  */
-export type FiltersFormComponent = { "component": "Grid" } & FiltersFormGrid | { "component": "Section" } & FiltersFormSection;
+export type FiltersFormComponent = { "kind": "grid" } & FiltersFormGrid | { "kind": "section" } & FiltersFormSection;
 
 /**
  * A grid of a table's filters.

@@ -1219,7 +1219,7 @@
     "filtersLayout": "aboveContent",
     "filtersFormSchema": [
       {
-        "component": "Grid",
+        "kind": "grid",
         "columns": {
           "sm": 2,
           "lg": 3,
@@ -1235,7 +1235,7 @@
         ]
       },
       {
-        "component": "Grid",
+        "kind": "grid",
         "columns": {
           "sm": 2
         },

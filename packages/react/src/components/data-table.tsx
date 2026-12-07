@@ -1,6 +1,5 @@
 import {
     defaultLayout,
-    inDropdown,
     isSafeUrl,
     linkCacheTags,
     MAX_COLUMN_WIDTH,
@@ -26,6 +25,7 @@ import {
     type Column,
     type ColumnGroup,
     type Filter,
+    type FilterIndicator,
     type FilterValue,
     type RecordAbilities,
     type RecordAbility,
@@ -38,6 +38,7 @@ import {
     type TableQuery,
     type VerticalAlignment,
 } from '@halogenhq/core';
+import { filtersLayoutOf, opensFilters, sidebarSide } from '@halogenhq/core/filters';
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
@@ -91,7 +92,7 @@ import { DataTableEmpty } from '@/components/data-table-empty';
 import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { AliasedIcon } from '@/components/icon';
-import { FiltersDropdown, FiltersGrid } from '@/components/filters/table-filters';
+import { FiltersPanel, FiltersTrigger } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -174,6 +175,8 @@ type Props = {
     toolbarStates?: Record<string, RecordActionState>;
     headerActions?: ActionItem[];
     query: TableQuery;
+    /** The chips of the custom filters that the query sets, by filter name, as their `indicators` give them. */
+    filterIndicators?: Record<string, FilterIndicator[]> | null;
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
     tabCounts?: Record<string, number> | null;
     canCreate?: boolean;
@@ -184,7 +187,15 @@ type Props = {
 type Params = Record<string, FilterValue | number | undefined>;
 
 /** The props that change with the list's query: its records, and what they allow. */
-const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'recordVersions'];
+const RECORD_PROPS = [
+    'records',
+    'can',
+    'recordUrls',
+    'recordActions',
+    'bulkActions',
+    'recordVersions',
+    'filterIndicators',
+];
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */
 const TAB = 'tab';
@@ -251,6 +262,7 @@ export function DataTable({
     toolbarStates = NO_STATES,
     headerActions = NO_ACTIONS,
     query,
+    filterIndicators,
     tabCounts,
     canCreate = false,
     queryProps = NO_QUERY_PROPS,
@@ -334,6 +346,7 @@ export function DataTable({
     // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
     // scrolls through, so it scrolls with them.
     const narrow = useIsMobile('sm');
+    const phone = useIsMobile('md');
     const actionsPosition = resource.table.recordActionsPosition ?? 'afterColumns';
     const title = !narrow && linkColumn && !layout.pinned.includes(linkColumn) ? linkColumn : undefined;
     // A row of every column would scroll sideways on a phone, so there each record is a card, unless the table opts
@@ -427,11 +440,12 @@ export function DataTable({
         else router.get(base, state, visitOptions);
     };
 
+    const applyFilters = (next: Record<string, FilterValue>) => visit({ page: undefined }, next);
     const changeFilter = (name: string, value: FilterValue | undefined) => {
         const next = { ...filters };
         if (value === undefined) delete next[name];
         else next[name] = value;
-        visit({ page: undefined }, next);
+        applyFilters(next);
     };
 
     const reset = () => {
@@ -718,15 +732,19 @@ export function DataTable({
     };
 
     const narrowed = !!query.search || Object.keys(filters).length > 0;
-    const filtersInDropdown =
-        resource.table.filters.length > 0 && inDropdown(resource.table.filters, resource.table.filtersLayout);
+    // Below `md`, every layout's filters open in a sheet behind a "Filters (n)" button, and their chips stay inline.
+    const filtersLayout = filtersLayoutOf(resource.table.filters, resource.table.filtersLayout);
+    const hasFilters = resource.table.filters.length > 0;
+    const filtersBehindButton = hasFilters && (phone || opensFilters(filtersLayout));
+    const filtersBeside = hasFilters && !filtersBehindButton;
+    const filtersSide = filtersBeside ? sidebarSide(filtersLayout) : null;
     const filterProps = {
-        filters: resource.table.filters,
-        columns: resource.table.filtersFormColumns,
+        table: resource.table,
+        layout: filtersLayout,
         values: filters,
         labels,
         optionsUrl,
-        onChange: changeFilter,
+        onApply: applyFilters,
         onReset: reset,
     };
     const visibleColumns = table.getVisibleLeafColumns().length;
@@ -776,7 +794,7 @@ export function DataTable({
     );
 
     const heading = resource.table.heading;
-    const list = (
+    const listBody = (
         <>
             {(heading || resource.table.description) && (
                 <div className="flex flex-col gap-1">
@@ -806,7 +824,7 @@ export function DataTable({
                     </div>
                 )}
                 <div className="ms-auto flex shrink-0 items-center gap-2">
-                    {filtersInDropdown && <FiltersDropdown {...filterProps} />}
+                    {filtersBehindButton && <FiltersTrigger {...filterProps} sheet={phone} />}
                     {/* Cards have no headers to sort by. */}
                     {cards && (
                         <Suspense>
@@ -844,13 +862,16 @@ export function DataTable({
                 </div>
             </div>
 
-            {!filtersInDropdown && resource.table.filters.length > 0 && <FiltersGrid {...filterProps} />}
+            {filtersBeside && (filtersLayout === 'aboveContent' || filtersLayout === 'aboveContentCollapsible') && (
+                <FiltersPanel {...filterProps} />
+            )}
 
             <FilterIndicators
                 filters={resource.table.filters}
                 values={filters}
                 labels={labels}
-                onRemove={(name) => changeFilter(name, undefined)}
+                indicators={filterIndicators ?? undefined}
+                onChange={changeFilter}
                 onReset={reset}
             />
 
@@ -1136,7 +1157,23 @@ export function DataTable({
                     onChange={visit}
                 />
             )}
+
+            {filtersBeside && filtersLayout === 'belowContent' && <FiltersPanel {...filterProps} />}
         </>
+    );
+    // A sidebar of filters sits before or after the list from `lg` up, and above it on a narrower screen.
+    const list = filtersSide ? (
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+            <aside
+                aria-label={t('table.filters.label')}
+                className={cn('shrink-0 lg:w-72', filtersSide === 'end' && 'lg:order-last')}
+            >
+                <FiltersPanel {...filterProps} />
+            </aside>
+            <div className="flex min-w-0 flex-1 flex-col gap-4">{listBody}</div>
+        </div>
+    ) : (
+        listBody
     );
 
     return (

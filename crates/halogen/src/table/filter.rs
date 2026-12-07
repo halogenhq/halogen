@@ -213,8 +213,9 @@ impl<const N: usize> From<[(&str, FilterValue); N]> for FilterValue {
 }
 
 /// Reads the query string's `filter{brackets}=value` into `filters`, where `brackets` is what
-/// follows `filter`, such as `[status]`, `[status][]` or `[builder][0][value]`. A key whose brackets
-/// don't close, that nests past [`MAX_FILTER_DEPTH`], or that would give its filter more than
+/// follows `filter`, such as `[status]`, `[status][]` or `[builder][0][value]`. A last key that is
+/// empty or a position, as in `[status][]` or `[status][0]`, adds a value to a list, in the order the
+/// query string gives them. A key whose brackets don't close, that nests past [`MAX_FILTER_DEPTH`], or that would give its filter more than
 /// [`MAX_FILTER_VALUES`] values, is ignored.
 pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brackets: &str, value: &str) {
     let mut keys = Vec::new();
@@ -242,7 +243,7 @@ pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brack
         .entry(name.to_owned())
         .or_insert_with(|| FilterValue::Many(Vec::new()));
     for (index, key) in path.iter().enumerate() {
-        if key.is_empty() && index + 1 == path.len() {
+        if index + 1 == path.len() && (key.is_empty() || key.parse::<u32>().is_ok()) {
             match slot {
                 FilterValue::Many(values) => values.push(value.to_owned()),
                 other => *other = FilterValue::Many(vec![value.to_owned()]),
@@ -581,6 +582,8 @@ mod tests {
             ("[reading][min]", "5"),
             ("[builder][0][constraint]", "email"),
             ("[builder][0][value][]", "a"),
+            ("[stage][0]", "pitch"),
+            ("[stage][1]", "ready"),
         ]);
         assert_eq!(
             serde_json::to_value(&filters).unwrap(),
@@ -589,6 +592,7 @@ mod tests {
                 "tags": ["rust", "web"],
                 "reading": { "min": "5" },
                 "builder": { "0": { "constraint": "email", "value": ["a"] } },
+                "stage": ["pitch", "ready"],
             })
         );
         assert_eq!(filters["reading"].to_json(), json!({ "min": "5" }));
