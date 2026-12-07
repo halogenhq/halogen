@@ -4,7 +4,8 @@
  * (the components a form holds, the shared props, the paginators), the props that the host's own components receive,
  * and the rules that a renderer runs: the conditions of a form's fields, its values and their decoding, drafts, the
  * writes in flight, the toasts' queue and their undo, the navigation's place and its active items, the translator,
- * the formatters of dates and numbers, cache tags and safe URLs.
+ * the formatters of dates and numbers, cache tags and safe URLs, and the colour map, each schema colour's classes in
+ * each of its roles.
  * Every module that this entry exports joins the panel's shell chunk, so the code that only a lazy component runs is
  * an entry of its own: the registry of the host's components is `@halogenhq/core/registry`, a file field's uploads are
  * `@halogenhq/core/upload`, what the browser does to an image before a file field uploads it is
@@ -23,6 +24,7 @@ export * from './paginator';
 export * from './custom';
 export * from './elements';
 export * from './cache-tags';
+export * from './color-map';
 export * from './csp';
 export * from './derive';
 export * from './errors';

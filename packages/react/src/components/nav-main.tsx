@@ -1,4 +1,5 @@
 import {
+    colorClass,
     hasActiveChild,
     isWriting,
     linkCacheTags,
@@ -10,7 +11,6 @@ import {
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { badgeColor } from '@/components/columns/color';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
@@ -367,7 +367,9 @@ function NavChildren({ path, links }: { path: string; links: NavLink[] }) {
 
 /** An item's badge, with what it counts in a tooltip, which assistive technology reads with the item. */
 export function Badge({ badge }: { badge: NavigationBadge }) {
-    const label = <span className={`rounded-md px-1.5 ${badgeColor(badge.color ?? 'primary')}`}>{badge.label}</span>;
+    const label = (
+        <span className={`rounded-md px-1.5 ${colorClass(badge.color ?? 'primary', 'subtle')}`}>{badge.label}</span>
+    );
     if (!badge.tooltip) return label;
     return (
         <Tooltip>

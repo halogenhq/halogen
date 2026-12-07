@@ -1,9 +1,8 @@
-import { forgetUserStorage, type MenuItem, type PanelUser } from '@halogenhq/core';
+import { colorClass, forgetUserStorage, type MenuItem, type PanelUser } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { textColor } from '@/components/columns/color';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -43,7 +42,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
         const destructive = item.color === 'danger';
         const props = {
             variant: destructive ? ('destructive' as const) : undefined,
-            className: item.color && !destructive ? textColor(item.color) : undefined,
+            className: item.color && !destructive ? colorClass(item.color, 'text') : undefined,
         };
         const content = (
             <>

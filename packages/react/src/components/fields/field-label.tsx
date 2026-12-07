@@ -1,14 +1,14 @@
 import {
     characterCount,
+    colorClass,
     descriptionId,
-    hintId,
-    showsRequiredMark,
     type FieldBase,
     type FieldSlot,
+    hintId,
+    showsRequiredMark,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
-import { textColor } from '@/components/columns/color';
 import { HintActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { FieldDescription, FieldLabel, FieldLegend } from '@/components/ui/field';
@@ -52,7 +52,7 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
                     id={hintId(id)}
                     className={cn(
                         'flex items-center gap-1 text-sm',
-                        hintColor ? textColor(hintColor) : 'text-muted-foreground',
+                        hintColor ? colorClass(hintColor, 'text') : 'text-muted-foreground',
                     )}
                 >
                     {icon && hintIconTooltip ? (
@@ -175,7 +175,7 @@ function Slot({ slot }: { slot: Exclude<FieldSlot, { type: 'characterCount' }> }
         <span
             className={cn(
                 'inline-flex items-center gap-1 text-sm',
-                slot.color ? textColor(slot.color) : 'text-muted-foreground',
+                slot.color ? colorClass(slot.color, 'text') : 'text-muted-foreground',
             )}
         >
             {slot.icon && <Icon name={slot.icon} aria-hidden="true" className="size-3.5" />}

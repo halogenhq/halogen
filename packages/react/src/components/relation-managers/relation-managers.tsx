@@ -1,8 +1,13 @@
-import { type NavigationBadge, type RelationManagerTab, type Resource, type ResourceRecord } from '@halogenhq/core';
+import {
+    colorClass,
+    type NavigationBadge,
+    type RelationManagerTab,
+    type Resource,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { useId, useState, type ReactNode } from 'react';
-import { badgeColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
 import { Badge } from '@/components/ui/badge';
@@ -157,7 +162,7 @@ function TabBadge({ badge }: { badge: NavigationBadge }) {
     return (
         <Badge
             variant="secondary"
-            className={cn('tabular-nums', badge.color && badgeColor(badge.color))}
+            className={cn('tabular-nums', badge.color && colorClass(badge.color, 'subtle'))}
             title={badge.tooltip ?? undefined}
         >
             {badge.label}

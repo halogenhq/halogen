@@ -1,4 +1,4 @@
-import { afterWrites, formatNumber, type Chart, type ChartDataset, type Curve } from '@halogenhq/core';
+import { afterWrites, chartColor, formatNumber, type Chart, type ChartDataset, type Curve } from '@halogenhq/core';
 import { CHART_LABELS_HOOK, formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
 import { router, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
@@ -36,7 +36,6 @@ import {
 } from '@/components/ui/chart';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { chartColor } from '@/components/widgets/chart-color';
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
 import { useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -276,7 +275,11 @@ function Drawing({ data }: { data: Chart }) {
     };
     const values = { tickFormatter: format.value, tickLine: false, axisLine: false, allowDecimals: false };
     return (
-        <ChartContainer config={config} className="aspect-auto w-full" style={box(data, horizontal ? 320 : 256)}>
+        <ChartContainer
+            config={config}
+            className="aspect-auto w-full"
+            style={{ ...box(data, horizontal ? 320 : 256), ...seriesColors(data.datasets) }}
+        >
             <Cartesian
                 data={rows}
                 layout={horizontal ? 'vertical' : 'horizontal'}
@@ -328,13 +331,24 @@ function PartialDot({
     return <circle cx={cx} cy={cy} r={4} fill="var(--card)" stroke={color} strokeWidth={2} />;
 }
 
-/** The colors of the datasets, each its own or the palette's next. */
+/** The names of the datasets, which the tooltip and the legend show. */
 function seriesConfig(datasets: ChartDataset[]): ChartConfig {
-    return Object.fromEntries(
-        datasets.map((dataset, index) => [
-            `d${index}`,
-            { label: dataset.label, color: chartColor(dataset.color, index) },
-        ]),
+    return Object.fromEntries(datasets.map((dataset, index) => [`d${index}`, { label: dataset.label }]));
+}
+
+/**
+ * The marks' colours as the chart's `--color-*` properties, set on its container rather than in the config, whose
+ * colours the registry's chart writes into a `<style>` element that a strict Content Security Policy blocks.
+ */
+function markColors(colors: string[], prefix: string): CSSProperties {
+    return Object.fromEntries(colors.map((color, index) => [`--color-${prefix}${index}`, color]));
+}
+
+/** The colors of the datasets, each its own or the palette's next. */
+function seriesColors(datasets: ChartDataset[]): CSSProperties {
+    return markColors(
+        datasets.map((dataset, index) => chartColor(dataset.color, index)),
+        'd',
     );
 }
 
@@ -346,10 +360,11 @@ function Slices({ data }: { data: Chart }) {
     const format = useFormats(data);
     const dataset = data.datasets[0];
     const config: ChartConfig = Object.fromEntries(
-        data.labels.map((label, index) => [
-            `s${index}`,
-            { label: format.longLabel(label), color: chartColor(null, index) },
-        ]),
+        data.labels.map((label, index) => [`s${index}`, { label: format.longLabel(label) }]),
+    );
+    const colors = markColors(
+        data.labels.map((_, index) => chartColor(null, index)),
+        's',
     );
     const slices = data.labels.map((label, index) => ({
         key: `s${index}`,
@@ -361,7 +376,7 @@ function Slices({ data }: { data: Chart }) {
     const largest = Math.max(...slices.map((slice) => slice.value), 0);
     const polar = data.type === 'polarArea';
     return (
-        <ChartContainer config={config} className="mx-auto aspect-square" style={box(data, 288)}>
+        <ChartContainer config={config} className="mx-auto aspect-square" style={{ ...box(data, 288), ...colors }}>
             <PieChart accessibilityLayer={false}>
                 <ChartTooltip
                     content={
@@ -405,7 +420,11 @@ function RadarDrawing({ data }: { data: Chart }) {
         ]),
     );
     return (
-        <ChartContainer config={config} className="mx-auto aspect-square" style={box(data, 288)}>
+        <ChartContainer
+            config={config}
+            className="mx-auto aspect-square"
+            style={{ ...box(data, 288), ...seriesColors(data.datasets) }}
+        >
             <RadarChart data={rows} accessibilityLayer={false}>
                 <ChartTooltip
                     content={
@@ -440,7 +459,11 @@ function Points({ data }: { data: Chart }) {
     const coordinate = (entry: TooltipEntry) =>
         entry.dataKey === 'y' ? format.value(entry.value) : format.number(entry.value);
     return (
-        <ChartContainer config={config} className="aspect-auto w-full" style={box(data, 256)}>
+        <ChartContainer
+            config={config}
+            className="aspect-auto w-full"
+            style={{ ...box(data, 256), ...seriesColors(data.datasets) }}
+        >
             <ScatterChart accessibilityLayer={false} margin={{ left: 0, right: 8 }}>
                 <CartesianGrid />
                 <XAxis type="number" dataKey="x" tickLine={false} axisLine={false} />
