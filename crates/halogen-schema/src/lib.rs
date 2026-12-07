@@ -551,8 +551,9 @@ pub struct Table {
     pub expand_single: bool,
 }
 
-/// An import of a list's records from a CSV file, whose dialog maps the file's columns to the
-/// importer's.
+/// An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's
+/// columns to the importer's. `GET {panel}/{resource}/import/example` downloads a CSV file of its
+/// columns' labels and examples.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -612,6 +613,12 @@ pub struct ImportColumn {
     /// Whether the import needs a column of the file for it.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub is_mapping_required: bool,
+    /// More headers that the dialog maps to the column, beside its label and name, ignoring case.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guesses: Vec<String>,
+    /// The value that the example CSV file shows for the column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub example: Option<String>,
 }
 
 /// A tab above a list, which keeps the records that its filters match.
@@ -858,6 +865,7 @@ mod tests {
                         name: "email".into(),
                         label: "Email".into(),
                         is_mapping_required: true,
+                        ..ImportColumn::default()
                     }],
                     max_rows: 10_000,
                 }),

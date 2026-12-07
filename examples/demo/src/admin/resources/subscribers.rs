@@ -191,17 +191,25 @@ impl SubscriberResource {
         action.formats([ExportFormat::Xlsx, ExportFormat::Csv])
     }
 
-    /// The sign-up sheets of the meetups and the lists of partner newsletters. A reader already on the
-    /// list keeps their address and gets their name and editions updated; a new one starts the double
-    /// opt-in, as one the team adds does.
+    /// The sign-up sheets of the meetups, which the organizers keep in Excel, and the lists of partner
+    /// newsletters. A reader already on the list keeps their address and gets their name and editions
+    /// updated, and a sheet without their last name keeps the one on the list; a new one starts the
+    /// double opt-in, as one the team adds does.
     fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber> {
         action
             .columns([
-                ImportColumn::new(Subscriber::email).required_mapping(),
-                ImportColumn::new(Subscriber::first_name).required_mapping(),
-                ImportColumn::new(Subscriber::last_name),
-                ImportColumn::new(Subscriber::interests),
-                ImportColumn::new(Subscriber::locale),
+                ImportColumn::new(Subscriber::email)
+                    .required_mapping()
+                    .guess(["E-mail", "Email address"])
+                    .example("ann@example.com"),
+                ImportColumn::new(Subscriber::first_name)
+                    .required_mapping()
+                    .example("Ann"),
+                ImportColumn::new(Subscriber::last_name)
+                    .ignore_blank_state()
+                    .example("Lee"),
+                ImportColumn::new(Subscriber::interests).example("weekly, events"),
+                ImportColumn::new(Subscriber::locale).example("en"),
             ])
             .resolve_record(Subscriber::email)
             .fill_on_create(Subscriber::source, "import")

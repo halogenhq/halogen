@@ -8,7 +8,7 @@ use super::TestPanel;
 use super::panel::TableOf;
 use crate::export::{ExportFormat, ExportRequest};
 use crate::http::PanelUser;
-use crate::import::{self, Row, csv};
+use crate::import::{self, Caps, Row, csv};
 use crate::resource::{ResourceAbility, TableQuery};
 use crate::{ModelColumn, ModelResource, Panel, Resource};
 
@@ -244,6 +244,6 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             .await?
             .ok_or_else(|| laravel::abort(404))?;
         let text: Vec<String> = export.into_body().try_collect().await?;
-        csv::parse(&text.concat()).ok_or_else(|| laravel::Error::msg("the export isn't CSV"))
+        csv::read(text.concat().as_bytes(), 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
     }
 }

@@ -8471,8 +8471,9 @@ expansion?: Infolist | null,
 expandSingle?: boolean, };
 
 /**
- * An import of a list's records from a CSV file, whose dialog maps the file's columns to the
- * importer's.
+ * An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's
+ * columns to the importer's. `GET {panel}/{resource}/import/example` downloads a CSV file of its
+ * columns' labels and examples.
  */
 export type Importer = {
 /**
@@ -8499,7 +8500,15 @@ label: string,
 /**
  * Whether the import needs a column of the file for it.
  */
-isMappingRequired?: boolean, };
+isMappingRequired?: boolean,
+/**
+ * More headers that the dialog maps to the column, beside its label and name, ignoring case.
+ */
+guesses?: Array<string>,
+/**
+ * The value that the example CSV file shows for the column.
+ */
+example?: string | null, };
 
 /**
  * An export of a list's records, whose dialog chooses its columns and its kind of file.

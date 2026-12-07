@@ -1,8 +1,10 @@
-//! A resource's records written from a CSV file, over a queue batch.
+//! A resource's records written from a CSV file or an Excel workbook, over a queue batch.
 //!
 //! A resource that has `fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber>`
-//! offers an Import button above its list. Its dialog maps the file's columns to the import's, and the
-//! panel keeps the rows on its files disk, or the import's [`file_disk`](ImportAction::file_disk), and
+//! offers an Import button above its list. Its dialog maps the file's columns to the import's. The
+//! panel reads the file during the request, and refuses it at the first of its caps that it reaches,
+//! of bytes, rows, columns and a cell's bytes, before it reads the rest. It keeps the rows on its files
+//! disk, or the import's [`file_disk`](ImportAction::file_disk), and
 //! dispatches a batch: a job for each
 //! [`chunk_size`](ImportAction::chunk_size) rows, then a callback that notifies the user who asked
 //! for the import with how many rows it wrote, and links them to a CSV file of the rows that failed.
@@ -19,6 +21,8 @@
 
 mod column;
 pub(crate) mod csv;
+#[cfg(feature = "xlsx")]
+mod xlsx;
 
 use std::borrow::Cow;
 use std::marker::PhantomData;
@@ -45,6 +49,73 @@ pub const MAX_ROWS: u64 = 10_000;
 /// How many rows each job of an import writes, unless [`ImportAction::chunk_size`] sets another.
 pub const CHUNK_SIZE: u64 = 100;
 
+/// The most bytes a file may hold, unless [`ImportAction::max_bytes`] sets another: 20 MiB.
+pub const MAX_BYTES: u64 = 20 << 20;
+
+/// The most columns a row of a file may hold.
+pub const MAX_COLUMNS: usize = 200;
+
+/// The most bytes a cell of a file may hold: 32 KiB.
+pub const MAX_CELL_BYTES: usize = 32 << 10;
+
+/// Why the panel refused a file before it wrote any of its rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Refused {
+    /// The file is neither CSV nor a workbook, or was cut short.
+    Unreadable,
+    TooLarge,
+    /// The file has no row after its header.
+    Empty,
+    TooManyRows,
+    TooManyColumns,
+    /// A cell of the row at this position, counted from 1, holds more than [`MAX_CELL_BYTES`].
+    CellTooLong(usize),
+}
+
+/// The caps that a file's parse stops at, before it reads the rest.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Caps {
+    pub(crate) rows: usize,
+    pub(crate) columns: usize,
+    pub(crate) cell_bytes: usize,
+}
+
+impl Caps {
+    /// No caps, for a file that the panel wrote itself.
+    pub(crate) const NONE: Self = Self {
+        rows: usize::MAX,
+        columns: usize::MAX,
+        cell_bytes: usize::MAX,
+    };
+
+    /// Whether a row may follow the `read` rows before it.
+    pub(crate) fn check_row(self, read: usize) -> Result<(), Refused> {
+        if read >= self.rows {
+            Err(Refused::TooManyRows)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Whether a row may hold `count` cells.
+    pub(crate) fn check_columns(self, count: usize) -> Result<(), Refused> {
+        if count > self.columns {
+            Err(Refused::TooManyColumns)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Whether `cell`, of the row after the `read` rows before it, may hold its bytes.
+    pub(crate) fn check_cell(self, cell: &str, read: usize) -> Result<(), Refused> {
+        if cell.len() > self.cell_bytes {
+            Err(Refused::CellTooLong(read + 1))
+        } else {
+            Ok(())
+        }
+    }
+}
+
 /// The import of a resource's records from a CSV file, which its `fn import` configures.
 ///
 /// ```ignore
@@ -62,6 +133,10 @@ pub const CHUNK_SIZE: u64 = 100;
 ///
 /// Each column writes a field of the resource's form, which validates it. Without
 /// [`resolve_record`](Self::resolve_record), each row creates a record.
+///
+/// The file is CSV, its cells separated by the commas, semicolons, tabs or bars that its header holds
+/// most, in UTF-8, UTF-16 or Windows-1252, or the first sheet of an Excel workbook (`.xlsx`) with the
+/// `xlsx` feature, which is on by default.
 pub struct ImportAction<M> {
     importer: Importer,
     model: PhantomData<fn() -> M>,
@@ -72,6 +147,8 @@ pub struct ImportAction<M> {
 pub struct Importer {
     columns: Vec<Column>,
     max_rows: u64,
+    max_bytes: u64,
+    header_offset: usize,
     chunk_size: u64,
     resolve: Option<&'static str>,
     is_update_only: bool,
@@ -86,6 +163,8 @@ impl<M: 'static> ImportAction<M> {
             importer: Importer {
                 columns: Vec::new(),
                 max_rows: MAX_ROWS,
+                max_bytes: MAX_BYTES,
+                header_offset: 0,
                 chunk_size: CHUNK_SIZE,
                 resolve: None,
                 is_update_only: false,
@@ -114,6 +193,26 @@ impl<M: 'static> ImportAction<M> {
     pub fn max_rows(mut self, rows: u64) -> Self {
         assert!(rows > 0, "an import writes at least one row");
         self.importer.max_rows = rows;
+        self
+    }
+
+    /// Sets the most bytes a file may hold, [`MAX_BYTES`] by default. A larger file is refused
+    /// before it is read, and the import's route takes uploads of that size.
+    ///
+    /// # Panics
+    ///
+    /// When `bytes` is 0.
+    #[track_caller]
+    pub fn max_bytes(mut self, bytes: u64) -> Self {
+        assert!(bytes > 0, "an import reads at least one byte");
+        self.importer.max_bytes = bytes;
+        self
+    }
+
+    /// Skips the `rows` rows above the file's header, such as a sign-up sheet's title and date.
+    /// Blank rows don't count.
+    pub fn header_offset(mut self, rows: usize) -> Self {
+        self.importer.header_offset = rows;
         self
     }
 
@@ -200,6 +299,16 @@ impl<M: 'static> ImportAction<M> {
                 return Err(format!("the import has two `{}` columns", column.name));
             }
         }
+        if let Some(column) = importer
+            .columns
+            .iter()
+            .find(|column| column.fallback.is_some() && column.related.is_none())
+        {
+            return Err(format!(
+                "the import column `{}` has a fallback, which only a relationship column takes",
+                column.name
+            ));
+        }
         if importer.is_update_only && importer.resolve.is_none() {
             return Err("the import only updates records, which it finds by `resolve_record`: add it".into());
         }
@@ -229,6 +338,8 @@ impl<M: 'static> ImportAction<M> {
                             .unwrap_or_else(|| column.name.into())
                     }),
                     is_mapping_required: column.is_mapping_required,
+                    guesses: column.guesses.clone(),
+                    example: column.example.clone(),
                 })
                 .collect(),
             max_rows: self.importer.max_rows,
@@ -266,6 +377,55 @@ impl Importer {
         self.max_rows
     }
 
+    /// The most bytes a file may hold.
+    pub fn max_bytes(&self) -> u64 {
+        self.max_bytes
+    }
+
+    /// The header and the rows below it of the file `bytes`, refused at the first of the import's caps
+    /// that it reaches. A workbook is a ZIP archive, whose first bytes no CSV file starts with, so the
+    /// file's bytes rather than its name tell them apart.
+    pub(crate) fn read(&self, bytes: &[u8]) -> Result<(Vec<String>, Vec<Vec<String>>), Refused> {
+        if bytes.len() as u64 > self.max_bytes {
+            return Err(Refused::TooLarge);
+        }
+        let caps = Caps {
+            rows: (self.header_offset + 1).saturating_add(usize::try_from(self.max_rows).unwrap_or(usize::MAX)),
+            columns: MAX_COLUMNS,
+            cell_bytes: MAX_CELL_BYTES,
+        };
+        let rows = match bytes.starts_with(b"PK\x03\x04") {
+            #[cfg(feature = "xlsx")]
+            true => xlsx::read(bytes, caps)?,
+            #[cfg(not(feature = "xlsx"))]
+            true => return Err(Refused::Unreadable),
+            false => csv::read(bytes, self.header_offset, caps)?,
+        };
+        let mut rows = rows.into_iter().skip(self.header_offset);
+        let headers = rows.next().ok_or(Refused::Empty)?;
+        let rows: Vec<_> = rows.collect();
+        if rows.is_empty() {
+            return Err(Refused::Empty);
+        }
+        Ok((headers, rows))
+    }
+
+    /// The example CSV file that the import's dialog offers: a header of the columns' labels, from
+    /// `labels`, and a row of their examples, each cell kept from running as a formula.
+    pub(crate) fn example_csv(&self, labels: &schema::Importer) -> String {
+        let header = labels.columns.iter().map(|column| (column.label.as_str().into(), true));
+        let examples = self
+            .columns
+            .iter()
+            .map(|column| (column.example.as_deref().unwrap_or("").into(), true));
+        format!(
+            "{}{}{}",
+            export::csv::BOM,
+            export::csv::line(header),
+            export::csv::line(examples)
+        )
+    }
+
     /// The disk that [`ImportAction::file_disk`] named, if any.
     pub fn file_disk(&self) -> Option<&str> {
         self.file_disk.as_deref()
@@ -275,9 +435,20 @@ impl Importer {
         self.columns.iter().find(|column| column.name == name)
     }
 
-    /// Which of `headers`, the file's first row, each column reads, by the column's name: the one
-    /// that `mapping` names, or for a column that it leaves out, the header that is the column's name
-    /// or label, ignoring case. A `null` in `mapping` leaves the column out. Fails with the message
+    /// The positions of the file's cells that `mapping` gives the import's
+    /// [`sensitive`](ImportColumn::sensitive) columns.
+    fn sensitive_cells(&self, mapping: &[(String, usize)]) -> Vec<usize> {
+        let is_sensitive = |name: &str| self.column(name).is_some_and(|column| column.is_sensitive);
+        mapping
+            .iter()
+            .filter(|(name, _)| is_sensitive(name))
+            .map(|(_, index)| *index)
+            .collect()
+    }
+
+    /// Which of `headers`, the file's header row, each column reads, by the column's name: the one
+    /// that `mapping` names, or for a column that it leaves out, the header that is the column's
+    /// label, its name or one of its [`guess`](ImportColumn::guess)es, ignoring case. A `null` in `mapping` leaves the column out. Fails with the message
     /// keys and fields of the columns that the import requires and the file lacks.
     pub(crate) fn map(
         &self,
@@ -290,7 +461,7 @@ impl Importer {
             let label = labels.columns.iter().find(|label| label.name == column.name);
             headers.iter().position(|header| {
                 let header = header.trim();
-                header.eq_ignore_ascii_case(column.name)
+                column.guesses().any(|guess| header.eq_ignore_ascii_case(guess.trim()))
                     || label.is_some_and(|label| header.eq_ignore_ascii_case(label.label.trim()))
             })
         };
@@ -421,7 +592,9 @@ impl QueuedImport {
         let mut body = panel.trans_choice("imports.completed.body", written);
         let mut notification = Notification::new(panel.trans("imports.completed.title", &[]));
         if failed > 0 {
-            disk.put(&self.failures_file(), self.failures_csv(&panel, failures))
+            let resource = panel.find(&self.resource)?;
+            let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
+            disk.put(&self.failures_file(), self.failures_csv(&panel, importer, failures))
                 .await?;
             body = format!("{body} {}", panel.trans_choice("imports.completed.failed", failed));
             let url = panel.url(&format!("/{}/imports/{}/failures", self.resource, self.id));
@@ -449,8 +622,10 @@ impl QueuedImport {
     }
 
     /// The CSV file of the failed rows: the file's columns, then why each failed, every cell kept
-    /// from running as a formula.
-    fn failures_csv<U: PanelUser>(&self, panel: &Panel<U>, failures: Vec<Failure>) -> String {
+    /// from running as a formula, and the cells of `importer`'s [`sensitive`](ImportColumn::sensitive)
+    /// columns left blank.
+    fn failures_csv<U: PanelUser>(&self, panel: &Panel<U>, importer: &Importer, failures: Vec<Failure>) -> String {
+        let hidden = importer.sensitive_cells(&self.mapping);
         let error = panel.trans("imports.failures.error", &[]);
         let header = self.headers.iter().map(String::as_str).chain([error.as_str()]);
         let mut file = format!(
@@ -459,7 +634,10 @@ impl QueuedImport {
             export::csv::line(header.map(|cell| (cell.into(), true)))
         );
         for failure in &failures {
-            let mut cells: Vec<Cow<'_, str>> = failure.row.iter().map(|cell| cell.as_str().into()).collect();
+            let mut cells: Vec<Cow<'_, str>> = (0..)
+                .zip(&failure.row)
+                .map(|(index, cell)| if hidden.contains(&index) { "" } else { cell.as_str() }.into())
+                .collect();
             cells.resize(self.headers.len(), Cow::Borrowed(""));
             cells.push(failure.error.as_str().into());
             file.push_str(&export::csv::line(cells.into_iter().map(|cell| (cell, true))));
@@ -514,6 +692,9 @@ pub(crate) async fn write_row<U: PanelUser>(
             .ok_or_else(|| laravel::Error::msg(format!("the import has no `{name}` column")))?;
         let cell = row.cells.get(*index).map_or("", String::as_str);
         let mut value = column.value(cell);
+        if value.is_null() && column.ignores_blank_state {
+            continue;
+        }
         if let Some(title) = column.related
             && !value.is_null()
         {
@@ -521,7 +702,11 @@ pub(crate) async fn write_row<U: PanelUser>(
                 .iter()
                 .find(|(key, _)| *key == column.name)
                 .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
-            value = resource.find_key(user, title, value).await?.ok_or_else(|| {
+            let mut found = resource.find_key(user, title, value).await?;
+            if let (None, Some(fallback)) = (&found, &column.fallback) {
+                found = resource.find_key(user, title, Value::String(fallback.clone())).await?;
+            }
+            value = found.ok_or_else(|| {
                 let header = row.headers.get(*index).map_or(column.name, String::as_str);
                 InvalidInput::new().with(
                     column.name,
@@ -535,7 +720,8 @@ pub(crate) async fn write_row<U: PanelUser>(
         let resolve = importer.resolve.unwrap_or_default();
         let value = input.get(resolve).cloned().unwrap_or(Value::Null);
         if value.is_null() || resource.find_key(user, resolve, value).await?.is_none() {
-            return Err(laravel::abort(404));
+            let message = panel.trans("imports.row.no_record", &[]);
+            return Err(InvalidInput::new().with(resolve, message).into());
         }
     }
     resource
@@ -630,6 +816,53 @@ mod tests {
                 .contains("`published`")
         );
         assert!(ImportAction::<Post>::new().check(&both).is_err());
+        let fallback = ImportAction::<Post>::new().columns([ImportColumn::new(Post::TITLE).fallback("News")]);
+        assert!(fallback.check(&both).unwrap_err().contains("fallback"));
+        assert!(
+            action()
+                .update_only()
+                .check(&both)
+                .unwrap_err()
+                .contains("resolve_record")
+        );
+        assert_eq!(action().update_only().resolve_record(Post::TITLE).check(&both), Ok(()));
+    }
+
+    #[test]
+    fn a_file_reads_below_its_offset_within_the_imports_caps() {
+        let action = action().header_offset(1).max_rows(2).max_bytes(64);
+        let importer = action.importer();
+        assert_eq!(
+            importer.read(b"Partners' sheet\n\nTitle;Reads\nHello;5\n"),
+            Ok((headers(&["Title", "Reads"]), vec![headers(&["Hello", "5"])]))
+        );
+        assert_eq!(importer.read(b"Sheet\nTitle\n"), Err(Refused::Empty));
+        assert_eq!(importer.read(b"Sheet\nTitle\n1\n2\n3"), Err(Refused::TooManyRows));
+        assert_eq!(importer.read(&[b'a'; 65]), Err(Refused::TooLarge));
+        assert_eq!(importer.read(b"PK\x03\x04 not a workbook"), Err(Refused::Unreadable));
+    }
+
+    #[test]
+    fn the_example_file_holds_the_labels_and_examples_as_text() {
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE), TextInput::new(Post::VIEWS)));
+        let action = ImportAction::<Post>::new().columns([
+            ImportColumn::new(Post::TITLE).example("@SUM(A1)"),
+            ImportColumn::new(Post::VIEWS).label("Reads"),
+        ]);
+        assert_eq!(
+            action.importer().example_csv(&action.to_schema(&form)),
+            format!("{}Title,Reads\r\n'@SUM(A1),\r\n", export::csv::BOM)
+        );
+    }
+
+    #[test]
+    fn a_sensitive_columns_cells_are_found_where_the_mapping_reads_them() {
+        let action = ImportAction::<Post>::new().columns([
+            ImportColumn::new(Post::TITLE),
+            ImportColumn::new(Post::VIEWS).sensitive(),
+        ]);
+        let mapping = [("title".to_owned(), 0), ("views".to_owned(), 2)];
+        assert_eq!(action.importer().sensitive_cells(&mapping), [2]);
     }
 
     #[test]

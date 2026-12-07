@@ -253,10 +253,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .json(body)
     }
 
-    /// Imports `csv`, the text of a CSV file, as the list's import dialog sends it, with the headers
-    /// that `mapping` gives the import's columns.
+    /// Imports `file`, the text of a CSV file or the bytes of one or of an Excel workbook, as the
+    /// list's import dialog sends it, with the headers that `mapping` gives the import's columns. The
+    /// file is named `import.xlsx` when its bytes are a workbook's, and `import.csv` otherwise.
     #[track_caller]
-    pub fn import<R>(&self, csv: &str, mapping: ImportMapping<R::Model>) -> TestRequest
+    pub fn import<R>(&self, file: impl AsRef<[u8]>, mapping: ImportMapping<R::Model>) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
     {
@@ -264,10 +265,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .into_pairs()
             .map(|(column, header)| (format!("mapping[{column}]"), header))
             .collect();
+        let name = match file.as_ref().starts_with(b"PK\x03\x04") {
+            true => "import.xlsx",
+            false => "import.csv",
+        };
         self.app
             .post(self.url::<R>("/import"))
             .form(mapping)
-            .attach("file", Attachment::from_data(csv.to_owned(), "import.csv"))
+            .attach("file", Attachment::from_data(file.as_ref().to_vec(), name))
     }
 
     /// Creates a record from the form's `input`, as JSON.

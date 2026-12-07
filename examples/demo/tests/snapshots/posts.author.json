@@ -1025,20 +1025,29 @@
         {
           "name": "title",
           "label": "Title",
-          "isMappingRequired": true
+          "isMappingRequired": true,
+          "example": "Async traits land"
         },
         {
           "name": "canonical_url",
           "label": "Original URL",
-          "isMappingRequired": true
+          "isMappingRequired": true,
+          "example": "https://partner.example/async-traits"
         },
         {
           "name": "excerpt",
-          "label": "Excerpt"
+          "label": "Excerpt",
+          "example": "What changes for libraries"
         },
         {
           "name": "category_id",
-          "label": "Category"
+          "label": "Category",
+          "example": "Rust"
+        },
+        {
+          "name": "expires_on",
+          "label": "Licence ends",
+          "example": "31/12/2026"
         }
       ],
       "maxRows": 10000

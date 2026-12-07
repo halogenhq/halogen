@@ -29,6 +29,8 @@ serde_json.workspace = true
 
 [dev-dependencies]
 flate2 = "1"
+# The meetups' Excel sign-up sheets that the audience's import tests write (`tests/audience/import.rs`).
+rust_xlsxwriter = "0.105.0"
 tokio = { version = "1", features = ["rt"] }
 # The posts' span test records Halogen's spans with a layer of its own (`tests/posts/spans.rs`).
 tracing = "0.1.44"
