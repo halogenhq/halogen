@@ -69,6 +69,7 @@ pub(crate) enum Refused {
     TooLarge,
     /// The workbook's files unpack to more than [`MAX_UNPACKED_RATIO`] times the import's
     /// `max_bytes`.
+    #[cfg(feature = "xlsx")]
     TooLargeUnpacked,
     /// The file has no row after its header.
     Empty,
