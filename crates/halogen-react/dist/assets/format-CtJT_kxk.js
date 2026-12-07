@@ -1,1 +1,0 @@
-import{C as e}from"./app-BL30H4Rh.js";function t(){return e().props.panel.timezone}export{t};
