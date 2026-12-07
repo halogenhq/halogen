@@ -6,8 +6,8 @@ use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     Actions as FormActions, AspectRatio, Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex,
-    Form, FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorTool, Section,
-    Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, field,
+    Form, FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
+    Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
@@ -198,9 +198,66 @@ impl PostResource {
                         .helper_text("The teaser under the headline, which a post needs before it's ready.")
                         .below_content(Slot::character_count())
                         .column_span_full(),
-                    // The title is the page's `h1`, and images stay on the private disk.
+                    // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
+                    // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
+                    // print. Images stay on the private disk.
                     RichEditor::new(Post::content)
-                        .disable_toolbar_buttons(&[RichEditorTool::H1])
+                        .toolbar_buttons::<ToolbarItem>(&[
+                            &[
+                                RichEditorTool::Bold.into(),
+                                RichEditorTool::Italic.into(),
+                                RichEditorTool::Strike.into(),
+                                RichEditorTool::Code.into(),
+                                RichEditorTool::Highlight.into(),
+                                RichEditorTool::Small.into(),
+                                RichEditorTool::Link.into(),
+                            ],
+                            &[
+                                ToolbarButtonGroup::new(
+                                    "Heading",
+                                    [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
+                                )
+                                .textual_buttons()
+                                .into(),
+                                RichEditorTool::Lead.into(),
+                            ],
+                            &[
+                                RichEditorTool::Blockquote.into(),
+                                RichEditorTool::CodeBlock.into(),
+                                RichEditorTool::BulletList.into(),
+                                RichEditorTool::OrderedList.into(),
+                            ],
+                            &[
+                                RichEditorTool::Table.into(),
+                                RichEditorTool::Grid.into(),
+                                RichEditorTool::Details.into(),
+                                RichEditorTool::AttachFiles.into(),
+                            ],
+                            &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
+                        ])
+                        .floating_toolbars([
+                            (
+                                RichEditorNode::Table,
+                                &[
+                                    RichEditorTool::TableAddColumnAfter,
+                                    RichEditorTool::TableDeleteColumn,
+                                    RichEditorTool::TableAddRowAfter,
+                                    RichEditorTool::TableDeleteRow,
+                                    RichEditorTool::TableToggleHeaderRow,
+                                    RichEditorTool::TableDelete,
+                                ][..],
+                            ),
+                            (
+                                RichEditorNode::Grid,
+                                &[
+                                    RichEditorTool::GridAddColumnAfter,
+                                    RichEditorTool::GridDeleteColumn,
+                                    RichEditorTool::GridDelete,
+                                ][..],
+                            ),
+                        ])
+                        .min_height("20rem")
+                        .resizable_images()
                         .file_attachments_disk("local")
                         .file_attachments_directory("posts")
                         .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
@@ -475,6 +532,12 @@ impl PostResource {
                 QueryFilter::new("mine").label("My posts").toggle(),
             ))
             .filters_layout(FiltersLayout::AboveContent)
+            // The six filters in two rows of three on a desk's screen, under the search and Columns.
+            .filters_form_columns(Breakpoints {
+                sm: Some(2),
+                lg: Some(3),
+                ..Breakpoints::default()
+            })
             .searchable((Post::id, Post::slug))
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
