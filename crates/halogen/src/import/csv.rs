@@ -26,6 +26,7 @@ pub(crate) fn read(bytes: &[u8], header_offset: usize, caps: Caps) -> Result<Vec
             '"' if quoted && chars.peek() == Some(&'"') => {
                 cell.push('"');
                 chars.next();
+                caps.check_cell(&cell, rows.len())?;
             }
             '"' if quoted => quoted = false,
             '"' if cell.is_empty() => quoted = true,
@@ -192,5 +193,7 @@ mod tests {
         assert_eq!(read(b"a,b,c,d", 0, caps), Err(Refused::TooManyColumns));
         assert_eq!(read(&b",".repeat(16 << 20), 0, caps), Err(Refused::TooManyColumns));
         assert_eq!(read(b"a\nnine char", 0, caps), Err(Refused::CellTooLong(2)));
+        let quotes = format!("a\n\"{}\"", "\"\"".repeat(9));
+        assert_eq!(read(quotes.as_bytes(), 0, caps), Err(Refused::CellTooLong(2)));
     }
 }
