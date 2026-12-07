@@ -1,12 +1,15 @@
 //! A staff member's Contact details page, beside their profile: the editors keep a colleague's
 //! address and time zone current, writers their own, and a moderator, who opens no staff record, sees
-//! none of it.
+//! none of it. A save from either page that another save overtook writes nothing.
 
 use app::admin::pages::{Contact, ContactDetailsPage};
+use app::admin::resources::StaffResource;
 use app::models::{Role, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
+use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 use crate::support::staff;
 
@@ -131,5 +134,95 @@ async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application)
         .await
         .assert_forbidden();
     assert_eq!(User::find_or_fail(author.id).await?.email, author.email);
+    Ok(())
+}
+
+/// The version of the record that `page` shows `user`: the form's `record.version`.
+async fn version_on(user: &User, page: TestRequest) -> Value {
+    page.acting_as(user)
+        .await
+        .assert_halogen()
+        .prop("record.version")
+        .cloned()
+        .expect("the form's record has a version")
+}
+
+#[laravel::test]
+async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let colleague = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    let page = format!("/admin/staff/{}/contact-details", author.id);
+    let opened = version_on(&editor, app.halogen().record_page::<ContactDetailsPage>(author.id)).await;
+    let profile = version_on(&colleague, app.halogen().edit::<StaffResource>(author.id)).await;
+    assert_eq!(opened, profile, "both pages show the record's one version");
+
+    // A colleague moves the writer to another address on the profile first.
+    app.halogen()
+        .update::<StaffResource>(
+            author.id,
+            FormData::new()
+                .set(User::name, &author.name)
+                .set(User::email, "moved@theforge.dev")
+                .set(User::role, Role::Author)
+                .version(profile),
+        )
+        .acting_as(&colleague)
+        .await
+        .assert_redirect();
+
+    // The editor's save from the page that opened before writes nothing, and the page merges the address.
+    let current = version_on(&editor, app.halogen().record_page::<ContactDetailsPage>(author.id)).await;
+    app.halogen()
+        .submit_record_page::<ContactDetailsPage>(
+            author.id,
+            contact("desk@theforge.dev", Some("Asia/Tokyo")).version(opened),
+        )
+        .acting_as(&editor)
+        .from(&page)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Pages/Show")
+        .flash("conflict.version", &current)
+        .flash("conflict.theirs.email", "moved@theforge.dev")
+        .missing_flash("toasts");
+    let kept = User::find_or_fail(author.id).await?;
+    assert_eq!(
+        (kept.email.as_str(), kept.timezone.as_deref()),
+        ("moved@theforge.dev", None)
+    );
+
+    // The merged save, from the current version, goes through, which leaves the profile opened before it stale.
+    app.halogen()
+        .submit_record_page::<ContactDetailsPage>(
+            author.id,
+            contact("moved@theforge.dev", Some("Asia/Tokyo")).version(current.clone()),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    assert_eq!(
+        User::find_or_fail(author.id).await?.timezone.as_deref(),
+        Some("Asia/Tokyo")
+    );
+    app.halogen()
+        .update::<StaffResource>(
+            author.id,
+            FormData::new()
+                .set(User::name, "Renamed")
+                .set(User::email, "moved@theforge.dev")
+                .set(User::role, Role::Author)
+                .version(current),
+        )
+        .acting_as(&colleague)
+        .from(&app.halogen().edit_url::<StaffResource>(author.id))
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.timezone", "Asia/Tokyo");
+    assert_eq!(User::find_or_fail(author.id).await?.name, author.name);
     Ok(())
 }
