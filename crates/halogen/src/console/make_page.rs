@@ -15,13 +15,18 @@ use crate::renderer::PanelRenderer;
 pub(crate) enum Kind {
     /// A schema page, which lays out its form in Rust.
     Schema,
+    /// A schema page whose form `mount` fills and `submit` saves.
+    Form,
+    /// A schema page whose entries show what `mount` reads.
+    ReadOnly,
     /// A `CustomPage`, which a component of the host's asset module renders.
     Custom,
     /// The user's profile: a schema page of their name and email.
     Profile,
 }
 
-/// Create a page of the panel: a schema page, or with `--custom`, a page that a component of the host's
+/// Create a page of the panel: a schema page and its test, with `--form` one that edits its data and
+/// with `--read-only` one that shows it, or with `--custom`, a page that a component of the host's
 /// asset module renders, written for the panel's renderer, or with `--element` too, as a custom
 /// element, which every renderer hosts.
 #[command("make:halogen-page")]
@@ -29,6 +34,12 @@ pub async fn make_page(
     renderer: Inject<PanelRenderer>,
     /// The page, such as `Settings` or `Reports`.
     name: String,
+    /// Make a schema page whose form `mount` fills and `submit` saves.
+    #[arg(long, conflicts_with_all = ["read_only", "custom", "profile"])]
+    form: bool,
+    /// Make a schema page whose entries show what `mount` reads, with no submit.
+    #[arg(long, conflicts_with_all = ["custom", "profile"])]
+    read_only: bool,
     /// Make a custom page, which a component of the host's asset module renders with typed props.
     #[arg(long, conflicts_with = "profile")]
     custom: bool,
@@ -43,9 +54,11 @@ pub async fn make_page(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    let kind = match (custom, profile) {
-        (true, _) => Kind::Custom,
-        (_, true) => Kind::Profile,
+    let kind = match (form, read_only, custom, profile) {
+        (true, ..) => Kind::Form,
+        (_, true, ..) => Kind::ReadOnly,
+        (.., true, _) => Kind::Custom,
+        (.., true) => Kind::Profile,
         _ => Kind::Schema,
     };
     let module = match element {
@@ -58,9 +71,9 @@ pub async fn make_page(
     report(console, made)
 }
 
-/// Writes `src/admin/pages/<name>.rs` under the project at `base`, with its component for a
-/// [`Kind::Custom`] page from the renderer's template or the custom element's, registered in
-/// `module`, and adds it to the panel.
+/// Writes `src/admin/pages/<name>.rs` under the project at `base`, with the test of a schema page, or
+/// the component of a [`Kind::Custom`] page from the renderer's template or the custom element's,
+/// registered in `module`, and adds it to the panel.
 pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: bool) -> Result<Vec<Note>, String> {
     let custom = kind == Kind::Custom;
     let studly = name.studly();
@@ -72,7 +85,16 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     let project = Project { base };
     let file = format!("src/admin/pages/{snake}.rs");
     let component = module.file("pages", &kebab);
-    for file in std::iter::once(&file).chain(custom.then_some(&component)) {
+    let test_stub = match kind {
+        Kind::Schema | Kind::ReadOnly => Some("page.test.rs.stub"),
+        Kind::Form => Some("page.form.test.rs.stub"),
+        Kind::Custom | Kind::Profile => None,
+    };
+    let test = test_stub.map(|_| format!("tests/{snake}_page.rs"));
+    for file in [Some(&file), custom.then_some(&component), test.as_ref()]
+        .into_iter()
+        .flatten()
+    {
         project.refuse_existing(file, force)?;
     }
 
@@ -86,26 +108,37 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     let values = [
         ("page", page.as_str()),
         ("name", base_name),
+        ("snake", &snake),
         ("kebab", &kebab),
         ("title", &title),
         ("tag", &tag),
         ("types", &types),
         ("props", &props),
     ];
-    let code = match kind {
-        Kind::Schema => render(&project.stub("page.rs.stub"), &values),
-        Kind::Custom => render(&project.stub("page.custom.rs.stub"), &values),
-        Kind::Profile => render(&project.stub("page.profile.rs.stub"), &values),
+    let stub = match kind {
+        Kind::Schema => "page.rs.stub",
+        Kind::Form => "page.form.rs.stub",
+        Kind::ReadOnly => "page.read-only.rs.stub",
+        Kind::Custom => "page.custom.rs.stub",
+        Kind::Profile => "page.profile.rs.stub",
     };
-    project.write(&file, &code)?;
+    project.write(&file, &render(&project.stub(stub), &values))?;
     notes.push(Note::Done(format!("Created {file}.")));
+    if let (Some(test), Some(stub)) = (&test, test_stub) {
+        project.write(test, &render(&project.stub(stub), &values))?;
+        notes.push(Note::Done(format!("Created {test}.")));
+    }
 
     let pages = "src/admin/pages/mod.rs";
     let source = project.read(pages).unwrap_or_default();
-    project.write(pages, &edit::add_module(&source, &snake, &page))?;
+    let exported = match kind {
+        Kind::Form | Kind::ReadOnly => format!("{{{base_name}, {page}}}"),
+        _ => page.clone(),
+    };
+    project.write(pages, &edit::add_module(&source, &snake, &exported))?;
     let admin = "src/admin/mod.rs";
     let call = match kind {
-        Kind::Schema => format!(".page::<pages::{page}>()"),
+        Kind::Schema | Kind::Form | Kind::ReadOnly => format!(".page::<pages::{page}>()"),
         Kind::Custom => format!(".custom_page::<pages::{page}>()"),
         Kind::Profile => format!(".profile::<pages::{page}>()"),
     };
@@ -136,7 +169,7 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         module.register(&project, "registerHalogenPage", base_name, &tag, &component, &mut notes)?;
         notes.push(Note::Warn(match module {
             Module::Extensions(_) => format!(
-                "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts, and build {EXTENSIONS}."
+                "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts, and `npm run build:halogen` to build {EXTENSIONS}."
             ),
             Module::Elements => format!(
                 "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts. {ELEMENTS} registers \
@@ -213,9 +246,14 @@ mod tests {
         );
         let admin = project.read("src/admin/mod.rs");
         assert!(admin.contains("pub mod pages;"), "{admin}");
-        assert!(admin.contains(
-            "        .resource::<resources::UserResource>()\n        .custom_page::<pages::SalesReportsPage>()\n}"
-        ));
+        // The page, and the module that registers its component.
+        assert!(
+            admin.contains(
+                "        .resource::<resources::UserResource>()\n        .custom_page::<pages::SalesReportsPage>()\n        \
+                 .asset_module(halogen::AssetModule::new::<support::renderer::Fixture>(\n"
+            ),
+            "{admin}"
+        );
         // The renderer's template, in its extension.
         let component = project.read("resources/js/halogen/pages/sales-reports.js");
         assert!(component.contains("The `SalesReports` page."), "{component}");
@@ -268,11 +306,15 @@ mod tests {
             )
         );
         assert!(!project.0.join(EXTENSIONS).exists());
+        let admin = project.read("src/admin/mod.rs");
         assert!(
-            notes
-                .iter()
-                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains("CustomElements")))
+            admin.contains(
+                "        .custom_page::<pages::SalesReportsPage>()\n        \
+                 .asset_module(halogen::AssetModule::new::<halogen::CustomElements>(\n"
+            ),
+            "{admin}"
         );
+        assert!(!notes.iter().any(|note| matches!(note, Note::Snippet(..))), "{notes:?}");
     }
 
     #[test]
@@ -297,6 +339,11 @@ mod tests {
                 .contains(".page::<pages::SettingsPage>()")
         );
         assert!(!project.0.join(EXTENSIONS).exists());
+        let test = project.read("tests/settings_page.rs");
+        assert!(test.contains("use app::admin::pages::SettingsPage;\n"), "{test}");
+        assert!(test.contains("async fn the_settings_page_opens("), "{test}");
+        assert!(test.contains(".page::<SettingsPage>()"), "{test}");
+        assert!(test.contains(r#".equals("page.title", "Settings");"#), "{test}");
         assert_eq!(
             make(
                 &project.0,
@@ -308,6 +355,86 @@ mod tests {
             .unwrap_err(),
             "src/admin/pages/settings.rs already exists. Pass --force to overwrite it."
         );
+    }
+
+    #[test]
+    fn a_form_page_has_its_data_a_field_mount_submit_and_a_test() {
+        let project = Scratch::new("form");
+
+        let renderer = PanelRenderer::of::<Fixture>();
+        let notes = make(
+            &project.0,
+            &Module::Extensions(&renderer),
+            "Newsletter",
+            Kind::Form,
+            false,
+        )
+        .unwrap();
+
+        let page = project.read("src/admin/pages/newsletter.rs");
+        assert!(
+            page.contains("pub struct Newsletter {\n    pub title: String,\n}"),
+            "{page}"
+        );
+        assert!(page.contains("impl NewsletterPage {"), "{page}");
+        assert!(page.contains("TextInput::new(Newsletter::title).required()"), "{page}");
+        assert!(page.contains("async fn mount(_user: &User) -> laravel::Result<Newsletter> {"));
+        assert!(page.contains("async fn submit(_user: &User, _data: Newsletter) -> laravel::Result<ActionResult> {"));
+        assert_eq!(
+            project.read("src/admin/pages/mod.rs"),
+            "mod newsletter;\n\npub use newsletter::{Newsletter, NewsletterPage};\n"
+        );
+        let test = project.read("tests/newsletter_page.rs");
+        assert!(
+            test.contains("use app::admin::pages::{Newsletter, NewsletterPage};\n"),
+            "{test}"
+        );
+        assert!(test.contains(r#".equals("record.title", "Newsletter");"#), "{test}");
+        assert!(
+            test.contains(r#".submit::<NewsletterPage>(FormData::new().set(Newsletter::title, "Newsletter"))"#),
+            "{test}"
+        );
+        assert!(
+            test.contains(r#".assert_notified(Status::Success, "Saved.");"#),
+            "{test}"
+        );
+        assert!(!test.contains("{{"), "{test}");
+        assert!(notes.contains(&Note::Done("Created tests/newsletter_page.rs.".into())));
+        assert!(!project.0.join(EXTENSIONS).exists());
+        assert_eq!(
+            make(
+                &project.0,
+                &Module::Extensions(&renderer),
+                "Newsletter",
+                Kind::Form,
+                false
+            )
+            .unwrap_err(),
+            "src/admin/pages/newsletter.rs already exists. Pass --force to overwrite it."
+        );
+    }
+
+    #[test]
+    fn a_read_only_page_shows_its_data_with_no_submit() {
+        let project = Scratch::new("read-only");
+
+        let renderer = PanelRenderer::of::<Fixture>();
+        make(
+            &project.0,
+            &Module::Extensions(&renderer),
+            "Usage",
+            Kind::ReadOnly,
+            false,
+        )
+        .unwrap();
+
+        let page = project.read("src/admin/pages/usage.rs");
+        assert!(page.contains("TextEntry::new(Usage::title)"), "{page}");
+        assert!(page.contains("async fn mount(_user: &User) -> laravel::Result<Usage> {"));
+        assert!(!page.contains("submit"), "{page}");
+        let test = project.read("tests/usage_page.rs");
+        assert!(test.contains("async fn the_usage_page_opens("), "{test}");
+        assert!(!test.contains(".submit::<"), "{test}");
     }
 
     #[test]
