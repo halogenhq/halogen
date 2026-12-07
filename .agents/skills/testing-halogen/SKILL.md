@@ -59,8 +59,8 @@ Rust 2024's rustdoc compiles every doctest it may merge as one crate first and f
 - **The fixture renderer** proves that `halogen` assumes nothing of React. `halogen`'s tests boot a panel with it and serve its bundle at `/vendor/halogen-fixture/`. They check the root view and an import map that holds Halogen's neutral specifiers and the fixture's alone, and a boot that fails and names its cause without a renderer, with a renderer of another schema version, and with a bundle that lacks a contract file. A custom page's header actions are tested there as well, on an element's page and on a renderer's page, and so is a home other than a dashboard (`tests/dashboards.rs`). The fixture's bundle changes only when the contract does.
 - **`@halogenhq/conformance`** is framework-free, after Refine's `@refinedev/ui-tests`. A renderer binds it in one Vitest file, `packages/react/src/corpus.test.tsx` for React, which hands `runCorpus` and `runElements` its `mount`: the components that its pages draw a scene with, whether a form, an infolist, a list page, a dashboard's widgets, a render hook or a custom page. Both suites click through `@testing-library/dom`'s `fireEvent`, and fail on a console error or on an axe violation at WCAG 2.2 A or AA.
 - **What a case queries.** A case finds what the page shows by role, by label or by text. Where a hook of the renderer contract is itself what the case checks, it queries the `data-halogen-*` attribute together with the element's whole text, as `chart-widgets.json` finds each label of a chart's category axis by `data-halogen-chart-labels`. `crates/halogen-schema/src/corpus.rs` refuses any other kind of query.
-- **`runCorpus`** registers a test for every case of every corpus version, so that a renderer keeps drawing schema N-1, and checks that the renderer pins its lucide package to the schema's icon release (`LUCIDE_VERSION`).
-- **`runElements`** checks every kind against the element contract of `packages/core/src/elements.ts`. A field's label names the element's control, its value arrives as a property, `halogen-change` writes the form's value, and leaving the element (`focusout`) sends a live field's state. A column's and an entry's value show, and a widget's and a render hook's props arrive. A page's `halogen-layout` sets its title, and its header shows the actions of its props, whose modal opens and runs.
+- **`runCorpus`** registers one test per case of every corpus version, which keeps a renderer drawing schema N-1, and checks that the renderer's lucide package is pinned to the icon release that the schema names (`LUCIDE_VERSION`).
+- **`runElements`** holds every kind to the element contract of `packages/core/src/elements.ts`. For a field: its label names the element's control, its value arrives as a property, `halogen-change` writes the form's value, and `focusout` sends a live field's state. For a column and an entry, the value shows; for a widget and a render hook, the props arrive. For a page, `halogen-layout` sets the title, and the header shows the actions of its props, whose modal opens and runs.
 - **A renderer's own tests.** Vitest in `packages/react` covers what the renderer adds beyond the corpus. A component that loads from a chunk of its own, such as a lazy control, layout, entry, form action or part of a list, is awaited with a `findBy*` query before the test reads it, so the test passes alone and after another test has already loaded the chunk.
 - **The neutrality gate** fails on the words `react`, `tsx`, `jsx`, `vue` or `svelte` in `halogen`'s sources, tests, views, messages and `Cargo.toml`, in `halogen-schema`, `halogen-macros`, `packages/core` and `packages/conformance`, and on a UI framework among the dependencies of core or of the conformance package, where oxlint's `no-restricted-imports` also refuses a framework import. Test data in those places picks other words.
 
@@ -79,15 +79,15 @@ The demo is The Forge, the reference app (`AGENTS.md`, Demo). `examples/demo/REA
   - the saved views in `saved_views.rs` of `tests/posts`, for the views that editors share, and of `tests/comments`, for a moderator's private and default views;
   - the exports and imports in `export.rs` and `import.rs` of `tests/posts` and `tests/audience`, and the dashboards in `tests/pages/dashboard.rs`;
   - what the boot refuses, such as a cursor-paginated table sorted or grouped by a column that holds NULL, in `tests/panel/boot_check.rs`.
-- `tests/smoke` walks every resource that the staff run through `assert_resource_smoke`, as the `Role` that runs it, and refused to the roles that its policy keeps out. A resource that the demo gains joins it.
-- `tests/install.rs` runs `halogen:install` and the generators of `halogen-react`, `make:halogen-theme` among them, on the skeleton in `tests/fixtures`.
-- `tests/panel/plugins.rs` runs `assert_plugin_conforms` on the Redirects plugin with `React`. The plugin's notice is a custom element, so it conforms under every renderer.
+- `tests/smoke` runs `assert_resource_smoke` over every resource that the staff work with, as the `Role` that works with it, and checks that the roles its policy keeps out are refused. Each resource that the demo gains is added to it.
+- `tests/install.rs` runs `halogen:install` and the generators of `halogen-react`, `make:halogen-theme` included, against the skeleton in `tests/fixtures`.
+- `tests/panel/plugins.rs` holds the Redirects plugin to `assert_plugin_conforms` with `React`. Its notice is a custom element, which makes it conform under any renderer.
 - A feature's test sits on the record where the coverage map places the feature, in that area's crate, and `halogen-components` explains how to find a place or add one. The first test to use a `halogen::testing` helper adds it to the "Test helpers" table.
 - A resource defined in a test is only ever a fixture of misuse that must fail at boot, a hostile configuration, a race or a security opt-out; everything else belongs in the domain. What the demo has no honest place for yet is tested in `halogen` itself: a custom page's header actions in `tests/custom_page_actions.rs`, and a `TableSource`, whose page waits for tables on custom pages, in the unit tests of `src/table/source.rs`.
 
 ### Databases and engines
 
-- The feature tests need `DATABASE_URL`, a PostgreSQL URL unless a Cargo feature picks another driver.
+- `DATABASE_URL` must be set for the feature tests, to a PostgreSQL URL unless a Cargo feature chooses another driver.
 - `refresh_database` gives each test a database of its own (`<name>_1`, `<name>_2`, …), so the tests run in parallel and never touch the database that `DATABASE_URL` names. On SQLite, each test builds an in-memory database instead, because file copies lock each other in parallel (U31).
 - A test that checks an order or a search result holds on every engine. NULLs sort last everywhere, MySQL and MariaDB compare text under a collation that ignores accents and case, and SQLite folds ASCII case alone (D41). The dashboard's chart trends are tested on every engine, since each buckets its dates in SQL of its own, and a list's grouping, cursor paging and saved views hold on all four.
 
@@ -109,14 +109,14 @@ The demo is The Forge, the reference app (`AGENTS.md`, Demo). `examples/demo/REA
 ### Assertions
 
 - `assert_halogen()` on one of Halogen's own pages reads its props as the props type of its `PageComponent` and denies unknown keys, so a prop renamed on either side fails the test that reads the page. A custom page's own props go unchecked.
-- Where `AssertableHalogenPage` has a typed helper, it wins over `equals` on a prop path:
+- A typed helper of `AssertableHalogenPage`, where one exists, is preferred to `equals` on a prop path:
   - `.resource::<PostResource>()` types the page by its resource, for `.assert_table_column_exists(Post::title)` and `.assert_has_form_errors([Post::title])`;
   - an action's assertions are typed by the action: `assert_record_action_disabled::<MarkAsSpam>(id, Some(..))`, `assert_page_action_visible::<PurgeCache>()` on a schema page, a custom page or a dashboard, and `assert_action_halted()`;
   - a widget's are typed by the widget, on whichever page places it: `assert_widget_visible`, `assert_widget_hidden`, and `widget_data::<PostsPerWeek>().await`, its data typed by its content;
   - a list's saved views read as the schema's types: `saved_views()` gives the menu's `SavedViews` (its `views` and `can_share`), `saved_view(name)` one `SavedView` with its `id`, `state`, `shared`, `is_default` and `is_own`, and `assert_saved_view_missing(name)` checks that the user may not apply it.
 - `equals`, `has_count` and `missing` cover what no helper does, such as a component's own props, `panel.timezone`, a list's `groups`, `query.group`, `query.sort` and `query.searchColumns`, a custom filter's `filterIndicators`, and `resource.table.infiniteScroll` or `resource.table.clientSide`.
 - `assert_schema_snapshot::<PostResource>(&user, role)` pins a resource's form and table as one role sees them.
-- An async feature, such as write events, broadcasts or queued work, is asserted through its fake-based helper: `assert_write_event`, `assert_security_event`, `assert_database_notification_sent`, `assert_export_queued` and `assert_import_queued`.
+- An async feature, such as write events, broadcasts or queued work, is checked through its fake-based helper: `assert_write_event`, `assert_security_event`, `assert_database_notification_sent`, `assert_export_queued` or `assert_import_queued`.
 - A failed assertion prints the page's status, message, component and URL first; read those lines before the props.
 
 ### Time and data
@@ -131,10 +131,10 @@ The demo is The Forge, the reference app (`AGENTS.md`, Demo). `examples/demo/REA
 
 ### Running
 
-- Run against a database made for the run, never one that the maintainer or another agent uses, on a free port from 8001 up, which `E2E_PORT` sets.
+- Use a database created for the run, never one that the maintainer or another agent works in, and a free port from 8001 up, set through `E2E_PORT`.
 - `DATABASE_URL` must be in the environment: the config refuses to start the demo without it, so a run never empties the database of `.env`. Build the demo with the engine's feature first.
 - The config runs `migrate:fresh --seed --force`, serves the demo with `QUEUE_CONNECTION=sync` and no Node on its `PATH`, and writes the server's stderr, where the `log` mailer leaves its links, to `SERVER_LOG`. `BASE_URL` points the scenarios at a demo that already serves instead, which needs a fresh seed and its stderr in `SERVER_LOG`.
-- The demo serves the bundle that `halogen-react` embeds from `crates/halogen-react/dist`, with its own compiled theme in place of the renderer's stylesheet. A scenario sees a change to `packages/core` or `packages/react` only after `npm run build`, `npm --prefix examples/demo run build:theme` and a build of the demo.
+- The demo serves the bundle embedded in `halogen-react` from `crates/halogen-react/dist`, and its own compiled theme instead of the renderer's stylesheet. A change to `packages/core` or `packages/react` reaches a scenario only after `npm run build`, `npm --prefix examples/demo run build:theme` and a rebuild of the demo.
 
 ### A project per renderer
 
@@ -146,53 +146,53 @@ The demo is The Forge, the reference app (`AGENTS.md`, Demo). `examples/demo/REA
 Each renderer keeps its baselines under `__screenshots__/{projectName}/`, React's in `__screenshots__/react/`. `--project=react` runs both of a renderer's projects; write it with `=`, since a bare `--project` takes the file filters after it as project names. A file filter picks the project too, so `npx playwright test visual.spec.ts` runs the screenshots alone.
 
 - A scenario about one renderer's internals carries that renderer's ID as a tag, `{ tag: '@react' }`, and the other renderers' projects leave it out through `grepInvert`. Every other scenario runs in every renderer's project, the axe checks and the scenarios of the `data-halogen-*` hooks included, and so does the Redirects notice, a custom element.
-- The `renderer` fixture of `support.ts` hands a scenario its project's renderer ID, for paths such as `/vendor/halogen-${renderer}/`.
+- `support.ts`'s `renderer` fixture gives a scenario the renderer ID of its project, for paths such as `/vendor/halogen-${renderer}/`.
 
 ### Screenshots
 
-The screenshots run first, on the seed as it stands. They cover the login and forgot-password pages, the dashboard with its Days and Section filters, its stats with their comparisons and links and its pending comments' table, the posts list with its grid of filters and its stacked weekly chart, the post form with its rich editor's toolbar, post 1's View page with its Preview action, the subscribers list, the Publish modal and the delete confirmation, in light and dark mode, at 390 and 834 px with touch and at 1440 px.
+The screenshots come first in a run, on the untouched seed. In light and dark mode, at 390 and 834 px with touch and at 1440 px, they show the login and forgot-password pages; the dashboard with its Days and Section filters, its stats' comparisons and links, and its table of pending comments; the posts list with its filters' grid and its stacked weekly chart; the post form with its rich editor's toolbar; post 1's View page with its Preview action; the subscribers list; the Publish modal; and the delete confirmation.
 
 Before each comparison, `settle` waits for the page's deferred props, scrolls every part that still shows a skeleton into view, since a chart and a relation manager load once they are shown, and scrolls back to the top once none is left. The seed dates its records from the day of the run, so whatever shows a date or follows the calendar would change the images from one day to the next:
 
 - each `<time>` is masked, and `visual.css` holds it at one width, so the mask covers the same box and the layout around it keeps still;
 - the audience's monthly growth and the month's writer fees are masked;
-- a chart's axis labels are hidden rather than masked, because a mask's box would follow their width and so the day of the run: `visual.css` sets `visibility: hidden` on the renderer contract's `data-halogen-chart-labels` hook, which every renderer puts on each label of a chart's category axis, and which keeps their room. The daily and weekly charts count back from the day of the run, so their marks stay in the images.
+- a chart's axis labels are hidden instead of masked, since a mask's box would take their width and with it the day of the run: `visual.css` gives `visibility: hidden` to the renderer contract's `data-halogen-chart-labels` hook, which every renderer sets on each label of a chart's category axis, so the labels keep their room. The daily and weekly charts count back from the day of the run, which keeps their marks in the images.
 
-A modal is compared alone, without the page behind it. The zone is UTC, the locale US English and motion reduced, so the charts draw at once, and the context bypasses the CSP, which would refuse the style element that applies `visual.css` (`csp.spec.ts` covers the policy).
+Modals are compared on their own, without the page behind them. The browser runs in UTC, in US English and with reduced motion, which makes the charts draw at once, and the context bypasses the CSP, which would otherwise refuse the style element that applies `visual.css` (the policy has `csp.spec.ts`).
 
 A change meant to alter the look takes the baselines again with `npx playwright test visual.spec.ts --update-snapshots`, or React's alone with `--project=react`, and every image is looked at before it is committed. A move of code that changes nothing visible leaves every baseline as it was.
 
 ### Selectors and the lint
 
-- Find elements by role, label and text (`getByRole`, `getByLabel`, `getByText`), as a user and assistive technology do. A `data-halogen-*` hook is a selector only where the hook itself is what the scenario checks. Never use `data-slot`, a lucide class, an element name or any other CSS selector: each belongs to one renderer's markup.
+- Elements are found by role, label and text (`getByRole`, `getByLabel`, `getByText`), the way a user and assistive technology find them. A `data-halogen-*` hook serves as a selector only where the scenario checks the hook itself. `data-slot`, lucide classes, element names and every other CSS selector are off limits, since each belongs to one renderer's markup.
 - `eslint-plugin-playwright`'s `playwright/no-raw-locators` enforces this through oxlint's JS plugins (`jsPlugins` in `examples/demo/e2e/.oxlintrc.json`), in the E2E workspace's `check`, and so in the root `npm run check` and in CI. The hooks it allows are listed beside the rule; a hook that a scenario needs joins that list, and the rule is never disabled in a file.
-- `support.ts` holds the finders by role that several scenarios share: `navigation(page)`, the sidebar's navigation; `toast(page, text)`, a toast in the region of toasts; `records(table)`, the rows of a table's records; `columnHeaders(table)`, the headers under a table's column groups; and `cards(page, name)`, the cards of a list that shows its records as cards.
+- `support.ts` shares the finders by role that several scenarios use: `navigation(page)` for the sidebar's navigation, `toast(page, text)` for a toast in the toasts' region, `records(table)` for a table's record rows, `columnHeaders(table)` for the headers under a table's column groups, and `cards(page, name)` for the cards of a list that shows its records as cards.
 
 ### Writing a scenario
 
-- The scenarios share one seed and run one at a time. A scenario reads the seed's records, creates what it changes under names unique to the run (the `run` fixture), counts from what it read, and saves a seeded record only unchanged, so the set passes in any order. Data that a scenario needs belongs in the deterministic seed, where the domain explains it.
-- Each scenario opens with a comment on what it covers and what it changes.
-- `support.ts` holds `test` with its `errors`, `run` and `renderer` fixtures, `expect`, `logIn`, the finders above and `audit`:
+- All scenarios share one seed and run in sequence. Each reads the seed's records, creates whatever it changes under names unique to the run (the `run` fixture), counts from what it read, and leaves every seeded record as it found it, so the set passes in any order. Data that a scenario depends on goes in the deterministic seed, where the domain accounts for it.
+- A scenario starts with a comment that says what it covers and what it changes.
+- `support.ts` exports `test`, with its `errors`, `run` and `renderer` fixtures, as well as `expect`, `logIn`, the finders above and `audit`:
   - the `errors` fixture fails a test on any console error, uncaught exception or request to a Vite dev server, and a test allows the errors that it causes on purpose with `errors.allow(/…/)`;
   - `audit` runs axe against WCAG 2.2 A and AA, the target-size rule among them, and fails on serious or critical findings. axe opens a page of its own, so audit the pages of a `browser.newContext()` and never those of `browser.newPage()`.
-- A chart, a relation manager and a View page's lazy entries load once they scroll into view, so a scenario scrolls the widget's region into view (`scrollIntoViewIfNeeded`) before it waits for the drawing, as `dashboard.spec.ts` does.
-- axe has no rule for non-text contrast, so `accessibility.spec.ts` measures every field's boundary and every focus ring at 3:1, and every control's target at 24 px, or 44 px under a coarse pointer.
-- A Vietnamese user's panel speaks Vietnamese, so a scenario that logs one in reads its labels from `examples/demo/resources/lang/halogen/vi.json`.
-- A failed scenario leaves its trace in `test-results/` (`npx playwright show-trace`), and a failed screenshot leaves the expected, actual and diff images beside it.
+- Charts, relation managers and a View page's lazy entries load only once they scroll into view, so a scenario brings the widget's region into view (`scrollIntoViewIfNeeded`) before waiting for it to draw, as `dashboard.spec.ts` does.
+- Since axe has no rule for non-text contrast, `accessibility.spec.ts` measures each field's boundary and each focus ring at 3:1, and each control's target at 24 px, or 44 px under a coarse pointer.
+- A Vietnamese user sees the panel in Vietnamese, so a scenario that logs one in takes its labels from `examples/demo/resources/lang/halogen/vi.json`.
+- A failing scenario leaves a trace in `test-results/` (open it with `npx playwright show-trace`), and a failing screenshot leaves the expected, actual and diff images next to it.
 
 ## Safety
 
-The maintainer works on this machine alongside the agents (`AGENTS.md`, Working on the repo).
+The maintainer works on the same machine as the agents (`AGENTS.md`, Working on the repo).
 
-- Stop only what you started. `~/Workspaces/laravel-rust` may run `npm run dev` on port 8000 under `concurrently --kill-others`, where killing one process kills them all.
+- Stop only processes that you started. `~/Workspaces/laravel-rust` may be running `npm run dev` on port 8000 under `concurrently --kill-others`, where killing any one process kills them all.
 - Write only to databases that you created, such as a `halogen_demo` of your own or one named for your E2E run, and never to `laravel`.
 
 ## Lane checklist
 
-1. Unit tests for the pure logic, and a compile-fail case for every type bound that the lane adds.
-2. A feature test in the demo's domain area for each behaviour, with its denials and invalid input. A behaviour of the renderer contract that the demo has no place for gets a test with the fixture renderer among `halogen`'s tests.
-3. An async feature ships with its fake-based assertion in `halogen::testing` (D35), and a feature that a page shows ships with the typed assertion that a host's test needs for it.
-4. A component or a page that a renderer draws passes the corpus or the element cases through `@halogenhq/conformance`, with Vitest for what the renderer adds.
-5. An E2E scenario, or a step in one, for behaviour that the browser decides, found by role, label and text, and the baselines taken again for a change of look.
+1. Unit tests for the pure logic, and a compile-fail case for each type bound that the lane introduces.
+2. For each behaviour, a feature test in the demo's domain area, denials and invalid input included. A behaviour of the renderer contract with no place in the demo is tested with the fixture renderer, among `halogen`'s own tests.
+3. Each async feature ships with its fake-based assertion in `halogen::testing` (D35), and each feature that a page shows ships with the typed assertion that a host's test will need for it.
+4. Every component or page that a renderer draws passes the corpus or the element cases of `@halogenhq/conformance`, and Vitest covers what the renderer adds.
+5. For behaviour that the browser decides, an E2E scenario or a step in one, finding its elements by role, label and text, and the baselines taken again after a change of look.
 6. The generated schema types, the corpus, the schema snapshots, `crates/halogen-react/dist`, the demo's theme and the doctests are up to date, every Rust sample is marked as its own crate, and the whole suite passes: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`, then `npm run check`, `npm run types:check`, `npm test` and `npm run build` from the root.
-7. The user docs page that owns the feature is rewritten whole (`AGENTS.md`, User docs and skills), and the demo's coverage map gives the feature's place.
+7. The user docs page that owns the feature is rewritten as a whole (`AGENTS.md`, User docs and skills), and the demo's coverage map records where the feature lives.
