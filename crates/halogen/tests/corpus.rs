@@ -44,10 +44,10 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily,
-    FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
-    RecordClick, RelationKey, RelationValue, SelectConstraint, SelectFilter, Split, Stack, Table, TableDensity,
-    TernaryFilter, TextColumn, TextConstraint, TextSize,
+    CheckboxColumn, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection,
+    FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
+    RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Table,
+    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::widgets::{ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue};
 use halogen::{
@@ -3398,6 +3398,45 @@ fn table_counts() -> Vec<Value> {
     ]
 }
 
+fn editable_columns() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            ToggleColumn::new(Post::featured)
+                .on_icon(Icon::Star)
+                .on_color(Color::Success),
+            CheckboxColumn::new(Post::published).without_optimistic(),
+            SelectColumn::new(Post::status)
+                .options([("draft", "Draft"), ("published", "Published"), ("archived", "Archived")])
+                .disable_option_when(|value| value == "archived")
+                .placeholder("No status"),
+            SelectColumn::new(Post::author_id)
+                .label("Author")
+                .options([(3, "Ada"), (4, "Linus")])
+                .searchable_options(),
+            TextInputColumn::new(Post::reading_time).suffix("min").placeholder("0"),
+            TextInputColumn::new(Post::fee)
+                .step(0.01)
+                .prefix("$")
+                .suffix_icon(Icon::Tag)
+                .suffix_icon_color(Color::Gray),
+        ))
+        .to_schema();
+    vec![list(
+        "a switch, a checkbox, a select with a disabled option, a searchable select, and number inputs with affixes",
+        table,
+        posts(),
+        vec![
+            role("switch", "Featured"),
+            role("checkbox", "Published"),
+            role("combobox", "Status"),
+            role("button", "Author"),
+            role("spinbutton", "Reading time"),
+            role("spinbutton", "Fee"),
+        ],
+    )]
+}
+
 fn saved_views() -> Vec<Value> {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::title), TextColumn::new(Post::status).sortable()))
@@ -4186,6 +4225,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "table-counts",
             "A table's total past its count limit, and a search that finds more records than the list reads.",
             table_counts(),
+        ),
+        (
+            "editable-columns",
+            "ToggleColumn, CheckboxColumn, SelectColumn and TextInputColumn.",
+            editable_columns(),
         ),
     ]
 }
