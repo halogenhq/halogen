@@ -50,15 +50,16 @@ A registered panel registers the same commands, with its own renderer, so once t
 
 ### Cargo features
 
-The `halogen` crate has three features, each for a part of Halogen that brings dependencies of its own. All three are on by default:
+The `halogen` crate has four features, each for a part of Halogen that brings dependencies or generated code of its own. The first three are on by default, and `search` is off:
 
 | Feature | What it adds |
 |---|---|
 | `xlsx` | `ExportFormat::Xlsx`, which writes [exports](resources.md#exports-and-imports) as Excel workbooks |
 | `custom-components` | The [fields, columns, entries, pages, widgets and render hooks](plugins.md) whose components are your own, and `halogen::TS`, which types their props |
 | `generators` | `halogen:install`, `halogen:stubs` and every `make:halogen-*` command |
+| `search` | `SearchMode::Engine`, which hands a list's [search](columns.md#search-modes) to the search engine of a `#[model(searchable)]` model, beside laravel-rust's own `search` feature |
 
-An application that wants fewer crates to compile turns the defaults off and names the features it uses. `halogen-react` has no features of its own:
+An application that wants fewer crates to compile turns the defaults off and names the features it uses, and one whose lists search through a search engine adds `search` to them. `halogen-react` has no features of its own:
 
 ```toml
 [dependencies]
