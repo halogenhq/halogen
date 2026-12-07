@@ -67,7 +67,7 @@ npm run build
 
 The repository commits two outputs of `packages/core` and `packages/react`, and CI fails when either differs from what its sources build:
 
-- the renderer's bundle in `crates/halogen-react/dist`, which `npm run build` writes;
+- `crates/halogen-react/dist`, the renderer's bundle, written by `npm run build`;
 - the demo's theme, `examples/demo/public/build/halogen/theme.css`, which `npm --prefix examples/demo run build:theme` compiles from the renderer's stylesheet and The Forge's own components.
 
 The bundle stays within gzip budgets, which `npm --prefix packages/react run size` checks and CI enforces.
@@ -105,7 +105,7 @@ Neither kind is merged with the others. Under the 2024 edition, rustdoc first co
 - **Names** are Filament 6's for the concepts that the two share, spelled the Rust way: constructors are `new`, arguments are typed (`TextInput::new(Post::title)`, `hidden_on(Operation::Edit)`), actions are types (`call_action::<Publish>()`), and no name starts with `get_`. A predicate starts with `is_`, `has_`, `can_` or `should_`, and an opt-out with `without_`.
 - **JSON** is camelCase, with Filament's property names, and query strings are snake_case.
 - **Rust** is lean and formatted at `max_width = 120`, with a comment only where the reason for the code isn't obvious. A change deletes whatever it supersedes, and before 1.0 there are no compatibility aliases.
-- **Frontend code** goes where it belongs: types and logic that need no framework in `@halogenhq/core`, components and hooks in the renderer, and each of Halogen's own pages as a variant of `PageComponent`, with its props type in `halogen-schema`.
+- **Frontend code** sits where its needs put it: types and logic that need no framework in `@halogenhq/core`, components and hooks in the renderer. Each of Halogen's own pages is a variant of `PageComponent`, and `halogen-schema` holds its props type.
 - **Commits** hold one logical change each, under an imperative subject.
 
 [`AGENTS.md`](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and [`docs/roadmap/decisions.md`](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/decisions.md) record these conventions and the decisions behind them.
