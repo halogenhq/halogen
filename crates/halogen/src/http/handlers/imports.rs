@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::owner;
 use crate::http::{PanelUser, throttle};
-use crate::import::{MAX_COLUMNS, QueuedImport, Refused};
+use crate::import::{MAX_COLUMNS, MAX_UNPACKED_RATIO, QueuedImport, Refused};
 use crate::resource::ResourceAbility;
 use crate::schema::Status;
 use crate::{Notification, Panel};
@@ -57,6 +57,10 @@ pub async fn store<U: PanelUser>(
     let refused = |refused: Refused| match refused {
         Refused::Unreadable => invalid("imports.file.unreadable", &[]),
         Refused::TooLarge => invalid("imports.file.too_large", &[("max", &megabytes(max_bytes))]),
+        Refused::TooLargeUnpacked => invalid(
+            "imports.file.too_large_unpacked",
+            &[("max", &megabytes(max_bytes.saturating_mul(MAX_UNPACKED_RATIO)))],
+        ),
         Refused::Empty => invalid("imports.file.empty", &[]),
         Refused::TooManyRows => invalid("imports.file.too_many_rows", &[("max", &importer.max_rows())]),
         Refused::TooManyColumns => invalid("imports.file.too_many_columns", &[("max", &MAX_COLUMNS)]),

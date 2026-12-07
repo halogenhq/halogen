@@ -52,6 +52,9 @@ pub const CHUNK_SIZE: u64 = 100;
 /// The most bytes a file may hold, unless [`ImportAction::max_bytes`] sets another: 20 MiB.
 pub const MAX_BYTES: u64 = 20 << 20;
 
+/// How many times its [`max_bytes`](ImportAction::max_bytes) a workbook's files may unpack to.
+pub const MAX_UNPACKED_RATIO: u64 = 10;
+
 /// The most columns a row of a file may hold.
 pub const MAX_COLUMNS: usize = 200;
 
@@ -64,6 +67,9 @@ pub(crate) enum Refused {
     /// The file is neither CSV nor a workbook, or was cut short.
     Unreadable,
     TooLarge,
+    /// The workbook's files unpack to more than [`MAX_UNPACKED_RATIO`] times the import's
+    /// `max_bytes`.
+    TooLargeUnpacked,
     /// The file has no row after its header.
     Empty,
     TooManyRows,
@@ -197,7 +203,9 @@ impl<M: 'static> ImportAction<M> {
     }
 
     /// Sets the most bytes a file may hold, [`MAX_BYTES`] by default. A larger file is refused
-    /// before it is read, and the import's route takes uploads of that size.
+    /// before it is read, and the import's route takes uploads of that size. A workbook whose files
+    /// unpack to more than [`MAX_UNPACKED_RATIO`] times as many bytes is refused before it is
+    /// unpacked.
     ///
     /// # Panics
     ///
@@ -396,7 +404,7 @@ impl Importer {
         };
         let rows = match bytes.starts_with(b"PK\x03\x04") {
             #[cfg(feature = "xlsx")]
-            true => xlsx::read(bytes, caps)?,
+            true => xlsx::read(bytes, caps, self.max_bytes.saturating_mul(MAX_UNPACKED_RATIO))?,
             #[cfg(not(feature = "xlsx"))]
             true => return Err(Refused::Unreadable),
             false => csv::read(bytes, self.header_offset, caps)?,

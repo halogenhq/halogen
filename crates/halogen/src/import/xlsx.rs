@@ -4,13 +4,17 @@
 use std::io::Cursor;
 
 use calamine::{DataRef, Reader, Xlsx, open_workbook_from_rs};
+use zip::ZipArchive;
 
 use super::{Caps, Refused};
 
 /// The rows of the first sheet of the workbook `bytes`, each a list of its cells as text, without the
 /// blank rows, within `caps`. A number reads as a spreadsheet shows it, without a trailing `.0`, a
 /// date as `2026-12-07`, a date and time as `2026-12-07 09:30:00`, and a formula as its last result.
-pub(crate) fn read(bytes: &[u8], caps: Caps) -> Result<Vec<Vec<String>>, Refused> {
+/// A workbook whose files unpack to more than `unpacked` bytes is refused before calamine opens it,
+/// as it reads the shared strings whole before the first cell.
+pub(crate) fn read(bytes: &[u8], caps: Caps, unpacked: u64) -> Result<Vec<Vec<String>>, Refused> {
+    check_unpacked(bytes, unpacked)?;
     let mut workbook: Xlsx<_> = open_workbook_from_rs(Cursor::new(bytes)).map_err(|_| Refused::Unreadable)?;
     let sheet = workbook.sheet_names().into_iter().next().ok_or(Refused::Unreadable)?;
     let mut cells = workbook
@@ -35,6 +39,21 @@ pub(crate) fn read(bytes: &[u8], caps: Caps) -> Result<Vec<Vec<String>>, Refused
         cells.push(text);
     }
     Ok(sheet_rows.into_iter().map(|(_, cells)| cells).collect())
+}
+
+/// Whether the files of the archive `bytes` declare at most `limit` bytes unpacked in all. `zip`
+/// fails a read past a file's declared size, so those sizes bound what calamine unpacks.
+fn check_unpacked(bytes: &[u8], limit: u64) -> Result<(), Refused> {
+    let archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| Refused::Unreadable)?;
+    let mut total = 0u64;
+    for index in 0..archive.len() {
+        let file = archive.by_index_data(index).map_err(|_| Refused::Unreadable)?;
+        total = total.saturating_add(file.size());
+        if total > limit {
+            return Err(Refused::TooLargeUnpacked);
+        }
+    }
+    Ok(())
 }
 
 /// A cell's value as the text that a CSV file of the sheet would hold.
@@ -84,7 +103,7 @@ mod tests {
             sheet.write_number(3, 1, 2.5).unwrap();
         });
         assert_eq!(
-            read(&bytes, Caps::NONE).unwrap(),
+            read(&bytes, Caps::NONE, u64::MAX).unwrap(),
             [
                 vec!["Email", "", "Signed up"],
                 vec!["ann@example.com", "42", "2026-12-07"],
@@ -103,16 +122,29 @@ mod tests {
         let wide = workbook(|sheet| {
             sheet.write_string(0, 2, "C").unwrap();
         });
-        assert_eq!(read(&wide, caps), Err(Refused::TooManyColumns));
+        assert_eq!(read(&wide, caps, u64::MAX), Err(Refused::TooManyColumns));
         let long = workbook(|sheet| {
             sheet.write_string(0, 0, "Email").unwrap();
         });
-        assert_eq!(read(&long, caps), Err(Refused::CellTooLong(1)));
+        assert_eq!(read(&long, caps, u64::MAX), Err(Refused::CellTooLong(1)));
         let tall = workbook(|sheet| {
             sheet.write_string(0, 0, "A").unwrap();
             sheet.write_string(1, 0, "B").unwrap();
         });
-        assert_eq!(read(&tall, caps), Err(Refused::TooManyRows));
-        assert_eq!(read(b"not a workbook", caps), Err(Refused::Unreadable));
+        assert_eq!(read(&tall, caps, u64::MAX), Err(Refused::TooManyRows));
+        assert_eq!(read(b"not a workbook", caps, u64::MAX), Err(Refused::Unreadable));
+    }
+
+    #[test]
+    fn a_workbook_whose_shared_strings_unpack_past_the_cap_is_refused_before_they_are_read() {
+        let strings: Vec<String> = ('a'..='h').map(|letter| letter.to_string().repeat(32_000)).collect();
+        let bytes = workbook(|sheet| {
+            for (row, text) in strings.iter().enumerate() {
+                sheet.write_string(u32::try_from(row).unwrap(), 0, text).unwrap();
+            }
+        });
+        assert!(bytes.len() < 64 << 10, "the workbook packs {} bytes", bytes.len());
+        assert_eq!(read(&bytes, Caps::NONE, 128 << 10), Err(Refused::TooLargeUnpacked));
+        assert_eq!(read(&bytes, Caps::NONE, u64::MAX).map(|rows| rows.len()), Ok(8));
     }
 }

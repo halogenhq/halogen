@@ -232,6 +232,7 @@
     "imports.file.unreadable": "The file isn't a CSV file or an Excel workbook that can be read.",
     "imports.file.empty": "The file has no rows to import.",
     "imports.file.too_large": "The file is larger than :max MB, the most that an import reads.",
+    "imports.file.too_large_unpacked": "The workbook unpacks to more than :max MB, the most that an import reads.",
     "imports.file.too_many_rows": "The file has more than :max rows, the most that an import holds.",
     "imports.file.too_many_columns": "A row of the file has more than :max columns.",
     "imports.file.cell_too_long": "A cell in row :row of the file is too long.",

@@ -14,7 +14,7 @@ include = ["/src", "/resources", "/docs", "/README.md", "/LICENSE.md"]
 [features]
 default = ["xlsx", "custom-components", "generators"]
 # Excel workbooks: queued exports' `ExportFormat::Xlsx`, and imports of `.xlsx` files.
-xlsx = ["dep:rust_xlsxwriter", "dep:calamine"]
+xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip"]
 # Fields, columns, entries, pages, widgets and render hooks that the host's own components render.
 custom-components = ["dep:ts-rs"]
 # `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
@@ -43,6 +43,9 @@ ts-rs = { version = "12.0.1", features = ["serde-json-impl"], optional = true }
 rust_xlsxwriter = { version = "0.105.0", optional = true }
 # Reads the first sheet of an imported XLSX file.
 calamine = { version = "0.39.0", default-features = false, optional = true }
+# Reads an imported workbook's declared sizes before calamine unpacks it, on calamine's `zip`, whose reads stop
+# at those sizes.
+zip = { version = "9.9.0", default-features = false, optional = true }
 # Decodes an imported CSV file that a spreadsheet saved as UTF-16 or Windows-1252.
 encoding_rs = "0.8.44"
 # Logs the security events, as laravel-rust's logging reads `tracing`'s macros.
