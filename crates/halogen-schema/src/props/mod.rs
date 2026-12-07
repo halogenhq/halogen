@@ -75,9 +75,9 @@ pub use auth::{
 pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
 pub use resources::{
     BulkActionNames, FileUrls, FilterValue, OptionLabel, OptionLabels, RecordAbilities, RecordAbility,
-    RecordActionStates, RecordKeyedProps, RecordUrls, RecordVersions, RelationManagerTab, RelationManagerTable,
-    RelationManagerTables, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps, ResourcesViewProps,
-    TableQuery,
+    RecordActionStates, RecordGroup, RecordKeyedProps, RecordUrls, RecordVersions, RelationManagerTab,
+    RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
+    ResourcesViewProps, SortLevel, TableQuery,
 };
 
 use crate::{DatabaseNotification, NavigationBadge, Panel, PanelUser};

@@ -152,6 +152,30 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
         .assert_halogen()
         .assert_can_see_table_records([binh.id])
         .assert_count_table_records(1);
+
+    // The address and the name have searches of their own: "tran" names two readers and is in
+    // no address.
+    let search = |column: &'static str, search: &'static str| {
+        app.halogen()
+            .query([(format!("search_columns[{column}]"), search)])
+            .index::<SubscriberResource>()
+            .acting_as(&moderator)
+    };
+    let page = search("name", "tran").await.assert_halogen();
+    page.equals("query.searchColumns", json!({ "name": "tran" }))
+        .assert_can_see_table_records([binh.id, an_tran.id])
+        .assert_count_table_records(2);
+    search("email", "tran")
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([an_tran.id])
+        .assert_count_table_records(1);
+    // A column without a search of its own searches nothing.
+    search("status", "tran")
+        .await
+        .assert_halogen()
+        .equals("query.searchColumns", json!({}))
+        .assert_count_table_records(4);
     Ok(())
 }
 

@@ -1,0 +1,310 @@
+//! The groups that a table's records may be grouped by, `group=stage`: the group orders the records
+//! before the sort, so that each group's records follow each other, and each page of the list
+//! carries where its groups start and end.
+
+use std::marker::PhantomData;
+
+use laravel::time::Timestamp;
+use laravel::time::civil;
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::i18n::{Label, timezone};
+use crate::model_column::{DateTime, label_for};
+use crate::schema::props::RecordGroup;
+use crate::{ModelColumn, schema};
+
+/// A group that a [`Table`](super::Table)'s records may be grouped by, through its
+/// [`groups`](super::Table::groups): a column of the model `M`, whose values `V` tell the groups
+/// apart, or the days of a date column.
+///
+/// ```ignore
+/// table.groups((
+///     Group::new(Post::stage).labels(Stage::options()).collapsible(),
+///     Group::date(Comment::created_at).descending(),
+/// ))
+/// ```
+pub struct Group<M, V> {
+    spec: GroupSpec,
+    value: PhantomData<fn() -> (M, V)>,
+}
+
+/// A [`Group`] without the types of its model and column, as a table keeps it.
+#[derive(Debug, Clone)]
+pub struct GroupSpec {
+    name: &'static str,
+    label: Option<Label>,
+    collapsible: bool,
+    descending: bool,
+    date: bool,
+    /// The labels of the values, in the order that the groups follow each other, when they have any.
+    labels: Vec<(Value, String)>,
+}
+
+impl<M, V> Group<M, V> {
+    /// Groups the records by the values of `column`, in the column's order, each group titled by
+    /// its value, or by its label once [`labels`](Self::labels) gives the values theirs.
+    pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
+        Self::of(column.name(), false)
+    }
+
+    /// Groups the records by the day of `column`, a timestamp, date or date-time column, in the
+    /// time zone of the panel's request: the comments received on one day follow each other.
+    pub fn date<C: ModelColumn<M, Value = V>>(column: C) -> Self
+    where
+        V: DateTime,
+    {
+        Self::of(column.name(), true)
+    }
+
+    fn of(name: &'static str, date: bool) -> Self {
+        Self {
+            spec: GroupSpec {
+                name,
+                label: None,
+                collapsible: false,
+                descending: false,
+                date,
+                labels: Vec::new(),
+            },
+            value: PhantomData,
+        }
+    }
+
+    /// The group's text in the list's grouping control, its column's name in sentence case
+    /// without one.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.spec.label = Some(label.into());
+        self
+    }
+
+    /// Titles each group by its value's label, as in `Stage::options()` for a type that implements
+    /// [`HasOptions`](crate::HasOptions), and orders the groups as the labels are, rather than by the
+    /// value: the stages of the editors' plan in their workflow's order. The values without a label
+    /// follow them. A cursor-paginated table can't order its groups by labels, which the panel
+    /// checks at boot.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    where
+        V: Serialize,
+    {
+        for (value, label) in labels {
+            let value = serde_json::to_value(value.into()).expect("a group's value serializes to JSON");
+            self.spec.labels.retain(|(known, _)| *known != value);
+            self.spec.labels.push((value, label.into()));
+        }
+        self
+    }
+
+    /// Lets the user collapse and expand each group's records under its row.
+    pub fn collapsible(mut self) -> Self {
+        self.spec.collapsible = true;
+        self
+    }
+
+    /// Orders the groups from the highest value down once the user chooses the group, as a queue's
+    /// days newest first. The user may still turn the order around.
+    pub fn descending(mut self) -> Self {
+        self.spec.descending = true;
+        self
+    }
+
+    pub(crate) fn into_spec(self) -> GroupSpec {
+        self.spec
+    }
+}
+
+/// How the records of a grouped list are ordered before the sort, which `#[halogen::resource]`'s
+/// read applies.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroupOrder {
+    /// The model column whose values tell the groups apart.
+    pub column: &'static str,
+    /// Whether the groups run from the highest value down, or from the last label up.
+    pub descending: bool,
+    /// The values in the order of their labels, which come before the other values, or none to
+    /// order the groups by the column alone.
+    pub labels: Vec<Value>,
+}
+
+impl GroupSpec {
+    pub(crate) fn name(&self) -> &'static str {
+        self.name
+    }
+
+    pub(crate) fn order(&self, descending: bool) -> GroupOrder {
+        GroupOrder {
+            column: self.name,
+            descending,
+            labels: self.labels.iter().map(|(value, _)| value.clone()).collect(),
+        }
+    }
+
+    pub(crate) fn to_schema(&self) -> schema::TableGroup {
+        schema::TableGroup {
+            name: self.name.into(),
+            label: self.label.as_ref().map_or_else(|| label_for(self.name), Label::text),
+            collapsible: self.collapsible,
+            date: self.date,
+            descending: self.descending,
+        }
+    }
+
+    /// The groups of a page's records, whose values of the group's column are `values`, in order:
+    /// each run of records with one key is a group.
+    pub(crate) fn record_groups(&self, values: impl IntoIterator<Item = Value>) -> Vec<RecordGroup> {
+        let mut groups: Vec<RecordGroup> = Vec::new();
+        for (index, value) in values.into_iter().enumerate() {
+            let key = self.key(&value);
+            match groups.last_mut() {
+                Some(group) if group.key == key => group.count += 1,
+                _ => groups.push(RecordGroup {
+                    title: key.as_ref().map(|key| self.title(&value, key)),
+                    key,
+                    start: index as u64,
+                    count: 1,
+                    ..RecordGroup::default()
+                }),
+            }
+        }
+        groups
+    }
+
+    /// The text that tells `value`'s group apart: the value, or the day it falls on in the panel's
+    /// time zone, as in `2026-03-04`.
+    fn key(&self, value: &Value) -> Option<String> {
+        let text = match value {
+            Value::Null => return None,
+            Value::String(text) => text.clone(),
+            value => value.to_string(),
+        };
+        if !self.date {
+            return Some(text);
+        }
+        if let Ok(timestamp) = text.parse::<Timestamp>() {
+            return Some(timestamp.to_zoned_datetime(timezone()).date().to_string());
+        }
+        text.parse::<civil::DateTime>()
+            .map(|at| at.date())
+            .or_else(|_| text.parse::<civil::Date>())
+            .ok()
+            .map(|date| date.to_string())
+            .or(Some(text))
+    }
+
+    fn title(&self, value: &Value, key: &str) -> String {
+        self.labels
+            .iter()
+            .find(|(labelled, _)| labelled == value)
+            .map_or_else(|| key.to_owned(), |(_, label)| label.clone())
+    }
+}
+
+/// Groups that [`Table::groups`](super::Table::groups) accepts: a tuple of up to 32 groups, whose
+/// columns may be of different types, or an array or `Vec` of groups of one column type.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of groups for this model",
+    label = "expected a tuple, array or `Vec` of groups bound to this table's model",
+    note = "write the groups as a tuple to mix column types: `(Group::new(Post::stage), Group::date(Post::created_at))`"
+)]
+pub trait IntoGroups<M> {
+    /// The groups, without the types of their columns.
+    fn into_specs(self) -> Vec<GroupSpec>;
+}
+
+impl<M, V, const N: usize> IntoGroups<M> for [Group<M, V>; N] {
+    fn into_specs(self) -> Vec<GroupSpec> {
+        self.into_iter().map(Group::into_spec).collect()
+    }
+}
+
+impl<M, V> IntoGroups<M> for Vec<Group<M, V>> {
+    fn into_specs(self) -> Vec<GroupSpec> {
+        self.into_iter().map(Group::into_spec).collect()
+    }
+}
+
+macro_rules! tuple_groups {
+    ($($v:ident),+) => {
+        impl<M, $($v),+> IntoGroups<M> for ($(Group<M, $v>,)+) {
+            fn into_specs(self) -> Vec<GroupSpec> {
+                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
+                let ($($v,)+) = self;
+                vec![$($v.into_spec()),+]
+            }
+        }
+    };
+}
+
+crate::form::tuples!(tuple_groups);
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::model_column::fixtures::Post;
+
+    fn keys(groups: &[RecordGroup]) -> Vec<(Option<&str>, Option<&str>, u64, u64)> {
+        groups
+            .iter()
+            .map(|group| (group.key.as_deref(), group.title.as_deref(), group.start, group.count))
+            .collect()
+    }
+
+    #[test]
+    fn each_run_of_one_value_is_a_group_titled_by_its_label() {
+        let group = Group::<Post, String>::new(Post::TITLE)
+            .labels([("draft", "Draft"), ("review", "In review")])
+            .into_spec();
+        let groups = group.record_groups([
+            json!("draft"),
+            json!("draft"),
+            json!("review"),
+            json!("other"),
+            json!(null),
+        ]);
+        assert_eq!(
+            keys(&groups),
+            [
+                (Some("draft"), Some("Draft"), 0, 2),
+                (Some("review"), Some("In review"), 2, 1),
+                (Some("other"), Some("other"), 3, 1),
+                (None, None, 4, 1),
+            ]
+        );
+        assert_eq!(group.order(true).labels, [json!("draft"), json!("review")]);
+    }
+
+    #[test]
+    fn a_date_group_keeps_the_day_in_the_panel_time_zone() {
+        let group = Group::<Post, Timestamp>::date(Post::CREATED_AT).into_spec();
+        let groups = group.record_groups([
+            json!("2026-03-04T10:00:00Z"),
+            json!("2026-03-04T23:30:00Z"),
+            json!("2026-03-05T08:00:00Z"),
+        ]);
+        assert_eq!(
+            keys(&groups),
+            [
+                (Some("2026-03-04"), Some("2026-03-04"), 0, 2),
+                (Some("2026-03-05"), Some("2026-03-05"), 2, 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_group_names_itself_after_its_column() {
+        let group = Group::<Post, String>::new(Post::TITLE)
+            .collapsible()
+            .descending()
+            .into_spec();
+        let schema = group.to_schema();
+        assert_eq!((schema.name.as_str(), schema.label.as_str()), ("title", "Title"));
+        assert!(schema.collapsible && schema.descending && !schema.date);
+    }
+}

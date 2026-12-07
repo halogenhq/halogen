@@ -6,11 +6,11 @@ use halogen::form::{
     TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{
-    Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, SortDirection, Table, TextColumn,
-    TextSize,
+    Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, Sort, SortDirection, Table,
+    TextColumn, TextSize,
 };
 use halogen::{Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Status, Width};
-use laravel::db::Builder;
+use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
 
@@ -370,7 +370,17 @@ impl MeetupResource {
                     .toggleable_hidden_by_default(),
             ))
             .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
-            .default_sort(Meetup::starts_at, SortDirection::Asc)
+            .default_sort_by([Sort::using("next_occurrence", SortDirection::Asc)])
+    }
+
+    /// The meetups by their next occurrence: those still to come, the soonest first, then the
+    /// cancelled ones, then those past.
+    #[sort("next_occurrence")]
+    fn next_occurrence(query: Builder<Meetup>, direction: Direction) -> Builder<Meetup> {
+        query
+            .order_by(expr(Meetup::starts_at.lt(Timestamp::now())).order(direction))
+            .order_by(expr(Meetup::cancelled_at.is_not_null()).order(direction))
+            .order_by(Meetup::starts_at.expr().order(direction))
     }
 
     /// The "Upcoming" toggle, on by default: organisers plan ahead.

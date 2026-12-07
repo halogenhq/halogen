@@ -4,8 +4,8 @@ use crate::model_column::{ModelColumn, Ternary};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
-/// Filters on yes, no or either: a `bool` or `Option<bool>` column on its value, or another nullable
-/// column on whether it is set.
+/// Filters on yes, no or either: a `bool` or `Option<bool>` column on its value, another nullable
+/// column on whether it is set, or what the resource's `#[ternary(name)]` method makes of the choice.
 ///
 /// ```ignore
 /// TernaryFilter::new(User::email_verified_at)
@@ -17,6 +17,7 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 pub struct TernaryFilter<M> {
     filter: Filter,
     checks_null: bool,
+    method: Option<&'static str>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -30,8 +31,37 @@ impl<M> TernaryFilter<M> {
         Self {
             filter: Filter::new(column.name()),
             checks_null: <C::Value as Ternary>::should_check_null(),
+            method: None,
             model: PhantomData,
         }
+    }
+
+    /// A filter of yes, no or either that the resource's `#[ternary(name)]` method applies, which
+    /// receives `Some(true)`, `Some(false)` or `None` for either, as a condition that no column
+    /// holds: "Has comments" through the post's comments.
+    ///
+    /// ```ignore
+    /// #[ternary("has_comments")]
+    /// fn has_comments(query: Builder<Post>, user: &User, value: Option<bool>) -> Builder<Post> {
+    ///     match value {
+    ///         Some(true) => query.filter(Post::comments.exists()),
+    ///         Some(false) => query.filter(!Post::comments.exists()),
+    ///         None => query,
+    ///     }
+    /// }
+    /// ```
+    pub fn query(name: &'static str) -> Self {
+        Self {
+            filter: Filter::query(name),
+            checks_null: false,
+            method: Some(name),
+            model: PhantomData,
+        }
+    }
+
+    /// The resource's `#[ternary(name)]` method that applies the filter, if any.
+    pub fn method(&self) -> Option<&'static str> {
+        self.method
     }
 
     /// Sets the label of the choice that doesn't filter. The renderer says "All" without one.
@@ -74,17 +104,28 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        let column = self.filter.column()?;
         let value = match value.as_str()? {
             "1" | "true" => true,
             "0" | "false" => false,
             _ => return None,
         };
+        if let Some(method) = self.method {
+            return Some(Constraint::TernaryQuery(method, Some(value)));
+        }
+        let column = self.filter.column()?;
         Some(match (self.checks_null, value) {
             (true, true) => Constraint::IsNotNull(column),
             (true, false) => Constraint::IsNull(column),
             (false, value) => Constraint::Equals(column, value.into()),
         })
+    }
+
+    fn blank_constraint(&self) -> Option<Constraint> {
+        self.method.map(|method| Constraint::TernaryQuery(method, None))
+    }
+
+    fn ternary_method(&self) -> Option<&'static str> {
+        self.method
     }
 }
 

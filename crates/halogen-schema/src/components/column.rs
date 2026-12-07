@@ -20,6 +20,9 @@ pub struct ColumnBase {
     pub sortable: bool,
     /// Whether the table's search looks in the column.
     pub searchable: bool,
+    /// Whether the column has a search of its own under its header, `search_columns[name]=..`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub searchable_individually: bool,
     /// Whether the user can hide and show the column.
     pub toggleable: bool,
     /// Whether a toggleable column starts hidden, until the user shows it.

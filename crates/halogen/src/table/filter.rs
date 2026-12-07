@@ -150,6 +150,11 @@ pub enum Constraint {
     Unrelated(&'static str),
     /// The resource's `#[filter(name)]` method constrains the query, given the filter's value.
     Query(&'static str, FilterValue),
+    /// The resource's `#[tab(name)]` method constrains the query of the open tab.
+    TabQuery(&'static str),
+    /// The resource's `#[ternary(name)]` method constrains the query, given the ternary filter's
+    /// choice: yes, no, or either when the filter is blank.
+    TernaryQuery(&'static str, Option<bool>),
 }
 
 /// Gives a filter type the modifiers every filter has. The type must be `$ty<M>` with a

@@ -150,12 +150,17 @@ impl SubscriberResource {
     fn table(table: Table<Subscriber>) -> Table<Subscriber> {
         table
             .columns((
-                TextColumn::new(Subscriber::email).sortable().searchable(),
+                // A bounced address or a reader who wrote in is looked up by the address alone, and by
+                // name apart from it.
+                TextColumn::new(Subscriber::email).sortable().searchable_individually(),
                 TextColumn::computed("name", |subscriber: &Subscriber| match &subscriber.last_name {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),
                 })
-                .sortable_by([Subscriber::first_name, Subscriber::email]),
+                .sortable_by([Subscriber::first_name, Subscriber::email])
+                .searchable_by([Subscriber::first_name])
+                .searchable_by([Subscriber::last_name])
+                .searchable_individually(),
                 TextColumn::new(Subscriber::status)
                     .badge()
                     .labels(SubscriberStatus::options())
@@ -165,7 +170,6 @@ impl SubscriberResource {
                     .date()
                     .sortable(),
             ))
-            .searchable((Subscriber::first_name, Subscriber::last_name))
             .filters((
                 SelectFilter::new(Subscriber::status)
                     .options(SubscriberStatus::options())
