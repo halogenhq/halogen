@@ -1,12 +1,19 @@
 {
     "name": "@halogenhq/core",
     "version": "0.1.0",
-    "private": true,
+    "description": "The framework-free half of the Halogen admin panel's frontend: its schema types, logic, registry and CSS.",
+    "homepage": "https://github.com/halogenhq/halogen",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/halogenhq/halogen.git",
+        "directory": "packages/core"
+    },
     "files": [
         "dist",
         "src",
-        "css"
+        "css",
+        "!src/**/*.test.ts"
     ],
     "type": "module",
     "sideEffects": [
@@ -79,13 +86,17 @@
         "./preset.css": "./css/preset.css",
         "./fonts.css": "./css/fonts.css"
     },
+    "publishConfig": {
+        "access": "public"
+    },
     "scripts": {
         "build": "vite build --config vite.lib.config.ts",
         "types:check": "tsc --noEmit",
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
         "check": "oxfmt --check && oxlint --deny-warnings",
-        "test": "vitest run"
+        "test": "vitest run",
+        "prepublishOnly": "npm run build"
     },
     "dependencies": {
         "@fontsource-variable/inter": "^5.3.0",
