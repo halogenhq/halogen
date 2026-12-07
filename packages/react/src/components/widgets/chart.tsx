@@ -145,7 +145,10 @@ function Filter({ data, name, prop, heading }: Props) {
     );
 }
 
-/** The chart's formatters: of its bucket labels, short on the axis and long elsewhere, and of its values. */
+/**
+ * The chart's formatters: of its bucket labels, short on the axis and long elsewhere, of its values, in its `yAxis`
+ * format, and of a scatter's other coordinates, in the page's locale.
+ */
 function useFormats(data: Chart) {
     const locale = usePage().props.panel.locale;
     const timeZone = useTimeZone();
@@ -153,6 +156,32 @@ function useFormats(data: Chart) {
         label: (label: unknown) => formatBucket(String(label), data.interval, { locale, timeZone }),
         longLabel: (label: unknown) => formatBucket(String(label), data.interval, { locale, timeZone, style: 'long' }),
         value: (value: unknown) => formatNumber(value, { ...data.yAxis, locale }) ?? String(value ?? ''),
+        number: (value: unknown) => formatNumber(value, { locale }) ?? String(value ?? ''),
+    };
+}
+
+/** An entry of a tooltip, as Recharts hands it to the formatter. */
+type TooltipEntry = { value?: unknown; dataKey?: unknown; color?: string; payload?: { fill?: string; value?: unknown } };
+
+/**
+ * The formatter of a chart's tooltip, as shadcn's chart documents one: each entry's color, its series' name from
+ * `config`, and `value(entry)`, in the chart's format rather than the browser's.
+ */
+function tooltipEntry(config: ChartConfig, value: (entry: TooltipEntry) => string) {
+    return function TooltipEntry(_value: unknown, name: unknown, entry: TooltipEntry) {
+        const color = entry.payload?.fill ?? entry.color;
+        return (
+            <>
+                <div
+                    className="size-2.5 shrink-0 rounded-[2px] bg-(--color-bg)"
+                    style={{ '--color-bg': color } as CSSProperties}
+                />
+                <div className="flex flex-1 items-center justify-between gap-2 leading-none">
+                    <span className="text-muted-foreground">{config[String(name)]?.label ?? String(name)}</span>
+                    <span className="font-mono font-medium text-foreground tabular-nums">{value(entry)}</span>
+                </div>
+            </>
+        );
     };
 }
 
@@ -261,7 +290,14 @@ function Drawing({ data }: { data: Chart }) {
                         <YAxis {...values} width={48} />
                     </>
                 )}
-                <ChartTooltip content={<ChartTooltipContent labelFormatter={format.longLabel} />} />
+                <ChartTooltip
+                    content={
+                        <ChartTooltipContent
+                            labelFormatter={format.longLabel}
+                            formatter={tooltipEntry(config, (entry) => format.value(entry.value))}
+                        />
+                    }
+                />
                 {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
                 {series}
             </Cartesian>
@@ -322,7 +358,16 @@ function Slices({ data }: { data: Chart }) {
     return (
         <ChartContainer config={config} className="mx-auto aspect-square" style={box(data, 288)}>
             <PieChart accessibilityLayer={false}>
-                <ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel />} />
+                <ChartTooltip
+                    content={
+                        <ChartTooltipContent
+                            nameKey="key"
+                            hideLabel
+                            // A polar area's slices are drawn from their `share`, and their value is the slice's own.
+                            formatter={tooltipEntry(config, (entry) => format.value(entry.payload?.value))}
+                        />
+                    }
+                />
                 <Pie
                     data={slices}
                     dataKey={polar ? 'share' : 'value'}
@@ -347,6 +392,7 @@ function Slices({ data }: { data: Chart }) {
 /** A radar: a spoke per label, and a polygon per dataset. */
 function RadarDrawing({ data }: { data: Chart }) {
     const format = useFormats(data);
+    const config = seriesConfig(data.datasets);
     const rows = data.labels.map((label, row) =>
         Object.fromEntries([
             ['label', label],
@@ -354,9 +400,16 @@ function RadarDrawing({ data }: { data: Chart }) {
         ]),
     );
     return (
-        <ChartContainer config={seriesConfig(data.datasets)} className="mx-auto aspect-square" style={box(data, 288)}>
+        <ChartContainer config={config} className="mx-auto aspect-square" style={box(data, 288)}>
             <RadarChart data={rows} accessibilityLayer={false}>
-                <ChartTooltip content={<ChartTooltipContent labelFormatter={format.longLabel} />} />
+                <ChartTooltip
+                    content={
+                        <ChartTooltipContent
+                            labelFormatter={format.longLabel}
+                            formatter={tooltipEntry(config, (entry) => format.value(entry.value))}
+                        />
+                    }
+                />
                 <PolarGrid />
                 <PolarAngleAxis dataKey="label" tick={categoryTick} tickFormatter={format.label} />
                 {data.datasets.map((_, index) => (
@@ -378,8 +431,11 @@ function RadarDrawing({ data }: { data: Chart }) {
 /** A scatter chart of each dataset's points, or a bubble chart, whose points are as large as their size. */
 function Points({ data }: { data: Chart }) {
     const format = useFormats(data);
+    const config = seriesConfig(data.datasets);
+    const coordinate = (entry: TooltipEntry) =>
+        entry.dataKey === 'y' ? format.value(entry.value) : format.number(entry.value);
     return (
-        <ChartContainer config={seriesConfig(data.datasets)} className="aspect-auto w-full" style={box(data, 256)}>
+        <ChartContainer config={config} className="aspect-auto w-full" style={box(data, 256)}>
             <ScatterChart accessibilityLayer={false} margin={{ left: 0, right: 8 }}>
                 <CartesianGrid />
                 <XAxis type="number" dataKey="x" tickLine={false} axisLine={false} />
@@ -392,7 +448,7 @@ function Points({ data }: { data: Chart }) {
                     tickFormatter={format.value}
                 />
                 {data.type === 'bubble' && <ZAxis type="number" dataKey="r" range={[40, 640]} />}
-                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                <ChartTooltip content={<ChartTooltipContent hideLabel formatter={tooltipEntry(config, coordinate)} />} />
                 {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
                 {data.datasets.map((dataset, index) => (
                     <Scatter

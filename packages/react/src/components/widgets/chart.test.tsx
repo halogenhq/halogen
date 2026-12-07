@@ -52,6 +52,19 @@ describe('ChartWidget', () => {
         expect(rows).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
     });
 
+    it("shows a polar area's slice in its tooltip with the slice's value, in the chart's number format", async () => {
+        vi.stubGlobal('ResizeObserver', undefined);
+        const { container } = draw({
+            type: 'polarArea',
+            labels: ['Sponsors', 'Readers'],
+            datasets: [{ label: 'Revenue', data: [1200, 3] }],
+            yAxis: { currency: 'USD' },
+        } as Chart);
+        fireEvent.mouseEnter(container.querySelector('.recharts-sector')!);
+        await act(async () => {});
+        expect(container.querySelector('.recharts-tooltip-wrapper')?.textContent).toBe('Sponsors$1,200.00');
+    });
+
     it('shows its empty state, with the link to where its data comes from', () => {
         draw({
             ...weekly,
