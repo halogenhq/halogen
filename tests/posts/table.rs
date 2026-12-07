@@ -92,7 +92,7 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
     );
     assert_eq!(
         (&reading_time["alignment"], &reading_time["visibleFrom"]),
-        (&json!("end"), &json!("md"))
+        (&json!("end"), &json!("3xl"))
     );
     assert_eq!(
         (&reading_time["toggleable"], &reading_time["toggledHiddenByDefault"]),
@@ -355,7 +355,7 @@ async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()>
             "resource.table.filtersFormSchema.0",
             json!({
                 "kind": "grid",
-                "columns": { "sm": 2, "lg": 3, "xl": 6 },
+                "columns": { "default": 1, "sm": 2, "3xl": 3, "6xl": 6 },
                 "filters": ["published", "cover", "stage", "user", "category", "mine"],
             }),
         )
@@ -411,7 +411,7 @@ async fn the_reading_time_filter_keeps_the_posts_read_in_its_minutes(app: Applic
             &form["components"][0]["name"],
             &form["components"][1]["minValue"]
         ),
-        (&json!({ "sm": 2 }), &json!("min"), &json!(1))
+        (&json!({ "default": 1, "md": 2 }), &json!("min"), &json!(1))
     );
 
     list(json!({ "min": 5, "max": 10 }))
