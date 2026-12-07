@@ -1,0 +1,40 @@
+// The lists' Views menus: the moderator's default view of the Comments queue, "My spam sweep", which a visit to the
+// queue from the sidebar opens it on, with the view's query in the address; and the editor's "This week's
+// tutorials" on the Posts list, which they share with the newsroom, and which the admin applies and may copy but
+// not change. It saves nothing.
+import type { Page } from '@playwright/test';
+
+import { expect, logIn, navigation, test } from './support';
+
+const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
+
+test("the moderator's default view opens the comments queue", async ({ page }) => {
+    await logIn(page, 'moderator@example.com');
+    await sidebarLink(page, 'Comments').click();
+
+    await page.waitForURL('/admin/comments?group=&tab=spam');
+    await expect(page.getByRole('tab', { name: /^Spam \d+$/, selected: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Views: My spam sweep' })).toBeVisible();
+
+    // Another tab leaves the view, and the queue keeps the tab the moderator chose.
+    await page.getByRole('tab', { name: /^Pending \d+$/ }).click();
+    await page.waitForURL(/[?&]tab=pending/);
+    await expect(page.getByRole('button', { name: 'Views', exact: true })).toBeVisible();
+});
+
+test("a shared view applies for the newsroom, which copies it but doesn't change it", async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/posts');
+    await page.getByRole('button', { name: 'Views', exact: true }).click();
+
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('group', { name: 'Shared with the team' })).toBeVisible();
+    await menu.getByRole('menuitemradio', { name: "This week's tutorials" }).click();
+    await page.waitForURL(/[?&]group=stage/);
+    expect(new URL(page.url()).searchParams.get('filter[category]'), 'the view filters the Tutorials').toMatch(/^\d+$/);
+
+    await page.getByRole('button', { name: "Views: This week's tutorials" }).click();
+    await expect(page.getByRole('menuitem', { name: 'Save a copy…' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Rename…' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Delete…' })).toHaveCount(0);
+});

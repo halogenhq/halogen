@@ -83,10 +83,13 @@ The installer writes the panel, the rule that decides who enters it, a test that
 
 Existing files are edited in place. A module declaration takes its sorted place among the others, and each Rust file the installer writes goes through rustfmt with your `rustfmt.toml`. A file that already exists is never overwritten, so a second run changes nothing, and an edit the installer can't make safely is printed for you to make by hand. When `User` has a required column that `make:halogen-user` can't fill, such as a role, the installer prints the command's code for you to finish instead of writing it.
 
-Two options add to what it writes:
+Three options add to what it writes:
 
 - `--notifications` writes the model and the migration of the users' [database notifications](panel.md#database-notifications), and prints the line that turns them on in the panel.
+- `--saved-views` writes the model and the migration of the users' [saved views](panel.md#saved-views) of the lists, and prints the line that gives the lists their Views menus.
 - `--agents` writes the coding agent skill that [Coding agents](#coding-agents) describes.
+
+Each model's `user_id` takes the type of `User`'s key, and its rows go with their user, as a foreign key that cascades on delete. A second run with an option writes neither file again.
 
 ### Creating users
 

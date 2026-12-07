@@ -7,8 +7,13 @@
 - [Schema snapshots](#schema-snapshots)
 - [Visiting pages](#visiting-pages)
 - [Asserting on pages](#asserting-on-pages)
+- [Groups, sorts and column searches](#groups-sorts-and-column-searches)
+- [Custom filters and the query builder](#custom-filters-and-the-query-builder)
+- [Saved views](#saved-views)
+- [Tables from other sources](#tables-from-other-sources)
 - [Form input](#form-input)
 - [Writing records](#writing-records)
+- [Uploads](#uploads)
 - [Validation errors](#validation-errors)
 - [Notifications and denied writes](#notifications-and-denied-writes)
 - [Stale saves](#stale-saves)
@@ -33,16 +38,17 @@ You test a panel as you test the rest of a Laravel for Rust application: a featu
 
 The module gives you:
 
-- request helpers that carry a resource's handler names, such as `app.halogen().edit::<PostResource>(post.id)`: they know the panel's URLs, and set a table's search, sort and filters through the model's columns;
+- request helpers that carry a resource's handler names, such as `app.halogen().edit::<PostResource>(post.id)`: they know the panel's URLs, and set a table's search, sort and filters through the model's columns, and its groups, sort levels, column searches, custom filters and query builder through the query string;
 - `FormData`, typed input for whatever sends a form: a create or an update, a live field's change, the save of an option form, the run of a form action;
 - `assert_halogen()`, which opens a Halogen page to assertions whose names are Filament's in snake case, such as `assert_can_see_table_records` and `assert_notified`, after it checks the page's props against the types its renderer is built from;
+- `save_view`, `update_view` and `delete_view`, the Views menu's requests, with `saved_views` and `saved_view` to read the views that a user may apply;
 - `assert_panel_boots` and `assert_plugin_conforms`, the panel's boot checks in the form of tests, and `assert_renderer_conforms`, the test that a renderer's own crate runs against the renderer contract;
 - `assert_resource_smoke`, a single call that opens a resource's list and pages, makes its writes, and makes sure that whatever the policy denies, the panel refuses;
 - `assert_schema_snapshot`, which keeps in a file what each role sees of a resource;
 - assertions that read the framework's fakes: its event fake for write and security events, its notification fake for database notifications, and its queue fake for exports and imports that go over the queue;
 - `import_row`, `export_rows` and `export_rows_with`, which skip the file and the queue: the first writes a single row of an import, and the others read what an export would hold.
 
-Test authorization end to end, as The Forge's feature tests do: log in a user of each role and send the request through the panel's routes. Whatever the browser does without asking the server, such as key bindings, the command palette, the column manager and what a custom component draws, needs a browser test.
+Test authorization end to end, as The Forge's feature tests do: log in a user of each role and send the request through the panel's routes. Whatever the browser does without asking the server, such as key bindings, the command palette, the column manager, the Views menu's dialogs and what a custom component draws, needs a browser test.
 
 ## Setting up
 
@@ -148,7 +154,7 @@ Otherwise it panics, listing each breach. A bundle built without one of its entr
 
 `assert_resource_smoke::<PostResource>(&app, &user, denied, factory)` exercises a whole resource in one call. `factory` makes its records, as `async || Post::factory().create().await` does, and `user` must hold every ability under the policy. Logged in as `user`, the test:
 
-- opens the list on each tab, under each filter, and sorted both ways by each sortable column: a ternary filter at both its values, a select filter at its first option, a relationship filter at its first related record, a date filter at its widest range, and a query filter turned on;
+- opens the list on each tab, under each filter, and sorted both ways by each sortable column: a ternary filter at both its values, a select filter at its first option, a relationship filter at its first related record, a date filter at its widest range, and any other filter at `1`, which turns a query filter on;
 - visits the create page and, after it, the edit page of a record;
 - submits the edit page's own input for that record, and expects to be sent back to the edit page, or on to the View page or the list if the panel or the resource [sends saves there](resources.md#after-a-save);
 - runs `DeleteAction` on it and expects the list, after which the record's edit page must answer `404`;
@@ -234,10 +240,10 @@ Before sending the request, give the table the state that its controls would giv
 | `sort_computed("name", SortDirection::Asc)` | `sort=name`, for the computed column that `TextColumn::computed` names |
 | `filter(Post::published, true)` | `filter[published]=true`; a list adds each of its values, as `filter[stage][]=draft`, and a date filter takes its range as text, `from..until` with either end left out, as `"2026-01-01..2026-01-31"`, or with times once the filter takes them, as `"2026-01-01T09:00..2026-01-01T17:30"` |
 | `filter_relationship(Post::category, news.id)` | `filter[category]=…`, the related record that a relationship filter picks |
-| `filter_named("mine", true)` | `filter[mine]=true`, for a query filter that the resource's `#[filter("mine")]` method applies, or a filter renamed with `name` |
-| `query([("per_page", 25), ("page", 2)])` | `per_page=25&page=2`, or any other pairs, each one encoded, brackets included |
+| `filter_named("mine", true)` | `filter[mine]=true`, for a query filter that the resource's `#[filter("mine")]` method applies, or a filter renamed with `name`; an object sets each of its keys, as a [custom filter's form](#custom-filters-and-the-query-builder) or a query builder's rules do |
+| `query([("per_page", 25), ("page", 2)])` | `per_page=25&page=2`, or any other pairs, each one encoded, brackets included, such as a group, `group=stage`, sort levels, `sort=-stage,title`, a tab, `tab=scheduled`, and a column's own search, `search_columns[email]=tran` |
 
-The typed helpers, `sort`, `sort_relationship`, `filter` and `filter_relationship`, accept only the model's own columns and relations. Naming another model's column, mixing two models' columns in one query string, or asking for another model's list afterwards is a compile error. Computed columns and query filters name no column, so their helpers take text. `SortDirection` comes with the prelude.
+The typed helpers, `sort`, `sort_relationship`, `filter` and `filter_relationship`, accept only the model's own columns and relations. Naming another model's column, mixing two models' columns in one query string, or asking for another model's list afterwards is a compile error. Computed columns and query filters name no column, so their helpers take text. A sort of several levels, a group and a tab are one value each, which `query` sets. `SortDirection` comes with the prelude.
 
 An author at The Forge reaches their own posts and nobody else's, so their search finds only theirs:
 
@@ -319,7 +325,8 @@ On the page and its table:
 | `assert_count_table_records(2)` | The table matches that many records: the paginator's `total`, or the rows of the page under simple and cursor pagination, which count nothing. |
 | `assert_table_column_exists(Post::title)` | The table has the column. Needs `resource`. |
 | `assert_computed_column_exists("name")` | The table has the computed column that `TextColumn::computed` names. Needs `resource`. |
-| `assert_table_filter_exists("published")` | The table has the filter, named after its column or relation, a query filter, or renamed by `name`. |
+| `assert_table_filter_exists("published")` | The table has the filter, named after its column or relation, a query filter, a custom filter or a query builder, or renamed by `name`. |
+| `saved_views()`, `saved_view("My drafts")`, `assert_saved_view_missing("My drafts")` | The first two return the views that the user may apply, all of them or the one of that name; the last passes when the user may apply no view of that name (see [Saved views](#saved-views)). |
 
 On the form and the entries:
 
@@ -526,6 +533,222 @@ async fn writers_see_why_they_moderate_nothing(app: Application) -> laravel::Res
 }
 ```
 
+## Groups, sorts and column searches
+
+A table's [groups](columns.md#grouping) come with its schema, under `resource.table.groups`, and the list groups its records by the one that `group` names in the query string: `query([("group", "stage")])`, or `-stage` for the groups from the highest value down. The server orders the records by the group first and by the sort within each group, so a group's rows stay together from one page to the next. The page answers with what it applied:
+
+- `query.group` holds the group's `name` and whether it is `descending`, and is `null` when the list is ungrouped, as it is for an empty `group` and for a group that the table doesn't offer;
+- `groups` lists the groups on this page, each with its `key`, its `title`, the position of its first row among the page's records in `start`, and the `count` of its rows on the page.
+
+The sort takes up to five levels, `sort=-stage,title`, and `query.sort` lists those that the table sorts by, each with its `name` and whether it is `descending`; the server drops a level that the table doesn't offer and keeps the others. A column that the table searches on its own takes `search_columns[email]=..`, and `query.searchColumns` holds the searches that the list ran, keyed by column, without those of columns that have no search of their own. At The Forge, editors plan the week from the posts grouped by stage, in the order of the newsroom's workflow:
+
+```rust,no_run,test_harness
+use app::admin::resources::PostResource;
+use app::models::{Post, Stage, User};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_weekly_plan_groups_the_posts_by_stage(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+    for (title, stage) in [("Ready one", Stage::Ready), ("Pitch one", Stage::Pitch), ("Pitch two", Stage::Pitch)] {
+        create!(Post::factory() { user: &editor, title: title, stage: stage }).await?;
+    }
+
+    app.halogen()
+        .query([("group", "stage"), ("sort", "-title")])
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("query.group", json!({ "name": "stage", "descending": false }))
+        .equals("query.sort", json!([{ "name": "title", "descending": true }]))
+        .equals("groups.0", json!({ "key": "pitch", "title": "Pitch", "start": 0, "count": 2 }))
+        .equals("groups.1", json!({ "key": "ready", "title": "Ready", "start": 2, "count": 1 }))
+        .equals("records.data.0.title", "Pitch two");
+    Ok(())
+}
+```
+
+## Custom filters and the query builder
+
+A [custom filter](filters.md#custom-filters) sends the fields of its form under its name, as `filter[reading_time][min]=5`. `filter_named("reading_time", json!({ "min": 5, "max": 10 }))` sets them, and the resource's `#[filter]` method receives them once the form's rules accept them. A value that the rules refuse leaves the list unfiltered, as though the filter were off. The chips of the custom filters that apply arrive in the page's `filterIndicators`, keyed by filter name, each with its `label`, whether it is `removable`, and the `field` that removing it clears.
+
+A [query builder](filters.md#the-query-builder) reads its rules from `filter[builder]`, keyed by their positions. `filter_named` takes them keyed the same way, as an object whose keys are the positions, each rule with its `constraint`, `operator` and `value`, and each "or" block as `or`, whose groups are keyed by position too. A list of rules goes by position as well, but a list of lists would go as `[]`, so an "or" block's groups need their keys. An inverse operator ends in `.inverse`, as `starts_with.inverse`. The server checks the rules against the builder's constraints and limits, and drops the whole tree when a rule names a constraint that the builder lacks or an operator that the constraint doesn't have, or when the tree passes the builder's rules or depth: the list is then unfiltered, and nothing of the tree reaches the database. The Forge's community team picks a sponsor's readers by a segment:
+
+```rust,no_run,test_harness
+use app::admin::resources::SubscriberResource;
+use app::models::{Subscriber, SubscriberStatus, User};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_segment_keeps_the_readers_who_match_it(app: Application) -> laravel::Result<()> {
+    let moderator = User::factory().moderator().create().await?;
+    let ann = create!(Subscriber::factory() { first_name: "Ann", status: SubscriberStatus::Pending }).await?;
+    let anh = create!(Subscriber::factory() { first_name: "Anh", locale: "vi" }).await?;
+    let andy = create!(Subscriber::factory() { first_name: "Andy" }).await?;
+
+    // Readers whose first name starts with "an", and who are pending or read the Vietnamese edition.
+    let segment = json!({
+        "0": { "constraint": "first_name", "operator": "starts_with", "value": "an" },
+        "1": { "or": {
+            "0": { "0": { "constraint": "status", "operator": "is", "value": ["pending"] } },
+            "1": { "0": { "constraint": "locale", "operator": "is", "value": ["vi"] } },
+        } },
+    });
+    app.halogen()
+        .filter_named("builder", segment)
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([ann.id, anh.id])
+        .assert_can_not_see_table_records([andy.id]);
+
+    // A rule on a column that the builder doesn't list drops the segment, which keeps Andy.
+    let unlisted = json!({ "0": { "constraint": "interests", "operator": "contains", "value": "weekly" } });
+    app.halogen()
+        .filter_named("builder", unlisted)
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([andy.id]);
+    Ok(())
+}
+```
+
+A constraint whose operators can't compare its column is a compile error rather than a test, as `NumberConstraint::new(Subscriber::email)` is.
+
+## Saved views
+
+A panel with [saved views](panel.md#saved-views) answers the Views menu's requests, which three helpers send from the list, as the menu does:
+
+- `save_view::<R>(choice)` saves the list's query as one of the user's views. The query is the one that `search`, `sort`, `filter`, `filter_named` and `query` build ahead of it, and `choice`, a `SavedViewChoice`, is what the menu's dialog picks: `SavedViewChoice::new("My drafts")`, private and not the default, made the user's default by `as_default()`, shared with the team by `shared()`, and given the layout of the table's columns by `layout(TableLayout { .. })`.
+- `update_view::<R>(&id, changes)` changes the user's view whose id is `id`, by what the `halogen::SavedViewChanges` sets: its `name`, the list's `state` that it keeps, whether it is `shared` and whether it `is_default`.
+- `delete_view::<R>(&id)` deletes it.
+
+Each answers with a redirect back to the list, which `assert_redirect_back()` checks, and a toast. A view that isn't the user's own answers `404`, whether it is another user's private view or one that the team shares, and so does every request to a list whose table is `without_saved_views()`, while a user whom the list's `view_any` refuses gets `403`. Sharing a view, as it is saved or later, takes the resource's policy's `share_views`, and a user whom it refuses gets `403`. An empty name or one past 255 characters, a query past 8,000 and a layout that isn't one of a table's are a `422`.
+
+On the list's page, `saved_views()` returns the menu's `SavedViews`: the `views` that the user may apply, their own first and then those that the team shares, and `can_share`, whether the policy lets them share theirs. `saved_view(name)` returns one `SavedView`, with its `id`, its `state`, which holds the `query` and the `layout`, and whether it is `shared`, the user's default (`is_default`) and their own (`is_own`). `assert_saved_view_missing(name)` passes when the user may apply no view of that name. Each view's state goes through the table's whitelist as it stands, so a test reads what the view applies today, and a view that names a filter, column, sort or group the table no longer has reads without it.
+
+An editor at The Forge shares "This week's tutorials" with the newsroom; another editor applies it and copies it, but can't rename it:
+
+```rust,no_run,test_harness
+use app::admin::resources::PostResource;
+use app::models::{Category, Post, User};
+use halogen::SavedViewChanges;
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn an_editors_shared_view_applies_for_the_newsroom(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+    let colleague = User::factory().editor().create().await?;
+    let tutorials = create!(Category::factory() { name: "Tutorials" }).await?;
+
+    app.halogen()
+        .filter_relationship(Post::category, tutorials.id)
+        .query([("group", "stage")])
+        .save_view::<PostResource>(SavedViewChoice::new("This week's tutorials").shared())
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back();
+
+    let list = app.halogen().index::<PostResource>().acting_as(&colleague).await.assert_halogen();
+    let shared = list.saved_view("This week's tutorials");
+    assert!(shared.shared && !shared.is_own);
+    assert_eq!(shared.state.query, format!("group=stage&filter%5Bcategory%5D={}", tutorials.id));
+
+    let rename = SavedViewChanges { name: Some("Mine now".to_owned()), ..SavedViewChanges::default() };
+    app.halogen()
+        .update_view::<PostResource>(&shared.id, rename)
+        .acting_as(&colleague)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+```
+
+A user's default view applies when they visit the list without a query: the list answers with a redirect to the view's query, so the address shows the list it holds. A visit with a query, and the list's own reloads, which send Inertia's `X-Inertia-Partial-Component` header, stay where they are. A moderator who keeps "My spam sweep" as their default is sent from `index::<CommentResource>()` to `/admin/comments?group=&tab=spam`, which `assert_redirect_to` checks.
+
+## Tables from other sources
+
+A table whose rows come from elsewhere than a model, such as the crawl errors that a search engine's API reports, is a `Table` of `#[derive(halogen::Row)]` rows that a `TableSource` fills. Test the source on its own, as a unit:
+
+- `source_problems::<User, S>(owner, &table)` lists what the table claims of the source `S` that the source can't do, a sortable column that its `SORTABLE` doesn't name, a search without `SEARCHABLE` or a filter that its `FILTERABLE` doesn't name, each as the sentence that fails the boot; it is empty when the source keeps every claim;
+- `records(&query, &user)` reads a page, for a `SourceQuery` that holds the search, the sort levels, the filters, the page and its size as the table passes them, the sort ending with the row's key.
+
+```rust,no_run,test_harness
+use std::collections::BTreeMap;
+
+use app::models::User;
+use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn, source_problems};
+use laravel::testing::prelude::*;
+use serde::Serialize;
+
+/// A crawl error that the search engine reports for one of the magazine's URLs.
+#[derive(halogen::Row, Serialize, Clone)]
+pub struct CrawlError {
+    #[row(key)]
+    pub url: String,
+    pub clicks: i64,
+}
+
+/// The search engine's report, which holds its rows in whatever order they arrive.
+pub struct Report(Vec<CrawlError>);
+
+impl TableSource<User> for Report {
+    type Row = CrawlError;
+
+    const SORTABLE: &'static [&'static str] = &["clicks", "url"];
+
+    async fn records(&self, query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<CrawlError>> {
+        let mut rows = self.0.clone();
+        for &(field, direction) in query.sort.iter().rev() {
+            rows.sort_by(|a, b| {
+                let order = match field {
+                    "clicks" => a.clicks.cmp(&b.clicks),
+                    _ => a.url.cmp(&b.url),
+                };
+                if direction == SortDirection::Desc { order.reverse() } else { order }
+            });
+        }
+        let total = rows.len() as u64;
+        let rows = rows.into_iter().skip(query.offset() as usize).take(query.per_page as usize).collect();
+        Ok(SourcePage { rows, total: Some(total) })
+    }
+}
+
+#[laravel::test]
+async fn crawl_errors_that_tie_keep_one_order(_app: Application) -> laravel::Result<()> {
+    let table = Table::new()
+        .columns((TextColumn::new(CrawlError::url), TextColumn::new(CrawlError::clicks).sortable()))
+        .paginated([2]);
+    assert!(source_problems::<User, Report>("The Search Console page", &table).is_empty());
+
+    let editor = User::factory().editor().create().await?;
+    let report = Report(["/d", "/a", "/c"].map(|url| CrawlError { url: url.into(), clicks: 3 }).to_vec());
+    let mut urls = Vec::new();
+    for page in [1, 2] {
+        let query = SourceQuery {
+            search: None,
+            sort: vec![("clicks", SortDirection::Desc), ("url", SortDirection::Asc)],
+            filters: BTreeMap::new(),
+            page,
+            per_page: 2,
+        };
+        urls.extend(report.records(&query, &editor).await?.rows.into_iter().map(|row| row.url));
+    }
+    assert_eq!(urls, ["/a", "/c", "/d"]);
+    Ok(())
+}
+```
+
 ## Form input
 
 A `FormData::<Post>::new()` is the input that a post's form submits when it creates or updates a post. `set` takes a value of the type that the field writes: for a column, a `bool` for a `bool` column, a `civil::Date` for a date, text for a `String` and for the plaintext behind a `PasswordHash`, a `T` for a JSON column of `T`, and for an `Option` column either a value or `None`, which empties the column. It also takes the key of an [extra input](resources.md#extra-inputs), a field with no column, as `.set(StaffInput::password_confirmation, "secret123")` does on a staff member's form. `set_relationship` gives a `#[belongs_to_many]` relation's field the keys of the very records that the write should link, and no others.
@@ -622,6 +845,71 @@ async fn a_comment_filed_from_a_post_starts_on_that_post(app: Application) -> la
     Ok(())
 }
 ```
+
+## Uploads
+
+A [file field](fields.md#uploads) uploads each file on its own, before the form is sent, to `POST {panel}/uploads`, and the form then submits the upload's token in the file's place. A test makes the same two requests. The upload is a multipart form, sent with the framework's `form` and `attach`, that names the page's resource in `resource` and the field in `field`, and on an edit page the record in `record`. The field is named by its path in the form: `cover` for a post's cover, `speakers.headshot` for the headshot in each item of a meetup's speakers, and `sections.sponsor.logo` for the logo in an issue's sponsor blocks, the block's type standing between the list and its field. The answer is JSON with the `token`.
+
+The token is good for a day, in the session that uploaded it, so the save carries the upload's cookies with `with_cookies_from(&uploaded)`. The save then puts the token where the file goes: `FormData::set(Post::cover, &token)` for a field of the form, or the item's own field, as a speaker's `headshot`, for a field inside a repeater's items or a builder's blocks. A token that another field uploaded, or a path that the record doesn't hold, is a validation error on the field's own path, as `speakers.1.headshot`, and fills nothing. The framework's `storage::fake(disk)` keeps the stored files in memory, where `assert_exists` finds them, and the edit page previews each stored file from `fileUrls`, keyed by the field's path and then by the file's path.
+
+The upload is refused before anything is kept: `401` without a login, `404` for a field that isn't a file field of the page and for a `record` outside the resource's query scope, `403` for a user who may not create the resource's records or, with `record`, update that record, and `422` on `file` for a file that breaks the field's [rules](fields.md#the-rules-of-each-file). The Forge's organisers add each guest speaker's headshot to the meetup's running order:
+
+```rust,no_run,test_harness
+use app::admin::resources::MeetupResource;
+use app::models::{Meetup, Speaker, User};
+use halogen::testing::prelude::*;
+use laravel::db::Json;
+use laravel::http::client::Attachment;
+use laravel::storage;
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+
+#[laravel::test]
+async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> laravel::Result<()> {
+    let public = storage::fake("public")?;
+    let organiser = User::factory().moderator().create().await?;
+
+    let uploaded = app
+        .post("/admin/uploads")
+        .acting_as(&organiser)
+        .header("accept", "application/json")
+        .form([("resource", "meetups"), ("field", "speakers.headshot")])
+        .attach("file", Attachment::fake_image("linh.png", 64, 64))
+        .await;
+    uploaded.assert_ok();
+    let token = uploaded.json()["token"].as_str().expect("the upload's token").to_owned();
+
+    let linh = Speaker {
+        name: "Linh".into(),
+        topic: "Async Rust".into(),
+        minutes: 30,
+        email: None,
+        keynote: false,
+        github: None,
+        headshot: Some(token),
+    };
+    app.halogen()
+        .store::<MeetupResource>(
+            FormData::new()
+                .set(Meetup::title, "Rust Hanoi")
+                .set(Meetup::starts_at, "2027-03-04T11:00:00Z".parse::<Timestamp>()?)
+                .set(Meetup::ends_at, Some("2027-03-04T14:00:00Z".parse::<Timestamp>()?))
+                .set(Meetup::speakers, Json(vec![linh])),
+        )
+        .acting_as(&organiser)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_redirect_contains("/edit");
+
+    let meetup = Meetup::first_where(Meetup::title.eq("Rust Hanoi")).await?.expect("the meetup");
+    let headshot = meetup.speakers.0[0].headshot.clone().expect("Linh's headshot");
+    assert!(headshot.starts_with("speakers/"), "{headshot}");
+    public.assert_exists(&headshot).await;
+    Ok(())
+}
+```
+
+A repeater's items and a builder's blocks are validated one by one, so the errors of a save name the item, as `speakers.3.github` for the fourth speaker's GitHub account, and a save with more items than the field [processes](fields.md#lists-and-blocks) answers `413`.
 
 ## Validation errors
 
@@ -1868,6 +2156,9 @@ For writes and form requests:
 | `export::<PostResource>()` | `POST /admin/posts/exports`, with the query string in the body |
 | `export_with::<PostResource>(choice)` | `POST /admin/posts/exports`, with the query string and the `columns`, `format` and `keys` that an `ExportChoice` picks |
 | `import::<PostResource>(file, mapping)` | `POST /admin/posts/import`, a multipart form of `file`, named `import.xlsx` or `import.csv` by its bytes, and `mapping[column]`, from an `ImportMapping<Post>` |
+| `save_view::<PostResource>(choice)` | `POST /admin/posts/saved-views` from the list, with the query string and the `name`, `layout`, `shared` and `isDefault` that a `SavedViewChoice` picks |
+| `update_view::<PostResource>(&id, changes)` | `PATCH /admin/posts/saved-views/{id}` from the list, with what a `SavedViewChanges` sets |
+| `delete_view::<PostResource>(&id)` | `DELETE /admin/posts/saved-views/{id}` from the list |
 
 For actions:
 
@@ -1890,7 +2181,7 @@ For relation managers and for pages, schema, custom or dashboard:
 | `call_page_form_action::<SettingsPage, SendTestEmail>(input)` | A `TestFormAction` for `POST /admin/settings/form-actions/send-test-email`, with `input`, a `FormData` of the schema page's data |
 | `page_options::<AdminDashboard>(field)` | `GET /admin/fields/{field}/options`, the options of a relationship select among a dashboard's filters, under `/admin/{slug}` for a dashboard at a slug of its own |
 
-`search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of the resource requests and the `page_options` that follow them, and an export carries that query string in its body. A page's visit, save and actions go to the page's URL alone. `versions` gives the records' versions to the action runs that follow it, and `path` addresses a panel that `Panel::path` mounts elsewhere (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the pages' URLs.
+`search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of the resource requests and the `page_options` that follow them, and an export and a saved view carry that query string in their bodies. A page's visit, save and actions go to the page's URL alone. `versions` gives the records' versions to the action runs that follow it, and `path` addresses a panel that `Panel::path` mounts elsewhere (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the pages' URLs.
 
 ### Helpers without a request
 
@@ -1919,4 +2210,4 @@ Through `halogen::testing::prelude`, the framework's types gain Halogen's method
 | `DatabaseNotificationAssertions` | the notification fake | `assert_database_notification_sent::<T>(&user, matches)`, `assert_database_notification_not_sent::<T>(&user)` |
 | `BatchAssertions` | the queue fake | `assert_export_queued::<R, _>(jobs)`, `assert_import_queued::<R, _>(jobs)` |
 
-With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SortDirection` and `Outcome`, and the functions `assert_panel_boots`, `assert_plugin_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
+With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `SortDirection` and `Outcome`, and the functions `assert_panel_boots`, `assert_plugin_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.

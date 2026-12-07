@@ -12,7 +12,7 @@ use ts_rs::TS;
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
     ActionItem, ActionModal, EntryStates, Filter, FilterIndicator, Icon, NavigationBadge, RecordActionState, Resource,
-    SelectOption, Widget,
+    SelectOption, TableDensity, Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -66,6 +66,10 @@ pub struct ResourcesIndexProps {
     #[serde(default)]
     #[cfg_attr(test, ts(optional = nullable))]
     pub tab_counts: Option<BTreeMap<String, u64>>,
+    /// The views of the list that the user may apply, which the panel's `saved_views` keeps: none
+    /// for a panel without them and for a table `without_saved_views`.
+    #[serde(default)]
+    pub saved_views: Option<SavedViews>,
     /// Whether the user may create a record.
     #[serde(default)]
     pub can_create: bool,
@@ -379,6 +383,73 @@ pub struct TableQuery {
     pub per_page: Option<u64>,
     /// The filters' values, by filter name, and the open tab under `tab`.
     pub filters: BTreeMap<String, FilterValue>,
+}
+
+/// The views of a list that a user may apply: their own, then those that others share with the
+/// team, each in name order.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedViews {
+    /// The views.
+    pub views: Vec<SavedView>,
+    /// Whether the resource's policy lets the user share their views with the team.
+    pub can_share: bool,
+}
+
+/// A list's state saved under a name, which its owner applies, renames, updates, shares or
+/// deletes, and others apply or copy once it is shared.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedView {
+    /// The view's key, a ULID.
+    pub id: String,
+    /// The view's name.
+    pub name: String,
+    /// What the view applies, through the table's whitelist as it stands.
+    pub state: TableState,
+    /// Whether the team sees the view.
+    pub shared: bool,
+    /// Whether a visit to the list without a query applies the view, for its owner.
+    pub is_default: bool,
+    /// Whether the view is the user's own, which only they change.
+    pub is_own: bool,
+}
+
+/// The state of a list that a saved view keeps: its query and the layout of its columns.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TableState {
+    /// The list's query string without its `?`, as its URL holds it: the search, the filters, the
+    /// sort, the group, the tab and the page size, without the page.
+    pub query: String,
+    /// How the view lays the table's columns out, or none to leave the viewer's layout as it is.
+    #[serde(default)]
+    pub layout: Option<TableLayout>,
+}
+
+/// How a viewer lays a table out: which columns show, in which order, which stay pinned at the
+/// start while the rest scroll, how wide the columns they resized are, in pixels, and how dense
+/// the rows are. The browser keeps it per user, panel and resource, and a saved view keeps it with
+/// its query. It names the table's columns only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TableLayout {
+    /// Whether each toggleable column shows, by column name.
+    #[cfg_attr(test, ts(type = "Record<string, boolean>"))]
+    pub column_visibility: BTreeMap<String, bool>,
+    /// The columns in the viewer's order, which the others follow in the table's.
+    pub column_order: Vec<String>,
+    /// The columns pinned at the start, in order.
+    pub pinned: Vec<String>,
+    /// The width of each column that the viewer resized, in pixels, by column name.
+    #[cfg_attr(test, ts(type = "Record<string, number>"))]
+    pub column_sizing: BTreeMap<String, u32>,
+    /// How much room the rows take.
+    pub density: TableDensity,
 }
 
 /// A level of a table's sort, or its group, and its direction: `name` in the query string, or

@@ -10,7 +10,7 @@ use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, assets, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options,
     filter_options, form_action_runs, form_states, imports, manifest, passwords, relation_managers,
-    resource_action_runs, resources, uploads, user_menu_actions,
+    resource_action_runs, resources, saved_views, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
@@ -58,6 +58,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         (panel.password_reset, panel.verification, panel.profile.is_some());
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
+    let has_saved_views = panel.saved_views.is_some();
     let verified = RequireVerifiedEmail(panel.clone());
     // An import's form holds its file, the largest that an import of the panel reads, and a mapping.
     let largest_import = panel
@@ -143,6 +144,11 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .post("/{resource}/import", imports::store::<U>)
                     .middleware(import_uploads);
                 route.get("/{resource}/import/example", imports::example::show::<U>);
+                if has_saved_views {
+                    route.post("/{resource}/saved-views", saved_views::store::<U>);
+                    route.patch("/{resource}/saved-views/{id}", saved_views::update::<U>);
+                    route.delete("/{resource}/saved-views/{id}", saved_views::destroy::<U>);
+                }
                 route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);
                 route
                     .post("/{resource}", resources::store::<U>)

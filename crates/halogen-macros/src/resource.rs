@@ -1543,6 +1543,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         }
     });
+    let share_views_method = manager.is_none().then(|| crate::saved_view::share_views_method(user));
     let ability_method = (export.is_some() || import.is_some()).then(|| {
         quote! {
             fn can<'a>(
@@ -3961,6 +3962,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
 
                 #ability_method
+                #share_views_method
                 #export_method
 
                 #import_methods
@@ -4464,6 +4466,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     } else {
         (update_ability.clone(), quote!(update))
     };
+    let share_views_items = crate::saved_view::share_views_items(policy, user, &view_any);
     let title_name = title_name(args.record_title_attribute.as_ref());
     let bulk_items = bulk_items(
         context,
@@ -4571,6 +4574,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         }
 
         impl policy_defaults::PolicyDefaults for #policy {}
+
+        #share_views_items
 
         /// A policy method that takes no record, or the default that stands for a missing one.
         trait PickAbility<M> {

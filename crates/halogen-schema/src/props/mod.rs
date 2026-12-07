@@ -77,7 +77,7 @@ pub use resources::{
     BulkActionNames, FileUrls, FilterValue, OptionLabel, OptionLabels, RecordAbilities, RecordAbility,
     RecordActionStates, RecordGroup, RecordKeyedProps, RecordUrls, RecordVersions, RelationManagerTab,
     RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
-    ResourcesViewProps, SortLevel, TableQuery,
+    ResourcesViewProps, SavedView, SavedViews, SortLevel, TableLayout, TableQuery, TableState,
 };
 
 use crate::{DatabaseNotification, NavigationBadge, Panel, PanelUser};

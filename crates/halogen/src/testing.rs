@@ -54,6 +54,7 @@ mod panel;
 mod plugin;
 mod renderer;
 mod rows;
+mod saved_views;
 mod smoke;
 mod snapshot;
 mod widgets;
@@ -73,6 +74,7 @@ pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
 pub use self::plugin::assert_plugin_conforms;
 pub use self::renderer::assert_renderer_conforms;
 pub use self::rows::{ExportChoice, ImportMapping, ImportOutcome};
+pub use self::saved_views::SavedViewChoice;
 pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::widgets::WidgetData;
@@ -82,9 +84,10 @@ pub use self::widgets::WidgetData;
 pub mod prelude {
     pub use super::{
         AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, ExportChoice,
-        FormData, FormStateResponse, ImportMapping, ImportOutcome, InteractsWithHalogen, SubmitsHalogenForms,
-        TestFormAction, TestFormState, TestPanel, TestRelationManager, assert_panel_boots, assert_plugin_conforms,
-        assert_resource_smoke, assert_schema_snapshot, assert_security_event, assert_write_event,
+        FormData, FormStateResponse, ImportMapping, ImportOutcome, InteractsWithHalogen, SavedViewChoice,
+        SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, assert_panel_boots,
+        assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot, assert_security_event,
+        assert_write_event,
     };
     pub use crate::action::Outcome;
     pub use crate::table::SortDirection;

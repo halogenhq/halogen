@@ -290,6 +290,11 @@ filterIndicators?: { [key in string]: Array<FilterIndicator> },
  */
 tabCounts?: { [key in string]: number } | null,
 /**
+ * The views of the list that the user may apply, which the panel's `saved_views` keeps: none
+ * for a panel without them and for a table `without_saved_views`.
+ */
+savedViews: SavedViews | null,
+/**
  * Whether the user may create a record.
  */
 canCreate: boolean,
@@ -595,6 +600,92 @@ perPage: number | null,
  * The filters' values, by filter name, and the open tab under `tab`.
  */
 filters: { [key in string]: FilterValue }, };
+
+/**
+ * The views of a list that a user may apply: their own, then those that others share with the
+ * team, each in name order.
+ */
+export type SavedViews = {
+/**
+ * The views.
+ */
+views: Array<SavedView>,
+/**
+ * Whether the resource's policy lets the user share their views with the team.
+ */
+canShare: boolean, };
+
+/**
+ * A list's state saved under a name, which its owner applies, renames, updates, shares or
+ * deletes, and others apply or copy once it is shared.
+ */
+export type SavedView = {
+/**
+ * The view's key, a ULID.
+ */
+id: string,
+/**
+ * The view's name.
+ */
+name: string,
+/**
+ * What the view applies, through the table's whitelist as it stands.
+ */
+state: TableState,
+/**
+ * Whether the team sees the view.
+ */
+shared: boolean,
+/**
+ * Whether a visit to the list without a query applies the view, for its owner.
+ */
+isDefault: boolean,
+/**
+ * Whether the view is the user's own, which only they change.
+ */
+isOwn: boolean, };
+
+/**
+ * The state of a list that a saved view keeps: its query and the layout of its columns.
+ */
+export type TableState = {
+/**
+ * The list's query string without its `?`, as its URL holds it: the search, the filters, the
+ * sort, the group, the tab and the page size, without the page.
+ */
+query: string,
+/**
+ * How the view lays the table's columns out, or none to leave the viewer's layout as it is.
+ */
+layout: TableLayout | null, };
+
+/**
+ * How a viewer lays a table out: which columns show, in which order, which stay pinned at the
+ * start while the rest scroll, how wide the columns they resized are, in pixels, and how dense
+ * the rows are. The browser keeps it per user, panel and resource, and a saved view keeps it with
+ * its query. It names the table's columns only.
+ */
+export type TableLayout = {
+/**
+ * Whether each toggleable column shows, by column name.
+ */
+columnVisibility: Record<string, boolean>,
+/**
+ * The columns in the viewer's order, which the others follow in the table's.
+ */
+columnOrder: Array<string>,
+/**
+ * The columns pinned at the start, in order.
+ */
+pinned: Array<string>,
+/**
+ * The width of each column that the viewer resized, in pixels, by column name.
+ */
+columnSizing: Record<string, number>,
+/**
+ * How much room the rows take.
+ */
+density: TableDensity, };
 
 /**
  * A level of a table's sort, or its group, and its direction: `name` in the query string, or
@@ -9228,6 +9319,10 @@ selectable?: boolean,
  * it, rather than returning to them.
  */
 withoutQueryPersistence?: boolean,
+/**
+ * Whether the list offers no Views menu, though the panel keeps saved views.
+ */
+withoutSavedViews?: boolean,
 /**
  * How dense the rows are until the viewer chooses, compact without one.
  */

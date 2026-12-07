@@ -14,6 +14,7 @@ mod page;
 mod relation_manager;
 mod resource;
 mod row;
+mod saved_view;
 
 use proc_macro::TokenStream;
 
@@ -495,6 +496,42 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
 #[proc_macro_attribute]
 pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStream {
     database_notification::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a `#[model]` the table of the users' saved views of the lists, which `halogen:install
+/// --saved-views` writes with its migration:
+///
+/// ```ignore
+/// #[model(table = "saved_views")]
+/// #[halogen::saved_view(user = User)]
+/// pub struct SavedView {
+///     pub id: Ulid,
+///     pub user_id: i64,
+///     pub panel: String,
+///     pub resource: String,
+///     pub name: String,
+///     pub state: Json<halogen::schema::props::TableState>,
+///     pub shared: bool,
+///     pub is_default: bool,
+///     pub created_at: Timestamp,
+///     pub updated_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).saved_views::<SavedView>()
+/// ```
+///
+/// The macro implements `halogen::SavedViewStore<User>` for the model, with typed queries of one
+/// list that each filter by the user's key, or by the view's sharing for the views a user may
+/// apply, so that a change to another user's view is a `404`.
+///
+/// Arguments:
+///
+/// - `user`: the panel's user model, `crate::models::User` by default.
+#[proc_macro_attribute]
+pub fn saved_view(args: TokenStream, item: TokenStream) -> TokenStream {
+    saved_view::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

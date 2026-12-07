@@ -36,6 +36,7 @@ import {
     type RecordUrls,
     type Resource,
     type ResourceRecord,
+    type SavedViews,
     type TableQuery,
     type VerticalAlignment,
 } from '@halogenhq/core';
@@ -142,6 +143,10 @@ const DataTableGroupHeading = lazy(() =>
 );
 const DataTableGroupSelect = lazy(() =>
     import('@/components/data-table-group-row').then((module) => ({ default: module.DataTableGroupSelect })),
+);
+// A list's Views menu, with its dialogs, loads with the first list of a panel that keeps saved views.
+const SavedViewsMenu = lazy(() =>
+    import('@/components/saved-views-menu').then((module) => ({ default: module.SavedViewsMenu })),
 );
 // The modal of a table whose rows preview their record, which loads as a row first opens it.
 const ViewModal = lazy(() =>
@@ -329,7 +334,7 @@ function ListTable({
     embedded,
     client,
 }: Props & { client?: ClientTable }) {
-    const { panel, auth } = usePage().props;
+    const { panel, auth, savedViews } = usePage<{ savedViews?: SavedViews | null }>().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
@@ -1012,6 +1017,17 @@ function ListTable({
                                 sort={query.sort}
                                 hasDefault={!!resource.table.defaultSort}
                                 onChange={sortBy}
+                            />
+                        </Suspense>
+                    )}
+                    {savedViews && !embedded && (
+                        <Suspense>
+                            <SavedViewsMenu
+                                views={savedViews}
+                                base={base}
+                                layout={layout}
+                                onApply={(url) => router.visit(url, visitOptions)}
+                                onLayout={setLayout}
                             />
                         </Suspense>
                     )}

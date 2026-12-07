@@ -21,6 +21,7 @@
 - [Widgets](#widgets)
 - [Schema pages](#schema-pages)
 - [Database notifications](#database-notifications)
+- [Saved views](#saved-views)
 - [Reference](#reference)
 
 ## Introduction
@@ -52,7 +53,7 @@ use crate::admin::auth::StaffLogin;
 use crate::admin::navigation::Desk;
 use crate::admin::resources::PostResource;
 use crate::admin::{dashboard, pages, plugins, profile, resources};
-use crate::models::{DatabaseNotification, PostPolicy, User};
+use crate::models::{DatabaseNotification, PostPolicy, SavedView, User};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel. It takes the magazine's name, "The Forge", from `APP_NAME`.
@@ -111,6 +112,7 @@ pub fn panel() -> Panel<User> {
             "Images must be under 16 MB: export a smaller one and try again.",
         )
         .database_notifications::<DatabaseNotification>()
+        .saved_views::<SavedView>()
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
         .timezone("Asia/Ho_Chi_Minh")
@@ -144,7 +146,7 @@ pub fn panel() -> Panel<User> {
 
 The whole panel is one chain of builder calls. Whatever the panel constructs itself is named by its type: the renderer, the login page, the dashboards, the resources, the pages and the plugins, as in `.renderer::<React>()`, `.login::<StaffLogin>()` and `.resource::<PostResource>()`. Whatever may differ between deployments takes either a `&'static str` or an owned `String`, so the configuration or the environment can supply it: the path and the home URL, the brand name and the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of navigation and user menu items, and the sidebar's widths.
 
-The sections that follow go through the panel as a user meets it: the renderer that draws it, the login, how it looks, how to find one's way around it and work it from the keyboard, what happens when something fails, how its forms behave, its languages and its clock, and finally what its pages hold: dashboards, widgets, schema pages and notifications. Every option is listed in [the reference](#reference).
+The sections that follow go through the panel as a user meets it: the renderer that draws it, the login, how it looks, how to find one's way around it and work it from the keyboard, what happens when something fails, how its forms behave, its languages and its clock, and finally what its pages hold: dashboards, widgets, schema pages, notifications and the views that users keep of its lists. Every option is listed in [the reference](#reference).
 
 ## The renderer
 
@@ -1111,6 +1113,42 @@ The bell refreshes its count every 30 seconds. `database_notifications_polling_i
 
 `database_notifications_position(DatabaseNotificationsPosition::Sidebar)` moves the bell from the bar above the page into the sidebar, above the user menu, with the unread count beside it; a collapsed sidebar shows the bell alone, and its label still gives the count. The application's own components open the drawer as the bell does, with `openDatabaseNotifications()` from `@halogenhq/core`, such as from a widget that says something is waiting there.
 
+## Saved views
+
+A saved view is a list's state that a user keeps under a name and returns to from the list's Views menu, such as a moderator's "My spam sweep" of the comments or an editor's "This week's tutorials" of the posts. `saved_views::<SavedView>()` stores them in a table of the application and gives every list of the panel its Views menu, beside the column manager. `laravel halogen:install --saved-views` writes the model, marked `#[halogen::saved_view(user = User)]`, and the migration of its table: a ULID key, the user's key with a foreign key that cascades on delete, the panel's path, the resource's slug, the name, the state as JSON, whether the view is shared and whether it is the user's default, and the timestamps, under an index of the panel, the resource and the user.
+
+A view keeps what the list's URL holds, which is its search, column searches, filters, sort, group, tab and page size, without the page, and the [layout](columns.md#the-viewers-layout) of the table's columns: their visibility, order, pins and widths, and the rows' density. Applying a view writes its query to the URL, as any change of the list does, so the address still shows what the list holds and a link to it opens the same list. A view's state goes through the table's whitelist as it is saved and each time it is applied: a view that names a filter, a column, a sort, a group or a tab that the table no longer has applies without it, and one whose filters are all gone still keeps the table's default filters off.
+
+The menu lists the user's own views first and then those that the team shares with them, each in name order, and marks the view that the list shows. From it, a user saves the list as a view, and saves the list into one of their own, renames it, deletes it, shares it or stops sharing it, and makes it their default or stops. A view that someone else shares, they apply or save a copy of, which is theirs. Every change is filtered by the user's key, so another user's view, shared or not, answers a `404` to a change. The menu loads in a chunk of its own with the first list that shows it, and each change waits until no other request is in flight, so its toast isn't lost to another response.
+
+A user has at most one default view of a list, and marking another takes its place. A visit to the list without a query, from the sidebar, the command palette or a bookmark of the bare list, goes to the default view's query, ahead of the query that the browser remembers. The list's own visits, as when the user clears its search, stay where they are, so a list whose query the user clears stays cleared.
+
+Sharing a view takes the resource's policy's `share_views`, which the policy may leave out: without it, nobody shares a view of the list, and with it, users whom `view_any` and `share_views` both allow share theirs with every user of the panel. At The Forge, editors share their views of the posts with the newsroom:
+
+```rust
+# use app::*;
+use laravel::auth::policy;
+
+use crate::models::User;
+
+pub struct PostPolicy;
+
+#[policy]
+impl PostPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    /// Editors share their views of the posts with the newsroom.
+    pub fn share_views(user: &User) -> bool {
+        user.role.can_edit()
+    }
+}
+# fn main() {}
+```
+
+A list whose state nobody returns to, or whose searches are private in themselves, calls `.without_saved_views()` on its table and shows no Views menu, and its views' endpoints answer a `404`: The Forge's staff look subscribers up by email address, which no view keeps. The views' endpoints are `POST {panel}/{resource}/saved-views`, and `PATCH` and `DELETE {panel}/{resource}/saved-views/{id}`, behind the list's own `view_any`. [`halogen:doctor`](deployment.md#checking-a-release) names a missing table, and [Testing](testing.md#saved-views) shows how a test saves, changes and applies views.
+
 ## Reference
 
 | Method | Effect |
@@ -1138,6 +1176,7 @@ The bell refreshes its count every 30 seconds. `database_notifications_polling_i
 | `resource::<PostResource>()` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling`, `database_notifications_position` | [Database notifications](#database-notifications). |
+| `saved_views::<SavedView>()` | Gives every list a Views menu of the users' [saved views](#saved-views). |
 | `asset_module`, `render_hook`, `plugin::<Redirects>()` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
 | `readiness_route` | Answers a deploy's [readiness probe](deployment.md#checking-a-release) at `{panel}/ready` with the checks of `halogen:doctor`. |
 
