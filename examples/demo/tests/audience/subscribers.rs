@@ -1,6 +1,9 @@
-//! The subscribers: a long list that pages by number with links to its ends, opens on the confirmed
-//! readers and unsubscribes every bounced reader but a few at once; the double opt-in that a new
-//! reader gets, the View page that support reads, and the list's charts.
+//! The subscribers: a long list that pages by number with links to its ends, counts its first
+//! 10,000 readers, opens on the confirmed readers and unsubscribes every bounced reader but a few at
+//! once; the double opt-in that a new reader gets, the View page that support reads, and the list's
+//! charts.
+
+use std::sync::{Arc, Mutex};
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
 use app::admin::resources::{SubscriberInput, SubscriberResource};
@@ -9,7 +12,7 @@ use halogen::testing::prelude::*;
 use halogen::{Notification, NotificationAction};
 use laravel::db::Json;
 use laravel::mail::{self, Message};
-use laravel::model::create;
+use laravel::model::{create, row};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -133,6 +136,75 @@ async fn the_list_pages_by_number_with_links_to_its_first_and_last_pages(app: Ap
         .equals("records.last_page", 2)
         .equals("resource.table.extremePaginationLinks", true);
     list("2").await.assert_halogen().has_count("records.data", 1);
+    Ok(())
+}
+
+/// The list counts its first 10,000 readers and no more: past them, it knows that more follow and
+/// has no last page, and a search that narrows it counts exactly.
+#[laravel::test]
+async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exactly(
+    app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let confirmed = Timestamp::now();
+    for batch in 0..11 {
+        Subscriber::insert((0..1_000).map(|index| {
+            row!(Subscriber {
+                email: format!("reader.{batch}.{index}@example.net"),
+                first_name: "Reader",
+                status: SubscriberStatus::Subscribed,
+                confirmed_at: confirmed,
+            })
+        }))
+        .await?;
+    }
+    let queries = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&queries);
+    laravel::db::listen(move |query| {
+        seen.lock()
+            .unwrap()
+            .push(query.sql.to_lowercase().replace(['"', '`'], ""))
+    });
+    let counts = || -> Vec<String> {
+        std::mem::take(&mut *queries.lock().unwrap())
+            .into_iter()
+            .filter(|sql| sql.starts_with("select count(") && sql.contains("subscribers"))
+            .collect()
+    };
+    let list = |pairs: Vec<(&'static str, &'static str)>| {
+        app.halogen()
+            .query(pairs)
+            .index::<SubscriberResource>()
+            .acting_as(&moderator)
+    };
+
+    list(vec![("per_page", "50")])
+        .await
+        .assert_halogen()
+        .equals("resource.table.countLimit", 10_000)
+        .has_count("records.data", 50)
+        .equals("records.total", 10_001);
+    let counted = counts();
+    assert_eq!(counted.len(), 1, "{counted:#?}");
+    assert!(
+        counted[0].contains("limit") && counted[0].contains("10001"),
+        "{counted:#?}"
+    );
+
+    // A page deep in the list, which the visit from the page before it carries the total to.
+    list(vec![("per_page", "50"), ("page", "210"), ("total", "10001")])
+        .await
+        .assert_halogen()
+        .has_count("records.data", 50)
+        .equals("records.current_page", 210)
+        .equals("records.total", 10_501);
+    assert_eq!(counts(), Vec::<String>::new());
+
+    list(vec![("per_page", "50"), ("search", "reader.3.12")])
+        .await
+        .assert_halogen()
+        .equals("records.total", 11)
+        .equals("records.last_page", 1);
     Ok(())
 }
 
