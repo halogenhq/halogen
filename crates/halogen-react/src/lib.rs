@@ -26,6 +26,7 @@ impl Renderer for React {
         ("react-dom", "runtime/react-dom.js"),
         ("@inertiajs/react", "runtime/inertia-react.js"),
         ("@halogenhq/react", "runtime/halogen-react.js"),
+        ("@tiptap/core", "runtime/tiptap-core.js"),
     ];
     const EXTENSION: &'static str = "tsx";
     const STUBS: &'static [(&'static str, &'static str)] = &[

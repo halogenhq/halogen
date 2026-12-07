@@ -29,8 +29,9 @@ use halogen::form::{Autocapitalize, ColorFormat, GridDirection, Money, Pattern, 
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
     Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
-    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorTool, Section, Select, Slider, Slot, Step,
-    Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field, prime,
+    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
+    Slider, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons,
+    ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
@@ -1233,6 +1234,36 @@ fn rich_editor() -> Vec<Value> {
             ],
         ),
     ]
+}
+
+fn rich_editor_tools() -> Vec<Value> {
+    use RichEditorTool::*;
+    vec![form(
+        "dropdowns, colors, tables and sections, with a floating toolbar in tables",
+        Operation::Edit,
+        Form::<Post>::new().components((RichEditor::new(Post::content)
+            .toolbar_buttons::<ToolbarItem>(&[
+                &[Bold.into(), Highlight.into(), TextColor.into()],
+                &[ToolbarButtonGroup::new("Heading", [H2, H3, H4])
+                    .textual_buttons()
+                    .into()],
+                &[Table.into(), Details.into(), Grid.into()],
+            ])
+            .text_colors([halogen::form::TextColor::new("brand", "Brand", "#b45309").dark("#fbbf24")])
+            .floating_toolbars([(RichEditorNode::Table, &[TableAddRowAfter, TableDeleteRow][..])])
+            .without_sticky_toolbar()
+            .min_height("16rem")
+            .max_height("40rem"),)),
+        json!({
+            "content": "<h2>Benchmarks</h2><table><tbody><tr><th><p>Crate</p></th><th><p>Requests/s</p></th></tr><tr><td><p>axum</p></td><td><p>210k</p></td></tr></tbody></table><details><summary>Why Rust?</summary><div data-type=\"detailsContent\"><p>Speed and safety.</p></div></details>"
+        }),
+        vec![
+            role("textbox", "Content"),
+            role("button", "Heading"),
+            role_named("button", "forms.fields.editor.text_color"),
+            role_named("button", "forms.fields.editor.table"),
+        ],
+    )]
 }
 
 fn markdown_editor() -> Vec<Value> {
@@ -3193,6 +3224,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("code-editor", "CodeEditor.", code_editor()),
         ("file-upload", "FileUpload.", file_upload()),
         ("rich-editor", "RichEditor.", rich_editor()),
+        (
+            "rich-editor-tools",
+            "A RichEditor's dropdowns, text colors, tables, sections and grids, and its floating toolbars and heights.",
+            rich_editor_tools(),
+        ),
         ("markdown-editor", "MarkdownEditor.", markdown_editor()),
         ("repeater", "Repeater.", repeater()),
         ("builder", "Builder.", builder()),

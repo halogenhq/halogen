@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::relation::add_invalid_choice;
-use super::rich_editor::{self, ContentFormat};
+use super::rich_editor::Content;
 use crate::form::{Field, Form, FormValue, List, field};
 use crate::model_column::{FilePath, ModelColumn};
 use crate::schema;
@@ -85,7 +85,7 @@ pub(crate) struct Upload {
     pub(super) directory: String,
     pub(super) rules: FileRules,
     /// How the rich content whose attachments are the files holds them, for a rich editor.
-    pub(super) content: Option<ContentFormat>,
+    pub(super) content: Option<Content>,
 }
 
 impl Upload {
@@ -96,8 +96,8 @@ impl Upload {
     /// The paths or tokens of the files that the field's JSON `value` holds, or `None` when it holds
     /// something else.
     fn items(&self, value: &Value) -> Option<Vec<String>> {
-        if let Some(format) = self.content {
-            return Some(rich_editor::attachment_ids(format, value));
+        if let Some(content) = &self.content {
+            return Some(content.attachment_ids(value));
         }
         match value {
             Value::Null => Some(Vec::new()),
@@ -109,8 +109,8 @@ impl Upload {
 
     /// The paths of the files that a stored record's `value` holds.
     fn paths(&self, value: &Value) -> BTreeSet<String> {
-        match self.content {
-            Some(format) => rich_editor::attachment_ids(format, value).into_iter().collect(),
+        match &self.content {
+            Some(content) => content.attachment_ids(value).into_iter().collect(),
             None => paths(value).into_iter().map(str::to_owned).collect(),
         }
     }
@@ -118,8 +118,8 @@ impl Upload {
     /// Puts in `value` the path that `settled` gives each of its paths and tokens, and for rich
     /// content, the URL that `urls` gives each path.
     fn settle(&self, value: &mut Value, settled: &BTreeMap<String, String>, urls: &BTreeMap<String, String>) {
-        if let Some(format) = self.content {
-            rich_editor::attach(format, value, |id| {
+        if let Some(content) = &self.content {
+            content.attach(value, |id| {
                 settled.get(id).map(|path| (path.clone(), urls.get(path).cloned()))
             });
             return;

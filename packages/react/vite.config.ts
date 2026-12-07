@@ -6,7 +6,7 @@ import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
 
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
 // resolves to these entries, so that the host's components share the panel's module instances: one core, one registry,
-// one Inertia router, one React. Halogen names the first three for every renderer (`SHARED_MODULES` in
+// one Inertia router, one React, and one TipTap core, on which a rich editor plugin's extensions run. Halogen names the first three for every renderer (`SHARED_MODULES` in
 // `crates/halogen/src/plugin.rs`), and this renderer the rest (`halogen_react::React`'s `SHARED_MODULES`). Each is an
 // entry of the build beside `app.js`, which the page loads as `app.js?id=<hash>` (`vendor_asset`). Rolldown keeps every
 // entry's signature (`preserveEntrySignatures: 'strict'`), so it never moves a shared module into an entry: the entries
@@ -18,6 +18,7 @@ const runtime = {
     'runtime/inertia-core': '@inertiajs/core',
     'runtime/inertia-react': '@inertiajs/react',
     'runtime/halogen-react': '/src/index.ts',
+    'runtime/tiptap-core': '@tiptap/core',
 };
 
 // React ships CommonJS, whose names an ES module must spell out, so its entries are modules that list the names that

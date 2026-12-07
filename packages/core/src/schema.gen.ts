@@ -6532,9 +6532,10 @@ nullable?: boolean,
  */
 json?: boolean,
 /**
- * The toolbar's buttons, in groups.
+ * The toolbar's buttons and dropdowns, in groups. The tools that don't fit the toolbar's width
+ * move into an overflow menu at its end.
  */
-toolbarButtons: Array<Array<RichEditorTool>>,
+toolbarButtons: Array<Array<RichEditorToolbarItem>>,
 /**
  * The MIME types of the images the user may attach. The server checks each upload's content.
  */
@@ -6543,6 +6544,40 @@ fileAttachmentsAcceptedFileTypes: Array<string>,
  * The largest image the user may attach, in kilobytes of 1,024 bytes.
  */
 fileAttachmentsMaxSize?: number | null,
+/**
+ * Whether the toolbar scrolls away with the content rather than staying at the top of the view
+ * while the editor is in it.
+ */
+withoutStickyToolbar?: boolean,
+/**
+ * The tools that show beside the cursor while it is in a node, by the node's TipTap name, such as
+ * `table` or `paragraph`, in the order they apply.
+ */
+floatingToolbars?: { [key in string]: Array<RichEditorTool> },
+/**
+ * The editor's least height, a CSS length, `10rem` unless set.
+ */
+minHeight?: string | null,
+/**
+ * The editor's greatest height, a CSS length, past which its content scrolls.
+ */
+maxHeight?: string | null,
+/**
+ * Whether the user resizes an image by its handles, which stores its width and height.
+ */
+resizableImages?: boolean,
+/**
+ * The URL schemes a link may take beside `http`, `https`, `mailto` and `tel`, such as `ftp`.
+ */
+linkProtocols?: Array<string>,
+/**
+ * The colors that the text color tool offers, in order.
+ */
+textColors?: Array<TextColor>,
+/**
+ * The names of the plugins whose TipTap extensions the editor loads from the registry.
+ */
+plugins?: Array<string>,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -6698,7 +6733,56 @@ suffixActions?: Array<FormAction>, };
 /**
  * A button of a rich editor's toolbar, named as Filament's.
  */
-export type RichEditorTool = "bold" | "italic" | "underline" | "strike" | "subscript" | "superscript" | "code" | "link" | "paragraph" | "h1" | "h2" | "h3" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "horizontalRule" | "attachFiles" | "clearFormatting" | "undo" | "redo";
+export type RichEditorTool = "bold" | "italic" | "underline" | "strike" | "subscript" | "superscript" | "code" | "link" | "highlight" | "textColor" | "small" | "paragraph" | "lead" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "horizontalRule" | "details" | "table" | "tableAddColumnBefore" | "tableAddColumnAfter" | "tableDeleteColumn" | "tableAddRowBefore" | "tableAddRowAfter" | "tableDeleteRow" | "tableMergeCells" | "tableSplitCell" | "tableToggleHeaderRow" | "tableToggleHeaderCell" | "tableDelete" | "grid" | "gridAddColumnBefore" | "gridAddColumnAfter" | "gridDeleteColumn" | "gridDelete" | "attachFiles" | "clearFormatting" | "undo" | "redo";
+
+/**
+ * A button of the toolbar, or a dropdown of buttons.
+ */
+export type RichEditorToolbarItem = RichEditorTool | ToolbarButtonGroup;
+
+/**
+ * A dropdown of the toolbar, as Filament's `ToolbarButtonGroup`: a trigger that shows the icon of
+ * its active tool, or `icon`, and opens its tools.
+ */
+export type ToolbarButtonGroup = {
+/**
+ * What the trigger is named.
+ */
+label: string,
+/**
+ * The tools that the dropdown holds.
+ */
+tools: Array<RichEditorTool>,
+/**
+ * The trigger's icon, which stays as the active tool changes.
+ */
+icon?: Icon | null,
+/**
+ * Whether the dropdown lists its tools by their labels beside their icons.
+ */
+textualButtons?: boolean, };
+
+/**
+ * A color of the text color tool, stored as the text's `data-color`.
+ */
+export type TextColor = {
+/**
+ * The key that the content stores.
+ */
+name: string,
+/**
+ * What the tool names the color, or for one of the default colors, which the panel names in
+ * its own words, nothing.
+ */
+label?: string,
+/**
+ * The CSS color in light mode.
+ */
+color: string,
+/**
+ * The CSS color in dark mode.
+ */
+darkColor: string, };
 
 /**
  * A Markdown editor: a textarea with a toolbar that inserts Markdown, and a preview. Its value is

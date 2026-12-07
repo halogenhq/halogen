@@ -1,15 +1,19 @@
-use std::collections::{HashMap, HashSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::marker::PhantomData;
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
 use ammonia::Builder;
+use ammonia::url::{ParseError, Url};
 use serde_json::{Map, Value, json};
 
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
+use crate::branding::css_length;
 use crate::form::{Field, field};
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, RichContent};
-use crate::schema::{self, RichEditorTool};
-use crate::url::{SCHEMES, is_safe_url};
+use crate::schema::{self, Icon, RichEditorTool};
+use crate::url::SCHEMES;
 
 /// The toolbar of a rich editor that sets none, as Filament's without its table.
 const DEFAULT_TOOLBAR: &[&[RichEditorTool]] = {
@@ -34,13 +38,19 @@ const MAX_DEPTH: usize = 100;
 /// The alignments of a paragraph or a heading, as the editor's `text-align` styles them.
 const ALIGNMENTS: [&str; 4] = ["start", "center", "end", "justify"];
 
+/// The most columns a grid takes.
+const MAX_GRID_COLUMNS: u64 = 12;
+
 /// The elements the editor writes, which is all that its HTML keeps.
-const TAGS: [&str; 20] = [
+const TAGS: [&str; 37] = [
     "p",
     "br",
     "h1",
     "h2",
     "h3",
+    "h4",
+    "h5",
+    "h6",
     "strong",
     "em",
     "u",
@@ -48,6 +58,9 @@ const TAGS: [&str; 20] = [
     "sub",
     "sup",
     "code",
+    "mark",
+    "small",
+    "span",
     "pre",
     "blockquote",
     "ul",
@@ -56,19 +69,43 @@ const TAGS: [&str; 20] = [
     "a",
     "img",
     "hr",
+    "div",
+    "details",
+    "summary",
+    "table",
+    "colgroup",
+    "col",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
 ];
 
-/// The nodes and marks of TipTap's JSON document that the editor writes, which is all that its JSON
-/// keeps.
-const BLOCKS: [&str; 6] = [
+/// The CSS properties that the editor's elements keep in their `style`: a block's alignment, a text
+/// color, and a table's column widths.
+const STYLES: [&str; 4] = ["text-align", "color", "width", "min-width"];
+
+/// The values of a `<div>`'s `data-type`: a collapsible section's content, a grid and its columns.
+const DIV_TYPES: [&str; 3] = ["detailsContent", "grid", "gridColumn"];
+
+/// The nodes and marks of TipTap's JSON document that the editor writes without attributes, beside
+/// those whose attributes the sanitizer checks.
+const BLOCKS: [&str; 12] = [
     "doc",
     "blockquote",
     "bulletList",
     "listItem",
     "codeBlock",
     "horizontalRule",
+    "lead",
+    "details",
+    "detailsSummary",
+    "detailsContent",
+    "tableRow",
+    "gridColumn",
 ];
-const MARKS: [&str; 7] = [
+const MARKS: [&str; 9] = [
     "bold",
     "italic",
     "underline",
@@ -76,6 +113,8 @@ const MARKS: [&str; 7] = [
     "code",
     "subscript",
     "superscript",
+    "highlight",
+    "small",
 ];
 
 /// How a rich editor's column holds its content.
@@ -83,6 +122,304 @@ const MARKS: [&str; 7] = [
 pub(crate) enum ContentFormat {
     Html,
     Json,
+}
+
+/// A plugin of rich editors: TipTap extensions, which the renderer loads from the registry under the
+/// plugin's `NAME`, and the HTML elements and JSON nodes and marks that they write, with the
+/// attributes of each, which the sanitizer of an editor with the plugin keeps. A host's asset module
+/// registers the extensions with `registerHalogenEditorExtensions(NAME, load)` of
+/// `@halogenhq/core/registry`, whose module imports `@tiptap/core` as the panel's import map shares it.
+///
+/// ```ignore
+/// struct Callouts;
+///
+/// impl RichEditorPlugin for Callouts {
+///     const NAME: &'static str = "callouts";
+///     const ELEMENTS: &'static [(&'static str, &'static [&'static str])] = &[("aside", &["data-tone"])];
+///     const NODES: &'static [(&'static str, &'static [&'static str])] = &[("callout", &["tone"])];
+/// }
+///
+/// RichEditor::new(Post::content).plugin::<Callouts>()
+/// ```
+pub trait RichEditorPlugin: 'static {
+    /// The name that the plugin's extensions are registered under.
+    const NAME: &'static str;
+    /// The HTML elements that the extensions write, each with the attributes it keeps. A URL
+    /// attribute, such as `href`, keeps only the URLs that the editor's links take.
+    const ELEMENTS: &'static [(&'static str, &'static [&'static str])] = &[];
+    /// The JSON nodes that the extensions write, each with the attributes it keeps, whose values are
+    /// strings, numbers or booleans.
+    const NODES: &'static [(&'static str, &'static [&'static str])] = &[];
+    /// The JSON marks that the extensions write, each with the attributes it keeps.
+    const MARKS: &'static [(&'static str, &'static [&'static str])] = &[];
+}
+
+/// Elements, nodes or marks by name, each with the attributes it keeps.
+type Allowed = &'static [(&'static str, &'static [&'static str])];
+
+/// What an editor's sanitizer keeps beside the editor's own output: the keys of its text colors, its
+/// links' other schemes, and its plugins' elements, nodes and marks.
+#[derive(Debug, Default)]
+struct Rules {
+    colors: Vec<String>,
+    schemes: Vec<String>,
+    elements: Vec<Allowed>,
+    nodes: Vec<Allowed>,
+    marks: Vec<Allowed>,
+}
+
+impl Rules {
+    fn is_link(&self, url: &str) -> bool {
+        match Url::parse(url) {
+            Ok(url) => SCHEMES.contains(&url.scheme()) || self.schemes.iter().any(|scheme| scheme == url.scheme()),
+            Err(error) => error == ParseError::RelativeUrlWithoutBase,
+        }
+    }
+
+    fn plugin_attributes(allowed: &[Allowed], name: &str) -> Option<&'static [&'static str]> {
+        allowed
+            .iter()
+            .flat_map(|allowed| allowed.iter())
+            .find_map(|(allowed, attributes)| (*allowed == name).then_some(*attributes))
+    }
+}
+
+/// The rich content that a rich editor's file upload holds its attachments in: its format, and the
+/// editor's sanitizer rules, which the builder settles before the panel boots.
+#[derive(Debug, Clone)]
+pub(crate) struct Content {
+    format: ContentFormat,
+    rules: Arc<RwLock<Rules>>,
+}
+
+impl Content {
+    pub(crate) fn attachment_ids(&self, value: &Value) -> Vec<String> {
+        attachment_ids(self.format, &self.rules(), value)
+    }
+
+    pub(crate) fn attach(&self, value: &mut Value, resolve: impl Fn(&str) -> Option<(String, Option<String>)>) {
+        attach(self.format, &self.rules(), value, resolve);
+    }
+
+    fn rules(&self) -> std::sync::RwLockReadGuard<'_, Rules> {
+        self.rules.read().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// A node that a floating toolbar shows beside, by the node the cursor is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RichEditorNode {
+    /// A paragraph.
+    Paragraph,
+    /// A heading of any level.
+    Heading,
+    /// A lead paragraph.
+    Lead,
+    /// A quotation.
+    Blockquote,
+    /// A block of code.
+    CodeBlock,
+    /// A bulleted list.
+    BulletList,
+    /// A numbered list.
+    OrderedList,
+    /// An image.
+    Image,
+    /// A collapsible section.
+    Details,
+    /// A table.
+    Table,
+    /// A grid.
+    Grid,
+}
+
+impl RichEditorNode {
+    /// TipTap's name of the node.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Paragraph => "paragraph",
+            Self::Heading => "heading",
+            Self::Lead => "lead",
+            Self::Blockquote => "blockquote",
+            Self::CodeBlock => "codeBlock",
+            Self::BulletList => "bulletList",
+            Self::OrderedList => "orderedList",
+            Self::Image => "image",
+            Self::Details => "details",
+            Self::Table => "table",
+            Self::Grid => "grid",
+        }
+    }
+}
+
+/// A dropdown of a rich editor's toolbar, as Filament's: its trigger shows the icon of its tool that
+/// is on where the cursor is, or else its first tool's, unless [`icon`](Self::icon) fixes one.
+///
+/// ```ignore
+/// ToolbarButtonGroup::new("Heading", [RichEditorTool::H2, RichEditorTool::H3]).textual_buttons()
+/// ```
+#[derive(Debug, Clone)]
+pub struct ToolbarButtonGroup {
+    label: Label,
+    tools: Vec<RichEditorTool>,
+    icon: Option<Icon>,
+    textual_buttons: bool,
+}
+
+impl ToolbarButtonGroup {
+    /// A dropdown named `label`, which holds `tools`.
+    pub fn new(label: impl Into<Label>, tools: impl IntoIterator<Item = RichEditorTool>) -> Self {
+        Self {
+            label: label.into(),
+            tools: tools.into_iter().collect(),
+            icon: None,
+            textual_buttons: false,
+        }
+    }
+
+    /// Shows `icon` on the trigger, whatever tool is on.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Lists the tools by their labels beside their icons.
+    pub fn textual_buttons(mut self) -> Self {
+        self.textual_buttons = true;
+        self
+    }
+}
+
+/// A button of a rich editor's toolbar, or a dropdown of buttons, which
+/// [`toolbar_buttons`](RichEditor::toolbar_buttons) takes.
+#[derive(Debug, Clone)]
+pub enum ToolbarItem {
+    /// A button.
+    Tool(RichEditorTool),
+    /// A dropdown.
+    Group(ToolbarButtonGroup),
+}
+
+impl From<RichEditorTool> for ToolbarItem {
+    fn from(tool: RichEditorTool) -> Self {
+        Self::Tool(tool)
+    }
+}
+
+impl From<ToolbarButtonGroup> for ToolbarItem {
+    fn from(group: ToolbarButtonGroup) -> Self {
+        Self::Group(group)
+    }
+}
+
+impl ToolbarItem {
+    fn tools(&self) -> &[RichEditorTool] {
+        match self {
+            Self::Tool(tool) => std::slice::from_ref(tool),
+            Self::Group(group) => &group.tools,
+        }
+    }
+
+    fn to_schema(&self) -> schema::RichEditorToolbarItem {
+        match self {
+            Self::Tool(tool) => schema::RichEditorToolbarItem::Tool(*tool),
+            Self::Group(group) => schema::RichEditorToolbarItem::Group(schema::ToolbarButtonGroup {
+                label: group.label.text(),
+                tools: group.tools.clone(),
+                icon: group.icon,
+                textual_buttons: group.textual_buttons,
+            }),
+        }
+    }
+}
+
+/// A color of a rich editor's text color tool: the key that the content stores in `data-color`, the
+/// tool's label, and the CSS color of the text, in light mode and, unless [`dark`](Self::dark) sets
+/// another, in dark mode.
+///
+/// ```ignore
+/// TextColor::new("brand", "Brand", "#0369a1").dark("#7dd3fc")
+/// ```
+#[derive(Debug, Clone)]
+pub struct TextColor {
+    name: &'static str,
+    label: Option<Label>,
+    color: &'static str,
+    dark_color: &'static str,
+}
+
+impl TextColor {
+    /// A color stored as `name`, such as `"brand"`.
+    ///
+    /// # Panics
+    ///
+    /// When `name` holds anything but ASCII letters, digits, `-` and `_`, or `color` isn't a CSS color.
+    #[track_caller]
+    pub fn new(name: &'static str, label: impl Into<Label>, color: &'static str) -> Self {
+        Self::named(name, Some(label.into()), color)
+    }
+
+    #[track_caller]
+    fn named(name: &'static str, label: Option<Label>, color: &'static str) -> Self {
+        assert!(
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte)),
+            "the text color `{name}` needs a name of ASCII letters, digits, `-` and `_`"
+        );
+        Self {
+            name,
+            label,
+            color: css_color(color),
+            dark_color: color,
+        }
+    }
+
+    /// The color of the text in dark mode.
+    #[track_caller]
+    pub fn dark(mut self, color: &'static str) -> Self {
+        self.dark_color = css_color(color);
+        self
+    }
+
+    /// The colors that an editor's text color tool offers unless
+    /// [`text_colors`](RichEditor::text_colors) sets others: Tailwind's red, orange, amber, green,
+    /// teal, blue, violet and pink, at their 600 shades in light mode and 400 in dark mode, as
+    /// Filament's, which the panel names in the user's language.
+    pub fn defaults() -> Vec<Self> {
+        [
+            ("red", "#dc2626", "#f87171"),
+            ("orange", "#ea580c", "#fb923c"),
+            ("amber", "#d97706", "#fbbf24"),
+            ("green", "#16a34a", "#4ade80"),
+            ("teal", "#0d9488", "#2dd4bf"),
+            ("blue", "#2563eb", "#60a5fa"),
+            ("violet", "#7c3aed", "#a78bfa"),
+            ("pink", "#db2777", "#f472b6"),
+        ]
+        .into_iter()
+        .map(|(name, color, dark)| Self::named(name, None, color).dark(dark))
+        .collect()
+    }
+
+    fn to_schema(&self) -> schema::TextColor {
+        schema::TextColor {
+            name: self.name.to_owned(),
+            label: self.label.as_ref().map(Label::text),
+            color: self.color.to_owned(),
+            dark_color: self.dark_color.to_owned(),
+        }
+    }
+}
+
+#[track_caller]
+fn css_color(color: &'static str) -> &'static str {
+    assert!(
+        !color.trim().is_empty() && !color.contains([';', '{', '}', '<', '>', '"', '\'']),
+        "`{color}` isn't a CSS color: give one such as `#0369a1` or `oklch(0.5 0.1 240)`"
+    );
+    color
 }
 
 /// A rich text editor, built on TipTap, for a text column, which it writes HTML into, or a
@@ -100,6 +437,11 @@ pub(crate) enum ContentFormat {
 /// images that the content no longer holds. An image on a public disk keeps its URL in the content;
 /// a private one is shown through a signed URL that the edit page makes.
 ///
+/// The toolbar stays at the top of the view while the editor is in it, and the tools that don't fit
+/// its width move into an overflow menu at its end. The text color tool offers
+/// [`TextColor::defaults`] unless [`text_colors`](Self::text_colors) sets others, and a plugin adds
+/// TipTap extensions with the elements that the sanitizer then keeps (see [`RichEditorPlugin`]).
+///
 /// ```ignore
 /// RichEditor::new(Post::body).file_attachments_disk("public").file_attachments_directory("attachments")
 /// RichEditor::new(Post::content).toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic]])
@@ -107,7 +449,15 @@ pub(crate) enum ContentFormat {
 pub struct RichEditor<M, V> {
     field: Field,
     format: ContentFormat,
-    toolbar_buttons: Vec<Vec<RichEditorTool>>,
+    toolbar_buttons: Vec<Vec<ToolbarItem>>,
+    floating_toolbars: BTreeMap<String, Vec<RichEditorTool>>,
+    text_colors: Option<Vec<TextColor>>,
+    sticky_toolbar: bool,
+    min_height: Option<Cow<'static, str>>,
+    max_height: Option<Cow<'static, str>>,
+    resizable_images: bool,
+    plugins: Vec<&'static str>,
+    rules: Arc<RwLock<Rules>>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -124,6 +474,7 @@ impl<M, V> RichEditor<M, V> {
         } else {
             ContentFormat::Html
         };
+        let rules = Arc::new(RwLock::new(Rules::default()));
         let mut field = Field::of(&column, V::NULLABLE);
         field.set_upload(Upload {
             storage: FileStorage::default(),
@@ -133,32 +484,191 @@ impl<M, V> RichEditor<M, V> {
                 accepted_file_types: ACCEPTED_FILE_TYPES.map(String::from).into(),
                 max_size: Some(MAX_SIZE_KB),
             },
-            content: Some(format),
+            content: Some(Content {
+                format,
+                rules: Arc::clone(&rules),
+            }),
         });
         let nullable = V::NULLABLE;
-        field.add_dehydrate(move |value| sanitize(format, nullable, value));
-        Self {
+        let sanitizer = Arc::clone(&rules);
+        field.add_dehydrate(move |value| {
+            sanitize(
+                format,
+                &sanitizer.read().unwrap_or_else(PoisonError::into_inner),
+                nullable,
+                value,
+            )
+        });
+        let mut editor = Self {
             field,
             format,
-            toolbar_buttons: DEFAULT_TOOLBAR.iter().map(|group| group.to_vec()).collect(),
+            toolbar_buttons: DEFAULT_TOOLBAR
+                .iter()
+                .map(|group| group.iter().copied().map(ToolbarItem::Tool).collect())
+                .collect(),
+            floating_toolbars: BTreeMap::new(),
+            text_colors: None,
+            sticky_toolbar: true,
+            min_height: None,
+            max_height: None,
+            resizable_images: false,
+            plugins: Vec::new(),
+            rules,
             model: PhantomData,
-        }
+        };
+        editor.settle_colors();
+        editor
     }
 
-    /// Sets the toolbar's buttons, in groups, as in
+    /// Sets the toolbar's buttons and dropdowns, in groups, as in
     /// `toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic], &[RichEditorTool::Link]])`.
-    pub fn toolbar_buttons(mut self, groups: &[&[RichEditorTool]]) -> Self {
-        self.toolbar_buttons = groups.iter().map(|group| group.to_vec()).collect();
+    /// A dropdown is a [`ToolbarButtonGroup`], which goes among the tools as a [`ToolbarItem`]:
+    /// `toolbar_buttons::<ToolbarItem>(&[&[Bold.into(), ToolbarButtonGroup::new("Heading", [H2, H3]).into()]])`.
+    pub fn toolbar_buttons<T: Into<ToolbarItem> + Clone>(mut self, groups: &[&[T]]) -> Self {
+        self.toolbar_buttons = groups
+            .iter()
+            .map(|group| group.iter().cloned().map(Into::into).collect())
+            .collect();
+        self.settle_colors();
         self
     }
 
-    /// Takes `tools` off the toolbar.
+    /// Takes `tools` off the toolbar and out of its dropdowns.
     pub fn disable_toolbar_buttons(mut self, tools: &[RichEditorTool]) -> Self {
         for group in &mut self.toolbar_buttons {
-            group.retain(|tool| !tools.contains(tool));
+            for item in group.iter_mut() {
+                if let ToolbarItem::Group(dropdown) = item {
+                    dropdown.tools.retain(|tool| !tools.contains(tool));
+                }
+            }
+            group.retain(|item| match item {
+                ToolbarItem::Tool(tool) => !tools.contains(tool),
+                ToolbarItem::Group(dropdown) => !dropdown.tools.is_empty(),
+            });
         }
         self.toolbar_buttons.retain(|group| !group.is_empty());
+        self.settle_colors();
         self
+    }
+
+    /// Shows `tools` beside the cursor while it is in a node of each kind, as in
+    /// `floating_toolbars([(RichEditorNode::Table, &[RichEditorTool::TableAddRowAfter][..])])`. Where
+    /// nodes nest, as a table in a grid, the cursor's innermost node's toolbar shows.
+    pub fn floating_toolbars<'a>(
+        mut self,
+        toolbars: impl IntoIterator<Item = (RichEditorNode, &'a [RichEditorTool])>,
+    ) -> Self {
+        self.floating_toolbars = toolbars
+            .into_iter()
+            .map(|(node, tools)| (node.name().to_owned(), tools.to_vec()))
+            .collect();
+        self.settle_colors();
+        self
+    }
+
+    /// Sets the colors that the text color tool offers, in order, in place of [`TextColor::defaults`].
+    /// The content keeps only these colors' keys.
+    pub fn text_colors(mut self, colors: impl IntoIterator<Item = TextColor>) -> Self {
+        self.text_colors = Some(colors.into_iter().collect());
+        self.settle_colors();
+        self
+    }
+
+    /// Lets the toolbar scroll away with the content, rather than stay at the top of the view while
+    /// the editor is in it.
+    pub fn without_sticky_toolbar(mut self) -> Self {
+        self.sticky_toolbar = false;
+        self
+    }
+
+    /// Sets the editor's least height, a CSS length such as `"16rem"`, which is `10rem` unless set.
+    #[track_caller]
+    pub fn min_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
+        self.min_height = Some(css_length(height.into()));
+        self
+    }
+
+    /// Sets the editor's greatest height, a CSS length such as `"40rem"`, past which its content
+    /// scrolls.
+    #[track_caller]
+    pub fn max_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
+        self.max_height = Some(css_length(height.into()));
+        self
+    }
+
+    /// Lets the user resize an image by its handles, which stores its width and height.
+    pub fn resizable_images(mut self) -> Self {
+        self.resizable_images = true;
+        self
+    }
+
+    /// Lets links take the URL schemes `protocols` beside `http`, `https`, `mailto` and `tel`, as in
+    /// `link_protocols(["ftp"])`.
+    ///
+    /// # Panics
+    ///
+    /// On a scheme that isn't one, or that runs script or embeds content: `javascript`, `vbscript`,
+    /// `data`, `blob` and `file`.
+    #[track_caller]
+    pub fn link_protocols(mut self, protocols: impl IntoIterator<Item = &'static str>) -> Self {
+        let schemes = protocols
+            .into_iter()
+            .map(|scheme| {
+                let valid = scheme.starts_with(|first: char| first.is_ascii_lowercase())
+                    && scheme
+                        .chars()
+                        .all(|char| char.is_ascii_lowercase() || char.is_ascii_digit() || "+-.".contains(char));
+                assert!(
+                    valid && !["javascript", "vbscript", "data", "blob", "file"].contains(&scheme),
+                    "`{scheme}` isn't a link protocol that a rich editor takes"
+                );
+                scheme.to_owned()
+            })
+            .collect();
+        self.rules_mut().schemes = schemes;
+        self
+    }
+
+    /// Adds the plugin `P`'s TipTap extensions, whose elements, nodes and marks the content keeps.
+    pub fn plugin<P: RichEditorPlugin>(mut self) -> Self {
+        if !self.plugins.contains(&P::NAME) {
+            self.plugins.push(P::NAME);
+            let mut rules = self.rules_mut();
+            rules.elements.push(P::ELEMENTS);
+            rules.nodes.push(P::NODES);
+            rules.marks.push(P::MARKS);
+        }
+        self
+    }
+
+    fn rules_mut(&mut self) -> std::sync::RwLockWriteGuard<'_, Rules> {
+        self.rules.write().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether a toolbar of the editor holds `tool`.
+    fn has_tool(&self, tool: RichEditorTool) -> bool {
+        self.toolbar_buttons
+            .iter()
+            .flatten()
+            .any(|item| item.tools().contains(&tool))
+            || self
+                .floating_toolbars
+                .values()
+                .flatten()
+                .any(|floating| *floating == tool)
+    }
+
+    /// The colors that the text color tool offers: none without the tool.
+    fn colors(&self) -> Vec<TextColor> {
+        match self.has_tool(RichEditorTool::TextColor) {
+            true => self.text_colors.clone().unwrap_or_else(TextColor::defaults),
+            false => Vec::new(),
+        }
+    }
+
+    fn settle_colors(&mut self) {
+        let colors = self.colors().iter().map(|color| color.name.to_owned()).collect();
+        self.rules_mut().colors = colors;
     }
 
     /// Stores the attached images on the disk named `disk`, as `config/filesystems` configures it.
@@ -206,9 +716,26 @@ impl<M, V> RichEditor<M, V> {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             json: self.format == ContentFormat::Json,
-            toolbar_buttons: self.toolbar_buttons.clone(),
+            toolbar_buttons: self
+                .toolbar_buttons
+                .iter()
+                .map(|group| group.iter().map(ToolbarItem::to_schema).collect())
+                .collect(),
             file_attachments_accepted_file_types: rules.accepted_file_types,
             file_attachments_max_size: rules.max_size,
+            without_sticky_toolbar: !self.sticky_toolbar,
+            floating_toolbars: self.floating_toolbars.clone(),
+            min_height: self.min_height.as_deref().map(str::to_owned),
+            max_height: self.max_height.as_deref().map(str::to_owned),
+            resizable_images: self.resizable_images,
+            link_protocols: self
+                .rules
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .schemes
+                .clone(),
+            text_colors: self.colors().iter().map(TextColor::to_schema).collect(),
+            plugins: self.plugins.iter().map(|name| (*name).to_owned()).collect(),
         }
     }
 }
@@ -218,11 +745,11 @@ field!(RichEditor<V>);
 /// The content a save writes for `value`: sanitized, or for an empty editor, `null`, or an empty
 /// string for a text column that doesn't take `null`. A JSON value that isn't a document is reset to
 /// an empty one, as Filament resets it, and a non-text HTML value is left for the write to reject.
-fn sanitize(format: ContentFormat, nullable: bool, value: Value) -> Value {
+fn sanitize(format: ContentFormat, rules: &Rules, nullable: bool, value: Value) -> Value {
     match (format, value) {
         (_, Value::Null) => Value::Null,
         (ContentFormat::Html, Value::String(html)) => {
-            let html = HTML.clean(&html).to_string();
+            let html = html_builder(rules).clean(&html).to_string();
             match is_blank_html(&html) {
                 true if nullable => Value::Null,
                 true => Value::String(String::new()),
@@ -231,7 +758,7 @@ fn sanitize(format: ContentFormat, nullable: bool, value: Value) -> Value {
         }
         (ContentFormat::Html, value) => value,
         (ContentFormat::Json, value) => {
-            let document = sanitize_document(&value);
+            let document = sanitize_document(&value, rules);
             if is_blank_node(&document) {
                 Value::Null
             } else {
@@ -243,12 +770,12 @@ fn sanitize(format: ContentFormat, nullable: bool, value: Value) -> Value {
 
 /// The paths and tokens that the attached images of the content `value` hold in their `data-id`, or
 /// in the JSON document, in the `id` of their image nodes.
-pub(crate) fn attachment_ids(format: ContentFormat, value: &Value) -> Vec<String> {
+fn attachment_ids(format: ContentFormat, rules: &Rules, value: &Value) -> Vec<String> {
     match (format, value) {
         (ContentFormat::Html, Value::String(html)) => {
             let ids = Arc::new(Mutex::new(Vec::new()));
             let found = Arc::clone(&ids);
-            let mut builder = html_builder();
+            let mut builder = html_builder(rules);
             builder.attribute_filter(move |element, attribute, value| {
                 if element == "img" && attribute == "data-id" {
                     found
@@ -278,15 +805,16 @@ pub(crate) fn attachment_ids(format: ContentFormat, value: &Value) -> Vec<String
 /// with its URL in `src`, or without a `src` for a private image, whose URL expires. An image whose
 /// `data-id` `resolve` doesn't know loses it, so the content holds no file that the save didn't
 /// approve.
-pub(crate) fn attach(
+fn attach(
     format: ContentFormat,
+    rules: &Rules,
     value: &mut Value,
     resolve: impl Fn(&str) -> Option<(String, Option<String>)>,
 ) {
     match (format, value) {
         (ContentFormat::Html, Value::String(html)) => {
             let mut approved = HashSet::new();
-            let rewritten = rewrite_images(&HTML.clean(html).to_string(), |attributes| {
+            let rewritten = rewrite_images(&html_builder(rules).clean(html).to_string(), |attributes| {
                 let Some(position) = attributes.iter().position(|(name, _)| name == "data-id") else {
                     return;
                 };
@@ -303,7 +831,7 @@ pub(crate) fn attach(
             });
             // Sanitized once more, keeping only the approved `data-id`s, so that the stored content
             // holds no other file even if the rewrite missed an image.
-            let mut builder = html_builder();
+            let mut builder = html_builder(rules);
             builder.attribute_filter(move |element, attribute, value| match (element, attribute) {
                 ("img", "data-id") if !approved.contains(value) => None,
                 _ => Some(value.into()),
@@ -327,7 +855,8 @@ pub(crate) fn attach(
     }
 }
 
-static HTML: LazyLock<Builder<'static>> = LazyLock::new(html_builder);
+static DEFAULT_RULES: LazyLock<Rules> = LazyLock::new(Rules::default);
+static HTML: LazyLock<Builder<'static>> = LazyLock::new(|| html_builder(&DEFAULT_RULES));
 
 /// `html` with only what the editor's allow-list keeps, as a field's Markdown hint and helper text and a
 /// notification's Markdown body reach the browser.
@@ -335,32 +864,67 @@ pub(crate) fn sanitize_html(html: &str) -> String {
     HTML.clean(html).to_string()
 }
 
-/// The allow-list of the editor's HTML: its elements, their attributes, `text-align` styles, and
-/// links and images whose URLs are relative or have one of the panel's schemes (`crate::url`). A `<script>` or a
-/// `<style>` is dropped with its content, and links open without access to the page.
-fn html_builder() -> Builder<'static> {
-    let aligned = || HashSet::from(["style"]);
+/// The allow-list of the editor's HTML: its elements, their attributes, the styles of `STYLES`, and
+/// links and images whose URLs are relative or have one of the panel's schemes (`crate::url`) or the
+/// editor's link protocols. A `<div>` keeps only the `lead` class and the `data-type`s of
+/// `DIV_TYPES`, a grid at most 12 columns, and a `<span>` only the `data-color` of the editor's text
+/// colors. A `<script>` or a `<style>` is dropped with its content, and links open without access to
+/// the page. A plugin's elements keep the attributes it names.
+fn html_builder(rules: &Rules) -> Builder<'_> {
+    static GRID_COLUMNS: LazyLock<Vec<String>> =
+        LazyLock::new(|| (1..=MAX_GRID_COLUMNS).map(|columns| columns.to_string()).collect());
+    let styled = || HashSet::from(["style"]);
+    let mut attributes = HashMap::from([
+        ("a", HashSet::from(["href"])),
+        (
+            "img",
+            HashSet::from(["src", "alt", "title", "data-id", "width", "height"]),
+        ),
+        ("ol", HashSet::from(["start"])),
+        ("p", styled()),
+        ("h1", styled()),
+        ("h2", styled()),
+        ("h3", styled()),
+        ("h4", styled()),
+        ("h5", styled()),
+        ("h6", styled()),
+        ("span", styled()),
+        ("table", styled()),
+        ("col", styled()),
+        ("th", HashSet::from(["colspan", "rowspan", "colwidth"])),
+        ("td", HashSet::from(["colspan", "rowspan", "colwidth"])),
+    ]);
+    let mut tags = HashSet::from(TAGS);
+    for (element, allowed) in rules.elements.iter().flat_map(|allowed| allowed.iter()) {
+        tags.insert(element);
+        attributes.entry(element).or_default().extend(allowed.iter().copied());
+    }
+    let mut schemes = HashSet::from(SCHEMES);
+    schemes.extend(rules.schemes.iter().map(String::as_str));
     let mut builder = Builder::default();
     builder
-        .tags(HashSet::from(TAGS))
+        .tags(tags)
         .clean_content_tags(HashSet::from(["script", "style"]))
-        .tag_attributes(HashMap::from([
-            ("a", HashSet::from(["href"])),
-            ("img", HashSet::from(["src", "alt", "title", "data-id"])),
-            ("ol", HashSet::from(["start"])),
-            ("p", aligned()),
-            ("h1", aligned()),
-            ("h2", aligned()),
-            ("h3", aligned()),
+        .tag_attributes(attributes)
+        .tag_attribute_values(HashMap::from([
+            ("a", HashMap::from([("target", HashSet::from(["_blank"]))])),
+            (
+                "div",
+                HashMap::from([
+                    ("data-type", HashSet::from(DIV_TYPES)),
+                    ("data-cols", GRID_COLUMNS.iter().map(String::as_str).collect()),
+                ]),
+            ),
+            (
+                "span",
+                HashMap::from([("data-color", rules.colors.iter().map(String::as_str).collect())]),
+            ),
         ]))
-        .tag_attribute_values(HashMap::from([(
-            "a",
-            HashMap::from([("target", HashSet::from(["_blank"]))]),
-        )]))
+        .allowed_classes(HashMap::from([("div", HashSet::from(["lead"]))]))
         .generic_attributes(HashSet::new())
-        .url_schemes(HashSet::from(SCHEMES))
+        .url_schemes(schemes)
         .link_rel(Some("noopener noreferrer nofollow"))
-        .filter_style_properties(HashSet::from(["text-align"]));
+        .filter_style_properties(HashSet::from(STYLES));
     builder
 }
 
@@ -462,22 +1026,27 @@ fn escape(value: &str) -> String {
 }
 
 /// The document that the allow-list keeps of `value`: its nodes, marks and attributes that the
-/// editor writes, with links and images whose URLs are safe, and no node deeper than
+/// editor and its plugins write, with links and images whose URLs are safe, and no node deeper than
 /// [`MAX_DEPTH`]. A value that isn't a document is an empty one.
-fn sanitize_document(value: &Value) -> Value {
+fn sanitize_document(value: &Value, rules: &Rules) -> Value {
     match value.get("type") {
-        Some(Value::String(kind)) if kind == "doc" => sanitize_node(value, 0),
+        Some(Value::String(kind)) if kind == "doc" => sanitize_node(value, 0, rules),
         _ => None,
     }
     .unwrap_or_else(|| json!({ "type": "doc", "content": [] }))
 }
 
-fn sanitize_node(node: &Value, depth: usize) -> Option<Value> {
+fn sanitize_node(node: &Value, depth: usize, rules: &Rules) -> Option<Value> {
     if depth > MAX_DEPTH {
         return None;
     }
     let kind = node.get("type")?.as_str()?;
     let attr = |name: &str| node.get("attrs").and_then(|attrs| attrs.get(name));
+    let count = |name: &str, most: u64| {
+        attr(name)
+            .and_then(Value::as_u64)
+            .filter(|count| (1..=most).contains(count))
+    };
     let mut attrs = Map::new();
     let mut clean = Map::new();
     match kind {
@@ -488,9 +1057,7 @@ fn sanitize_node(node: &Value, depth: usize) -> Option<Value> {
                 attrs.insert("textAlign".to_owned(), Value::String(align.clone()));
             }
             if kind == "heading"
-                && let Some(level) = attr("level")
-                    .and_then(Value::as_u64)
-                    .filter(|level| (1..=3).contains(level))
+                && let Some(level) = count("level", 6)
             {
                 attrs.insert("level".to_owned(), level.into());
             }
@@ -508,7 +1075,7 @@ fn sanitize_node(node: &Value, depth: usize) -> Option<Value> {
                 .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
-                .filter_map(sanitize_mark)
+                .filter_map(|mark| sanitize_mark(mark, rules))
                 .collect();
             if !marks.is_empty() {
                 clean.insert("marks".to_owned(), Value::Array(marks));
@@ -520,15 +1087,41 @@ fn sanitize_node(node: &Value, depth: usize) -> Option<Value> {
                     attrs.insert(name.to_owned(), Value::String(text.clone()));
                 }
             }
+            for name in ["width", "height"] {
+                if let Some(size) = attr(name).and_then(Value::as_u64) {
+                    attrs.insert(name.to_owned(), size.into());
+                }
+            }
             if let Some(Value::String(src)) = attr("src")
-                && is_safe_url(src)
+                && DEFAULT_RULES.is_link(src)
             {
                 attrs.insert("src".to_owned(), Value::String(src.clone()));
             }
         }
+        "table" => {}
+        "tableCell" | "tableHeader" => {
+            for name in ["colspan", "rowspan"] {
+                if let Some(span) = count(name, u64::from(u16::MAX)) {
+                    attrs.insert(name.to_owned(), span.into());
+                }
+            }
+            if let Some(Value::Array(widths)) = attr("colwidth")
+                && widths.iter().all(Value::is_u64)
+            {
+                attrs.insert("colwidth".to_owned(), Value::Array(widths.clone()));
+            }
+        }
+        "grid" => {
+            if let Some(columns) = count("cols", MAX_GRID_COLUMNS) {
+                attrs.insert("cols".to_owned(), columns.into());
+            }
+        }
         "hardBreak" => {}
         kind if BLOCKS.contains(&kind) => {}
-        _ => return None,
+        kind => {
+            let allowed = Rules::plugin_attributes(&rules.nodes, kind)?;
+            attrs = plugin_attrs(node.get("attrs"), allowed);
+        }
     }
     let mut node_clean = Map::from_iter([("type".to_owned(), Value::String(kind.to_owned()))]);
     if !attrs.is_empty() {
@@ -537,7 +1130,7 @@ fn sanitize_node(node: &Value, depth: usize) -> Option<Value> {
     if let Some(content) = node.get("content").and_then(Value::as_array) {
         let content: Vec<Value> = content
             .iter()
-            .filter_map(|child| sanitize_node(child, depth + 1))
+            .filter_map(|child| sanitize_node(child, depth + 1, rules))
             .collect();
         if !content.is_empty() || kind == "doc" {
             node_clean.insert("content".to_owned(), Value::Array(content));
@@ -549,21 +1142,52 @@ fn sanitize_node(node: &Value, depth: usize) -> Option<Value> {
     Some(Value::Object(node_clean))
 }
 
-fn sanitize_mark(mark: &Value) -> Option<Value> {
+fn sanitize_mark(mark: &Value, rules: &Rules) -> Option<Value> {
     let kind = mark.get("type")?.as_str()?;
     if MARKS.contains(&kind) {
         return Some(json!({ "type": kind }));
     }
-    if kind != "link" {
-        return None;
+    let attrs = mark.get("attrs");
+    match kind {
+        "link" => {
+            let attrs = attrs?;
+            let href = attrs.get("href")?.as_str().filter(|href| rules.is_link(href))?;
+            let mut clean = Map::from_iter([("href".to_owned(), Value::String(href.to_owned()))]);
+            if attrs.get("target").and_then(Value::as_str) == Some("_blank") {
+                clean.insert("target".to_owned(), Value::String("_blank".to_owned()));
+            }
+            Some(json!({ "type": "link", "attrs": clean }))
+        }
+        "textColor" => {
+            let color = attrs?.get("data-color")?.as_str()?;
+            rules
+                .colors
+                .iter()
+                .any(|known| known == color)
+                .then(|| json!({ "type": "textColor", "attrs": { "data-color": color } }))
+        }
+        kind => {
+            let allowed = Rules::plugin_attributes(&rules.marks, kind)?;
+            let attrs = plugin_attrs(attrs, allowed);
+            Some(match attrs.is_empty() {
+                true => json!({ "type": kind }),
+                false => json!({ "type": kind, "attrs": attrs }),
+            })
+        }
     }
-    let attrs = mark.get("attrs")?;
-    let href = attrs.get("href")?.as_str().filter(|href| is_safe_url(href))?;
-    let mut clean = Map::from_iter([("href".to_owned(), Value::String(href.to_owned()))]);
-    if attrs.get("target").and_then(Value::as_str) == Some("_blank") {
-        clean.insert("target".to_owned(), Value::String("_blank".to_owned()));
-    }
-    Some(json!({ "type": "link", "attrs": clean }))
+}
+
+/// The attributes of a plugin's node or mark that it names, whose values are strings, numbers or
+/// booleans.
+fn plugin_attrs(attrs: Option<&Value>, allowed: &[&str]) -> Map<String, Value> {
+    allowed
+        .iter()
+        .filter_map(|name| {
+            let value = attrs?.get(*name)?;
+            matches!(value, Value::String(_) | Value::Number(_) | Value::Bool(_))
+                .then(|| ((*name).to_owned(), value.clone()))
+        })
+        .collect()
 }
 
 /// Whether a document shows nothing: no text but spaces, no image and no rule.
@@ -620,7 +1244,12 @@ mod tests {
     }
 
     fn html(value: &str) -> Value {
-        sanitize(ContentFormat::Html, true, Value::String(value.to_owned()))
+        sanitize(
+            ContentFormat::Html,
+            &DEFAULT_RULES,
+            true,
+            Value::String(value.to_owned()),
+        )
     }
 
     #[test]
@@ -653,7 +1282,10 @@ mod tests {
             .file_attachments_disk("public")
             .file_attachments_directory("/attachments/");
         let upload = editor.field.upload().expect("an editor uploads its attachments");
-        assert_eq!(upload.content, Some(ContentFormat::Html));
+        assert_eq!(
+            upload.content.as_ref().map(|content| content.format),
+            Some(ContentFormat::Html)
+        );
         assert!(upload.storage.is_public());
         assert_eq!(upload.directory, "attachments");
         assert!(!editor.field.is_nullable());
@@ -666,7 +1298,7 @@ mod tests {
             json!(r#"<p>Hi</p><img src="x.png">"#)
         );
         assert_eq!(
-            html(r#"<h2 style="text-align: center; color: red" onclick="x()">Title</h2>"#),
+            html(r#"<h2 style="text-align: center; position: fixed" onclick="x()">Title</h2>"#),
             json!(r#"<h2 style="text-align:center">Title</h2>"#)
         );
         assert_eq!(
@@ -697,13 +1329,16 @@ mod tests {
         );
         assert_eq!(html("<hr>"), json!("<hr>"));
         assert_eq!(
-            sanitize(ContentFormat::Html, false, json!("<p></p>")),
+            sanitize(ContentFormat::Html, &DEFAULT_RULES, false, json!("<p></p>")),
             json!(""),
             "a text column that doesn't take null"
         );
-        assert_eq!(sanitize(ContentFormat::Html, true, Value::Null), Value::Null);
         assert_eq!(
-            sanitize(ContentFormat::Html, true, json!(7)),
+            sanitize(ContentFormat::Html, &DEFAULT_RULES, true, Value::Null),
+            Value::Null
+        );
+        assert_eq!(
+            sanitize(ContentFormat::Html, &DEFAULT_RULES, true, json!(7)),
             json!(7),
             "the write rejects it"
         );
@@ -716,13 +1351,13 @@ mod tests {
             r#"<img data-id="stored.png" src="https://old.test/stored.png"><img data-id="forged">"#,
             r#"<img src="https://elsewhere.test/a.png"></p>"#,
         ));
-        let content = sanitize(ContentFormat::Html, true, content);
+        let content = sanitize(ContentFormat::Html, &DEFAULT_RULES, true, content);
         assert_eq!(
-            attachment_ids(ContentFormat::Html, &content),
+            attachment_ids(ContentFormat::Html, &DEFAULT_RULES, &content),
             ["token", "stored.png", "forged"]
         );
         let mut attached = content.clone();
-        attach(ContentFormat::Html, &mut attached, |id| match id {
+        attach(ContentFormat::Html, &DEFAULT_RULES, &mut attached, |id| match id {
             "token" => Some((
                 "attachments/new.png".into(),
                 Some("https://cdn.test/new.png?a=1&b=2".into()),
@@ -739,7 +1374,7 @@ mod tests {
             ))
         );
         assert_eq!(
-            attachment_ids(ContentFormat::Html, &attached),
+            attachment_ids(ContentFormat::Html, &DEFAULT_RULES, &attached),
             ["attachments/new.png", "stored.png"]
         );
     }
@@ -750,7 +1385,7 @@ mod tests {
             "type": "doc",
             "content": [
                 { "type": "heading", "attrs": { "level": 2, "textAlign": "center", "onclick": "x()" }, "content": [
-                    { "type": "text", "text": "Title", "marks": [{ "type": "bold" }, { "type": "highlight" }] },
+                    { "type": "text", "text": "Title", "marks": [{ "type": "bold" }, { "type": "comment" }] },
                 ] },
                 { "type": "paragraph", "attrs": { "textAlign": "url(x)" }, "content": [
                     { "type": "text", "text": "bad", "marks": [{ "type": "link", "attrs": { "href": "javascript:alert(1)" } }] },
@@ -762,7 +1397,7 @@ mod tests {
             ],
         });
         assert_eq!(
-            sanitize(ContentFormat::Json, true, document),
+            sanitize(ContentFormat::Json, &DEFAULT_RULES, true, document),
             json!({
                 "type": "doc",
                 "content": [
@@ -783,15 +1418,18 @@ mod tests {
     #[test]
     fn a_json_document_is_reset_when_it_is_empty_too_deep_or_not_a_document() {
         let empty = json!({ "type": "doc", "content": [{ "type": "paragraph" }] });
-        assert_eq!(sanitize(ContentFormat::Json, false, empty), Value::Null);
-        assert_eq!(sanitize(ContentFormat::Json, true, json!("<p>x</p>")), Value::Null);
+        assert_eq!(sanitize(ContentFormat::Json, &DEFAULT_RULES, false, empty), Value::Null);
+        assert_eq!(
+            sanitize(ContentFormat::Json, &DEFAULT_RULES, true, json!("<p>x</p>")),
+            Value::Null
+        );
         let mut deep = json!({ "type": "text", "text": "deep" });
         for _ in 0..MAX_DEPTH {
             deep = json!({ "type": "blockquote", "content": [deep] });
         }
         let document = json!({ "type": "doc", "content": [deep] });
         assert_eq!(
-            sanitize(ContentFormat::Json, true, document),
+            sanitize(ContentFormat::Json, &DEFAULT_RULES, true, document),
             Value::Null,
             "the text is too deep"
         );
@@ -805,10 +1443,10 @@ mod tests {
             { "type": "image", "attrs": { "id": "forged" } },
         ] }] });
         assert_eq!(
-            attachment_ids(ContentFormat::Json, &document),
+            attachment_ids(ContentFormat::Json, &DEFAULT_RULES, &document),
             ["token", "stored.png", "forged"]
         );
-        attach(ContentFormat::Json, &mut document, |id| match id {
+        attach(ContentFormat::Json, &DEFAULT_RULES, &mut document, |id| match id {
             "token" => Some(("attachments/new.png".into(), Some("https://cdn.test/new.png".into()))),
             "stored.png" => Some(("stored.png".into(), None)),
             _ => None,
@@ -820,6 +1458,198 @@ mod tests {
                 { "type": "image", "attrs": { "id": "stored.png" } },
                 { "type": "image", "attrs": {} },
             ])
+        );
+    }
+
+    struct Callouts;
+
+    impl RichEditorPlugin for Callouts {
+        const NAME: &'static str = "callouts";
+        const ELEMENTS: Allowed = &[("aside", &["data-tone"])];
+        const NODES: Allowed = &[("callout", &["tone"])];
+        const MARKS: Allowed = &[("keyword", &[])];
+    }
+
+    /// The rules of `editor`, as its save sanitizes with them.
+    fn rules_of<V>(editor: &RichEditor<Post, V>) -> std::sync::RwLockReadGuard<'_, Rules> {
+        editor.rules.read().unwrap()
+    }
+
+    #[test]
+    fn an_editor_describes_its_dropdowns_floating_toolbars_heights_and_colors() {
+        use RichEditorTool::*;
+        let content = schema(
+            RichEditor::new(Post::BODY)
+                .toolbar_buttons::<ToolbarItem>(&[
+                    &[Bold.into(), TextColor.into()],
+                    &[ToolbarButtonGroup::new("Heading", [H2, H3, H4])
+                        .textual_buttons()
+                        .into()],
+                ])
+                .disable_toolbar_buttons(&[H4])
+                .floating_toolbars([(RichEditorNode::Table, &[TableAddRowAfter, TableDelete][..])])
+                .min_height("12rem")
+                .max_height("40rem")
+                .resizable_images()
+                .without_sticky_toolbar()
+                .link_protocols(["ftp"])
+                .plugin::<Callouts>(),
+        );
+        assert_eq!(
+            content["toolbarButtons"],
+            json!([["bold", "textColor"], [{ "label": "Heading", "tools": ["h2", "h3"], "textualButtons": true }]])
+        );
+        assert_eq!(
+            content["floatingToolbars"],
+            json!({ "table": ["tableAddRowAfter", "tableDelete"] })
+        );
+        assert_eq!(content["textColors"].as_array().map(Vec::len), Some(8), "the defaults");
+        assert_eq!(
+            content["textColors"][0],
+            json!({ "name": "red", "color": "#dc2626", "darkColor": "#f87171" })
+        );
+        assert_eq!(
+            (&content["minHeight"], &content["maxHeight"]),
+            (&json!("12rem"), &json!("40rem"))
+        );
+        assert_eq!(
+            (&content["resizableImages"], &content["withoutStickyToolbar"]),
+            (&json!(true), &json!(true))
+        );
+        assert_eq!(
+            (&content["linkProtocols"], &content["plugins"]),
+            (&json!(["ftp"]), &json!(["callouts"]))
+        );
+
+        let plain = schema(RichEditor::new(Post::BODY));
+        for absent in ["textColors", "floatingToolbars", "withoutStickyToolbar", "plugins"] {
+            assert!(plain.get(absent).is_none(), "{absent}");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "`javascript` isn't a link protocol that a rich editor takes")]
+    fn a_link_protocol_that_runs_script_fails_the_boot() {
+        let _ = RichEditor::new(Post::BODY).link_protocols(["javascript"]);
+    }
+
+    #[test]
+    fn html_keeps_the_tables_sections_grids_and_marks_that_the_editor_writes() {
+        assert_eq!(
+            html(concat!(
+                r#"<h4 onclick="x()">A</h4><h5>B</h5><h6>C</h6>"#,
+                r#"<p><mark style="background: url(x)">m</mark><small class="x">s</small></p>"#,
+                r#"<div class="lead other" onmouseover="x()"><p>Lead</p></div>"#,
+                r#"<table style="min-width: 75px; background-image: url(x)" onclick="x()"><colgroup><col style="min-width: 25px"></colgroup>"#,
+                r#"<tbody><tr><th colspan="2" rowspan="1" colwidth="100" scope="x"><p>H</p></th></tr>"#,
+                r#"<tr><td onclick="x()"><p>D</p></td></tr></tbody></table>"#,
+                r#"<details open ontoggle="x()"><summary onclick="x()">Q</summary><div data-type="detailsContent" data-x="1"><p>A</p></div></details>"#,
+                r#"<div data-type="grid" data-cols="2"><div data-type="gridColumn"><p>1</p></div><div data-type="evil"><p>2</p></div></div>"#,
+                r#"<div data-cols="13"><p>3</p></div>"#,
+            )),
+            json!(concat!(
+                "<h4>A</h4><h5>B</h5><h6>C</h6>",
+                "<p><mark>m</mark><small>s</small></p>",
+                r#"<div class="lead"><p>Lead</p></div>"#,
+                r#"<table style="min-width:75px"><colgroup><col style="min-width:25px"></colgroup>"#,
+                r#"<tbody><tr><th colspan="2" rowspan="1" colwidth="100"><p>H</p></th></tr>"#,
+                "<tr><td><p>D</p></td></tr></tbody></table>",
+                r#"<details><summary>Q</summary><div data-type="detailsContent"><p>A</p></div></details>"#,
+                r#"<div data-type="grid" data-cols="2"><div data-type="gridColumn"><p>1</p></div><div><p>2</p></div></div>"#,
+                "<div><p>3</p></div>",
+            ))
+        );
+    }
+
+    #[test]
+    fn html_keeps_the_editors_own_colors_protocols_and_plugins() {
+        use RichEditorTool::*;
+        let editor = RichEditor::new(Post::BODY)
+            .toolbar_buttons(&[&[TextColor]])
+            .text_colors([super::TextColor::new("brand", "Brand", "#0369a1").dark("#7dd3fc")])
+            .link_protocols(["ftp"])
+            .plugin::<Callouts>();
+        let content = json!(concat!(
+            r#"<p><span data-color="brand" style="color: light-dark(#0369a1, #7dd3fc); position: fixed">a</span>"#,
+            r#"<span data-color="red">b</span><a href="ftp://files.test/a">c</a></p>"#,
+            r#"<aside data-tone="info" data-x="1" onclick="x()"><p>d</p></aside>"#,
+        ));
+        assert_eq!(
+            sanitize(ContentFormat::Html, &rules_of(&editor), true, content.clone()),
+            json!(concat!(
+                r#"<p><span data-color="brand" style="color:light-dark(#0369a1, #7dd3fc)">a</span>"#,
+                r#"<span>b</span><a href="ftp://files.test/a" rel="noopener noreferrer nofollow">c</a></p>"#,
+                r#"<aside data-tone="info"><p>d</p></aside>"#,
+            ))
+        );
+        assert_eq!(
+            html(content.as_str().unwrap()),
+            json!(concat!(
+                r#"<p><span style="color:light-dark(#0369a1, #7dd3fc)">a</span><span>b</span>"#,
+                r#"<a rel="noopener noreferrer nofollow">c</a></p><p>d</p>"#,
+            )),
+            "an editor without them"
+        );
+    }
+
+    #[test]
+    fn json_keeps_the_tables_sections_grids_and_marks_that_the_editor_writes() {
+        use RichEditorTool::*;
+        let editor = RichEditor::new(Post::CONTENT)
+            .toolbar_buttons(&[&[TextColor]])
+            .text_colors([super::TextColor::new("brand", "Brand", "#0369a1")])
+            .plugin::<Callouts>();
+        let text = |text: &str| json!({ "type": "text", "text": text });
+        let document = json!({ "type": "doc", "content": [
+            { "type": "heading", "attrs": { "level": 6 }, "content": [text("Six")] },
+            { "type": "lead", "attrs": { "class": "x" }, "content": [{ "type": "paragraph", "content": [text("Lead")] }] },
+            { "type": "table", "attrs": { "style": "x" }, "content": [{ "type": "tableRow", "content": [
+                { "type": "tableHeader", "attrs": { "colspan": 2, "rowspan": 0, "colwidth": [100, 120], "onclick": "x()" }, "content": [text("H")] },
+                { "type": "tableCell", "attrs": { "colwidth": ["x"] }, "content": [text("D")] },
+            ] }] },
+            { "type": "details", "attrs": { "open": true }, "content": [
+                { "type": "detailsSummary", "content": [text("Q")] },
+                { "type": "detailsContent", "content": [{ "type": "paragraph", "content": [text("A")] }] },
+            ] },
+            { "type": "grid", "attrs": { "cols": 13 }, "content": [{ "type": "gridColumn", "content": [text("G")] }] },
+            { "type": "paragraph", "content": [
+                { "type": "text", "text": "marked", "marks": [
+                    { "type": "highlight", "attrs": { "color": "red" } },
+                    { "type": "small" },
+                    { "type": "textColor", "attrs": { "data-color": "brand" } },
+                    { "type": "textColor", "attrs": { "data-color": "red" } },
+                    { "type": "keyword", "attrs": { "x": 1 } },
+                ] },
+                { "type": "image", "attrs": { "id": "a.png", "width": 320, "height": "x" } },
+            ] },
+            { "type": "callout", "attrs": { "tone": "info", "onclick": "x()" }, "content": [text("C")] },
+            { "type": "iframe", "content": [text("I")] },
+        ] });
+        assert_eq!(
+            sanitize(ContentFormat::Json, &rules_of(&editor), true, document),
+            json!({ "type": "doc", "content": [
+                { "type": "heading", "attrs": { "level": 6 }, "content": [text("Six")] },
+                { "type": "lead", "content": [{ "type": "paragraph", "content": [text("Lead")] }] },
+                { "type": "table", "content": [{ "type": "tableRow", "content": [
+                    { "type": "tableHeader", "attrs": { "colspan": 2, "colwidth": [100, 120] }, "content": [text("H")] },
+                    { "type": "tableCell", "content": [text("D")] },
+                ] }] },
+                { "type": "details", "content": [
+                    { "type": "detailsSummary", "content": [text("Q")] },
+                    { "type": "detailsContent", "content": [{ "type": "paragraph", "content": [text("A")] }] },
+                ] },
+                { "type": "grid", "content": [{ "type": "gridColumn", "content": [text("G")] }] },
+                { "type": "paragraph", "content": [
+                    { "type": "text", "text": "marked", "marks": [
+                        { "type": "highlight" },
+                        { "type": "small" },
+                        { "type": "textColor", "attrs": { "data-color": "brand" } },
+                        { "type": "keyword" },
+                    ] },
+                    { "type": "image", "attrs": { "id": "a.png", "width": 320 } },
+                ] },
+                { "type": "callout", "attrs": { "tone": "info" }, "content": [text("C")] },
+            ] })
         );
     }
 }
