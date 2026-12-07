@@ -2813,8 +2813,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         }
                     }
                     #row_states
-                    // A row that a bulk action requiring versions may select carries its version.
-                    if bulk.contains_key(&key) && resource.toolbar_actions.requires_version() {
+                    // A row that a bulk action requiring versions may select, or whose cells write it,
+                    // carries its version.
+                    if (bulk.contains_key(&key) && resource.toolbar_actions.requires_version())
+                        || table.has_editable_columns()
+                    {
                         if let ::core::option::Option::Some(version) = current_version(resource, model)? {
                             versions.insert(key.clone(), version);
                         }

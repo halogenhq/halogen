@@ -1,0 +1,156 @@
+use laravel::prelude::*;
+use laravel::str::Str;
+use laravel::validation::InvalidInput;
+use serde_json::{Map, Value};
+
+use crate::form::save_alone;
+use crate::http::PanelUser;
+use crate::resource::Update;
+use crate::schema::{self, BuiltinColumn, Status};
+use crate::{Notification, Panel, Resource};
+
+/// Writes one column of a record from its cell in the list: `PATCH {panel}/{resource}/{key}/columns/{column}`
+/// with `{ "value", "version" }`, for a `ToggleColumn`, `CheckboxColumn`, `SelectColumn` or
+/// `TextInputColumn` that the user's table shows.
+///
+/// The write is the edit page's update of that field alone, through the resource's form field of
+/// the column's name: it checks the policy's `update`, the field's rules, its `visible_to` and
+/// `editable_by`, the hooks and events of a save, and the row's version, so that a write over a
+/// change made since the list loaded writes nothing. A select column's value must be one of its
+/// options but the disabled ones.
+///
+/// It goes back with a toast: the save's, or, on a version conflict, one that tells the record
+/// changed. A policy that denies the write is a `403`, a column that the user's table doesn't edit
+/// is a `404`, and an invalid value is a `422` with the field's error, so that the cell rolls back.
+pub async fn update<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key, column)): Params<(String, String, String)>,
+    Json(mut update): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let resource = panel.find(&slug)?;
+    let schema = editable_column(&**resource, &user, &column).await?;
+    if resource.is_table_read_only(&user).await? {
+        return Err(laravel::abort(403));
+    }
+    let (_, access) = resource.form_for(&user).await?;
+    if access.is_locked(&column) {
+        return Err(laravel::abort(403));
+    }
+    if let BuiltinColumn::SelectColumn(select) = &schema
+        && !is_option(select, update.get("value").unwrap_or(&Value::Null))
+    {
+        // laravel-rust's own wording of its `in` rule, as the form's choices word it.
+        let label = select.column.label.to_lowercase();
+        let mut errors = InvalidInput::new();
+        errors.add(&column, format!("The selected {label} is invalid."));
+        return Err(errors.into());
+    }
+    let value = update.remove("value").unwrap_or_default();
+    let mut input = Map::from_iter([(column.clone(), value)]);
+    if let Some(version) = update.remove("version").filter(|version| !version.is_null()) {
+        input.insert("version".into(), version);
+    }
+    save_alone(vec![column]);
+    let related = panel.related_resources(&**resource);
+    let updated = resource
+        .update(&user, &key, input, &related, panel.database_transactions)
+        .await;
+    let label = resource.schema().model_label;
+    let toast = match updated {
+        Ok(Update::Saved(saved)) => {
+            let message = panel.trans("resources.notifications.saved", &[("label", &label)]);
+            let toast = Notification::new(message.upper_first()).status(Status::Success);
+            match saved.title {
+                Some(title) => toast.body(title),
+                None => toast,
+            }
+        }
+        // Inertia reads a 409 as a version or location change, so a conflict goes back with a toast,
+        // and the list's fresh rows show the record as it is.
+        Ok(Update::Conflict(_)) => {
+            Notification::new(panel.trans("actions.changed_since_opened", &[("label", &label)])).status(Status::Danger)
+        }
+        Err(error) => return Err(error),
+    };
+    toast.send()?;
+    Ok(Redirect::back().into_response())
+}
+
+/// The editable column `name` of the resource's table as `user` sees it, or a `404`.
+async fn editable_column<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    name: &str,
+) -> laravel::Result<BuiltinColumn> {
+    let schema = resource.index_schema(user, &[]).await?;
+    schema
+        .table
+        .columns
+        .iter()
+        .filter(|column| column.name == name)
+        .find_map(|column| {
+            let column = serde_json::to_value(column).ok()?;
+            match serde_json::from_value(column).ok()? {
+                editable @ (BuiltinColumn::ToggleColumn(_)
+                | BuiltinColumn::CheckboxColumn(_)
+                | BuiltinColumn::SelectColumn(_)
+                | BuiltinColumn::TextInputColumn(_)) => Some(editable),
+                _ => None,
+            }
+        })
+        .ok_or_else(|| laravel::abort(404))
+}
+
+/// Whether `value` is one of the select column's options but the disabled ones, or `null` on a
+/// nullable column whose choice may be cleared.
+fn is_option(select: &schema::SelectColumn, value: &Value) -> bool {
+    let value = match value {
+        Value::Null => return select.nullable && !select.without_selectable_placeholder,
+        Value::String(text) => text.clone(),
+        Value::Number(number) => number.to_string(),
+        _ => return false,
+    };
+    select.options.iter().any(|option| option.value == value) && !select.disabled_options.contains(&value)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::schema::{ColumnBase, SelectOption};
+
+    fn status(nullable: bool) -> schema::SelectColumn {
+        schema::SelectColumn {
+            column: ColumnBase {
+                name: "status".into(),
+                ..ColumnBase::default()
+            },
+            options: vec![SelectOption::new("1", "One"), SelectOption::new("spam", "Spam")],
+            disabled_options: vec!["spam".into()],
+            nullable,
+            ..schema::SelectColumn::default()
+        }
+    }
+
+    #[test]
+    fn a_select_column_writes_an_option_but_a_disabled_one() {
+        assert!(is_option(&status(false), &json!("1")));
+        assert!(is_option(&status(false), &json!(1)));
+        assert!(!is_option(&status(false), &json!("spam")));
+        assert!(!is_option(&status(false), &json!("2")));
+        assert!(!is_option(&status(false), &json!(true)));
+    }
+
+    #[test]
+    fn only_a_nullable_select_column_clears_its_choice() {
+        assert!(!is_option(&status(false), &Value::Null));
+        assert!(is_option(&status(true), &Value::Null));
+        let placeholderless = schema::SelectColumn {
+            without_selectable_placeholder: true,
+            ..status(true)
+        };
+        assert!(!is_option(&placeholderless, &Value::Null));
+    }
+}

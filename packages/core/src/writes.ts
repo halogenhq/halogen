@@ -1,4 +1,5 @@
 import { http, router, type Page } from '@inertiajs/core';
+import type { JsonValue, ResourceRecord } from './schema.gen';
 
 // laravel-rust saves the whole session at the end of each request, so of two requests that overlap, the one that
 // finishes last writes back the session it read: a save's flashed toast or errors are lost, or both responses carry
@@ -56,6 +57,35 @@ export function afterWrites(): Promise<void> {
             resolve();
         });
     });
+}
+
+/** Resolves once no request is in flight, as a write waits for (see `isRequesting`): at once when none is. */
+export function afterRequests(): Promise<void> {
+    if (!isRequesting()) return Promise.resolve();
+    return new Promise((resolve) => {
+        const unsubscribe = subscribeToRequests(() => {
+            if (isRequesting()) return;
+            unsubscribe();
+            resolve();
+        });
+    });
+}
+
+/**
+ * The page of `records` with `value` as the attribute `name` of the record whose `keyName` is `key`, as a cell that
+ * writes the record shows it before the server saved it. The other records, and the page itself, are as they were.
+ */
+export function withRecordValue<R extends { data: ResourceRecord[] }>(
+    records: R,
+    keyName: string,
+    key: string,
+    name: string,
+    value: JsonValue,
+): R {
+    return {
+        ...records,
+        data: records.data.map((record) => (String(record[keyName]) === key ? { ...record, [name]: value } : record)),
+    };
 }
 
 /**

@@ -45,6 +45,7 @@ pub struct Column {
     nulls: Nulls,
     collation: Collation,
     search_folded: bool,
+    editable: bool,
 }
 
 /// Where a sort puts the records without a value (D41).
@@ -130,6 +131,7 @@ impl Column {
             nulls: Nulls::Last,
             collation: Collation::CaseInsensitive,
             search_folded: true,
+            editable: false,
         }
     }
 
@@ -181,6 +183,12 @@ impl Column {
     /// How a sort by the column orders text.
     pub fn collation(&self) -> Collation {
         self.collation
+    }
+
+    /// Whether the cell writes the record's column, as a `ToggleColumn` or a `SelectColumn` does,
+    /// through the column-update endpoint.
+    pub fn is_editable(&self) -> bool {
+        self.editable
     }
 
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
@@ -374,6 +382,10 @@ impl Column {
 
     pub(crate) fn set_hidden(&mut self) {
         self.hidden = true;
+    }
+
+    pub(crate) fn set_editable(&mut self) {
+        self.editable = true;
     }
 
     pub(crate) fn set_visible_when<U: Send + Sync + 'static>(&mut self, ability: BoxAbility<U>) {

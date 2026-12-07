@@ -2,6 +2,7 @@ pub mod action_runs;
 pub mod assets;
 pub mod auth;
 pub mod bulk_action_runs;
+pub mod column_updates;
 pub mod dashboard;
 pub mod database_notifications;
 pub mod exports;

@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{G as t,K as n,W as r}from"./app-v7hFGEt9.js";import{r as i}from"./icon-runtime-B1QTy6HN.js";var a=e(i(),1);function o(){return(0,a.useSyncExternalStore)(n,t)}function s(){return(0,a.useSyncExternalStore)(n,r)}export{o as n,s as t};

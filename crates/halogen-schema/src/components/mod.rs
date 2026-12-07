@@ -50,6 +50,7 @@ mod breakpoints;
 mod builder;
 mod callout;
 mod checkbox;
+mod checkbox_column;
 mod checkbox_list;
 mod code_editor;
 mod code_entry;
@@ -87,6 +88,7 @@ mod repeater;
 mod rich_editor;
 mod section;
 mod select;
+mod select_column;
 mod slider;
 mod table;
 mod tabs;
@@ -95,10 +97,12 @@ mod text;
 mod text_column;
 mod text_entry;
 mod text_input;
+mod text_input_column;
 mod textarea;
 mod time_picker;
 mod toggle;
 mod toggle_buttons;
+mod toggle_column;
 mod tree_select;
 mod unordered_list;
 mod widget;
@@ -110,6 +114,7 @@ pub use breakpoints::{Breakpoint, Breakpoints};
 pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
+pub use checkbox_column::CheckboxColumn;
 pub use checkbox_list::{CheckboxList, GridDirection};
 pub use code_editor::{CodeEditor, Language};
 pub use code_entry::CodeEntry;
@@ -148,6 +153,7 @@ pub use rich_editor::{
 };
 pub use section::{Section, SectionAction, SectionFooterAction};
 pub use select::{OptionForm, OptionGroup, OptionsFrom, Relationship, Select, SelectOption, SelectPosition};
+pub use select_column::SelectColumn;
 pub use slider::Slider;
 pub use table::{ColumnGroup, ColumnLayout, EmptyStateComponent, RECORD_COLOR, RecordClick, VerticalAlignment};
 pub use tabs::{Tab, Tabs};
@@ -155,10 +161,12 @@ pub use tags_input::{SplitKey, TagsInput};
 pub use text_column::{DateFormat, DateStyle, FontFamily, FontWeight, NumberFormat, TextColumn, TextSize};
 pub use text_entry::TextEntry;
 pub use text_input::{Autocapitalize, Autocomplete, InputMode, Mask, TextInput, TextInputType};
+pub use text_input_column::TextInputColumn;
 pub use textarea::Textarea;
 pub use time_picker::TimePicker;
 pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
+pub use toggle_column::ToggleColumn;
 pub use tree_select::TreeSelect;
 pub use widget::{
     Chart, ChartDataset, ChartFilter, ChartFilterOption, ChartPoint, ChartType, Curve, Dashboard, Interval, Stat,
@@ -311,6 +319,14 @@ pub enum BuiltinColumn {
     ImageColumn(ImageColumn),
     /// A [`ColorColumn`].
     ColorColumn(ColorColumn),
+    /// A [`ToggleColumn`].
+    ToggleColumn(ToggleColumn),
+    /// A [`CheckboxColumn`].
+    CheckboxColumn(CheckboxColumn),
+    /// A [`SelectColumn`].
+    SelectColumn(SelectColumn),
+    /// A [`TextInputColumn`].
+    TextInputColumn(TextInputColumn),
 }
 
 impl From<BuiltinColumn> for Column {

@@ -1,0 +1,158 @@
+{
+    "description": "ToggleColumn, CheckboxColumn, SelectColumn and TextInputColumn.",
+    "cases": [
+        {
+            "name": "a switch, a checkbox, a select with a disabled option and a number input with affixes",
+            "resource": {
+                "v": 1,
+                "slug": "products",
+                "modelLabel": "product",
+                "pluralModelLabel": "products",
+                "navigationLabel": "Products",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "name",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "name",
+                            "label": "Name",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "ToggleColumn",
+                            "name": "featured",
+                            "label": "Featured",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "onIcon": "star",
+                            "onColor": "success"
+                        },
+                        {
+                            "component": "CheckboxColumn",
+                            "name": "in_stock",
+                            "label": "In stock",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "withoutOptimistic": true
+                        },
+                        {
+                            "component": "SelectColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "options": [
+                                {
+                                    "value": "draft",
+                                    "label": "Draft"
+                                },
+                                {
+                                    "value": "listed",
+                                    "label": "Listed"
+                                },
+                                {
+                                    "value": "recalled",
+                                    "label": "Recalled"
+                                }
+                            ],
+                            "disabledOptions": [
+                                "recalled"
+                            ],
+                            "nullable": true,
+                            "placeholder": "No status"
+                        },
+                        {
+                            "component": "SelectColumn",
+                            "name": "category",
+                            "label": "Category",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "options": [
+                                {
+                                    "value": "1",
+                                    "label": "Tools"
+                                },
+                                {
+                                    "value": "2",
+                                    "label": "Toys"
+                                }
+                            ],
+                            "searchableOptions": true
+                        },
+                        {
+                            "component": "TextInputColumn",
+                            "name": "price",
+                            "label": "Price",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "type": "number",
+                            "step": 0.01,
+                            "prefix": "$",
+                            "suffixIcon": "tag",
+                            "suffixIconColor": "gray",
+                            "placeholder": "0.00"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "name": "Anvil",
+                    "featured": true,
+                    "in_stock": false,
+                    "status": "listed",
+                    "category": 1,
+                    "price": 19.99
+                }
+            ],
+            "expect": [
+                {
+                    "role": "switch",
+                    "name": "Featured"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "In stock"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Status"
+                },
+                {
+                    "role": "button",
+                    "name": "Category"
+                },
+                {
+                    "role": "spinbutton",
+                    "name": "Price"
+                }
+            ]
+        }
+    ]
+}

@@ -8,8 +8,8 @@ use laravel::session::StartSession;
 
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    action_runs, assets, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options,
-    filter_options, form_action_runs, form_states, imports, manifest, passwords, relation_managers,
+    action_runs, assets, auth, bulk_action_runs, column_updates, dashboard, database_notifications, exports,
+    field_options, filter_options, form_action_runs, form_states, imports, manifest, passwords, relation_managers,
     resource_action_runs, resources, saved_views, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
@@ -168,6 +168,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route
                     .patch("/{resource}/{key}", resources::update::<U>)
                     .middleware(HandlePrecognitiveRequests);
+                route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U>);
                 route
                     .post("/{resource}/{key}/actions/{action}", action_runs::store::<U>)
                     .middleware(HandlePrecognitiveRequests);

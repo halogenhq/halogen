@@ -96,6 +96,11 @@ impl BootChecks {
         ));
         self.problems
             .extend(crate::table::filters_form_problems(name, &schema.table));
+        self.problems.extend(crate::table::columns::editable_problems(
+            name,
+            &schema.table,
+            &resource.form_fields(),
+        ));
         self.problems.extend(crate::action::form_action::problems::<U>(
             &format!("{name}'s form"),
             &resource.form_actions(),
