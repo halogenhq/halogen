@@ -8,7 +8,7 @@ use halogen::form::{
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
 use halogen::table::{Breakpoint, Breakpoints, FontWeight, ImageColumn, Panel, Split, Stack, Table, TextColumn};
-use halogen::widgets::Widgets;
+use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{HasIcon, HasOptions, Icon};
 
 use crate::admin::actions::{LocateOnMap, ScheduleMeetup};
@@ -189,8 +189,9 @@ impl VenueResource {
         actions.add::<ScheduleMeetup>().add::<EditAction>()
     }
 
+    /// An organiser reading about a venue sees what it has hosted, under the venue's View page.
     fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add::<VenueActivity>()
+        widgets.add_with::<VenueActivity>(|widget| widget.on(WidgetPage::View))
     }
 
     /// A venue's page is about its meetups, so their table comes with the page.

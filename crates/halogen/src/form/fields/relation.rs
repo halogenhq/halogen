@@ -39,7 +39,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         let mut select = Self::for_column(key.name());
         select
             .field
-            .set_relationship(RecordOptions::new(title.name(), OPTIONS_LIMIT));
+            .set_relationship(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<R>());
         select
     }
 }
@@ -69,9 +69,9 @@ impl<M> Select<M, RelatedKeys> {
         T::Value: Searchable,
     {
         let mut select = Select::for_column(relation_name::<Rel>());
-        select
-            .field
-            .set_relationship(RecordOptions::new(title.name(), OPTIONS_LIMIT));
+        select.field.set_relationship(
+            RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<<M as HasRelation<Rel>>::Related>(),
+        );
         select
     }
 }

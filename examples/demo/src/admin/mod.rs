@@ -118,6 +118,7 @@ pub fn panel() -> Panel<User> {
             }
         })
         .dashboard::<dashboard::AdminDashboard>()
+        .dashboard::<dashboard::AudienceDashboard>()
         .resource::<resources::PostResource>()
         .resource::<resources::CommentResource>()
         .resource::<resources::CategoryResource>()

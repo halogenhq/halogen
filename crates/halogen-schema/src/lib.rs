@@ -167,6 +167,10 @@ pub struct Panel {
     /// Where a guest logs in, which the error page links to. Only a guest receives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_url: Option<String>,
+    /// Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
+    /// path: a panel without a home dashboard has no Dashboard item then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_url: Option<String>,
     /// Whether the pages leave out their breadcrumbs.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_breadcrumbs: bool,

@@ -52,7 +52,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         P::Value: KeyOf<R::Key>,
     {
         let mut field = Field::new(key.name(), V::NULLABLE);
-        let mut options = RecordOptions::new(title.name(), TREE_OPTIONS_LIMIT);
+        let mut options = RecordOptions::new(title.name(), TREE_OPTIONS_LIMIT).of_model::<R>();
         options.set_parent(parent.name());
         field.set_relationship(options);
         TreeSelect {

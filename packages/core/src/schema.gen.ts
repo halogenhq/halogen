@@ -159,12 +159,12 @@ export type AuthEmailVerificationPromptProps = {
 email: string, };
 
 /**
- * The props of the panel's home page, `Halogen/Dashboard`: a panel without a dashboard sends the
- * shared ones alone.
+ * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
+ * sends the shared ones alone.
  */
 export type DashboardProps = {
 /**
- * The panel's dashboard, with the widgets that the user may see.
+ * The dashboard, with the widgets and header actions that the user may see.
  */
 dashboard?: Dashboard | null,
 /**
@@ -174,7 +174,11 @@ filters?: { [key in string]: JsonValue } | null,
 /**
  * The errors of the filters' values that their rules refuse, by field.
  */
-filterErrors?: { [key in string]: string } | null, } & WidgetData;
+filterErrors?: { [key in string]: string } | null,
+/**
+ * The labels of the records that the filters' relationship selects hold, by field.
+ */
+optionLabels?: OptionLabels | null, } & WidgetData;
 
 /**
  * The props of the page of a visit that failed, `Halogen/Error`.
@@ -723,6 +727,11 @@ databaseNotifications?: DatabaseNotifications | null,
  * Where a guest logs in, which the error page links to. Only a guest receives it.
  */
 loginUrl?: string | null,
+/**
+ * Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
+ * path: a panel without a home dashboard has no Dashboard item then.
+ */
+homeUrl?: string | null,
 /**
  * Whether the pages leave out their breadcrumbs.
  */
@@ -1286,7 +1295,7 @@ headerActions?: Array<ActionItem>,
 maxContentWidth?: Width | null, };
 
 /**
- * The panel's dashboard: its widgets, and the form of the filters that they read, which the
+ * A dashboard of the panel: its widgets, and the form of the filters that they read, which the
  * query string carries as `filters[name]`.
  */
 export type Dashboard = {
@@ -1299,6 +1308,11 @@ v: 1,
  */
 title: string,
 /**
+ * The dashboard's URL, the panel's own for its home dashboard, under which its filters' options
+ * load (`{url}/fields/{field}/options`) and its header actions run (`{url}/actions/{name}`).
+ */
+url: string,
+/**
  * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
  */
 columns: Breakpoints<number>,
@@ -1306,6 +1320,19 @@ columns: Breakpoints<number>,
  * The form of the dashboard's filters, when it has any.
  */
 filters?: Form | null,
+/**
+ * Whether the browser remembers the filters that the user applied last, which a visit without
+ * filters in its query string returns to.
+ */
+persistFilters?: boolean,
+/**
+ * Whether the filters open in a modal from the page's header, rather than above the widgets.
+ */
+filtersInModal?: boolean,
+/**
+ * The actions in the dashboard's header, which run on no record.
+ */
+headerActions?: Array<ActionItem>,
 /**
  * The widgets, in order.
  */
@@ -1346,6 +1373,15 @@ pollingInterval?: number | null,
  * Whether its data comes with the page rather than right after it.
  */
 eager?: boolean,
+/**
+ * Whether its data loads once the widget scrolls into view, as a chart's does, rather than right
+ * after the page.
+ */
+whenVisible?: boolean,
+/**
+ * The breakpoint from which the widget shows, so that a smaller screen leaves it out.
+ */
+visibleFrom?: Breakpoint | null,
 /**
  * The height in pixels of the placeholder that holds the widget's place while its data loads,
  * rather than the one its component takes.

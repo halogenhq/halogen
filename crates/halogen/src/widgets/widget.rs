@@ -21,7 +21,7 @@ use crate::http::PanelUser;
 use crate::model_column::HasQuery;
 use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::resource::{BoxAbility, BoxFuture, TableQuery};
-use crate::schema::{self, Breakpoints, ColumnSpan};
+use crate::schema::{self, Breakpoint, Breakpoints, ColumnSpan};
 use crate::{Panel, Resource};
 
 /// A widget of the dashboard or of a resource's page: a stats overview, a chart, a table of a
@@ -94,6 +94,10 @@ pub trait Widget: Send + Sync + 'static {
 pub trait WidgetContent: sealed::Sealed + Send + 'static {
     /// The component that renders it.
     const COMPONENT: &'static str;
+
+    /// Whether its data loads once the widget scrolls into view, as a chart's does, rather than
+    /// right after the page, unless the widget is eager.
+    const WHEN_VISIBLE: bool = false;
 
     /// The model of the resource whose records it lists, for a table.
     fn model() -> Option<TypeId> {
@@ -183,7 +187,41 @@ pub(crate) enum Location {
     /// A resource's list, with its table's query.
     Index(TableQuery),
     /// A record's edit or View page, with the record's route key.
-    Record(String),
+    Record(WidgetPage, String),
+}
+
+impl Location {
+    /// The resource's page, for a header or footer widget.
+    fn page(&self) -> Option<WidgetPage> {
+        match self {
+            Self::Dashboard => None,
+            Self::Index(_) => Some(WidgetPage::Index),
+            Self::Record(page, _) => Some(*page),
+        }
+    }
+}
+
+/// A page of a resource that shows its header and footer widgets, which
+/// [`WidgetOptions::on`] places a widget on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+pub enum WidgetPage {
+    /// The list, whose table's query the widget reads.
+    Index,
+    /// A record's edit page, whose route key the widget reads.
+    Edit,
+    /// A record's View page, whose route key the widget reads.
+    View,
+}
+
+impl WidgetPage {
+    /// Its name, as a boot problem tells it.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Index => "list",
+            Self::Edit => "edit page",
+            Self::View => "View page",
+        }
+    }
 }
 
 /// What a widget's [`content`](Widget::content) reads: the user, the dashboard's validated filters,
@@ -228,9 +266,14 @@ impl<W: Widget + ?Sized> Context<'_, W> {
     /// The route key of the record, when the widget shows on a record's edit or View page.
     pub fn record_key(&self) -> Option<&str> {
         match self.location {
-            Location::Record(key) => Some(key),
+            Location::Record(_, key) => Some(key),
             _ => None,
         }
+    }
+
+    /// The resource's page that the widget shows on, or none on a dashboard.
+    pub fn page(&self) -> Option<WidgetPage> {
+        self.location.page()
     }
 
     /// `query`, a query of the model `M`, narrowed to the user's query scope of `M`'s resource in
@@ -252,9 +295,30 @@ pub struct WidgetOptions<U> {
     eager: bool,
     column_span: Breakpoints<ColumnSpan>,
     placeholder_height: Option<u32>,
+    pages: Vec<WidgetPage>,
+    visible_from: Option<Breakpoint>,
 }
 
 impl<U: Send + Sync + 'static> WidgetOptions<U> {
+    /// Shows a resource's header or footer widget on `page` alone, rather than on the list and every
+    /// record's edit and View pages; call it again for each other page that shows it, as in
+    /// `widget.on(WidgetPage::Edit).on(WidgetPage::View)`. The other pages neither show the widget nor
+    /// receive its data, nor load its component's code. A dashboard shows each of its widgets, so the
+    /// panel fails to boot when one of a dashboard's widgets is placed.
+    pub fn on(mut self, page: WidgetPage) -> Self {
+        if !self.pages.contains(&page) {
+            self.pages.push(page);
+        }
+        self
+    }
+
+    /// Shows the widget from the breakpoint `breakpoint` up, such as a wide chart from `lg`, so that
+    /// a phone leaves it out of its grid.
+    pub fn visible_from(mut self, breakpoint: Breakpoint) -> Self {
+        self.visible_from = Some(breakpoint);
+        self
+    }
+
     /// Holds the widget's place at `pixels` tall while its data loads, rather than at the height
     /// that its kind takes, so that the page doesn't move when the data comes.
     pub fn placeholder_height(mut self, pixels: u32) -> Self {
@@ -317,6 +381,7 @@ pub struct WidgetConfiguration<U, F = ()> {
     name: String,
     type_name: &'static str,
     component: &'static str,
+    when_visible: bool,
     custom: bool,
     heading: HeadingFn<U, F>,
     description: Option<&'static str>,
@@ -331,6 +396,7 @@ impl<U, F> Clone for WidgetConfiguration<U, F> {
             name: self.name.clone(),
             type_name: self.type_name,
             component: self.component,
+            when_visible: self.when_visible,
             custom: self.custom,
             heading: self.heading,
             description: self.description,
@@ -350,6 +416,8 @@ impl<U> Clone for WidgetOptions<U> {
             eager: self.eager,
             column_span: self.column_span,
             placeholder_height: self.placeholder_height,
+            pages: self.pages.clone(),
+            visible_from: self.visible_from,
         }
     }
 }
@@ -406,11 +474,14 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
             eager: false,
             column_span: W::Content::column_span(),
             placeholder_height: None,
+            pages: Vec::new(),
+            visible_from: None,
         });
         self.widgets.push(WidgetConfiguration {
             name,
             type_name,
             component: W::Content::COMPONENT,
+            when_visible: W::Content::WHEN_VISIBLE,
             custom: <W::Content as sealed::Sealed>::CUSTOM,
             heading: heading::<W>,
             description: W::DESCRIPTION,
@@ -484,6 +555,11 @@ impl<U, F> WidgetConfiguration<U, F> {
         &self.name
     }
 
+    /// The resource's pages that the widget is placed on, all of them when none.
+    pub(crate) fn pages(&self) -> &[WidgetPage] {
+        &self.options.pages
+    }
+
     /// The component of the host's asset module that renders the widget, when it is a
     /// [`CustomWidget`].
     pub(crate) fn custom_component(&self) -> Option<&'static str> {
@@ -526,7 +602,24 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             column_span: self.options.column_span,
             polling_interval: self.options.poll.map(|interval| interval.as_millis() as u64),
             eager: self.options.eager,
+            when_visible: self.loads_when_visible(),
+            visible_from: self.options.visible_from,
             placeholder_height: self.options.placeholder_height,
+        }
+    }
+
+    /// Whether the widget's data loads once the widget scrolls into view, as a chart's does unless it
+    /// is eager, rather than right after the page.
+    fn loads_when_visible(&self) -> bool {
+        self.when_visible && !self.options.eager
+    }
+
+    /// Whether the widget shows on `location`: a dashboard shows each of its widgets, and a resource's
+    /// page those that aren't [placed](WidgetOptions::on) elsewhere.
+    fn shows_on(&self, location: &Location) -> bool {
+        match location.page() {
+            Some(page) => self.options.pages.is_empty() || self.options.pages.contains(&page),
+            None => true,
         }
     }
 
@@ -582,8 +675,9 @@ async fn resolve<U: PanelUser, F>(
     }
 }
 
-/// The schemas of the `widgets` that `user` may see on a page, and the props of their data: each
-/// loads right after the page in a group of its own, unless it is eager, and a failure to compute
+/// The schemas of the `widgets` that show on `location` and that `user` may see, and the props of
+/// their data: each loads right after the page in a group of its own, or once it scrolls into view
+/// for a chart, unless it is eager, and a failure to compute
 /// one is reported in `rescuedProps` rather than failing the page. A widget that `user` may not see
 /// has neither, so that no reload can reach its content. A page checks again on every request,
 /// partial reloads included.
@@ -602,20 +696,45 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
     }
     let shared = Arc::new(panel.clone());
     for widget in widgets {
-        if !widget.can_view(panel, user).await? {
+        if !widget.shows_on(&location) || !widget.can_view(panel, user).await? {
             continue;
         }
         schemas.push(widget.schema(panel, user, &filters, &location, query_string));
         let (widget_, panel, user) = (widget.clone(), Arc::clone(&shared), user.clone());
         let (filters, location, query_string) = (Arc::clone(&filters), location.clone(), query_string.to_owned());
         let prop = inertia::lazy(async move || widget_.data(panel, user, filters, location, query_string).await);
-        let prop = match widget.options.eager {
-            true => prop,
-            false => prop.group(widget.name.clone()),
+        let prop = match (widget.options.eager, widget.loads_when_visible()) {
+            (true, _) => prop,
+            (false, true) => prop.optional(),
+            (false, false) => prop.group(widget.name.clone()),
         };
         props.insert(prop_name(&widget.name), prop.rescue());
     }
     Ok((schemas, props))
+}
+
+/// The problems of a resource's `header` and `footer` widgets: one widget in both on a page that
+/// shows the two, whose data would share one prop there. `name` is the resource's type.
+pub(crate) fn placement_problems<U>(
+    name: &str,
+    header: &[WidgetConfiguration<U>],
+    footer: &[WidgetConfiguration<U>],
+) -> Vec<String> {
+    const PAGES: [WidgetPage; 3] = [WidgetPage::Index, WidgetPage::Edit, WidgetPage::View];
+    let shows_on = |widget: &WidgetConfiguration<U>, page| widget.pages().is_empty() || widget.pages().contains(&page);
+    header
+        .iter()
+        .flat_map(|above| footer.iter().map(move |below| (above, below)))
+        .filter(|(above, below)| above.type_name == below.type_name)
+        .filter_map(|(above, below)| {
+            let page = PAGES.into_iter().find(|page| shows_on(above, *page) && shows_on(below, *page))?;
+            Some(format!(
+                "{name} shows the widget `{}` in both its header and its footer on its {}: place each on                  other pages with `on`",
+                above.name,
+                page.name(),
+            ))
+        })
+        .collect()
 }
 
 /// The props of the widgets of `resource`'s page at `location`: `headerWidgets` and `footerWidgets`,

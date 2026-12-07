@@ -81,7 +81,11 @@ pub struct Panel<U> {
     pub(crate) admits_any_user: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
+    /// The home dashboard, at the panel's own path, which [`dashboard`](Self::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
+    /// Where the panel's own path and its logo lead without a home dashboard, which
+    /// [`home_url`](Self::home_url) sets.
+    pub(crate) home_url: Option<Cow<'static, str>>,
     pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
     /// The icons that replace the panel's own, which [`icons`](Self::icons) sets.
@@ -185,6 +189,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             resources: Vec::new(),
             pages: Vec::new(),
             dashboard: None,
+            home_url: None,
             asset_modules: Vec::new(),
             render_hooks: Vec::new(),
             icons: BTreeMap::new(),
@@ -609,19 +614,35 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Shows the dashboard `D`, its widgets and their filters, on the panel's home page, rather than
-    /// links to its pages.
+    /// Adds the dashboard `D`, its widgets, filters and header actions: at the panel's own path, its
+    /// home page, when its slug is empty, or else at its slug under the panel, with an item in the
+    /// sidebar unless it opts out. A panel has as many dashboards as it needs.
     ///
-    /// The panel fails to boot when the label of a field of its filters is empty, or its filters'
-    /// form can't be validated (see [`Dashboard`]).
+    /// The panel fails to boot when two dashboards are its home page, when a dashboard's slug is a
+    /// resource's or a page's, or one of the panel's own paths, when a dashboard at a slug of its own
+    /// has no title, when a widget of its is placed with `on`, which only a resource's widget is, when
+    /// the label of a field of its filters or of a header action is empty, when its filters' form
+    /// can't be validated, and when a relationship select among its filters relates to a model that
+    /// the panel has no resource for (see [`Dashboard`]).
     ///
     /// # Panics
     ///
     /// When it lists a widget twice.
     pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
-        let dashboard = RegisteredDashboard::<D>::new();
-        self.checks.dashboard(&dashboard);
-        self.dashboard = Some(Arc::new(dashboard));
+        let dashboard = Arc::new(RegisteredDashboard::<D>::new());
+        self.checks.dashboard(&*dashboard);
+        if RegisteredDashboard::<D>::is_home() && self.dashboard.is_none() {
+            self.dashboard = Some(Arc::clone(&dashboard) as Arc<dyn AnyDashboard<U>>);
+        }
+        self.pages.push(dashboard);
+        self
+    }
+
+    /// Sends the user who opens the panel's own path to `url`, such as `/admin/posts`, and makes the
+    /// panel's logo lead there, as Filament's `homeUrl`, for a panel without a home dashboard: the
+    /// sidebar has no Dashboard item then. The panel fails to boot when a dashboard is its home page.
+    pub fn home_url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.home_url = Some(url.into());
         self
     }
 
@@ -1133,6 +1154,7 @@ impl<U> Clone for Panel<U> {
             resources: self.resources.clone(),
             pages: self.pages.clone(),
             dashboard: self.dashboard.clone(),
+            home_url: self.home_url.clone(),
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
             icons: self.icons.clone(),

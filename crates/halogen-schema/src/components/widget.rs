@@ -4,11 +4,11 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, NumberFormat, is_false};
+use super::{Breakpoint, Breakpoints, ColumnSpan, NumberFormat, is_false};
 use crate::props::{RecordAbilities, RecordActionStates, TableQuery};
-use crate::{Color, Form, Icon, Resource, Version};
+use crate::{ActionItem, Color, Form, Icon, Resource, Version};
 
-/// The panel's dashboard: its widgets, and the form of the filters that they read, which the
+/// A dashboard of the panel: its widgets, and the form of the filters that they read, which the
 /// query string carries as `filters[name]`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
@@ -19,11 +19,24 @@ pub struct Dashboard {
     pub v: Version,
     /// The dashboard's heading and title.
     pub title: String,
+    /// The dashboard's URL, the panel's own for its home dashboard, under which its filters' options
+    /// load (`{url}/fields/{field}/options`) and its header actions run (`{url}/actions/{name}`).
+    pub url: String,
     /// The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
     pub columns: Breakpoints<u8>,
     /// The form of the dashboard's filters, when it has any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters: Option<Form>,
+    /// Whether the browser remembers the filters that the user applied last, which a visit without
+    /// filters in its query string returns to.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub persist_filters: bool,
+    /// Whether the filters open in a modal from the page's header, rather than above the widgets.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub filters_in_modal: bool,
+    /// The actions in the dashboard's header, which run on no record.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub header_actions: Vec<ActionItem>,
     /// The widgets, in order.
     pub widgets: Vec<Widget>,
 }
@@ -55,6 +68,13 @@ pub struct Widget {
     /// Whether its data comes with the page rather than right after it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub eager: bool,
+    /// Whether its data loads once the widget scrolls into view, as a chart's does, rather than right
+    /// after the page.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub when_visible: bool,
+    /// The breakpoint from which the widget shows, so that a smaller screen leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_from: Option<Breakpoint>,
     /// The height in pixels of the placeholder that holds the widget's place while its data loads,
     /// rather than the one its component takes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -374,6 +394,8 @@ mod tests {
             column_span: Breakpoints::all(ColumnSpan::Full),
             polling_interval: Some(10_000),
             eager: true,
+            when_visible: true,
+            visible_from: Some(Breakpoint::Lg),
             placeholder_height: Some(320),
         };
         assert_eq!(
@@ -386,6 +408,8 @@ mod tests {
                 "columnSpan": { "default": "full" },
                 "pollingInterval": 10_000,
                 "eager": true,
+                "whenVisible": true,
+                "visibleFrom": "lg",
                 "placeholderHeight": 320,
             })
         );
@@ -529,13 +553,30 @@ mod tests {
         let dashboard = Dashboard {
             v: Version,
             title: "Dashboard".into(),
+            url: "/admin".into(),
             columns: Breakpoints::from(2),
-            filters: None,
-            widgets: Vec::new(),
+            ..Dashboard::default()
         };
         assert_eq!(
-            round_trip(dashboard),
-            json!({ "v": 1, "title": "Dashboard", "columns": { "sm": 2 }, "widgets": [] })
+            round_trip(dashboard.clone()),
+            json!({ "v": 1, "title": "Dashboard", "url": "/admin", "columns": { "sm": 2 }, "widgets": [] })
+        );
+        let remembered = Dashboard {
+            persist_filters: true,
+            filters_in_modal: true,
+            ..dashboard
+        };
+        assert_eq!(
+            round_trip(remembered),
+            json!({
+                "v": 1,
+                "title": "Dashboard",
+                "url": "/admin",
+                "columns": { "sm": 2 },
+                "persistFilters": true,
+                "filtersInModal": true,
+                "widgets": [],
+            })
         );
     }
 }

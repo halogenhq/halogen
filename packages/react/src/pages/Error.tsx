@@ -27,7 +27,9 @@ export default function Error({ error }: Props) {
                 </Button>
             )}
             {member ? (
-                <Button render={<Link href={props.panel.path} />}>{t('errors.actions.dashboard')}</Button>
+                <Button render={<Link href={props.panel.homeUrl ?? props.panel.path} />}>
+                    {t('errors.actions.dashboard')}
+                </Button>
             ) : (
                 props.panel?.loginUrl && (
                     <Button render={<a href={props.panel.loginUrl} />}>{t('errors.actions.login')}</Button>

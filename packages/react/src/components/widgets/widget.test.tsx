@@ -11,7 +11,7 @@ import { Widgets } from '@/components/widgets/widget';
 // The widget's data never comes, so `<Deferred>` shows its fallback without a page.
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ props: { panel: { locale: 'en' }, translations } }),
+    usePage: () => ({ props: { panel: { locale: 'en' }, translations }, rescuedProps: [] }),
     Deferred: ({ fallback }: { fallback: ReactNode }) => fallback,
 }));
 
@@ -46,6 +46,40 @@ describe('Widgets', () => {
         fire('finish', 'patch');
         expect(poll.start).toHaveBeenCalledTimes(2);
         expect(options.onBefore?.({} as never)).toBe(true);
+    });
+
+    it('asks for a chart once it scrolls into view, after a save in flight', () => {
+        let intersect: (entries: { isIntersecting: boolean }[]) => void = () => {};
+        vi.stubGlobal(
+            'IntersectionObserver',
+            class {
+                constructor(callback: typeof intersect) {
+                    intersect = callback;
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', whenVisible: true }]} />);
+        expect(screen.getByRole('status')).toBeTruthy();
+        expect(reload).not.toHaveBeenCalled();
+
+        fire('start', 'patch');
+        act(() => intersect([{ isIntersecting: true }]));
+        expect(reload).not.toHaveBeenCalled();
+
+        fire('finish', 'patch');
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(reload.mock.calls[0][0]).toMatchObject({ only: ['widget:posts'] });
+        vi.unstubAllGlobals();
+    });
+
+    it('leaves a widget out below the breakpoint from which it shows', () => {
+        const { container } = render(
+            <Widgets widgets={[{ name: 'posts', component: 'StatsOverviewWidget', visibleFrom: 'lg' }]} />,
+        );
+        expect(container.querySelector('.max-lg\\:hidden')).not.toBeNull();
     });
 
     it('holds the height that a widget sets for its placeholder while its data loads', () => {

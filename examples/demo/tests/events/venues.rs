@@ -494,6 +494,19 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
         .assert_halogen()
         .equals("footerWidgets.0.name", "venue-activity")
         .missing("widget:venue-activity");
+    // The venue's activity is about the venue, under its View page alone.
+    app.halogen()
+        .index::<VenueResource>()
+        .acting_as(&viewer)
+        .await
+        .assert_halogen()
+        .equals("footerWidgets", json!([]));
+    app.halogen()
+        .edit::<VenueResource>(loft.id)
+        .acting_as(&staff(Role::Moderator).await?)
+        .await
+        .assert_halogen()
+        .equals("footerWidgets", json!([]));
     reload_view(&app, &viewer, &loft, "widget:venue-activity")
         .await
         .assert_halogen()

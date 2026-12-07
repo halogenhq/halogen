@@ -538,12 +538,16 @@ pub struct RecordOptions {
     search: Option<String>,
     except: Option<String>,
     limit: u64,
+    /// The related model, when the builder knows its type, as a dashboard's filters need to find its
+    /// resource without `#[halogen::resource]`.
+    model: Option<TypeId>,
 }
 
 impl RecordOptions {
     /// The first `limit` records, labelled by their `title` column, which the search looks in.
     pub fn new(title: &'static str, limit: u64) -> Self {
         Self {
+            model: None,
             title,
             search_columns: Vec::new(),
             modify_query: None,
@@ -714,6 +718,17 @@ impl RecordOptions {
 
     pub(crate) fn set_except(&mut self, record: Option<&str>) {
         self.except = record.map(Into::into);
+    }
+
+    /// The related model, `R`, whose resource serves the options.
+    pub(crate) fn of_model<R: 'static>(mut self) -> Self {
+        self.model = Some(TypeId::of::<R>());
+        self
+    }
+
+    /// The `TypeId` of the related model, when the builder knew it.
+    pub(crate) fn model(&self) -> Option<TypeId> {
+        self.model
     }
 }
 

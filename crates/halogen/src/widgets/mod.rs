@@ -28,7 +28,7 @@ pub use stats::{EmptyState, ListUrl, Stat, StatsOverviewWidget};
 pub use table::{ModelQueryOf, TableWidget};
 #[cfg(feature = "custom-components")]
 pub use widget::CustomWidget;
-pub use widget::{Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetOptions, Widgets};
-pub(crate) use widget::{Location, name, prop_name, props, resource_props};
+pub use widget::{Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetOptions, WidgetPage, Widgets};
+pub(crate) use widget::{Location, name, placement_problems, prop_name, props, resource_props};
 
-pub use crate::schema::{ChartType, Curve, Interval};
+pub use crate::schema::{Breakpoint, ChartType, Curve, Interval};

@@ -7,11 +7,11 @@ use serde_json::{Map, Value};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{FileUrls, ResourceRecord, SharedProps, WidgetData};
+use super::{FileUrls, OptionLabels, ResourceRecord, SharedProps, WidgetData};
 use crate::{Dashboard, Page, RecordActionState};
 
-/// The props of the panel's home page, `Halogen/Dashboard`: a panel without a dashboard sends the
-/// shared ones alone.
+/// The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
+/// sends the shared ones alone.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -20,7 +20,7 @@ pub struct DashboardProps {
     #[serde(flatten)]
     #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
-    /// The panel's dashboard, with the widgets that the user may see.
+    /// The dashboard, with the widgets and header actions that the user may see.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dashboard: Option<Dashboard>,
     /// The values of the dashboard's filters that the query string sets, by field.
@@ -29,6 +29,9 @@ pub struct DashboardProps {
     /// The errors of the filters' values that their rules refuse, by field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter_errors: Option<BTreeMap<String, String>>,
+    /// The labels of the records that the filters' relationship selects hold, by field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option_labels: Option<OptionLabels>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,

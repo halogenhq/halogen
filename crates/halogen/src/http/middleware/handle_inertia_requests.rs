@@ -111,6 +111,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                     position: self.0.database_notifications_position,
                 }),
             login_url: user.is_none().then(|| self.0.login_url()),
+            home_url: self.0.home_url.as_deref().map(Into::into),
             without_breadcrumbs: self.0.shell.without_breadcrumbs,
             max_content_width: self.0.max_content_width,
             simple_page_max_content_width: self.0.simple_page_max_content_width,
