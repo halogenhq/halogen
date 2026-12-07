@@ -73,7 +73,8 @@ impl IssueResource {
                 Step::new("Sections")
                     .description("The headings, stories and sponsors, in order.")
                     .icon(Icon::LayoutList)
-                    // An issue pays for itself with one sponsor at most.
+                    // An issue pays for itself with one sponsor at most. A late story goes in where it belongs,
+                    // between the sections around it, and a written story is only deleted once confirmed.
                     .schema((Builder::new(Issue::sections)
                         .block(IssueSection::heading.icon(Icon::Heading2), |heading| {
                             heading.components((TextInput::new(HeadingBlock::content)
@@ -112,6 +113,8 @@ impl IssueResource {
                         )
                         .block_icons()
                         .add_action_label("Add a section")
+                        .add_between()
+                        .requires_delete_confirmation()
                         .max_items(20)
                         .cloneable()
                         .collapsed(),)),

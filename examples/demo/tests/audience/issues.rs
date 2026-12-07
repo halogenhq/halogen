@@ -264,6 +264,11 @@ async fn the_builder_describes_each_block_to_the_page(app: Application) -> larav
         (&sections["maxItems"], &sections["cloneable"], &sections["collapsed"]),
         (&json!(20), &json!(true), &json!(true))
     );
+    assert_eq!(
+        (&sections["addBetween"], &sections["requiresDeleteConfirmation"]),
+        (&json!(true), &json!(true)),
+        "a late story goes in between two sections, and a written one is deleted once confirmed"
+    );
     let blocks: Vec<_> = sections["blocks"]
         .as_array()
         .unwrap()
