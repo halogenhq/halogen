@@ -20,6 +20,7 @@ export const pages = {
     'Halogen/Resources/Create': () => import('@/pages/Resources/Create'),
     'Halogen/Resources/Edit': () => import('@/pages/Resources/Edit'),
     'Halogen/Resources/View': () => import('@/pages/Resources/View'),
+    'Halogen/Resources/Related': () => import('@/pages/Resources/Related'),
 } satisfies PageMap;
 
 /** Whether `name` is one of Halogen's own pages. */

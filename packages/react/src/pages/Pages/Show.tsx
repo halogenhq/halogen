@@ -1,10 +1,18 @@
-import type { ActionsEndpoint, FormEndpoint, Operation, SharedProps, PagesShowProps } from '@halogenhq/core';
+import {
+    breadcrumbItems,
+    type ActionsEndpoint,
+    type FormEndpoint,
+    type Operation,
+    type SharedProps,
+    type PagesShowProps,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { formWidth, hasWizard } from '@/components/resource-form';
+import { SubNavigation } from '@/components/sub-navigation';
 import { SubmitButton } from '@/components/submit-button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { FieldGroup } from '@/components/ui/field';
@@ -23,7 +31,8 @@ type Props = PagesShowProps;
  * and submits to the page's own URL, the actions in its header, its widgets above and below its content, and its
  * table under the form, whose query lives under `table` in the address and whose visits reload it alone. A page
  * without a submit handler shows its form read-only, as does one that the user may not submit, under the reason. The
- * profile also has the form that changes the user's password.
+ * profile also has the form that changes the user's password. A record page (`#[halogen::page(record)]`), whose slug
+ * is its path under its record, shows beside the record's sub-navigation, under the record's breadcrumbs.
  */
 export default function Show({
     page,
@@ -35,6 +44,7 @@ export default function Show({
     table,
     headerWidgets,
     footerWidgets,
+    subNavigation,
 }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -82,19 +92,22 @@ export default function Show({
     );
 
     return (
-        <div className="flex flex-col gap-6">
-            <Widgets widgets={headerWidgets} />
-            {form}
-            {isProfile && <UpdatePasswordForm />}
-            {table && <TableWidget data={table} name="table" prop="table" />}
-            <Widgets widgets={footerWidgets} />
-        </div>
+        <SubNavigation items={subNavigation}>
+            <div className="flex flex-col gap-6">
+                <Widgets widgets={headerWidgets} />
+                {form}
+                {isProfile && <UpdatePasswordForm />}
+                {table && <TableWidget data={table} name="table" prop="table" />}
+                <Widgets widgets={footerWidgets} />
+            </div>
+        </SubNavigation>
     );
 }
 
 Show.layout = (props: Props & SharedProps): LayoutProps => ({
     title: props.page.title,
     description: props.page.subheading ?? undefined,
+    breadcrumbs: breadcrumbItems(props.breadcrumbs),
     actions: props.page.headerActions?.length ? <PageHeaderActions actions={props.page.headerActions} /> : undefined,
     maxContentWidth: props.page.maxContentWidth,
 });

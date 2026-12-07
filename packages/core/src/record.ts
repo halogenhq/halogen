@@ -1,4 +1,5 @@
-import type { CellState, Resource, ResourceRecord } from './schema.gen';
+import type { Breadcrumb, CellState, Resource, ResourceRecord } from './schema.gen';
+import type { BreadcrumbItem } from './types';
 
 /** The record's route key, which its URLs and the list page's `can` props use. */
 export function recordKey(resource: Resource, record: ResourceRecord) {
@@ -8,6 +9,14 @@ export function recordKey(resource: Resource, record: ResourceRecord) {
 /** The URL of the record under its resource's URL `base`, whose route key is one path segment however it reads. */
 export function recordUrl(base: string, resource: Resource, record: ResourceRecord) {
     return `${base}/${encodeURIComponent(recordKey(resource, record))}`;
+}
+
+/**
+ * The server's breadcrumbs as the layout draws them: a nested resource's parent list and parent record above its own
+ * pages, or a record page's, each a link unless the user may not open it.
+ */
+export function breadcrumbItems(breadcrumbs: readonly Breadcrumb[] | null | undefined): BreadcrumbItem[] {
+    return (breadcrumbs ?? []).map(({ title, url }) => ({ title, href: url ?? undefined }));
 }
 
 /** The record's `recordTitleAttribute`, or its route key when the resource names none. */
