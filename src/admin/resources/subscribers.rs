@@ -1,6 +1,6 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::export::{ExportAction, ExportFormat};
+use halogen::export::{ExportAction, ExportBulkAction, ExportFormat};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
@@ -184,23 +184,32 @@ impl SubscriberResource {
             .without_query_persistence()
     }
 
-    /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports.
-    /// A workbook can't stream, so the list opens again and the file arrives as a notification.
+    /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports,
+    /// or as a CSV file. A workbook can't stream, so the list opens again and the file arrives as a
+    /// notification.
     fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
-        action.format(ExportFormat::Xlsx)
+        action.formats([ExportFormat::Xlsx, ExportFormat::Csv])
     }
 
-    /// The sign-up sheets of the meetups and the lists of partner newsletters. A reader already on the
-    /// list keeps their address and gets their name and editions updated; a new one starts the double
-    /// opt-in, as one the team adds does.
+    /// The sign-up sheets of the meetups, which the organizers keep in Excel, and the lists of partner
+    /// newsletters. A reader already on the list keeps their address and gets their name and editions
+    /// updated, and a sheet without their last name keeps the one on the list; a new one starts the
+    /// double opt-in, as one the team adds does.
     fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber> {
         action
             .columns([
-                ImportColumn::new(Subscriber::email).required_mapping(),
-                ImportColumn::new(Subscriber::first_name).required_mapping(),
-                ImportColumn::new(Subscriber::last_name),
-                ImportColumn::new(Subscriber::interests),
-                ImportColumn::new(Subscriber::locale),
+                ImportColumn::new(Subscriber::email)
+                    .required_mapping()
+                    .guess(["E-mail", "Email address"])
+                    .example("ann@example.com"),
+                ImportColumn::new(Subscriber::first_name)
+                    .required_mapping()
+                    .example("Ann"),
+                ImportColumn::new(Subscriber::last_name)
+                    .ignore_blank_state()
+                    .example("Lee"),
+                ImportColumn::new(Subscriber::interests).example("weekly, events"),
+                ImportColumn::new(Subscriber::locale).example("en"),
             ])
             .resolve_record(Subscriber::email)
             .fill_on_create(Subscriber::source, "import")
@@ -210,8 +219,11 @@ impl SubscriberResource {
         actions.add::<EditAction>().add::<DeleteAction>()
     }
 
+    /// A sponsor's report holds the readers who opted into its edition, which the team selects and
+    /// exports.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions
+            .add::<ExportBulkAction>()
             .add::<UnsubscribeSelected>()
             .add_collection::<EmailSelectedSubscribers>()
             .add::<DeleteBulkAction>()

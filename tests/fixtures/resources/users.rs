@@ -25,13 +25,13 @@ impl UserResource {
     /// The list as an Excel workbook of the table's columns and the model's other columns, which the queue writes and a notification links to.
     fn export(action: ExportAction<User>) -> ExportAction<User> {
         action
-            .columns([
+            .columns((
                 ExportColumn::new(User::id),
                 ExportColumn::new(User::email_verified_at),
                 ExportColumn::new(User::created_at),
                 ExportColumn::new(User::updated_at),
-            ])
-            .format(ExportFormat::Xlsx)
+            ))
+            .formats([ExportFormat::Xlsx])
     }
 
     /// Rows of a CSV file, each written through the form as the create page writes it.

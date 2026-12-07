@@ -239,7 +239,9 @@ fn an_action_placed_where_it_cannot_run_fails_the_boot() {
 - MisplacedPostResource's `edit_header_actions` shows the import, which only the list's header and the table's \
          toolbar can show: move `add_import()` to `index_header_actions` or `toolbar_actions`
 - MisplacedPostResource's `fn import` configures the import, which no place shows: add `add_import()` to \
-         `index_header_actions` or `toolbar_actions`"
+         `index_header_actions` or `toolbar_actions`
+- the `misplaced-posts` resource's import tells its user how it went in a database notification: add \
+         `database_notifications` to the panel"
     );
 }
 
