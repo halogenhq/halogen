@@ -315,6 +315,18 @@ async fn post(
         String::new()
     };
 
+    // A writer whose post is in review asks its reviewer, by an @-mention, to check it.
+    let ask = match reviewer.filter(|_| stage == Stage::InReview) {
+        Some(id) => {
+            let name = if id == editor.id { &editor.name } else { &admin.name };
+            format!(
+                "<p><span data-type=\"mention\" data-id=\"{id}\" data-label=\"{name}\" \
+                 data-mention-suggestion-char=\"@\">@{name}</span>, can you check the examples before this runs?</p>"
+            )
+        }
+        None => String::new(),
+    };
+
     create!(Post {
         user_id: writer.id,
         reviewer_id: reviewer,
@@ -322,7 +334,7 @@ async fn post(
         subcategory_id: subsection.and_then(id_of),
         seo_title: published.then(|| title.clone()),
         content: format!(
-            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{benchmarks}{faq}{embed}",
+            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{benchmarks}{faq}{ask}{embed}",
         ),
         excerpt: teaser,
         cover,
