@@ -5,17 +5,18 @@ use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEnt
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
-    Actions as FormActions, Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form,
-    FormData, Grid, Group, Hidden, Operation, Radio, RichEditor, RichEditorTool, Section, Select, Slot, Text,
-    TextInput, Textarea, Toggle, ToggleButtons, field,
+    Actions as FormActions, AspectRatio, Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex,
+    Form, FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
+    Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
+use halogen::rich_content::Mentions;
 use halogen::table::{
     Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersLayout, FontFamily, FontWeight,
     IconColumn, ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn, TextSize,
 };
-use halogen::widgets::Widgets;
+use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
     Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status,
     Width,
@@ -29,8 +30,9 @@ use serde_json::Value;
 use crate::admin::DONG;
 use crate::admin::actions::{
     ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SyncPartnerFeed, add_comment,
-    open_original,
+    open_original, preview_post,
 };
+use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::admin::widgets::PostsPerWeek;
@@ -198,22 +200,85 @@ impl PostResource {
                         .helper_text("The teaser under the headline, which a post needs before it's ready.")
                         .below_content(Slot::character_count())
                         .column_span_full(),
-                    // The title is the page's `h1`, and images stay on the private disk.
+                    // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
+                    // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
+                    // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
+                    // colleague to check a passage with an @-mention. Images stay on the private disk.
                     RichEditor::new(Post::content)
-                        .disable_toolbar_buttons(&[RichEditorTool::H1])
+                        .toolbar_buttons::<ToolbarItem>(&[
+                            &[
+                                RichEditorTool::Bold.into(),
+                                RichEditorTool::Italic.into(),
+                                RichEditorTool::Strike.into(),
+                                RichEditorTool::Code.into(),
+                                RichEditorTool::Highlight.into(),
+                                RichEditorTool::Small.into(),
+                                RichEditorTool::Link.into(),
+                            ],
+                            &[
+                                ToolbarButtonGroup::new(
+                                    "Heading",
+                                    [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
+                                )
+                                .textual_buttons()
+                                .into(),
+                                RichEditorTool::Lead.into(),
+                            ],
+                            &[
+                                RichEditorTool::Blockquote.into(),
+                                RichEditorTool::CodeBlock.into(),
+                                RichEditorTool::BulletList.into(),
+                                RichEditorTool::OrderedList.into(),
+                            ],
+                            &[
+                                RichEditorTool::Table.into(),
+                                RichEditorTool::Grid.into(),
+                                RichEditorTool::Details.into(),
+                                RichEditorTool::AttachFiles.into(),
+                                RichEditorTool::CustomBlocks.into(),
+                            ],
+                            &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
+                        ])
+                        .floating_toolbars([
+                            (
+                                RichEditorNode::Table,
+                                &[
+                                    RichEditorTool::TableAddColumnAfter,
+                                    RichEditorTool::TableDeleteColumn,
+                                    RichEditorTool::TableAddRowAfter,
+                                    RichEditorTool::TableDeleteRow,
+                                    RichEditorTool::TableToggleHeaderRow,
+                                    RichEditorTool::TableDelete,
+                                ][..],
+                            ),
+                            (
+                                RichEditorNode::Grid,
+                                &[
+                                    RichEditorTool::GridAddColumnAfter,
+                                    RichEditorTool::GridDeleteColumn,
+                                    RichEditorTool::GridDelete,
+                                ][..],
+                            ),
+                        ])
+                        .custom_block::<MeetupCard>()
+                        .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
+                        .min_height("20rem")
+                        .resizable_images()
                         .file_attachments_disk("local")
                         .file_attachments_directory("posts")
                         .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
                         .file_attachments_max_size_kb(4_096)
                         .column_span_full(),
                     // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
-                    // expire.
+                    // expire. The website's cover slot is 16:9 and 640 pixels wide.
                     FileUpload::new(Post::cover)
                         .image()
                         .disk("local")
                         .directory("covers")
                         .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
                         .max_size_kb(2_048)
+                        .image_aspect_ratio(AspectRatio::new(16, 9))
+                        .image_dimensions(ImageDimensions::new().min_width(640))
                         .column_span_full(),
                     Checkbox::new(Post::cover_licensed)
                         .label("Licensed cover")
@@ -473,6 +538,12 @@ impl PostResource {
                 QueryFilter::new("mine").label("My posts").toggle(),
             ))
             .filters_layout(FiltersLayout::AboveContent)
+            // The six filters in two rows of three on a desk's screen, under the search and Columns.
+            .filters_form_columns(Breakpoints {
+                sm: Some(2),
+                lg: Some(3),
+                ..Breakpoints::default()
+            })
             .searchable((Post::id, Post::slug))
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
@@ -481,24 +552,41 @@ impl PostResource {
             .empty_state_action::<SyncPartnerFeed>()
     }
 
-    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners: what
-    /// the list shows, with each syndicated post's original URL.
+    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners, who
+    /// pick its columns in the export's dialog: what the list shows, its author and comment count
+    /// among them, with each syndicated post's original URL and its tags.
     fn export(action: ExportAction<Post>) -> ExportAction<Post> {
-        action.columns([ExportColumn::new(Post::canonical_url).label("Original URL")])
+        action.columns((
+            ExportColumn::new(Post::canonical_url).label("Original URL"),
+            ExportColumn::relationship(Post::tags, Tag::name)
+                .label("Tags")
+                .separator("; "),
+        ))
     }
 
     /// The partners' syndicated articles, from the spreadsheet their feeds export: each is filed by its
     /// original URL, which the form shows locked, so that importing the same feed again updates the
-    /// articles rather than filing them twice.
+    /// articles rather than filing them twice. A partner's section that the magazine lacks files the
+    /// article under News, and the partners write the day their licence ends day first.
     fn import(action: ImportAction<Post>) -> ImportAction<Post> {
         action
             .columns([
-                ImportColumn::new(Post::title).required_mapping(),
+                ImportColumn::new(Post::title)
+                    .required_mapping()
+                    .example("Async traits land"),
                 ImportColumn::new(Post::canonical_url)
                     .label("Original URL")
-                    .required_mapping(),
-                ImportColumn::new(Post::excerpt),
-                ImportColumn::relationship(Post::category_id, Category::name).label("Category"),
+                    .required_mapping()
+                    .example("https://partner.example/async-traits"),
+                ImportColumn::new(Post::excerpt).example("What changes for libraries"),
+                ImportColumn::relationship(Post::category_id, Category::name)
+                    .label("Category")
+                    .fallback("News")
+                    .example("Rust"),
+                ImportColumn::new(Post::expires_on)
+                    .label("Licence ends")
+                    .cast(day_first)
+                    .example("31/12/2026"),
             ])
             .resolve_record(Post::canonical_url)
     }
@@ -525,7 +613,7 @@ impl PostResource {
     }
 
     /// The editor publishes, hands over and opens the original of the post they're reading or
-    /// editing, as from its row.
+    /// editing, as from its row, and previews it as the website will show it.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         Self::post_header(actions).add::<ViewAction>().add::<DeleteAction>()
     }
@@ -540,8 +628,9 @@ impl PostResource {
         actions.add_export().add::<PublishSelected>().add::<DeleteBulkAction>()
     }
 
+    /// The week's output sits above the list it counts; a post's own pages are about the post.
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add::<PostsPerWeek>()
+        widgets.add_with::<PostsPerWeek>(|widget| widget.on(WidgetPage::Index))
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
@@ -574,6 +663,15 @@ fn word_count(post: &Post) -> usize {
         }
     }
     text.split_whitespace().count()
+}
+
+/// A partner's `31/12/2026`, day first, as the `2026-12-31` that a date field reads. Any other text is
+/// left for the field to refuse.
+fn day_first(cell: &str) -> Option<String> {
+    match cell.split('/').collect::<Vec<_>>()[..] {
+        [day, month, year] => Some(format!("{year}-{month:0>2}-{day:0>2}")),
+        _ => Some(cell.to_owned()),
+    }
 }
 
 /// Dates a post that the form publishes without a date: it goes out now.
@@ -663,7 +761,11 @@ impl PostResource {
 
     /// The actions that the post's edit and View pages both show first.
     fn post_header(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Publish>().add::<ChangeAuthor>().add_url(open_original())
+        actions
+            .add::<Publish>()
+            .add::<ChangeAuthor>()
+            .add_url(open_original())
+            .add_url(preview_post())
     }
 
     /// `notification` about `post`, with its title and a link to its edit page, where its writer and

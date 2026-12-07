@@ -6,9 +6,11 @@ use app::models::User;
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::auth::{ResetPasswordEmail, VerificationEmail};
+use laravel::http::client::Attachment;
 use laravel::mail;
 use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use serde_json::json;
@@ -589,10 +591,11 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
         .equals("record.locale", "en")
         .equals("record.bio", serde_json::Value::Null);
     page.equals("page.form.components.1.heading", "About you")
-        .equals("page.form.components.1.children.0.name", "bio")
-        .equals("page.form.components.1.children.1.component", "Radio")
+        .equals("page.form.components.1.children.0.name", "avatar")
+        .equals("page.form.components.1.children.1.name", "bio")
+        .equals("page.form.components.1.children.2.component", "Radio")
         .equals(
-            "page.form.components.1.children.1.options",
+            "page.form.components.1.children.2.options",
             json!([{ "value": "en", "label": "English" }, { "value": "vi", "label": "Tiếng Việt" }]),
         );
 
@@ -626,5 +629,67 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
         .await
         .assert_halogen()
         .equals("panel.locale", "vi");
+    Ok(())
+}
+
+/// Uploads `file` for the profile's portrait, as `user`, in a session of its own.
+async fn upload_portrait(app: &Application, user: &User, file: Attachment) -> TestResponse {
+    app.post("/admin/uploads")
+        .acting_as(user)
+        .header("accept", "application/json")
+        .form([("page", "profile"), ("field", "avatar")])
+        .attach("file", file)
+        .await
+}
+
+#[laravel::test]
+async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Result<()> {
+    let public = storage::fake("public")?;
+    let ada = create!(User::factory() { email: "ada@example.test" }).await?;
+    app.halogen()
+        .page::<ProfilePage>()
+        .acting_as(&ada)
+        .await
+        .assert_halogen()
+        .equals("page.form.components.1.children.0.avatar", true)
+        .equals("page.form.components.1.children.0.circleCropper", true)
+        .equals(
+            "page.form.components.1.children.0.imageAspectRatio",
+            json!({ "width": 1, "height": 1 }),
+        );
+
+    upload_portrait(&app, &ada, Attachment::fake_image("wide.png", 800, 400))
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("file", "The file field must have an aspect ratio of 1:1.")]);
+    let uploaded = upload_portrait(&app, &ada, Attachment::fake_image("me.png", 500, 500)).await;
+    uploaded.assert_ok();
+    let token = uploaded.json()["token"]
+        .as_str()
+        .expect("the upload's token")
+        .to_owned();
+    app.halogen()
+        .submit::<ProfilePage>(
+            profile()
+                .set(Profile::name, "Ada")
+                .set(Profile::email, "ada@example.test")
+                .set(Profile::avatar, Some(token)),
+        )
+        .acting_as(&ada)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_redirect_to("/admin/profile");
+
+    let ada = User::find_or_fail(ada.id).await?;
+    let path = ada.avatar.clone().expect("a portrait");
+    assert!(path.starts_with("avatars/") && path.ends_with(".png"), "{path}");
+    public.assert_exists(&path).await;
+    app.halogen()
+        .page::<ProfilePage>()
+        .acting_as(&ada)
+        .await
+        .assert_halogen()
+        .equals("record.avatar", &path)
+        .has("fileUrls.avatar");
     Ok(())
 }

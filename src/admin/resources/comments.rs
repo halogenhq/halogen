@@ -33,7 +33,8 @@ impl CommentResource {
     }
 
     /// The post is searched, since the magazine has thousands. Readers write Markdown with code
-    /// blocks, and the website records where a comment came from.
+    /// blocks and screenshots of what they ran into, which the website shows from the public disk, and
+    /// the website records where a comment came from.
     fn form(form: Form<Comment>) -> Form<Comment> {
         use MarkdownEditorTool::*;
 
@@ -50,8 +51,11 @@ impl CommentResource {
                 .toolbar_buttons(&[
                     &[Bold, Italic, Link],
                     &[Blockquote, CodeBlock, BulletList, OrderedList],
+                    &[AttachFiles],
                     &[Undo, Redo],
-                ]),
+                ])
+                .file_attachments_directory("comments")
+                .max_height("32rem"),
             Select::new(Comment::status).enum_options().required(),
             TextInput::new(Comment::ip_address).label("IP address").ip().read_only(),
         ))
@@ -100,7 +104,8 @@ impl CommentResource {
                 SelectFilter::relationship(Comment::post, Post::title)
                     .label("Post")
                     .searchable(),
-                DateFilter::new(Comment::created_at).label("Received"),
+                // The moderators narrow a burst of spam to the minutes it arrived in.
+                DateFilter::new(Comment::created_at).label("Received").time(),
             ))
             .tabs([
                 Tab::new("pending")

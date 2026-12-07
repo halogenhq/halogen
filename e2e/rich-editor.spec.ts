@@ -17,14 +17,19 @@ test("a post's rich content", async ({ page, run }) => {
     await page.goto('/admin/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(`Rich post ${run}`);
 
-    // The title is the page's `h1`, so the toolbar offers headings from the second level.
+    // The title is the page's `h1`, so the toolbar's Heading menu offers headings from the second level.
+    await toolbar.getByRole('button', { name: 'Heading', exact: true }).click();
+    const headings = page.getByRole('menu');
     await expect(
-        toolbar.getByRole('button', { name: 'Heading 1', exact: true }),
-        'the toolbar leaves out Heading 1',
+        headings.getByRole('menuitemcheckbox', { name: 'Heading 1', exact: true }),
+        'the Heading menu leaves out Heading 1',
     ).toHaveCount(0);
-    await expect(toolbar.getByRole('button', { name: 'Heading 2', exact: true }), 'and offers Heading 2').toHaveCount(
-        1,
-    );
+    await expect(
+        headings.getByRole('menuitemcheckbox', { name: 'Heading 2', exact: true }),
+        'and offers Heading 2',
+    ).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(headings).toHaveCount(0);
 
     // The toolbar formats what the user types next, and is one tab stop that the arrow keys move along.
     await editor.click();
@@ -61,7 +66,9 @@ test("a post's rich content", async ({ page, run }) => {
     await editor.click();
     await page.keyboard.press('End');
     const chooser = page.waitForEvent('filechooser');
-    await toolbar.getByRole('button', { name: 'Attach images', exact: true }).click();
+    // The toolbar's last groups fold into its overflow menu on a desk's screen.
+    await toolbar.getByRole('button', { name: 'More formatting', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Attach images', exact: true }).click();
     await (await chooser).setFiles({ name: 'diagram.png', mimeType: 'image/png', buffer: png });
     await expect(editor.getByRole('img'), 'the attached image shows in the editor').toBeVisible();
 

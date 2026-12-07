@@ -1,9 +1,26 @@
 use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
+use serde::{Deserialize, Serialize};
 
 use crate::models::{Subscriber, User};
 
-/// The readers who subscribed each month of the last year, above the subscribers.
+/// The readers who subscribed each month of the last year, or each year of the last ten,
+/// as the chart's filter picks, above the subscribers.
 pub struct AudienceGrowth;
+
+/// How far back the audience's growth goes.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum GrowthPeriod {
+    /// Each month of the last twelve.
+    #[default]
+    #[label("Last 12 months")]
+    LastYear,
+    /// Each year of the last ten.
+    #[label("By year")]
+    Yearly,
+}
 
 impl Widget for AudienceGrowth {
     type User = User;
@@ -12,11 +29,14 @@ impl Widget for AudienceGrowth {
 
     const HEADING: Option<&'static str> = Some("Audience growth");
 
-    async fn content(_context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-        let months = Trend::count(Subscriber::query(), Subscriber::created_at)
-            .per(Interval::Month)
-            .last(12)
-            .await?;
-        Ok(ChartWidget::area().trend("Subscribers", &months))
+    async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+        let period = context.chart_filter::<GrowthPeriod>();
+        let subscribers = Trend::count(Subscriber::query(), Subscriber::created_at);
+        let buckets = match period {
+            GrowthPeriod::LastYear => subscribers.per(Interval::Month).last(12),
+            GrowthPeriod::Yearly => subscribers.per(Interval::Year).last(10),
+        }
+        .await?;
+        Ok(ChartWidget::area().trend("Subscribers", &buckets).filter(&period))
     }
 }

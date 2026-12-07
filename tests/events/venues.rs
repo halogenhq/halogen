@@ -20,6 +20,7 @@ use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::{Dates, Timestamp, ToSpan};
+use laravel::url;
 use serde_json::{Value, json};
 
 use crate::error_names;
@@ -493,6 +494,19 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
         .assert_halogen()
         .equals("footerWidgets.0.name", "venue-activity")
         .missing("widget:venue-activity");
+    // The venue's activity is about the venue, under its View page alone.
+    app.halogen()
+        .index::<VenueResource>()
+        .acting_as(&viewer)
+        .await
+        .assert_halogen()
+        .equals("footerWidgets", json!([]));
+    app.halogen()
+        .edit::<VenueResource>(loft.id)
+        .acting_as(&staff(Role::Moderator).await?)
+        .await
+        .assert_halogen()
+        .equals("footerWidgets", json!([]));
     reload_view(&app, &viewer, &loft, "widget:venue-activity")
         .await
         .assert_halogen()
@@ -500,6 +514,33 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
         .equals("widget:venue-activity.stats.0.value", 2)
         .equals("widget:venue-activity.stats.1.label", "Seats reserved")
         .equals("widget:venue-activity.stats.1.value", 15);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_venue_that_has_held_no_meetup_offers_to_plan_one(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let moderator = staff(Role::Moderator).await?;
+    let studio = create!(Venue::factory() { name: "Han River Studio" }).await?;
+    create!(Meetup::factory() { venue: &studio, capacity: 40, reserved_seats: 8 }).await?;
+
+    reload_view(&app, &moderator, &studio, "widget:venue-activity")
+        .await
+        .assert_halogen()
+        .equals("widget:venue-activity.stats", json!([]))
+        .equals("widget:venue-activity.emptyState.heading", "No meetups held yet")
+        .equals("widget:venue-activity.emptyState.icon", "calendar-days")
+        .equals("widget:venue-activity.emptyState.action.label", "Plan a meetup")
+        .equals(
+            "widget:venue-activity.emptyState.action.url",
+            url::to(&app.halogen::<User>().create_url::<MeetupResource>()),
+        );
+    // Only the community team plans meetups.
+    reload_view(&app, &viewer, &studio, "widget:venue-activity")
+        .await
+        .assert_halogen()
+        .equals("widget:venue-activity.emptyState.heading", "No meetups held yet")
+        .missing("widget:venue-activity.emptyState.action");
     Ok(())
 }
 

@@ -1,6 +1,7 @@
 //! The newsletter's issues: a wizard whose steps the server validates over Precognition on the
 //! resource's own `store` and `update` routes (D29), a builder of heading, story and sponsor blocks,
-//! the editor's note in Markdown, the test send, and the send from the View page.
+//! the editor's note, which greets each reader through its merge tags, the test send, and the send from
+//! the View page.
 
 use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
@@ -359,10 +360,14 @@ async fn each_block_is_validated_with_its_type_form_and_its_errors_name_it(app: 
     Ok(())
 }
 
+/// The editor's note as the editor writes it, greeting its reader by `tag`.
+fn greeting(tag: &str, label: &str) -> String {
+    format!(r#"<p>Hi <span data-type="mergeTag" data-id="{tag}">{{{{ {label} }}}}</span>, the release is here.</p>"#)
+}
+
 #[laravel::test]
-async fn the_editors_note_is_markdown_stored_as_written(app: Application) -> laravel::Result<()> {
+async fn the_editors_note_greets_each_reader_through_its_merge_tags(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let intro = "## This week\n\n- **Rust 1.92**\n- <b onclick=\"track()\">Our meetup</b>";
 
     let create = app
         .halogen()
@@ -371,41 +376,36 @@ async fn the_editors_note_is_markdown_stored_as_written(app: Application) -> lar
         .await
         .assert_halogen();
     let field = create.form_field("intro");
-    assert_eq!(field["component"], json!("MarkdownEditor"));
-    assert_eq!(field["maxLength"], json!(2_000));
+    assert_eq!(field["component"], json!("RichEditor"));
+    assert_eq!(
+        field["mergeTags"],
+        json!([{ "name": "first_name", "label": "First name" }, { "name": "email", "label": "Email" }])
+    );
     let tools = field["toolbarButtons"].to_string();
-    assert!(tools.contains("bold") && !tools.contains("table"), "{tools}");
+    assert!(tools.contains("mergeTags") && !tools.contains("table"), "{tools}");
 
+    // A tag that isn't the reader's, and a script, never reach a reader.
     app.halogen()
-        .store::<IssueResource>(
-            FormData::new()
-                .set(Issue::number, 5)
-                .set(Issue::subject, "WebAssembly")
-                .set(Issue::intro, Some(intro.to_owned())),
-        )
+        .store_raw::<IssueResource>(json!({
+            "number": 5,
+            "subject": "WebAssembly",
+            "status": "draft",
+            "intro": format!(
+                r#"{}<p onclick="track()"><span data-type="mergeTag" data-id="password">{{{{ password }}}}</span></p><script>x()</script>"#,
+                greeting("first_name", "First name")
+            ),
+        }))
         .acting_as(&editor)
         .await
         .assert_redirect_contains("/edit");
     let saved = Issue::first_where(Issue::number.eq(5)).await?.expect("created");
-    assert_eq!(saved.intro.as_deref(), Some(intro));
-
-    let update = |intro: Value| {
-        app.halogen()
-            .update_raw::<IssueResource>(
-                saved.id,
-                json!({ "subject": "WebAssembly", "status": "draft", "track_opens": false, "intro": intro }),
-            )
-            .acting_as(&editor)
-    };
-    update(Value::Null)
-        .await
-        .assert_redirect_to(app.halogen().edit_url::<IssueResource>(saved.id));
-    assert_eq!(Issue::find_or_fail(saved.id).await?.intro, None);
-    update(json!("x".repeat(2_001)))
-        .header("accept", "application/json")
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["intro"]);
+    assert_eq!(
+        saved.intro,
+        Some(format!(
+            "{}<p><span>{{{{ password }}}}</span></p>",
+            greeting("first_name", "First name")
+        ))
+    );
     Ok(())
 }
 
@@ -595,7 +595,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     let ready = create!(Issue::factory() {
         number: 2,
         subject: "Rust 1.92 lands",
-        intro: "The release is here.",
+        intro: greeting("first_name", "First name"),
         sections: Json(vec![heading("This week"), story("Rust 1.92")]),
     })
     .await?;
@@ -627,12 +627,16 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
         .await
         .assert_halogen()
         .assert_notified(Status::Success, &format!("Test sent to {}.", editor.email));
+    // The note greets the editor, as it will greet each reader.
+    let first_name = editor.name.split_whitespace().next().expect("a name");
     mail.assert_sent_where::<Message>(|sent| {
         sent.has_to(&editor.email)
             && sent.subject() == "[Test] Rust 1.92 lands"
-            && sent
-                .text()
-                .is_some_and(|text| text.starts_with("The release is here.") && text.contains("## This week"))
+            && sent.html().is_some_and(|html| {
+                html.contains(&format!("<p>Hi {first_name}, the release is here.</p>"))
+                    && html.contains("<h2>This week</h2>")
+            })
+            && sent.text().is_some_and(|text| text.contains("Rust 1.92"))
     });
 
     // Writers read the newsletter but send no tests.
@@ -655,17 +659,18 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
 async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let mail = mail::fake();
-    for (email, status) in [
-        ("ada@example.com", SubscriberStatus::Subscribed),
-        ("grace@example.com", SubscriberStatus::Subscribed),
-        ("linus@example.com", SubscriberStatus::Unsubscribed),
+    for (email, first_name, status) in [
+        ("ada@example.com", "Ada", SubscriberStatus::Subscribed),
+        ("grace@example.com", "Grace", SubscriberStatus::Subscribed),
+        ("linus@example.com", "Linus", SubscriberStatus::Unsubscribed),
     ] {
-        create!(Subscriber::factory() { email: email, status: status }).await?;
+        create!(Subscriber::factory() { email: email, first_name: first_name, status: status }).await?;
     }
     let empty = create!(Issue::factory() { number: 1 }).await?;
     let ready = create!(Issue::factory() {
         number: 2,
         subject: "Rust 1.92 lands",
+        intro: greeting("first_name", "First name"),
         sections: Json(vec![heading("This week"), story("Rust 1.92")]),
     })
     .await?;
@@ -696,9 +701,16 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .assert_halogen()
         .assert_notified(Status::Success, "Sent to 2 readers.");
     mail.assert_queued_times::<Message>(2);
-    mail.assert_queued_where::<Message>(|queued| {
-        queued.has_to("grace@example.com") && queued.subject() == "Rust 1.92 lands"
-    });
+    // Each reader's note greets them by their own name.
+    for (email, first_name) in [("ada@example.com", "Ada"), ("grace@example.com", "Grace")] {
+        mail.assert_queued_where::<Message>(|queued| {
+            queued.has_to(email)
+                && queued.subject() == "Rust 1.92 lands"
+                && queued
+                    .html()
+                    .is_some_and(|html| html.contains(&format!("<p>Hi {first_name}, the release is here.</p>")))
+        });
+    }
     let sent = Issue::find_or_fail(ready.id).await?;
     assert_eq!(sent.status, IssueStatus::Sent);
     assert!(sent.sent_at.is_some());

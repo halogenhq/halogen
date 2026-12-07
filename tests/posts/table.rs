@@ -288,6 +288,7 @@ async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()>
     let index = index(&app, &editor).await;
     index
         .equals("resource.table.filtersLayout", "aboveContent")
+        .equals("resource.table.filtersFormColumns", json!({ "sm": 2, "lg": 3 }))
         .assert_table_filter_exists("published")
         .assert_table_filter_exists("mine");
     assert_eq!(
@@ -377,7 +378,7 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("query.filters.stage", json!(["pitch", "ready", "unknown"]))
+        .equals("query.filters.stage", json!(["pitch", "ready"]))
         .assert_can_see_table_records([pitch.id, ready.id])
         .assert_can_not_see_table_records([review.id]);
     app.halogen()
@@ -616,5 +617,43 @@ async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> lar
         sorted(SortDirection::Desc).await,
         ["Cherry tart", "banana bread", "apricot jam", "Apple pie"]
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    for _ in 0..12 {
+        create!(Post::factory() { user: &editor }).await?;
+    }
+    app.halogen()
+        .query([
+            ("sort", "-password"),
+            ("per_page", "100000"),
+            ("page", "999"),
+            ("filter[password]", "secret"),
+            ("filter[stage][]", "unknown"),
+        ])
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("query.sort", Value::Null)
+        .equals("query.descending", false)
+        .equals("query.perPage", 10)
+        .equals("query.page", 2)
+        .equals("records.current_page", 2)
+        .equals("query.filters", json!({}));
+    // What the list does apply comes back as it was asked.
+    app.halogen()
+        .query([("sort", "-title"), ("per_page", "25"), ("search", "the")])
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("query.sort", "title")
+        .equals("query.descending", true)
+        .equals("query.perPage", 25)
+        .equals("query.search", "the");
     Ok(())
 }

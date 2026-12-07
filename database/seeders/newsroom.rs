@@ -258,8 +258,9 @@ async fn post(
     admin: &User,
     id_of: &impl Fn(&str) -> Option<i64>,
 ) -> laravel::Result<Post> {
-    let (subject, section, subsection, _) = SUBJECTS[index % SUBJECTS.len()];
-    let (headline, teaser) = ANGLES[index / SUBJECTS.len()];
+    let (subject, section, subsection, tags) = SUBJECTS[index % SUBJECTS.len()];
+    let angle = index / SUBJECTS.len();
+    let (headline, teaser) = ANGLES[angle];
     let title = sentence_case(&headline.replace("{}", subject));
     let teaser = sentence_case(&teaser.replace("{}", subject));
     let writer = &writers[index % writers.len()];
@@ -292,6 +293,40 @@ async fn post(
         ""
     };
 
+    // A performance post measures before it claims, and a field guide answers its readers' questions.
+    let benchmarks = if tags.contains(&"Performance") {
+        "<h2>Benchmarks</h2><table><tbody>\
+         <tr><th><p>Measure</p></th><th><p>Before</p></th><th><p>After</p></th></tr>\
+         <tr><td><p>p50 latency</p></td><td><p>42 ms</p></td><td><p>18 ms</p></td></tr>\
+         <tr><td><p>p99 latency</p></td><td><p>310 ms</p></td><td><p>95 ms</p></td></tr>\
+         </tbody></table>"
+    } else {
+        ""
+    };
+    let faq = if angle == 1 {
+        format!(
+            "<h2>FAQ</h2>\
+             <details><summary>Do we need {subject} today?</summary><div data-type=\"detailsContent\">\
+             <p>Not before it solves a problem you have; the guide shows how to tell.</p></div></details>\
+             <details><summary>Where do we start?</summary><div data-type=\"detailsContent\">\
+             <p>With one service and a measure of what it does today.</p></div></details>",
+        )
+    } else {
+        String::new()
+    };
+
+    // A writer whose post is in review asks its reviewer, by an @-mention, to check it.
+    let ask = match reviewer.filter(|_| stage == Stage::InReview) {
+        Some(id) => {
+            let name = if id == editor.id { &editor.name } else { &admin.name };
+            format!(
+                "<p><span data-type=\"mention\" data-id=\"{id}\" data-label=\"{name}\" \
+                 data-mention-suggestion-char=\"@\">@{name}</span>, can you check the examples before this runs?</p>"
+            )
+        }
+        None => String::new(),
+    };
+
     create!(Post {
         user_id: writer.id,
         reviewer_id: reviewer,
@@ -299,7 +334,7 @@ async fn post(
         subcategory_id: subsection.and_then(id_of),
         seo_title: published.then(|| title.clone()),
         content: format!(
-            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{embed}",
+            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{benchmarks}{faq}{ask}{embed}",
         ),
         excerpt: teaser,
         cover,

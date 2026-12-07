@@ -2,13 +2,13 @@ use halogen::action::{self, EditAction};
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::{
-    Actions, Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FusedGroup, KeyValue, TextInput,
-    ToggleButtons,
+    Actions, Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FusedGroup, KeyValue,
+    PanelLayout, TextInput, ToggleButtons,
 };
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
 use halogen::table::{Breakpoint, Breakpoints, FontWeight, ImageColumn, Panel, Split, Stack, Table, TextColumn};
-use halogen::widgets::Widgets;
+use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{HasIcon, HasOptions, Icon};
 
 use crate::admin::actions::{LocateOnMap, ScheduleMeetup};
@@ -86,12 +86,15 @@ impl VenueResource {
                 .value_placeholder("2468#")
                 .helper_text("What organisers need on the night: the Wi-Fi, the door code, a contact.")
                 .column_span_full(),
-            // The first photo leads on the website.
+            // The first photo leads on the website, whose gallery shows ten at most.
             FileUpload::new(Venue::photos)
                 .image()
                 .disk("public")
                 .directory("venues")
                 .reorderable()
+                .max_files(10)
+                .panel_layout(PanelLayout::Grid)
+                .append_files()
                 .column_span_full(),
             MapPicker::new(
                 Venue::location,
@@ -186,8 +189,9 @@ impl VenueResource {
         actions.add::<ScheduleMeetup>().add::<EditAction>()
     }
 
+    /// An organiser reading about a venue sees what it has hosted, under the venue's View page.
     fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add::<VenueActivity>()
+        widgets.add_with::<VenueActivity>(|widget| widget.on(WidgetPage::View))
     }
 
     /// A venue's page is about its meetups, so their table comes with the page.
