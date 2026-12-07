@@ -4,8 +4,9 @@ use laravel::time::{Timestamp, civil};
 use crate::admin::dashboard::DashboardFilters;
 use crate::models::{Category, Post, User};
 
-/// The published posts of each section that has any, of those that the user may list: all of them,
-/// or those published on the days that the filters name, counted in one grouped query.
+/// The published posts of each section that has any, or of each subsection of the section that the
+/// filters name, of those that the user may list: all of them, or those published on the days that
+/// the filters name, counted in one grouped query.
 pub struct PostsByCategory;
 
 impl Widget for PostsByCategory {
@@ -13,7 +14,13 @@ impl Widget for PostsByCategory {
     type Filters = DashboardFilters;
     type Content = ChartWidget;
 
-    const HEADING: Option<&'static str> = Some("Published posts by section");
+    /// Names what the chart splits the posts into: the sections, or the chosen section's subsections.
+    fn heading(context: &Context<'_, Self>) -> Option<String> {
+        Some(match context.filters().category_id {
+            Some(_) => "Published posts by subsection".into(),
+            None => "Published posts by section".into(),
+        })
+    }
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let filters = context.filters();
@@ -30,10 +37,20 @@ impl Widget for PostsByCategory {
             None => posts,
         };
         // A post's section is its category; its subsection is apart, in `subcategory_id`.
-        let sections = Partition::count(posts, Post::category_id)
-            .labels(Category::name)
-            .await?;
-        Ok(ChartWidget::doughnut().partition("Posts", &sections))
+        let groups = match filters.category_id {
+            Some(section) => {
+                let posts = posts.filter(Post::category_id.eq(section));
+                Partition::count(posts, Post::subcategory_id)
+                    .labels(Category::name)
+                    .await?
+            }
+            None => {
+                Partition::count(posts, Post::category_id)
+                    .labels(Category::name)
+                    .await?
+            }
+        };
+        Ok(ChartWidget::doughnut().partition("Posts", &groups))
     }
 }
 

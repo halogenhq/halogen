@@ -1,6 +1,7 @@
 //! The mailing list as a workbook, for the newsletter's mailing service: a workbook can't stream, so
 //! the export runs over a queue batch, and the file reaches only the member of the team who asked for
-//! it, on the panel's private disk, until the schedule's prune deletes it.
+//! it, on the panel's private disk, for the panel's two days of retention, after which its link says
+//! that it expired and the schedule's prune deletes it.
 
 use std::sync::Mutex;
 
@@ -123,7 +124,7 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
 }
 
 #[laravel::test]
-async fn a_workbook_leaves_the_private_disk_after_a_week(app: Application) -> laravel::Result<()> {
+async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Application) -> laravel::Result<()> {
     let local = storage::fake("local")?;
     let moderator = staff(Role::Moderator).await?;
     create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
@@ -147,14 +148,25 @@ async fn a_workbook_leaves_the_private_disk_after_a_week(app: Application) -> la
         "the workbook alone, once the batch deleted its rows: {files:?}"
     );
 
-    app.travel(6.days());
+    app.travel(1.day());
     app.command("halogen:prune").await.assert_successful();
     app.get(link.as_str()).acting_as(&moderator).await.assert_ok();
 
-    app.travel(8.days());
-    app.command("halogen:prune").await.assert_successful();
+    // Past its retention, the link says that the workbook expired, before the prune deletes it and after.
+    app.travel(3.days());
+    let expired =
+        "This file expired after 2 days and is no longer kept. Run the export or the import again for a new one.";
+    for _ in 0..2 {
+        app.get(link.as_str())
+            .acting_as(&moderator)
+            .await
+            .assert_status(410)
+            .assert_halogen()
+            .component("Halogen/Error")
+            .equals("error.message", expired);
+        app.command("halogen:prune").await.assert_successful();
+    }
     local.assert_missing(&files[0]).await;
-    app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
     Ok(())
 }
 

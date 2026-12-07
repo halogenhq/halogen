@@ -16,7 +16,7 @@ use halogen::table::{
     Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersLayout, FontFamily, FontWeight,
     IconColumn, ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn, TextSize,
 };
-use halogen::widgets::Widgets;
+use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
     Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status,
     Width,
@@ -628,8 +628,9 @@ impl PostResource {
         actions.add_export().add::<PublishSelected>().add::<DeleteBulkAction>()
     }
 
+    /// The week's output sits above the list it counts; a post's own pages are about the post.
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add::<PostsPerWeek>()
+        widgets.add_with::<PostsPerWeek>(|widget| widget.on(WidgetPage::Index))
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {

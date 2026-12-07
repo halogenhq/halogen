@@ -1,10 +1,12 @@
-//! The dashboard (T11.1–T11.3, T11.6, T11.7): the editor-in-chief's morning. Its widgets are
-//! authorized before they compute anything and load after the page, but for the overview, which comes
-//! with it; the chart of new subscribers is cached, the pending comments poll and approve as the
-//! queue does, the posts by section are one grouped query, and the filters are validated before any
+//! The dashboards (T11.1–T11.3, T11.5–T11.7): the editor-in-chief's morning, and the community
+//! team's Audience. Their widgets are authorized before they compute anything and load after the
+//! page, or once a chart scrolls into view, but for the overview, which comes with it; the chart of
+//! new subscribers is cached, the pending comments poll and approve as the queue does, the posts by
+//! section are one grouped query, and the filters, the section among them, are validated before any
 //! widget reads them.
 
 use app::admin::actions::Approve;
+use app::admin::dashboard::{AdminDashboard, AudienceDashboard, RemoveBouncedReaders};
 use app::admin::resources::CommentResource;
 use app::admin::widgets::{AudienceOverview, NewSubscribers, PostsByCategory, WriterFees};
 use app::models::{Category, Comment, CommentStatus, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue};
@@ -107,13 +109,19 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
     let overview = page.widget_data::<AudienceOverview>().await;
     assert_eq!(overview.stats[0].label, "New subscribers");
     assert_eq!(overview.stats[0].value, 1);
-    // Each other widget loads in a group of its own, right after the page.
+    // A chart loads once it scrolls into view, and each other widget in a group of its own, right
+    // after the page.
     let inertia = response.assert_inertia();
     let deferred = &inertia.page().metadata.deferred_props;
     assert!(!deferred.contains_key("audience-overview"));
-    for name in &WIDGETS[1..] {
+    for (index, name) in WIDGETS.iter().enumerate().skip(1) {
         page.missing(&format!("widget:{name}"));
-        assert_eq!(deferred[*name], [format!("widget:{name}")]);
+        let chart = matches!(*name, "new-subscribers" | "posts-by-category");
+        match chart {
+            true => page.equals(&format!("dashboard.widgets.{index}.whenVisible"), true),
+            false => page.missing(&format!("dashboard.widgets.{index}.whenVisible")),
+        };
+        assert_eq!(deferred.contains_key(*name), !chart, "{name}");
     }
     Ok(())
 }
@@ -570,5 +578,166 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
         .assert_halogen()
         .assert_notified(Status::Success, "Comment approved.");
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_may_list(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let contributor = staff(Role::Contributor).await?;
+    let news = create!(Category {
+        name: "News",
+        slug: "news"
+    })
+    .await?;
+    let rust = create!(Category {
+        name: "Rust",
+        slug: "rust",
+        parent_id: news.id
+    })
+    .await?;
+    let go = create!(Category {
+        name: "Go",
+        slug: "go",
+        parent_id: news.id
+    })
+    .await?;
+    let reviews = create!(Category {
+        name: "Reviews",
+        slug: "reviews"
+    })
+    .await?;
+    for subcategory in [rust.id, rust.id, go.id] {
+        create!(Post::factory().published() { category_id: news.id, subcategory_id: subcategory }).await?;
+    }
+    create!(Post::factory().published() { category_id: reviews.id }).await?;
+    let props = "dashboard,widget:posts-by-category,filters,filterErrors";
+
+    // The section sits beside the days, and the chart splits the chosen one into its subsections.
+    let page = reload(&app, &admin, &format!("filters[category_id]={}", news.id), props)
+        .await
+        .assert_halogen();
+    page.equals("dashboard.url", "/admin")
+        .equals("dashboard.persistFilters", true)
+        .equals("dashboard.filters.components.1.component", "Select")
+        .equals("dashboard.filters.components.1.name", "category_id")
+        .equals("filters.category_id", news.id)
+        .equals("filterErrors", json!({}))
+        .equals("dashboard.widgets.3.heading", "Published posts by subsection")
+        .equals("widget:posts-by-category.labels", json!(["Go", "Rust"]))
+        .equals("widget:posts-by-category.datasets.0.data", json!([1.0, 2.0]));
+    // The page names the chosen section, whose label the select shows before its options load.
+    app.get(format!("/admin?filters[category_id]={}", news.id))
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals("optionLabels.category_id", "News");
+
+    // A section that isn't one is refused, and the chart counts every section.
+    reload(&app, &admin, "filters[category_id]=999999", props)
+        .await
+        .assert_halogen()
+        .has("filterErrors.category_id")
+        .equals("widget:posts-by-category.labels", json!(["News", "Reviews"]));
+
+    // The dashboard serves the select's options itself, under the sections' resource's policy.
+    let options: Value = app
+        .halogen()
+        .search("Rev")
+        .page_options::<AdminDashboard>("category_id")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(
+        options,
+        json!([{ "value": reviews.id.to_string(), "label": "Reviews" }])
+    );
+    app.halogen()
+        .page_options::<AdminDashboard>("category_id")
+        .acting_as(&contributor)
+        .await
+        .assert_forbidden();
+    // An editor files a contributor's posts, so the filter isn't theirs, and its value is ignored.
+    reload(&app, &contributor, &format!("filters[category_id]={}", news.id), props)
+        .await
+        .assert_halogen()
+        .missing("dashboard.filters.components.1")
+        .missing("filters.category_id");
+    app.halogen()
+        .page_options::<AdminDashboard>("title")
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_audience_dashboard_is_the_community_teams(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let author = staff(Role::Author).await?;
+    Subscriber::factory().status(SubscriberStatus::Bounced).create().await?;
+    Subscriber::factory().status(SubscriberStatus::Bounced).create().await?;
+    let reader = Subscriber::factory().create().await?;
+
+    let page = app
+        .halogen()
+        .page::<AudienceDashboard>()
+        .acting_as(&moderator)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.component("Halogen/Dashboard")
+        .equals("dashboard.title", "Audience")
+        .equals("dashboard.url", "/admin/audience")
+        .equals("dashboard.filtersInModal", true)
+        .missing("dashboard.persistFilters")
+        .equals("dashboard.filters.components.0.component", "DateRangePicker")
+        .has_count("dashboard.filters.components", 1)
+        .equals("dashboard.widgets.0.visibleFrom", "md")
+        .assert_widget_visible::<NewSubscribers>()
+        .assert_page_action_visible::<RemoveBouncedReaders>();
+    assert_eq!(widget_names(&page), ["new-subscribers", "pending-comments"]);
+    let navigation = page.prop("panel.navigation").unwrap().to_string();
+    assert!(navigation.contains(r#""url":"/admin/audience""#), "{navigation}");
+
+    // Readers' addresses are private: a writer neither opens the dashboard nor finds it in the sidebar.
+    app.halogen()
+        .page::<AudienceDashboard>()
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
+    let sidebar = app.get("/admin").acting_as(&author).await.assert_halogen();
+    assert!(
+        !sidebar
+            .prop("panel.navigation")
+            .unwrap()
+            .to_string()
+            .contains("/admin/audience")
+    );
+    app.halogen()
+        .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
+
+    // The header's action clears the bounced readers out of the mailing list.
+    app.halogen()
+        .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
+        .acting_as(&moderator)
+        .from("/admin/audience")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "2 bounced readers were removed.");
+    let left: Vec<i64> = Subscriber::query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|subscriber| subscriber.id)
+        .collect();
+    assert_eq!(left, [reader.id]);
     Ok(())
 }
