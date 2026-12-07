@@ -649,12 +649,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .json(input.into_values())
     }
 
-    /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, or the panel's
-    /// own path for the home dashboard.
+    /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, under its
+    /// cluster's path when it joins one, as `/admin/website/settings`, or the panel's own path for the
+    /// home dashboard.
     pub fn page_url<P: PanelPage<User = U>>(&self) -> String {
-        match P::SLUG {
-            "" => self.path.clone(),
-            slug => format!("{}/{slug}", self.path),
+        match (P::CLUSTER, P::SLUG) {
+            (_, "") => self.path.clone(),
+            (Some(cluster), slug) => format!("{}/{}", self.path, cluster.path(slug)),
+            (None, slug) => format!("{}/{slug}", self.path),
         }
     }
 

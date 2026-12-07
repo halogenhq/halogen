@@ -58,7 +58,8 @@ pub trait Cluster: Send + Sync + 'static {
 }
 
 /// The cluster that a resource or a page joins, with its type erased, which
-/// [`Resource::cluster`](crate::Resource::cluster) and [`Page::CLUSTER`](crate::Page::CLUSTER) give.
+/// [`Resource::cluster`](crate::Resource::cluster) and
+/// [`PanelPage::CLUSTER`](crate::PanelPage::CLUSTER) give.
 #[derive(Clone, Copy)]
 pub struct ClusterInfo {
     type_id: fn() -> TypeId,

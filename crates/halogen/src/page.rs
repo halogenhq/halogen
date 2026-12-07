@@ -110,11 +110,6 @@ pub trait Page: PanelPage {
     /// `#[halogen::page]`, or the panel's [`max_content_width`](crate::Panel::max_content_width).
     const MAX_CONTENT_WIDTH: Option<Width> = None;
 
-    /// The [`Cluster`](crate::Cluster) that the page joins, as in `cluster = WebsiteCluster` on
-    /// `#[halogen::page]`: the page lives under the cluster's path, as `{panel}/website/settings`,
-    /// and shows in the cluster's sub-navigation rather than the panel's navigation.
-    const CLUSTER: Option<ClusterInfo> = None;
-
     /// Whether `user` may open the page, usually through a policy method. A user it denies neither
     /// sees the page's item nor may open or submit the page, which is a `403` with the denial's message.
     fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
@@ -228,6 +223,12 @@ pub trait PanelPage: Send + Sync + 'static {
 
     /// The page's path segment under the panel, such as `settings`.
     const SLUG: &'static str;
+
+    /// The [`Cluster`](crate::Cluster) that the page joins, as in `cluster = WebsiteCluster` on
+    /// `#[halogen::page]`: the page lives under the cluster's path, as `{panel}/website/settings`,
+    /// and shows in the cluster's sub-navigation rather than the panel's navigation. Custom pages
+    /// and dashboards join none.
+    const CLUSTER: Option<ClusterInfo> = None;
 
     /// Runs `write`, the page's submit or one of its actions, in a database transaction on the
     /// default connection when `enabled`, which the panel's

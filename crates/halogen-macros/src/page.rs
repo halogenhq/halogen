@@ -463,6 +463,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             type User = #user;
 
             const SLUG: &'static str = #slug;
+            #cluster
 
             #transaction
         }
@@ -477,7 +478,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             #navigation_group
             #navigation_sort
             #max_content_width
-            #cluster
 
             #authorize
 
