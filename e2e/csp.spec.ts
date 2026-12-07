@@ -93,13 +93,13 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         '/admin/website/settings',
         '/admin/calendar',
         '/admin/meetups',
-        '/admin/redirects',
+        '/admin/website/redirects',
         '/admin/website/check-link',
     ]) {
         await visit(page, path);
     }
     // The Redirects plugin's notice, which its module defines as a custom element and loads like any asset module.
-    await visit(page, '/admin/redirects');
+    await visit(page, '/admin/website/redirects');
     await expect(
         page.getByRole('complementary', { name: 'Sidebar' }).getByText('Renamed posts keep their old /posts/ links.'),
     ).toBeVisible();
