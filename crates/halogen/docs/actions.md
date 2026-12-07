@@ -14,6 +14,7 @@
   - [When the policy denies](#when-the-policy-denies)
   - [Key bindings](#key-bindings)
 - [Modals and input](#modals-and-input)
+  - [File fields](#file-fields)
   - [Shaping the modal](#shaping-the-modal)
   - [Opening on the record](#opening-on-the-record)
   - [Steps](#steps)
@@ -41,32 +42,33 @@
   - [Client actions](#client-actions)
 - [Rate limits](#rate-limits)
 - [Built-in actions](#built-in-actions)
+  - [The export and the import](#the-export-and-the-import)
   - [Copying a record](#copying-a-record)
 
 ## Introduction
 
-Creating, editing and deleting records covers only part of what a panel's users do. The rest is the application's own work: publishing a post, approving a comment, pulling a partner's feed into the posts. Halogen calls each such operation an action, and every action is a Rust type. `#[derive(halogen::Action)]` names the type on the wire, in kebab case, so `PublishSelected` travels as `publish-selected`, and the trait of the action's kind ties it to the resource or the page it belongs to.
+A panel's users do more than create, edit and delete records. They publish a post, approve a comment, pull a partner's feed into the magazine: work that belongs to the application. Halogen calls each such operation an action, and every action is a Rust type. `#[derive(halogen::Action)]` gives the type its name on the wire, in kebab case, so `PublishSelected` travels as `publish-selected`, and the trait of the action's kind binds it to the resource or the page that owns it.
 
-An action being a type, no code refers to it through a string. The resource lists it with `actions.add::<Publish>()`, a test runs it with `call_action::<PostResource, Publish>(..)`, and a notification's button runs it with `run::<CommentResource, Approve>(..)`. Naming an action where another resource or page owns the place is a compile error, not a failure at run time.
+Since an action is a type, no code names it through a string. A resource lists it with `actions.add::<Publish>()`, a test runs it with `call_action::<PostResource, Publish>(..)`, and a notification's button runs it with `run::<CommentResource, Approve>(..)`. An action named in a place that another resource or page owns fails to compile rather than failing at run time.
 
 | Kind | Declared as | Runs on | Shows in |
 |---|---|---|---|
 | [Record action](#record-actions) | `halogen::Action<R>` | One record | The table's rows and cells, the headers of the edit and View pages, beside the View page's entries, and a relation manager's rows |
 | [Bulk action](#bulk-actions) | `halogen::BulkAction<R>`, `halogen::BulkCollectionAction<R>` | The selected records, each on its own or all in one call | The table's toolbar and its selection bar, and a relation manager's toolbar |
 | [Resource action](#resource-actions) | `halogen::action::ResourceAction<R>` | No record | The header of any of the resource's pages, the table's toolbar, and the empty list |
-| [Page action](#page-actions) | `halogen::action::PageAction<P>` | No record | The header of a schema or custom page |
+| [Page action](#page-actions) | `halogen::action::PageAction<P>` | No record | The header of a schema page, a custom page or a dashboard |
 | [User menu action](#user-menu-actions) | `halogen::action::UserMenuAction<U>` | The user who is logged in | The panel's user menu |
 | [Form action](#form-actions) | `halogen::action::FormAction<M>` | The form's unsaved state | Beside a field, in a row of its own in the form, or in a section's or a callout's actions |
 | [URL action](#url-actions) | a `halogen::action::UrlAction<M>` value | Nothing: it opens a page | The table's rows, the headers of the edit and View pages, and beside the View page's entries |
 | [Client action](#client-actions) | a `halogen::action::ClientAction<M>` value | The form's state, in the browser | Beside a field, or among a form's rows of actions |
 
-Each kind that runs on the server has two required parts. `authorize` decides who may run it, so no action exists without its authorization, and `definition` builds on an `ActionDefinition`, which shapes the trigger and says what the modal asks for. URL actions and client actions write nothing on the server, so they have neither.
+Every kind that runs on the server has two parts that it can't do without. `authorize` says who may run it, so an action never exists without its authorization, and `definition` builds on an `ActionDefinition`, which shapes the trigger and says what the modal collects. URL actions and client actions write nothing on the server, and have neither.
 
-`laravel make:halogen-action Publish --resource PostResource` writes a record action and its test. `--bulk` makes it a bulk action, `--page Settings` instead of `--resource` makes it a header action of a schema page or a custom page, and `--input` gives it an input for its modal to collect (see [Generators](installation.md#actions)).
+`laravel make:halogen-action Publish --resource PostResource` writes a record action and its test. `--bulk` writes a bulk action instead, `--page Settings` in place of `--resource` writes a header action of a schema page or a custom page, and `--input` adds an input for the modal to collect (see [Generators](installation.md#actions)).
 
 ## Record actions
 
-A record action does its work on a single record. The Forge's editors publish a post with one, straight away or at the time they enter in its modal:
+A record action works on one record. The Forge's editors publish a post with one, at once or at the time they enter in its modal:
 
 ```rust
 # use app::*;
@@ -119,33 +121,33 @@ impl Action<PostResource> for Publish {
 # fn main() {}
 ```
 
-`Action<R>` is made of one associated type and three functions:
+`Action<R>` has one associated type and three functions:
 
-- `type Input` is what the action's [modal](#modals-and-input) collects, as a struct that derives `halogen::Input`, or `()` for an action that asks for nothing.
-- `definition` takes a definition and returns it changed, in the way a resource's `form` builds on its form. Its closures read the typed record, so `visible(|post| !post.published)` gets a `Post`.
-- `authorize` says whether the user may run the action on a record, usually through a policy method. A record it denies offers no trigger for the action, unless the action [shows the denial](#when-the-policy-denies).
-- `handle` does the work and returns the [result](#results-and-notifications) the user sees. It writes through the model, as `post.update().published(true).await` does, so that the model's hooks and events run.
+- `type Input` is what the action's [modal](#modals-and-input) collects: a struct that derives `halogen::Input`, or `()` when the action asks for nothing.
+- `definition` receives a definition and returns it changed, as a resource's `form` builds on its form. Its closures read the typed record, so the record in `visible(|post| !post.published)` is a `Post`.
+- `authorize` says whether the user may run the action on a record, usually by asking a policy method. On a record that it denies, the action offers no trigger, unless it [shows the denial](#when-the-policy-denies).
+- `handle` does the work and returns the [result](#results-and-notifications) that the user sees. It writes through the model, as `post.update().published(true).await` does, so the model's hooks and events run.
 
-Every run takes four steps, in order:
+A run goes through four steps, in this order:
 
-1. It finds the record within the resource's `query` scope, and answers `404` for a key outside it.
-2. It checks that the record offers the action to this user. When `authorize` denies it, `visible` hides it or `disabled` disables it, the run answers `403` with the denial's message. The page never sends such a request, so only a hand-made one gets this far.
-3. It validates the modal's input, and answers `422` on the field of an invalid value.
-4. It calls `handle` with the decoded input.
+1. It looks the record up within the resource's `query` scope, and answers `404` for a key outside it.
+2. It checks that the record offers the action to this user. A record that `authorize` denies, that `visible` hides the action on, or that `disabled` disables it on, answers `403` with the denial's message. The page never sends such a request, so only a hand-made one gets here.
+3. It validates the modal's input, and answers `422` on the field whose value is invalid.
+4. It hands the decoded input to `handle`.
 
-On a panel that wraps its writes in transactions (see [Requests and writes](panel.md#requests-and-writes)), the run reads the record again inside its transaction, locks it until the transaction ends and authorizes it a second time. The action therefore sees the record as every run before it left it, after a change of author for instance, and runs only for a user who may still run it there. An error from `handle` rolls the transaction back, and a client error such as `laravel::abort_with(409, "..")` reaches the user as a danger toast with its message. A successful run dispatches `halogen::events::ActionRan`, which holds the changes it made to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
+When the panel wraps its writes in transactions (see [Requests and writes](panel.md#requests-and-writes)), the run reads the record again inside its transaction, holds a lock on it until the transaction ends, and authorizes it once more. The action thus sees the record as every earlier run left it, after a change of author for example, and runs only for a user who may still run it on that record. An error from `handle` rolls the transaction back, and a client error such as `laravel::abort_with(409, "..")` reaches the user as a danger toast with its message. A run that succeeds dispatches `halogen::events::ActionRan`, which carries the changes it made to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
 
 ### The record as the user saw it
 
-The lock makes a run act on the record as the database holds it, which suits most actions. An action that approves what the user read, such as an editor's Publish, has to act on the record as the user saw it, and `requires_version()` gives it that. Wherever the page shows such an action, in a row of the list, in the header of the edit or View page, beside an entry of the View page or in a relation manager's row, the action's state carries the record's version: the token that also keeps one save from overwriting another (see [Stale saves](resources.md#stale-saves)). The run sends that version back.
+Thanks to the lock, a run works on the record as the database holds it, which is what most actions want. An action that approves what the user read, such as an editor's Publish, must work on the record as the user saw it instead, and `requires_version()` asks for that. Wherever the page offers such an action, in a row of the list, in the edit or View page's header, beside an entry of the View page or in a relation manager's row, the action's state holds the record's version: the token that also stops one save from overwriting another (see [Stale saves](resources.md#stale-saves)). The run sends that version back.
 
-Inside the run's transaction, once the locked record is authorized, a version that differs from the one the page showed stops the run before `handle`. Nothing is written, and the page shows a danger toast worded with the resource's model label: "The post changed since you opened it." A run that sends no version, such as one from a script, goes unchecked, just as a save without its version does, and a resource that turns its version check off with `without_version_check` has no token, so its actions run unchecked.
+Inside the run's transaction, after the locked record is authorized, a version other than the one the page showed stops the run before `handle`. Nothing is written, and the page shows a danger toast in the resource's model label's words: "The post changed since you opened it." A run that sends no version, such as a script's, is not checked, as a save without its version isn't, and a resource that turns the check off with `without_version_check` has no token, so its actions run unchecked.
 
-The Forge's `Publish` requires the version. When a writer saves a change after the editor opened the post, the editor's publish stops, and the editor reads the change before publishing. A [bulk action](#each-records-outcome) that requires versions checks every selected row the same way.
+The Forge's `Publish` requires the version. When a writer saves a change after the editor opened the post, the editor's publish stops, and the editor reads the change before publishing it. A [bulk action](#each-records-outcome) that requires versions checks each selected row in the same way.
 
 ## Listing a resource's actions
 
-A resource has a function for each place that shows actions, and each place shows its actions in the order the function adds them:
+Each place that shows actions has a function of its own on the resource, and the place shows its actions in the order in which the function adds them:
 
 | Function | Place | Default |
 |---|---|---|
@@ -156,7 +158,7 @@ A resource has a function for each place that shows actions, and each place show
 | `edit_header_actions(actions: Actions<Self>)` | The edit page's header | View, then Delete |
 | `view_header_actions(actions: Actions<Self>)` | The View page's header | Edit alone |
 
-Each function starts from an empty list and returns it with what it adds:
+Every function starts from an empty list and returns it with what it adds:
 
 | Method | Adds |
 |---|---|
@@ -165,20 +167,20 @@ Each function starts from an empty list and returns it with what it adds:
 | `add_collection::<A>()` | A [collection action](#collection-actions), which runs on the whole selection at once |
 | `add_resource_action::<A>()` | A [resource action](#resource-actions), which runs on no record |
 | `add_url(action)` | A [URL action](#url-actions), which opens a page |
-| `add_export()`, `add_import()` | The list's [export and import](resources.md#exports-and-imports) |
+| `add_export()`, `add_import()` | The list's [export and import](#the-export-and-the-import) |
 | `group(group)` | An `ActionGroup` or a `BulkActionGroup`, which gathers several actions into one menu (see [Groups](#groups)) |
 
-A list that the resource declares replaces the default whole: the edit page keeps Delete only when `edit_header_actions` adds `DeleteAction`. The edit and View pages show each record action as the row of their record would, with the resource actions beside them.
+A list that the resource declares replaces the default as a whole: the edit page keeps Delete only if `edit_header_actions` adds `DeleteAction`. The edit and View pages show each record action as their record's row would, with the resource actions beside them.
 
-The compiler accepts an action in a list only when it belongs to the list's resource. At boot, the panel checks every place again, and refuses to start, with a report that names the place and the action, when:
+The compiler takes an action into a list only when it belongs to that list's resource. The panel checks every place again at boot, and refuses to start, with a report that names the place and the action, when:
 
-- a record action stands where no record exists, such as the list's header or the create page's, or a resource action stands in a row;
-- the export or the import appears anywhere but the list's header or the toolbar, or appears without the `fn export` or `fn import` that configures it, or the resource configures one that no place lists, and so does an `ExportBulkAction` on a resource without `fn export`;
-- two actions of one place share a name, or an action uses a built-in action's name;
-- a modal could never be submitted, since the conditions of its fields depend on one another in a cycle (see [Modals and input](#modals-and-input));
-- two of a page's [key bindings](#key-bindings) clash, or a binding is one the browser can't match.
+- a record action stands where there is no record, such as in the list's header or the create page's, or a resource action stands in a row;
+- the export or the import stands anywhere but in the list's header or the toolbar, or stands without the `fn export` or `fn import` that configures it, or the resource configures one that no place shows. `ExportBulkAction` counts as the export here, so it too needs `fn export`;
+- two actions of one place share a name, or an action takes the name of a built-in action;
+- a modal could never be submitted, because the conditions of its fields depend on one another in a cycle (see [Modals and input](#modals-and-input));
+- two of a page's [key bindings](#key-bindings) clash, or a binding is one that the browser can't match.
 
-The Forge's moderators read a comment in full in a modal before approving it, since the row cuts it short, and they also approve a whole selection in one go. The row shows Approve inline, among joined buttons, and keeps Edit and Delete in its menu:
+The Forge's moderators read a comment whole in a modal before they approve it, since the row cuts it short, and they also approve a whole selection at once. The row shows Approve inline, among joined buttons, and keeps Edit and Delete in its menu:
 
 ```rust
 # use app::*;
@@ -276,23 +278,23 @@ impl BulkAction<CommentResource> for ApproveSelected {
 # fn main() {}
 ```
 
-In The Forge's own comments queue, Mark as spam joins Approve among those buttons, and a moderator approves the comment that has the focus with `A`.
+The Forge's own comments queue adds Mark as spam to those buttons, beside Approve, and a moderator approves the comment that has the focus by pressing `A`.
 
 ### Groups
 
-An `ActionGroup` gathers record actions into a single dropdown menu, and a `BulkActionGroup` does the same for bulk actions. A menu of record actions opens from an icon button named "Open actions", and a menu of bulk actions from a "Bulk actions" button. Either group takes the [trigger](#triggers) options that shape its button, such as `label`, `icon`, `color` and `button()`, and an `ActionGroup` takes these as well:
+An `ActionGroup` gathers record actions into one dropdown menu, and a `BulkActionGroup` does the same for bulk actions. A menu of record actions opens from an icon button named "Open actions", and a menu of bulk actions from a "Bulk actions" button. Both kinds of group take the [trigger](#triggers) options that shape their button, such as `label`, `icon`, `color` and `button()`, and an `ActionGroup` takes these besides:
 
 | Option | Does |
 |---|---|
-| `group(ActionGroup::new().label("Editorial").add::<Feature>())` | Adds a section to the menu, set off by a divider and headed by its label when it has one. Sections nest. The built-in Delete is always set off from the actions above it. |
-| `button_group()` | Shows the actions as a row of joined buttons rather than a menu. An icon button takes a button's outline, and each section becomes a menu at the end of the row. |
+| `group(ActionGroup::new().label("Editorial").add::<Feature>())` | Adds a section to the menu, set apart by a divider and headed by its label if it has one. Sections nest. The built-in Delete is always set apart from the actions above it. |
+| `button_group()` | Shows the actions as a row of joined buttons instead of a menu. An icon button takes a button's outline, and each section becomes a menu at the end of the row. |
 | `dropdown_placement(DropdownPlacement::TopStart)` | Where the menu opens beside its trigger, such as above a trigger at the foot of the page. Unless set, it opens below the trigger, aligned with its end. |
-| `dropdown_width(Width::Small)` | The menu's width, from the panel's widths. Unless set, the menu fits its longest label. |
-| `max_height(240)` | The height in pixels the menu grows to before it scrolls. Unless set, it takes the room the page leaves it. |
+| `dropdown_width(Width::Small)` | The menu's width, taken from the panel's widths. Unless set, the menu fits its longest label. |
+| `max_height(240)` | The height in pixels up to which the menu grows before it scrolls. Unless set, it takes the room that the page leaves it. |
 
-`DropdownPlacement` is in `halogen::schema`. A group, or a section of one, in which the record offers no action doesn't show at all. An `ActionGroup` holds record actions and URL actions, through `add`, `add_with` and `add_url`; resource actions, the export and the import go in the list itself.
+`DropdownPlacement` is in `halogen::schema`. A group, or a section of one, in which the record offers none of the actions doesn't show at all. An `ActionGroup` holds record actions and URL actions, through `add`, `add_with` and `add_url`; resource actions, the export and the import go in the list itself.
 
-The Forge's post rows show Publish inline. Their menu sets the editorial calls, Feature, Change author and Copy category to selected, apart in a section of their own, above Open original, Edit and Delete:
+The rows of The Forge's posts show Publish inline. Their menu puts the editorial calls, Feature, Change author and Copy category to selected, in a section of their own, above Open original, Edit and Delete:
 
 ```rust
 # use app::*;
@@ -321,38 +323,39 @@ fn record_actions(actions: Actions<PostResource>) -> Actions<PostResource> {
 
 ### In a table's rows
 
-Every table places its rows' actions by the same rules, so all of a panel's lists look alike and each trigger sits where the user found it on the row above:
+Every table lays out its rows' actions by the same rules, so a panel's lists all look alike and each trigger sits where the user found it on the row above:
 
-- **A click on the row opens the record,** at the table's [`record_url`](columns.md#rows-and-selection), so the built-in Edit and View belong in the row's menu. A table whose rows open nothing, such as one with `without_record_url`, one whose [`record_click`](columns.md#what-a-click-on-a-row-does) does something else, or a relation manager's, may show them inline.
-- **One action shows inline at most:** the first in the list that isn't a danger action, such as a delete, or a `button_group()` group, such as the comments queue's Approve and Mark as spam.
-- **Every other action waits in the menu at the end of the row,** behind the "Open actions" icon button. When the list is a single group, the menu keeps that group's label and sections. A delete, like any danger action, never shows as a link on the row, so a stray click can't start one.
-- **The slots line up.** An action that some of the page's rows show and others hide leaves its slot empty where it hides, which keeps the triggers aligned down the table.
+- **A click on the row opens the record,** at the table's [`record_url`](columns.md#rows-and-selection), so the built-in Edit and View go in the row's menu. A table whose rows open nothing may show them inline: one with `without_record_url`, one whose [`record_click`](columns.md#what-a-click-on-a-row-does) does something else, or a relation manager's.
+- **At most one action shows inline:** the first of the list that isn't a danger action, such as a delete, or a `button_group()` group, such as the comments queue's Approve and Mark as spam.
+- **Every other action waits in the menu at the end of the row,** behind the "Open actions" icon button. When the list is one group, the menu keeps that group's label and sections. A delete, like every danger action, never shows as a link on the row, so a stray click can't start one.
+- **The slots line up.** An action that some of the page's rows show and others hide leaves its slot empty on the rows that hide it, which keeps the triggers aligned down the table.
 
-The actions' column follows every other column unless the table says otherwise. `.record_actions_position(RecordActionsPosition::BeforeColumns)` puts it between the checkboxes and the other columns, as the comments queue does so that moderators act without reading across the row, and `RecordActionsPosition::BeforeCells` puts it before every column, the checkboxes included. Wherever it sits, it stays in view while the table scrolls sideways (see [Wide tables](columns.md#wide-tables)). On a phone, where each row becomes a card, the row's actions end the card (see [Phones and cards](columns.md#phones-and-cards)).
+The actions' column comes after every other column unless the table says otherwise. `.record_actions_position(RecordActionsPosition::BeforeColumns)` places it between the checkboxes and the other columns, as the comments queue does so that moderators act without reading across the row, and `RecordActionsPosition::BeforeCells` places it before every column, checkboxes included. Wherever it is, it stays in view while the table scrolls sideways (see [Wide tables](columns.md#wide-tables)). On a phone, where each row becomes a card, the row's actions close the card (see [Phones and cards](columns.md#phones-and-cards)).
 
-The keyboard moves the focus from row to row, and an action's [key binding](#key-bindings) runs it on the row that has the focus (see [Rows and selection](columns.md#rows-and-selection)). A table that is [read-only](columns.md#read-only-tables) for a user offers that user none of its actions.
+The focus moves from row to row with the keyboard, and an action's [key binding](#key-bindings) runs it on the focused row (see [Rows and selection](columns.md#rows-and-selection)). A user for whom a table is [read-only](columns.md#read-only-tables) gets none of its actions.
 
 ### Elsewhere on the resource's pages
 
-Three more places offer an action that one of the resource's lists already holds. Each runs the action as its list's place does, under the same checks, with the same modal:
+Other places can offer an action that one of the resource's lists already holds. Each runs it as the list's place does, under the same checks and with the same modal:
 
 | Option | Offers | Taken from |
 |---|---|---|
-| `TextColumn::action::<Approve>()` | A button around a cell's value that runs the action on its row, as a click on a pending comment's status approves it. It shows only on the rows that offer the action and don't disable it, and screen readers name it by the value and the action, as "Pending: Approve". | `record_actions`, or the panel doesn't boot |
-| `suffix_action::<Publish>()` on an entry | A button after an entry's value on the View page, which shows as the record offers the action to the user: hidden or disabled as `authorize`, `visible` and `disabled` say. The Forge's post View offers Publish after "Published", in its "Publishing" section. | `record_actions` or `view_header_actions`, or the View page fails with a `500` that names the action |
-| `Table::empty_state_action::<SyncPartnerFeed>()` | A button in the empty list, beside New, where the user may run the action, for the way to fill a list that has no records: an empty posts list offers to sync the syndication partners' feed. | `index_header_actions`, or the panel doesn't boot |
+| `TextColumn::action::<Approve>()` | A button around a cell's value that runs the action on the cell's row, as a click on a pending comment's status approves the comment. It shows only on the rows that offer the action and don't disable it, and screen readers name it by the value and the action, as in "Pending: Approve". | `record_actions`, or the panel doesn't boot |
+| `suffix_action::<Publish>()` on an entry | A button after an entry's value on the View page, which shows as the record offers the action to the user: hidden or disabled as `authorize`, `visible` and `disabled` decide. The Forge's post View offers Publish after "Published", in its "Publishing" section. | `record_actions` or `view_header_actions`, or the View page fails with a `500` that names the action |
+| `Table::empty_state_action::<SyncPartnerFeed>()` | A button in the empty list, beside New, for a user who may run the action, as the way to fill a list that has no records yet: an empty posts list offers to sync the syndication partners' feed. | `index_header_actions`, or the panel doesn't boot |
+| `TableWidget::with_actions()` | The table's record actions on each row of a [table widget](panel.md#table-widgets), run and authorized as on the resource's list, with their modals over the page that shows the widget. The Forge's moderators approve comments from the dashboard as from the moderation queue. | `record_actions` |
 
-An entry also takes `suffix_url_action(open_original())`, which shows a [URL action](#url-actions) after the value on each record whose URL the action may open; one without a `url` panics while the infolist is built. The Forge's post View opens the partner's original from the canonical URL this way. [Entries](entries.md#actions-beside-a-value) and [Columns and tables](columns.md#text-columns) show these options in their builders, and [Empty states and polling](columns.md#empty-states-and-polling) the empty list.
+An entry also takes `suffix_url_action(open_original())`, which shows a [URL action](#url-actions) after the value on each record whose URL the action may open; one without a `url` panics while the infolist is built. The Forge's post View opens the partner's original from the canonical URL in this way. [Entries](entries.md#actions-beside-a-value) and [Columns and tables](columns.md#text-columns) show these options in their builders, and [Empty states and polling](columns.md#empty-states-and-polling) the empty list.
 
 ### In a relation manager
 
-A [relation manager](resources.md#relation-managers) lists its table's actions the way a resource lists its list's, in lists typed by the manager. `record_actions` takes an `Actions<Self>` and `toolbar_actions` a `BulkActions<Self>`, which hold the managers' built-in actions, such as `DetachAction` and `DetachBulkAction`, beside the application's own. `header_actions` takes a `HeaderActions<Self>`, which holds Create, Attach and Associate alone.
+A [relation manager](resources.md#relation-managers) lists the actions of its table as a resource lists its list's, in lists typed by the manager. `record_actions` takes an `Actions<Self>` and `toolbar_actions` a `BulkActions<Self>`, both of which hold the manager's built-in actions, such as `DetachAction` and `DetachBulkAction`, beside the application's own. `header_actions` takes a `HeaderActions<Self>`, which holds Create, Attach and Associate alone.
 
-An action runs in a manager's rows once it implements `Action` for the manager, and a bulk action in its toolbar once it implements `BulkAction` for it. The Forge's `Publish` implements `Action<PostsRelationManager>` besides `Action<PostResource>`, so an editor publishes a writer's draft from the writer's staff record. A run reaches only the manager's records, the owner's related records within the related resource's `query` scope, and requires the related policy's `update` on top of the action's own `authorize`: on its record, or on each selected record of a bulk run. It dispatches its `ActionRan` as on a resource's list, and refreshes the manager's table. A manager's rows carry the versions of the records that its actions [require](#the-record-as-the-user-saw-it), and its toolbar the selected rows' versions, as the list's do.
+An action runs in a manager's rows once it implements `Action` for the manager, and a bulk action in its toolbar once it implements `BulkAction` for it. The Forge's `Publish` implements `Action<PostsRelationManager>` as well as `Action<PostResource>`, so an editor publishes a writer's draft from the writer's staff record. A run reaches the manager's records alone, the owner's related records within the related resource's `query` scope, and needs the related policy's `update` besides the action's own `authorize`: on its record, or on each selected record of a bulk run. It dispatches its `ActionRan` as on a resource's list, and refreshes the manager's table. A manager's rows carry the versions of the records that its actions [require](#the-record-as-the-user-saw-it), and its toolbar the selected rows' versions, as a list's do.
 
-The manager writes on the owner's edit page, under the owner's `update`. On the View page its rows keep `ViewAction` alone, and its header and toolbar show nothing.
+The manager writes on the owner's edit page, under the owner's `update`. On the View page, its rows keep `ViewAction` alone, and its header and toolbar show nothing.
 
-An action in a manager takes every option of a definition, its modal's slide-over, width and steps included. When a venue falls through, The Forge's community team calls off a meetup from the venue's page, and gives the reason in a slide-over that leaves the venue in view:
+An action in a manager takes every option of a definition, the modal's slide-over, width and steps included, except uploads: a manager's actions take none, and show their [file fields](#file-fields) locked. When a venue falls through, The Forge's community team calls off a meetup from the venue's page, and gives the reason in a slide-over that keeps the venue in view:
 
 ```rust
 # use app::*;
@@ -413,35 +416,35 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
 # fn main() {}
 ```
 
-The venue's meetups manager lists it in its rows with `actions.add::<EditAction>().add::<CancelMeetup>().add::<DeleteAction>()`.
+The meetups manager of a venue puts it in its rows with `actions.add::<EditAction>().add::<CancelMeetup>().add::<DeleteAction>()`.
 
 ## How an action shows
 
 ### Triggers
 
-The user reaches an action through its trigger: a link in a table's row, in the [slot](#in-a-tables-rows) the row keeps for it, or a button in a page's header. The definition shapes it:
+The user reaches an action through its trigger: a link in a table's row, in the [slot](#in-a-tables-rows) that the row keeps for it, or a button in a page's header. The definition shapes the trigger:
 
 | Option | Does |
 |---|---|
-| `label("..")`, `icon(Icon::Send)` | The trigger's text and icon. With no label, the type's name reads as a sentence: "Publish selected" for `PublishSelected`. |
-| `button()`, `link()`, `icon_button()`, `badge()` | Shows the trigger as a button, a link, its icon alone, or a badge, which reads as a status the user can act on. An icon button keeps its label as its accessible name and shows it as a tooltip. |
-| `color(Color::Success)` | The trigger's color, from the panel's color tokens in both themes. It fills a button, colors the text of a link or an icon button, and tints a badge. A button without a color is outlined. In a group's menu, `Color::Danger` marks the item as destructive, and any other color tints its text. |
-| `outlined()` | Outlines a button in its color instead of filling it, for an action less pressing than a filled one beside it. |
-| `size(ActionSize::Large)` | The trigger's size: `ExtraSmall`, `Small`, the default that a table row's controls share, `Medium` or `Large`. |
-| `icon_position(IconPosition::After)` | Puts the icon after the label. |
+| `label("..")`, `icon(Icon::Send)` | The trigger's text and icon. Without a label, the type's name reads as a sentence: "Publish selected" for `PublishSelected`. |
+| `button()`, `link()`, `icon_button()`, `badge()` | Shows the trigger as a button, as a link, as its icon alone, or as a badge, which reads as a status that the user can act on. An icon button keeps its label as its accessible name and shows it as a tooltip. |
+| `color(Color::Success)` | The trigger's color, from the panel's color tokens in both themes. It fills a button, colors the text of a link or an icon button, and tints a badge. A button without a color is outlined. In a group's menu, `Color::Danger` marks the item as destructive, and every other color tints its text. |
+| `outlined()` | Outlines a button in its color rather than filling it, for an action less pressing than a filled one next to it. |
+| `size(ActionSize::Large)` | The trigger's size: `ExtraSmall`, `Small`, the default, which a table row's controls share, `Medium` or `Large`. |
+| `icon_position(IconPosition::After)` | Places the icon after the label. |
 | `labeled_from(Breakpoint::Md)` | Shows the label from that breakpoint up, and below it the icon alone, named by the label, which suits a phone's width. |
 | `count_badge(Badge::new(12))` | A count on the trigger's corner, in the subtle tint of the badge's `color`, with the badge's `tooltip`. It is the [navigation's `Badge`](panel.md#navigation). |
-| `tooltip("..")` | Text shown while the pointer rests on the trigger or the trigger has the focus. On a disabled trigger, it gives the reason. |
+| `tooltip("..")` | Text that shows while the pointer rests on the trigger or the trigger has the focus. On a disabled trigger, it gives the reason. |
 | `visible(\|record\| ..)` | Hides the action on each record for which the closure returns false. |
 | `disabled(\|record\| ..)` | Disables the action on each record for which the closure returns true. |
 | `requires_confirmation()` | Asks the user to confirm before an action without fields runs. |
 | `key_bindings([KeyBinding::new(Key::A)])` | Lets the keyboard run the action (see [Key bindings](#key-bindings)). |
 
-`halogen::schema` holds `ActionSize`, `IconPosition` and `Breakpoint`.
+`ActionSize`, `IconPosition` and `Breakpoint` are in `halogen::schema`.
 
-A disabled trigger that has a `tooltip` keeps its place in the tab order and runs nothing. Its tooltip, which is the reason, opens in a small popover on hover, on a tap, or on Enter or Space, and assistive technology reads it as the trigger's description. A request that runs the action anyway, on a record that hides or disables it, answers `403`.
+A disabled trigger with a `tooltip` keeps its place in the tab order and runs nothing. Its tooltip, the reason, opens in a small popover on hover, on a tap, or on Enter or Space, and assistive technology reads it as the trigger's description. A request that runs the action anyway, on a record that hides or disables it, answers `403`.
 
-A moderator marks a comment as spam with one click on an icon, whose tooltip says what the click does before they make it:
+A moderator marks a comment as spam with a single click on an icon, whose tooltip says what the click does before they click:
 
 ```rust
 # use app::*;
@@ -482,18 +485,18 @@ impl Action<CommentResource> for MarkAsSpam {
 
 ### On each record
 
-A record action can take its trigger's words, icon and color from the record, so that one action reads as two opposite ones:
+A record action's trigger can take its words, its icon and its color from each record, so that a single action reads as two opposite ones:
 
 | Method | Gives, for each record |
 |---|---|
 | `label_with(\|record\| ..)` | The label, in place of `label`. The modal's heading follows it, unless the modal sets a heading of its own. |
 | `icon_with(\|record\| ..)` | The icon, in place of `icon`. |
 | `color_with(\|record\| ..)` | The color, in place of `color`. |
-| `badge_with(\|record\| ..)` | The count badge, in place of `count_badge`, or `None` for none. |
+| `badge_with(\|record\| ..)` | The count badge, in place of `count_badge`, or `None` for no badge. |
 
-These values travel in each record's state, next to the schema, and the schema keeps `label` as the action's fixed name, which a test's `assert_action_has_label` reads. Bulk, resource, page, user menu and form actions have no single record to read them from, so the panel refuses to boot when one of them sets any of these.
+These values travel in each record's state, beside the schema, while the schema keeps `label` as the action's fixed name, which a test's `assert_action_has_label` reads. Bulk, resource, page, user menu and form actions have no single record to read them from, so the panel refuses to boot when one of them sets any of these methods.
 
-One action lets The Forge's editors pin a published post to the top of the home page, and unpin it:
+With one action, The Forge's editors pin a published post to the top of the home page, and unpin it:
 
 ```rust
 # use app::*;
@@ -538,59 +541,77 @@ impl Action<PostResource> for Feature {
 
 ### When the policy denies
 
-By default an action hides on every record whose `authorize` denies the user. Two options show it regardless, with the reason the user can't run it, and a third supplies that reason:
+An action hides by default on every record whose `authorize` denies the user. Two options show it all the same, with the reason why the user can't run it, and a third supplies that reason:
 
 | Option | Shows |
 |---|---|
-| `authorization_tooltip()` | The action disabled, with the denial's message as its reason, as every [disabled trigger](#triggers) gives one. |
+| `authorization_tooltip()` | The action, disabled, with the denial's message as its reason, as every [disabled trigger](#triggers) gives one. |
 | `authorization_notification()` | The action as usual. A click on it, or its key binding, shows the denial's message in a danger toast and runs nothing. |
-| `authorization_message("..")` | The message of a denial that carries none, such as a policy's `false`, or that carries a status such as `404` instead of words. |
+| `authorization_message("..")` | The message of a denial that carries none, such as a policy's `false`, or that carries a status such as `404` in place of words. |
 
-A denial without a message, and without an `authorization_message` to fall back on, keeps the action hidden, so no user meets a trigger that does nothing and says nothing. A request that runs a denied action anyway answers `403`. Resource actions and [form actions](#form-actions) take the same three options. Feature, above, uses two of them: a writer sees it on their published posts, and its toast tells them that an editor features posts.
+A denial with no message, and no `authorization_message` to fall back on, keeps the action hidden, so that no user meets a trigger that does nothing and explains nothing. A request that runs a denied action anyway answers `403`. Resource actions and [form actions](#form-actions) take the same three options. Feature, above, uses two of them: a writer sees it on their published posts, and its toast tells them that an editor features posts.
 
 ### Key bindings
 
-`key_bindings` lets the keyboard run an action wherever its trigger shows, in a page's header or on the table row that has the focus. The key does what a click on the trigger does, so for an action with a modal it opens the modal.
+`key_bindings` lets the keyboard run an action wherever its trigger shows: in a page's header, or on the table row that has the focus. The key does what a click on the trigger does, so for an action with a modal, it opens the modal.
 
-A binding is either a key alone, `KeyBinding::new(Key::A)`, or a key with the platform's primary modifier, `KeyBinding::primary(Key::P)`, which is ⌘ on Apple devices and Ctrl elsewhere. `.alt()` and `.shift()` add those modifiers, as Publish's `KeyBinding::new(Key::P).alt().shift()` does. An action may have several bindings, and each of them runs it. `Key` and `KeyBinding` are in `halogen`, and a `Key` is a letter, a digit, Enter, Backspace, Delete, `,`, `.` or `/`.
+A binding is a key alone, `KeyBinding::new(Key::A)`, or a key with the platform's primary modifier, `KeyBinding::primary(Key::P)`, which is ⌘ on Apple devices and Ctrl elsewhere. `.alt()` and `.shift()` add those modifiers, as in Publish's `KeyBinding::new(Key::P).alt().shift()`. An action may have several bindings, and any of them runs it. `Key` and `KeyBinding` are in `halogen`, and a `Key` is a letter, a digit, Enter, Backspace, Delete, `,`, `.` or `/`.
 
-The schema and the boot's reports write a binding one way: the modifiers in the order `mod`, `alt`, `shift`, then the key, joined by `+`, as in `mod+shift+p` or `alt+shift+p`. Spaces separate an action's bindings, as in `p mod+shift+p`, and Shift with `/` is written `?`, the character it types. `KeyBinding` writes this form through `Display` and reads it through `FromStr`.
+The schema and the boot's reports write a binding in one form: its modifiers in the order `mod`, `alt`, `shift`, then its key, joined by `+`, as in `mod+shift+p` or `alt+shift+p`. Spaces separate an action's bindings, as in `p mod+shift+p`, and Shift with `/` is written `?`, the character that it types. `KeyBinding` writes this form through `Display` and reads it through `FromStr`.
 
-The browser matches each kind of key in its own way:
+Each kind of key is matched by the browser in a way of its own:
 
-- A letter or a digit matches by its physical key, so Publish's `alt+shift+p` works on a Mac, where ⌥ changes the character that P types, and on keyboards for other alphabets.
-- `?` matches whichever keys the keyboard layout types it with.
-- `,`, `.` and `/` match only by the character they type, and Alt and Shift change that character: ⌥, types `≤` on a Mac, and Shift with `,` types `<` on a US layout. The boot therefore refuses these keys with Alt, and `,` or `.` with Shift, in a message that links the browser library's issue, [vercel-labs/ui#1974](https://github.com/vercel-labs/ui/issues/1974), and lifts the refusal once a release of the library matches them.
+- A letter or a digit matches by the physical key, so Publish's `alt+shift+p` works on keyboards for other alphabets, and on a Mac, where ⌥ changes the character that P types.
+- `?` matches whatever keys the keyboard layout types it with.
+- `,`, `.` and `/` match only by the character that they type, and Alt and Shift change that character: ⌥, types `≤` on a Mac, and Shift with `,` types `<` on a US layout. The boot therefore refuses these keys with Alt, and `,` or `.` with Shift, in a message that links the browser library's issue, [vercel-labs/ui#1974](https://github.com/vercel-labs/ui/issues/1974), and lifts the refusal once a release of the library matches them.
 
-A character key without ⌘, Ctrl or Alt, with or without Shift, is a single-key shortcut, and doesn't run while the focus is in a field. Every user can turn single-key shortcuts off in the shortcut sheet, for speech input or against stray presses, and the browser remembers the choice across logins. An action bound to both a single key and a combination keeps the combination while single keys are off. A binding with ⌘, Ctrl or Alt also runs inside a field.
+A character key without ⌘, Ctrl or Alt, with Shift or without, is a single-key shortcut, which doesn't run while the focus is in a field. Every user can turn single-key shortcuts off in the shortcut sheet, for speech input or against stray presses, and the browser keeps that choice across logins. An action bound both to a single key and to a combination keeps the combination while single keys are off. A binding with ⌘, Ctrl or Alt runs inside a field as well.
 
-The panel keeps two shortcuts for itself:
+Two shortcuts belong to the panel itself:
 
-- `?` opens the sheet of keyboard shortcuts. It lists the panel's shortcuts, the page's, those of the row that had the focus when the sheet opened, marked as the row's, and the keys that move between a table's rows.
-- ⌘K or Ctrl+K opens the command palette, which offers the records the user opened last, Create on a list where the user may create, the page's header actions that have key bindings, and the sidebar's pages.
+- `?` opens the keyboard shortcut sheet, which lists the panel's shortcuts, the page's, the ones of the row that was focused when the sheet opened, marked as that row's, and the keys that move between a table's rows.
+- ⌘K or Ctrl+K opens the command palette, which offers the records that the user opened last, Create on a list where the user may create, the page's header actions that have key bindings, and the sidebar's pages.
 
-At boot, the panel checks every page's bindings, and refuses to start, with a report that names the actions, when:
+The panel checks every page's bindings at boot, and refuses to start, with a report that names the actions, when:
 
-- two actions of one page share a binding. A list page holds the actions of its rows and of its header, while the create, edit and View pages, each schema page and each custom page hold those of their header;
-- an action takes one of the panel's shortcuts: `mod+k`, which opens the command palette, `?`, which opens the shortcut sheet, or, on the create and edit pages, `mod+s`, which saves the form;
-- Enter is bound without ⌘, Ctrl or Alt, since Enter alone also presses the focused button;
-- a binding puts Alt on `,`, `.` or `/`, or Shift on `,` or `.`, which the browser can't yet match on every keyboard;
-- a bulk action has a binding, since it runs on a selection rather than a record. A form action can't have one either: its definition rejects bindings while the form is built.
+- two actions of one page share a binding. A list page holds its rows' actions and its header's, while the create, edit and View pages, every schema page, custom page and dashboard hold their header's;
+- an action takes a shortcut that the panel keeps: `mod+k` for the command palette, `?` for the shortcut sheet, or `mod+s`, which saves the form on the create and edit pages;
+- Enter is bound without ⌘, Ctrl or Alt, since Enter on its own presses the focused button too;
+- a binding puts Alt on `,`, `.` or `/`, or Shift on `,` or `.`, which the browser can't match on every keyboard yet;
+- a bulk action has a binding, since it runs on a selection rather than on a record. A form action can't have one either: its definition refuses bindings while the form is built.
 
 ## Modals and input
 
-An action whose `Input` is `()` runs as soon as the user clicks its trigger, or once they confirm when its definition calls `requires_confirmation()`. An action that collects input names a struct that derives `halogen::Input`, `Serialize` and `Deserialize`. The derive gives each field of the struct a typed key, such as `PublishInput::published_at`, and the modal's [fields](fields.md) take those keys in `schema((..))`, as a resource's form fields take a model's columns.
+An action whose `Input` is `()` runs as soon as the user clicks its trigger, or once they confirm when its definition calls `requires_confirmation()`. An action that collects input names a struct that derives `halogen::Input`, `Serialize` and `Deserialize`. The derive gives each of the struct's fields a typed key, such as `PublishInput::published_at`, and the modal's [fields](fields.md) take those keys in `schema((..))`, as a resource's form fields take a model's columns.
 
-The server validates the input by the fields' rules, as it validates a create form, decodes it into the struct and passes it to `handle`. A value that doesn't decode becomes its field's error. When a run fails, the modal stays open with the fields' errors or the error's toast, so the user can correct the input and send it again.
+The server validates the input by the fields' rules, as it validates a create form, decodes it into the struct and hands it to `handle`. A value that doesn't decode becomes its field's error. When a run fails, the modal stays open with the fields' errors or the error's toast, so the user can correct the input and send it again.
 
-A modal's fields behave as a form's do, conditions included, within these limits, each of which keeps the panel from booting:
+A modal's fields behave as a form's do, conditions included, within a few limits. The panel doesn't boot when a modal breaks one of them:
 
-- No field can be `unique`, since an input has no table to check against.
-- A relationship select offers what the resource's form offers in its select of the same column and title, so that both share one scope and one policy, and the resource's form must have that select. Page and user menu actions belong to no resource, so their modals have no relationship select.
-- A modal holds no [live field](fields.md#live-fields) with `after_state_updated` and no [form action](#form-actions), because only a resource's create and edit forms send their state to the server.
-- A bulk action's and a user menu action's modal hold no [file field](fields.md#files-and-rich-content), since their runs take no uploads.
+- A field can't be `unique`, because an input has no table to check against.
+- A relationship select offers what the resource's form offers in its select of the same column and title, so that the two share one scope and one policy, and the resource's form must hold that select. Page and user menu actions belong to no resource, so their modals have no relationship select.
+- A modal holds no [live field](fields.md#live-fields) with `after_state_updated`, and no [form action](#form-actions), because only a resource's create and edit forms send their state to the server.
+- A bulk action's modal and a user menu action's hold no [file field](#file-fields), since their runs take no uploads.
 
-A modal's [file fields](fields.md#uploads) upload as a form's do, each file as the user picks it, for the action alone: the upload names the resource and the record, or the page, with the action, and its token fills that action's field and no other, so neither the resource's form nor another action takes it. Only a user to whom the action is offered, and whom its `authorize` admits, may upload for it. A relation manager's actions take no uploads, and show their file fields locked. The run checks each file against the field's rules again and copies it to the field's disk and directory before `handle` receives the stored paths, keeps the copies once `handle` succeeds, and deletes them when it fails. The Forge's "Upload slides" adds the speakers' decks to a meetup after it, with the names they had on the speakers' computers:
+Every action's endpoint answers [Precognition](https://laravel.com/docs/precognition) requests. The server authorizes such a request as it would authorize the run, validates the whole input or the fields that the request names alone, and stops before `handle`, answering `204` when the input is valid. The modal sends one before it moves on to a wizard's next [step](#steps), and before it opens a [footer action](#footer-actions). A Precognition request runs nothing, so it doesn't count against the action's [rate limit](#rate-limits); Precognition requests have a throttle of their own instead, 60 a minute for each user.
+
+On a panel with [`unsaved_changes_alerts()`](panel.md#requests-and-writes), a modal whose fields the user changed asks whether to discard the changes before it closes, through Cancel, Escape, the close button or a click outside alike. Leaving the page asks too, as it does from a form.
+
+### File fields
+
+A [`FileUpload`](fields.md#uploads) in a modal uploads as one in a form does: each file on its own, to `{panel}/uploads`, as soon as the user picks it, checked against the field's rules, and answered with a token that the modal submits in the file's place. The token belongs to the action alone. It binds to the session, to the resource and the action, or to the page and the action, and to the field's path, such as `slides` or a repeater item's `speakers.photo`, so neither the resource's form nor another action takes it.
+
+The upload request asks what the run would ask:
+
+- For a record action or a resource action, the user must be one to whom the record offers the action, or who may run an action that runs on no record, and whom the action's `authorize` admits. A [footer action's](#footer-actions) upload, named like its run, as in `publish.schedule-post`, checks each action on the way.
+- For a page's header action, the user must be one who may open the page, and whom the action's `authorize` admits.
+- The field must be one that the user sees and changes, through its `visible_to` and `editable_by`, or the upload answers `403`, and a path that names no file field of the modal answers `404`.
+
+A modal starts empty, so its file fields submit fresh uploads alone, and any other value, such as a stored file's path, is the field's `422`. The run checks each file against the field's rules again, in case they changed since the upload, and copies it to the field's disk and directory, under a random name of its own, before `handle` receives the stored paths. A field with `store_file_names_in` gets the names that the files had on the user's computer, which the run writes itself from the uploads, whatever the input holds. The run keeps its copies once `handle` succeeds, after its write transaction commits when it has one, and deletes them when it fails, so the user can send the same uploads again.
+
+Uploads belong to the actions on a resource's list and record pages, and to the header actions of a schema page, a custom page or a dashboard. A bulk action and a user menu action take none, and a file field in their modals keeps the panel from booting. A relation manager's actions take none either: they show their file fields locked, and a run that submits files to one fails. In a [table widget's](panel.md#table-widgets) rows, a record action's file fields show locked as well, so the user uploads from the resource's own pages. [Files and rich content](fields.md#files-and-rich-content) covers the field's rules, images and storage.
+
+The Forge's "Upload slides" adds the speakers' decks to a meetup after the evening, under the names they had on the speakers' computers:
 
 ```rust
 # use app::*;
@@ -651,31 +672,27 @@ impl Action<MeetupResource> for UploadSlides {
 # fn main() {}
 ```
 
-Every action's endpoint answers [Precognition](https://laravel.com/docs/precognition) requests. The server authorizes such a request as it would the run, validates the whole input or only the fields that the request names, and stops before `handle`, answering `204` when the input is valid. The modal sends one before it moves to a wizard's next [step](#steps), and before it opens a [footer action](#footer-actions). A Precognition request runs nothing, so it doesn't count against the action's [rate limit](#rate-limits); Precognition requests have a throttle of their own, 60 a minute for each user.
-
-On a panel with [`unsaved_changes_alerts()`](panel.md#requests-and-writes), a modal whose fields the user changed asks whether to discard the changes before it closes, whether through Cancel, Escape, the close button or a click outside. Leaving the page asks as well, as it does from a form.
-
 ### Shaping the modal
 
-Before the user commits, the modal says what the action does and what it runs on. The definition shapes it:
+Before the user commits, the modal tells them what the action does and what it runs on. The definition shapes it:
 
 | Method | Sets | Default |
 |---|---|---|
 | `modal_heading` | The heading | The action's label, followed by the record's title for a record action, as in Publish “Hello”, or by the selection for a bulk action, as in Approve (3 comments) |
-| `modal_description` | The text under the heading, such as what the action changes | "Are you sure you would like to do this?" in a confirmation, a modal with no fields, content or footer actions, where it is the message that the alert dialog points assistive technology at. Any other modal has none, and says nothing beyond its heading and its button. |
-| `modal_submit_action_label` | The label of the button that runs the action | The action's label, so the button says what it does |
-| `modal_icon` | The icon next to the heading | A warning sign, in a confirmation |
+| `modal_description` | The text under the heading, such as what the action changes | "Are you sure you would like to do this?" in a confirmation, a modal with no fields, content or footer actions, where it is the message to which the alert dialog points assistive technology. Any other modal has none, and says nothing beyond its heading and its button. |
+| `modal_submit_action_label` | The label of the button that runs the action | The action's label, so that the button says what it does |
+| `modal_icon` | The icon beside the heading | A warning sign, in a confirmation |
 | `modal_icon_color` | That icon's color, such as `Color::Success` for an approval | Gray |
 | `modal_width` | The widest the modal grows, as a `halogen::Width` | `Width::Medium` for a confirmation or a slide-over, `Width::TwoExtraLarge` for a modal with fields |
-| `modal_alignment` | How the icon, heading, description and buttons align, as a `halogen::schema::Alignment` | Centered in a modal of `Width::Small`; elsewhere the header at the start and the buttons at the end |
+| `modal_alignment` | How the icon, the heading, the description and the buttons align, as a `halogen::schema::Alignment` | Centered in a modal of `Width::Small`; elsewhere, the header at the start and the buttons at the end |
 | `sticky_modal_header`, `sticky_modal_footer` | Keeps the heading, or the buttons, in view while the body scrolls | The whole dialog scrolls as one |
-| `without_closing_by_clicking_away()` | Keeps the modal open when the user clicks outside it, for a form that would be costly to fill in again | A click outside closes it. Escape, the close button and Cancel always do. |
-| `slide_over()` | Opens the modal as a panel that slides in from the side of the page, with room for a long form and its heading and buttons always in view | A dialog |
-| `slide_over_position` | The side a slide-over enters from, `SlideOverPosition::Start` or `End`, which follow the page's writing direction | The end |
+| `without_closing_by_clicking_away()` | Keeps the modal open when the user clicks outside it, for a form that would be costly to fill in twice | A click outside closes it. Escape, the close button and Cancel always do. |
+| `slide_over()` | Opens the modal as a panel that slides in from the page's side, with room for a long form and its heading and buttons always in view | A dialog |
+| `slide_over_position` | The side from which a slide-over enters, `SlideOverPosition::Start` or `End`, both of which follow the page's writing direction | The end |
 
-`modal_width` takes the sizes of the panel's [content width](panel.md#layout), from `Width::Small` to `Width::SevenExtraLarge`, and `Width::Full`. In a window narrower than the panel's `sm` breakpoint, every modal except a slide-over opens as a drawer from the bottom of the screen, as wide as the window.
+`modal_width` takes the sizes of the panel's [content width](panel.md#layout), from `Width::Small` to `Width::SevenExtraLarge`, and `Width::Full`. In a window narrower than the panel's `sm` breakpoint, every modal but a slide-over opens as a drawer from the bottom of the screen, as wide as the window.
 
-A meetup's organisers add guest speakers to its lineup in a slide-over that a stray click beside it doesn't close, since a list of speakers is costly to type twice:
+A meetup's organisers add guest speakers to its lineup in a slide-over that a stray click beside it leaves open, since a list of speakers is costly to type twice:
 
 ```rust
 # use app::*;
@@ -728,28 +745,28 @@ impl Action<MeetupResource> for AddSpeakers {
 # fn main() {}
 ```
 
-The button that runs the action is filled with the action's color, so a `Color::Danger` action gets a solid red button. Where the focus starts depends on the modal:
+The button that runs the action takes the action's color as its fill, so a `Color::Danger` action has a solid red button. Where the focus starts depends on the modal:
 
-- A confirmation focuses its button, so that Enter runs what the user asked for. A danger action's confirmation focuses its heading instead, so that Enter never deletes something the user hasn't read about yet.
-- A modal with fields focuses its heading, unless a field sets `autofocus()`, so that the user learns what the modal is for before the first field.
-- A modal with nothing to fill in, such as Approve's, which shows the comment, behaves as a confirmation: a moderator approves the focused comment with `A`, then Enter.
+- A confirmation puts the focus on its button, so that Enter runs what the user asked for. A danger action's confirmation puts it on the heading instead, so that Enter never deletes anything the user hasn't read about yet.
+- A modal with fields focuses its heading, unless a field sets `autofocus()`, so that the user learns what the modal is for before reaching the first field.
+- A modal with nothing to fill in, such as Approve's, which shows the comment, acts as a confirmation: a moderator approves the focused comment by pressing `A`, then Enter.
 
-The built-in deletes word their own modals: "Delete “Hello”?", what the delete removes, and a "Delete post" or "Delete 3 posts" button.
+The built-in deletes word their modals themselves: "Delete “Hello”?", what the delete removes, and a "Delete post" or "Delete 3 posts" button.
 
 ### Opening on the record
 
-A record action's modal can show the record it opens for. As it opens, the page loads what the modal shows of the record, through a partial reload of the page's `actionModal` prop. The server authorizes that request as it would authorize the run, so a user who may not run the action on the record gets the run's `403`, shown as a danger toast where the modal would have been. The record may have changed in the meantime, so the page loads it every time the modal opens.
+A record action's modal can show the record that it opens for. As the modal opens, the page loads what it shows of the record through a partial reload of the page's `actionModal` prop. The server authorizes that request as it would authorize the run, so a user who may not run the action on the record gets the run's `403`, shown as a danger toast where the modal would have opened. The record may have changed meanwhile, so the page loads it again each time the modal opens.
 
 | Method | Shows |
 |---|---|
-| `fill(\|record, user: &User\| Input { .. })` | The input that the fields start from, in place of their defaults. A relationship select shows the label of the record it starts on, and a field that the user may not see receives nothing. |
+| `fill(\|record, user: &User\| Input { .. })` | The input that the fields start from, in place of their defaults. A relationship select shows the label of the record that it starts on, and a field that the user may not see receives nothing. |
 | `modal_heading_with(\|record\| ..)` | The heading, worded for the record, in place of `modal_heading`. |
 | `modal_description_with(\|record\| ..)` | The text under the heading, worded for the record, in place of `modal_description`. |
-| `content(Infolist::new().components((..)))` | The record's entries, read-only, above the fields, as the View page shows its infolist (see [Entries](entries.md)). The modal shows them as it opens, so the infolist can't have a lazy section, and one panics while the definition is built. |
+| `content(Infolist::new().components((..)))` | The record's entries, read-only, above the fields, as the View page shows its infolist (see [Entries](entries.md)). The modal shows them as it opens, so the infolist can't hold a lazy section, and one panics while the definition is built. |
 
-The user that `fill` takes is the resource's user type, which the panel checks at boot. Bulk, resource, page and user menu actions have no single record to show, so the panel refuses to boot when one of them sets these.
+The user that `fill` takes is the resource's user type, which the panel checks at boot. Bulk, resource, page and user menu actions have no single record to show, so the panel refuses to boot when one of them sets these methods.
 
-Handing a post to another writer opens on its current author, among the staff that the post form's author select offers:
+Handing a post over to another writer opens on its current author, among the staff that the post form's author select offers:
 
 ```rust
 # use app::*;
@@ -801,9 +818,9 @@ impl Action<PostResource> for ChangeAuthor {
 
 ### Steps
 
-`steps([..])` splits a long modal into a wizard of `halogen::form::Step`s, which the user fills in one at a time. It takes the place of `schema((..))`: a modal has one or the other, and a definition that sets both panics while it is built. "Next" sends the step's fields to the action's endpoint as a Precognition request and moves on once they are valid, and the last step runs the action. The modal keeps its current step to itself, out of the page's URL, and starts from the first step each time it opens. Every kind of action with a modal can have steps.
+`steps([..])` splits a long modal into a wizard of `halogen::form::Step`s, which the user fills in one after another. It stands in place of `schema((..))`: a modal has one or the other, and a definition that sets both panics while it is built. "Next" sends the step's fields to the action's endpoint as a Precognition request, and moves on once they are valid; the last step runs the action. The modal keeps its current step to itself, out of the page's URL, and starts again from the first step each time it opens. Every kind of action with a modal can have steps.
 
-The Forge's organisers plan a meetup from the View page of its venue, in two steps: first what the evening is, then when it runs, its end after its start. The meetup takes the venue's capacity, and its edit page opens for the rest:
+The Forge's organisers plan a meetup from its venue's View page in two steps: first what the evening is, then when it runs, its end after its start. The meetup takes the venue's capacity, and its edit page opens for the rest:
 
 ```rust
 # use app::*;
@@ -874,18 +891,18 @@ impl Action<VenueResource> for ScheduleMeetup {
 # fn main() {}
 ```
 
-The venue resource lists it in `view_header_actions`, as `actions.add::<ScheduleMeetup>().add::<EditAction>()`.
+The venue resource shows it in its View page's header: `view_header_actions` returns `actions.add::<ScheduleMeetup>().add::<EditAction>()`.
 
 ### Footer actions
 
-`extra_footer_action::<A>()` sets another record action beside the modal's submit button, which the user runs in place of this one. A click on it first validates this modal's input with a Precognition request, then opens `A`'s modal over this one, starting from what `A`'s `FooterAction::fill` takes from that input.
+`extra_footer_action::<A>()` sets another record action beside the modal's submit button, which the user runs instead of this one. A click on it first validates this modal's input with a Precognition request, then opens `A`'s modal over this one, starting from what `A`'s `FooterAction::fill` makes of that input.
 
-- A run of `A` closes both modals.
-- When `A`'s modal closes without a run, this modal is as the user left it, and the focus goes back to `A`'s button.
-- `A` is authorized by its own `authorize`, and runs at its parent's endpoint under a combined name such as `publish.schedule-post`.
-- `A` may offer footer actions of its own, but a modal that would offer one action twice panics while it is built.
+- When `A` runs, both modals close.
+- When `A`'s modal closes without a run, this modal is as the user left it, and the focus returns to `A`'s button.
+- `A` is authorized by its own `authorize`, and runs at its parent's endpoint, under a combined name such as `publish.schedule-post`.
+- `A` can have footer actions of its own, though a modal that would offer the same action twice panics while it is built.
 
-Publish's modal offers "Schedule instead", which plans the post into the editorial calendar at the time Publish's modal holds, without publishing it yet:
+Publish's modal offers "Schedule instead", which plans the post into the editorial calendar at the time that Publish's modal holds, without publishing it yet:
 
 ```rust
 # use app::*;
@@ -944,13 +961,13 @@ impl FooterAction<PublishInput> for SchedulePost {
 # fn main() {}
 ```
 
-Publish offers it through `.extra_footer_action::<SchedulePost>()` in its definition. A footer action fails to compile when its `FooterAction`'s input type isn't its parent's input, or its resource isn't its parent's resource.
+Publish's definition offers it with `.extra_footer_action::<SchedulePost>()`. A footer action whose `FooterAction` names another input than its parent's, or another resource than its parent's, fails to compile.
 
 ### Linking to an action
 
-When a list page's URL names one of its record actions and a record, as `/admin/posts?action=publish&record=12` does, the page opens that action's modal on the record once it has authorized it, as [Opening on the record](#opening-on-the-record) describes. A user who may not run the action there gets the refusal as a toast, and no modal. An action without a modal never runs from a URL, so a link alone can't run anything. A record's edit and View pages open their header actions the same way. The page then drops both parameters from its URL, so the modal opens only once.
+When a list page's URL names one of its record actions and a record, as `/admin/posts?action=publish&record=12` does, the page opens that action's modal on the record once it has authorized it, as [Opening on the record](#opening-on-the-record) describes. A user who may not run the action there gets the refusal as a toast, and no modal. An action without a modal never runs from a URL, so a link alone can't run anything. A record's edit and View pages open their header actions in the same way. The page then drops both parameters from its URL, so that the modal opens only once.
 
-The resource's `action_url::<A>(&key)` builds that URL, typed by the action and by the record's key, for a notification's link for instance. A post's reviewer finds "Review now" among their notifications, which opens Publish on the post:
+The resource's `action_url::<A>(&key)` builds that URL, typed by the action and by the record's key, for a notification's link for instance. A post's reviewer finds "Review now" among their notifications, and it opens Publish on the post:
 
 ```rust
 # use app::*;
@@ -975,37 +992,37 @@ async fn notify(reviewer: &User, post: &Post) -> laravel::Result<()> {
 
 ## Results and notifications
 
-What the user sees once a run is over comes from the `ActionResult` that `handle` returns:
+What the user sees at the end of a run comes from the `ActionResult` that `handle` returns:
 
 | Result | Shows |
 |---|---|
-| `ActionResult::success("Published.")` | A success toast, from a title or a whole `Notification`. |
+| `ActionResult::success("Published.")` | A success toast, from a title or from a whole `Notification`. |
 | `ActionResult::danger("Nothing to send.")` | A danger toast, for a run that did none of what the user asked, such as a delivery that was refused. |
-| `ActionResult::notify(notification)` | The notification, with whatever status it has, such as a warning about something the run found. |
+| `ActionResult::notify(notification)` | The notification, with whatever status it has, such as a warning about something the run came across. |
 | `ActionResult::none()` | No toast. A [schema page's](panel.md#schema-pages) `submit` shows "Saved." in its place. |
-| `ActionResult::download(download)` | A file that the browser saves while the page stays where it is (see [Downloads](#downloads)). |
+| `ActionResult::download(download)` | A file that the browser saves while the page stays as it is (see [Downloads](#downloads)). |
 | `ActionResult::partial(completed, incomplete)` | A warning toast that lists the steps the run finished and those it didn't (see [Partial work and data](#partial-work-and-data)). |
 
-A toast is a `Notification`, which `Notification::new` starts from a title and these methods fill in:
+A toast is a `Notification`, which `Notification::new` starts from a title, and which these methods fill in:
 
 | Method | Gives the notification |
 |---|---|
 | `body("..")` | Text under the title, shown as written, such as a post's title. |
-| `markdown_body("..")` | Markdown under the title, with GitHub's tables and strikethrough, as in `"The link in it confirms **mai@example.com**."`. The server renders it into HTML that keeps only the elements and link schemes that a [rich editor's](fields.md#files-and-rich-content) content keeps, so a body built from what users wrote can't run script in the panel. |
+| `markdown_body("..")` | Markdown under the title, with GitHub's tables and strikethrough, as in `"The link in it confirms **mai@example.com**."`. The server renders it into HTML that keeps only the elements and link schemes that a [rich editor's](fields.md#files-and-rich-content) content keeps, so a body made from what users wrote can't run script in the panel. |
 | `status(Status::Success)` | Its status, `Success`, `Warning`, `Danger` or `Info`, the default, which sets its icon and the icon's color. |
 | `icon(Icon::..)`, `icon_color(Color::..)` | An icon, and its color, in place of the status's. |
-| `color(Color::Info)` | A background tinted in one of the panel's colors, which a notification otherwise lacks, so that a toast that matters stands out of the stack. |
-| `duration(duration)` | How long the toast shows before it closes itself, in place of the panel's usual time. |
+| `color(Color::Info)` | A background tinted in one of the panel's colors, which a notification otherwise lacks, so that a toast that matters stands out from the stack. |
+| `duration(duration)` | How long the toast shows before it closes on its own, in place of the panel's usual time. |
 | `persistent()` | A toast that stays until the user dismisses it, as The Forge's "Published." toast from Publish does, with its "View post" link. |
 | `actions([..])` | [Actions](#notification-actions) under the body: links, and runs of record actions. |
 
-`body` and `markdown_body` replace each other, so whichever comes last wins.
+`body` and `markdown_body` replace one another, so whichever comes last wins.
 
-An action's result is one of three ways for a notification to reach the user. `send()` shows it as a toast from anywhere in a request (see [Toasts](#toasts)). `send_to_database(&user).await` stores it among the user's [database notifications](panel.md#database-notifications), where the drawer shows it as a toast would, with its Markdown body and its actions; The Forge stores one to tell a contributor that an editor published their post.
+An action's result is one of three ways in which a notification reaches the user. `send()` shows it as a toast from anywhere in a request (see [Toasts](#toasts)). `send_to_database(&user).await` stores it among the user's [database notifications](panel.md#database-notifications), whose drawer shows it as a toast would, with its Markdown body and its actions; The Forge stores one to tell a contributor that an editor published their post.
 
 ### Toasts
 
-A response can carry several toasts, of which an action's result is one. `Notification::send()` adds a toast to the page the response leads to, from anywhere in the request: a resource's hook, a listener, a schema page's `submit`. The page shows every toast the request sent, in the order they were sent, so a hook's toast appears beside the save's own. After The Forge's subscribers' `after_create` hook has mailed a pending reader the link that confirms their address, it tells the community team so, beside the create's "Created.":
+A response can carry several toasts, and an action's result is only one of them. `Notification::send()` adds a toast to the page that the response leads to, from anywhere in the request: a resource's hook, a listener, a schema page's `submit`. The page shows all the toasts that the request sent, in the order in which they were sent, so a hook's toast appears beside the save's own. Once The Forge's subscribers' `after_create` hook has mailed a pending reader the link that confirms their address, it tells the community team so, beside the create's "Created.":
 
 ```rust
 # use app::*;
@@ -1023,25 +1040,25 @@ fn tell_the_team(subscriber: &Subscriber) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-`send` shows a toast only when the request's response leads to a page. Elsewhere, such as in a queued import's job, which runs the resource's hooks row by row, no page would show it, so `send` does nothing. A notification whose actions fail the check of their URLs fails to send, and shows nothing.
+`send` shows a toast only when the request's response leads to a page. Anywhere else, such as in a queued import's job, which runs the resource's hooks one row after another, no page would show it, so `send` does nothing. A notification whose actions fail the check of their URLs fails to send, and shows nothing.
 
-The toasts stack where the panel's `notifications_position` puts them (see [Errors and breadcrumbs](panel.md#errors-and-breadcrumbs)). The application's own React components add to that stack with `toast` from `@halogenhq/react`, which takes a notification's shape, as in `toast({ status: 'success', title: 'Rescheduled' })` (see [React components](plugins.md#react-components)).
+The toasts stack where the panel's `notifications_position` places them (see [Errors and breadcrumbs](panel.md#errors-and-breadcrumbs)). The application's own React components add to that stack with `toast` from `@halogenhq/react`, which takes a notification's shape, as in `toast({ status: 'success', title: 'Rescheduled' })` (see [React components](plugins.md#react-components)).
 
 ### Notification actions
 
-`actions([..])` places `NotificationAction`s under a notification's body. Each starts from its label, whose kebab case is its name, and shows as a link unless `button()` or `icon_button()` says otherwise; `icon`, `color` and `tooltip` shape it as they shape any [trigger](#triggers). These methods say what it does:
+`actions([..])` puts `NotificationAction`s under a notification's body. Each starts from its label, whose kebab case is its name, and shows as a link unless `button()` or `icon_button()` says otherwise; `icon`, `color` and `tooltip` shape it as they shape any [trigger](#triggers). These methods say what it does:
 
 | Method | Does |
 |---|---|
-| `url(url)` | Opens a link, such as "View post". A URL that is neither relative nor of the `http`, `https`, `mailto` or `tel` scheme keeps the notification from sending, and the renderer leaves such an action out too. |
+| `url(url)` | Opens a link, such as "View post". A URL that is neither relative nor of the `http`, `https`, `mailto` or `tel` scheme stops the notification from sending, and the renderer leaves such an action out as well. |
 | `open_url_in_new_tab()` | Opens the link in another tab, and keeps the panel's page open. |
 | `run::<CommentResource, Approve>(&comment.id)?` | Runs a record action on a record, as the record's own trigger does, without a modal. |
-| `close()` | Closes the toast once the user picks the action. Picking a link, or an action with neither a URL nor a run, closes it regardless. |
-| `mark_as_read()`, `mark_as_unread()` | Marks a database notification read or unread once the user picks the action, before the link opens or the run is sent. |
+| `close()` | Closes the toast once the user picks the action. Picking a link, or an action with neither a URL nor a run, closes it in any case. |
+| `mark_as_read()`, `mark_as_unread()` | Marks a database notification as read or unread once the user picks the action, before the link opens or the run is sent. |
 
-`run::<R, A>(&key)` posts to the record action's own endpoint, `{panel}/{resource}/{key}/actions/{name}`, so the run goes through every step of a [record action's run](#record-actions): the resource's scope, `authorize`, `visible` and `disabled`, and the action's [rate limit](#rate-limits), and it answers with the action's toast and redirect. A user whom the action refuses on that record gets the refusal's toast, and the record stays as it was. A notification has no modal, so `A` collects no input: the compiler accepts only an action of `R` whose `type Input` is `()`. The run names `R` beside `A`, as a test's `call_action::<R, A>` does, since one action may serve several resources. `A` must be one of the actions that `R` lists, or its endpoint answers `404`. The URL comes from the panel of `R`'s users, so `run` fails when that panel isn't registered. After a run, the toast stays on the page unless the action says `close()`.
+`run::<R, A>(&key)` posts to the record action's own endpoint, `{panel}/{resource}/{key}/actions/{name}`, so the run passes every step of a [record action's run](#record-actions): the resource's scope, `authorize`, `visible` and `disabled`, and the action's [rate limit](#rate-limits), and it answers with the action's toast and redirect. A user whom the action refuses on that record gets the refusal's toast, and the record stays as it was. A notification has no modal, so `A` collects no input: the compiler takes only an action of `R` whose `type Input` is `()`. The run names `R` beside `A`, as a test's `call_action::<R, A>` does, because one action may serve several resources. `A` must be one of the actions that `R` lists, or its endpoint answers `404`. The URL comes from the panel of `R`'s users, so `run` fails when that panel isn't registered. After a run, the toast stays on the page unless the action says `close()`.
 
-A moderator who adds a comment that a reader sent by email could approve it from the toast that confirms the add, and close the toast with the same click:
+A moderator who adds a comment that a reader sent by email could approve it from the toast that confirms the addition, and close the toast with the same click:
 
 ```rust
 # use app::*;
@@ -1061,11 +1078,11 @@ fn offer_approval(comment: &Comment) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-In the drawer, a database notification's actions work as they do in a toast (see [Database notifications](panel.md#database-notifications)), and a link among them can open an action's modal on a record through the URL that [Linking to an action](#linking-to-an-action) builds.
+A database notification's actions work in the drawer as in a toast (see [Database notifications](panel.md#database-notifications)), and one of its links can open an action's modal on a record, through the URL that [Linking to an action](#linking-to-an-action) builds.
 
 ### Leaving the page
 
-A run leaves the user on the page the action ran from, unless its result sends them elsewhere:
+A run leaves the user on the page from which the action ran, unless its result sends them somewhere else:
 
 | Method | Goes |
 |---|---|
@@ -1073,18 +1090,18 @@ A run leaves the user on the page the action ran from, unless its result sends t
 | `.redirect_external(url)` | To another site, through a full page load with `inertia::location`, such as a payment provider's checkout. |
 | `.open_in_new_tab()` | Opens the redirect's URL in another tab, while the current page stays and shows the run's toast. |
 
-A full page load or another tab goes only to a URL that is relative or of the `http`, `https`, `mailto` or `tel` scheme, as a notification's links do. Any other URL, such as a `javascript:` URL that could run script in the panel, fails the run with a `500` and leaves the page as it was. A [form action](#form-actions) and a schema page's `submit` can only visit a page, so a full page load, another tab or a download fails their run with a `500` as well.
+A full page load or another tab goes only to a URL that is relative or of the `http`, `https`, `mailto` or `tel` scheme, as a notification's links do. Any other URL, such as a `javascript:` URL, which could run script in the panel, fails the run with a `500` and leaves the page as it was. A [form action](#form-actions) and a schema page's `submit` can only visit a page, so a full page load, another tab or a download fails their run with a `500` too.
 
 ### Downloads
 
-A record action whose definition calls `downloads()` answers with a file. `ActionResult::download` takes it as a `laravel::http::Download`: bytes the action already holds, through `Download::new`, or a file it writes while sending it, through `Download::stream` or `Download::try_stream`. A browser can't save a file from an Inertia visit, so the run takes two requests, as the [export](resources.md#exports-and-imports) does:
+A record action whose definition calls `downloads()` answers with a file. `ActionResult::download` takes it as a `laravel::http::Download`: bytes that the action already holds, through `Download::new`, or a file that it writes while sending it, through `Download::stream` or `Download::try_stream`. A browser can't save a file from an Inertia visit, so the run takes two requests, as the [export](#the-export-and-the-import) does:
 
-1. The trigger's request authorizes the action on the record and validates the modal's input, as any run does, then answers with a signed link to the file, which works once, within five minutes, and only for the user who ran the action.
-2. The browser follows the link and saves the file, and the page stays as it was, with the modal closed. The link's request reads the record again, authorizes the action, applies its [rate limit](#rate-limits), runs it and streams the file that `handle` returns. A download shows no toast.
+1. The trigger's request authorizes the action on the record and validates the modal's input, as every run does, then answers with a signed link to the file, which works once, within five minutes, and for the user who ran the action alone.
+2. The browser follows the link and saves the file, while the page stays as it was, with the modal closed. The link's request reads the record again, authorizes the action, applies its [rate limit](#rate-limits), runs it and streams the file that `handle` returns. A download shows no toast.
 
-A second visit to the link, a visit by another user, or one through another resource's URL answers `404`. Only the link's run counts against the rate limit and dispatches `ActionRan`. An action that answers with a file without declaring `downloads()`, or declares it and answers without one, fails its run with a `500`. Only record actions download: the panel refuses to boot when a bulk action declares `downloads()`, and the run of any other kind of action that answers with a file fails with a `500`.
+A second visit to the link, a visit by another user, or one through another resource's URL answers `404`. Only the link's run counts against the rate limit and dispatches `ActionRan`. An action that answers with a file without declaring `downloads()`, or that declares it and answers without one, fails its run with a `500`. Record actions alone download: the panel refuses to boot when a bulk action declares `downloads()`, and the run of every other kind of action that answers with a file fails with a `500`. `ExportBulkAction` saves a file of the selection without breaking that rule, because the export's own endpoint writes the file rather than a run (see [The export and the import](#the-export-and-the-import)).
 
-From the staff list, The Forge's admins download what the magazine owes a freelance writer, as a statement whose rows stream out as they are read:
+The Forge's admins download what the magazine owes a freelance writer from the staff list, as a statement whose rows stream out as they are read:
 
 ```rust
 # use app::*;
@@ -1130,11 +1147,11 @@ impl Action<StaffResource> for DownloadFeeStatement {
 # fn main() {}
 ```
 
-The statement that The Forge ships quotes every line with the `csv` crate, since a title may contain a comma.
+The statement that The Forge ships quotes each line with the `csv` crate, since a title may hold a comma.
 
 ### Partial work and data
 
-Some actions finish useful work before a later step fails, such as an issue mailed to its readers whose post to a partner's feed then fails. A success toast would hide the failure and a danger toast the work, so `ActionResult::partial(completed, incomplete)` reports the steps themselves. Each step is a label, or an `ActionStep` that also gives the reason it didn't finish. The panel shows a warning toast, never a success, titled "Done in part", whose body lists both kinds, as in "Done: Emailed the readers. Not done: Posted to the partner feed (The feed is down).". `halogen::testing` asserts that warning with `assert_partial()` (see [Testing](testing.md#actions)).
+Some actions do useful work before a later step fails, such as an issue mailed to its readers whose post to a partner's feed fails afterwards. A success toast would hide the failure, and a danger toast the work, so `ActionResult::partial(completed, incomplete)` reports the steps themselves. Each step is a label, or an `ActionStep` that also gives the reason why it didn't finish. The panel shows a warning toast, never a success, titled "Done in part", whose body lists both kinds, as in "Done: Emailed the readers. Not done: Posted to the partner feed (The feed is down).". `halogen::testing` asserts that warning with `assert_partial()` (see [Testing](testing.md#actions)).
 
 ```rust
 # use app::*;
@@ -1150,11 +1167,11 @@ fn sent() -> ActionResult {
 # fn main() {}
 ```
 
-A result can also carry the action's application data, beside its presentation: `data(value)` takes any `Serialize` value, such as the time a post went out, as in `ActionResult::success("Published.").data(post.published_at)`. The panel's toast, redirect and download never show it, while the interfaces that read a run's outcome rather than its words return it. A value that doesn't serialize fails the run with a `500`.
+A result can also carry the action's application data beside its presentation: `data(value)` takes any `Serialize` value, such as the time at which a post went out, as in `ActionResult::success("Published.").data(post.published_at)`. The panel's toast, redirect and download never show it, while the interfaces that read a run's outcome rather than its words return it. A value that doesn't serialize fails the run with a `500`.
 
 ## Bulk actions
 
-A bulk action runs on the records that the user selected in a list, one record at a time. It implements `BulkAction<R>` as a record action implements `Action<R>`, except in its `handle`, which returns `laravel::Result<()>` for its single record and takes the input by reference, since the panel validates the input once for the whole run. The resource lists it in `toolbar_actions`, on its own or in a `BulkActionGroup`, and a [relation manager](#in-a-relation-manager) lists one that implements `BulkAction` for it in its own toolbar:
+A bulk action runs on the records that the user selected in a list, one record at a time. It implements `BulkAction<R>` as a record action implements `Action<R>`, except for its `handle`, which returns `laravel::Result<()>` for its one record and takes the input by reference, since the panel validates the input once for the whole run. The resource lists it in `toolbar_actions`, alone or in a `BulkActionGroup`, and a [relation manager](#in-a-relation-manager) lists one that implements `BulkAction` for it in its own toolbar:
 
 ```rust
 # use app::*;
@@ -1197,56 +1214,56 @@ impl BulkAction<PostResource> for PublishSelected {
 # fn main() {}
 ```
 
-The panel authorizes each selected record separately. A record that `authorize` denies, `visible` hides or `disabled` disables is rejected, and the run moves on to the next. A row can be selected at all only when it allows at least one of the table's bulk actions.
+The panel authorizes each selected record on its own. A record that `authorize` denies, that `visible` hides the action on or that `disabled` disables it on is rejected, and the run goes on to the next. A row can be selected at all only when it allows at least one of the table's bulk actions.
 
-The run loads the selection 100 records at a time. On a panel that wraps its writes in transactions, every record gets a transaction of its own: the record is read again, locked and authorized again, then `handle` runs and the record dispatches `halogen::events::BulkActionRan`. A record whose run fails leaves the others written. The toast then sums the run up: a success when the action ran on every selected record, a warning when it didn't on some of them, and a danger when it ran on none.
+The run loads the selection 100 records at a time. On a panel that wraps its writes in transactions, each record gets a transaction of its own: the record is read again, locked and authorized again, then `handle` runs, and the record dispatches `halogen::events::BulkActionRan`. A record whose run fails leaves the others written. The toast then sums the run up: a success when the action ran on every selected record, a warning when it didn't on some, and a danger when it ran on none.
 
-Unless the action says otherwise, the selection stays after a run, so that another bulk action can run on the same records; `deselect_records_after_completion()` clears it. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on nothing, and a toast gives the maximum. A Precognition request to a bulk action's endpoint validates the input once, whatever the selection holds.
+The selection stays after a run, unless the action says otherwise, so another bulk action can run on the same records; `deselect_records_after_completion()` clears it. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on nothing, and a toast gives the maximum. A Precognition request to a bulk action's endpoint validates the input once, whatever the selection holds. A bulk action's modal can't hold a [file field](#file-fields), since its run takes no uploads, and it can't [download](#downloads) a file; `ExportBulkAction` writes the selection's file through the export's own dialog instead (see [The export and the import](#the-export-and-the-import)).
 
 ### The selection bar
 
-A table that has a toolbar action shows its toolbar above the rows. A bulk action there stays disabled, with the reason "Select records first.", until the user selects a row.
+A table with a toolbar action shows its toolbar above the rows. A bulk action there stays disabled, with the reason "Select records first.", until the user selects a row.
 
-From the first selected row on, the bulk actions move from the toolbar to the selection bar:
+Once a row is selected, the bulk actions move from the toolbar to the selection bar:
 
-- The bar floats over the table instead of taking room in the page, so the rows never shift as the user selects one.
-- It stays in view at the top of the table as the page scrolls, and on a phone or a touch screen it sits at the bottom of the screen, within the thumb's reach.
-- It counts the selection and offers to clear it. Once a whole page is selected, and the table allows it, it offers to select every record that the list matches. An action that [requires versions](#each-records-outcome) runs on the rows as the user saw them, and only the page's rows carry versions, so it stays disabled, with the reason "Runs on the selected rows only.", while every matching record is selected.
-- It shows up to three bulk actions as buttons. With more, it shows the first two and gathers the rest in a "More actions" menu, in the order of `toolbar_actions`, so that the actions a resource lists first stay one click away.
+- The bar floats over the table rather than taking room in the page, so the rows never shift as the user selects one.
+- As the page scrolls, it stays in view at the table's top, and on a phone or a touch screen it sits at the foot of the screen, where the thumb reaches it.
+- It counts the selection and offers to clear it. When a whole page is selected, and the table allows it, it offers to select every record that the list matches. An action that [requires versions](#each-records-outcome) runs on the rows as the user saw them, and only the page's rows carry versions, so while every matching record is selected it stays disabled, with the reason "Runs on the selected rows only."
+- It shows up to three bulk actions as buttons. With more, it shows the first two and gathers the others in a "More actions" menu, in the order of `toolbar_actions`, so that the actions that a resource lists first stay one click away.
 
-A bulk action's modal names the selection it runs on, as in "Approve (3 comments)", and the bulk delete's button counts it: "Delete 3 comments".
+A bulk action's modal names the selection that it runs on, as in "Approve (3 comments)", and the bulk delete's button counts it: "Delete 3 comments".
 
-This is how The Forge's moderators clear the comments queue from a phone: they tick the comments of a spam wave, while Approve, Mark as spam and Delete wait at the bottom of the screen as they scroll.
+The Forge's moderators clear the comments queue from a phone in this way: they tick the comments of a spam wave, while Approve, Mark as spam and Delete wait at the bottom of the screen as they scroll.
 
 ### Each record's outcome
 
-Every bulk run ends with a `BulkOutcome`, which holds one `RecordOutcome` for each selected route key, in the selection's order, with the record's title wherever the run found the record:
+Each bulk run ends with a `BulkOutcome`, which holds a `RecordOutcome` for every selected route key, in the selection's order, with the record's title wherever the run found the record:
 
 | Outcome | When |
 |---|---|
 | `Succeeded` | The action ran on the record, and its writes stay. |
 | `Rejected(reason)` | The action didn't run on it: its key is invalid or outside the resource's scope, `authorize` denied it, with the denial's message, `visible` hid it or `disabled` disabled it, the record changed since the user selected it, or `handle` returned `Err(Skip("not ready".into()).into())`. |
 | `Failed(reason)` | `handle` failed on it, and its writes rolled back: `Err(Fail("the mail server refused it".into()).into())` gives the reason, and any other error fails it without one. |
-| `NotAttempted(reason)` | The run didn't get to it, or rolled it back with the rest of an [atomic](#all-or-nothing) run that failed on another record, for that record's reason. |
+| `NotAttempted(reason)` | The run didn't reach it, or rolled it back with the rest of an [atomic](#all-or-nothing) run that failed on another record, for that record's reason. |
 
-The toast is drawn from the outcomes. Its title counts the run, as in "Publish selected: done for 1, skipped 3.", and its body groups the records that the run didn't write by outcome and reason. It names them by their titles, up to three and how many more, or counts them where the run didn't find each one: "Draft skipped: not ready. 2 skipped." Two options put a title of yours in place of the count, while the body still lists the groups under it:
+The toast is drawn from the outcomes. Its title counts the run, as in "Publish selected: done for 1, skipped 3.", and its body groups the records that the run didn't write by outcome and reason. It names them by their titles, up to three and how many more, or counts them where the run didn't find each one: "Draft skipped: not ready. 2 skipped." Two options set a title of your own in place of the count, while the body still lists the groups under it:
 
 | Method | Titles the toast |
 |---|---|
 | `success_notification_title("..")` | When the run wrote every selected record |
 | `failure_notification_title("..")` | When the run didn't write some records |
 
-The outcome also reaches the page in the flash, as `bulkOutcome`, for whatever reads a run's outcome rather than its toast. `halogen::testing` reads it with `bulk_outcome()` and asserts on one record with `assert_outcome(key, Outcome::Rejected)` (see [Testing](testing.md#actions)).
+The outcome also reaches the page in the flash, as `bulkOutcome`, for whatever reads a run's outcome rather than its toast. `halogen::testing` reads it with `bulk_outcome()`, and asserts on one record with `assert_outcome(key, Outcome::Rejected)` (see [Testing](testing.md#actions)).
 
-`requires_version()` makes a bulk action run on the selected records as the list showed them. The list's `recordVersions` prop carries the version of each row that such an action may select, the run sends back those of the selected rows, and a record whose version has changed since is rejected, before `handle`, as "changed since you selected it". A selection of every matching record carries no versions, so the run refuses it with a danger toast, and the selection bar disables the action while that selection holds.
+`requires_version()` makes a bulk action run on the selected records as the list showed them. The list's `recordVersions` prop holds the version of each row that such an action may select, the run sends back those of the selected rows, and a record whose version changed since then is rejected before `handle`, as "changed since you selected it". A selection of every matching record holds no versions, so the run refuses it with a danger toast, and the selection bar disables the action while that selection lasts.
 
-The Forge's "Publish selected" requires versions. On four posts, of which the author may publish two, one of them still a draft, it shows "Publish selected: done for 1, skipped 3." over "Draft skipped: not ready. 2 skipped.", and it skips a post that its writer rewrote after the editor selected it as "changed since you selected it".
+The Forge's "Publish selected" requires versions. Run on four posts, two of which the author may publish and one of those still a draft, it shows "Publish selected: done for 1, skipped 3." over "Draft skipped: not ready. 2 skipped.". A post that its writer rewrote after the editor selected it is skipped as "changed since you selected it".
 
 ### All or nothing
 
-`atomic()` runs a bulk action on every selected record or on none. The whole run takes one transaction, with a savepoint for each record inside it. A `Skip` rolls back its own record's writes alone, while a `Fail` or any other error rolls back the whole run: the record it came from fails, and every other record of the run, written or not yet reached, is not attempted, for the same reason. On two meetups whose second has a full lineup, the toast reads "Rust Hanoi not attempted: Rust Saigon's lineup is full. Rust Saigon failed: Rust Saigon's lineup is full." Since the action makes this promise, it takes its transaction even on a panel whose other writes run without one (see [Requests and writes](panel.md#requests-and-writes)). Only bulk actions can be atomic or title their toast, so a record action that sets `atomic()` or a notification title panics while it is listed.
+`atomic()` runs a bulk action on every selected record or on none of them. The whole run takes one transaction, with a savepoint for each record inside it. A `Skip` rolls back its own record's writes alone, while a `Fail` or any other error rolls back the whole run: the record that it came from fails, and every other record of the run, written or not reached yet, is not attempted, for the same reason. On two meetups, the second of which has a full lineup, the toast reads "Rust Hanoi not attempted: Rust Saigon's lineup is full. Rust Saigon failed: Rust Saigon's lineup is full." Because the action makes this promise, it takes its transaction even on a panel whose other writes run without one (see [Requests and writes](panel.md#requests-and-writes)). Only bulk actions can be atomic or title their toast, so a record action that sets `atomic()` or a notification title panics while it is listed.
 
-A touring speaker joins all of The Forge's selected meetups or none of them, since a tour is announced as a whole. A meetup whose lineup the speakers would push past eight fails the whole run:
+A touring speaker joins every selected meetup of The Forge's or none of them, since a tour is announced as a whole. A meetup whose lineup the speakers would push past eight fails the whole run:
 
 ```rust
 # use app::*;
@@ -1291,11 +1308,11 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
 
 ### Collection actions
 
-A bulk collection action handles the selected records together, in one call, such as a single email to every selected reader. It implements `BulkCollectionAction<R>`, and a resource lists it with `add_collection::<A>()`, in its toolbar or in a `BulkActionGroup`. Its `handle` receives every selected record that the user may run it on, and returns an `ActionResult`, whose toast and redirect replace the panel's count; when the result shows no toast of its own, the toast counts the records.
+A bulk collection action handles the selected records together, in a single call, such as one email to every selected reader. It implements `BulkCollectionAction<R>`, and a resource lists it with `add_collection::<A>()`, in its toolbar or in a `BulkActionGroup`. Its `handle` receives every selected record on which the user may run it, and returns an `ActionResult`, whose toast and redirect take the place of the panel's count; when the result shows no toast of its own, the toast counts the records.
 
-The panel authorizes each record as for a bulk action, under the same limit on the selection. It then reads the allowed records again, locks them, authorizes them again and calls `handle` once, inside one transaction when the panel wraps its writes in them. Each record dispatches `BulkActionRan` with what `handle` changed in it, and an error from `handle` within that transaction rolls every record back. A collection action already runs once for the whole selection, so one that sets `atomic()` panics while it is listed. `halogen::testing` runs one on the records whose route keys it gets, as in `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([reader.id], input)` (see [Testing](testing.md#actions)).
+The panel authorizes each record as for a bulk action, within the same limit on the selection. It then reads the allowed records again, locks them, authorizes them again and calls `handle` once, inside one transaction when the panel wraps its writes in them. Each record dispatches `BulkActionRan` with what `handle` changed in it, and an error from `handle` within that transaction rolls every record back. A collection action already runs once for the whole selection, so one that sets `atomic()` panics while it is listed. `halogen::testing` runs one on the records whose route keys it receives, as in `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([reader.id], input)` (see [Testing](testing.md#actions)).
 
-The Forge's community team writes to the selected readers in one go, with a single email that has them all as blind copies:
+The Forge's community team writes to the selected readers in one go, with a single email that holds them all as blind copies:
 
 ```rust
 # use app::*;
@@ -1352,11 +1369,11 @@ impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
 
 ### Actions that read the selection
 
-A record action can also read the rows the user selected, for work that carries something from one record to others, such as copying a post's category to the posts selected beside it. `access_selected_records(CopyCategoryInput::posts)` names a field of the input, a `Vec` of the model's route key type, which receives the selected rows' keys whenever the action runs from a row. A field of any other type fails to compile.
+A record action can read the rows that the user selected too, for work that carries something from one record to others, such as copying a post's category to the posts selected beside it. `access_selected_records(CopyCategoryInput::posts)` names a field of the input, a `Vec` of the model's route key type, which receives the keys of the selected rows whenever the action runs from a row. A field of any other type fails to compile.
 
-The run keeps only the keys of records within the resource's `query` scope, and answers `422` for a list longer than the table's `max_selectable_records`. A page's header has no selection, so there the field is empty. In a row, an action that reads the selection stays disabled, with the reason "Select records first.", until the user selects some rows.
+The run drops every key outside the resource's `query` scope, and answers `422` when the list is longer than the table's `max_selectable_records`. A page's header has no selection, so the field arrives empty there. In a row, an action that reads the selection is disabled, with the reason "Select records first.", until the user selects some rows.
 
-Selecting a record authorizes nothing on it, so `handle` must check the policy on every record it writes. For such an action, [`selectable()`](columns.md#rows-and-selection) gives checkboxes to a table whose records no bulk action could select. The Forge's editors move a series to another section by selecting its posts and copying the category of one of them:
+Selecting a record authorizes nothing on it, so `handle` must ask the policy about every record that it writes. For such an action, [`selectable()`](columns.md#rows-and-selection) gives checkboxes to a table whose records no bulk action could select. The Forge's editors move a series to another section by selecting its posts and copying the category of one of them:
 
 ```rust
 # use app::*;
@@ -1438,15 +1455,15 @@ impl Action<PostResource> for CopyCategoryToSelected {
 # fn main() {}
 ```
 
-A test passes `halogen::testing` the selection in the input's field: `call_action::<PostResource, CopyCategoryToSelected>(&post.id, CopyCategoryInput { posts: vec![2, 3] })` (see [Testing](testing.md#actions)).
+A test hands `halogen::testing` the selection in the input's field: `call_action::<PostResource, CopyCategoryToSelected>(&post.id, CopyCategoryInput { posts: vec![2, 3] })` (see [Testing](testing.md#actions)).
 
 ## Resource actions
 
-A resource action works on no record. It acts for the resource as a whole, such as pulling a partner's feed into the posts, and implements `ResourceAction<R>`. Its `authorize` and `handle` take only the user, and its `definition` is an `ActionDefinition<(), I>`, whose `visible` and `disabled` closures receive `&()`.
+A resource action works on no record. It acts for the resource as a whole, such as pulling a partner's feed into the posts, and implements `ResourceAction<R>`. Its `authorize` and `handle` take the user alone, and its `definition` is an `ActionDefinition<(), I>`, whose `visible` and `disabled` closures receive `&()`.
 
-A resource places it with `add_resource_action::<A>()`, in the header of any of its pages, the list, create, edit and View pages alike, or in its table's toolbar, where it runs straight away instead of waiting for a selection; the list's [empty state](#elsewhere-on-the-resources-pages) can offer one of the list's header actions too. It runs at `{resource}/actions/{name}`, under its own `authorize`. A user it denies doesn't see it, unless it shows the denial as [When the policy denies](#when-the-policy-denies) describes, and a request that runs it anyway answers `403`. Its modal's relationship selects offer the records that the resource's form offers, as a record action's do.
+A resource places one with `add_resource_action::<A>()`, in the header of any of its pages, list, create, edit and View alike, or in its table's toolbar, where it runs at once rather than waiting for a selection; the list's [empty state](#elsewhere-on-the-resources-pages) can offer one of the list's header actions as well. It runs at `{resource}/actions/{name}`, under its own `authorize`. A user whom it denies doesn't see it, unless it shows the denial as [When the policy denies](#when-the-policy-denies) describes, and a request that runs it anyway answers `403`. Its modal's relationship selects offer the records that the resource's form offers, as a record action's do, and its [file fields](#file-fields) upload for it.
 
-A resource action locks no record, so its `handle` opens a transaction itself when its writes need one. The run dispatches no write event of its own, while the models it writes dispatch theirs. The Forge's editors pull the syndication partners' feed into the posts from the list's header, next to the import of the spreadsheet that some partners send instead, and export what the list selects from the toolbar:
+A resource action locks no record, so its `handle` opens a transaction itself when its writes need one. The run dispatches no write event of its own, while the models that it writes dispatch theirs. The Forge's editors pull the syndication partners' feed into the posts from the list's header, beside the import of the spreadsheet that some partners send instead, and export what the list selects from the toolbar:
 
 ```rust
 # use app::*;
@@ -1549,17 +1566,17 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
 # fn main() {}
 ```
 
-Whether it sits in the header or in the toolbar, the export downloads the records that the list's search, filters, tab and sort select. `ExportBulkAction`, a bulk action, exports the selected rows instead (see [Built-in actions](#built-in-actions)). `halogen::testing` runs a resource action with `call_resource_action::<PostResource, SyncPartnerFeed>(())`, and `assert_header_action_visible` finds it in the header of any of the resource's pages (see [Testing](testing.md#actions)).
+The export and the import stand where resource actions do, in the header or the toolbar, though they are the panel's own (see [The export and the import](#the-export-and-the-import)). `halogen::testing` runs a resource action with `call_resource_action::<PostResource, SyncPartnerFeed>(())`, and `assert_header_action_visible` finds it in the header of any of the resource's pages (see [Testing](testing.md#actions)).
 
 ## Page actions
 
-A page action works on no record. It runs from the header of one of the panel's own pages: a [schema page](panel.md#schema-pages), which Halogen draws from its form, or a [custom page](plugins.md#custom-pages), whose content a component of an asset module renders. It implements `PageAction<P>` for its page `P`, of either kind. Its `authorize` and `handle` take only the user, and its `definition` is an `ActionDefinition<(), I>`, whose `visible` and `disabled` closures receive `&()`. The page lists it in `fn header_actions(actions: PageActions<Self>) -> PageActions<Self>`, as `actions.add::<PurgeCache>()`, and an action that belongs to another page fails to compile there.
+A page action works on no record either. It runs from the header of one of the panel's own pages: a [schema page](panel.md#schema-pages), which Halogen draws from its form, a [custom page](plugins.md#custom-pages), whose content a component of an asset module renders, or a [dashboard](panel.md#dashboards), above its widgets. It implements `PageAction<P>` for its page `P`, of any of these kinds. Its `authorize` and `handle` take the user alone, and its `definition` is an `ActionDefinition<(), I>`, whose `visible` and `disabled` closures receive `&()`. The page lists it in `fn header_actions(actions: PageActions<Self>) -> PageActions<Self>`, as `actions.add::<PurgeCache>()`, and an action that belongs to another page fails to compile there.
 
-A page action's modal collects input as a record action's does, as The Forge's "Invite staff" collects a repeater of colleagues in a slide-over. A relationship select needs a resource's form, so the modal can't hold one, and a page that lists an action whose modal holds one panics while it does.
+A page action's modal collects input as a record action's does, as The Forge's "Invite staff" collects a repeater of colleagues in a slide-over, and its [file fields](#file-fields) upload for it. A relationship select needs a resource's form, so the modal can't hold one, and a page that lists an action whose modal holds one panics while listing it.
 
-The page receives its header's actions as the user may see them. It leaves out an action that `visible` hides, and one that `authorize` denies unless the action [shows the denial](#when-the-policy-denies), and it shows one that `disabled` disables as disabled. An action runs at `POST {panel}/{slug}/actions/{name}`, first under the page's own authorization, then under the action's `authorize`, `visible` and `disabled`. A name the page doesn't list answers `404`, and an action that is denied, hidden or disabled answers `403`, since the page never sends such a request. Its modal, its Precognition requests, its [rate limit](#rate-limits) and its result work as for every other action.
+The page receives its header's actions as the user may see them. It leaves out an action that `visible` hides, and one that `authorize` denies unless the action [shows the denial](#when-the-policy-denies), and it shows one that `disabled` disables as disabled. An action runs at `POST {panel}/{slug}/actions/{name}`, first under the page's own authorization, then under the action's `authorize`, `visible` and `disabled`. A name that the page doesn't list answers `404`, and an action that is denied, hidden or disabled answers `403`, since the page never sends such a request. Its modal, its Precognition requests, its [rate limit](#rate-limits) and its result work as they do for every other action.
 
-After a correction, The Forge's Settings page purges the website's cache once the editor confirms:
+Once a correction is in, The Forge's Settings page purges the website's cache, after the editor confirms:
 
 ```rust
 # use app::*;
@@ -1602,21 +1619,21 @@ impl PageAction<SettingsPage> for PurgeCache {
 # fn main() {}
 ```
 
-The policy method of a schema page's `#[halogen::page(policy = ..)]` authorizes the page. Settings' actions therefore run only for users who may open Settings, and among them only for the users whom each action's `authorize` allows.
+The policy method of a schema page's `#[halogen::page(policy = ..)]` authorizes the page. Settings' actions therefore run only for the users who may open Settings, and among those only for the users whom each action's `authorize` allows. A dashboard's `authorize` plays the same part for its header's actions: The Forge's Audience dashboard offers "Remove bounced readers", which takes the readers whose address bounced off the mailing list, to the users who may open the dashboard.
 
 ### On a custom page
 
-A custom page's header belongs to the panel, not to the page's component. `CustomPage::header_actions` lists the page's actions, none unless it adds some, with the same `PageActions<Self>` and `PageAction<P>` types as a schema page, so an action moves between the two kinds of page by naming the other page type. The page's props carry the actions as `headerActions`, as the user may see them. The panel's renderer draws them in its layout's header, beside the page's title, with its own action components, whatever renders the content: a component written for the renderer and a [custom element](plugins.md#custom-elements) get the same header, and an element adds nothing to it.
+A custom page's header belongs to the panel rather than to the page's component. `CustomPage::header_actions` lists the page's actions, none unless it adds some, with the same `PageActions<Self>` and `PageAction<P>` types as a schema page, so an action moves from one kind of page to the other by naming the other page type. The page's props carry the actions as `headerActions`, as the user may see them. The panel's renderer draws them in its layout's header, beside the page's title, with its own action components, whatever renders the content: a component written for the renderer and a [custom element](plugins.md#custom-elements) get the same header, and an element adds nothing to it.
 
-The page's `authorize` stands in for a schema page's policy. For a user it refuses, a run answers `403` with the denial's message, before the action's own `authorize` is asked. The boot checks a custom page's actions as it checks a schema page's: their labels, and their [key bindings](#key-bindings) against one another and against the panel's own.
+The page's `authorize` takes the place of a schema page's policy. For a user whom it refuses, a run answers `403` with the refusal's message, before the action's own `authorize` is asked. The boot checks a custom page's actions as it checks a schema page's: their labels, and their [key bindings](#key-bindings) against one another and against the panel's own.
 
-`laravel make:halogen-action ShareCalendar --page Calendar --input` writes a page action of the custom page `CalendarPage`, whose `authorize` calls `CalendarPage::authorize(user)`, and its test, which runs it through `call_page_action::<CalendarPage, ShareCalendar>(..)` (see [Testing](testing.md#custom-pages)). For a schema page, the generated `authorize` asks the page's policy method instead.
+`laravel make:halogen-action ShareCalendar --page Calendar --input` writes a page action of the custom page `CalendarPage`, whose `authorize` calls `CalendarPage::authorize(user)`, with its test, which runs it through `call_page_action::<CalendarPage, ShareCalendar>(..)` (see [Testing](testing.md#custom-pages)). For a schema page, the generated `authorize` asks the page's policy method instead.
 
 ## User menu actions
 
-A user menu action works on no record, for the user who is logged in. It runs from the [user menu](panel.md#the-user-menu), at `{panel}/user-menu/actions/{name}`, and implements `UserMenuAction<User>` for the panel's user type, much as a page action implements `PageAction<P>`. The panel adds it with `user_menu_items([MenuItem::action::<ClearMyDrafts>()])`, and a user whom `authorize` denies doesn't see it.
+A user menu action works on no record, on behalf of the logged-in user. It implements `UserMenuAction<User>` for the panel's user type, as a page action implements `PageAction<P>`, and runs from the [user menu](panel.md#the-user-menu), at `{panel}/user-menu/actions/{name}`. The panel adds it with `user_menu_items([MenuItem::action::<ClearMyDrafts>()])`, and hides it from a user whom `authorize` denies.
 
-An action with neither a modal nor a confirmation runs the moment the user picks it, while any other first shows its modal. The menu belongs to no resource, so that modal holds no relationship select. The Forge's writers clear their drafts once they confirm:
+An action with neither a modal nor a confirmation runs as soon as the user picks it, while any other shows its modal first. The menu belongs to no resource, so that modal holds no relationship select, and its run takes no uploads, so it holds no [file field](#file-fields) either. The Forge's writers clear their drafts once they confirm:
 
 ```rust
 # use app::*;
@@ -1666,16 +1683,16 @@ impl UserMenuAction<User> for ClearMyDrafts {
 
 ## URL actions
 
-A `UrlAction` opens a page rather than running on the server, so it needs no type, no handler and no endpoint of its own. Its name is its label in kebab case.
+A `UrlAction` opens a page instead of running on the server, so it needs no type, no handler and no endpoint of its own. Its name is its label in kebab case.
 
-- `url(|post| ..)` gives each record's URL, or `None`, which hides the action on that record. `visible` can hide it on further records.
-- `open_url_in_new_tab()` opens the page in another tab, and leaves the panel's tab where it is.
-- It opens a URL only when it is relative or of the `http`, `https`, `mailto` or `tel` scheme. Any other URL hides the action, since a `javascript:` URL could run script in the panel.
-- It takes the [trigger](#triggers) options. `add_url` lists it in a row or in the edit or View page's header, on its own or in a group, and an entry's `suffix_url_action` shows it after the entry's value on the View page (see [Elsewhere on the resource's pages](#elsewhere-on-the-resources-pages)).
+- `url(|post| ..)` gives each record's URL, or `None`, which hides the action on that record. `visible` can hide it on more records.
+- `open_url_in_new_tab()` opens the page in another tab, leaving the panel's tab as it was.
+- It opens a URL only when that URL is relative or of the `http`, `https`, `mailto` or `tel` scheme. Any other URL hides the action, since a `javascript:` URL could run script in the panel.
+- It takes the [trigger](#triggers) options. `add_url` lists it in a row or in the edit or View page's header, alone or in a group, and an entry's `suffix_url_action` shows it after the entry's value on the View page (see [Elsewhere on the resource's pages](#elsewhere-on-the-resources-pages)).
 
-Since a URL action writes nothing, it has no `authorize`, and every user who sees its place sees the action. Link only to pages that those users may see, and let the page refuse anyone else.
+A URL action writes nothing, so it has no `authorize`, and every user who sees its place sees the action. Link only to pages that those users may see, and let the page refuse anyone else.
 
-A syndicated post links to where it first appeared:
+A syndicated post links back to the place where it first ran:
 
 ```rust
 # use app::*;
@@ -1720,13 +1737,13 @@ impl PostResource {
 # fn main() {}
 ```
 
-A URL action can also open another resource's create page with its form filled in, through that resource's `create_url_with` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)). The View page of a Forge post has "Add comment", which opens the comment form on the post for a reader's comment that came in by email: `UrlAction::new("Add comment").url(|post: &Post| CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id)).ok())`.
+A URL action can also open another resource's create page with its form filled in, through that resource's `create_url_with` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)). A Forge post's View page has "Add comment", which opens the comment form on the post, for a reader's comment that arrived by email: `UrlAction::new("Add comment").url(|post: &Post| CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id)).ok())`.
 
 ## Form actions
 
-A form action runs inside a form, on the state the browser holds before the user saves. It implements `FormAction<M>` for the form's model, or for a schema page's data. Its `handle` changes the form through a `FormState<M>`, as a [live field's](fields.md#live-fields) `after_state_updated` does: the page shows the values it sets as though the user had typed them, and the save validates and writes them with the rest of the form. The action itself writes nothing.
+A form action runs inside a form, on the state that the browser holds before the user saves. It implements `FormAction<M>` for the form's model, or for a schema page's data. Its `handle` changes the form through a `FormState<M>`, as a [live field's](fields.md#live-fields) `after_state_updated` does: the page shows the values that it sets as though the user had typed them, and the save validates and writes them with the rest of the form. The action writes nothing itself.
 
-A form shows a form action in one of these places:
+These are the places in a form that show a form action:
 
 | Method | Shows the action |
 |---|---|
@@ -1737,9 +1754,9 @@ A form shows a form action in one of these places:
 | `Section::footer_actions(Actions::new().add::<A>())` | Under a section's components. A footer can hold the built-in [`SaveSectionAction`](#built-in-actions) instead, as `footer_actions([SaveSectionAction])`. |
 | `Callout::footer_actions(..)`, `Callout::control_actions(..)` | Under a callout's description, or at the end of its heading's row. |
 
-An action on a field shows while its field shows, and one in a layout while its layout shows. A `halogen::form::Actions` row spans the grid's columns unless `column_span` says otherwise, and a layout that hides its components hides their rows of actions, and its own header and footer actions, with them.
+An action on a field shows while its field shows, and one in a layout while its layout shows. A `halogen::form::Actions` row spans the grid's columns unless `column_span` says otherwise, and a layout that hides its components hides their rows of actions with them, and its own header and footer actions too.
 
-The Forge places form actions wherever the work belongs. The venue form has "Locate on map" in a row under the address: it asks OpenStreetMap for the address's coordinates through `laravel::http::client` and pins them on the map field below. The Settings page has "Send a test email" beside the contact address, which writes to the address as the form holds it, before the editor saves it. The post form's "Publishing" section has "Publish now" in its header, a link that turns the post's Published toggle on and sets its publishing time to the current moment, for the editors whom `PostPolicy::publish_posts` allows. An online meetup's form shows a callout about the stream's recording, with "Test stream" under it, which checks that the stream answers at its address before the organiser shares it:
+The Forge places form actions wherever the work belongs. The venue form has "Locate on map" in a row under the address: it asks OpenStreetMap for the address's coordinates through `laravel::http::client` and pins them on the map field below. The Settings page has "Send a test email" beside the contact address, which writes to the address as the form holds it, before the editor saves it. The post form's "Publishing" section has "Publish now" in its header, a link that switches the post's Published toggle on and sets its publishing time to the current moment, for the editors whom `PostPolicy::publish_posts` allows. An online meetup's form shows a callout about the stream's recording, with "Test stream" under it, which checks that the stream answers at its address before the organiser shares it:
 
 ```rust
 # use app::*;
@@ -1761,9 +1778,9 @@ fn stream(form: Form<Meetup>) -> Form<Meetup> {
 # fn main() {}
 ```
 
-`definition` builds an `ActionDefinition<(), ()>`, whose `visible` and `disabled` closures receive `&()`. A form action has no modal of its own, only a confirmation, which `requires_confirmation`, `modal_heading` and `modal_description` shape as for a record action: unless set, its heading and its button name the action, and its description asks whether to go on. A definition with fields, a `fill`, footer actions or key bindings panics while the form is built. `type User` is the panel's user type, which the panel checks at boot. `authorize` receives the edit page's record, or `None` on a create page and on a schema page.
+A form action's `definition` builds an `ActionDefinition<(), ()>`, whose `visible` and `disabled` closures receive `&()`. It has no modal, only a confirmation, which `requires_confirmation`, `modal_heading` and `modal_description` shape as they do for a record action: unless they are set, the heading and the button name the action, and the description asks whether to go on. A definition with fields, a `fill`, footer actions or key bindings panics while the form is built. `type User` is the panel's user type, which the boot checks. `authorize` receives the record of the edit page, or `None` on a create page and on a schema page.
 
-Beside the API token's field, The Forge's admins rotate a departing writer's token once they confirm, and copy a colleague's token to hand it over:
+Next to the API token's field, The Forge's admins rotate the token of a writer who leaves, once they confirm, and copy a colleague's token to hand it over:
 
 ```rust
 # use app::*;
@@ -1823,49 +1840,49 @@ impl StaffResource {
 # fn main() {}
 ```
 
-The action can set only a field that the user may change, so the token's field is writable for the admins who see it, and `min_length` holds a hand-typed token to a generated one's length.
+The action can set only a field that the user may change, so the token's field is writable for the admins who see it, and `min_length` holds a token typed by hand to a generated one's length.
 
-`handle` returns an `ActionResult`. Its toast shows on the page, its `redirect` leaves the page as a link would, and `ActionResult::none()` shows nothing, since the changed fields speak for themselves. A client error from `handle` shows its message in a danger toast, as `laravel::abort_with(422, "Enter the address and the city first.")` does when "Locate on map" has no address to look up. A validation error shows its first message the same way, such as the test email's check of the address with `laravel::validation::Rules`. Either way, the form keeps what the user entered.
+`handle` returns an `ActionResult`. Its toast shows on the page, its `redirect` leaves the page as a link would, and `ActionResult::none()` shows nothing, since the changed fields speak for themselves. A client error from `handle` shows its message in a danger toast, as `laravel::abort_with(422, "Enter the address and the city first.")` does when "Locate on map" has no address to look up. A validation error shows its first message in the same way, such as the test email's check of the address with `laravel::validation::Rules`. Either way, the form keeps what the user entered.
 
 ### Where a form runs its actions
 
-Two kinds of form run form actions. A resource's create and edit pages run their form's at `{panel}/{resource}/form-actions/{name}`, and a schema page with a `submit` runs its form's at `{panel}/{page}/form-actions/{name}`. Any other form refuses them:
+Two kinds of form run form actions. A resource's create and edit pages run their form's at `{panel}/{resource}/form-actions/{name}`, and a schema page with a `submit` runs its form's at `{panel}/{page}/form-actions/{name}`. Every other form refuses them:
 
-- one in an action's modal, in a relation manager's form, in the dashboard's filters, or on a schema page without `submit`, whose form is read-only, keeps the panel from booting;
-- one inside an item of a repeater or a builder panics while the form is built;
-- a form that holds two form actions of one name keeps the panel from booting.
+- one in an action's modal, in a relation manager's form, in a dashboard's filters, or on a schema page without `submit`, whose form is read-only, keeps the panel from booting;
+- one in a repeater's or a builder's item panics while the form is built;
+- two form actions of the same name in one form keep the panel from booting.
 
-The page's `formActions` prop says how each action stands for the user. It hides an action that `authorize` denies, unless `authorization_tooltip()` or `authorization_notification()` shows it with the denial's message (see [When the policy denies](#when-the-policy-denies)).
+The page's `formActions` prop gives each action's state for the user. An action that `authorize` denies is hidden there, unless `authorization_tooltip()` or `authorization_notification()` shows it with the denial's message (see [When the policy denies](#when-the-policy-denies)).
 
-A run sends the form's state, and is authorized as the page's save is: by the policy's `create`, by its `update` of the record within the resource's query scope, or by the schema page's policy. The run is then checked against how the page shows the action: one the page doesn't show answers `404`, and one that is hidden, disabled or denied answers `403`. `handle` reads only the fields that the page shows the user, and its values reach only the fields that the user may change.
+A run sends the form's state, and is authorized as the page's save is: by the policy's `create`, by its `update` of the record within the resource's query scope, or by the schema page's policy. The run is then checked against the way the page shows the action: one that the page doesn't show answers `404`, and one that is hidden, disabled or denied answers `403`. `handle` reads only the fields that the page shows the user, and its values reach only the fields that the user may change.
 
-One action runs at a time, never during a save, and its trigger shows a spinner while it runs. A field that the user edits during the run keeps what they typed, as it does while a live field answers.
+Form actions run one at a time and never during a save, with a spinner on the trigger while they run. A field that the user edits meanwhile keeps what they typed, as it does while a live field answers.
 
 ### Client actions
 
-A `ClientAction<M>` runs wholly in the browser, without a request: a typed change to the form's state, never script. It needs no `authorize`, since nothing it does reaches the server before the user saves, and the save validates its values as it validates any others.
+A `ClientAction<M>` runs entirely in the browser, without a request: a typed change to the form's state, never script. It needs no `authorize`, since nothing that it does reaches the server before the user saves, and the save validates its values as it validates all the others.
 
 | Action | Does |
 |---|---|
 | `ClientAction::set(label, column, from, using)` | Sets a text field from another, as `derive_from` does, with `Derive::Slug`, `Derive::Copy` or `Derive::Lowercase`, as though the user typed it. It shows disabled where the user can't change the field, and doesn't show on the View page. |
 | `ClientAction::copy(label, column)` | Copies the field's value to the clipboard and confirms it with a toast. |
 
-A field shows a client action with `hint_client_action`, a `TextInput` also with `prefix_client_action` and `suffix_client_action`, and a row of actions, a section's included, with `Actions::add_client`. The action's name is its label in kebab case, and its trigger takes `icon`, `color`, `tooltip`, `button()`, `link()` and `icon_button()`. A Forge category's slug follows its name until the editor edits the slug, and after a rename "Generate from name" derives it again: `TextInput::new(Category::slug).derive_from(Category::name, Derive::Slug).hint_client_action(ClientAction::set("Generate from name", Category::slug, Category::name, Derive::Slug))`.
+A field shows a client action with `hint_client_action`, a `TextInput` also with `prefix_client_action` and `suffix_client_action`, and a row of actions, a section's included, with `Actions::add_client`. The action's name is its label in kebab case, and its trigger takes `icon`, `color`, `tooltip`, `button()`, `link()` and `icon_button()`. A Forge category's slug follows its name until the editor edits the slug, and after a rename, "Generate from name" derives it again: `TextInput::new(Category::slug).derive_from(Category::name, Derive::Slug).hint_client_action(ClientAction::set("Generate from name", Category::slug, Category::name, Derive::Slug))`.
 
 ## Rate limits
 
-`rate_limit(5)` allows each user five runs of an action a minute, counted by the framework's rate limiter in the default cache store. `rate_limit_with(Limit::per_day(3))` takes any `laravel::rate_limit::Limit`, whose attempts come back one at a time over its period. A run beyond the limit doesn't take place: it answers `429`, with a toast that says when to try again.
+`rate_limit(5)` lets each user run an action five times a minute, counted by the framework's rate limiter in the default cache store. `rate_limit_with(Limit::per_day(3))` takes any `laravel::rate_limit::Limit`, whose attempts return one at a time over its period. A run past the limit doesn't happen: it answers `429`, with a toast that says when to try again.
 
-`rate_limited_notification(|wait| ..)` words that toast from the `laravel::time::ExactDuration` that remains until the next attempt. It requires `rate_limit` or `rate_limit_with` before it: a definition that sets it without a limit panics while it is built, and so does one with `rate_limit(0)`.
+`rate_limited_notification(|wait| ..)` words that toast from the `laravel::time::ExactDuration` left until the next attempt. It needs `rate_limit` or `rate_limit_with` before it: a definition that sets it without a limit panics while it is built, and so does one with `rate_limit(0)`.
 
-The kinds of action count their runs differently:
+Each kind of action counts its runs in its own way:
 
-- A record action and a form action count each user's runs on each record: Change author's `rate_limit(5)` lets an editor hand over five different posts a minute, or the same post five times. A toast's [run](#notification-actions) shares its count with the record's own trigger.
-- A bulk action counts each user's runs of it, whichever records are selected.
-- A resource action, a page action and a user menu action count each user's runs of the action, having no record to count by.
-- A download counts the run of its link, which is what runs the action, and a Precognition request counts nothing.
+- A record action and a form action count each user's runs per record: Change author's `rate_limit(5)` lets an editor hand over five different posts a minute, or one post five times. A toast's [run](#notification-actions) counts with the record's own trigger.
+- A bulk action counts each user's runs of it, whatever records are selected.
+- A resource action, a page action and a user menu action count each user's runs of the action, since they have no record to count by.
+- A download counts the request to its link, since that request runs the action, and a Precognition request counts for nothing.
 
-The form action beside the Settings page's contact address lets The Forge's editors send five test emails an hour at most, so that no mail provider takes the magazine for a spammer:
+The form action beside the Settings page's contact address lets The Forge's editors send at most five test emails an hour, so that no mail provider takes the magazine for a spammer:
 
 ```rust
 # use app::*;
@@ -1900,38 +1917,57 @@ fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> 
 
 ## Built-in actions
 
-Halogen's own actions are types too. `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` adjusts one, and `halogen::testing` runs them as it runs the application's (see [Testing](testing.md#actions)). An action of yours can't take a built-in action's name.
+Halogen's own actions are types as well. `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` adjusts one, and `halogen::testing` runs them as it runs the application's (see [Testing](testing.md#actions)). No action of yours can take a built-in action's name.
 
 | Action | Where | Does |
 |---|---|---|
 | `EditAction` | Rows, the View page's header, a relation manager's rows | Opens the record's edit page for a user whom the policy's `update` allows, or a relation manager's edit modal. |
-| `ViewAction` | Rows, the edit page's header, a relation manager's rows | Opens the record's View page for a user whom the policy's `view` allows, or, with `in_modal()`, shows the record in a modal over the list. In a relation manager, it shows the record read-only in a modal of the manager's form. Only `ViewAction` opens in a modal, so any other action that sets `in_modal()` panics while it is listed. |
+| `ViewAction` | Rows, the edit page's header, a relation manager's rows | Opens the record's View page for a user whom the policy's `view` allows, or, with `in_modal()`, shows the record in a modal over the list. In a relation manager, it shows the record read-only in a modal of the manager's form. `ViewAction` alone opens in a modal, so any other action that sets `in_modal()` panics while it is listed. |
 | `DeleteAction` | Rows, the edit page's header, a relation manager's rows | Deletes the record once the policy's `delete` allows it and the user confirms in a modal that names the record, then goes to the list. From a row, it returns to the list with its search, filters and page. |
 | `ReplicateAction` | Rows, the edit and View pages' headers | Copies the record through the resource's form, once the policy's `create` allows it and the user confirms (see [Copying a record](#copying-a-record)). |
 | `DeleteBulkAction` | The toolbar, a relation manager's toolbar | Deletes each selected record that the policy's `delete` allows, once the user confirms how many will go, and clears the selection. |
 | `SaveSectionAction` | A form section's `footer_actions`, on the edit page | Saves the section's fields alone, through the page's own save, and leaves the changes to the other fields unsaved in the form (see [Saving a section alone](fields.md#saving-a-section-alone)). |
-| The export, `add_export()` | The list's header or the toolbar | Opens the export's dialog, which says how many records the file holds and offers the columns and the kinds of file that the resource's `fn export` configures, then downloads the records that the list's search, filters, tab and sort select. |
-| `ExportBulkAction` | The toolbar, among the bulk actions | Opens the same dialog from the selection bar, and downloads the selected records alone, among those that the list's search, filters and tab select, with the export's columns, formats, row cap and queue. It is named `export`, and the policy's `export`, or its `view_any` without one, decides who sees it. |
-| The import, `add_import()` | The list's header or the toolbar | Opens the dialog that the resource's `fn import` configures, which writes records from a CSV file or an Excel workbook. |
+| The export, `add_export()` | The list's header or the toolbar | Opens the export's dialog, then downloads the records that the list's search, filters, tab and sort select (see [The export and the import](#the-export-and-the-import)). |
+| `ExportBulkAction` | The toolbar, among the bulk actions | Opens the export's dialog from the selection bar, and downloads the selected records. |
+| The import, `add_import()` | The list's header or the toolbar | Opens the import's dialog, which writes records from a CSV file or an Excel workbook. |
 | `CreateAction` | A relation manager's header | Creates a related record through the relation, in a modal that holds the manager's form. |
 | `AttachAction`, `DetachAction` | A `#[belongs_to_many]` relation manager's header and rows | Links existing records to the owner, and unlinks one, under the related policy's `update`, while the records themselves stay. |
 | `AssociateAction`, `DissociateAction` | The header and rows of a relation manager with a `foreign_key` | Sets the foreign key of existing records to the owner, and clears it on one, under the related policy's `update`. |
 | `DetachBulkAction`, `DissociateBulkAction` | A relation manager's toolbar | Detaches or dissociates each selected record, as `DetachAction` and `DissociateAction` do one, while the records themselves stay. |
 
-All of them are in `halogen::action`, except `ExportBulkAction`, which is in `halogen::export`, and the relation managers' own, from `CreateAction` down, are in `halogen::relation_manager` as well (see [Relation managers](resources.md#relation-managers), which also covers the pickers of Attach and Associate). The export, `ExportBulkAction` and the import run at the list's own endpoints, under the checks that [Exports and imports](resources.md#exports-and-imports) describes.
+They are all in `halogen::action`, except `ExportBulkAction`, which is in `halogen::export`, and the relation managers' own, from `CreateAction` down, are in `halogen::relation_manager` too (see [Relation managers](resources.md#relation-managers), which also covers Attach's and Associate's pickers).
+
+### The export and the import
+
+A resource's `fn export` configures its list's export, and its `fn import` the import (see [Exports and imports](resources.md#exports-and-imports)). The list's header shows both unless the resource places them elsewhere: `add_export()` and `add_import()` put either one in `index_header_actions` or in `toolbar_actions`, where it stands as a resource action does and opens at once, without waiting for a selection. The boot refuses an export or an import placed anywhere else, placed without its `fn`, or configured and placed nowhere.
+
+The Export button opens a dialog that says how many records the file will hold, lists the export's columns as checkboxes, checked as the table shows them, and offers the kinds of file that `fn export` allows. The file holds the records that the list's search, filters, tab and sort select. A CSV export streams through a link that works once, while a list longer than its `max_rows`, an export marked `queued()` and an Excel workbook run on the queue, and a [database notification](panel.md#database-notifications) brings the user the link to the file.
+
+`ExportBulkAction` exports a selection instead. It is a bulk action named `export`, which a resource lists among its bulk actions, as in `actions.add::<ExportBulkAction>().add::<DeleteBulkAction>()`. Its button on the selection bar opens the same dialog, and the file holds the selected records alone, among those that the list's search, filters and tab select within the resource's `query` scope, or every matching record when the user selected them all. It writes them with the export's columns, formats, row cap and queue, through the export's own endpoint rather than a run. It counts as the list's export: it needs `fn export`, the header leaves out its default Export button when the toolbar holds it, and since both are named `export`, a toolbar lists `add_export()` or `ExportBulkAction`, never both. The Forge's community team sends a sponsor the readers who opted into its edition this way.
+
+The import's dialog takes a CSV file or an Excel workbook, `.xlsx`, through the `xlsx` feature, which is on by default, and maps the file's headers to the import's columns; it reads a CSV file's header row as the server does, and offers an example file of the columns. Each row goes through the resource's form, its rules, its policy and its hooks, as a write from the create or edit page does.
+
+Two abilities of the resource's policy decide who sees them, through `halogen::ResourceAbility`:
+
+| Ability | Asks |
+|---|---|
+| `Export` | `view_any`, then the policy's `export`, which allows when the policy has none. It decides the Export button and `ExportBulkAction` alike. |
+| `Import` | The policy's `import`, or without one `create`, or `view_any` for an import that is `update_only()`. |
+
+The list leaves out the buttons and `ExportBulkAction` for a user whom the ability refuses, and the panel asks the ability again when an export or an import starts, before a download, and in every job. The export and the import run at the list's own endpoints, `{panel}/{resource}/exports` and `{panel}/{resource}/import`, under the checks that [Exports and imports](resources.md#exports-and-imports) describes, with the caps on an import's file and the protection against formulas that [Security](security.md#exports-and-imports) covers. `halogen::testing` starts an export with `export::<R>()`, picks the dialog's columns, file and selected keys with `export_with::<R>(choice)`, and checks a queued one with `assert_export_queued` (see [Testing](testing.md#exports-and-imports)).
 
 ### Copying a record
 
-`ReplicateAction` starts the copy from the record's values for the form's fields, as the edit page shows them, except for a password field, whose input starts blank, and a has-many repeater's records, which stay with the original. Two methods of its definition shape the copy:
+`ReplicateAction` starts the copy from the record's values for the form's fields, as the edit page shows them, except a password field, whose input starts blank, and a has-many repeater's records, which stay with the original. Two methods of its definition shape the copy:
 
 | Method | Does |
 |---|---|
 | `excluded_attributes((Meetup::slides,))` | Leaves those columns out of the copy, for the form's defaults to fill. |
 | `mutate_record_data_using(\|data, record\| ..)` | Changes the values through a `FormData` of the model, as in `data.set(Meetup::starts_at, ..)`, with the original record to read from. |
 
-The copy is then created as the create page creates a record: under the policy's `create`, the form's validation, the resource's hooks and a transaction of its own, and it dispatches `RecordCreated` rather than `ActionRan`. An invalid copy, such as one that repeats a unique slug, answers `422` and writes nothing, so a resource with a unique column changes that column in `mutate_record_data_using`. A copy that succeeds shows the create's toast and opens the copy's edit page, or whichever of its pages the user may open. Only `ReplicateAction` makes copies, so any other action whose definition sets either method panics while it is listed.
+The copy is then created as the create page creates a record: under the policy's `create`, the form's validation, the resource's hooks and a transaction of its own, and it dispatches `RecordCreated` rather than `ActionRan`. An invalid copy, such as one that repeats a unique slug, answers `422` and writes nothing, so a resource with a unique column changes that column in `mutate_record_data_using`. A copy that succeeds shows the create's toast and opens the copy's edit page, or whichever of its pages the user may open. `ReplicateAction` alone makes copies, so any other action whose definition sets either method panics while it is listed.
 
-The Forge's organisers plan next month's meetup by duplicating this month's one month later:
+The Forge's organisers plan next month's meetup by duplicating this month's, one month later:
 
 ```rust
 # use app::*;
