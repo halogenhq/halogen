@@ -1,6 +1,6 @@
 # P11: Dashboard widgets
 
-- **Status:** todo
+- **Status:** review
 - **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T11.5–T11.7, and the earlier tasks stay done.
 - **Effort:** about 7 d (estimate) (+8 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P11); `docs/research/rust-first-differentiators-2026-12-02.md` (typed aggregates, cache)
