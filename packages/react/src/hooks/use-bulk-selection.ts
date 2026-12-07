@@ -7,7 +7,7 @@ export type BulkSelection = ReturnType<typeof useBulkSelection>;
 
 /**
  * The selected rows, kept across pages, and whether every record the search and filters match is selected, but the
- * rows deselected since, which `except` keeps. A new search or filter clears them. `keys` are the rows of the page
+ * rows deselected since, which `except` keeps. A new search, column search or filter clears them. `keys` are the rows of the page
  * that may be selected, in the order they show, from which a shift-click selects a range.
  */
 export function useBulkSelection(query: TableQuery, keys: string[]) {
@@ -16,7 +16,7 @@ export function useBulkSelection(query: TableQuery, keys: string[]) {
     const [except, setExcept] = useState<string[]>([]);
     // The row clicked last, which a shift-click selects from.
     const anchor = useRef<string | null>(null);
-    const scope = JSON.stringify([query.search, query.filters]);
+    const scope = JSON.stringify([query.search, query.searchColumns, query.filters]);
 
     const clear = () => {
         setRowSelection({});

@@ -98,9 +98,10 @@ export function DataTableBulkBar({
             label: plural.select(count) === 'one' ? resource.modelLabel : resource.pluralModelLabel,
         });
 
-    // With every matching record selected, the search and filters of the query string pick the records.
+    // With every matching record selected, the searches and filters of the query string pick the records.
     const params = new URLSearchParams();
     if (query.search) params.set('search', query.search);
+    for (const [name, value] of Object.entries(query.searchColumns)) params.set(`search_columns[${name}]`, value);
     for (const [name, value] of Object.entries(query.filters))
         for (const [key, item] of filterParams(`filter[${name}]`, value)) params.append(key, item);
     const url = (action: Action) => {
