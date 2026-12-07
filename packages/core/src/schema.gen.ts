@@ -1349,6 +1349,37 @@ eager?: boolean,
 placeholderHeight?: number | null, };
 
 /**
+ * The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
+ * manager's tab receives them, with the record actions that the widget offers, and whether the
+ * table has a pager.
+ */
+export type TableWidgetData = {
+/**
+ * The resource, as the user may see it, with the columns that the widget shows.
+ */
+resource: Resource,
+/**
+ * The page of records that the widget's query asks for.
+ */
+records: Records,
+/**
+ * What the user may do to each record of the page.
+ */
+can: RecordAbilities,
+/**
+ * What each record action is on each record of the page, when the widget offers them.
+ */
+recordActions: RecordActionStates,
+/**
+ * The table's search, sort, filters, tab and page.
+ */
+query: TableQuery,
+/**
+ * Whether the table pages its records, rather than showing the first of them alone.
+ */
+paginated: boolean, };
+
+/**
  * The data of a `StatsOverviewWidget`.
  */
 export type StatsOverview = {

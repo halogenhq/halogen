@@ -5,7 +5,8 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use super::{Breakpoints, ColumnSpan, NumberFormat, is_false};
-use crate::{Color, Form, Icon, Version};
+use crate::props::{RecordAbilities, RecordActionStates, TableQuery};
+use crate::{Color, Form, Icon, Resource, Version};
 
 /// The panel's dashboard: its widgets, and the form of the filters that they read, which the
 /// query string carries as `filters[name]`.
@@ -86,6 +87,28 @@ pub struct WidgetLink {
     pub label: String,
     /// Where it leads.
     pub url: String,
+}
+
+/// The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
+/// manager's tab receives them, with the record actions that the widget offers, and whether the
+/// table has a pager.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TableWidgetData {
+    /// The resource, as the user may see it, with the columns that the widget shows.
+    pub resource: Resource,
+    /// The page of records that the widget's query asks for.
+    #[cfg_attr(test, ts(type = "Records"))]
+    pub records: Value,
+    /// What the user may do to each record of the page.
+    pub can: RecordAbilities,
+    /// What each record action is on each record of the page, when the widget offers them.
+    pub record_actions: RecordActionStates,
+    /// The table's search, sort, filters, tab and page.
+    pub query: TableQuery,
+    /// Whether the table pages its records, rather than showing the first of them alone.
+    pub paginated: bool,
 }
 
 /// The data of a `StatsOverviewWidget`.

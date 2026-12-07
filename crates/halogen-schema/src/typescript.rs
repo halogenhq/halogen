@@ -127,6 +127,7 @@ fn generate() -> String {
         Page,
         Dashboard,
         Widget,
+        TableWidgetData,
         StatsOverview,
         Stat,
         Chart,

@@ -159,7 +159,7 @@ pub use toggle_buttons::ToggleButtons;
 pub use tree_select::TreeSelect;
 pub use widget::{
     Chart, ChartDataset, ChartFilter, ChartFilterOption, ChartPoint, ChartType, Curve, Dashboard, Interval, Stat,
-    StatComparison, StatsOverview, Widget, WidgetEmptyState, WidgetLink,
+    StatComparison, StatsOverview, TableWidgetData, Widget, WidgetEmptyState, WidgetLink,
 };
 pub use wizard::{Step, Wizard};
 

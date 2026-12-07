@@ -144,11 +144,13 @@ const helper = createColumnHelper<typeof features, ResourceRecord>();
  * A table that another page embeds, such as a relation manager's under a record's edit page. Its state lives in the
  * page's query string under `namespace`, as `posts[page]`, its visits reload the page's prop `prop` alone, and its
  * rows link nowhere: their actions run under `recordUrl`, through `runnerFor`'s runner, which also renders their
- * modal. Its selection's actions run under `url`, through `runner`.
+ * modal. Its selection's actions run under `url`, through `runner`. A table `withoutPagination` shows its first
+ * records alone, with no pager.
  */
 export type EmbeddedTable = {
     namespace: string;
     prop: string;
+    withoutPagination?: boolean;
     recordUrl: (record: ResourceRecord) => string;
     runnerFor: (record: ResourceRecord) => ActionRunner;
     url: string;
@@ -1114,7 +1116,13 @@ export function DataTable({
                 </div>
             )}
 
-            <DataTablePagination records={records} options={resource.table.paginationPageOptions} onChange={visit} />
+            {!embedded?.withoutPagination && (
+                <DataTablePagination
+                    records={records}
+                    options={resource.table.paginationPageOptions}
+                    onChange={visit}
+                />
+            )}
         </>
     );
 
