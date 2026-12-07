@@ -136,6 +136,10 @@ impl GroupSpec {
         self.name
     }
 
+    pub(crate) fn is_labelled(&self) -> bool {
+        !self.labels.is_empty()
+    }
+
     pub(crate) fn order(&self, descending: bool) -> GroupOrder {
         GroupOrder {
             column: self.name,

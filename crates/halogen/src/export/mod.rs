@@ -119,6 +119,10 @@ pub struct ExportRequest {
     /// those that the query selects: at most the table's `max_selectable_records`. None exports every
     /// record that the query selects.
     pub keys: Option<Vec<String>>,
+    /// The route keys of the records that a selection of every matching record leaves out, which
+    /// the export leaves out too when `keys` is none.
+    #[serde(default)]
+    pub except: Vec<String>,
 }
 
 /// The export of a resource's list, which its `fn export` configures.

@@ -33,11 +33,14 @@ struct StoreExport {
     columns: Option<Vec<String>>,
     format: Option<ExportFormat>,
     keys: Option<Vec<String>>,
+    #[serde(default)]
+    except: Vec<String>,
 }
 
 /// Starts an export of the list's records: `POST {panel}/{resource}/exports`, with the list's query
 /// string, the same as the list page's, as `query` in the body, the names of the chosen `columns`,
-/// the `format`, and the `keys` of the selected records for [`ExportBulkAction`]. It selects the
+/// the `format`, and the `keys` of the selected records for [`ExportBulkAction`], or with every
+/// matching record selected, the `except` keys of those deselected since. It selects the
 /// records as the list does: its search, filters, tab and sort, with the table's defaults (see
 /// [`crate::export`]), and of those the selected ones. A write, so that a cross-site page can't start
 /// one: `PreventRequestForgery` lets every `GET` through. A user whom the policy doesn't let export
@@ -76,6 +79,7 @@ pub async fn store<U: PanelUser>(
         columns: input.columns,
         format: input.format,
         keys: input.keys,
+        except: input.except,
     };
     let export = resource
         .export(&user, export_request.clone())

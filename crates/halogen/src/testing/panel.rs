@@ -499,6 +499,25 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.bulk_action::<R, A>(json!({ "all": true, "input": input_map(A::NAME, input) }))
     }
 
+    /// Runs the bulk action `A` on every record that the list matches with the
+    /// [`search`](Self::search) and [`filter`](Self::filter)s but those whose route keys are
+    /// `except`, as the table does once "select all" is followed by deselecting rows:
+    /// `call_bulk_action_on_matching_except::<SubscriberResource, Unsubscribe>([kept.id], ())`.
+    #[track_caller]
+    pub fn call_bulk_action_on_matching_except<R, A>(
+        &self,
+        except: impl IntoIterator<Item = impl Display>,
+        input: A::Input,
+    ) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: BulkAction<R>,
+        T: TableOf<R::Model>,
+    {
+        let except: Vec<String> = except.into_iter().map(|key| key.to_string()).collect();
+        self.bulk_action::<R, A>(json!({ "all": true, "except": except, "input": input_map(A::NAME, input) }))
+    }
+
     /// Requests to the relation manager `M` on the edit page of the record of `R` whose route key is
     /// `key`: `relation_manager::<UserResource, PostsRelationManager>(user.id)`. A manager of
     /// another model's relation fails to compile.

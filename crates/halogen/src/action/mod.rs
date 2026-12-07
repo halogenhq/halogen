@@ -106,7 +106,7 @@ pub use self::builtin::{
 };
 pub use self::bulk::{
     BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
-    BulkRecordAction, Fail, RecordOutcome, Skip,
+    BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
 };
 pub use self::definition::ActionDefinition;
 pub(crate) use self::definition::RateLimit;

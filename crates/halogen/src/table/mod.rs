@@ -36,7 +36,7 @@ pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
-pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
 pub use tab::{Is, Tab};
@@ -263,6 +263,7 @@ pub struct Table<M> {
     create_another: bool,
     empty_state: EmptyState,
     poll: Option<Duration>,
+    poll_toggle: bool,
     selectable: bool,
     without_query_persistence: bool,
     density: Option<TableDensity>,
@@ -369,6 +370,7 @@ impl<M: 'static> Table<M> {
             create_another: true,
             empty_state: EmptyState::default(),
             poll: None,
+            poll_toggle: false,
             selectable: false,
             without_query_persistence: false,
             density: None,
@@ -781,6 +783,14 @@ impl<M: 'static> Table<M> {
             "a table can't poll more often than every millisecond"
         );
         self.poll = Some(interval);
+        self
+    }
+
+    /// Lets each viewer pause the [polling](Self::poll) and resume it, from a switch above the
+    /// list, which the browser keeps per user (D22): a moderator who reads a long comment stops the
+    /// queue from moving under them. The panel refuses to boot when the table doesn't poll.
+    pub fn with_polling_toggle(mut self) -> Self {
+        self.poll_toggle = true;
         self
     }
 
@@ -1244,6 +1254,13 @@ impl<M: 'static> Table<M> {
         !self.groups.is_empty()
     }
 
+    /// The columns of the groups that the table offers, each with whether labels order its groups.
+    pub fn group_columns(&self) -> Vec<(&'static str, bool)> {
+        self.shown_groups()
+            .map(|group| (group.name(), group.is_labelled()))
+            .collect()
+    }
+
     /// The groups of a page's records, whose values of `query`'s group's column are `values`, in
     /// order, or none when `query` groups no records.
     pub fn record_groups(
@@ -1465,7 +1482,7 @@ impl<M: 'static> Table<M> {
 
     /// The table's schema.
     pub fn to_schema(&self) -> schema::Table {
-        schema::Table {
+        let mut table = schema::Table {
             columns: self.shown_columns().map(|column| column.to_schema()).collect(),
             filters: self.shown_filters().map(|filter| filter.to_schema()).collect(),
             default_sort: self.shown_default_sort().next().copied().map(DefaultLevel::to_schema),
@@ -1498,10 +1515,6 @@ impl<M: 'static> Table<M> {
                 );
                 name.to_owned()
             }),
-            pagination_page_options: self.pagination_page_options().to_vec(),
-            default_pagination_page_option: self.default_per_page(),
-            max_selectable_records: self.pagination.max_selectable_records,
-            select_current_page_only: self.pagination.select_current_page_only,
             selectable: self.selectable,
             without_query_persistence: self.without_query_persistence,
             density: self.density,
@@ -1521,6 +1534,7 @@ impl<M: 'static> Table<M> {
             polling_interval: self
                 .poll
                 .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
+            polling_toggle: self.poll_toggle && self.poll.is_some(),
             heading: self.heading.clone(),
             description: self.description.clone(),
             striped: self.striped,
@@ -1553,7 +1567,22 @@ impl<M: 'static> Table<M> {
             }),
             expand_single: self.expand_single,
             ..schema::Table::default()
+        };
+        self.pagination_schema(&mut table);
+        table
+    }
+
+    /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
+    /// that it can't have, as a page larger than a selection, and a polling toggle on a table that
+    /// doesn't poll.
+    pub fn list_problems(&self, owner: &str) -> Vec<String> {
+        let mut problems = self.pagination_problems(owner);
+        if self.poll_toggle && self.poll.is_none() {
+            problems.push(format!(
+                "{owner}'s `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"
+            ));
         }
+        problems
     }
 
     /// Whether the table shows a column named `name`.
@@ -1622,6 +1651,7 @@ impl<M> Clone for Table<M> {
             create_another: self.create_another,
             empty_state: self.empty_state.clone(),
             poll: self.poll,
+            poll_toggle: self.poll_toggle,
             selectable: self.selectable,
             without_query_persistence: self.without_query_persistence,
             density: self.density,
@@ -2323,9 +2353,29 @@ mod tests {
             ]
         );
         let plain = serde_json::to_value(table().to_schema()).unwrap();
-        for key in ["tabs", "filtersLayout", "emptyStateHeading", "pollingInterval"] {
+        for key in [
+            "tabs",
+            "filtersLayout",
+            "emptyStateHeading",
+            "pollingInterval",
+            "pollingToggle",
+        ] {
             assert!(plain.get(key).is_none(), "{key}");
         }
+    }
+
+    #[test]
+    fn a_polling_toggle_needs_a_poll() {
+        let toggled = table().poll(Duration::from_secs(30)).with_polling_toggle();
+        assert_eq!(
+            serde_json::to_value(toggled.to_schema()).unwrap()["pollingToggle"],
+            json!(true)
+        );
+        assert!(toggled.list_problems("Comments").is_empty());
+        assert_eq!(
+            table().with_polling_toggle().list_problems("Comments"),
+            ["Comments's `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"]
+        );
     }
 
     #[test]
