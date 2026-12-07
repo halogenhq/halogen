@@ -198,6 +198,12 @@ impl PostPolicy {
         true
     }
 
+    /// Editors share their views of the posts with the newsroom, such as the week's tutorials that
+    /// the desk works through.
+    pub fn share_views(user: &User) -> bool {
+        user.role.can_edit()
+    }
+
     /// Contributors open no View page, which would show a licensed cover they may not use.
     pub fn view(user: &User, _post: &Post) -> bool {
         user.role != Role::Contributor
