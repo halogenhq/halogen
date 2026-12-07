@@ -58,8 +58,9 @@ pub trait TableSource<U>: Send + Sync + 'static {
     /// The rows that the source reads.
     type Row: Row;
 
-    /// The fields that the source sorts by. A source that sorts by any also sorts by the row's key,
-    /// with which every sort ends.
+    /// The fields that the source sorts by. A source that sorts by any, or that fills a table over
+    /// pages, also sorts by the row's key, with which every sort ends, so that no row repeats or goes
+    /// missing from one page to the next.
     const SORTABLE: &'static [&'static str] = &[];
 
     /// Whether the source searches its rows for [`SourceQuery::search`].
@@ -82,7 +83,8 @@ pub struct SourceQuery {
     /// The search, trimmed, when the table searches.
     pub search: Option<String>,
     /// The fields to sort by in turn, which end with the row's key, so that rows whose sorted values
-    /// tie keep one order from page to page. Empty when the table has no sort.
+    /// tie keep one order from page to page. A table over pages with no sort sorts by the key alone,
+    /// and a table on one page with no sort sends none.
     pub sort: Vec<(&'static str, SortDirection)>,
     /// The values of the table's filters, by filter name.
     pub filters: BTreeMap<String, FilterValue>,
@@ -94,8 +96,9 @@ pub struct SourceQuery {
 
 impl SourceQuery {
     /// The query that `table` reads from the list's `query`: the levels of its sort by the columns
-    /// that the table sorts by, else the table's default sort, followed by the row's key; its search
-    /// when it searches; the filters it declares; and a page size it offers.
+    /// that the table sorts by, else the table's default sort, followed by the row's key, which a
+    /// table over pages sorts by even with neither; its search when it searches; the filters it
+    /// declares; and a page size it offers.
     pub fn new<R: Row>(table: &Table<R>, query: &TableQuery) -> Self {
         let direction = |descending| {
             if descending {
@@ -120,7 +123,7 @@ impl SourceQuery {
                 .map(|level| (level.name, level.direction))
                 .collect();
         }
-        if !sort.is_empty() && !sort.iter().any(|(column, _)| *column == R::KEY) {
+        if (!sort.is_empty() || table.is_paginated()) && !sort.iter().any(|(column, _)| *column == R::KEY) {
             sort.push((R::KEY, SortDirection::Asc));
         }
         let searches = !table.searchable_columns().is_empty();
@@ -176,10 +179,17 @@ pub fn source_problems<U, S: TableSource<U>>(owner: &str, table: &Table<S::Row>)
         .map(|column| format!("{owner} sorts by `{column}`, which its source `{source}` doesn't sort by"))
         .collect();
     let key = <S::Row as Row>::KEY;
-    if !S::SORTABLE.is_empty() && !S::SORTABLE.contains(&key) {
-        problems.push(format!(
-            "{owner}'s source `{source}` sorts, but not by the row's key `{key}`, with which every sort ends"
-        ));
+    if !S::SORTABLE.contains(&key) {
+        if table.is_paginated() {
+            problems.push(format!(
+                "{owner} pages its rows, but its source `{source}` doesn't sort by the row's key `{key}`, \
+                 which keeps each row on one page"
+            ));
+        } else if !S::SORTABLE.is_empty() {
+            problems.push(format!(
+                "{owner}'s source `{source}` sorts, but not by the row's key `{key}`, with which every sort ends"
+            ));
+        }
     }
     if !S::SEARCHABLE && !table.searchable_columns().is_empty() {
         problems.push(format!("{owner} searches, which its source `{source}` doesn't"));
@@ -305,6 +315,35 @@ mod tests {
         assert_eq!(listed, ["/e", "/a", "/b", "/c", "/d"]);
     }
 
+    #[laravel::test]
+    async fn rows_keep_one_order_across_pages_without_a_sort() {
+        let rows = ["/d", "/a", "/c", "/b", "/e"].map(|url| CrawlError {
+            url: url.into(),
+            clicks: 3,
+        });
+        let report = Report {
+            rows: Mutex::new(rows.to_vec()),
+        };
+        let table = table();
+        let mut listed = Vec::new();
+        for page in 1..=3 {
+            let query = SourceQuery::new(
+                &table,
+                &TableQuery {
+                    page: Some(page),
+                    ..TableQuery::default()
+                },
+            );
+            assert_eq!(query.sort, [("url", SortDirection::Asc)]);
+            let page = report.records(&query, &()).await.unwrap();
+            listed.extend(page.rows.into_iter().map(|row| row.url));
+        }
+        assert_eq!(listed, ["/a", "/b", "/c", "/d", "/e"]);
+
+        let one_page = SourceQuery::new(&table.without_pagination(), &TableQuery::default());
+        assert!(one_page.sort.is_empty(), "{one_page:?}");
+    }
+
     #[test]
     fn the_query_keeps_what_the_table_offers() {
         let query = SourceQuery::new(
@@ -324,7 +363,7 @@ mod tests {
             query,
             SourceQuery {
                 search: None,
-                sort: Vec::new(),
+                sort: vec![("url", SortDirection::Asc)],
                 filters: BTreeMap::new(),
                 page: 1,
                 per_page: 2
@@ -370,12 +409,20 @@ mod tests {
             ))
             .filters((SelectFilter::new(CrawlError::url).options([("/a", "A")]),));
         let problems = source_problems::<(), Unsorted>("The Search Console page", &claims);
-        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert_eq!(problems.len(), 4, "{problems:?}");
         assert!(problems[0].starts_with("The Search Console page sorts by `clicks`, which its source"));
-        assert!(problems[1].starts_with("The Search Console page searches"));
-        assert!(problems[2].starts_with("The Search Console page has the filter `url`"));
+        assert!(problems[1].starts_with("The Search Console page pages its rows, but its source"));
+        assert!(problems[2].starts_with("The Search Console page searches"));
+        assert!(problems[3].starts_with("The Search Console page has the filter `url`"));
+        let one_page = Table::new()
+            .columns((TextColumn::new(CrawlError::url),))
+            .without_pagination();
+        assert!(source_problems::<(), Unsorted>("The Search Console page", &one_page).is_empty());
 
         let problems = source_problems::<(), WithoutKey>("The Search Console page", &table());
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].ends_with("doesn't sort by the row's key `url`, which keeps each row on one page"));
+        let problems = source_problems::<(), WithoutKey>("The Search Console page", &table().without_pagination());
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].ends_with("sorts, but not by the row's key `url`, with which every sort ends"));
         assert!(source_problems::<(), Report>("The Search Console page", &table()).is_empty());
