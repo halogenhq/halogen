@@ -1,0 +1,45 @@
+// A meetup's agenda, a table of slots that an editor, who sets the programme, reorders from the keyboard alone: Tab
+// reaches a slot's handle, Space picks the slot up, the arrow keys move it and Space drops it, and screen readers hear
+// each step. Escape puts a slot back where it was. It creates nothing: the meetup is never saved.
+import { expect, logIn, test } from './support';
+
+test("an agenda's slots reorder by keyboard alone, and the new order is announced", async ({ page }) => {
+    await logIn(page, 'editor@example.com');
+    await page.goto('/admin/meetups/create');
+    // The fieldset and the list inside it are both named after the field.
+    const agenda = page.getByRole('group', { name: 'Agenda', exact: true }).first();
+    const titles = agenda.getByRole('textbox', { name: /^Title/ });
+    const announced = (text: string) => page.getByRole('alert').filter({ hasText: text });
+    const order = () => titles.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+
+    for (const [index, title] of ['Doors open', 'Lightning talks', 'Keynote'].entries()) {
+        await agenda.getByRole('button', { name: 'Add slot' }).click();
+        await titles.nth(index).fill(title);
+    }
+    await expect(agenda.getByRole('columnheader', { name: /^Starts at/ })).toBeVisible();
+
+    // From the keynote's title, Shift+Tab reaches its row's handle.
+    await titles.nth(2).focus();
+    await page.keyboard.press('Shift+Tab');
+    const handle = agenda.getByRole('button', { name: 'Reorder Keynote' });
+    await expect(handle, 'the handle takes the focus').toBeFocused();
+    await expect(handle).toHaveAccessibleDescription(/Press Space or Enter to pick it up/);
+
+    await page.keyboard.press('Space');
+    await expect(announced('Picked up Keynote, position 3 of 3.')).toBeAttached();
+    await page.keyboard.press('ArrowUp');
+    await expect(announced('Keynote, position 2 of 3.')).toBeAttached();
+    await page.keyboard.press('ArrowUp');
+    await expect(announced('Keynote, position 1 of 3.')).toBeAttached();
+    await page.keyboard.press('Space');
+    await expect(announced('Dropped Keynote at position 1 of 3.')).toBeAttached();
+    await expect.poll(order, 'the keynote opens the agenda').toEqual(['Keynote', 'Doors open', 'Lightning talks']);
+    await expect(handle, 'the handle keeps the focus').toBeFocused();
+
+    // Escape puts a slot back.
+    await page.keyboard.press('Space');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Escape');
+    await expect(announced('Moved Keynote back to position 1 of 3.')).toBeAttached();
+    await expect.poll(order, 'the order stays').toEqual(['Keynote', 'Doors open', 'Lightning talks']);
+});
