@@ -2944,8 +2944,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             /// The condition that the text `columns` hold every one of `terms` in their full-text
             /// index: `db::search` on Postgres, MySQL and MariaDB, and on SQLite, which it doesn't
-            /// run on (U30), the FTS5 table whose rows are the model's by key. `None` when there is
-            /// no column or no word to look for.
+            /// run on (U30), the FTS5 table whose rows are the model's by key, filtered to `columns`,
+            /// so that a column of the index withheld from the user matches nothing. `None` when
+            /// there is no column or no word to look for.
             fn full_text_match(
                 table: &::halogen::table::Table<ResourceModel>,
                 columns: &[&str],
@@ -2960,7 +2961,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 if driver != Driver::Sqlite {
                     return ::core::result::Result::Ok(full_text_search(table, columns, terms, driver).map(::core::convert::Into::into));
                 }
-                let words = ::halogen::macro_support::fts5_query(terms);
+                let words = ::halogen::macro_support::fts5_query(columns, terms);
                 if words.is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
@@ -3025,7 +3026,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let search = full_text_search(table, &texts, &terms, driver);
                     return ::core::result::Result::Ok(search.map(|search| (search.relevance(), Direction::Desc)));
                 }
-                let words = ::halogen::macro_support::fts5_query(&terms);
+                let words = ::halogen::macro_support::fts5_query(&texts, &terms);
                 if words.is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }

@@ -18,7 +18,7 @@
 //! matches as `Contains` does elsewhere. [`SearchMode::FullText`] matches the whole search in the full-text index of the text
 //! columns: `db::search` with [`postgres_full_text_query`] or [`mysql_full_text_query`], and on
 //! SQLite, which `db::search` doesn't run on (U30), the FTS5 table that [`fts_table`] names, with
-//! [`fts5_query`].
+//! [`fts5_query`], whose column filter keeps the match to the columns that the user may search.
 //!
 //! The pattern is [`contains_pattern`]'s, bound as a parameter, and the column is
 //! [`quote_identifier`]'s. SQLite's exact match and FTS5's query name the text as a literal, which
@@ -199,9 +199,16 @@ pub fn mysql_full_text_query(terms: &[String]) -> String {
     query
 }
 
-/// The search's `terms` as an FTS5 query: each a quoted phrase, all of which a record must hold.
-pub fn fts5_query(terms: &[String]) -> String {
-    quoted_terms(terms)
+/// The search's `terms` as an FTS5 query in `columns` of the FTS5 table alone, which are named after
+/// the model's: each a quoted phrase, all of which a record must hold in those columns. A column of
+/// the index that the user may not search, such as one withheld from them, matches nothing. Empty
+/// without a column or a term.
+pub fn fts5_query(columns: &[&str], terms: &[String]) -> String {
+    let phrases = quoted_terms(terms);
+    if columns.is_empty() || phrases.is_empty() {
+        return String::new();
+    }
+    format!("{{{}}} : ({phrases})", columns.join(" "))
 }
 
 /// `terms`, each between double quotes, without the ones they held, joined by spaces.
@@ -253,8 +260,18 @@ mod tests {
     fn a_full_text_query_requires_each_term_as_a_phrase() {
         let search = terms(&["rust release", "notes", r#"say "hi""#, "\"\""]);
         assert_eq!(postgres_full_text_query(&search), r#""rust release" "notes" "say hi""#);
-        assert_eq!(fts5_query(&search), r#""rust release" "notes" "say hi""#);
+        assert_eq!(
+            fts5_query(&["title", "content"], &search),
+            r#"{title content} : ("rust release" "notes" "say hi")"#
+        );
         assert_eq!(mysql_full_text_query(&search), r#"+"rust release" +"notes" +"say hi""#);
+    }
+
+    #[test]
+    fn an_fts5_query_searches_the_columns_that_the_user_may_search_alone() {
+        assert_eq!(fts5_query(&["title"], &terms(&["rust"])), r#"{title} : ("rust")"#);
+        assert_eq!(fts5_query(&[], &terms(&["rust"])), "", "no column, no match");
+        assert_eq!(fts5_query(&["title"], &terms(&["\"\""])), "", "no word, no match");
     }
 
     #[test]
