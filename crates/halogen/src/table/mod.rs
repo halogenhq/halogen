@@ -41,6 +41,7 @@ pub use filters::query_filter::QueryFilter;
 pub(crate) use filters::select_filter::option_text;
 pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
+pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
@@ -1267,6 +1268,14 @@ impl<M: 'static> Table<M> {
     pub fn group_order(&self, query: &TableQuery) -> Option<GroupOrder> {
         self.query_group(query)
             .map(|(group, descending)| group.order(descending))
+    }
+
+    /// Whether the table has a [`TrashedFilter`], which only a resource that soft-deletes its records
+    /// can apply.
+    pub fn has_trashed_filter(&self) -> bool {
+        self.filters
+            .iter()
+            .any(|filter| matches!(filter.constraint(&"1".into()), Some(Constraint::Trashed(_))))
     }
 
     /// Whether the table has groups.

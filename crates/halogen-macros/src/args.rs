@@ -51,6 +51,9 @@ pub struct Args {
     /// The model's `#[belongs_to]` relation to the parent's model, `meetup` in
     /// `parent_relationship = AgendaItem::meetup`.
     pub parent_relationship: Option<Ident>,
+    /// The model's nullable timestamp that a delete sets rather than deleting the record, `deleted_at`
+    /// in `soft_deletes = Comment::deleted_at`.
+    pub soft_deletes: Option<Ident>,
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
@@ -60,7 +63,7 @@ impl Args {
         let (mut model, mut policy, mut user, mut version, mut input) = (None, None, None, None, None);
         let (mut parent, mut parent_relationship): (Option<Path>, Option<Expr>) = (None, None);
         let (mut record_title_attribute, mut max_content_width): (Option<Expr>, Option<Expr>) = (None, None);
-        let mut autosave: Option<Expr> = None;
+        let (mut autosave, mut soft_deletes): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
         let mut without_sticky_form_actions = false;
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
@@ -153,6 +156,13 @@ impl Args {
                 autosave = Some(meta.value()?.parse()?);
                 return Ok(());
             }
+            if meta.path.is_ident("soft_deletes") {
+                if soft_deletes.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                soft_deletes = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
             if meta.path.is_ident("record_title_attribute") {
                 if record_title_attribute.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -203,7 +213,7 @@ impl Args {
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
                  `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
                  `without_version_check`, `max_content_width`, `without_sticky_form_actions`, `autosave`, `input`, \
-                 `parent` or `parent_relationship`",
+                 `parent`, `parent_relationship` or `soft_deletes`",
             ))
         });
         parser.parse2(tokens)?;
@@ -221,6 +231,9 @@ impl Args {
         let model: Path = model.ok_or_else(|| missing("model"))?;
         let record_title_attribute = record_title_attribute
             .map(|column| title_column(column, &model))
+            .transpose()?;
+        let soft_deletes = soft_deletes
+            .map(|column| model_column(column, &model, "soft_deletes", "deleted_at"))
             .transpose()?;
         let parent_relationship = match (&parent, parent_relationship) {
             (Some(_), Some(relation)) => Some(parent_column(relation, &model)?),
@@ -247,6 +260,12 @@ impl Args {
                  sidebar has no item for it: remove `navigation = true`",
             ));
         }
+        if let (Some(parent), Some(_)) = (&parent, &soft_deletes) {
+            return Err(syn::Error::new_spanned(
+                parent,
+                "a nested resource deletes its records for good: remove `soft_deletes`",
+            ));
+        }
         Ok(Self {
             model,
             policy: Some(policy.ok_or_else(|| missing("policy"))?),
@@ -271,6 +290,7 @@ impl Args {
             input,
             parent,
             parent_relationship,
+            soft_deletes,
         })
     }
 }
@@ -300,13 +320,17 @@ fn parent_column(relation: Expr, model: &Path) -> syn::Result<Ident> {
 /// The column of `model` that `record_title_attribute` names, `title` in `Post::title`, which the
 /// expansion reads as `ResourceModel::title`, so that a misspelt column doesn't compile.
 pub fn title_column(column: Expr, model: &Path) -> syn::Result<Ident> {
+    model_column(column, model, "record_title_attribute", "title")
+}
+
+/// The column of `model` that the argument `argument` names, `example` in `Post::{example}`, which
+/// the expansion reads as `ResourceModel::{example}`, so that a misspelt column doesn't compile.
+pub fn model_column(column: Expr, model: &Path, argument: &str, example: &str) -> syn::Result<Ident> {
     let model = &model.segments.last().expect("a path has a segment").ident;
     let error = |column: &dyn quote::ToTokens| {
         syn::Error::new_spanned(
             column,
-            format!(
-                "`record_title_attribute` takes a column of `{model}`, such as `record_title_attribute = {model}::title`"
-            ),
+            format!("`{argument}` takes a column of `{model}`, such as `{argument} = {model}::{example}`"),
         )
     };
     let Expr::Path(path) = &column else {

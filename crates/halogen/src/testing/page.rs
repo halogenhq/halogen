@@ -603,7 +603,8 @@ impl<R> AssertableHalogenPage<R> {
     }
 
     /// The URL that the "Undo" under the toast of an [undoable](crate::ActionDefinition::undoable)
-    /// run posts to, which a test posts to as the user who ran it to undo the run:
+    /// run posts to, or the "Restore" under the toast of a delete of several records that a resource
+    /// soft-deletes, which a test posts to as the user who ran it to undo the run:
     /// `app.post(&undo).acting_as(&moderator)`.
     ///
     /// # Panics
@@ -611,20 +612,54 @@ impl<R> AssertableHalogenPage<R> {
     /// When no toast that the page shows offers an undo.
     #[track_caller]
     pub fn undo_url(&self) -> String {
+        self.toast_action_url("undo")
+    }
+
+    /// The URL that the action named `name` under one of the page's toasts posts to, such as the
+    /// `restore` that a soft-deleting resource's delete offers (see
+    /// [`ActionResult::undo`](crate::ActionResult::undo)).
+    ///
+    /// # Panics
+    ///
+    /// When no toast that the page shows has such an action that posts.
+    #[track_caller]
+    pub fn toast_action_url(&self, name: &str) -> String {
         let toasts = self.toasts();
-        let url = toasts
-            .iter()
-            .filter_map(|toast| toast["actions"].as_array())
-            .flatten()
-            .find(|action| action["name"] == "undo")
-            .and_then(|action| action["runUrl"].as_str());
-        match url {
-            Some(url) => url.to_owned(),
+        match self
+            .toast_action(name)
+            .and_then(|action| action["runUrl"].as_str().map(str::to_owned))
+        {
+            Some(url) => url,
             None => self.fail(format!(
-                "expected a toast that offers an undo, but the page shows {}",
+                "expected a toast whose action `{name}` posts, but the page shows {}",
                 Value::from(toasts.clone())
             )),
         }
+    }
+
+    /// Asserts that no toast that the page shows has an action named `name`.
+    ///
+    /// # Panics
+    ///
+    /// When one does.
+    #[track_caller]
+    pub fn assert_no_toast_action(&self, name: &str) -> &Self {
+        if self.toast_action(name).is_some() {
+            self.fail(format!(
+                "expected no toast with the action `{name}`, but the page shows {}",
+                Value::from(self.toasts().clone())
+            ));
+        }
+        self
+    }
+
+    fn toast_action(&self, name: &str) -> Option<Value> {
+        self.toasts()
+            .iter()
+            .filter_map(|toast| toast["actions"].as_array())
+            .flatten()
+            .find(|action| action["name"] == name)
+            .cloned()
     }
 
     /// The user's saved views of the list, as its Views menu lists them, each with its state through
@@ -826,6 +861,10 @@ impl<R> AssertableHalogenPage<R> {
             RecordAbility::View => "view",
             RecordAbility::Update => "update",
             RecordAbility::Delete => "delete",
+            RecordAbility::Restore | RecordAbility::ForceDelete => self.fail(format!(
+                "the list's `can` prop holds `view`, `update` and `delete`, not `{ability:?}`: assert the state of \
+                 the `RestoreAction` or the `ForceDeleteAction` on the record instead"
+            )),
         };
         let can = match self.page.prop("can").and_then(Value::as_object) {
             Some(can) => can,

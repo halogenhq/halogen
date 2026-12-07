@@ -147,7 +147,19 @@ pub async fn store<U: PanelUser>(
         .filter(|record| record.outcome == RecordOutcome::Succeeded)
         .map(|record| record.key.as_str())
         .collect();
-    let undo = undo::offer(&panel, &user, &**resource, &slug, |key| ran.contains(key)).await?;
+    // A delete on a resource that soft-deletes its records is undone by restoring them, from a toast
+    // that stays until the user closes it.
+    let undo = match action == BuiltinActionName::Delete.as_str() {
+        true => {
+            let deleted: Vec<String> = ran.iter().map(|key| (*key).to_owned()).collect();
+            undo::offer_restore(&panel, &user, &**resource, &slug, &deleted)
+                .await?
+                .map(|action| (action, true))
+        }
+        false => undo::offer(&panel, &user, &**resource, &slug, |key| ran.contains(key))
+            .await?
+            .map(|action| (action, false)),
+    };
     bulk_response(
         &panel,
         &action,
@@ -175,14 +187,14 @@ pub(super) fn refuses_all<U: PanelUser>(
 }
 
 /// Goes back from a run of the bulk action named `action`, labelled `label`, with its toast, the
-/// action's own result or else the summary of `outcome`, with `undo` under it, and `outcome` itself
-/// in the flash.
+/// action's own result or else the summary of `outcome`, with `undo` under it, which keeps the toast
+/// until the user closes it when it says so, and `outcome` itself in the flash.
 pub(super) fn bulk_response<U: PanelUser>(
     panel: &Panel<U>,
     action: &str,
     label: &str,
     mut outcome: BulkOutcome,
-    undo: Option<NotificationAction>,
+    undo: Option<(NotificationAction, bool)>,
     referer: Option<&str>,
 ) -> laravel::Result<Response> {
     // Flashing fails only without Inertia's middleware, where no page follows.
@@ -193,7 +205,8 @@ pub(super) fn bulk_response<U: PanelUser>(
         .unwrap_or_else(ActionResult::none)
         .or_notify(|| summary(panel, action, label, &outcome));
     match undo {
-        Some(undo) => result.with_toast_action(undo, panel),
+        Some((undo, true)) => result.with_undo_action(undo, panel),
+        Some((undo, false)) => result.with_toast_action(undo, panel),
         None => result,
     }
     .respond(panel, referer)

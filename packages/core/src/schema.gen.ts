@@ -1318,7 +1318,7 @@ export type Icon = "a-arrow-down" | "a-arrow-up" | "a-large-small" | "activity" 
  * A place where the panel shows an icon of its own, which a panel's `icons` replaces, named as
  * Filament's icon aliases are.
  */
-export type IconAlias = "dashboardNavigationItem" | "sidebarGroupCollapseButton" | "topbarOpenDatabaseNotificationsButton" | "themeSwitcherLightButton" | "themeSwitcherDarkButton" | "themeSwitcherSystemButton" | "userMenuLogoutButton" | "tablesSearchField" | "tablesFiltersTriggerButton" | "createAction" | "viewAction" | "editAction" | "deleteAction" | "attachAction" | "detachAction" | "associateAction" | "dissociateAction" | "exportAction" | "importAction";
+export type IconAlias = "dashboardNavigationItem" | "sidebarGroupCollapseButton" | "topbarOpenDatabaseNotificationsButton" | "themeSwitcherLightButton" | "themeSwitcherDarkButton" | "themeSwitcherSystemButton" | "userMenuLogoutButton" | "tablesSearchField" | "tablesFiltersTriggerButton" | "createAction" | "viewAction" | "editAction" | "deleteAction" | "attachAction" | "detachAction" | "associateAction" | "dissociateAction" | "exportAction" | "importAction" | "restoreAction" | "forceDeleteAction";
 
 /**
  * A color from the panel's palette, as Filament names them. The renderer maps each one to a theme
@@ -11309,10 +11309,12 @@ export type DropdownPlacement = "top" | "top-start" | "top-end" | "bottom" | "bo
  * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
  * relation manager's table also creates a related record (`CreateAction`), links one
  * (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). A
- * resource's list downloads its records (`export`) and writes them from a file (`import`). Any
+ * resource's list downloads its records (`export`) and writes them from a file (`import`). A
+ * resource that soft-deletes its records restores them (`RestoreAction`, `RestoreBulkAction`) and
+ * deletes them for good (`ForceDeleteAction`, `ForceDeleteBulkAction`). Any
  * other action's name is the host's, which the renderer can't know, and which can't be one of these.
  */
-export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate" | "export" | "import";
+export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate" | "export" | "import" | "restore" | "force-delete";
 
 /**
  * How wide something is at most, a modal or a page's content, by Tailwind's names for the sizes, as

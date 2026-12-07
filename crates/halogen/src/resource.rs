@@ -548,6 +548,60 @@ pub trait Resource<U>: Send + Sync {
         Err(laravel::abort(500))
     }
 
+    /// The run of the record action named `undo` on the record whose route key is `key`, under the
+    /// toast of a run that it undoes (see [`ActionResult::undo`]): none when the record, as the run
+    /// left it, doesn't offer it to `user`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the resource has no such record action, or one that a toast can't run, which a
+    /// relation manager's rows can't offer.
+    fn undo_offer<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        undo: &'a str,
+    ) -> BoxFuture<'a, Option<crate::NotificationAction>> {
+        let _ = (user, key);
+        Box::pin(async move {
+            Err(laravel::Error::msg(format!(
+                "a run offers to undo it with `{undo}`, which only a resource's own record actions can"
+            )))
+        })
+    }
+
+    /// Deletes `record`, a record of the resource's model, as the resource deletes its records: through
+    /// the model, or into the trash when it [soft-deletes](SoftDeletes) them, as a relation manager of
+    /// the model deletes its rows. The caller runs the hooks and dispatches the events. A record of
+    /// another model is a `500`.
+    fn delete_model<'a>(&'a self, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
+        let _ = record;
+        Box::pin(async { Err(laravel::abort(500)) })
+    }
+
+    /// Whether the resource [soft-deletes](SoftDeletes) its records.
+    fn soft_deletes(&self) -> bool {
+        false
+    }
+
+    /// The route keys among `keys` of the records in the trash that the policy's `restore` lets
+    /// `user` restore, within the user's query scope. None for a resource that doesn't soft-delete
+    /// its records.
+    fn restorable<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
+        let _ = (user, keys);
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    /// Restores the record in the trash whose route key is `key`, as
+    /// [`RestoreAction`](crate::action::RestoreAction) does, with the record locked until the
+    /// transaction that the caller runs it in ends (see [`transaction`](Self::transaction)): a record
+    /// outside the user's query scope or the trash is a `404`, and one that the policy's `restore`
+    /// refuses a `403`.
+    fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {
+        let _ = (user, key);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     /// The model of a nested resource's parent records, or none for a resource that isn't nested.
     fn parent_model(&self) -> Option<TypeId> {
         None
@@ -911,8 +965,42 @@ pub trait ModelResource: Send + Sync + 'static {
     fn record_url(record: &Self::Model, page: RecordPage) -> laravel::Result<String>;
 
     /// Deletes `record` through the model, so that its hooks and events run, and dispatches
-    /// [`RecordDeleted`](crate::events::RecordDeleted).
+    /// [`RecordDeleted`](crate::events::RecordDeleted). A resource that [soft-deletes](SoftDeletes)
+    /// its records sets the record's deletion time instead, which puts it in the trash.
     fn delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Whether the resource [soft-deletes](SoftDeletes) its records, which makes its built-in delete
+    /// actions undoable: they skip their confirmation and offer to restore what they deleted.
+    const SOFT_DELETES: bool = false;
+
+    /// Whether `record` is in the trash: deleted by a resource that soft-deletes its records. Never
+    /// for one that doesn't.
+    fn is_trashed(record: &Self::Model) -> bool {
+        let _ = record;
+        false
+    }
+}
+
+/// A resource that soft-deletes its records, as `#[halogen::resource(soft_deletes = Post::deleted_at)]`
+/// declares it: its delete sets the column to the time of the delete, its lists leave such records out
+/// unless a [`TrashedFilter`](crate::table::TrashedFilter) asks for them, and
+/// [`RestoreAction`](crate::action::RestoreAction) and
+/// [`ForceDeleteAction`](crate::action::ForceDeleteAction) bring a record back or delete it for good,
+/// under the policy's `restore` and `force_delete`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't soft-delete its records",
+    label = "restoring a record and deleting it for good need a resource that soft-deletes its records",
+    note = "name the column of the deletion time, a nullable timestamp, as in \
+            `#[halogen::resource(model = Post, policy = PostPolicy, soft_deletes = Post::deleted_at)]`"
+)]
+pub trait SoftDeletes: ModelResource {
+    /// Takes `record` out of the trash through the model's setter of its deletion time, so that its
+    /// hooks and events run, and dispatches [`RecordUpdated`](crate::events::RecordUpdated).
+    fn restore(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Deletes `record` from the database through the model, so that its hooks and events run, and
+    /// dispatches [`RecordDeleted`](crate::events::RecordDeleted).
+    fn force_delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
 /// What a policy lets a user do with a resource's records as a whole, which [`Resource::can`] asks.
@@ -938,6 +1026,10 @@ pub enum RecordAbility {
     Update,
     /// The policy's `delete`.
     Delete,
+    /// The policy's `restore`, which a resource that soft-deletes its records requires.
+    Restore,
+    /// The policy's `force_delete`, which a resource that soft-deletes its records requires.
+    ForceDelete,
 }
 
 /// The bound that `#[halogen::resource]` puts on a policy that lacks one of the methods a resource
@@ -949,6 +1041,8 @@ pub enum RecordAbility {
     note = "a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, \
             `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with \
             `view = true`, `pub fn view(user: &User, record: &Post)`",
+    note = "a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and \
+            `pub fn force_delete(user: &User, record: &Post)`",
     note = "each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`"
 )]
 pub trait ResourcePolicy: sealed::Sealed {}

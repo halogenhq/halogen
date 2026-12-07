@@ -28,6 +28,7 @@
   - [Downloads](#downloads)
   - [Partial work and data](#partial-work-and-data)
   - [Undoing a run](#undoing-a-run)
+  - [Undoing with another action](#undoing-with-another-action)
 - [Bulk actions](#bulk-actions)
   - [The selection bar](#the-selection-bar)
   - [The selection](#the-selection)
@@ -45,6 +46,7 @@
   - [Client actions](#client-actions)
 - [Rate limits](#rate-limits)
 - [Built-in actions](#built-in-actions)
+  - [Soft deletes](#soft-deletes)
   - [The export and the import](#the-export-and-the-import)
   - [Copying a record](#copying-a-record)
 
@@ -1275,6 +1277,12 @@ A moderator who approves ten comments while a colleague marks one of them as spa
 
 The undo covers the form's fields, since those are what the events report. A column that the form doesn't show, a file or a related record that `handle` writes beside the record stays as the run left it, and so does a secret value, such as a password hash, which the events mask. Only the record and bulk actions of a resource offer an undo: an action that runs on no record panics while it is listed when it sets `undoable()`, and a relation manager's runs show no Undo. The panel hears the events through a listener, so a test that fakes them with `event::fake()` starts the fake after the run that it undoes (see [Testing](testing.md#undoing-a-run)).
 
+### Undoing with another action
+
+Some runs are undone by another action rather than by their values from before, such as a delete into the trash, which a restore undoes. `ActionResult::undo::<A>()` puts the record action `A` under the run's toast, labelled as `A` is, where it runs on the record as the record's own trigger does, through the same endpoint, `authorize`, `visible` and `disabled`, and closes the toast. The toast then stays on screen until the user closes it, and a screen reader announces it as it does every toast. The toast offers `A` only when the record, as the run left it, offers it to the user, so a user whom the policy refuses `A` sees the toast without it. A toast has no modal, so `A` collects no input, and an action that opens a modal or a URL fails the run. `A` must be one of the resource's record actions or a page's header actions, or the built-in `RestoreAction` of a resource that soft-deletes its records.
+
+The built-in `DeleteAction` of a resource that soft-deletes its records ends this way, with `ActionResult::undo::<RestoreAction>()`, and its bulk form offers the same Restore through the [undo](#undoing-a-run)'s endpoint, which restores in one transaction each selected record that it put in the trash and that the policy's `restore` allows (see [Soft deletes](#soft-deletes)).
+
 ## Bulk actions
 
 A bulk action runs on the records that the user selected in a list, one record at a time. It implements `BulkAction<R>` the way a record action implements `Action<R>`, but for its `handle`, which returns `laravel::Result<()>` for its one record and takes the input by reference, since the panel validates the input once for the whole run. The resource lists it in `toolbar_actions`, alone or in a `BulkActionGroup`, and a [relation manager](#in-a-relation-manager) lists one that implements `BulkAction` for it in its own toolbar:
@@ -2049,9 +2057,11 @@ Halogen's own actions are types too. `actions.add::<DeleteAction>()` lists one, 
 |---|---|---|
 | `EditAction` | Rows, the View page's header, a relation manager's rows | Opens the record's edit page for a user whom the policy's `update` allows, or a relation manager's edit modal. |
 | `ViewAction` | Rows, the edit page's header, a relation manager's rows | Opens the record's View page for a user whom the policy's `view` allows, or, with `in_modal()`, shows the record in a modal over the list. In a relation manager, it shows the record read-only in a modal of the manager's form. Only `ViewAction` opens in a modal, so any other action that sets `in_modal()` panics while it is listed. |
-| `DeleteAction` | Rows, the edit page's header, a relation manager's rows | Deletes the record once the policy's `delete` allows it and the user confirms in a modal that names the record, then goes to the list. From a row, it returns to the list with its search, filters and page. |
+| `DeleteAction` | Rows, the edit page's header, a relation manager's rows | Deletes the record once the policy's `delete` allows it and the user confirms in a modal that names the record, then goes to the list. From a row, it returns to the list with its search, filters and page. On a resource that soft-deletes its records, it puts the record in the trash with no confirmation, and its toast offers Restore (see [Soft deletes](#soft-deletes)). |
 | `ReplicateAction` | Rows, the edit and View pages' headers | Copies the record through the resource's form, once the policy's `create` allows it and the user confirms (see [Copying a record](#copying-a-record)). |
-| `DeleteBulkAction` | The toolbar, a relation manager's toolbar | Deletes each selected record that the policy's `delete` allows, once the user confirms how many will go, and clears the selection. |
+| `DeleteBulkAction` | The toolbar, a relation manager's toolbar | Deletes each selected record that the policy's `delete` allows, once the user confirms how many will go, and clears the selection. On a resource that soft-deletes its records, it puts them in the trash with no confirmation, and its toast offers Restore. |
+| `RestoreAction`, `RestoreBulkAction` | Rows, the edit and View pages' headers, and the toolbar, of a resource that soft-deletes its records | Takes a record in the trash out of it, under the policy's `restore`, or each selected one. |
+| `ForceDeleteAction`, `ForceDeleteBulkAction` | The same places | Deletes a record in the trash from the database, under the policy's `force_delete` and once the user confirms, or each selected one. |
 | `SaveSectionAction` | A form section's `footer_actions`, on the edit page | Saves the section's fields alone, through the page's own save, and leaves the changes to the other fields unsaved in the form (see [Saving a section alone](fields.md#saving-a-section-alone)). |
 | The export, `add_export()` | The list's header or the toolbar | Opens the export's dialog, then downloads the records that the list's search, filters, tab and sort select (see [The export and the import](#the-export-and-the-import)). |
 | `ExportBulkAction` | The toolbar, among the bulk actions | Opens the export's dialog from the selection bar, and downloads the selected records. |
@@ -2062,6 +2072,98 @@ Halogen's own actions are types too. `actions.add::<DeleteAction>()` lists one, 
 | `DetachBulkAction`, `DissociateBulkAction` | A relation manager's toolbar | Detaches or dissociates each selected record, as `DetachAction` and `DissociateAction` do one, while the records themselves stay. |
 
 All of them are in `halogen::action`, except `ExportBulkAction`, which is in `halogen::export`, and the relation managers' own, from `CreateAction` down, are in `halogen::relation_manager` as well (see [Relation managers](resources.md#relation-managers), which also covers the pickers of Attach and Associate).
+
+### Soft deletes
+
+A resource that names a nullable time column in `soft_deletes`, as `#[halogen::resource(model = Comment, policy = CommentPolicy, soft_deletes = Comment::deleted_at)]`, puts the records that it deletes in the trash: its delete sets the column to the current time through the model, rather than deleting the row. The column's type must be `Option<Timestamp>`, or the resource fails to compile, and a [nested resource](resources.md#nested-resources) takes no `soft_deletes`, since it deletes its records for good. The list, its counts, the "select all" banner's selection, a relationship's options and a relation manager's rows leave out the records in the trash, which a [trashed filter](filters.md#trashed-filters) shows again, while a record's own pages and actions still reach it by its key.
+
+The policy of such a resource has two more methods, which it fails to compile without: `restore(user, record)` and `force_delete(user, record)`, each returning what the policy's other methods may. Four built-in actions serve the trash:
+
+- `RestoreAction` and `RestoreBulkAction`, named `restore`, show on the records in the trash alone, and clear their column under the policy's `restore`, which dispatches `RecordUpdated`;
+- `ForceDeleteAction` and `ForceDeleteBulkAction`, named `force-delete`, show on the records in the trash alone, and once the user confirms, delete them from the database under the policy's `force_delete`, which dispatches `RecordDeleted`.
+
+A record outside the trash refuses both, and `DeleteAction` no longer shows on a record in it. The built-in delete skips its confirmation, since its toast takes the delete back: the toast stays until the user closes it and offers Restore to a user whom the policy's `restore` allows (see [Undoing with another action](#undoing-with-another-action)). A relation manager's delete puts a related record in the trash as well, when the related model's resource soft-deletes its records.
+
+The Forge's moderators delete comments, its editors restore a fair one that went by a slip, and its admins erase a comment for good when a reader asks for it:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::action::{
+    ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, ForceDeleteAction, ForceDeleteBulkAction,
+    RestoreAction, RestoreBulkAction,
+};
+use halogen::form::{Form, Textarea};
+use halogen::table::{Table, TextColumn, TrashedFilter};
+
+use crate::models::{Comment, CommentPolicy};
+
+#[halogen::resource(
+    model = Comment,
+    policy = CommentPolicy,
+    record_title_attribute = Comment::author_name,
+    soft_deletes = Comment::deleted_at
+)]
+impl CommentResource {
+    fn form(form: Form<Comment>) -> Form<Comment> {
+        form.components((Textarea::new(Comment::body).required(),))
+    }
+
+    fn table(table: Table<Comment>) -> Table<Comment> {
+        table
+            .columns((TextColumn::new(Comment::body).searchable(),))
+            .filters((TrashedFilter::new().label("Deleted comments"),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(
+            ActionGroup::new()
+                .add::<DeleteAction>()
+                .add::<RestoreAction>()
+                .add::<ForceDeleteAction>(),
+        )
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions
+            .add::<DeleteBulkAction>()
+            .add::<RestoreBulkAction>()
+            .add::<ForceDeleteBulkAction>()
+    }
+}
+# fn main() {}
+```
+
+The comments' policy of The Forge, which lets moderators delete, editors restore and admins delete for good, has these three methods:
+
+```rust,standalone_crate
+# use app::*;
+use laravel::auth::{Access, policy};
+
+use crate::models::{Comment, User};
+
+pub struct TrashPolicy;
+
+#[policy]
+impl TrashPolicy {
+    pub fn delete(user: &User, _comment: &Comment) -> Access {
+        match user.role.can_moderate() {
+            true => Access::allow(),
+            false => Access::deny("Only moderators and editors moderate comments."),
+        }
+    }
+
+    pub fn restore(user: &User, _comment: &Comment) -> bool {
+        user.role.can_edit()
+    }
+
+    pub fn force_delete(user: &User, _comment: &Comment) -> bool {
+        user.is_admin()
+    }
+}
+# fn main() {}
+```
+
+laravel-rust's models have no soft deletes of their own, so Halogen keeps the trash through the model's public query and update API, and the application's other queries of the model, such as the website's, leave the trash out themselves, as `Comment::deleted_at.is_null()` does.
 
 ### The export and the import
 

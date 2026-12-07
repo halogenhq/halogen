@@ -273,6 +273,7 @@ function FilterControl(props: Omit<FilterProps, 'labelId'>) {
 function filterControl(props: FilterProps) {
     switch (props.filter.component) {
         case 'TernaryFilter':
+        case 'TrashedFilter':
             return <TernaryFilter {...props} />;
         case 'SelectFilter':
             return <SelectFilter {...props} />;

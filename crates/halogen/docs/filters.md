@@ -7,6 +7,7 @@
 - [Select filters](#select-filters)
 - [Date filters](#date-filters)
 - [Query filters](#query-filters)
+- [Trashed filters](#trashed-filters)
 - [Custom filters](#custom-filters)
 - [The query builder](#the-query-builder)
 - [Layout](#layout)
@@ -25,7 +26,7 @@ The URL carries every filter's state, as `filter[name]`. A link such as `/admin/
 
 A table whose rows come from a `TableSource` rather than from a model's query passes its filters' values to the source, by filter name, in the `SourceQuery` that the source reads. The source applies the filters that its `FILTERABLE` names, and the panel refuses to boot with a filter that it doesn't (see [Tables from other sources](testing.md#tables-from-other-sources)).
 
-The Forge filters most of its lists: the posts by their state, author and section, by whether readers answered them and by how long they take to read, the comments queue by post and by the minute they arrived, the subscribers by status and by segments that the audience desk builds, the meetups by date and the staff by whether they verified their address. The samples on this page come from those lists.
+The Forge filters most of its lists: the posts by their state, author and section, by whether readers answered them and by how long they take to read, the comments queue by post, by the minute they arrived and by whether they are in the trash, the subscribers by status and by segments that the audience desk builds, the meetups by date and the staff by whether they verified their address. The samples on this page come from those lists.
 
 ## Available filters
 
@@ -38,6 +39,7 @@ The Forge filters most of its lists: the posts by their state, author and sectio
 | `DateFilter::new(Subscriber::created_at)` | A `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one | `time`, on a column that holds a time |
 | `QueryFilter::new("upcoming")` | No column: the resource's `#[filter("upcoming")]` method | `toggle`, `default()` |
 | `QueryFilter::new("reading_time").schema(..)` | No column: the resource's `#[filter("reading_time")]` method, which receives the input of the filter's form | `indicators` |
+| `TrashedFilter::new()` | No column: the trash of a resource that soft-deletes its records | none |
 | `QueryBuilder::new()` | The columns of its `TextConstraint`s, `NumberConstraint`s, `DateConstraint`s, `BooleanConstraint`s and `SelectConstraint`s, and the relations of its `RelationshipConstraint`s | `constraints`, `max_rules`, `max_depth` |
 
 ## Options of every filter
@@ -47,7 +49,7 @@ These options apply to every kind of filter, with the exceptions that each names
 - `label` accepts words or a key of the application's [catalog](panel.md#languages), and falls back on the filter's name in sentence case, as "Email verified at" or "Has comments". It stands over the filter's control, or next to a checkbox or a switch, and it is the control's accessible name.
 - `name` changes the key that the filter reads from the URL, which defaults to its column's or relation's name, or to `builder` for a query builder. A `QueryFilter` is named by `QueryFilter::new` and has no `name` method. The list's [tabs](columns.md#tabs) own the key `tab`, so a filter given that name panics as the panel builds the table.
 - `always_on` keeps the filter on screen whatever happens. As soon as one filter of a table is always on, the others appear only while they filter the list, or after the user adds them through the "Add filter" menu below the filters.
-- `default` filters the list whenever its URL sets no filter at all, which is the case when the list first opens. Ternary, select and query filters accept one, in the form that their sections show; date filters and query builders accept none.
+- `default` filters the list whenever its URL sets no filter at all, which is the case when the list first opens. Ternary, select and query filters accept one, in the form that their sections show; date, trashed and query builder filters accept none.
 
 When a column is hidden from the user, its filter goes with it (see [Options of every column](columns.md#options-of-every-column)), and a query builder loses its constraints on that column, so nobody filters by what they aren't allowed to read.
 
@@ -69,7 +71,7 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TernaryFilter, TextColumn};
 use laravel::db::Builder;
 
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Comment, Post, PostPolicy, User};
 
 #[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
@@ -92,12 +94,12 @@ impl PostResource {
     }
 
     /// "Has comments": the posts that readers answered, or with no, those still waiting for a first
-    /// comment.
+    /// comment, without the comments in the trash.
     #[ternary("has_comments")]
     fn has_comments(query: Builder<Post>, _user: &User, value: Option<bool>) -> Builder<Post> {
         match value {
-            Some(true) => query.has(Post::comments),
-            Some(false) => query.doesnt_have(Post::comments),
+            Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
+            Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
             None => query,
         }
     }
@@ -223,6 +225,41 @@ impl MeetupResource {
     #[filter("upcoming")]
     fn upcoming(query: Builder<Meetup>, _user: &User, _value: &FilterValue) -> Builder<Meetup> {
         query.filter(Meetup::starts_at.ge(Timestamp::now()))
+    }
+}
+# fn main() {}
+```
+
+## Trashed filters
+
+A resource that soft-deletes its records puts the records it deletes in the trash rather than out of the database, and its list leaves them out (see [Soft deletes](actions.md#soft-deletes)). `TrashedFilter::new()` brings them back into view. It is a ternary filter named `trashed`, labelled "Trashed" unless `label` names what the trash holds, whose choices, in the panel's words, are "Without deleted records", which the list keeps to until the user picks another, "With deleted records" and "Only deleted records". In the URL, `filter[trashed]=1` lists the trash beside the other records and `filter[trashed]=0` the trash alone, and any other value leaves the trash out. Its chip reads as its choice does, as "Deleted comments: Only deleted records".
+
+The filter has no column of its own: the resource's `soft_deletes` column decides what the trash holds, so a resource that deletes its records for good refuses it at boot, with a message that names the argument to add. It takes the options of every filter but `default`, since a list always opens without its trash. A record in the trash offers the built-in Restore and Force delete to the users whom the policy's `restore` and `force_delete` allow, and the Delete it was deleted by no longer shows on it (see [Soft deletes](actions.md#soft-deletes)).
+
+A moderator of The Forge who deletes a fair comment by a slip leaves it to an editor, who finds it under "Deleted comments", "Only deleted records", and restores it:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::form::{Form, Textarea};
+use halogen::table::{Table, TextColumn, TrashedFilter};
+
+use crate::models::{Comment, CommentPolicy};
+
+#[halogen::resource(
+    model = Comment,
+    policy = CommentPolicy,
+    record_title_attribute = Comment::author_name,
+    soft_deletes = Comment::deleted_at
+)]
+impl CommentResource {
+    fn form(form: Form<Comment>) -> Form<Comment> {
+        form.components((Textarea::new(Comment::body).required(),))
+    }
+
+    fn table(table: Table<Comment>) -> Table<Comment> {
+        table
+            .columns((TextColumn::new(Comment::body).searchable(),))
+            .filters((TrashedFilter::new().label("Deleted comments"),))
     }
 }
 # fn main() {}
@@ -447,7 +484,7 @@ use halogen::{HasOptions, Input};
 use laravel::db::Builder;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Category, Post, PostPolicy, Stage, User};
+use crate::models::{Category, Comment, Post, PostPolicy, Stage, User};
 
 /// The shortest and the longest read, in minutes.
 #[derive(Input, Serialize, Deserialize)]
@@ -507,8 +544,8 @@ impl PostResource {
     #[ternary("has_comments")]
     fn has_comments(query: Builder<Post>, _user: &User, value: Option<bool>) -> Builder<Post> {
         match value {
-            Some(true) => query.has(Post::comments),
-            Some(false) => query.doesnt_have(Post::comments),
+            Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
+            Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
             None => query,
         }
     }

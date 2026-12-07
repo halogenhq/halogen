@@ -78,6 +78,7 @@
 mod builtin;
 pub(crate) mod bulk;
 mod definition;
+mod force_delete;
 pub(crate) mod form_action;
 mod group;
 pub(crate) mod input;
@@ -86,6 +87,7 @@ mod modal;
 mod page;
 mod record_less;
 mod relationships;
+mod restore;
 pub(crate) mod trigger;
 pub(crate) mod undo;
 mod url;
@@ -112,6 +114,7 @@ pub use self::bulk::{
 pub(crate) use self::definition::RateLimit;
 pub use self::definition::{ActionDefinition, RowPatch};
 use self::definition::{Authorization, Denied, Fill, PerRecord, RecordFn};
+pub use self::force_delete::{ForceDeleteAction, ForceDeleteBulkAction};
 pub use self::form_action::{ClientAction, FormAction};
 pub use self::group::ActionGroup;
 pub use self::input::{Input, InputField};
@@ -120,6 +123,7 @@ pub use self::page::{PageAction, PageActionGroup, PageActions};
 pub use self::record_less::{RecordLessAction, ResourceAction};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
+pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub use self::url::UrlAction;
 pub(crate) use self::url::kebab_case;
 use self::url::{UrlFn, safe_url};
@@ -270,6 +274,8 @@ pub struct ActionResult {
     partial: Option<Partial>,
     /// The action's application data, as JSON, or the error that serializing it gave.
     data: Option<Result<Value, String>>,
+    /// The name of the record action that undoes the run, which its toast offers.
+    undo: Option<&'static str>,
 }
 
 /// The steps of a run that did part of its work (see [`ActionResult::partial`]).
@@ -363,6 +369,7 @@ impl ActionResult {
             pending_download: None,
             partial: None,
             data: None,
+            undo: None,
         }
     }
 
@@ -447,6 +454,42 @@ impl ActionResult {
             .unwrap_or_else(|| Notification::new(panel.trans("actions.done", &[])).status(schema::Status::Success));
         self.notification = Some(toast.action(action));
         self
+    }
+
+    /// The result with `action` under its toast, as [`with_toast_action`](Self::with_toast_action)
+    /// puts it, and the toast staying until the user closes it, so that the user has the time to undo
+    /// the run.
+    pub(crate) fn with_undo_action(self, action: NotificationAction, panel: &dyn Translate) -> Self {
+        let mut result = self.with_toast_action(action, panel);
+        result.notification = result.notification.map(Notification::persistent);
+        result
+    }
+
+    /// Offers to undo the run with the record action `A` of the same resource, on the record that the
+    /// run ran on: the run's toast stays until the user closes it, with `A` under it, for a user whom
+    /// `A` lets run on the record as the run left it. `A` collects no input, and is one of the
+    /// resource's record actions, or of its edit and View pages' headers; the panel fails the run
+    /// with a `500` otherwise. The built-in [`DeleteAction`] offers [`RestoreAction`] so on a resource
+    /// that soft-deletes its records.
+    ///
+    /// ```ignore
+    /// async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+    ///     post.update().archived_at(laravel::now()).await?;
+    ///     Ok(ActionResult::success("Archived.").undo::<Unarchive>())
+    /// }
+    /// ```
+    ///
+    /// The toast offers `A` like any other record action, so `A` authorizes and runs on its own. To
+    /// put back what a run changed on several records, declare the action
+    /// [`undoable`](ActionDefinition::undoable) instead.
+    pub fn undo<A: ActionName>(mut self) -> Self {
+        self.undo = Some(A::NAME);
+        self
+    }
+
+    /// Takes the name of the record action that undoes the run (see [`undo`](Self::undo)).
+    pub(crate) fn take_undo(&mut self) -> Option<&'static str> {
+        self.undo.take()
     }
 
     /// Goes to `url` after the run, with an Inertia visit, such as
@@ -1263,6 +1306,36 @@ impl<R: ModelResource> RecordAction<R> {
             true => ActionState::Disabled { tooltip: None },
             false => ActionState::Enabled,
         })
+    }
+
+    /// The action under the toast of a run that it undoes (see [`ActionResult::undo`]), which runs it
+    /// on `record` as the record's own trigger does, under its label: none unless `record` offers it
+    /// to `user`.
+    ///
+    /// # Errors
+    ///
+    /// Fails for an action that collects input or opens a URL, which a toast can't run, and when the
+    /// resource's URLs do.
+    pub async fn undo_offer(&self, user: &R::User, record: &R::Model) -> laravel::Result<Option<NotificationAction>> {
+        if self.schema.schema.is_some() || !matches!(self.kind, Kind::Run(_, None)) {
+            return Err(laravel::Error::msg(format!(
+                "the action `{}` undoes a run from its toast, which can't open a modal or a page",
+                self.name()
+            )));
+        }
+        if self.state(user, record).await? != ActionState::Enabled {
+            return Ok(None);
+        }
+        let url = format!(
+            "{}/actions/{}",
+            R::record_url(record, crate::resource::RecordPage::View)?,
+            self.name()
+        );
+        Ok(Some(NotificationAction::undo_run(
+            self.schema.label.clone(),
+            self.name(),
+            url,
+        )))
     }
 
     /// What the action is on `record` for `user`, as the page receives it: `None` when the record

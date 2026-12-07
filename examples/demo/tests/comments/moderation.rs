@@ -179,8 +179,12 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Deleted 2.");
-    app.assert_database_missing("comments", json!({ "status": "spam" }))
-        .await;
+    for id in [second, third] {
+        assert!(
+            Comment::find_or_fail(id).await?.deleted_at.is_some(),
+            "the comment {id} is in the trash"
+        );
+    }
     Ok(())
 }
 
