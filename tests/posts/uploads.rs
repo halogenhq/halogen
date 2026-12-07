@@ -27,6 +27,11 @@ async fn upload(app: &Application, user: &User, field: &str, file: Attachment) -
         .await
 }
 
+/// A cover called `name` that the website's slot takes: 16:9, at its 640 pixels.
+fn cover_image(name: &str) -> Attachment {
+    Attachment::fake_image(name, 640, 360)
+}
+
 fn token(upload: &TestResponse) -> String {
     upload.assert_ok();
     upload.json()["token"].as_str().expect("the upload's token").to_owned()
@@ -60,8 +65,12 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
         json!(["image/jpeg", "image/png", "image/webp"])
     );
     assert_eq!(field["maxSize"], 2_048);
+    assert_eq!(
+        (&field["imageAspectRatio"], &field["imageDimensions"]),
+        (&json!({ "width": 16, "height": 9 }), &json!({ "minWidth": 640 }))
+    );
 
-    let uploaded = upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 48)).await;
+    let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
     let cover = token(&uploaded);
     assert_eq!(waiting_uploads(&local).await?.len(), 1, "the upload waits for a save");
 
@@ -124,7 +133,7 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     local.assert_exists("covers/old.png").await;
 
-    let uploaded = upload(&app, &author, "cover", Attachment::fake_image("new.png", 32, 32)).await;
+    let uploaded = upload(&app, &author, "cover", cover_image("new.png")).await;
     let cover = token(&uploaded);
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, &cover))
@@ -193,7 +202,7 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
     let post = create!(Post::factory() { user: &author, title: "Mine" }).await?;
     let with_cover = |cover: &str| FormData::new().set(Post::cover, cover).set(Post::cover_licensed, true);
 
-    let uploaded = upload(&app, &author, "cover", Attachment::fake_image("cover.png", 16, 16)).await;
+    let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
     let cover = token(&uploaded);
     // Another session, such as another user's, can't submit it.
     app.halogen()
@@ -227,7 +236,7 @@ async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Applicat
     // The save titled "Taken" finds the address taken once it wrote, after it copied the upload, and
     // rolls back.
     create!(Post::factory() { user: &editor, title: "Taken" }).await?;
-    let uploaded = upload(&app, &editor, "cover", Attachment::fake_image("cover.png", 16, 16)).await;
+    let uploaded = upload(&app, &editor, "cover", cover_image("cover.png")).await;
     let cover = token(&uploaded);
     let save = |title: &str| {
         app.halogen()
@@ -282,15 +291,65 @@ async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<
         .await
         .assert_unprocessable()
         .assert_invalid(&["file"]);
-    upload(&app, &author, "title", Attachment::fake_image("cover.png", 16, 16))
+    upload(&app, &author, "title", cover_image("cover.png"))
         .await
         .assert_not_found();
     app.post("/admin/uploads")
         .header("accept", "application/json")
         .form([("resource", "posts"), ("field", "cover")])
-        .attach("file", Attachment::fake_image("cover.png", 16, 16))
+        .attach("file", cover_image("cover.png"))
         .await
         .assert_unauthorized();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = User::factory().author().create().await?;
+
+    for (file, message) in [
+        (
+            Attachment::fake_image("small.png", 320, 180),
+            "The file field must be at least 640 pixels wide.",
+        ),
+        (
+            Attachment::fake_image("square.png", 800, 800),
+            "The file field must have an aspect ratio of 16:9.",
+        ),
+    ] {
+        upload(&app, &author, "cover", file)
+            .await
+            .assert_unprocessable()
+            .assert_invalid_messages(&[("file", message)]);
+    }
+    assert!(waiting_uploads(&local).await?.is_empty());
+
+    // A save checks the upload again, as when the rules tightened after it: here a portrait has
+    // taken the cover's place on the disk.
+    let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
+    let cover = token(&uploaded);
+    let waiting = waiting_uploads(&local).await?.remove(0);
+    local
+        .put(
+            &waiting,
+            include_bytes!("../../database/seeders/media/avatars/an-pham.png").as_slice(),
+        )
+        .await?;
+    app.halogen()
+        .store::<PostResource>(
+            new_post(&author, "Covered")
+                .set(Post::cover, &cover)
+                .set(Post::cover_licensed, true),
+        )
+        .acting_as(&author)
+        .with_cookies_from(&uploaded)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("cover", "The cover field must be at least 640 pixels wide.")]);
+    app.assert_database_missing("posts", json!({ "title": "Covered" }))
+        .await;
     Ok(())
 }
 
@@ -459,38 +518,20 @@ async fn an_upload_needs_a_create_or_an_update_of_the_record_it_names(app: Appli
 
     // A viewer reads every post, and uploads neither a cover nor an image of its content.
     for field in ["cover", "content"] {
-        upload(&app, &viewer, field, Attachment::fake_image("cover.png", 16, 16))
+        upload(&app, &viewer, field, cover_image("cover.png"))
             .await
             .assert_forbidden();
-        upload_for(
-            &app,
-            &viewer,
-            field,
-            mine.id,
-            Attachment::fake_image("cover.png", 16, 16),
-        )
-        .await
-        .assert_forbidden();
+        upload_for(&app, &viewer, field, mine.id, cover_image("cover.png"))
+            .await
+            .assert_forbidden();
     }
     // An author uploads for their own post, and another author's is outside their scope.
-    upload_for(
-        &app,
-        &author,
-        "cover",
-        mine.id,
-        Attachment::fake_image("cover.png", 16, 16),
-    )
-    .await
-    .assert_ok();
-    upload_for(
-        &app,
-        &author,
-        "cover",
-        theirs.id,
-        Attachment::fake_image("cover.png", 16, 16),
-    )
-    .await
-    .assert_not_found();
+    upload_for(&app, &author, "cover", mine.id, cover_image("cover.png"))
+        .await
+        .assert_ok();
+    upload_for(&app, &author, "cover", theirs.id, cover_image("cover.png"))
+        .await
+        .assert_not_found();
     assert_eq!(waiting_uploads(&local).await?.len(), 1);
     Ok(())
 }
@@ -502,11 +543,11 @@ async fn a_writer_uploads_at_most_sixty_files_a_minute(app: Application) -> lara
     app.freeze_time();
     let author = staff(Role::Author).await?;
     for _ in 0..60 {
-        upload(&app, &author, "cover", Attachment::fake_image("cover.png", 8, 8))
+        upload(&app, &author, "cover", cover_image("cover.png"))
             .await
             .assert_ok();
     }
-    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 8, 8))
+    upload(&app, &author, "cover", cover_image("cover.png"))
         .await
         .assert_status(429)
         .assert_header_present("retry-after");
@@ -517,15 +558,15 @@ async fn a_writer_uploads_at_most_sixty_files_a_minute(app: Application) -> lara
 async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> laravel::Result<()> {
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
-    let first = upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64)).await;
+    let first = upload(&app, &author, "cover", cover_image("cover.png")).await;
     let cover = token(&first);
     let bytes = local.size(&waiting_uploads(&local).await?[0]).await?;
     app.swap(app::admin::panel().max_pending_upload_bytes(bytes * 2));
 
-    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+    upload(&app, &author, "cover", cover_image("cover.png"))
         .await
         .assert_ok();
-    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+    upload(&app, &author, "cover", cover_image("cover.png"))
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[(
@@ -544,11 +585,11 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
         .with_cookies_from(&first)
         .await
         .assert_redirect_contains("/edit");
-    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+    upload(&app, &author, "cover", cover_image("cover.png"))
         .await
         .assert_ok();
     let colleague = staff(Role::Author).await?;
-    upload(&app, &colleague, "cover", Attachment::fake_image("cover.png", 64, 64))
+    upload(&app, &colleague, "cover", cover_image("cover.png"))
         .await
         .assert_ok();
     assert_eq!(waiting_uploads(&local).await?.len(), 3);
@@ -559,14 +600,14 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
 async fn uploads_sent_at_once_share_one_quota(app: Application) -> laravel::Result<()> {
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
-    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+    upload(&app, &author, "cover", cover_image("cover.png"))
         .await
         .assert_ok();
     let bytes = local.size(&waiting_uploads(&local).await?[0]).await?;
     app.swap(app::admin::panel().max_pending_upload_bytes(bytes * 2));
 
     // Three covers dropped at once, with room left for one: each counts the uploads before it.
-    let cover = || upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64));
+    let cover = || upload(&app, &author, "cover", cover_image("cover.png"));
     let (first, second, third) = task::join!(cover(), cover(), cover());
     let stored = [&first, &second, &third]
         .into_iter()
@@ -581,7 +622,7 @@ async fn uploads_sent_at_once_share_one_quota(app: Application) -> laravel::Resu
 async fn a_cover_that_no_save_took_leaves_the_disk_after_a_day(app: Application) -> laravel::Result<()> {
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
-    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+    upload(&app, &author, "cover", cover_image("cover.png"))
         .await
         .assert_ok();
 

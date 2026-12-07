@@ -218,7 +218,10 @@
               },
               {
                 "component": "FileUpload",
-                "maxSize": 2048,
+                "imageAspectRatio": {
+                  "width": 16,
+                  "height": 9
+                },
                 "name": "cover",
                 "label": "Cover",
                 "required": false,
@@ -230,7 +233,11 @@
                   "image/jpeg",
                   "image/png",
                   "image/webp"
-                ]
+                ],
+                "maxSize": 2048,
+                "imageDimensions": {
+                  "minWidth": 640
+                }
               },
               {
                 "component": "Checkbox",

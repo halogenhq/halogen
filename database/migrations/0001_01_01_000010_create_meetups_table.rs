@@ -28,6 +28,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.json("audiences").default("[]");
             table.json("description").nullable();
             table.json("slides").default("[]");
+            table.json("slide_names").default("{}");
             table.json("speakers").default("[]");
             table.timestamp("cancelled_at").nullable();
             table.text("cancellation_reason").nullable();
