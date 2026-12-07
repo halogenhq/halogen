@@ -1,9 +1,10 @@
 use std::future::Future;
 
-use halogen::custom::CustomPage;
+use halogen::custom::{CustomPage, PageHandler, PageHandlers};
 use halogen::i18n::timezone;
 use halogen::{Badge, HasLabel, Icon, ResourcePage, Width};
 use laravel::auth::{Ability, Access};
+use laravel::http::Query;
 use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, Timestamp, ToSpan, civil};
 use serde::Serialize;
@@ -25,9 +26,14 @@ use crate::policies::AdminPolicy;
 pub struct CalendarProps {
     /// The month shown, as `2026-12`.
     pub month: String,
+    /// The months before and after it, which the page's `month` parameter takes.
+    pub previous_month: String,
+    pub next_month: String,
     /// The month's grid: whole weeks from Monday to Sunday, so the first and last start and end in
     /// the months around it.
     pub weeks: Vec<Vec<CalendarDay>>,
+    /// Where a meetup that the user drops on another day moves, for those who organise meetups.
+    pub move_url: Option<String>,
 }
 
 /// A day of the grid, with what happens on it in the panel's time zone, the user's own or the
@@ -63,6 +69,9 @@ pub struct CalendarEvent {
     pub at: String,
     /// The record's page that the user may open, or none.
     pub url: Option<String>,
+    /// The meetup's key, when the user may move it to another day: a JSON number.
+    #[ts(type = "number | null")]
+    pub meetup: Option<i64>,
 }
 
 /// What a calendar event is.
@@ -78,13 +87,22 @@ pub enum CalendarEventKind {
     Meetup,
 }
 
+/// The calendar's parameters: the month that it shows, as `2026-12`, or else the current month.
+#[laravel::query]
+pub struct CalendarQuery {
+    pub month: Option<String>,
+}
+
 /// The month's published posts and meetups as a month grid, which no schema page renders, on a page
-/// that the `Calendar` component of the demo's asset module renders inside the panel's layout.
+/// that the `Calendar` component of the demo's asset module renders inside the panel's layout. Its
+/// `month` parameter pages from month to month, and an organiser moves a meetup by dropping it on
+/// another day ([`MoveMeetup`]).
 pub struct CalendarPage;
 
 impl CustomPage for CalendarPage {
     type User = User;
     type Props = CalendarProps;
+    type Query = Query<CalendarQuery>;
 
     const COMPONENT: &'static str = "Calendar";
     const SLUG: &'static str = "calendar";
@@ -116,9 +134,12 @@ impl CustomPage for CalendarPage {
 
     /// The posts are those the user reaches on the posts list, so a writer sees only their own; a
     /// post that was unpublished keeps its publication time but is no longer out.
-    async fn props(user: &User) -> laravel::Result<CalendarProps> {
+    async fn props(user: &User, Query(query): Query<CalendarQuery>) -> laravel::Result<CalendarProps> {
         let zone = timezone();
-        let first = today(&zone).first_of_month();
+        let first = query
+            .month
+            .and_then(|month| civil::Date::strptime("%Y-%m-%d", format!("{month}-01")).ok())
+            .unwrap_or_else(|| today(&zone).first_of_month());
         let (from, to) = (start(first, &zone)?, start(first.plus(1.month()), &zone)?);
         let posts = PostResource::query(Post::query(), user)
             .filter(Post::published.eq(true))
@@ -136,23 +157,129 @@ impl CustomPage for CalendarPage {
                 continue;
             };
             let url = post_url(user, &post)?;
-            events.push((at, event(CalendarEventKind::Post, post.title, at, url)));
+            events.push((at, event(CalendarEventKind::Post, post.title, at, url, None)));
         }
         for meetup in meetups {
-            let url = match MeetupPolicy::update(user, &meetup).allowed() {
-                true => Some(MeetupResource::url(ResourcePage::Edit(&meetup.id))?),
-                false => None,
+            let (url, key) = match MeetupPolicy::update(user, &meetup).allowed() {
+                true => (
+                    Some(MeetupResource::url(ResourcePage::Edit(&meetup.id))?),
+                    Some(meetup.id),
+                ),
+                false => (None, None),
             };
             events.push((
                 meetup.starts_at,
-                event(CalendarEventKind::Meetup, meetup.title, meetup.starts_at, url),
+                event(CalendarEventKind::Meetup, meetup.title, meetup.starts_at, url, key),
             ));
         }
         events.sort_by_key(|(at, _)| *at);
 
         Ok(CalendarProps {
             month: first.format("%Y-%m"),
+            previous_month: first.minus(1.month()).format("%Y-%m"),
+            next_month: first.plus(1.month()).format("%Y-%m"),
             weeks: weeks(first, events, &zone),
+            move_url: match MoveMeetup::can_move(user) {
+                true => Some(MoveMeetup::url()?),
+                false => None,
+            },
+        })
+    }
+
+    fn handlers(handlers: PageHandlers<Self>) -> PageHandlers<Self> {
+        handlers.add::<MoveMeetup>()
+    }
+
+    fn transaction<'a, T: Send + 'a>(
+        enabled: bool,
+        write: halogen::custom::BoxFuture<'a, T>,
+    ) -> halogen::custom::BoxFuture<'a, T> {
+        match enabled {
+            true => Box::pin(laravel::db::transaction(async move |_| write.await)),
+            false => write,
+        }
+    }
+}
+
+/// The meetup that an organiser drops on another day of the calendar, and that day.
+#[laravel::input]
+#[validate(authenticated)]
+#[derive(halogen::TS)]
+#[ts(
+    crate = "halogen::ts_rs",
+    export,
+    export_to = "../resources/js/halogen/calendar.gen.ts"
+)]
+pub struct MoveMeetupInput {
+    /// The meetup's key, a JSON number.
+    #[validate(required)]
+    #[ts(type = "number")]
+    pub meetup: i64,
+    /// The day, as `2026-12-10`.
+    #[validate(required, date)]
+    pub day: String,
+}
+
+/// What the calendar tells the organiser once the meetup moved.
+#[derive(Serialize, halogen::TS)]
+#[ts(
+    crate = "halogen::ts_rs",
+    export,
+    export_to = "../resources/js/halogen/calendar.gen.ts"
+)]
+pub struct MovedMeetup {
+    pub message: String,
+}
+
+/// Moves a meetup to the day that an organiser drops it on, at the same time of day in the panel's
+/// time zone, with its end and its registration's close by as many days.
+pub struct MoveMeetup;
+
+impl MoveMeetup {
+    fn can_move(user: &User) -> bool {
+        user.role.can_moderate()
+    }
+}
+
+impl PageHandler<CalendarPage> for MoveMeetup {
+    const NAME: &'static str = "move-meetup";
+    type Input = MoveMeetupInput;
+    type Output = MovedMeetup;
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(match Self::can_move(user) {
+            true => Access::allow(),
+            false => Access::deny("The community team organises meetups."),
+        })
+    }
+
+    async fn handle(user: &User, input: MoveMeetupInput) -> laravel::Result<MovedMeetup> {
+        let meetup = Meetup::find(input.meetup).await?.ok_or_else(|| laravel::abort(404))?;
+        MeetupPolicy::update(user, &meetup).authorize()?;
+        let zone = timezone();
+        let day = civil::Date::strptime("%Y-%m-%d", &input.day)?;
+        let days = i64::from(
+            meetup
+                .starts_at
+                .to_zoned_datetime(zone.clone())
+                .date()
+                .until(day)?
+                .get_days(),
+        );
+        let shift = |at: Timestamp| -> laravel::Result<Timestamp> {
+            let zoned = at.to_zoned_datetime(zone.clone());
+            Ok(zoned.with().date(zoned.date().plus(days.days())).build()?.timestamp())
+        };
+        let title = meetup.title.clone();
+        meetup
+            .clone()
+            .update()
+            .starts_at(shift(meetup.starts_at)?)
+            .ends_at(meetup.ends_at.map(shift).transpose()?)
+            .registration_closes_at(meetup.registration_closes_at.map(shift).transpose()?)
+            .await?;
+        Ok(MovedMeetup {
+            message: format!("{title} moves to {}.", day.strftime("%A %-d %B")),
         })
     }
 }
@@ -168,12 +295,19 @@ fn post_url(user: &User, post: &Post) -> laravel::Result<Option<String>> {
     }
 }
 
-fn event(kind: CalendarEventKind, title: String, at: Timestamp, url: Option<String>) -> CalendarEvent {
+fn event(
+    kind: CalendarEventKind,
+    title: String,
+    at: Timestamp,
+    url: Option<String>,
+    meetup: Option<i64>,
+) -> CalendarEvent {
     CalendarEvent {
         kind,
         title,
         at: at.to_string(),
         url,
+        meetup,
     }
 }
 

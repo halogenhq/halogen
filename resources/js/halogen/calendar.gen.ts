@@ -29,7 +29,11 @@ at: string,
 /**
  * The record's page that the user may open, or none.
  */
-url: string | null, };
+url: string | null, 
+/**
+ * The meetup's key, when the user may move it to another day: a JSON number.
+ */
+meetup: number | null, };
 
 /**
  * What a calendar event is.
@@ -46,7 +50,33 @@ export type CalendarProps = {
  */
 month: string, 
 /**
+ * The months before and after it, which the page's `month` parameter takes.
+ */
+previousMonth: string, nextMonth: string, 
+/**
  * The month's grid: whole weeks from Monday to Sunday, so the first and last start and end in
  * the months around it.
  */
-weeks: Array<Array<CalendarDay>>, };
+weeks: Array<Array<CalendarDay>>, 
+/**
+ * Where a meetup that the user drops on another day moves, for those who organise meetups.
+ */
+moveUrl: string | null, };
+
+/**
+ * The meetup that an organiser drops on another day of the calendar, and that day.
+ */
+export type MoveMeetupInput = { 
+/**
+ * The meetup's key, a JSON number.
+ */
+meetup: number, 
+/**
+ * The day, as `2026-12-10`.
+ */
+day: string, };
+
+/**
+ * What the calendar tells the organiser once the meetup moved.
+ */
+export type MovedMeetup = { message: string, };

@@ -540,7 +540,8 @@ test.describe('with reduced motion', () => {
         await page.getByRole('alertdialog').waitFor({ state: 'detached' });
 
         await page.goto('/admin/settings');
-        await page.getByRole('button', { name: 'Invite staff' }).click();
+        await page.getByRole('button', { name: 'Tools' }).click();
+        await page.getByRole('menuitem', { name: 'Invite staff' }).click();
         const sheet = await motion(page.getByRole('dialog'));
         expect(sheet.transition, 'the sheet only fades').toBe('opacity');
 
