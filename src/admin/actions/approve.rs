@@ -1,12 +1,15 @@
 use halogen::entries::{Infolist, TextEntry};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding, ModelResource};
+use halogen::{
+    Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding, ModelResource, RowPatch,
+};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
 /// Shows a comment on the website, from the comment queue or a post's Comments page, once the
-/// moderator has read it whole in the modal, which the row cuts short. In the queue, its toast offers
+/// moderator has read it whole in the modal, which the row cuts short. The row shows the comment
+/// approved at once, so a moderator works down the list without waiting. In the queue, its toast offers
 /// to undo it, for a comment approved by mistake.
 #[derive(Action)]
 pub struct Approve;
@@ -30,6 +33,7 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
             .modal_icon_color(Color::Success)
             .visible(|comment| comment.status != CommentStatus::Approved)
             .key_bindings([KeyBinding::new(Key::A)])
+            .optimistic(|_| RowPatch::new().set(Comment::status, CommentStatus::Approved))
             .undoable()
     }
 

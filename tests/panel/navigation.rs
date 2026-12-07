@@ -1,6 +1,6 @@
-//! The sidebar: the magazine's four desks with their sorted items, the panel's own items, the
-//! resources left out of it, the items each role may see (T23.1), the Calendar's badge and the
-//! sidebar's collapsed state (T23.6).
+//! The sidebar: the magazine's four desks with their sorted items, the panel's own items, Categories
+//! under Posts (T50.7), the resources left out of it, the items each role may see (T23.1), the
+//! Calendar's badge and the sidebar's collapsed state (T23.6).
 
 use app::admin::resources::TagResource;
 use app::models::Role;
@@ -10,22 +10,24 @@ use serde_json::{Value, json};
 
 use crate::support::Masthead;
 
-/// Each group's label and its items' labels.
+/// Each group's label and its items' labels, with a parent's children after its label.
 fn sidebar(page: &AssertableHalogenPage) -> Value {
     let groups = page.prop("panel.navigation").expect("the panel shares its navigation");
     let groups = groups.as_array().expect("the navigation is a list of groups");
     groups
         .iter()
         .map(|group| {
-            let items: Vec<&Value> = group["items"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|item| &item["label"])
-                .collect();
+            let items: Vec<Value> = group["items"].as_array().unwrap().iter().map(label).collect();
             json!([group.get("label"), items])
         })
         .collect()
+}
+
+fn label(item: &Value) -> Value {
+    match item.get("children").and_then(Value::as_array) {
+        Some(children) => json!([item["label"], children.iter().map(label).collect::<Vec<_>>()]),
+        None => item["label"].clone(),
+    }
 }
 
 #[laravel::test]
@@ -37,7 +39,10 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     assert_eq!(
         sidebar(&page),
         json!([
-            ["Newsroom", ["Posts", "New post", "Comments", "Categories", "Calendar"]],
+            [
+                "Newsroom",
+                [["Posts", ["Categories"]], "New post", "Comments", "Calendar"]
+            ],
             ["Events", ["Meetups", "Venues"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             [
@@ -61,6 +66,8 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .equals("panel.navigation.3.collapsible", true)
         .equals("panel.navigation.3.collapsed", true)
         .equals("panel.navigation.0.items.0.sort", 1)
+        .equals("panel.navigation.0.items.0.children.0.url", "/admin/categories")
+        .equals("panel.navigation.0.items.0.children.0.icon", "folder")
         .equals("panel.navigation.0.items.1.url", "http://localhost/admin/posts/create")
         .missing("panel.navigation.0.items.1.shouldOpenUrlInNewTab")
         .equals("panel.navigation.3.items.4.url", "https://analytics.theforge.example")
@@ -76,7 +83,10 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Author,
             json!([
-                ["Newsroom", ["Posts", "New post", "Comments", "Categories", "Calendar"]],
+                [
+                    "Newsroom",
+                    [["Posts", ["Categories"]], "New post", "Comments", "Calendar"]
+                ],
                 ["Events", ["Meetups", "Venues"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff", "Settings"]],
@@ -94,7 +104,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Moderator,
             json!([
-                ["Newsroom", ["Posts", "Comments", "Categories", "Calendar"]],
+                ["Newsroom", [["Posts", ["Categories"]], "Comments", "Calendar"]],
                 ["Events", ["Meetups", "Venues"]],
                 ["Audience", ["Overview", "Subscribers", "Issues"]],
             ]),
@@ -142,5 +152,13 @@ async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> lar
         };
         request.await.assert_halogen().equals("panel.sidebar", json!({}));
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_first_paint_shows_categories_under_posts(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let html = app.get("/admin").acting_as(&masthead.editor).await.assert_ok().text();
+    assert!(html.contains(r#"<div class="item">Posts</div><div class="item child">Categories</div>"#));
     Ok(())
 }
