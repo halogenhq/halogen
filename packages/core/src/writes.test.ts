@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { http, HttpNetworkError } from '@inertiajs/core';
 import { describe, expect, it } from 'vitest';
-import { afterWrites, isRequesting, isWriting } from './writes';
+import { afterRequests, afterWrites, isRequesting, isWriting, withRecordPatch } from './writes';
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
@@ -52,5 +52,87 @@ describe('afterWrites', () => {
         fire('finish', 'put');
         await waiting;
         expect(resolved).toBe(true);
+    });
+});
+
+/** Waits a task, by which the turn that `afterRequests` gave has ended unless its write started a request. */
+function nextTask() {
+    return new Promise((resolve) => setTimeout(resolve));
+}
+
+describe('afterRequests', () => {
+    it('resolves at once without a request, and otherwise once the last request finishes', async () => {
+        await expect(afterRequests()).resolves.toBeUndefined();
+        await nextTask();
+        fire('start', 'get');
+        let resolved = false;
+        const waiting = afterRequests().then(() => (resolved = true));
+        await Promise.resolve();
+        expect(resolved).toBe(false);
+        fire('finish', 'get');
+        await waiting;
+        expect(resolved).toBe(true);
+        await nextTask();
+        expect(isRequesting()).toBe(false);
+    });
+
+    it('lets the writes that waited for the same request go one at a time', async () => {
+        fire('start', 'get');
+        const sent: string[] = [];
+        const write = (name: string) =>
+            afterRequests().then(() => {
+                sent.push(name);
+                fire('start', 'patch');
+            });
+        const first = write('first');
+        const second = write('second');
+        fire('finish', 'get');
+        await first;
+        await nextTask();
+        expect(sent, 'the second waits for the first to finish').toEqual(['first']);
+        fire('finish', 'patch');
+        await second;
+        expect(sent).toEqual(['first', 'second']);
+        fire('finish', 'patch');
+        await nextTask();
+        expect(isRequesting()).toBe(false);
+    });
+
+    it('keeps two writes that start together apart, and lets the next go when one sends nothing', async () => {
+        const sent: string[] = [];
+        const first = afterRequests().then(() => sent.push('first'));
+        const second = afterRequests().then(() => {
+            sent.push('second');
+            fire('start', 'post');
+        });
+        await first;
+        expect(sent).toEqual(['first']);
+        await second;
+        expect(sent, 'the first sent nothing, so the second goes a task later').toEqual(['first', 'second']);
+        fire('finish', 'post');
+        await nextTask();
+        expect(isRequesting()).toBe(false);
+    });
+});
+
+describe('withRecordPatch', () => {
+    it('changes the one record whose key matches, and keeps the page', () => {
+        const records = {
+            data: [
+                { id: 1, status: 'pending' },
+                { id: 2, status: 'pending' },
+            ],
+            total: 2,
+        };
+        const changed = withRecordPatch(records, 'id', '2', { status: 'approved' });
+        expect(changed).toEqual({
+            data: [
+                { id: 1, status: 'pending' },
+                { id: 2, status: 'approved' },
+            ],
+            total: 2,
+        });
+        expect(changed.data[0]).toBe(records.data[0]);
+        expect(records.data[1].status).toBe('pending');
     });
 });

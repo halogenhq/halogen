@@ -8,7 +8,7 @@ import type {
     TableQuery,
 } from '@halogenhq/core';
 import { filterParams } from '@halogenhq/core/filters';
-import { selectionCount } from '@halogenhq/core/table';
+import { recordsTotal, selectionCount } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
@@ -18,7 +18,6 @@ import type { ActionRunner, RunOptions } from '@/components/actions/action-runne
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { useResourceActions } from '@/components/actions/header-actions';
-import { recordsTotal } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
@@ -89,7 +88,7 @@ export function DataTableBulkBar({
     // The versions of the rows of each page the selection went through, which a selection on another page keeps.
     const seen = useRef<RecordVersions>({});
     Object.assign(seen.current, versions);
-    const total = recordsTotal(records);
+    const total = recordsTotal(records, resource.table.countLimit);
     const count = selectionCount(selection.selection, total, selected.length);
     // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
     const label = (count: number) =>
@@ -120,14 +119,20 @@ export function DataTableBulkBar({
         }
         const keys = { keys: selected };
         const chosen = action.requiresVersion
-            ? { ...keys, versions: Object.fromEntries(selected.flatMap((key) => versionOf(seen.current, key))) }
+            ? {
+                  ...keys,
+                  versions: Object.fromEntries(selected.flatMap((key) => versionOf(seen.current, key))),
+              }
             : keys;
         const options: RunOptions = {
             selection: allMatching ? { all: true, except } : chosen,
             // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
             heading: action.modalHeading
                 ? undefined
-                : t('actions.modal.heading_records', { label: actionLabel(action, t, true), records: label(count) }),
+                : t('actions.modal.heading_records', {
+                      label: actionLabel(action, t, true),
+                      records: label(count),
+                  }),
             onSuccess: () => {
                 if (!action.deselectRecordsAfterCompletion) return;
                 clear();
@@ -135,8 +140,12 @@ export function DataTableBulkBar({
             },
         };
         if (builtinName(action) === 'delete') {
-            options.heading = t('table.bulk_delete.heading', { records: label(count) });
-            options.description = t('table.bulk_delete.description', { label: resource.pluralModelLabel });
+            options.heading = t('table.bulk_delete.heading', {
+                records: label(count),
+            });
+            options.description = t('table.bulk_delete.description', {
+                label: resource.pluralModelLabel,
+            });
             options.submit = t('table.bulk_delete.submit', { records: label(count) });
         }
         runner.run(action, url(action), trigger, options);
@@ -144,8 +153,14 @@ export function DataTableBulkBar({
     const isRunning = (action: Action) =>
         action.isResourceAction ? resourceActions.isRunning(action) : runner.running === url(action);
     // A bulk action waits for a selection; an action that runs on no record shows when the user may run it.
-    const waiting: RecordActionState = { disabled: true, tooltip: t('table.selection.none') };
-    const rowsOnly: RecordActionState = { disabled: true, tooltip: t('table.selection.rows_only') };
+    const waiting: RecordActionState = {
+        disabled: true,
+        tooltip: t('table.selection.none'),
+    };
+    const rowsOnly: RecordActionState = {
+        disabled: true,
+        tooltip: t('table.selection.rows_only'),
+    };
     const selectedState = (action: Action) => (allMatching && action.requiresVersion ? rowsOnly : NO_STATE);
     const stateOf = (action: Action) =>
         action.isResourceAction ? states[action.name] : count === 0 ? waiting : selectedState(action);
@@ -215,7 +230,9 @@ export function DataTableBulkBar({
                 {count > 0 && (
                     <div
                         role="region"
-                        aria-label={t('table.selection.bar', { label: resource.pluralModelLabel })}
+                        aria-label={t('table.selection.bar', {
+                            label: resource.pluralModelLabel,
+                        })}
                         className={cn(
                             'absolute end-2 top-6 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border-strong bg-popover py-1 ps-3 pe-1 text-sm text-popover-foreground shadow-lg',
                             'max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:bottom-[calc(--spacing(3)+env(safe-area-inset-bottom))] max-sm:max-w-none',
@@ -226,12 +243,19 @@ export function DataTableBulkBar({
                             {!allMatching
                                 ? t('table.selection.count', { count })
                                 : except.length && total !== null
-                                  ? t('table.selection.all_matching_except', { count, records: label(total) })
-                                  : t('table.selection.all_matching', { records: label(count) })}
+                                  ? t('table.selection.all_matching_except', {
+                                        count,
+                                        records: label(total),
+                                    })
+                                  : t('table.selection.all_matching', {
+                                        records: label(count),
+                                    })}
                         </span>
                         {canSelectAll && (
                             <Button variant="link" size="sm" className="px-0" onClick={selectAll}>
-                                {t('table.selection.select_all', { records: label(total ?? 0) })}
+                                {t('table.selection.select_all', {
+                                    records: label(total ?? 0),
+                                })}
                             </Button>
                         )}
                         <div className="ms-auto flex items-center gap-1">

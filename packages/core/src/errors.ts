@@ -1,5 +1,6 @@
-import type { MessageKey, Translator } from './i18n';
-import type { Notification, Panel } from './schema.gen';
+import type { Page } from '@inertiajs/core';
+import { translator, type MessageKey, type Translator } from './i18n';
+import type { ErrorProps, Notification, Panel, SharedProps } from './schema.gen';
 
 const statuses: Record<number, { title: MessageKey; description: MessageKey }> = {
     403: { title: 'errors.forbidden', description: 'errors.descriptions.forbidden' },
@@ -38,4 +39,18 @@ export function refusalToast(panel: Panel | undefined, t: Translator, status: nu
     if (worded) return { status: 'danger', title: worded.title, body: worded.body };
     const { title, description } = describeError(t, status);
     return { status: 'danger', title, body: description };
+}
+
+/**
+ * The toasts of a write that the server refused with the panel's error page, for a page that stays where it is rather
+ * than showing that page, as one that showed the write's outcome at once does: the response's own toasts, such as a
+ * `429`'s, or else the error page's title with its message, the policy's for a `403`, in the response's language.
+ */
+export function refusedWriteToasts({ status, data }: { status: number; data: unknown }): Notification[] {
+    const page = typeof data === 'object' && data !== null ? (data as Partial<Page<ErrorProps & SharedProps>>) : {};
+    if (page.flash?.toasts?.length) return page.flash.toasts;
+    const { title, description } = describeError(translator(page.props ?? {}), status);
+    const message = page.props?.error?.message;
+    const body = (status === 403 || status === 410) && message ? message : description;
+    return [{ status: 'danger', title, body }];
 }

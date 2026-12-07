@@ -1,6 +1,8 @@
 import {
+    hasActiveChild,
     isWriting,
     linkCacheTags,
+    matches,
     type NavigationBadge,
     type NavigationGroup,
     type NavigationItem,
@@ -26,33 +28,30 @@ import {
     SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarMenuSub,
+    SidebarMenuSubButton,
+    SidebarMenuSubItem,
     useSidebar,
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
-type NavLink = {
+/** An item of the navigation as it draws on the current page. */
+export type NavLink = {
     url: string;
     label: string;
     icon: ReactNode;
     active: boolean;
+    /** Whether one of its children is active, which shows on the item where the children don't. */
+    childActive: boolean;
     badge?: NavigationBadge;
     newTab?: boolean;
+    children: NavLink[];
 };
 
-/** Whether `url` matches an item's `activePattern`, in which `*` matches any run of characters. */
-export function matches(pattern: string, url: string): boolean {
-    const source = pattern
-        .split('*')
-        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-        .join('.*');
-
-    return new RegExp(`^${source}$`).test(url);
-}
-
 /**
- * The badges of the items, which load after each page: until they do, the sidebar keeps showing those of the page
+ * The badges of the items, which load after each page: until they do, the navigation keeps showing those of the page
  * before. They wait for a save in flight, whose flashed toast the two requests would otherwise race for (see
  * `isWriting`).
  */
@@ -77,6 +76,48 @@ function useBadges(): Record<string, NavigationBadge> {
     }, [wanted, loaded, writing, url]);
 
     return loaded ?? last ?? {};
+}
+
+/**
+ * The navigation's links on the current page, which the sidebar and the top navigation draw: `link` turns an item
+ * into its link, with its active icon while it is active and its children, and `home` is the Dashboard's link, which
+ * leads the items without a group unless the panel's home is elsewhere (`homeUrl`).
+ */
+export function useNavLinks() {
+    const { url, props } = usePage();
+    const { path, navigation, homeUrl } = props.panel;
+    const badges = useBadges();
+    const t = useTranslator();
+    const link = (item: NavigationItem, withIcon: boolean): NavLink => {
+        const active = matches(item.activePattern, url);
+        const icon = (active && item.activeIcon) || item.icon;
+        return {
+            url: item.url,
+            label: item.label,
+            icon: withIcon ? icon ? <Icon name={icon} /> : <FileTextIcon /> : null,
+            active,
+            childActive: hasActiveChild(item, url),
+            badge: badges[item.url],
+            newTab: item.shouldOpenUrlInNewTab,
+            children: (item.children ?? []).map((child) => link(child, withIcon)),
+        };
+    };
+    const dashboard: NavLink = {
+        url: path,
+        label: t('pages.dashboard.title'),
+        icon: <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />,
+        active: url === path,
+        childActive: false,
+        children: [],
+    };
+
+    return {
+        path,
+        link,
+        home: homeUrl ? [] : [dashboard],
+        ungrouped: navigation.filter((group) => !group.label),
+        grouped: navigation.filter((group) => group.label),
+    };
 }
 
 /**
@@ -105,46 +146,23 @@ function useGroupState(path: string): [(group: NavigationGroup) => boolean, (lab
 /**
  * The sidebar's links, in a navigation landmark: the dashboard and the items without a group, then each group. A group
  * with an icon shows it beside its heading instead of its items' icons, and, in a sidebar collapsed to its icons, is
- * one menu of its items, as Filament's are.
+ * one menu of its items, as Filament's are. An item's children follow under it, and in a sidebar collapsed to its
+ * icons, which has no room for them, the item shows active while one of them is.
  */
 export function NavMain() {
-    const { url, props } = usePage();
-    const { path, navigation } = props.panel;
+    const { path, link, home, ungrouped, grouped } = useNavLinks();
     const { state, isMobile } = useSidebar();
-    const badges = useBadges();
     const [isOpen, setOpen] = useGroupState(path);
     const t = useTranslator();
     const collapsed = state === 'collapsed' && !isMobile;
-    const link = (item: NavigationItem, withIcon: boolean): NavLink => ({
-        url: item.url,
-        label: item.label,
-        icon: withIcon ? item.icon ? <Icon name={item.icon} /> : <FileTextIcon /> : null,
-        active: matches(item.activePattern, url),
-        badge: badges[item.url],
-        newTab: item.shouldOpenUrlInNewTab,
-    });
-    const dashboard: NavLink = {
-        url: path,
-        label: t('pages.dashboard.title'),
-        icon: <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />,
-        active: url === path,
-    };
-    // The Dashboard leads the unlabelled group, which holds the items without a group, unless the panel's home is
-    // elsewhere (`homeUrl`).
-    const [ungrouped, grouped] = [
-        navigation.filter((group) => !group.label),
-        navigation.filter((group) => group.label),
-    ];
 
     return (
         <nav aria-label={t('layout.navigation')} data-halogen-navigation="">
             <SidebarGroup>
                 <NavLinks
                     path={path}
-                    links={[
-                        ...(props.panel.homeUrl ? [] : [dashboard]),
-                        ...ungrouped.flatMap((group) => group.items.map((item) => link(item, true))),
-                    ]}
+                    collapsed={collapsed}
+                    links={[...home, ...ungrouped.flatMap((group) => group.items.map((item) => link(item, true)))]}
                 />
             </SidebarGroup>
             {grouped.map((group) =>
@@ -164,6 +182,7 @@ export function NavMain() {
                     >
                         <NavLinks
                             path={path}
+                            collapsed={collapsed}
                             // Collapsed to its icons, each item shows its own.
                             links={group.items.map((item) => link(item, collapsed || !group.icon))}
                         />
@@ -221,28 +240,29 @@ function NavGroup({
 
 /**
  * A group with an icon in a sidebar collapsed to its icons: one button, named by the group, that opens a menu of the
- * group's items beside it. It is active when one of its items is, and a dot marks a badge among them.
+ * group's items, each followed by its children, beside it. It is active when one of its items is, and a dot marks a
+ * badge among them.
  */
 function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: string; links: NavLink[] }) {
-    const active = links.some((item) => item.active);
+    const items = links.flatMap((item) => [item, ...item.children]);
     return (
         <SidebarGroup>
             <SidebarMenu>
                 <SidebarMenuItem>
                     <DropdownMenu>
                         <SidebarMenuButton
-                            isActive={active}
+                            isActive={items.some((item) => item.active)}
                             tooltip={group.label ?? undefined}
                             render={<DropdownMenuTrigger />}
                         >
                             {group.icon && <Icon name={group.icon} />}
                             <span>{group.label}</span>
                         </SidebarMenuButton>
-                        {links.some((item) => item.badge) && <BadgeDot />}
+                        {items.some((item) => item.badge) && <BadgeDot />}
                         <DropdownMenuContent side="inline-end" align="start" className="min-w-48">
                             <DropdownMenuGroup>
                                 <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-                                {links.map((item) => (
+                                {items.map((item) => (
                                     <DropdownMenuItem
                                         key={item.url}
                                         render={linkElement(path, item)}
@@ -266,7 +286,7 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
  * The element of an item's link: an Inertia link into the panel, prefetched, or a plain one to anywhere else, such as
  * another site, and to a new tab when the item says so.
  */
-function linkElement(path: string, item: NavLink, describedBy?: string) {
+export function linkElement(path: string, item: NavLink, describedBy?: string) {
     const props = {
         href: item.url,
         'aria-describedby': describedBy,
@@ -277,8 +297,11 @@ function linkElement(path: string, item: NavLink, describedBy?: string) {
     return inPanel ? <Link {...props} prefetch cacheTags={linkCacheTags(path, item.url)} /> : <a {...props} />;
 }
 
-/** The links of a group, each with its badge, or a dot for it in a sidebar collapsed to its icons. */
-function NavLinks({ path, links }: { path: string; links: NavLink[] }) {
+/**
+ * The links of a group, each with its badge, or a dot for it in a sidebar collapsed to its icons, and its children
+ * below it.
+ */
+function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean; links: NavLink[] }) {
     return (
         <SidebarMenu>
             {links.map((item) => {
@@ -286,7 +309,7 @@ function NavLinks({ path, links }: { path: string; links: NavLink[] }) {
                 return (
                     <SidebarMenuItem key={item.url}>
                         <SidebarMenuButton
-                            isActive={item.active}
+                            isActive={item.active || (collapsed && item.childActive)}
                             tooltip={item.label}
                             className={badge && 'pe-8'}
                             render={linkElement(path, item, badge)}
@@ -296,12 +319,17 @@ function NavLinks({ path, links }: { path: string; links: NavLink[] }) {
                         </SidebarMenuButton>
                         {item.badge && (
                             <>
-                                <SidebarMenuBadge id={badge}>
+                                <SidebarMenuBadge
+                                    id={badge}
+                                    // Beside the item's own button, above its children.
+                                    className={item.children.length > 0 ? 'top-[calc(var(--nav-item-h)/2)]' : undefined}
+                                >
                                     <Badge badge={item.badge} />
                                 </SidebarMenuBadge>
                                 <BadgeDot />
                             </>
                         )}
+                        {item.children.length > 0 && <NavChildren path={path} links={item.children} />}
                     </SidebarMenuItem>
                 );
             })}
@@ -309,8 +337,36 @@ function NavLinks({ path, links }: { path: string; links: NavLink[] }) {
     );
 }
 
+/** The children of an item, under it, each with its badge. */
+function NavChildren({ path, links }: { path: string; links: NavLink[] }) {
+    return (
+        <SidebarMenuSub>
+            {links.map((item) => {
+                const badge = item.badge && `nav-badge-${item.url}`;
+                return (
+                    <SidebarMenuSubItem key={item.url}>
+                        <SidebarMenuSubButton
+                            isActive={item.active}
+                            className={badge && 'pe-8'}
+                            render={linkElement(path, item, badge)}
+                        >
+                            {item.icon}
+                            <span>{item.label}</span>
+                        </SidebarMenuSubButton>
+                        {item.badge && (
+                            <SidebarMenuBadge id={badge}>
+                                <Badge badge={item.badge} />
+                            </SidebarMenuBadge>
+                        )}
+                    </SidebarMenuSubItem>
+                );
+            })}
+        </SidebarMenuSub>
+    );
+}
+
 /** An item's badge, with what it counts in a tooltip, which assistive technology reads with the item. */
-function Badge({ badge }: { badge: NavigationBadge }) {
+export function Badge({ badge }: { badge: NavigationBadge }) {
     const label = <span className={`rounded-md px-1.5 ${badgeColor(badge.color ?? 'primary')}`}>{badge.label}</span>;
     if (!badge.tooltip) return label;
     return (

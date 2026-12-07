@@ -15,7 +15,7 @@ use crate::action::{ActionName, UrlAction};
 use crate::schema::props::{
     AuthEmailVerificationPromptProps, AuthLoginProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
     DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
-    ResourcesViewProps, SavedView, SavedViews,
+    ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews,
 };
 use crate::schema::{self, Color, Expr, Operation, Outcome, PageComponent, Status};
 use crate::widgets::{self, Widget};
@@ -602,6 +602,66 @@ impl<R> AssertableHalogenPage<R> {
             .unwrap_or_else(|error| panic!("the flash's `bulkOutcome` doesn't read as one: {error}"))
     }
 
+    /// The URL that the "Undo" under the toast of an [undoable](crate::ActionDefinition::undoable)
+    /// run posts to, or the "Restore" under the toast of a delete of several records that a resource
+    /// soft-deletes, which a test posts to as the user who ran it to undo the run:
+    /// `app.post(&undo).acting_as(&moderator)`.
+    ///
+    /// # Panics
+    ///
+    /// When no toast that the page shows offers an undo.
+    #[track_caller]
+    pub fn undo_url(&self) -> String {
+        self.toast_action_url("undo")
+    }
+
+    /// The URL that the action named `name` under one of the page's toasts posts to, such as the
+    /// `restore` that a soft-deleting resource's delete offers (see
+    /// [`ActionResult::undo`](crate::ActionResult::undo)).
+    ///
+    /// # Panics
+    ///
+    /// When no toast that the page shows has such an action that posts.
+    #[track_caller]
+    pub fn toast_action_url(&self, name: &str) -> String {
+        let toasts = self.toasts();
+        match self
+            .toast_action(name)
+            .and_then(|action| action["runUrl"].as_str().map(str::to_owned))
+        {
+            Some(url) => url,
+            None => self.fail(format!(
+                "expected a toast whose action `{name}` posts, but the page shows {}",
+                Value::from(toasts.clone())
+            )),
+        }
+    }
+
+    /// Asserts that no toast that the page shows has an action named `name`.
+    ///
+    /// # Panics
+    ///
+    /// When one does.
+    #[track_caller]
+    pub fn assert_no_toast_action(&self, name: &str) -> &Self {
+        if self.toast_action(name).is_some() {
+            self.fail(format!(
+                "expected no toast with the action `{name}`, but the page shows {}",
+                Value::from(self.toasts().clone())
+            ));
+        }
+        self
+    }
+
+    fn toast_action(&self, name: &str) -> Option<Value> {
+        self.toasts()
+            .iter()
+            .filter_map(|toast| toast["actions"].as_array())
+            .flatten()
+            .find(|action| action["name"] == name)
+            .cloned()
+    }
+
     /// The user's saved views of the list, as its Views menu lists them, each with its state through
     /// the table's whitelist, and whether the user may share theirs.
     ///
@@ -801,6 +861,10 @@ impl<R> AssertableHalogenPage<R> {
             RecordAbility::View => "view",
             RecordAbility::Update => "update",
             RecordAbility::Delete => "delete",
+            RecordAbility::Restore | RecordAbility::ForceDelete => self.fail(format!(
+                "the list's `can` prop holds `view`, `update` and `delete`, not `{ability:?}`: assert the state of \
+                 the `RestoreAction` or the `ForceDeleteAction` on the record instead"
+            )),
         };
         let can = match self.page.prop("can").and_then(Value::as_object) {
             Some(can) => can,
@@ -975,16 +1039,26 @@ impl<R> AssertableHalogenPage<R> {
     /// its fields' conditions settle: the record's values that the fields of that page write.
     #[track_caller]
     pub(super) fn submitted_form(&self, operation: Operation) -> Map<String, Value> {
-        let record = self.page.prop("record").and_then(Value::as_object);
-        FormState::new(self.expect("resource.form.components"), operation, record).submitted
+        FormState::new(self.expect("resource.form.components"), operation, self.form_record()).submitted
     }
 
-    /// The operation of the page: the list carries the form as the create page shows it.
+    /// The record that the page's form starts from: the record page's, or the one that a simple
+    /// resource's list opens its modal on.
+    pub(super) fn form_record(&self) -> Option<&Map<String, Value>> {
+        self.page
+            .prop("record")
+            .or_else(|| self.page.prop("recordModal.record"))
+            .and_then(Value::as_object)
+    }
+
+    /// The operation of the page: the list carries the form as the create page shows it, or as a
+    /// simple resource's edit modal shows it on the record it opens on.
     #[track_caller]
     fn operation(&self) -> Operation {
         match self.page.page().component.as_str() {
             "Halogen/Resources/Edit" => Operation::Edit,
             "Halogen/Resources/View" => Operation::View,
+            "Halogen/Resources/Index" if self.page.prop("recordModal.record").is_some() => Operation::Edit,
             "Halogen/Resources/Create" | "Halogen/Resources/Index" => Operation::Create,
             component => self.fail(format!(
                 "expected a page of a resource's record or list, but it's `{component}`"
@@ -995,8 +1069,11 @@ impl<R> AssertableHalogenPage<R> {
     /// The page's form as the page starts it, for the assertions on its fields' states.
     #[track_caller]
     fn form_state(&self) -> FormState<'_> {
-        let record = self.page.prop("record").and_then(Value::as_object);
-        FormState::new(self.expect("resource.form.components"), self.operation(), record)
+        FormState::new(
+            self.expect("resource.form.components"),
+            self.operation(),
+            self.form_record(),
+        )
     }
 
     /// The route keys of the records the table shows.
@@ -1058,6 +1135,7 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::ResourcesCreate => read_props::<ResourcesCreateProps>(props),
             PageComponent::ResourcesEdit => read_props::<ResourcesEditProps>(props),
             PageComponent::ResourcesView => read_props::<ResourcesViewProps>(props),
+            PageComponent::ResourcesRelated => read_props::<ResourcesRelatedProps>(props),
         };
         if let Err(message) = read {
             self.fail(message);

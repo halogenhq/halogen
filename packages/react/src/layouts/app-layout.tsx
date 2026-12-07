@@ -1,13 +1,13 @@
-import { MAX_WIDTHS } from '@halogenhq/core';
+import { MAX_WIDTHS, navigationPlace, type BreadcrumbItem } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
-import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import { AppSidebarHeader, PageBreadcrumbs } from '@/components/app-sidebar-header';
 import { NetworkStatus } from '@/components/network-status';
 import { RenderHook } from '@/components/render-hook';
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
@@ -26,10 +26,15 @@ const ShortcutSheet = lazy(() =>
 const CONTENT_ID = 'halogen-content';
 
 /**
- * The persistent layout of the panel's pages: the sidebar stays mounted across visits. Each page passes its title,
- * breadcrumbs, header actions and its own content width through its `layout` property. A skip link leads past the
+ * The persistent layout of the panel's pages: the sidebar stays mounted across visits. Each page passes its title, its
+ * heading when it differs, the line under the heading, its breadcrumbs, header actions and its own content width
+ * through its `layout` property. A skip link leads past the
  * sidebar and the header to the page's heading, where the focus also lands after a visit. The render hooks of the
  * document and the content render here, and those of the sidebar in `AppSidebar`.
+ *
+ * The panel places its navigation (`navigationPlace`): in the sidebar; in the topbar, with the sidebar opening over
+ * the page below its breakpoint alone; or nowhere, without a sidebar. A panel without the topbar heads the content
+ * with the breadcrumbs, after the sidebar's toggle.
  *
  * The content keeps to the middle, no wider than the page's width or the panel's (1280 px unless set, D45), while the
  * top bar spans the window. Every flex column down to the content is `min-w-0`, so that a wide table scrolls in its own
@@ -41,6 +46,8 @@ const CONTENT_ID = 'halogen-content';
  */
 export default function AppLayout({
     title,
+    heading: headingText,
+    description,
     breadcrumbs = [],
     actions,
     maxContentWidth,
@@ -49,6 +56,8 @@ export default function AppLayout({
     const { panel } = usePage().props;
     const t = useTranslator();
     const pageTitle = `${title} · ${panel.brandName}`;
+    const place = navigationPlace(panel);
+    const crumbs = breadcrumbs.length ? breadcrumbs : [{ title }];
     const heading = useRef<HTMLHeadingElement>(null);
     useRouteFocus(heading, pageTitle);
     useRecentRecordTracking();
@@ -82,9 +91,9 @@ export default function AppLayout({
             >
                 {t('layout.skip_to_content')}
             </a>
-            <AppSidebar />
+            {place === 'sidebar' ? <AppSidebar /> : place === 'topbar' && <MobileSidebar />}
             <SidebarInset>
-                <AppSidebarHeader title={title} breadcrumbs={breadcrumbs.length ? breadcrumbs : [{ title }]} />
+                {!panel.withoutTopbar && <AppSidebarHeader title={title} breadcrumbs={crumbs} place={place} />}
                 <NetworkStatus />
                 <div
                     className={cn(
@@ -93,15 +102,21 @@ export default function AppLayout({
                     )}
                 >
                     <RenderHook hook="contentBefore" />
+                    {(panel.withoutTopbar || place === 'topbar') && (
+                        <ContentBreadcrumbs title={title} breadcrumbs={crumbs} withToggle={!!panel.withoutTopbar} />
+                    )}
                     <div data-halogen-page-header="" className="flex flex-wrap items-center justify-between gap-4">
-                        <h1
-                            id={CONTENT_ID}
-                            ref={heading}
-                            tabIndex={-1}
-                            className="min-w-0 text-2xl font-semibold tracking-tight wrap-break-word outline-none"
-                        >
-                            {title}
-                        </h1>
+                        <div className="flex min-w-0 flex-col gap-1">
+                            <h1
+                                id={CONTENT_ID}
+                                ref={heading}
+                                tabIndex={-1}
+                                className="min-w-0 text-2xl font-semibold tracking-tight wrap-break-word outline-none"
+                            >
+                                {headingText ?? title}
+                            </h1>
+                            {description && <p className="text-sm text-muted-foreground">{description}</p>}
+                        </div>
                         {actions && (
                             <div data-slot="page-header-actions" className="min-w-0">
                                 {actions}
@@ -115,6 +130,37 @@ export default function AppLayout({
             <KeyboardShortcuts />
             <RenderHook hook="bodyEnd" />
         </SidebarProvider>
+    );
+}
+
+/** The sidebar of a panel with its navigation in the topbar, which opens over the page below its breakpoint alone. */
+function MobileSidebar() {
+    const { isMobile } = useSidebar();
+    return isMobile ? <AppSidebar /> : null;
+}
+
+/**
+ * The breadcrumbs at the head of the content, where the topbar holds the navigation or the panel has no topbar, then
+ * after the toggle of the sidebar, which a sidebar that never collapses has only where it opens over the page.
+ */
+function ContentBreadcrumbs({
+    title,
+    breadcrumbs,
+    withToggle,
+}: {
+    title: string;
+    breadcrumbs: BreadcrumbItem[];
+    withToggle: boolean;
+}) {
+    const { panel } = usePage().props;
+    const { isMobile } = useSidebar();
+    const toggle = withToggle && (isMobile || panel.sidebar?.collapsible !== 'none');
+
+    return (
+        <div className="-mb-2 flex min-h-(--control-h) min-w-0 items-center gap-2 empty:hidden">
+            {toggle && <SidebarTrigger className="-ms-1" />}
+            <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
+        </div>
     );
 }
 

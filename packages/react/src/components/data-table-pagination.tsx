@@ -7,7 +7,14 @@ import type {
     Table,
     Translator,
 } from '@halogenhq/core';
-import { extremePages, leavesPagesOut, typedPage, type PageChange as PaginationChanges } from '@halogenhq/core/table';
+import {
+    cappedTotal,
+    extremePages,
+    leavesPagesOut,
+    pageTurn,
+    typedPage,
+    type PageChange as PaginationChanges,
+} from '@halogenhq/core/table';
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -25,7 +32,10 @@ type Props = {
         | 'maxSelectableRecords'
         | 'withoutPagination'
         | 'extremePaginationLinks'
+        | 'countLimit'
     >;
+    /** Whether the search engine found more records than the list reads, whose total is then approximate. */
+    searchCapped?: boolean;
     onChange: (changes: PaginationChanges) => void;
 };
 
@@ -33,26 +43,34 @@ export function isCursorPaginator(records: Records): records is CursorPaginator<
     return 'next_cursor' in records;
 }
 
-/** The number of records across every page, which only a numbered paginator with a total knows. */
-export function recordsTotal(records: Records): number | null {
-    return 'total' in records ? records.total : null;
-}
-
 /**
  * The range of records that the page shows out of how many match, as the paginator knows them, which the table also
- * announces after a visit that changes its records.
+ * announces after a visit that changes its records. A `capped` total reads as that many and more.
  */
-export function paginationSummary(records: Records, t: Translator): string {
+export function paginationSummary(records: Records, t: Translator, capped: number | null = null): string {
     if (isCursorPaginator(records)) {
         const count = records.data.length;
         return count ? t('table.pagination.results', { count }) : t('table.pagination.empty');
     }
+    if (capped !== null)
+        return t('table.pagination.capped_range', {
+            from: records.from ?? 0,
+            to: records.to ?? 0,
+            count: capped,
+        });
     if ('total' in records)
         return records.total
-            ? t('table.pagination.range', { from: records.from ?? 0, to: records.to ?? 0, count: records.total })
+            ? t('table.pagination.range', {
+                  from: records.from ?? 0,
+                  to: records.to ?? 0,
+                  count: records.total,
+              })
             : t('table.pagination.empty');
     return records.from
-        ? t('table.pagination.simple_range', { from: records.from, to: records.to ?? records.from })
+        ? t('table.pagination.simple_range', {
+              from: records.from,
+              to: records.to ?? records.from,
+          })
         : t('table.pagination.empty');
 }
 
@@ -61,11 +79,15 @@ export function paginationSummary(records: Records, t: Translator): string {
  * `allPaginationPageOption`, and the previous, next and numbered pages, with the first and the last for its
  * `extremePaginationLinks` and a field to type a page's number in when the numbered pages leave some out. A table
  * `withoutPagination` offers no page sizes, and previous and next only when more records match than its one page holds.
+ * A total past the table's `countLimit`, or of a search that found more than the list reads, reads as that many and
+ * more, with previous and next alone and no last page. A page turned carries the list's total, which the server then
+ * doesn't count again.
+ *
  * It shows nothing under an empty result, which has no other page. A page turned through it brings the table's top into
  * view and moves the focus to the table's caption once the page's records arrive, so that a long page doesn't open at
  * its bottom.
  */
-export function DataTablePagination({ records, table, onChange }: Props) {
+export function DataTablePagination({ records, table, searchCapped = false, onChange }: Props) {
     const t = useTranslator();
     const items = table.paginationPageOptions.map((size) => ({
         value: String(size),
@@ -97,19 +119,24 @@ export function DataTablePagination({ records, table, onChange }: Props) {
         next = records.next_cursor ? { cursor: records.next_cursor } : null;
     } else if ('total' in records) {
         numbered = records;
-        previous = records.current_page > 1 ? { page: records.current_page - 1 } : null;
-        next = records.current_page < records.last_page ? { page: records.current_page + 1 } : null;
+        previous = records.current_page > 1 ? pageTurn(records, records.current_page - 1) : null;
+        next = records.current_page < records.last_page ? pageTurn(records, records.current_page + 1) : null;
     } else {
         previous = records.current_page > 1 ? { page: records.current_page - 1 } : null;
         next = records.next_page_url ? { page: records.current_page + 1 } : null;
     }
     if (records.data.length === 0 && !previous) return null;
-    const extremes = table.extremePaginationLinks ? extremePages(records) : { first: null, last: null };
+    const capped = cappedTotal(records, table.countLimit, searchCapped);
+    const extremes = table.extremePaginationLinks
+        ? extremePages(records, capped !== null)
+        : { first: null, last: null };
     const pager = !table.withoutPagination || previous || next;
+    // A capped total knows no last page, whose number the links and the field would guess.
+    const pages = capped === null ? numbered : null;
 
     return (
         <div ref={root} className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>{paginationSummary(records, t)}</span>
+            <span>{paginationSummary(records, t, capped)}</span>
             <div className="flex flex-wrap items-center gap-2">
                 {!table.withoutPagination && items.length > 1 && (
                     <>
@@ -118,7 +145,12 @@ export function DataTablePagination({ records, table, onChange }: Props) {
                             items={items}
                             value={String(records.per_page)}
                             onValueChange={(value) =>
-                                value && onChange({ per_page: Number(value), page: undefined, cursor: undefined })
+                                value &&
+                                onChange({
+                                    per_page: Number(value),
+                                    page: undefined,
+                                    cursor: undefined,
+                                })
                             }
                         >
                             <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
@@ -156,22 +188,29 @@ export function DataTablePagination({ records, table, onChange }: Props) {
                             <ChevronLeftIcon />
                             {t('table.pagination.previous')}
                         </Button>
-                        {numbered && (
+                        {pages && (
                             <>
                                 <span className="px-1 sm:hidden">
                                     {t('table.pagination.page', {
-                                        page: numbered.current_page,
-                                        pages: Math.max(numbered.last_page, 1),
+                                        page: pages.current_page,
+                                        pages: Math.max(pages.last_page, 1),
                                     })}
                                 </span>
-                                <PageLinks links={numbered.links} onChange={turn} />
+                                <PageLinks records={pages} onChange={turn} />
                             </>
+                        )}
+                        {numbered && !pages && (
+                            <span className="px-1">
+                                {t('table.pagination.current_page', {
+                                    page: numbered.current_page,
+                                })}
+                            </span>
                         )}
                         <Button variant="outline" size="sm" disabled={!next} onClick={() => next && turn(next)}>
                             {t('table.pagination.next')}
                             <ChevronRightIcon />
                         </Button>
-                        {table.extremePaginationLinks && 'last_page' in records && (
+                        {table.extremePaginationLinks && 'last_page' in records && capped === null && (
                             <Button
                                 variant="outline"
                                 size="icon-sm"
@@ -182,9 +221,7 @@ export function DataTablePagination({ records, table, onChange }: Props) {
                                 <ChevronsRightIcon />
                             </Button>
                         )}
-                        {numbered && leavesPagesOut(numbered.links) && (
-                            <PageJump lastPage={numbered.last_page} onChange={turn} />
-                        )}
+                        {pages && leavesPagesOut(pages.links) && <PageJump records={pages} onChange={turn} />}
                     </nav>
                 )}
             </div>
@@ -196,11 +233,17 @@ export function DataTablePagination({ records, table, onChange }: Props) {
  * A button for each page that the paginator's `links` list, with an ellipsis for the pages it leaves out, from `sm`
  * up. The first and last links are the previous and next pages, which have their own buttons.
  */
-function PageLinks({ links, onChange }: { links: PaginatorLink[]; onChange: (changes: PaginationChanges) => void }) {
+function PageLinks({
+    records,
+    onChange,
+}: {
+    records: Paginator<ResourceRecord>;
+    onChange: (changes: PaginationChanges) => void;
+}) {
     const t = useTranslator();
     return (
         <ul className="hidden items-center gap-1 sm:flex">
-            {links.slice(1, -1).map((link, index) => {
+            {records.links.slice(1, -1).map((link: PaginatorLink, index) => {
                 const page = link.page;
                 return (
                     <li key={page ?? `gap-${index}`}>
@@ -211,7 +254,7 @@ function PageLinks({ links, onChange }: { links: PaginatorLink[]; onChange: (cha
                                 className="min-w-8"
                                 aria-label={t('table.pagination.go_to_page', { page })}
                                 aria-current={link.active ? 'page' : undefined}
-                                onClick={() => !link.active && onChange({ page })}
+                                onClick={() => !link.active && onChange(pageTurn(records, page))}
                             >
                                 {page}
                             </Button>
@@ -231,9 +274,16 @@ function PageLinks({ links, onChange }: { links: PaginatorLink[]; onChange: (cha
  * A field to type the number of a page in, from `sm` up, which the pager offers when its numbered pages leave some out:
  * Enter goes to that page, when the list has it.
  */
-function PageJump({ lastPage, onChange }: { lastPage: number; onChange: (changes: PaginationChanges) => void }) {
+function PageJump({
+    records,
+    onChange,
+}: {
+    records: Paginator<ResourceRecord>;
+    onChange: (changes: PaginationChanges) => void;
+}) {
     const t = useTranslator();
     const [text, setText] = useState('');
+    const lastPage = records.last_page;
     return (
         <Input
             type="number"
@@ -250,7 +300,7 @@ function PageJump({ lastPage, onChange }: { lastPage: number; onChange: (changes
                 const page = typedPage(text, lastPage);
                 if (page === null) return;
                 setText('');
-                onChange({ page });
+                onChange(pageTurn(records, page));
             }}
         />
     );

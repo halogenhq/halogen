@@ -39,6 +39,9 @@ pub struct NavigationItem {
     /// The icon before the link's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// The icon in place of `icon` while the item is active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_icon: Option<Icon>,
     /// The item is active on the pages whose URL, path and query string, matches this pattern, in
     /// which `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.
     pub active_pattern: String,
@@ -51,6 +54,9 @@ pub struct NavigationItem {
     /// Refreshes the badge as records change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
+    /// The items under this one, in order, which the navigation nests below it. A child has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub children: Vec<NavigationItem>,
 }
 
 /// A short text, such as a count, beside a navigation item's label or on the corner of an action's
@@ -111,6 +117,27 @@ pub struct Sidebar {
 impl SidebarCollapsible {
     fn is_icon(&self) -> bool {
         *self == Self::Icon
+    }
+}
+
+/// Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
+/// pages and its custom pages.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum SubNavigationPosition {
+    /// At the start of the page's content, beside it.
+    #[default]
+    Start,
+    /// At the end of the page's content, beside it.
+    End,
+    /// Above the page's content, as tabs.
+    Top,
+}
+
+impl SubNavigationPosition {
+    pub(crate) fn is_start(&self) -> bool {
+        *self == Self::Start
     }
 }
 
@@ -191,6 +218,36 @@ impl ThemeMode {
     }
 }
 
+/// A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Breadcrumb {
+    /// The page's name.
+    pub title: String,
+    /// The page's URL, or none for a page that the user may not open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// An item of a record's sub-navigation: one of the record's pages that the user may open, such as
+/// its View page, its edit page, a page of its own or a page of its related records.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SubNavigationItem {
+    /// The item's text.
+    pub label: String,
+    /// The icon before the item's text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// The page's URL.
+    pub url: String,
+    /// Whether the page is the one that shows.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_active: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -244,6 +301,36 @@ mod tests {
         assert_eq!(group["collapsible"], json!(true));
         assert_eq!(group["items"][0]["sort"], json!(2));
         assert_eq!(group["items"][0]["live"], json!({ "auto": true }));
+    }
+
+    #[test]
+    fn an_item_carries_its_active_icon_and_its_children() {
+        let child = NavigationItem {
+            label: "Categories".into(),
+            url: "/admin/categories".into(),
+            active_pattern: "/admin/categories*".into(),
+            ..NavigationItem::default()
+        };
+        let item = round_trip(NavigationItem {
+            label: "Posts".into(),
+            url: "/admin/posts".into(),
+            icon: Some(Icon::Newspaper),
+            active_icon: Some(Icon::FileText),
+            active_pattern: "/admin/posts*".into(),
+            children: vec![child],
+            ..NavigationItem::default()
+        });
+        assert_eq!(item["activeIcon"], json!("file-text"));
+        assert_eq!(
+            item["children"],
+            json!([{ "label": "Categories", "url": "/admin/categories", "activePattern": "/admin/categories*" }])
+        );
+    }
+
+    #[test]
+    fn the_sub_navigation_shows_at_the_start_unless_set() {
+        assert!(SubNavigationPosition::default().is_start());
+        assert_eq!(round_trip(SubNavigationPosition::Top), json!("top"));
     }
 
     #[test]

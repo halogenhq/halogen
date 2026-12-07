@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { settle } from '@ui-sdk/core/testing';
-import { usePage } from '@inertiajs/react';
+import { http } from '@inertiajs/core';
+import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { toast } from '@/lib/toast';
@@ -182,6 +183,38 @@ describe('Toaster', () => {
             expect(screen.getByText('Import running')).toBeTruthy();
         } finally {
             vi.useRealTimers();
+        }
+    });
+
+    it('forgets the undo of a toast that closes without it, and keeps the one whose Undo the user picked', async () => {
+        const request = vi.fn().mockResolvedValue({ status: 204, data: '', headers: {} });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const undo = (id: string) => ({
+            name: 'undo',
+            label: 'Undo',
+            runUrl: `/admin/comments/undo/${id}`,
+            shouldClose: true,
+            requiresConfirmation: false,
+        });
+        try {
+            render(<Toaster />);
+            await show({ status: 'success', title: 'Approve: done for 2.', actions: [undo('closed')] });
+            fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+            await waitFor(() =>
+                expect(request).toHaveBeenCalledWith(
+                    expect.objectContaining({ method: 'delete', url: '/admin/comments/undo/closed' }),
+                ),
+            );
+
+            await show({ status: 'success', title: 'Comment approved.', actions: [undo('picked')] });
+            fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+            await act(settle);
+            expect(post).toHaveBeenCalledWith('/admin/comments/undo/picked', {}, { preserveScroll: true });
+            expect(screen.queryByText('Comment approved.'), 'the Undo closes its toast').toBeNull();
+            expect(request).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.restoreAllMocks();
         }
     });
 });

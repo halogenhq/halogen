@@ -1,4 +1,5 @@
-import type { CellState, Resource, ResourceRecord } from './schema.gen';
+import type { Breadcrumb, CellState, Resource, ResourceRecord } from './schema.gen';
+import type { BreadcrumbItem } from './types';
 
 /** The record's route key, which its URLs and the list page's `can` props use. */
 export function recordKey(resource: Resource, record: ResourceRecord) {
@@ -10,8 +11,27 @@ export function recordUrl(base: string, resource: Resource, record: ResourceReco
     return `${base}/${encodeURIComponent(recordKey(resource, record))}`;
 }
 
-/** The record's `recordTitleAttribute`, or its route key when the resource names none. */
+/**
+ * The server's breadcrumbs as the layout draws them: a nested resource's parent list and parent record above its own
+ * pages, or a record page's, each a link unless the user may not open it.
+ */
+export function breadcrumbItems(breadcrumbs: readonly Breadcrumb[] | null | undefined): BreadcrumbItem[] {
+    return (breadcrumbs ?? []).map(({ title, url }) => ({ title, href: url ?? undefined }));
+}
+
+/**
+ * The key under which a record carries the title that its resource's `record_title` gives it, beside its attributes:
+ * the server's `RECORD_TITLE`.
+ */
+export const RECORD_TITLE = '$title';
+
+/**
+ * The record's title: the one that its resource's `record_title` gives it, or else its `recordTitleAttribute`, or its
+ * route key when the resource names none.
+ */
 export function recordTitle(resource: Resource, record: ResourceRecord) {
+    const title = record[RECORD_TITLE];
+    if (typeof title === 'string') return title;
     return String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
 }
 

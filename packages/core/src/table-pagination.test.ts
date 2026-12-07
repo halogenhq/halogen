@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { CursorPaginator, Paginator, SimplePaginator } from './paginator';
 import type { ResourceRecord } from './schema.gen';
-import { extremePages, leavesPagesOut, typedPage } from './table-pagination';
+import {
+    cappedTotal,
+    extremePages,
+    leavesPagesOut,
+    pageTurn,
+    recordsTotal,
+    typedPage,
+    withoutCarriedTotal,
+} from './table-pagination';
 
 const numbered = (current_page: number, last_page: number) =>
     ({
@@ -15,13 +23,62 @@ const numbered = (current_page: number, last_page: number) =>
         links: [],
     }) as Paginator<ResourceRecord>;
 
-const link = (page: number | null) => ({ url: null, label: page ? String(page) : '...', page, active: false });
+const link = (page: number | null) => ({
+    url: null,
+    label: page ? String(page) : '...',
+    page,
+    active: false,
+});
 
 describe('table pagination', () => {
-    it('leads to the first and the last pages unless they show', () => {
-        expect(extremePages(numbered(3, 9))).toEqual({ first: { page: 1 }, last: { page: 9 } });
-        expect(extremePages(numbered(1, 9))).toEqual({ first: null, last: { page: 9 } });
-        expect(extremePages(numbered(9, 9))).toEqual({ first: { page: 1 }, last: null });
+    it('leads to the first and the last pages unless they show, carrying the total', () => {
+        expect(extremePages(numbered(3, 9))).toEqual({
+            first: { page: 1, total: 90 },
+            last: { page: 9, total: 90 },
+        });
+        expect(extremePages(numbered(1, 9))).toEqual({
+            first: null,
+            last: { page: 9, total: 90 },
+        });
+        expect(extremePages(numbered(9, 9))).toEqual({
+            first: { page: 1, total: 90 },
+            last: null,
+        });
+        expect(extremePages(numbered(3, 9), true)).toEqual({
+            first: { page: 1, total: 90 },
+            last: null,
+        });
+    });
+
+    it('knows a total past the count limit, or of a search that found more, as that many and more', () => {
+        const page = numbered(1, 1001);
+        expect(cappedTotal(page, 10_000)).toBe(10_000);
+        expect(recordsTotal(page, 10_000)).toBeNull();
+        expect(cappedTotal(numbered(1, 9), 10_000)).toBeNull();
+        expect(recordsTotal(numbered(1, 9), 10_000)).toBe(90);
+        expect(cappedTotal(numbered(1, 9), null, true)).toBe(90);
+        expect(cappedTotal(numbered(1, 9))).toBeNull();
+    });
+
+    it('turns a numbered page with its total, and a page without one alone', () => {
+        expect(pageTurn(numbered(1, 9), 2)).toEqual({ page: 2, total: 90 });
+        const simple = {
+            data: [],
+            current_page: 1,
+            per_page: 10,
+            from: 1,
+            to: 10,
+        } as unknown as SimplePaginator<ResourceRecord>;
+        expect(pageTurn(simple, 2)).toEqual({ page: 2 });
+    });
+
+    it('keeps no carried total in the query that the browser stores', () => {
+        expect(withoutCarriedTotal('sort=title&page=3&total=230&filter%5Bstage%5D=draft')).toBe(
+            'sort=title&page=3&filter%5Bstage%5D=draft',
+        );
+        expect(withoutCarriedTotal('total=4')).toBe('');
+        expect(withoutCarriedTotal('')).toBe('');
+        expect(withoutCarriedTotal('totals=4')).toBe('totals=4');
     });
 
     it('leads to the first page alone without a count of the pages', () => {
@@ -39,8 +96,14 @@ describe('table pagination', () => {
             next_cursor: 'b',
             prev_cursor: 'a',
         } as CursorPaginator<ResourceRecord>;
-        expect(extremePages(cursor)).toEqual({ first: { cursor: undefined }, last: null });
-        expect(extremePages({ ...cursor, prev_cursor: null })).toEqual({ first: null, last: null });
+        expect(extremePages(cursor)).toEqual({
+            first: { cursor: undefined },
+            last: null,
+        });
+        expect(extremePages({ ...cursor, prev_cursor: null })).toEqual({
+            first: null,
+            last: null,
+        });
     });
 
     it('tells when the links leave pages out', () => {

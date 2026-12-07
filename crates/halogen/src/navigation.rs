@@ -1,6 +1,8 @@
-//! The panel's sidebar, with its groups, the resources' and pages' items and the panel's own, and
-//! their badges, the user menu's items, and the breadcrumbs.
+//! The panel's navigation, in the sidebar or the topbar, with its groups, the resources' and pages'
+//! items and the panel's own, nested under their parents, and their badges, the user menu's items,
+//! and the breadcrumbs.
 
+use std::any::TypeId;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -12,10 +14,15 @@ use laravel::auth::Ability;
 use serde_json::Value;
 
 use crate::action::{MenuAction, UserMenuAction};
+use crate::boot::short_name;
 use crate::branding::css_length;
 use crate::http::PanelUser;
+use crate::page::{AnyPage, PanelPage};
 use crate::resource::{BoxAbility, BoxFuture};
-use crate::schema::{self, Breakpoint, Color, Icon, SidebarCollapsible, UserMenuPosition};
+use crate::schema::{
+    self, Breakpoint, Color, DatabaseNotificationsPosition, Icon, SidebarCollapsible, SubNavigationPosition,
+    UserMenuPosition,
+};
 use crate::{HasLabel, Panel, Resource};
 
 /// The cookie that keeps whether the user collapsed the sidebar, `true` while it is open, which the
@@ -29,7 +36,62 @@ pub(crate) struct Shell {
     pub(crate) sidebar: Sidebar,
     pub(crate) user_menu_position: UserMenuPosition,
     pub(crate) without_user_menu: bool,
+    pub(crate) top_navigation: bool,
+    pub(crate) without_navigation: bool,
+    pub(crate) without_topbar: bool,
+    pub(crate) sub_navigation_position: SubNavigationPosition,
 }
+
+impl Shell {
+    /// Whether the user menu or the bell, which the panel puts in the topbar when `topbar`, shows
+    /// there: always when no sidebar holds the navigation on a wide screen, never without a topbar.
+    fn is_in_topbar(&self, topbar: bool) -> bool {
+        !self.without_topbar && (topbar || self.top_navigation || self.without_navigation)
+    }
+
+    /// Where the user menu shows.
+    pub(crate) fn user_menu_position(&self) -> UserMenuPosition {
+        match self.is_in_topbar(self.user_menu_position == UserMenuPosition::Topbar) {
+            true => UserMenuPosition::Topbar,
+            false => UserMenuPosition::Sidebar,
+        }
+    }
+
+    /// Where the bell shows, which the panel puts at `position`.
+    pub(crate) fn bell_position(&self, position: DatabaseNotificationsPosition) -> DatabaseNotificationsPosition {
+        match self.is_in_topbar(position == DatabaseNotificationsPosition::Topbar) {
+            true => DatabaseNotificationsPosition::Topbar,
+            false => DatabaseNotificationsPosition::Sidebar,
+        }
+    }
+
+    /// What keeps the shell from showing as set: a part that another leaves no room for.
+    fn problems(&self) -> Vec<String> {
+        let conflicts = [
+            (
+                self.top_navigation && self.without_topbar,
+                "it has `top_navigation` and `without_topbar`, but the top navigation shows in the topbar",
+            ),
+            (
+                self.top_navigation && self.without_navigation,
+                "it has `top_navigation` and `without_navigation`: drop one of them",
+            ),
+            (
+                self.without_navigation && self.without_topbar,
+                "it has `without_navigation` and `without_topbar`, which leave its user menu no place: keep one of \
+                 the sidebar and the topbar",
+            ),
+        ];
+        conflicts
+            .into_iter()
+            .filter(|(conflict, _)| *conflict)
+            .map(|(_, problem)| problem.to_owned())
+            .collect()
+    }
+}
+
+/// The navigation that [`Panel::navigation_using`] builds for a user.
+pub(crate) type BoxNavigationBuilder<U> = Arc<dyn Fn(NavigationBuilder<U>, &U) -> NavigationBuilder<U> + Send + Sync>;
 
 impl<U: PanelUser> Panel<U> {
     /// Leaves out the breadcrumbs above the pages' headings, as Filament's `breadcrumbs(false)` does.
@@ -45,6 +107,98 @@ impl<U: PanelUser> Panel<U> {
     /// ```
     pub fn sidebar(mut self, sidebar: Sidebar) -> Self {
         self.shell.sidebar = sidebar;
+        self
+    }
+
+    /// Shows the navigation in the topbar instead of the sidebar, as Filament's `topNavigation()`:
+    /// the items without a group lead, as links, and each group is a menu of its items, a child under
+    /// its parent. Below the sidebar's [`breakpoint`](Sidebar::breakpoint), the topbar's button opens
+    /// the sidebar over the page with the same navigation. The user menu and the bell show in the
+    /// topbar. The panel fails to boot when it has no topbar or no navigation.
+    pub fn top_navigation(mut self) -> Self {
+        self.shell.top_navigation = true;
+        self
+    }
+
+    /// Leaves out the navigation, as Filament's `navigation(false)`: no sidebar, and no menu in the
+    /// topbar, which keeps the brand, the breadcrumbs, the bell and the user menu, as for a panel of a
+    /// few pages that link to each other. The pages stay at their URLs, and their policies still
+    /// decide who opens them. The panel fails to boot without a topbar.
+    pub fn without_navigation(mut self) -> Self {
+        self.shell.without_navigation = true;
+        self
+    }
+
+    /// Leaves out the bar above the pages, as Filament's `topbar(false)`: the breadcrumbs head the
+    /// page's content, beside the sidebar's toggle, and the user menu and the bell show at the
+    /// sidebar's foot.
+    pub fn without_topbar(mut self) -> Self {
+        self.shell.without_topbar = true;
+        self
+    }
+
+    /// Builds the navigation for each user, as Filament's `navigation(fn (NavigationBuilder $builder))`,
+    /// in place of the one that the panel builds from its resources, pages, groups and items. It runs
+    /// once for each user and their attributes, such as their role, as the panel's own does, and the
+    /// browser keeps what it built from page to page.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).navigation_using(|builder, user: &User| {
+    ///     let builder = builder.items([NavigationItem::resource::<PostResource>()]);
+    ///     match user.role {
+    ///         Role::Admin => builder.group(
+    ///             NavigationGroup::new(Desk::Administration),
+    ///             [NavigationItem::resource::<StaffResource>(), NavigationItem::page::<SettingsPage>()],
+    ///         ),
+    ///         _ => builder,
+    ///     }
+    /// })
+    /// ```
+    ///
+    /// An item of a resource or a page still shows only to the users whom its policy lets open it,
+    /// and an item's [`visible`](NavigationItem::visible) still applies. An item that names a
+    /// resource or a page that the panel doesn't register fails the request that builds it.
+    pub fn navigation_using<F>(mut self, build: F) -> Self
+    where
+        F: Fn(NavigationBuilder<U>, &U) -> NavigationBuilder<U> + Send + Sync + 'static,
+    {
+        self.navigation_using = Some(Arc::new(build));
+        self
+    }
+}
+
+/// The navigation that [`Panel::navigation_using`] builds for a user: the items without a group,
+/// then the groups, each with its items, in the order the builder adds them.
+pub struct NavigationBuilder<U> {
+    groups: Vec<NavigationGroup>,
+    items: Vec<(Option<String>, NavigationItem<U>)>,
+}
+
+impl<U: PanelUser> NavigationBuilder<U> {
+    fn new() -> Self {
+        Self {
+            groups: Vec::new(),
+            items: Vec::new(),
+        }
+    }
+
+    /// Adds items without a group, which lead the navigation. An item's own
+    /// [`group`](NavigationItem::group) is set aside.
+    pub fn items(mut self, items: impl IntoIterator<Item = NavigationItem<U>>) -> Self {
+        self.items.extend(items.into_iter().map(|item| (None, item)));
+        self
+    }
+
+    /// Adds `group`, with its heading, icon and folding, and its `items`, in place of their own
+    /// [`group`](NavigationItem::group). A group added twice keeps its first settings and takes the
+    /// items of both.
+    pub fn group(mut self, group: NavigationGroup, items: impl IntoIterator<Item = NavigationItem<U>>) -> Self {
+        let label = group.label.clone();
+        if self.groups.iter().all(|known| known.label != label) {
+            self.groups.push(group);
+        }
+        self.items
+            .extend(items.into_iter().map(|item| (Some(label.clone()), item)));
         self
     }
 }
@@ -187,11 +341,29 @@ impl NavigationGroup {
 /// The URL of a [`NavigationItem`] for a user.
 type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
 
+/// A resource or a page by its type, which a [`NavigationItem`] stands for or nests under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Registered {
+    id: TypeId,
+    name: &'static str,
+}
+
+impl Registered {
+    fn of<T: ?Sized + 'static>() -> Self {
+        Self {
+            id: TypeId::of::<T>(),
+            name: short_name::<T>(),
+        }
+    }
+}
+
 /// Where a [`NavigationItem`] leads.
 enum Target<U> {
     None,
     Url(Cow<'static, str>),
     Using(BoxUrl<U>),
+    /// The list of a resource, or a page, that the panel registers.
+    Registered(Registered),
 }
 
 impl<U> Clone for Target<U> {
@@ -200,6 +372,7 @@ impl<U> Clone for Target<U> {
             Self::None => Self::None,
             Self::Url(url) => Self::Url(url.clone()),
             Self::Using(url) => Self::Using(Arc::clone(url)),
+            Self::Registered(registered) => Self::Registered(*registered),
         }
     }
 }
@@ -207,8 +380,9 @@ impl<U> Clone for Target<U> {
 /// The badge of a [`NavigationItem`] for a user.
 type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + Sync>;
 
-/// A link of the sidebar besides the resources' and pages', such as to a page of the application or
-/// a resource's create page:
+/// An item of the navigation: a link besides the resources' and pages', such as to a page of the
+/// application or a resource's create page, or the item of a resource or a page, nested under
+/// another or with an icon of its own while it is active:
 ///
 /// ```ignore
 /// Panel::new(AdminPolicy::view_panel)
@@ -219,6 +393,7 @@ type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + S
 ///             .group(Desk::Newsroom)
 ///             .visible(PostPolicy::create),
 ///     )
+///     .navigation_item(NavigationItem::resource::<CategoryResource>().parent_item::<PostResource>())
 ///     .navigation_item(
 ///         NavigationItem::new("Reports")
 ///             .url("https://reports.example.com")
@@ -230,7 +405,9 @@ pub struct NavigationItem<U> {
     label: Cow<'static, str>,
     target: Target<U>,
     icon: Option<Icon>,
+    active_icon: Option<Icon>,
     group: Option<String>,
+    parent: Option<Registered>,
     sort: Option<i32>,
     visible: Option<BoxAbility<U>>,
     new_tab: bool,
@@ -244,11 +421,34 @@ impl<U: PanelUser> NavigationItem<U> {
             label: label.into(),
             target: Target::None,
             icon: None,
+            active_icon: None,
             group: None,
+            parent: None,
             sort: None,
             visible: None,
             new_tab: false,
             badge: None,
+        }
+    }
+
+    /// The item of the resource `R`, which leads to its list: with its navigation label, icon,
+    /// group, sort and badge unless the item sets its own, and shown only to the users whom its
+    /// policy's `view_any` allows. The panel registers `R` with [`Panel::resource`].
+    pub fn resource<R: Resource<U> + 'static>() -> Self {
+        Self {
+            target: Target::Registered(Registered::of::<R>()),
+            ..Self::new("")
+        }
+    }
+
+    /// The item of the page `P`, a schema page, a custom page or a dashboard: with its navigation
+    /// label, icon, group, sort and badge unless the item sets its own, and shown only to the users
+    /// whom its policy allows. A page without a navigation item of its own (`navigation = false`)
+    /// has none to show.
+    pub fn page<P: PanelPage<User = U>>() -> Self {
+        Self {
+            target: Target::Registered(Registered::of::<P>()),
+            ..Self::new("")
         }
     }
 
@@ -281,10 +481,26 @@ impl<U: PanelUser> NavigationItem<U> {
         self
     }
 
+    /// The icon in place of [`icon`](Self::icon) while the item is active, as Filament's
+    /// `activeNavigationIcon`, such as a filled shape of the same picture.
+    pub fn active_icon(mut self, icon: Icon) -> Self {
+        self.active_icon = Some(icon);
+        self
+    }
+
     /// The [`NavigationGroup`] that the item is in. Without one, the item is in the first group,
-    /// which has no label.
+    /// which has no label, or in its resource's or page's group.
     pub fn group(mut self, group: impl HasLabel) -> Self {
         self.group = Some(group.label());
+        self
+    }
+
+    /// Nests the item under the item of `T`, a resource or a page that the panel registers, as
+    /// Filament's `navigationParentItem`: the navigation shows it below its parent, as one of the
+    /// parent's children, which always show. Both items are in the same group, and a child has no
+    /// children of its own. A user who doesn't see the parent sees the item in its place.
+    pub fn parent_item<T: Send + Sync + 'static>(mut self) -> Self {
+        self.parent = Some(Registered::of::<T>());
         self
     }
 
@@ -329,11 +545,26 @@ impl<U: PanelUser> NavigationItem<U> {
     }
 
     /// The item's URL for `user`.
-    fn url_for(&self, user: &U) -> laravel::Result<String> {
+    fn url_for(&self, panel: &Panel<U>, user: &U) -> laravel::Result<String> {
         match &self.target {
             Target::None => Ok(String::new()),
             Target::Url(url) => Ok(url.to_string()),
             Target::Using(url) => url(user),
+            Target::Registered(registered) => Ok(match find(panel, registered.id) {
+                Some(Found::Resource(resource)) => resource_url(panel, resource),
+                Some(Found::Page(page)) => page_url(panel, page),
+                None => String::new(),
+            }),
+        }
+    }
+}
+
+impl<U> NavigationItem<U> {
+    /// The resource or the page that the item stands for, if it does.
+    fn registered(&self) -> Option<Registered> {
+        match self.target {
+            Target::Registered(registered) => Some(registered),
+            _ => None,
         }
     }
 }
@@ -344,7 +575,9 @@ impl<U> Clone for NavigationItem<U> {
             label: self.label.clone(),
             target: self.target.clone(),
             icon: self.icon,
+            active_icon: self.active_icon,
             group: self.group.clone(),
+            parent: self.parent,
             sort: self.sort,
             visible: self.visible.clone(),
             new_tab: self.new_tab,
@@ -637,7 +870,7 @@ pub(crate) async fn user_menu<U: PanelUser>(panel: &Panel<U>, user: &U) -> larav
     }
     groups.retain(|group: &Vec<schema::MenuItem>| !group.is_empty());
     Ok(Some(schema::UserMenu {
-        position: panel.shell.user_menu_position,
+        position: panel.shell.user_menu_position(),
         groups,
     }))
 }
@@ -671,75 +904,211 @@ async fn is_visible<U: PanelUser>(ability: Option<&BoxAbility<U>>, user: &U) -> 
     })
 }
 
-/// An item of the sidebar before it joins its group.
+/// An item of the navigation before it joins its group and its parent.
 struct Entry {
     group: Option<String>,
+    /// The resource or the page whose item it is, which a child names as its parent.
+    target: Option<TypeId>,
+    parent: Option<TypeId>,
     item: schema::NavigationItem,
 }
 
-/// The sidebar as `user` may see it: the items without a group, in a group without a label, then
-/// the declared groups in the panel's order, then any other group in the order its first item
-/// comes. In each group, the items with a sort come first, lowest first, then the others in the
-/// panel's order. A group without an item the user may see is left out.
+/// A resource or a page that the panel registers.
+enum Found<'a, U> {
+    Resource(&'a dyn Resource<U>),
+    Page(&'a dyn AnyPage<U>),
+}
+
+/// The resource or the page of the type `id`, when the panel registers it.
+fn find<U: 'static>(panel: &Panel<U>, id: TypeId) -> Option<Found<'_, U>> {
+    if let Some(slug) = panel.resource_slugs.get(&id) {
+        return panel
+            .resources
+            .iter()
+            .find(|resource| resource.slug() == slug)
+            .map(|resource| Found::Resource(&**resource));
+    }
+    panel
+        .pages
+        .iter()
+        .find(|page| page.page_type() == id)
+        .map(|page| Found::Page(&**page))
+}
+
+/// The panel's item that stands for the resource or the page of the type `id`, in place of the one
+/// that it adds itself.
+fn own_item<U>(panel: &Panel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
+    panel
+        .navigation_items
+        .iter()
+        .find(|item| item.registered().is_some_and(|registered| registered.id == id))
+}
+
+/// The type of the resource `resource`.
+fn resource_type<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> Option<TypeId> {
+    panel
+        .resource_slugs
+        .iter()
+        .find(|(_, slug)| *slug == resource.slug())
+        .map(|(id, _)| *id)
+}
+
+/// The item of `resource`, whose type is `id`, as `user` sees it: `None` when its policy's
+/// `view_any` hides it from them.
+async fn resource_entry<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    id: Option<TypeId>,
+) -> laravel::Result<Option<Entry>> {
+    if !resource.can_view_any(user).await? {
+        return Ok(None);
+    }
+    let url = resource_url(panel, resource);
+    Ok(Some(Entry {
+        group: resource.navigation_group(),
+        target: id,
+        parent: None,
+        item: schema::NavigationItem {
+            label: resource.navigation_label().into(),
+            active_pattern: format!("{url}*"),
+            url,
+            icon: resource.navigation_icon(),
+            sort: resource.navigation_sort(),
+            ..schema::NavigationItem::default()
+        },
+    }))
+}
+
+/// The item of `page` as `user` sees it: `None` when the page has no item, or its policy hides it
+/// from them. The profile has none, since it leads the user menu instead.
+async fn page_entry<U: PanelUser>(panel: &Panel<U>, user: &U, page: &dyn AnyPage<U>) -> laravel::Result<Option<Entry>> {
+    let Some(navigation) = page.navigation().filter(|_| !panel.is_profile(page.page_type())) else {
+        return Ok(None);
+    };
+    // A cluster shows to whoever may open one of its members, and is active on each of their pages.
+    let allowed = match page.as_cluster() {
+        Some(cluster) => !crate::cluster::sub_navigation(panel, user, cluster.slug, None)
+            .await?
+            .is_empty(),
+        None => page.can_access(user).await?,
+    };
+    if !allowed {
+        return Ok(None);
+    }
+    let url = page_url(panel, page);
+    Ok(Some(Entry {
+        group: navigation.group.map(HasLabel::label),
+        target: Some(page.page_type()),
+        parent: None,
+        item: schema::NavigationItem {
+            label: navigation.label.into(),
+            active_pattern: match page.as_cluster() {
+                Some(_) => format!("{url}/*"),
+                None => url.clone(),
+            },
+            url,
+            icon: navigation.icon,
+            sort: navigation.sort,
+            ..schema::NavigationItem::default()
+        },
+    }))
+}
+
+/// `item` as `user` sees it, over the item of the resource or the page that it stands for: `None`
+/// when its `visible`, or the policy of its resource or page, hides it from them.
+async fn item_entry<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    item: &NavigationItem<U>,
+) -> laravel::Result<Option<Entry>> {
+    if !is_visible(item.visible.as_ref(), user).await? {
+        return Ok(None);
+    }
+    let entry = match item.registered() {
+        Some(registered) => match find(panel, registered.id) {
+            Some(Found::Resource(resource)) => resource_entry(panel, user, resource, Some(registered.id)).await?,
+            Some(Found::Page(page)) => page_entry(panel, user, page).await?,
+            None => {
+                return Err(laravel::Error::msg(format!(
+                    "the navigation names `{}`, which the panel doesn't register: add it with `resource` or `page`",
+                    registered.name
+                )));
+            }
+        },
+        None => {
+            let url = item.url_for(panel, user)?;
+            Some(Entry {
+                group: None,
+                target: None,
+                parent: None,
+                item: schema::NavigationItem {
+                    label: item.label.to_string(),
+                    // Exact, since a custom URL such as `/` would otherwise be the prefix of every page.
+                    active_pattern: url.clone(),
+                    url,
+                    ..schema::NavigationItem::default()
+                },
+            })
+        }
+    };
+    Ok(entry.map(|mut entry| {
+        entry.group = item.group.clone().or(entry.group);
+        entry.parent = item.parent.map(|parent| parent.id);
+        entry.item.icon = item.icon.or(entry.item.icon);
+        entry.item.active_icon = item.active_icon;
+        entry.item.sort = item.sort.or(entry.item.sort);
+        entry.item.should_open_url_in_new_tab = item.new_tab;
+        entry
+    }))
+}
+
+/// The navigation as `user` may see it, empty in a panel `without_navigation`: the one that the
+/// panel's [`navigation_using`](Panel::navigation_using) builds for them, or else the panel's own,
+/// where the items of the resources and pages come in the panel's order, each in place of the item
+/// that the panel adds for it, then the panel's other items. The items without a group lead, in a
+/// group without a label, then the declared groups in their order, then any other group in the order
+/// its first item comes. In each group, the items with a sort come first, lowest first, then the
+/// others in that order, and each child follows under its parent. A group without an item the user
+/// may see is left out.
 pub(crate) async fn navigation<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
 ) -> laravel::Result<Vec<schema::NavigationGroup>> {
+    if panel.shell.without_navigation {
+        return Ok(Vec::new());
+    }
+    if let Some(build) = &panel.navigation_using {
+        let builder = build(NavigationBuilder::new(), user);
+        let mut entries = Vec::new();
+        for (group, item) in &builder.items {
+            if let Some(mut entry) = item_entry(panel, user, item).await? {
+                entry.group = group.clone();
+                entries.push(entry);
+            }
+        }
+        return Ok(group(&builder.groups, entries));
+    }
     let mut entries = Vec::new();
-    for resource in &panel.resources {
-        if resource.should_register_navigation() && resource.can_view_any(user).await? {
-            let url = resource_url(panel, &**resource);
-            entries.push(Entry {
-                group: resource.navigation_group(),
-                item: schema::NavigationItem {
-                    label: resource.navigation_label().into(),
-                    active_pattern: format!("{url}*"),
-                    url,
-                    icon: resource.navigation_icon(),
-                    sort: resource.navigation_sort(),
-                    ..schema::NavigationItem::default()
-                },
-            });
-        }
-    }
-    for page in &panel.pages {
-        // The profile leads the user menu instead.
-        let Some(navigation) = page.navigation().filter(|_| !panel.is_profile(page.page_type())) else {
-            continue;
+    // The members of a cluster show in its sub-navigation rather than here.
+    for resource in panel.resources.iter().filter(|resource| resource.cluster().is_none()) {
+        let id = resource_type(panel, &**resource);
+        let entry = match id.and_then(|id| own_item(panel, id)) {
+            Some(item) => item_entry(panel, user, item).await?,
+            None if resource.should_register_navigation() => resource_entry(panel, user, &**resource, id).await?,
+            None => None,
         };
-        if page.can_access(user).await? {
-            let url = format!("{}/{}", panel.path, page.slug());
-            entries.push(Entry {
-                group: navigation.group.map(HasLabel::label),
-                item: schema::NavigationItem {
-                    label: navigation.label.into(),
-                    active_pattern: url.clone(),
-                    url,
-                    icon: navigation.icon,
-                    sort: navigation.sort,
-                    ..schema::NavigationItem::default()
-                },
-            });
-        }
+        entries.extend(entry);
     }
-    for item in &panel.navigation_items {
-        if !is_visible(item.visible.as_ref(), user).await? {
-            continue;
-        }
-        let url = item.url_for(user)?;
-        entries.push(Entry {
-            group: item.group.clone(),
-            item: schema::NavigationItem {
-                label: item.label.to_string(),
-                // Exact, since a custom URL such as `/` would otherwise be the prefix of every page.
-                active_pattern: url.clone(),
-                url,
-                icon: item.icon,
-                sort: item.sort,
-                should_open_url_in_new_tab: item.new_tab,
-                ..schema::NavigationItem::default()
-            },
-        });
+    for page in panel.pages.iter().filter(|page| page.cluster().is_none()) {
+        let entry = match own_item(panel, page.page_type()) {
+            Some(item) => item_entry(panel, user, item).await?,
+            None => page_entry(panel, user, &**page).await?,
+        };
+        entries.extend(entry);
+    }
+    for item in panel.navigation_items.iter().filter(|item| item.registered().is_none()) {
+        entries.extend(item_entry(panel, user, item).await?);
     }
     Ok(group(&panel.navigation_groups, entries))
 }
@@ -754,7 +1123,7 @@ fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Vec<schema::N
         collapsed: group.collapsed,
         items: Vec::new(),
     }));
-    for Entry { group, item } in entries {
+    for Entry { group, item, .. } in nest(entries) {
         let index = match groups.iter().position(|known| known.label == group) {
             Some(index) => index,
             None => {
@@ -771,15 +1140,94 @@ fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Vec<schema::N
     groups
 }
 
+/// `entries` with each child moved under its parent's item, after the parent's other children: a
+/// child whose parent the user doesn't see in the child's group stays in its place.
+fn nest(entries: Vec<Entry>) -> Vec<Entry> {
+    let parents: Vec<Option<usize>> = entries
+        .iter()
+        .map(|entry| {
+            let parent = entry.parent?;
+            entries
+                .iter()
+                .position(|other| other.parent.is_none() && other.target == Some(parent) && other.group == entry.group)
+        })
+        .collect();
+    let mut nested: Vec<Option<Entry>> = entries.into_iter().map(Some).collect();
+    for (index, parent) in parents.into_iter().enumerate() {
+        let Some(parent) = parent else { continue };
+        // A parent names no parent of its own, so it is never taken as a child.
+        if let Some(child) = nested[index].take()
+            && let Some(parent) = nested[parent].as_mut()
+        {
+            parent.item.children.push(child.item);
+        }
+    }
+    nested.into_iter().flatten().collect()
+}
+
+/// The badge of `item` for `user`, by the item's URL: its own, or else that of the resource or the
+/// page that it stands for. An item hidden from the user has none.
+async fn item_badge<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    item: &NavigationItem<U>,
+) -> laravel::Result<Option<(String, schema::NavigationBadge)>> {
+    if !is_visible(item.visible.as_ref(), user).await? {
+        return Ok(None);
+    }
+    let badge = match (
+        &item.badge,
+        item.registered().and_then(|registered| find(panel, registered.id)),
+    ) {
+        (Some(badge), _) => badge(user.clone()).await?,
+        (None, Some(Found::Resource(resource))) => {
+            let Some(badge) = resource.navigation_badge(user) else {
+                return Ok(None);
+            };
+            if !resource.can_view_any(user).await? {
+                return Ok(None);
+            }
+            badge.await?
+        }
+        (None, Some(Found::Page(page))) => {
+            let Some(badge) = page.navigation_badge(user) else {
+                return Ok(None);
+            };
+            if !page.can_access(user).await? {
+                return Ok(None);
+            }
+            badge.await?
+        }
+        (None, None) => None,
+    };
+    match badge {
+        Some(Badge(badge)) => Ok(Some((item.url_for(panel, user)?, badge))),
+        None => Ok(None),
+    }
+}
+
 /// The badges of the items that `user` may see, by the items' URLs: the resources', the pages' and
-/// the panel's own.
+/// the panel's own, or those of the items that [`navigation_using`](Panel::navigation_using) builds.
 pub(crate) async fn badges<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
 ) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
     let mut badges = BTreeMap::new();
+    if panel.shell.without_navigation {
+        return Ok(badges);
+    }
+    if let Some(build) = &panel.navigation_using {
+        let builder = build(NavigationBuilder::new(), user);
+        for (_, item) in &builder.items {
+            badges.extend(item_badge(panel, user, item).await?);
+        }
+        return Ok(badges);
+    }
     for resource in &panel.resources {
-        if !resource.should_register_navigation() {
+        if !resource.should_register_navigation()
+            || resource.cluster().is_some()
+            || resource_type(panel, &**resource).is_some_and(|id| own_item(panel, id).is_some())
+        {
             continue;
         }
         let Some(badge) = resource.navigation_badge(user) else {
@@ -792,7 +1240,11 @@ pub(crate) async fn badges<U: PanelUser>(
         }
     }
     for page in &panel.pages {
-        if page.navigation().is_none() || panel.is_profile(page.page_type()) {
+        if page.navigation().is_none()
+            || page.cluster().is_some()
+            || panel.is_profile(page.page_type())
+            || own_item(panel, page.page_type()).is_some()
+        {
             continue;
         }
         let Some(badge) = page.navigation_badge(user) else {
@@ -801,36 +1253,126 @@ pub(crate) async fn badges<U: PanelUser>(
         if page.can_access(user).await?
             && let Some(Badge(badge)) = badge.await?
         {
-            badges.insert(format!("{}/{}", panel.path, page.slug()), badge);
+            badges.insert(page_url(panel, &**page), badge);
         }
     }
     for item in &panel.navigation_items {
-        let Some(badge) = &item.badge else {
-            continue;
-        };
-        if is_visible(item.visible.as_ref(), user).await?
-            && let Some(Badge(badge)) = badge(user.clone()).await?
-        {
-            badges.insert(item.url_for(user)?, badge);
-        }
+        badges.extend(item_badge(panel, user, item).await?);
     }
     Ok(badges)
 }
 
-/// Whether an item of the panel has a badge, which the pages then load.
+/// Whether an item that `user` may be shown has a badge, which the pages then load.
 pub(crate) fn has_badges<U: PanelUser>(panel: &Panel<U>, user: &U) -> bool {
-    panel
-        .resources
-        .iter()
-        .any(|resource| resource.should_register_navigation() && resource.navigation_badge(user).is_some())
-        || panel.pages.iter().any(|page| {
-            page.navigation().is_some() && !panel.is_profile(page.page_type()) && page.navigation_badge(user).is_some()
-        })
-        || panel.navigation_items.iter().any(|item| item.badge.is_some())
+    if panel.shell.without_navigation {
+        return false;
+    }
+    let has_badge = |item: &NavigationItem<U>| {
+        item.badge.is_some()
+            || match item.registered().and_then(|registered| find(panel, registered.id)) {
+                Some(Found::Resource(resource)) => resource.navigation_badge(user).is_some(),
+                Some(Found::Page(page)) => page.navigation_badge(user).is_some(),
+                None => false,
+            }
+    };
+    if let Some(build) = &panel.navigation_using {
+        return build(NavigationBuilder::new(), user)
+            .items
+            .iter()
+            .any(|(_, item)| has_badge(item));
+    }
+    panel.resources.iter().any(|resource| {
+        resource.should_register_navigation()
+            && resource.cluster().is_none()
+            && resource.navigation_badge(user).is_some()
+    }) || panel.pages.iter().any(|page| {
+        page.navigation().is_some()
+            && page.cluster().is_none()
+            && !panel.is_profile(page.page_type())
+            && page.navigation_badge(user).is_some()
+    }) || panel.navigation_items.iter().any(has_badge)
+}
+
+/// What keeps the panel's navigation from showing as set: a shell whose parts leave each other no
+/// room, and an item that names a resource or a page that the panel doesn't register, or one that
+/// another item names, or a parent that isn't an item of the panel in the item's group, or that is
+/// itself under another (see [`Panel::navigation_item`]).
+pub(crate) fn problems<U: 'static>(panel: &Panel<U>) -> Vec<String> {
+    let mut problems = panel.shell.problems();
+    let items = &panel.navigation_items;
+    for (index, item) in items.iter().enumerate() {
+        if let Some(registered) = item.registered() {
+            if find(panel, registered.id).is_none() {
+                problems.push(format!(
+                    "a navigation item names `{}`, which the panel doesn't register: add it with `resource` or `page`",
+                    registered.name
+                ));
+            }
+            if items[..index]
+                .iter()
+                .any(|other| other.registered() == Some(registered))
+            {
+                problems.push(format!("two navigation items name `{}`: keep one", registered.name));
+            }
+        }
+        let Some(parent) = item.parent else {
+            continue;
+        };
+        let name = item
+            .registered()
+            .map_or_else(|| item.label.to_string(), |registered| registered.name.to_owned());
+        if item.registered().is_some_and(|registered| registered.id == parent.id) {
+            problems.push(format!("the navigation item `{name}` is its own parent"));
+            continue;
+        }
+        let Some(found) = find(panel, parent.id) else {
+            problems.push(format!(
+                "the parent of the navigation item `{name}`, `{}`, isn't a resource or a page that the panel registers",
+                parent.name
+            ));
+            continue;
+        };
+        let parent_item = own_item(panel, parent.id);
+        if group_of(panel, Some(item)) != group_of(panel, parent_item).or_else(|| found_group(&found)) {
+            problems.push(format!(
+                "the navigation item `{name}` is in another group than its parent `{}`: put it in its parent's group",
+                parent.name
+            ));
+        }
+        if parent_item.is_some_and(|parent| parent.parent.is_some()) {
+            problems.push(format!(
+                "the parent of the navigation item `{name}`, `{}`, is itself under another item: the navigation \
+                 nests one level",
+                parent.name
+            ));
+        }
+    }
+    problems
+}
+
+/// The group of `item`, its own or else that of the resource or the page that it stands for.
+fn group_of<U: 'static>(panel: &Panel<U>, item: Option<&NavigationItem<U>>) -> Option<String> {
+    let item = item?;
+    item.group.clone().or_else(|| {
+        let registered = item.registered()?;
+        found_group(&find(panel, registered.id)?)
+    })
+}
+
+/// The group that a resource or a page puts its own item in.
+fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<String> {
+    match found {
+        Found::Resource(resource) => resource.navigation_group(),
+        Found::Page(page) => page.navigation()?.group.map(HasLabel::label),
+    }
 }
 
 fn resource_url<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> String {
     format!("{}/{}", panel.path, resource.slug())
+}
+
+fn page_url<U: 'static>(panel: &Panel<U>, page: &dyn AnyPage<U>) -> String {
+    format!("{}/{}", panel.path, page.slug())
 }
 
 #[cfg(test)]
@@ -860,12 +1402,157 @@ mod tests {
     fn entry(group: Option<Desk>, label: &str, sort: Option<i32>) -> Entry {
         Entry {
             group: group.map(|group| group.label()),
+            target: None,
+            parent: None,
             item: schema::NavigationItem {
                 label: label.into(),
                 sort,
                 ..schema::NavigationItem::default()
             },
         }
+    }
+
+    struct Posts;
+    struct Categories;
+    struct Tags;
+
+    /// The entry of the resource `T`, under the resource `P` when given.
+    fn typed<T: 'static>(group: Option<Desk>, label: &str, parent: Option<TypeId>) -> Entry {
+        Entry {
+            target: Some(TypeId::of::<T>()),
+            parent,
+            ..entry(group, label, None)
+        }
+    }
+
+    #[test]
+    fn a_child_follows_under_its_parent_in_its_group() {
+        let posts = Some(TypeId::of::<Posts>());
+        let entries = vec![
+            typed::<Categories>(Some(Desk::Blog), "Categories", posts),
+            typed::<Posts>(Some(Desk::Blog), "Posts", None),
+            typed::<Tags>(Some(Desk::Blog), "Tags", posts),
+            entry(Some(Desk::Blog), "Comments", None),
+        ];
+        let groups = group(&[], entries);
+        assert_eq!(labels(&groups), [(Some("Blog"), vec!["Posts", "Comments"])]);
+        let children: Vec<_> = groups[0].items[0]
+            .children
+            .iter()
+            .map(|item| item.label.as_str())
+            .collect();
+        assert_eq!(children, ["Categories", "Tags"], "the children keep their order");
+    }
+
+    #[test]
+    fn a_child_whose_parent_the_user_does_not_see_in_its_group_stays_in_its_place() {
+        let posts = Some(TypeId::of::<Posts>());
+        let hidden_parent = vec![typed::<Categories>(Some(Desk::Blog), "Categories", posts)];
+        assert_eq!(labels(&group(&[], hidden_parent)), [(Some("Blog"), vec!["Categories"])]);
+        let elsewhere = vec![
+            typed::<Posts>(Some(Desk::Blog), "Posts", None),
+            typed::<Categories>(Some(Desk::Shop), "Categories", posts),
+        ];
+        let groups = group(&[], elsewhere);
+        assert_eq!(
+            labels(&groups),
+            [(Some("Blog"), vec!["Posts"]), (Some("Shop"), vec!["Categories"])]
+        );
+        assert!(groups[0].items[0].children.is_empty());
+    }
+
+    #[test]
+    fn the_user_menu_and_the_bell_follow_the_navigation_and_the_topbar() {
+        let configured = Shell::default();
+        assert_eq!(configured.user_menu_position(), UserMenuPosition::Sidebar);
+        assert_eq!(
+            configured.bell_position(DatabaseNotificationsPosition::Topbar),
+            DatabaseNotificationsPosition::Topbar
+        );
+        let top = Shell {
+            top_navigation: true,
+            ..Shell::default()
+        };
+        assert_eq!(top.user_menu_position(), UserMenuPosition::Topbar);
+        let bare = Shell {
+            without_navigation: true,
+            ..Shell::default()
+        };
+        assert_eq!(
+            bare.bell_position(DatabaseNotificationsPosition::Sidebar),
+            DatabaseNotificationsPosition::Topbar
+        );
+        let without_topbar = Shell {
+            without_topbar: true,
+            user_menu_position: UserMenuPosition::Topbar,
+            ..Shell::default()
+        };
+        assert_eq!(without_topbar.user_menu_position(), UserMenuPosition::Sidebar);
+        assert_eq!(
+            without_topbar.bell_position(DatabaseNotificationsPosition::Topbar),
+            DatabaseNotificationsPosition::Sidebar
+        );
+    }
+
+    #[test]
+    fn a_shell_whose_parts_leave_each_other_no_room_is_a_problem() {
+        assert!(Shell::default().problems().is_empty());
+        let shell = |top_navigation, without_navigation, without_topbar| Shell {
+            top_navigation,
+            without_navigation,
+            without_topbar,
+            ..Shell::default()
+        };
+        assert_eq!(shell(true, false, true).problems().len(), 1);
+        assert_eq!(shell(true, true, false).problems().len(), 1);
+        assert_eq!(shell(false, true, true).problems().len(), 1);
+        assert!(shell(false, false, true).problems().is_empty());
+    }
+
+    #[derive(Clone, serde::Serialize)]
+    struct User;
+
+    impl laravel::auth::Authenticatable for User {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            1
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    #[test]
+    fn an_item_under_a_parent_that_the_panel_does_not_register_is_a_problem() {
+        let panel = Panel::new(crate::any_user::<User>)
+            .navigation_item(NavigationItem::new("Reports").url("/reports").parent_item::<Posts>());
+        let problems = problems(&panel);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("`Posts`, isn't a resource or a page that the panel registers"));
+    }
+
+    #[test]
+    fn a_builder_group_added_twice_keeps_its_first_settings_and_both_items() {
+        let builder = NavigationBuilder::<User>::new()
+            .group(
+                NavigationGroup::new(Desk::Blog).icon(Icon::Newspaper),
+                [NavigationItem::new("Posts").url("/admin/posts")],
+            )
+            .items([NavigationItem::new("Home").url("/").group(Desk::Shop)])
+            .group(
+                NavigationGroup::new(Desk::Blog),
+                [NavigationItem::new("Tags").url("/admin/tags")],
+            );
+        assert_eq!(builder.groups.len(), 1);
+        assert_eq!(builder.groups[0].icon, Some(Icon::Newspaper));
+        let groups: Vec<_> = builder.items.iter().map(|(group, _)| group.as_deref()).collect();
+        assert_eq!(groups, [Some("Blog"), None, Some("Blog")]);
     }
 
     fn labels(groups: &[schema::NavigationGroup]) -> Vec<(Option<&str>, Vec<&str>)> {

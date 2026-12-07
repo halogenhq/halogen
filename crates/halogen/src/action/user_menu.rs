@@ -103,6 +103,11 @@ impl<U: PanelUser> MenuAction<U> {
             "the action `{}` runs on no record, so it has no record's version to require",
             A::NAME,
         );
+        assert!(
+            !definition.undoable,
+            "the action `{}` runs on no record, so it changes no record's values to undo",
+            A::NAME,
+        );
         Self {
             schema: definition.to_schema(A::NAME),
             visible: definition.visible,

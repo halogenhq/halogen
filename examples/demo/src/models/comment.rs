@@ -32,6 +32,8 @@ pub struct Comment {
     pub ip_address: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// When a moderator deleted the comment, which keeps it in the trash until an admin deletes it for good.
+    pub deleted_at: Option<Timestamp>,
 
     #[belongs_to]
     pub post: BelongsTo<Post>,
@@ -56,8 +58,19 @@ impl CommentPolicy {
         moderates(user)
     }
 
+    /// Puts a comment in the trash, out of the website and the queue.
     pub fn delete(user: &User, _comment: &Comment) -> Access {
         moderates(user)
+    }
+
+    /// Takes a comment out of the trash: an editor's call, when a moderator deleted a fair one.
+    pub fn restore(user: &User, _comment: &Comment) -> bool {
+        user.role.can_edit()
+    }
+
+    /// Deletes a comment for good, which only the admins do, for a reader who asks for it.
+    pub fn force_delete(user: &User, _comment: &Comment) -> bool {
+        user.is_admin()
     }
 
     /// Approves a comment or marks it as spam.

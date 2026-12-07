@@ -3,10 +3,14 @@ import { CELL_STATES, type ImageColumn, type ResourceRecord, type TextColumn } f
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CheckboxColumnCell } from '@/components/columns/checkbox-column';
 import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
+import { SelectColumnCell } from '@/components/columns/select-column';
 import { TextColumnCell } from '@/components/columns/text-column';
+import { TextInputColumnCell } from '@/components/columns/text-input-column';
+import { ToggleColumnCell } from '@/components/columns/toggle-column';
 
 afterEach(cleanup);
 
@@ -221,5 +225,60 @@ describe('ColorColumnCell', () => {
         expect(container.textContent).toBe('#2563eb');
         expect(container.querySelector<HTMLElement>('[aria-hidden]')?.style.backgroundColor).toBe('rgb(37, 99, 235)');
         expect(screen.getByRole('button', { name: 'Copy Value' })).toBeTruthy();
+    });
+});
+
+describe('ToggleColumnCell', () => {
+    it('writes the flipped value, and shows the error of a write the server refused', () => {
+        const write = vi.fn((_: unknown, onError: (message: string) => void) => onError('The value is invalid.'));
+        render(<ToggleColumnCell column={base} value={false} record={{}} write={write} />);
+        fireEvent.click(screen.getByRole('switch', { name: 'Value' }));
+        expect(write).toHaveBeenCalledWith(true, expect.any(Function));
+        expect(screen.getByRole('alert').textContent).toBe('The value is invalid.');
+    });
+
+    it('changes nothing without a write', () => {
+        render(<ToggleColumnCell column={base} value record={{}} />);
+        expect(screen.getByRole('switch', { name: 'Value' }).hasAttribute('data-disabled')).toBe(true);
+    });
+});
+
+describe('CheckboxColumnCell', () => {
+    it('writes the checked value', () => {
+        const write = vi.fn();
+        render(<CheckboxColumnCell column={base} value={false} record={{}} write={write} />);
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Value' }));
+        expect(write).toHaveBeenCalledWith(true, expect.any(Function));
+    });
+});
+
+describe('TextInputColumnCell', () => {
+    it('writes a changed number on Enter, null for a cleared nullable one, and puts the value back on Escape', () => {
+        const write = vi.fn();
+        const column = { ...base, type: 'number' as const, nullable: true };
+        render(<TextInputColumnCell column={column} value={5} record={{}} write={write} />);
+        const input = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Value' });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(write).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { value: '7.5' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(write).toHaveBeenLastCalledWith(7.5, expect.any(Function));
+        fireEvent.change(input, { target: { value: '' } });
+        fireEvent.blur(input);
+        expect(write).toHaveBeenLastCalledWith(null, expect.any(Function));
+        fireEvent.change(input, { target: { value: '9' } });
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(input.value).toBe('5');
+    });
+});
+
+describe('SelectColumnCell', () => {
+    it('shows the chosen option’s label', () => {
+        const options = [
+            { value: 'pending', label: 'Pending' },
+            { value: 'approved', label: 'Approved' },
+        ];
+        render(<SelectColumnCell column={{ ...base, options }} value="approved" record={{}} write={vi.fn()} />);
+        expect(screen.getByRole('combobox', { name: 'Value' }).textContent).toContain('Approved');
     });
 });

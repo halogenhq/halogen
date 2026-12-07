@@ -11,7 +11,7 @@ use halogen::table::{
     Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, Sort, SortDirection, Table,
     TextColumn, TextSize,
 };
-use halogen::{Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Status, Width};
+use halogen::{Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Status, SubNavigation, Width};
 use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
@@ -19,6 +19,7 @@ use laravel::validation::Rule;
 use crate::admin::DONG;
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
 use crate::admin::navigation::Desk;
+use crate::admin::resources::AgendaItemResource;
 use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
 /// Meetups run on Hanoi time, whatever the organiser's own zone.
@@ -438,6 +439,12 @@ impl MeetupResource {
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.add::<AddSpeakersToSelected>().add::<DeleteBulkAction>()
+    }
+
+    /// A meetup's pages: its details, its logistics, and its programme, whose slots are records of
+    /// their own under the meetup.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages.view().edit().resource::<AgendaItemResource>()
     }
 }
 

@@ -18,7 +18,8 @@ use std::time::Duration;
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, DetachAction,
-    DissociateAction, EditAction, FormAction, SaveSectionAction, UrlAction, ViewAction,
+    DissociateAction, EditAction, ForceDeleteAction, ForceDeleteBulkAction, FormAction, RestoreAction,
+    RestoreBulkAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{
     CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TableColumn,
@@ -44,15 +45,15 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily,
-    FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
-    RecordClick, RelationKey, RelationValue, SelectConstraint, SelectFilter, Split, Stack, Table, TableDensity,
-    TernaryFilter, TextColumn, TextConstraint, TextSize,
+    CheckboxColumn, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection,
+    FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
+    RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Table,
+    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::widgets::{ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue};
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, HasLabel, HasOptions, HasRelation, Icon, ModelResource,
-    RecordAbility, Status, Width,
+    RecordAbility, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
@@ -254,6 +255,46 @@ impl ModelResource for Posts {
     }
 
     async fn delete(_: &Editor, _: &Post) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+/// The posts' resource that soft-deletes them, which the trash's actions are typed by.
+struct TrashedPosts;
+
+impl ModelResource for TrashedPosts {
+    type Model = Post;
+    type User = Editor;
+
+    const SOFT_DELETES: bool = true;
+
+    async fn check(_: &Editor, _: &Post, _: RecordAbility) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn check_create(_: &Editor) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn index_url() -> laravel::Result<String> {
+        Ok("/admin/posts".into())
+    }
+
+    fn record_url(_: &Post, _: RecordPage) -> laravel::Result<String> {
+        Ok("/admin/posts/1".into())
+    }
+
+    async fn delete(_: &Editor, _: &Post) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+impl SoftDeletes for TrashedPosts {
+    async fn restore(_: &Editor, _: &Post) -> laravel::Result<()> {
+        Ok(())
+    }
+
+    async fn force_delete(_: &Editor, _: &Post) -> laravel::Result<()> {
         Ok(())
     }
 }
@@ -3355,6 +3396,88 @@ fn table_pagination() -> Vec<Value> {
     ]
 }
 
+fn table_counts() -> Vec<Value> {
+    let capped = |count: &str| {
+        json!({
+            "text": {
+                "message": "table.pagination.capped_range",
+                "replace": { "from": "1", "to": "2", "count": count },
+            }
+        })
+    };
+    let mut refine = on_page(
+        list(
+            "a search that finds more records than the list reads, which asks to be refined",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title).searchable(),))
+                .to_schema(),
+            posts(),
+            vec![capped("100"), json!({ "text": { "message": "table.search_capped" } })],
+        ),
+        1,
+        100,
+    );
+    refine["props"]["searchCapped"] = json!(true);
+    vec![
+        on_page(
+            list(
+                "a total past the count limit, which reads as that many and more, on a page with no number of pages",
+                Table::<Post>::new()
+                    .columns((TextColumn::new(Post::title),))
+                    .count_limit(100)
+                    .to_schema(),
+                posts(),
+                vec![
+                    capped("100"),
+                    json!({ "text": { "message": "table.pagination.current_page", "replace": { "page": "1" } } }),
+                ],
+            ),
+            1,
+            101,
+        ),
+        refine,
+    ]
+}
+
+fn editable_columns() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            ToggleColumn::new(Post::featured)
+                .on_icon(Icon::Star)
+                .on_color(Color::Success),
+            CheckboxColumn::new(Post::published).without_optimistic(),
+            SelectColumn::new(Post::status)
+                .options([("draft", "Draft"), ("published", "Published"), ("archived", "Archived")])
+                .disable_option_when(|value| value == "archived")
+                .placeholder("No status"),
+            SelectColumn::new(Post::author_id)
+                .label("Author")
+                .options([(3, "Ada"), (4, "Linus")])
+                .searchable_options(),
+            TextInputColumn::new(Post::reading_time).suffix("min").placeholder("0"),
+            TextInputColumn::new(Post::fee)
+                .step(0.01)
+                .prefix("$")
+                .suffix_icon(Icon::Tag)
+                .suffix_icon_color(Color::Gray),
+        ))
+        .to_schema();
+    vec![list(
+        "a switch, a checkbox, a select with a disabled option, a searchable select, and number inputs with affixes",
+        table,
+        posts(),
+        vec![
+            role("switch", "Featured"),
+            role("checkbox", "Published"),
+            role("combobox", "Status"),
+            role("button", "Author"),
+            role("spinbutton", "Reading time"),
+            role("spinbutton", "Fee"),
+        ],
+    )]
+}
+
 fn saved_views() -> Vec<Value> {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::title), TextColumn::new(Post::status).sortable()))
@@ -3655,6 +3778,60 @@ fn relation_manager_actions() -> Vec<Value> {
                 role_named("button", "actions.associate"),
                 role_named("button", "table.actions.open"),
             ],
+        ),
+    ]
+}
+
+fn soft_deletes() -> Vec<Value> {
+    let table = |actions: Actions<TrashedPosts>, bulk: BulkActions<TrashedPosts>| {
+        let mut table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .filters((TrashedFilter::new(),))
+            .to_schema();
+        table.record_actions = actions.to_schema();
+        table.toolbar_actions = bulk.to_schema();
+        table
+    };
+    let first = || json!([posts()[0].clone()]);
+    vec![
+        clicking(
+            list(
+                "the trash's filter, the restore in the row, and a delete without confirmation beside the delete for good",
+                table(
+                    Actions::new()
+                        .add::<DeleteAction>()
+                        .add::<RestoreAction>()
+                        .add::<ForceDeleteAction>(),
+                    BulkActions::new(),
+                ),
+                first(),
+                vec![
+                    role("combobox", "Trashed"),
+                    role_named("button", "actions.restore"),
+                    role_named("menuitem", "actions.delete"),
+                    role_named("menuitem", "actions.force_delete"),
+                ],
+            ),
+            role_named("button", "table.actions.open"),
+        ),
+        clicking(
+            list(
+                "the selected records' delete, restore and delete for good",
+                table(
+                    Actions::new(),
+                    BulkActions::new()
+                        .add::<DeleteBulkAction>()
+                        .add::<RestoreBulkAction>()
+                        .add::<ForceDeleteBulkAction>(),
+                ),
+                first(),
+                vec![
+                    role_named("button", "table.selection.delete"),
+                    role_named("button", "table.selection.restore"),
+                    role_named("button", "table.selection.force_delete"),
+                ],
+            ),
+            role_named("checkbox", "table.selection.select_row"),
         ),
     ]
 }
@@ -4138,6 +4315,22 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "chart-widgets",
             "ChartWidget's kinds, trends, options, filter, collapse and empty state, and StatsOverviewWidget's stats.",
             chart_widgets(),
+        ),
+        (
+            "table-counts",
+            "A table's total past its count limit, and a search that finds more records than the list reads.",
+            table_counts(),
+        ),
+        (
+            "editable-columns",
+            "ToggleColumn, CheckboxColumn, SelectColumn and TextInputColumn.",
+            editable_columns(),
+        ),
+        (
+            "soft-deletes",
+            "A resource that soft-deletes its records: the trash's filter, and the built-in restore and delete for good \
+             on a record and on the selected records.",
+            soft_deletes(),
         ),
     ]
 }

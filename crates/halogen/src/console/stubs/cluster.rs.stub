@@ -1,0 +1,6 @@
+use halogen::Icon;
+
+/// {{ title }}: the resources and pages that join it with `cluster = {{ cluster }}` share its one
+/// navigation item, its path, `/{{ slug }}`, its breadcrumb and its sub-navigation.
+#[halogen::cluster(navigation_icon = Icon::LayoutGrid)]
+pub struct {{ cluster }};

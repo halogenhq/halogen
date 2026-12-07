@@ -1,6 +1,5 @@
-//! A post's Tags tab: the editors attach, create, edit and detach its tags, one by one or several at
-//! once, and the tags outlive it, while a writer sees them and changes none, and the View page's tab
-//! is read-only.
+//! A post's Tags page: the editors attach, create, edit and detach its tags, one by one or several at
+//! once, and the tags outlive it, while a writer or a viewer reads them and changes none.
 
 use app::admin::relation_managers::TagsRelationManager;
 use app::admin::resources::PostResource;
@@ -126,7 +125,7 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
 }
 
 #[laravel::test]
-async fn the_view_pages_tags_are_read_only(app: Application) -> laravel::Result<()> {
+async fn a_viewer_reads_the_tags_page_and_changes_nothing(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     let viewer = User::factory().viewer().create().await?;
     let post = Post::factory().for_(Post::user, &editor).published().create().await?;
@@ -136,25 +135,31 @@ async fn the_view_pages_tags_are_read_only(app: Application) -> laravel::Result<
     })
     .await?;
     post.tags().attach([&rust]).await?;
+    let tags = app
+        .halogen()
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+    let from = tags.page_url();
+    assert_eq!(from, format!("/admin/posts/{}/tags", post.id));
 
-    let view = app
-        .get(format!("/admin/posts/{}?relation=tags", post.id))
-        .acting_as(&viewer)
-        .await
-        .assert_halogen();
-    view.component("Halogen/Resources/View")
-        .equals("relationManager:tags.resource.table.headerActions", json!([]))
-        .equals("relationManager:tags.resource.table.recordActions", json!([]))
-        .equals("relationManager:tags.recordActions", json!({}));
-    assert_eq!(titles(&view, "relationManager:tags", "name"), ["Rust"]);
+    // The page is one of the post's, which the viewer may view, and the tag policy keeps every row's
+    // write from them.
+    let page = tags.page().acting_as(&viewer).await.assert_halogen();
+    page.component("Halogen/Resources/Related")
+        .equals("relation.name", "tags")
+        .equals(
+            &format!("{}.recordActions", tags.prop()),
+            json!({ rust.id.to_string(): {} }),
+        );
+    assert_eq!(titles(&page, &tags.prop(), "name"), ["Rust"]);
 
-    // The viewer reads the post but updates nothing, so the manager's writes are forbidden.
-    app.halogen()
-        .relation_manager::<PostResource, TagsRelationManager>(post.id)
-        .call_action::<DetachAction>(rust.id, ())
+    tags.call_action::<DetachAction>(rust.id, ())
         .acting_as(&viewer)
+        .from(&from)
+        .follow_redirects()
         .await
-        .assert_status(403);
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The editors curate the tags.");
+    assert_eq!(linked(&post).await?, ["Rust"]);
     Ok(())
 }
 

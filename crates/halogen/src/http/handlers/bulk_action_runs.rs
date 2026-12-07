@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::inertia;
 use laravel::prelude::*;
@@ -6,13 +6,13 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::action::{BulkOutcome, BulkReason, Outcome, Selection, version_text};
+use crate::action::{BulkOutcome, BulkReason, Outcome, RecordOutcome, Selection, undo, version_text};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
 use crate::resource::TableQuery;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
-use crate::{ActionResult, Notification, Panel, Resource};
+use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
 
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
 /// table's search, filters and tab in the query string match but those in `except`, as the "select
@@ -141,7 +141,35 @@ pub async fn store<U: PanelUser>(
             panel.database_transactions,
         )
         .await?;
-    bulk_response(&panel, &action, &definition.label, outcome, request.header("referer"))
+    let ran: BTreeSet<&str> = outcome
+        .records()
+        .iter()
+        .filter(|record| record.outcome == RecordOutcome::Succeeded)
+        .map(|record| record.key.as_str())
+        .collect();
+    // A delete on a resource that soft-deletes its records is undone by restoring them, from a toast
+    // that stays until the user closes it. The undo names the resource by its whole slug, under its
+    // cluster's path too, as its write events do.
+    let slug = resource.slug();
+    let undo = match action == BuiltinActionName::Delete.as_str() {
+        true => {
+            let deleted: Vec<String> = ran.iter().map(|key| (*key).to_owned()).collect();
+            undo::offer_restore(&panel, &user, &**resource, slug, &deleted)
+                .await?
+                .map(|action| (action, true))
+        }
+        false => undo::offer(&panel, &user, &**resource, slug, |key| ran.contains(key))
+            .await?
+            .map(|action| (action, false)),
+    };
+    bulk_response(
+        &panel,
+        &action,
+        &definition.label,
+        outcome,
+        undo,
+        request.header("referer"),
+    )
 }
 
 /// Refuses a run with `all` of an action that requires the rows' versions, `definition`, with a
@@ -161,20 +189,29 @@ pub(super) fn refuses_all<U: PanelUser>(
 }
 
 /// Goes back from a run of the bulk action named `action`, labelled `label`, with its toast, the
-/// action's own result or else the summary of `outcome`, and `outcome` itself in the flash.
+/// action's own result or else the summary of `outcome`, with `undo` under it, which keeps the toast
+/// until the user closes it when it says so, and `outcome` itself in the flash.
 pub(super) fn bulk_response<U: PanelUser>(
     panel: &Panel<U>,
     action: &str,
     label: &str,
     mut outcome: BulkOutcome,
+    undo: Option<(NotificationAction, bool)>,
     referer: Option<&str>,
 ) -> laravel::Result<Response> {
     // Flashing fails only without Inertia's middleware, where no page follows.
     let _ = inertia::flash("bulkOutcome", outcome.to_schema());
-    let result = outcome.result.take().unwrap_or_else(ActionResult::none);
-    result
-        .or_notify(|| summary(panel, action, label, &outcome))
-        .respond(panel, referer)
+    let result = outcome
+        .result
+        .take()
+        .unwrap_or_else(ActionResult::none)
+        .or_notify(|| summary(panel, action, label, &outcome));
+    match undo {
+        Some((undo, true)) => result.with_undo_action(undo, panel),
+        Some((undo, false)) => result.with_toast_action(undo, panel),
+        None => result,
+    }
+    .respond(panel, referer)
 }
 
 /// How many titles the toast's body names in one of its groups, before "and 2 more".

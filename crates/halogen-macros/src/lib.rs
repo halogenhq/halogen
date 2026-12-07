@@ -6,6 +6,7 @@ mod action;
 mod args;
 mod blocks;
 mod catalog;
+mod cluster;
 mod columns;
 mod database_notification;
 mod input;
@@ -353,11 +354,42 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///   the sidebar.
 /// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the page's content, the
 ///   panel's `Panel::max_content_width` unless given.
+/// - `cluster = WebsiteCluster`, a `#[halogen::cluster]`, which the page joins: it lives under the
+///   cluster's path, as `{panel}/website/settings`, and shows in the cluster's sub-navigation rather
+///   than the sidebar.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
     let item = proc_macro2::TokenStream::from(item);
     page::expand(args.into(), item.clone())
         .unwrap_or_else(|error| rejected(error, item))
+        .into()
+}
+
+/// Turns a unit struct into a cluster of the panel: resources and pages that share one item of the
+/// navigation, a URL prefix, a breadcrumb and a sub-navigation.
+///
+/// ```ignore
+/// #[halogen::cluster(navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
+/// pub struct WebsiteCluster;
+///
+/// #[halogen::page(policy = AdminPolicy::view_settings, cluster = WebsiteCluster)]
+/// impl SettingsPage { /* .. */ }
+/// ```
+///
+/// The macro implements `halogen::Cluster` for the struct. A resource joins it with
+/// `#[halogen::resource(cluster = WebsiteCluster)]` and a schema page with
+/// `#[halogen::page(cluster = WebsiteCluster)]`, and the panel adds the cluster with its first member.
+///
+/// Arguments:
+///
+/// - `slug` and `title`, derived from the type's name without `Cluster` (`website`, "Website") unless
+///   given, and `navigation_label` and `breadcrumb`, the title unless given.
+/// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
+///   `Desk::Administration`, and `navigation_sort`, of the cluster's item in the navigation.
+#[proc_macro_attribute]
+pub fn cluster(args: TokenStream, item: TokenStream) -> TokenStream {
+    cluster::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 

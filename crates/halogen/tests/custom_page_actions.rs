@@ -88,6 +88,7 @@ struct BoardPage;
 impl CustomPage for BoardPage {
     type User = User;
     type Props = ();
+    type Query = ();
 
     const COMPONENT: &'static str = "Board";
     const SLUG: &'static str = "board";
@@ -97,7 +98,7 @@ impl CustomPage for BoardPage {
         Ok(Access::allow())
     }
 
-    async fn props(_user: &User) -> laravel::Result<()> {
+    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
         Ok(())
     }
 
@@ -113,6 +114,7 @@ struct ReportsPage;
 impl CustomPage for ReportsPage {
     type User = User;
     type Props = ();
+    type Query = ();
 
     const COMPONENT: &'static str = "Reports";
     const SLUG: &'static str = "reports";
@@ -126,7 +128,7 @@ impl CustomPage for ReportsPage {
         async move { Ok(access) }
     }
 
-    async fn props(_user: &User) -> laravel::Result<()> {
+    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
         Ok(())
     }
 

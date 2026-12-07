@@ -22,11 +22,12 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::Panel;
+use crate::cluster::ClusterInfo;
 #[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{Dashboard, RegisteredDashboard};
 use crate::import::Importer;
-use crate::page::{Page, Registered};
+use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::Resource;
@@ -96,6 +97,11 @@ impl BootChecks {
         ));
         self.problems
             .extend(crate::table::filters_form_problems(name, &schema.table));
+        self.problems.extend(crate::table::columns::editable_problems(
+            name,
+            &schema.table,
+            &resource.form_fields(),
+        ));
         self.problems.extend(crate::action::form_action::problems::<U>(
             &format!("{name}'s form"),
             &resource.form_actions(),
@@ -110,10 +116,15 @@ impl BootChecks {
         }
     }
 
+    /// Notes the cluster that a resource or a page brings along: its slug.
+    pub(crate) fn cluster(&mut self, cluster: &ClusterInfo) {
+        self.slugs.push((self.owner(cluster.name()), cluster.slug.to_owned()));
+    }
+
     /// Notes the schema page `P`: its slug, its empty labels, and what its form needs that a page hasn't.
     pub(crate) fn page<P: Page>(&mut self, page: &Registered<P>) {
         let name = short_name::<P>();
-        self.slugs.push((self.owner(name), P::SLUG.to_owned()));
+        self.slugs.push((self.owner(name), AnyPage::slug(page).to_owned()));
         let schema = page.schema();
         self.custom_components(name, &schema);
         let mut unlabeled = Vec::new();
@@ -431,6 +442,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
+        problems.extend(crate::navigation::problems(self));
+        problems.extend(crate::cluster::problems(self));
         let auth = &self.auth_slugs;
         problems.extend(
             self.checks

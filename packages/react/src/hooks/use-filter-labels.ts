@@ -18,7 +18,8 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
     const labels: FilterLabels = {};
     const missing: Record<string, string[]> = {};
     for (const filter of filters) {
-        const options = filter.component === 'TernaryFilter' ? ternaryOptions(filter, t) : selectOptions(filter, t);
+        const ternary = filter.component === 'TernaryFilter' || filter.component === 'TrashedFilter';
+        const options = ternary ? ternaryOptions(filter, t) : selectOptions(filter, t);
         labels[filter.name] = { ...fetched[filter.name], ...Object.fromEntries(options.map(toEntry)) };
         if (!searchesServer(filter)) continue;
         const unknown = toList(values[filter.name]).filter((value) => !(value in labels[filter.name]));

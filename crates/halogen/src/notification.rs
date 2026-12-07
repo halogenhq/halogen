@@ -114,6 +114,12 @@ impl Notification {
         self
     }
 
+    /// The notification with `action` after its actions.
+    pub(crate) fn action(mut self, action: NotificationAction) -> Self {
+        self.0.actions.push(action.into_schema());
+        self
+    }
+
     /// Shows the notification as a toast on the next page, beside the toasts that the request sent
     /// before it, such as a hook's toast beside the save's "Created.". The request's toasts are
     /// flashed together as `toasts`, in the order they were sent.

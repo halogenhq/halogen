@@ -3,7 +3,8 @@
  * and the host's code share: the schema types that `halogen-schema` generates and the hand-written ones beside them
  * (the components a form holds, the shared props, the paginators), the props that the host's own components receive,
  * and the rules that a renderer runs: the conditions of a form's fields, its values and their decoding, drafts, the
- * writes in flight, the toasts' queue, the translator, the formatters of dates and numbers, cache tags and safe URLs.
+ * writes in flight, the toasts' queue and their undo, the navigation's place and its active items, the translator,
+ * the formatters of dates and numbers, cache tags and safe URLs.
  * Every module that this entry exports joins the panel's shell chunk, so the code that only a lazy component runs is
  * an entry of its own: the registry of the host's components is `@halogenhq/core/registry`, a file field's uploads are
  * `@halogenhq/core/upload`, what the browser does to an image before a file field uploads it is
@@ -33,11 +34,13 @@ export * from './i18n';
 export * from './login';
 export * from './mask';
 export * from './member';
+export * from './navigation';
 export * from './prose';
 export * from './record';
 export * from './remember';
 export * from './table-layout';
 export * from './toast';
+export * from './undo';
 export * from './url';
 export * from './user-storage';
 export * from './width';

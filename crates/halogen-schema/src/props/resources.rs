@@ -11,8 +11,8 @@ use ts_rs::TS;
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActionModal, EntryStates, Filter, FilterIndicator, Icon, NavigationBadge, RecordActionState, Resource,
-    SelectOption, TableDensity, Widget,
+    ActionItem, ActionModal, Breadcrumb, EntryStates, Filter, FilterIndicator, Form, Icon, NavigationBadge,
+    PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -57,6 +57,10 @@ pub struct ResourcesIndexProps {
     /// The table's search, sort, group, filters, tab and page.
     #[serde(default)]
     pub query: TableQuery,
+    /// Whether the search engine found more records than the list reads of it, so that the search
+    /// should be refined.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub search_capped: bool,
     /// What the custom filters that the query sets keep, by filter name, as their `indicators`
     /// say: none for a filter without them, whose chip shows its label.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -94,6 +98,22 @@ pub struct ResourcesIndexProps {
     /// The widgets below the table that the user may see.
     #[serde(default)]
     pub footer_widgets: Vec<Widget>,
+    /// Whether the resource is simple: the list creates and edits its records in modals, as it has
+    /// no create or edit pages.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub simple: bool,
+    /// What the modal that creates a record of a simple resource, or edits the record that the query
+    /// string's `edit` names, starts from, which the page asks for as the modal opens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_modal: Option<RecordModal>,
+    /// What the page shows above its content in place of its title, heading, subheading and last
+    /// breadcrumb, as the resource sets them.
+    #[serde(default, skip_serializing_if = "PageHeading::is_empty")]
+    pub heading: PageHeading,
+    /// The sub-navigation of the page: a nested resource's parent record's, whose page the list is,
+    /// or the cluster's that the resource joins.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,
@@ -123,6 +143,13 @@ pub struct ResourcesCreateProps {
     /// What each of the header's actions is for the user, by name.
     #[serde(default)]
     pub action_states: BTreeMap<String, RecordActionState>,
+    /// What the page shows above its content in place of its title, heading, subheading and last
+    /// breadcrumb, as the resource sets them.
+    #[serde(default, skip_serializing_if = "PageHeading::is_empty")]
+    pub heading: PageHeading,
+    /// The sub-navigation of the cluster that the resource joins.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
 }
 
 /// The props of a record's edit page, `Halogen/Resources/Edit`.
@@ -180,6 +207,14 @@ pub struct ResourcesEditProps {
     /// The widgets below the form that the user may see.
     #[serde(default)]
     pub footer_widgets: Vec<Widget>,
+    /// What the page shows above its content in place of its title, heading, subheading and last
+    /// breadcrumb, as the resource sets them.
+    #[serde(default, skip_serializing_if = "PageHeading::is_empty")]
+    pub heading: PageHeading,
+    /// The record's sub-navigation, the pages of the record that the user may open, or else the
+    /// sub-navigation of the cluster that the resource joins.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
     /// The relation managers' tables and the widgets' data, each under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,
@@ -243,7 +278,53 @@ pub struct ResourcesViewProps {
     /// The widgets below the record that the user may see.
     #[serde(default)]
     pub footer_widgets: Vec<Widget>,
+    /// What the page shows above its content in place of its title, heading, subheading and last
+    /// breadcrumb, as the resource sets them.
+    #[serde(default, skip_serializing_if = "PageHeading::is_empty")]
+    pub heading: PageHeading,
+    /// The record's sub-navigation, the pages of the record that the user may open, or else the
+    /// sub-navigation of the cluster that the resource joins.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
     /// The relation managers' tables and the widgets' data, each under its prop.
+    #[serde(flatten)]
+    pub keyed: RecordKeyedProps,
+}
+
+/// The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
+/// manager of the record, alone on a page of its own, whose rows' and header's actions run as the
+/// manager's do in a tab.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ResourcesRelatedProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The owner record's resource, as the user may see it.
+    #[serde(default)]
+    pub resource: Resource,
+    /// The owner record's route key and title.
+    #[serde(default)]
+    pub record: ResourceRecord,
+    /// The manager, whose table the prop `relationManager:{name}` holds.
+    #[serde(default)]
+    pub relation: RelationManagerTab,
+    /// The page's title, the manager's label.
+    #[serde(default)]
+    pub title: String,
+    /// The page's breadcrumbs: the owner's list, the owner record and the page itself.
+    #[serde(default)]
+    pub breadcrumbs: Vec<Breadcrumb>,
+    /// The owner record's sub-navigation: the pages of the record that the user may open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
+    /// What the modal of the manager's row action that the URL names shows, which the page asks for
+    /// when the modal opens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_modal: Option<ActionModal>,
+    /// The manager's table, under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,
 }
@@ -559,6 +640,28 @@ pub enum OptionLabel {
     Label(String),
     /// The chosen records, as options.
     Options(Vec<SelectOption>),
+}
+
+/// What the modal of a simple resource's list starts from: blank, for a create, with the labels of
+/// the records that its relationship selects start with, or the record that it edits, without the
+/// fields that the user may not see, with the labels and the files that its fields hold, and the
+/// form of a locked record, which the modal shows read-only.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct RecordModal {
+    /// The record that the modal edits, or none for a create.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<ResourceRecord>,
+    /// The labels of the records that the form's relationship fields hold.
+    #[serde(default)]
+    pub option_labels: OptionLabels,
+    /// The URLs of the files that the record's file fields hold.
+    #[serde(default)]
+    pub file_urls: FileUrls,
+    /// The form of a record that the resource's `form_locked` locks, every field read-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locked_form: Option<Form>,
 }
 
 /// The URLs of the files that a record's file fields hold, by field and then by path, which the

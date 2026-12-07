@@ -1,9 +1,11 @@
 import {
     failed,
+    recordKey,
     recordTitle,
     recordUrl,
     resourceCacheTag,
     type Action,
+    type FileUrls,
     type Form,
     type FormEndpoint,
     type OptionLabels,
@@ -27,15 +29,17 @@ import { modalWidth } from '@/lib/modal-width';
 const ANOTHER = 'another';
 
 type Props = {
-    /** The manager's schema, whose form the modal shows. */
+    /** The manager's or the simple resource's schema, whose form the modal shows. */
     resource: Resource;
-    /** The manager's URL, under which it creates and updates records and its relationship selects search. */
+    /** The URL under which the modal creates and updates records and its relationship selects search. */
     managerUrl: string;
     /** The record to edit or view, with its version, or none to create one. */
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
-    /** The page prop of the manager's table, which a save reloads alone. */
-    prop: string;
+    /** The URLs of the files that the record's file fields hold, which a simple resource's form uploads. */
+    fileUrls?: FileUrls;
+    /** The page props of the table, which a save reloads alone. */
+    only: string[];
     /** The action that opened the modal, Create or a row's Edit or View, whose slide-over and width it takes. */
     action?: Action;
     /** Whether the modal shows the record without saving it, as `ViewAction` opens it. */
@@ -50,9 +54,9 @@ type Props = {
 };
 
 /**
- * A relation manager's create, edit or View modal: its form on a store of its own, in a dialog or, when its action
- * slides over, in a sheet at the side of the page. A save goes to the manager and comes back to the page with the
- * manager's table alone. The modal stays open with the fields' errors when the save fails, and a save that another
+ * A relation manager's or a simple resource's create, edit or View modal: its form on a store of its own, in a dialog
+ * or, when its action slides over, in a sheet at the side of the page. A save goes to the manager or the resource and
+ * comes back to the page with the table alone. The modal stays open with the fields' errors when the save fails, and a save that another
  * overtook asks which values to keep, as the edit page does. A create offers "Create & create another" unless the
  * manager's table turns it off, which starts the form over, blank, once the record is saved. The View modal shows the
  * form read-only, and so does the edit modal of a locked record, with the reason above its fields.
@@ -139,7 +143,8 @@ function ManagerForm({
     managerUrl,
     record,
     optionLabels,
-    prop,
+    fileUrls,
+    only,
     readOnly,
     lockedForm,
     className,
@@ -188,7 +193,7 @@ function ManagerForm({
                 const submitter = (event.nativeEvent as SubmitEvent).submitter;
                 const again = submitter?.getAttribute('name') === ANOTHER;
                 store.submit(endpoint.method, endpoint.url, {
-                    only: [prop],
+                    only,
                     preserveScroll: true,
                     invalidateCacheTags: resourceCacheTag(resource.slug),
                     onSuccess: (page) => !failed(page) && onSaved(again),
@@ -201,6 +206,13 @@ function ManagerForm({
                     resourceUrl={managerUrl}
                     optionLabels={optionLabels}
                     columns={form.columns}
+                    recordKey={record ? recordKey(resource, record) : undefined}
+                    files={
+                        fileUrls && {
+                            target: { resource: resource.slug, record: record && recordKey(resource, record) },
+                            urls: fileUrls,
+                        }
+                    }
                 />
             </FieldGroup>
             {footer(buttons)}

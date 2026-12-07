@@ -1,7 +1,7 @@
 // The panel's layout at every width: no page of The Forge is wider than the window at 1280, 1024, 834 and 390 px,
 // so only a table's own box scrolls sideways, the top bar keeps the bell and the user menu on screen, and the sidebar
 // opens over the page below 1024 px. It walks the dashboard, every list, a record's create, edit and View pages, the
-// schema and custom pages and the profile, as the admin, who sees them all. On a phone, the top bar sticks as the page
+// schema and custom pages, a cluster's members and the profile, as the admin, who sees them all. On a phone, the top bar sticks as the page
 // scrolls, "Back to Posts" stands for the breadcrumbs, and the settings' header actions fold into one menu. It changes
 // nothing.
 import type { Page } from '@playwright/test';
@@ -53,6 +53,19 @@ async function recordPages(page: Page, list: string): Promise<string[]> {
     return [...create, `${base}/${key}`, `${base}/${key}/edit`];
 }
 
+/** The pages of the cluster whose member the page is, which its sub-navigation links to. */
+async function clusterPages(page: Page): Promise<string[]> {
+    return page
+        .getByRole('main')
+        .getByRole('navigation', { name: 'Pages' })
+        .getByRole('link')
+        .evaluateAll((links) =>
+            links.flatMap((link) =>
+                link instanceof HTMLAnchorElement && link.origin === location.origin ? [link.pathname] : [],
+            ),
+        );
+}
+
 /** How far the page reaches past the window's right edge, and the top bar's controls that end past it. */
 function overflow(page: Page) {
     return page.evaluate(() => {
@@ -75,10 +88,14 @@ test('no page is wider than the window at any width', async ({ page }) => {
         if (list === '/admin') continue;
         await page.goto(list);
         await page.waitForLoadState('networkidle');
-        for (const record of await recordPages(page, list)) if (!pages.includes(record)) pages.push(record);
+        // A cluster's item leads to its first member, whose sub-navigation lists the others.
+        const at = new URL(page.url()).pathname;
+        for (const found of [...(await recordPages(page, at)), ...(await clusterPages(page))]) {
+            if (!pages.includes(found)) pages.push(found);
+        }
     }
     expect(pages, 'every list, form and page of the panel').toEqual(
-        expect.arrayContaining(['/admin/posts', '/admin/posts/create', '/admin/meetups', '/admin/settings']),
+        expect.arrayContaining(['/admin/posts', '/admin/posts/create', '/admin/meetups', '/admin/website/settings']),
     );
 
     for (const url of pages) {

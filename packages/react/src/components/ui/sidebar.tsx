@@ -487,6 +487,60 @@ function SidebarMenuBadge({ className, ...props }: React.ComponentProps<'div'>) 
     );
 }
 
+function SidebarMenuSub({ className, ...props }: React.ComponentProps<'ul'>) {
+    return (
+        <ul
+            data-slot="sidebar-menu-sub"
+            data-sidebar="menu-sub"
+            className={cn(
+                'mx-3.5 flex min-w-0 flex-col gap-1 border-s border-sidebar-border px-2.5 py-0.5 group-data-[collapsible=icon]:hidden',
+                className,
+            )}
+            {...props}
+        />
+    );
+}
+
+function SidebarMenuSubItem({ className, ...props }: React.ComponentProps<'li'>) {
+    return (
+        <li
+            data-slot="sidebar-menu-sub-item"
+            data-sidebar="menu-sub-item"
+            className={cn('group/menu-sub-item relative', className)}
+            {...props}
+        />
+    );
+}
+
+function SidebarMenuSubButton({
+    render,
+    isActive = false,
+    className,
+    ...props
+}: React.ComponentProps<'a'> & {
+    render?: RenderProp;
+    isActive?: boolean;
+}) {
+    return renderElement(
+        'a',
+        mergeProps(
+            {
+                'data-slot': 'sidebar-menu-sub-button',
+                'data-sidebar': 'menu-sub-button',
+                'data-active': isActive ? '' : undefined,
+            },
+            {
+                className: cn(
+                    'peer/menu-button flex h-(--nav-item-h) min-w-0 items-center gap-2 overflow-hidden rounded-md px-2 text-sm text-sidebar-foreground group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-sidebar-muted data-active:[&_svg]:text-primary-text [&>span:last-child]:truncate',
+                    className,
+                ),
+            },
+            props,
+        ),
+        render,
+    );
+}
+
 export {
     Sidebar,
     SidebarContent,
@@ -499,6 +553,9 @@ export {
     SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarMenuSub,
+    SidebarMenuSubButton,
+    SidebarMenuSubItem,
     SidebarProvider,
     SidebarRail,
     SidebarTrigger,

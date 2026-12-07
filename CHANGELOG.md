@@ -4,6 +4,47 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Resource structure**
+  - `record_sub_navigation(pages)` lists a record's pages beside their content, under the name Pages: its View and edit pages, record pages, relation pages and the lists of nested resources, each shown only to a user who may open it. `Panel::sub_navigation_position(SubNavigationPosition::Top)` puts it above the content, or at its `End`, instead of its start.
+  - `#[halogen::page(resource = PostResource, record)]` declares a record page at `{resource}/{key}/{slug}`, with `components`, `mount(user, record)`, and an optional `submit` that checks the record's version, `authorize_submit` and `title`, under the record's policy and the resource's scope.
+  - `relation::<M>()` in the sub-navigation shows a relation manager on a page of its own, as `/admin/posts/{key}/comments`, whose writes need the owner's View and the related resource's policy.
+  - `#[halogen::resource(parent = MeetupResource, parent_relationship = AgendaItem::meetup)]` nests a resource under another's records, as `/admin/meetups/{meetup}/agenda-items/{key}`: every read and write is scoped and authorized through the parent, a record under another parent is a `404`, and the pages start their breadcrumbs with the parent's list and record. The boot refuses what a nested resource can't route yet, such as its exports, imports, uploads and saved views.
+  - `#[halogen::resource(simple)]` creates and edits the records in a modal over the list, which the list's URL opens (`?create=1`, `?edit=12`), through the relation managers' modal form with Precognition, the version check and "create another"; the resource has no create or edit page. `make:halogen-resource --simple` writes one.
+  - `#[halogen::cluster]` gathers resources and schema pages that name it with `cluster = WebsiteCluster` under one navigation item, a URL prefix, a breadcrumb and a sub-navigation of its members. `make:halogen-cluster` writes one.
+- **Navigation**
+  - `NavigationItem::resource::<R>()` and `NavigationItem::page::<P>()` stand for a registered resource or page, `parent_item::<P>()` nests an item under another in its group, and `active_icon` swaps the icon while the item is current.
+  - `Panel::navigation_using(|builder, user| ..)` builds each user's navigation, `top_navigation()` draws it in the bar above the page, `without_navigation()` leaves it out, and `without_topbar()` leaves out the bar. The boot refuses a shell that can't show as set.
+- **Schema and custom pages**
+  - A schema page takes `authorize_submit(user)`, which shows the form read-only under the denial's message and refuses its submit with a `403`; `title(user, data)` and `subheading(user, data)`; `header_widgets` and `footer_widgets`; and `table()`, a `PageTable::resource(..)` or `PageTable::source(..)` under the form, whose state the query string keeps under `table`.
+  - `SettingsPage::url()` gives a page's typed URL, which `NavigationItem::url_using` and notifications take.
+  - A schema page's submit and actions run in the panel's database transaction when it has `database_transactions()`, and a custom page's handlers and actions in its own `transaction`, which the panel turns on the same way.
+  - `PageActionGroup` gathers a schema or custom page's header actions into one menu, with a label, an icon and the trigger's look.
+  - A custom page's `Query` types its URL's parameters, its `props` reload alone on a partial visit, and `handlers` lists typed `PageHandler`s at `POST {panel}/{slug}/{name}`, with a validated `Input`, an `Output` that ts-rs exports, and their own `authorize`.
+  - A custom page whose module failed to load shows the panel's error page inside the layout, naming the page and the module.
+  - `make:halogen-page --form` and `--read-only` write a page with its data, mount, submit and test. The custom-component generators write `vite.halogen.config.ts`, the `build:halogen` and `watch:halogen` scripts and the panel's `asset_module` call when the project has no asset module yet.
+  - `@halogenhq/react` exports `useIsRequesting` to host components.
+- **Tables**
+  - `ToggleColumn`, `CheckboxColumn`, `SelectColumn` (static or enum options) and `TextInputColumn` write their record from its row through `PATCH {panel}/{resource}/{key}/columns/{column}`, under the policy's `update`, the form field's rules and the row's version. The cell shows the value at once and rolls back on a refusal, a conflict or an invalid value, unless `without_optimistic()`.
+  - `Table::search_mode(SearchMode::..)` chooses how the search matches: `Contains`, `Trigram` through trigram indexes on PostgreSQL, `FullText` through a full-text index on every engine, FTS5 on SQLite, with the most relevant records first until the user sorts, and `Engine`, the model's search engine, behind the `search` Cargo feature, capped and intersected with the list's query.
+  - `count_limit(n)` counts at most `n` records, and past it the pager shows "n+" with previous and next and no last page.
+- **Actions**
+  - `ActionDefinition::optimistic(|record| RowPatch::new().set(column, value))` shows a record action's outcome in its row before the request goes out, and rolls it back with a danger toast when the run fails.
+  - `undoable()` puts an Undo under a record or bulk action's toast, which writes back the values that the run changed, under the resource's update, and keeps those of a record that changed since.
+  - `ActionResult::undo::<A>()` offers the record action `A` under the run's toast, which then stays until the user closes it.
+- **Soft deletes**
+  - `#[halogen::resource(soft_deletes = Comment::deleted_at)]` puts a deleted record in the trash, which the lists, counts, relationship options and relation managers leave out, and requires the policy's `restore` and `force_delete`.
+  - `TrashedFilter` brings the trash back into view, and `RestoreAction`, `ForceDeleteAction` and their bulk forms serve the records in it.
+  - The delete of a soft-deleting resource skips its confirmation and offers Restore under its toast, for a record and for a selection.
+- **Testing:** `halogen::testing` gains `update_column`, `under::<P>(key)` for a nested resource's pages, `record_page` and `submit_record_page`, and the page's `undo_url`, `toast_action_url` and `assert_no_toast_action`.
+
+### Changed
+
+- **A numbered list counts beside its page's query,** and a page that the pager turns to carries the list's total as `total`, which the server takes instead of counting again. The last pages of a list sorted by its columns read from its end.
+- **A search matches a relationship's column through the related records' keys,** and a term that decodes as a column's type matches that column's value exactly, as the key does.
+- **A relation manager deletes its rows as the related resource does,** into the trash when that resource soft-deletes.
+
 ## [0.1.0] - 2026-12-08
 
 The first public release.

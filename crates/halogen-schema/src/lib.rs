@@ -62,8 +62,8 @@ pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
-    MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
-    UserMenuPosition,
+    Breadcrumb, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible,
+    SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
 };
 pub use notification::{
     DatabaseNotification, DatabaseNotificationsPosition, Notification, NotificationDuration, NotificationsPosition,
@@ -133,6 +133,20 @@ pub struct Panel {
     /// How the sidebar collapses, and whether it is collapsed.
     #[serde(default)]
     pub sidebar: Sidebar,
+    /// Whether the navigation shows in the topbar, each group as a menu of its items, rather than in
+    /// the sidebar, which then opens over the page only below its breakpoint.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub top_navigation: bool,
+    /// Whether the panel shows no navigation, in neither the sidebar nor the topbar, so that its pages
+    /// take the whole width under the topbar.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_navigation: bool,
+    /// Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_topbar: bool,
+    /// Where a record's sub-navigation shows, at the start of the page's content unless set.
+    #[serde(default, skip_serializing_if = "SubNavigationPosition::is_start")]
+    pub sub_navigation_position: SubNavigationPosition,
     /// The user menu of a logged-in member, or none when the panel has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_menu: Option<UserMenu>,
@@ -290,6 +304,44 @@ pub struct Resource {
     /// form on its own, when the resource autosaves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autosave: Option<u32>,
+    /// The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
+    /// and its parent record. A nested resource's `slug` is then its path under the panel, below its
+    /// parent record's, such as `meetups/12/agenda-items`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breadcrumbs: Vec<Breadcrumb>,
+}
+
+/// The key under which a record carries its title, as its resource's `record_title` writes it,
+/// beside its attributes, for a resource whose title isn't one attribute. No model column can be
+/// named so.
+pub const RECORD_TITLE: &str = "$title";
+
+/// What a page shows above its content in place of its defaults, each part that is set: the title
+/// of the browser's tab, the heading, which follows the title unless set, the line under the
+/// heading, and the page's own breadcrumb, the last.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PageHeading {
+    /// The title of the browser's tab, and the heading unless the heading is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The page's heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
+    /// The line under the heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subheading: Option<String>,
+    /// The last breadcrumb, which names the page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breadcrumb: Option<String>,
+}
+
+impl PageHeading {
+    /// Whether no part is set, so that the page shows its defaults.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// A page of the panel besides the resources', such as its settings: a form of fields, entries and
@@ -305,11 +357,18 @@ pub struct Page {
     pub slug: String,
     /// The page's heading and title.
     pub title: String,
+    /// The line under the page's heading, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subheading: Option<String>,
     /// The page's form, of fields, entries and layouts.
     pub form: Form,
     /// Whether the page submits its form. A page that doesn't shows its form read-only.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub has_submit: bool,
+    /// Why the user may not submit the page's form, which shows above the form, read-only and without
+    /// its submit button, when the page submits but its `authorize_submit` denies the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub submit_denial: Option<String>,
     /// The actions in the page's header, which run on no record.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub header_actions: Vec<ActionItem>,
@@ -464,6 +523,9 @@ pub struct Table {
     /// rather than as the user types.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub search_on_blur: bool,
+    /// How the search matches the searchable columns, when not by the text that they contain.
+    #[serde(default, skip_serializing_if = "SearchMode::is_contains")]
+    pub search_mode: SearchMode,
     /// The groups that the user may group the records by, `group=name`, each of which keeps its
     /// records together under a row of its own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -506,6 +568,10 @@ pub struct Table {
     /// Whether the pages' links lead to the first and the last page as well.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub extreme_pagination_links: bool,
+    /// The most records that the list counts: past it, the total reads as this many and more, and
+    /// the list has no last page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count_limit: Option<u64>,
     /// Whether the list pages by cursor and loads the next page as its end scrolls into view, the
     /// records of each joining those above them.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -815,6 +881,38 @@ pub struct FiltersFormSection {
     pub collapsible: bool,
     /// The names of the filters, in order.
     pub filters: Vec<String>,
+}
+
+/// How a table's search matches the searchable columns (D41).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum SearchMode {
+    /// Each word of the search is contained in one of the columns, as a `like` that no index can
+    /// help finds it.
+    #[default]
+    Contains,
+    /// As `Contains`, through the trigram indexes of PostgreSQL's `pg_trgm` on the text columns.
+    Trigram,
+    /// The search's words in the full-text index of the text columns, the most relevant records
+    /// first.
+    FullText,
+    /// The keys that the model's search engine finds, of which the list shows those that it holds,
+    /// up to the engine's limit: the totals are approximate.
+    Engine,
+}
+
+impl SearchMode {
+    /// Whether the search matches the text that the columns contain, as it does by default.
+    pub fn is_contains(&self) -> bool {
+        *self == Self::Contains
+    }
+
+    /// Whether a search orders the records that it finds by relevance while the list asks for no
+    /// sort.
+    pub fn orders_by_relevance(self) -> bool {
+        self == Self::FullText
+    }
 }
 
 /// How much room a table's rows take.
@@ -1208,6 +1306,10 @@ mod tests {
             max_content_width: Some(Width::Full),
             form_actions_are_sticky: true,
             autosave: Some(3000),
+            breadcrumbs: vec![Breadcrumb {
+                title: "Teams".into(),
+                url: Some("/admin/teams".into()),
+            }],
         }
     }
 
@@ -1219,6 +1321,10 @@ mod tests {
         assert_eq!(json["recordTitleAttribute"], json!("name"));
         assert_eq!(json["formActionsAreSticky"], json!(true));
         assert_eq!(json["autosave"], json!(3000));
+        assert_eq!(
+            json["breadcrumbs"],
+            json!([{ "title": "Teams", "url": "/admin/teams" }])
+        );
         assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));

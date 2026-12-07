@@ -27,14 +27,17 @@ const DATES: &str = "1970-01-01..2999-12-31";
 /// - visits the list, sorted by each sortable column both ways, with each filter applied, as a
 ///   ternary filter's both values, a select filter's first option, a relationship filter's first
 ///   related record, a date filter's widest range and a query filter on, and on each tab;
-/// - visits the create page and the record's edit page;
+/// - visits the create page and the record's edit page, or a simple resource's list with its create
+///   and edit modals open;
 /// - updates the record with what its edit page's form submits, which must save it and go to its
 ///   edit page, or to its View page or the list when the resource's `edit_page_redirect` or the
-///   panel goes there;
-/// - deletes the record with `DeleteAction`, after which its edit page is a `404`;
+///   panel goes there, or back to a simple resource's list;
+/// - deletes the record with `DeleteAction`, after which its edit page is a `404`, or for a resource
+///   that [soft-deletes](crate::SoftDeletes) its records, the list leaves it out;
 /// - creates a record from the deleted record's values, as the create page's form submits them, with
 ///   each password field filled in and no upload, which must save it and open its page, or the list
-///   when the resource's `create_page_redirect` or the panel goes there.
+///   when the resource's `create_page_redirect` or the panel goes there, or go back to a simple
+///   resource's list with its create modal open.
 ///
 /// Each of the `denied` users must be denied one ability at least, by the resource's policy or the
 /// panel's, and is refused each that it is denied on a record that `factory` creates: the list for
@@ -85,17 +88,12 @@ where
         .visit(
             smoke.panel().create::<R>(),
             user,
-            "Halogen/Resources/Create",
+            smoke.page("Create"),
             "the create page",
         )
         .await;
     let edit = smoke
-        .visit(
-            smoke.panel().edit::<R>(&key),
-            user,
-            "Halogen/Resources/Edit",
-            "the edit page",
-        )
+        .visit(smoke.panel().edit::<R>(&key), user, smoke.page("Edit"), "the edit page")
         .await;
     let input = edit_input(&edit);
 
@@ -122,10 +120,19 @@ where
         .from(&edit_url)
         .await;
     smoke.saved(&deleted, "a delete", |to| to == index_url);
-    let gone = smoke.panel().edit::<R>(&key).acting_as(user).await;
-    smoke.expect(&gone, "the deleted record's edit page", |status| {
-        status == StatusCode::NOT_FOUND
-    });
+    if R::SOFT_DELETES {
+        // The record is in the trash, where its pages still reach it for a restore.
+        let list = smoke.panel().index::<R>().acting_as(user).await;
+        smoke.expect(&list, "the list after a delete into the trash", |status| {
+            status == StatusCode::OK
+        });
+        list.assert_halogen().assert_can_not_see_table_records([&key]);
+    } else {
+        let gone = smoke.panel().edit::<R>(&key).acting_as(user).await;
+        smoke.expect(&gone, "the deleted record's edit page", |status| {
+            status == StatusCode::NOT_FOUND
+        });
+    }
 
     let created = smoke
         .panel()
@@ -134,7 +141,10 @@ where
         .from(&create_url)
         .await;
     smoke.saved(&created, "a create of the deleted record's values", |to| {
-        (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url
+        match smoke.resource.is_simple() {
+            true => to == create_url,
+            false => (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url,
+        }
     });
 
     for denied in denied {
@@ -161,6 +171,16 @@ where
 
     fn panel(&self) -> TestPanel<'_, R::User> {
         self.app.halogen()
+    }
+
+    /// The component of the resource's page `name`, `Create` or `Edit`, or of its list, whose modal
+    /// creates and edits a simple resource's records.
+    fn page(&self, name: &str) -> &'static str {
+        match (self.resource.is_simple(), name) {
+            (true, _) => "Halogen/Resources/Index",
+            (false, "Create") => "Halogen/Resources/Create",
+            (false, _) => "Halogen/Resources/Edit",
+        }
     }
 
     /// The abilities that the policy denies `user`, on `record` for those of a record.
@@ -263,12 +283,7 @@ where
         let all = panel_access.status() == StatusCode::FORBIDDEN;
         let is_denied = |ability: &str| all || abilities.contains(&ability);
         let edit = self
-            .visit(
-                self.panel().edit::<R>(&key),
-                user,
-                "Halogen/Resources/Edit",
-                "the edit page",
-            )
+            .visit(self.panel().edit::<R>(&key), user, self.page("Edit"), "the edit page")
             .await;
         let input = edit_input(&edit);
         let (index_url, create_url) = (self.panel().index_url::<R>(), self.panel().create_url::<R>());
@@ -372,10 +387,11 @@ where
     }
 }
 
-/// What the edit page's form submits, with the record's version, as the page sends them in an update.
+/// What the edit page's form, or a simple resource's edit modal, submits, with the record's version,
+/// as the page sends them in an update.
 fn edit_input(page: &AssertableHalogenPage) -> Map<String, Value> {
     let mut input = page.submitted_form(Operation::Edit);
-    if let Some(version) = page.prop("record.version") {
+    if let Some(version) = page.form_record().and_then(|record| record.get("version")) {
         input.insert("version".to_owned(), version.clone());
     }
     input

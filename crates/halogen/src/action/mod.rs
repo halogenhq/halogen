@@ -78,6 +78,7 @@
 mod builtin;
 pub(crate) mod bulk;
 mod definition;
+mod force_delete;
 pub(crate) mod form_action;
 mod group;
 pub(crate) mod input;
@@ -86,7 +87,9 @@ mod modal;
 mod page;
 mod record_less;
 mod relationships;
+mod restore;
 pub(crate) mod trigger;
+pub(crate) mod undo;
 mod url;
 mod user_menu;
 
@@ -108,17 +111,19 @@ pub use self::bulk::{
     BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
     BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
 };
-pub use self::definition::ActionDefinition;
 pub(crate) use self::definition::RateLimit;
+pub use self::definition::{ActionDefinition, RowPatch};
 use self::definition::{Authorization, Denied, Fill, PerRecord, RecordFn};
+pub use self::force_delete::{ForceDeleteAction, ForceDeleteBulkAction};
 pub use self::form_action::{ClientAction, FormAction};
 pub use self::group::ActionGroup;
 pub use self::input::{Input, InputField};
 use self::modal::RecordModal;
-pub use self::page::{PageAction, PageActions};
+pub use self::page::{PageAction, PageActionGroup, PageActions};
 pub use self::record_less::{RecordLessAction, ResourceAction};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
+pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub use self::url::UrlAction;
 pub(crate) use self::url::kebab_case;
 use self::url::{UrlFn, safe_url};
@@ -134,7 +139,7 @@ pub use crate::relation_manager::{
 use crate::resource::{BoxFuture, ModelResource};
 use crate::schema::BuiltinActionName;
 pub use crate::schema::Outcome;
-use crate::{Notification, Panel, schema};
+use crate::{Notification, NotificationAction, Panel, schema};
 
 /// The definition of the action `A` of the resource `R`.
 pub type Definition<A, R> = ActionDefinition<<R as ModelResource>::Model, <A as Action<R>>::Input>;
@@ -269,6 +274,8 @@ pub struct ActionResult {
     partial: Option<Partial>,
     /// The action's application data, as JSON, or the error that serializing it gave.
     data: Option<Result<Value, String>>,
+    /// The name of the record action that undoes the run, which its toast offers.
+    undo: Option<&'static str>,
 }
 
 /// The steps of a run that did part of its work (see [`ActionResult::partial`]).
@@ -362,6 +369,7 @@ impl ActionResult {
             pending_download: None,
             partial: None,
             data: None,
+            undo: None,
         }
     }
 
@@ -435,6 +443,53 @@ impl ActionResult {
     pub(crate) fn or_notify(mut self, notification: impl FnOnce() -> Notification) -> Self {
         self.notification.get_or_insert_with(notification);
         self
+    }
+
+    /// The result with `action` under its toast, which the panel's "Done." titles when the run
+    /// shows none of its own.
+    pub(crate) fn with_toast_action(mut self, action: NotificationAction, panel: &dyn Translate) -> Self {
+        let toast = self
+            .notification
+            .take()
+            .unwrap_or_else(|| Notification::new(panel.trans("actions.done", &[])).status(schema::Status::Success));
+        self.notification = Some(toast.action(action));
+        self
+    }
+
+    /// The result with `action` under its toast, as [`with_toast_action`](Self::with_toast_action)
+    /// puts it, and the toast staying until the user closes it, so that the user has the time to undo
+    /// the run.
+    pub(crate) fn with_undo_action(self, action: NotificationAction, panel: &dyn Translate) -> Self {
+        let mut result = self.with_toast_action(action, panel);
+        result.notification = result.notification.map(Notification::persistent);
+        result
+    }
+
+    /// Offers to undo the run with the record action `A` of the same resource, on the record that the
+    /// run ran on: the run's toast stays until the user closes it, with `A` under it, for a user whom
+    /// `A` lets run on the record as the run left it. `A` collects no input, and is one of the
+    /// resource's record actions, or of its edit and View pages' headers; the panel fails the run
+    /// with a `500` otherwise. The built-in [`DeleteAction`] offers [`RestoreAction`] so on a resource
+    /// that soft-deletes its records.
+    ///
+    /// ```ignore
+    /// async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+    ///     post.update().archived_at(laravel::now()).await?;
+    ///     Ok(ActionResult::success("Archived.").undo::<Unarchive>())
+    /// }
+    /// ```
+    ///
+    /// The toast offers `A` like any other record action, so `A` authorizes and runs on its own. To
+    /// put back what a run changed on several records, declare the action
+    /// [`undoable`](ActionDefinition::undoable) instead.
+    pub fn undo<A: ActionName>(mut self) -> Self {
+        self.undo = Some(A::NAME);
+        self
+    }
+
+    /// Takes the name of the record action that undoes the run (see [`undo`](Self::undo)).
+    pub(crate) fn take_undo(&mut self) -> Option<&'static str> {
+        self.undo.take()
     }
 
     /// Goes to `url` after the run, with an Inertia visit, such as
@@ -593,14 +648,28 @@ fn allowed_url(url: String) -> laravel::Result<String> {
 
 /// `to`, with the query string of `referer` when both are the same page, such as the list, ignoring
 /// the origin, which the application's URL may not share with the request's. The redirect keeps
-/// `to`'s own path, so a forged `Referer` can't lead elsewhere.
+/// `to`'s own path, so a forged `Referer` can't lead elsewhere. It leaves out the `create` and `edit`
+/// that open a simple resource's modals, which the run closed, as a delete does its record's.
 fn keep_list_query(to: String, referer: Option<&str>) -> String {
     let Some((path, query)) = referer.and_then(|referer| path_and_query(referer).split_once('?')) else {
         return to;
     };
-    match path == path_and_query(&to) && !query.is_empty() {
-        true => format!("{to}?{query}"),
-        false => to,
+    if path != path_and_query(&to) {
+        return to;
+    }
+    let query = query
+        .split('&')
+        .filter(|pair| {
+            !matches!(
+                pair.split_once('=').map_or(*pair, |(name, _)| name),
+                "" | "create" | "edit"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("&");
+    match query.is_empty() {
+        true => to,
+        false => format!("{to}?{query}"),
     }
 }
 
@@ -1003,6 +1072,8 @@ pub struct RecordAction<R: ModelResource> {
     replica: Option<Replica<R::Model>>,
     /// Whether a run carries the record's version (see [`ActionDefinition::requires_version`]).
     requires_version: bool,
+    /// Whether the run's toast offers to undo it (see [`ActionDefinition::undoable`]).
+    undoable: bool,
 }
 
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
@@ -1105,6 +1176,7 @@ impl<R: ModelResource> RecordAction<R> {
             downloads: definition.downloads,
             replica,
             requires_version: definition.requires_version,
+            undoable: definition.undoable,
         }
     }
 
@@ -1131,6 +1203,7 @@ impl<R: ModelResource> RecordAction<R> {
             downloads: false,
             replica: None,
             requires_version: false,
+            undoable: false,
         }
     }
 
@@ -1249,6 +1322,36 @@ impl<R: ModelResource> RecordAction<R> {
         })
     }
 
+    /// The action under the toast of a run that it undoes (see [`ActionResult::undo`]), which runs it
+    /// on `record` as the record's own trigger does, under its label: none unless `record` offers it
+    /// to `user`.
+    ///
+    /// # Errors
+    ///
+    /// Fails for an action that collects input or opens a URL, which a toast can't run, and when the
+    /// resource's URLs do.
+    pub async fn undo_offer(&self, user: &R::User, record: &R::Model) -> laravel::Result<Option<NotificationAction>> {
+        if self.schema.schema.is_some() || !matches!(self.kind, Kind::Run(_, None)) {
+            return Err(laravel::Error::msg(format!(
+                "the action `{}` undoes a run from its toast, which can't open a modal or a page",
+                self.name()
+            )));
+        }
+        if self.state(user, record).await? != ActionState::Enabled {
+            return Ok(None);
+        }
+        let url = format!(
+            "{}/actions/{}",
+            R::record_url(record, crate::resource::RecordPage::View)?,
+            self.name()
+        );
+        Ok(Some(NotificationAction::undo_run(
+            self.schema.label.clone(),
+            self.name(),
+            url,
+        )))
+    }
+
     /// What the action is on `record` for `user`, as the page receives it: `None` when the record
     /// hides it, and the URL of a URL action or of a built-in action that opens a page. A disabled
     /// action has no URL, so that its trigger can't open the page.
@@ -1329,6 +1432,9 @@ impl<R: ModelResource> RecordAction<R> {
                 input.insert(field.to_owned(), keys);
             }
             return Ok((ActionResult::pending_download(input), StoredFiles::default()));
+        }
+        if self.undoable {
+            undo::collect();
         }
         runner.run(user, record, input, selected, relationships).await
     }
@@ -1921,7 +2027,12 @@ mod tests {
             format!("{}?search=a", list())
         );
         assert_eq!(kept("/admin/posts?search=a"), format!("{}?search=a", list()));
+        assert_eq!(
+            kept("http://localhost/admin/posts?search=a&edit=12"),
+            format!("{}?search=a", list())
+        );
         for referer in [
+            "http://localhost/admin/posts?create=1",
             "http://localhost/admin/posts",
             "http://localhost/admin/posts?",
             "http://localhost/admin/posts/1/edit?tab=2",

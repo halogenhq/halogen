@@ -14,10 +14,12 @@ use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
 };
 use crate::form::relation_name;
+use crate::page::relation_slug;
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
+use crate::schema::PageComponent;
 use crate::table::SortDirection;
-use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, Resource, SavedViewChanges};
+use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, RecordPage, Resource, SavedViewChanges};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`, and to its pages, schema or custom, such as
@@ -36,6 +38,9 @@ pub struct TestPanel<'a, U, T = ()> {
     /// The records' versions as the page showed them, by route key, which the runs of actions that
     /// require them send.
     versions: BTreeMap<String, String>,
+    /// The path of the parent record that a nested resource's pages are under, such as
+    /// `/meetups/1`, or nothing.
+    parent: String,
     types: PhantomData<fn() -> (U, T)>,
 }
 
@@ -62,6 +67,7 @@ impl<'a, U> TestPanel<'a, U> {
             path: "/admin".to_owned(),
             query: String::new(),
             versions: BTreeMap::new(),
+            parent: String::new(),
             types: PhantomData,
         }
     }
@@ -71,6 +77,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// The path the panel is mounted at, as given to `Panel::path`.
     pub fn path(mut self, path: &str) -> Self {
         self.path = path.trim_end_matches('/').to_owned();
+        self
+    }
+
+    /// Sends the requests of a nested resource to its pages under the record of the resource `P`
+    /// whose route key is `key`: `under::<MeetupResource>(meetup.id).index::<AgendaItemResource>()`
+    /// lists the meetup's agenda at `/admin/meetups/1/agenda-items`.
+    pub fn under<P: Resource<U> + Default>(mut self, key: impl Display) -> Self {
+        self.parent = format!("/{}/{}", P::default().slug(), key_segment(&key.to_string()));
         self
     }
 
@@ -183,6 +197,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             path: self.path,
             query: self.query,
             versions: self.versions,
+            parent: self.parent,
             types: PhantomData,
         }
     }
@@ -196,9 +211,13 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.url::<R>("")
     }
 
-    /// The URL of the resource's create page, such as `/admin/posts/create`.
+    /// The URL of the resource's create page, such as `/admin/posts/create`, or, for a simple
+    /// resource, of its list with the create modal open, such as `/admin/tags?create=1`.
     pub fn create_url<R: Resource<U> + Default>(&self) -> String {
-        self.url::<R>("/create")
+        match R::default().is_simple() {
+            true => self.modal_url::<R>("create", "1"),
+            false => self.url::<R>("/create"),
+        }
     }
 
     /// The URL of the View page of the record whose route key is `key`, such as `/admin/posts/1`.
@@ -206,9 +225,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.record_url::<R>(key, "")
     }
 
-    /// The URL of the edit page of the record whose route key is `key`, such as `/admin/posts/1/edit`.
+    /// The URL of the edit page of the record whose route key is `key`, such as `/admin/posts/1/edit`,
+    /// or, for a simple resource, of its list with the record's edit modal open, such as
+    /// `/admin/tags?edit=1`.
     pub fn edit_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
-        self.record_url::<R>(key, "/edit")
+        match R::default().is_simple() {
+            true => self.modal_url::<R>("edit", &key.to_string()),
+            false => self.record_url::<R>(key, "/edit"),
+        }
     }
 
     /// Visits the list page.
@@ -221,7 +245,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.index_url::<R>())
     }
 
-    /// Visits the create page.
+    /// Visits the create page, or a simple resource's list with its create modal open, which sends
+    /// what the modal starts from as `recordModal`.
     #[track_caller]
     pub fn create<R: Resource<U> + Default>(&self) -> TestRequest {
         self.app.get(self.create_url::<R>())
@@ -359,7 +384,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.show_url::<R>(key))
     }
 
-    /// Visits the edit page of the record whose route key is `key`.
+    /// Visits the edit page of the record whose route key is `key`, or a simple resource's list with
+    /// the record's edit modal open, which sends the record as `recordModal.record`.
     #[track_caller]
     pub fn edit<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
         self.app.get(self.edit_url::<R>(key))
@@ -379,6 +405,25 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     #[track_caller]
     pub fn update_raw<R: Resource<U> + Default>(&self, key: impl Display, input: impl Serialize) -> TestRequest {
         self.app.patch(self.record_url::<R>(key, "")).json(input)
+    }
+
+    /// Writes `value` to the column `column` of the record whose route key is `key`, as the cell of
+    /// an editable column, such as a `ToggleColumn`, does, with the record's version from
+    /// [`versions`](Self::versions), as the list's row carries it:
+    /// `update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)`.
+    #[track_caller]
+    pub fn update_column<R, C>(&self, key: impl Display, column: C, value: impl Serialize) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        C: ModelColumn<R::Model>,
+    {
+        let key = key.to_string();
+        let url = self.record_url::<R>(&key, &format!("/columns/{}", column.name()));
+        let mut body = json!({ "value": value });
+        if let Some(version) = self.versions.get(&key) {
+            body["version"] = Value::String(version.clone());
+        }
+        self.app.patch(url).json(body)
     }
 
     /// Saves the record whose route key is `key` from the form's `input`, as the edit page of a
@@ -553,36 +598,76 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.bulk_action::<R, A>(json!({ "all": true, "except": except, "input": input_map(A::NAME, input) }))
     }
 
-    /// Requests to the relation manager `M` on the edit page of the record of `R` whose route key is
-    /// `key`: `relation_manager::<UserResource, PostsRelationManager>(user.id)`. A manager of
-    /// another model's relation fails to compile.
+    /// Requests to the relation manager `M` on the record of `R` whose route key is `key`, on the
+    /// record's relation page when its sub-navigation lists one for `M`, or else on its edit page's
+    /// tab: `relation_manager::<UserResource, PostsRelationManager>(user.id)`. A manager of another
+    /// model's relation fails to compile.
     pub fn relation_manager<R, M>(&self, key: impl Display) -> TestRelationManager<'a, U, M>
     where
+        U: 'static,
         R: Resource<U> + ModelResource + Default,
         M: ManagesRelation<U> + OwnedBy<R::Model> + ModelResource + Default,
     {
         let relation = M::default().relationship();
-        let record = format!(
-            "{}/{}/{}",
-            self.path,
-            R::default().slug(),
-            key_segment(&key.to_string())
-        );
+        let resource = R::default();
+        let record = format!("{}/{}/{}", self.path, resource.slug(), key_segment(&key.to_string()));
+        let is_page = resource
+            .relation_managers()
+            .iter()
+            .any(|registered| registered.is_page() && registered.manager().relationship() == relation);
         TestRelationManager {
             app: self.app,
             relation,
             record,
+            is_page,
             query: String::new(),
             types: PhantomData,
         }
     }
 
-    /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, or the panel's
-    /// own path for the home dashboard.
+    /// The URL of the page `page` of the record of `R` whose route key is `key`, such as
+    /// `/admin/posts/1/comments`.
+    fn record_page_url<R: Resource<U> + Default>(&self, key: impl Display, page: &str) -> String {
+        format!(
+            "{}/{}/{}/{page}",
+            self.path,
+            R::default().slug(),
+            key_segment(&key.to_string())
+        )
+    }
+
+    /// Visits the record page `P` of the record whose route key is `key`:
+    /// `record_page::<SeoPreviewPage>(post.id)` is `/admin/posts/1/seo-preview`.
+    #[track_caller]
+    pub fn record_page<P>(&self, key: impl Display) -> TestRequest
+    where
+        P: RecordPage,
+        P::Resource: Resource<U> + Default,
+    {
+        self.app.get(self.record_page_url::<P::Resource>(key, P::SLUG))
+    }
+
+    /// Submits the form of the record page `P` of the record whose route key is `key` with `input`,
+    /// as JSON.
+    #[track_caller]
+    pub fn submit_record_page<P>(&self, key: impl Display, input: FormData<P::Data>) -> TestRequest
+    where
+        P: RecordPage,
+        P::Resource: Resource<U> + Default,
+    {
+        self.app
+            .patch(self.record_page_url::<P::Resource>(key, P::SLUG))
+            .json(input.into_values())
+    }
+
+    /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, under its
+    /// cluster's path when it joins one, as `/admin/website/settings`, or the panel's own path for the
+    /// home dashboard.
     pub fn page_url<P: PanelPage<User = U>>(&self) -> String {
-        match P::SLUG {
-            "" => self.path.clone(),
-            slug => format!("{}/{slug}", self.path),
+        match (P::CLUSTER, P::SLUG) {
+            (_, "") => self.path.clone(),
+            (Some(cluster), slug) => format!("{}/{}", self.path, cluster.path(slug)),
+            (None, slug) => format!("{}/{slug}", self.path),
         }
     }
 
@@ -658,9 +743,23 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.url::<R>(&format!("/{}{path}", key_segment(&key.to_string())))
     }
 
+    /// The URL of a simple resource's list, with its query string, whose modal the query parameter
+    /// `name`, `create` or `edit`, opens.
+    fn modal_url<R: Resource<U> + Default>(&self, name: &str, value: &str) -> String {
+        let mut query = form_urlencoded::Serializer::new(self.query.clone());
+        query.append_pair(name, value);
+        format!(
+            "{}{}/{}?{}",
+            self.path,
+            self.parent,
+            R::default().slug(),
+            query.finish()
+        )
+    }
+
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {
         let resource = R::default();
-        let mut url = format!("{}/{}{path}", self.path, resource.slug());
+        let mut url = format!("{}{}/{}{path}", self.path, self.parent, resource.slug());
         if !self.query.is_empty() {
             url.push('?');
             url.push_str(&self.query);
@@ -737,6 +836,8 @@ pub struct TestRelationManager<'a, U, M> {
     relation: &'static str,
     /// The path of the owner record, such as `/admin/users/1`.
     record: String,
+    /// Whether the manager shows on a relation page of its own rather than in a tab.
+    is_page: bool,
     query: String,
     types: PhantomData<fn() -> (U, M)>,
 }
@@ -747,6 +848,7 @@ impl<U, M> Clone for TestRelationManager<'_, U, M> {
             app: self.app,
             relation: self.relation,
             record: self.record.clone(),
+            is_page: self.is_page,
             query: self.query.clone(),
             types: PhantomData,
         }
@@ -790,33 +892,41 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         self.query(filter_pairs(column.name(), value))
     }
 
-    /// The edit page's prop that holds the manager's table, such as `relationManager:posts`.
+    /// The page's prop that holds the manager's table, such as `relationManager:posts`.
     pub fn prop(&self) -> String {
         prop_name(self.relation)
     }
 
-    /// The edit page's URL with the manager's tab open, `?relation=posts`, which sends its table with
-    /// the page, and with its table state.
+    /// The URL of the page that shows the manager, with its table state: its relation page, such as
+    /// `/admin/posts/1/comments`, or else the edit page with its tab open, `?relation=posts`. Either
+    /// sends its table with the page.
     pub fn page_url(&self) -> String {
-        self.page_url_with(&format!("{RELATION}={}", self.relation))
+        match self.is_page {
+            true => self.page_url_with(""),
+            false => self.page_url_with(&format!("{RELATION}={}", self.relation)),
+        }
     }
 
-    /// Visits the edit page with the manager's tab open, which sends its table with the page.
+    /// Visits the page that shows the manager, which sends its table with the page.
     #[track_caller]
     pub fn page(&self) -> TestRequest {
         self.app.get(self.page_url())
     }
 
-    /// Reloads the manager's table alone, as its tab's `<WhenVisible>` does: an Inertia partial reload
-    /// of the edit page, whose URL doesn't name the open tab, for the panel's asset `version`, which a
+    /// Reloads the manager's table alone, as its page does: an Inertia partial reload of the page,
+    /// whose URL doesn't name the edit page's open tab, for the panel's asset `version`, which a
     /// page's `page().version` holds.
     #[track_caller]
     pub fn reload(&self, version: &str) -> TestRequest {
+        let component = match self.is_page {
+            true => PageComponent::ResourcesRelated,
+            false => PageComponent::ResourcesEdit,
+        };
         self.app
             .get(self.page_url_with(""))
             .header("x-inertia", "true")
             .header("x-inertia-version", version)
-            .header("x-inertia-partial-component", "Halogen/Resources/Edit")
+            .header("x-inertia-partial-component", component.as_str())
             .header("x-inertia-partial-data", self.prop())
     }
 
@@ -910,9 +1020,13 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect();
+        let page = match self.is_page {
+            true => format!("{}/{}", self.record, relation_slug(self.relation)),
+            false => format!("{}/edit", self.record),
+        };
         match query.is_empty() {
-            true => format!("{}/edit", self.record),
-            false => format!("{}/edit?{}", self.record, query.join("&")),
+            true => page,
+            false => format!("{page}?{}", query.join("&")),
         }
     }
 }

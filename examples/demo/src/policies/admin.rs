@@ -23,9 +23,9 @@ impl AdminPolicy {
         matches!(user.role, Role::Editor | Role::Author | Role::Contributor)
     }
 
-    /// The publication's settings, which editors and admins change and viewers read.
+    /// The publication's settings, which editors and admins change, and viewers and authors read.
     pub fn view_settings(user: &User) -> Access {
-        match user.role.can_edit() || user.role == Role::Viewer {
+        match user.role.can_edit() || matches!(user.role, Role::Viewer | Role::Author) {
             true => Access::allow(),
             false => Access::deny("The editors keep the publication's settings."),
         }

@@ -41,6 +41,7 @@ import {
     type VerticalAlignment,
 } from '@halogenhq/core';
 import {
+    cappedTotal,
     groupId,
     groupParam,
     groupRows,
@@ -51,6 +52,7 @@ import {
     searchPlaceholder,
     sortLevels,
     sortParam,
+    withoutCarriedTotal,
 } from '@halogenhq/core/table';
 import { filtersLayoutOf, opensFilters, sidebarSide } from '@halogenhq/core/filters';
 import { Link, router, usePage } from '@inertiajs/react';
@@ -92,7 +94,8 @@ import { DataTablePagination, paginationSummary } from '@/components/data-table-
 import { DataTableScroll } from '@/components/data-table-scroll';
 import { AliasedIcon } from '@/components/icon';
 import { FiltersTrigger } from '@/components/filters/filters-button';
-import { ColumnCell } from '@/components/columns/column-cell';
+import type { CellEdit } from '@/components/columns/cell-write';
+import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -107,62 +110,98 @@ import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-f
 
 // The column manager's controls and the toolbar load apart from the list's own code, as the list shows.
 const ColumnManager = lazy(() =>
-    import('@/components/column-manager').then((module) => ({ default: module.ColumnManager })),
+    import('@/components/column-manager').then((module) => ({
+        default: module.ColumnManager,
+    })),
 );
 const DataTableBulkBar = lazy(() =>
-    import('@/components/data-table-bulk-bar').then((module) => ({ default: module.DataTableBulkBar })),
+    import('@/components/data-table-bulk-bar').then((module) => ({
+        default: module.DataTableBulkBar,
+    })),
 );
 // A list's cards, on a phone or for a columns layout, and a row's expansion, with the entries it shows, load as they
 // first show.
 const DataTableCards = lazy(() =>
-    import('@/components/data-table-cards').then((module) => ({ default: module.DataTableCards })),
+    import('@/components/data-table-cards').then((module) => ({
+        default: module.DataTableCards,
+    })),
 );
-const CardsSort = lazy(() => import('@/components/data-table-cards').then((module) => ({ default: module.CardsSort })));
+const CardsSort = lazy(() =>
+    import('@/components/data-table-cards').then((module) => ({
+        default: module.CardsSort,
+    })),
+);
 const RowExpansion = lazy(() =>
-    import('@/components/data-table-row').then((module) => ({ default: module.RowExpansion })),
+    import('@/components/data-table-row').then((module) => ({
+        default: module.RowExpansion,
+    })),
 );
 const HeaderTooltip = lazy(() =>
-    import('@/components/data-table-header-tooltip').then((module) => ({ default: module.DataTableHeaderTooltip })),
+    import('@/components/data-table-header-tooltip').then((module) => ({
+        default: module.DataTableHeaderTooltip,
+    })),
 );
 const ExpandToggle = lazy(() =>
-    import('@/components/data-table-row').then((module) => ({ default: module.ExpandToggle })),
+    import('@/components/data-table-row').then((module) => ({
+        default: module.ExpandToggle,
+    })),
 );
 // A list's filters beside it, above, below or in a sidebar, load with the first list that has them.
 const FiltersPanel = lazy(() =>
-    import('@/components/filters/table-filters').then((module) => ({ default: module.FiltersPanel })),
+    import('@/components/filters/table-filters').then((module) => ({
+        default: module.FiltersPanel,
+    })),
 );
 // A list's tabs load with the first list that has them.
 const DataTableTabs = lazy(() =>
-    import('@/components/data-table-tabs').then((module) => ({ default: module.DataTableTabs })),
+    import('@/components/data-table-tabs').then((module) => ({
+        default: module.DataTableTabs,
+    })),
 );
 // A grouped list's group rows and the control that groups it load with the first list that has groups.
 const DataTableGroupRow = lazy(() =>
-    import('@/components/data-table-group-row').then((module) => ({ default: module.DataTableGroupRow })),
+    import('@/components/data-table-group-row').then((module) => ({
+        default: module.DataTableGroupRow,
+    })),
 );
 const DataTableGroupHeading = lazy(() =>
-    import('@/components/data-table-group-row').then((module) => ({ default: module.DataTableGroupHeading })),
+    import('@/components/data-table-group-row').then((module) => ({
+        default: module.DataTableGroupHeading,
+    })),
 );
 const DataTableGroupSelect = lazy(() =>
-    import('@/components/data-table-group-row').then((module) => ({ default: module.DataTableGroupSelect })),
+    import('@/components/data-table-group-row').then((module) => ({
+        default: module.DataTableGroupSelect,
+    })),
 );
 // A list's Views menu, with its dialogs, loads with the first list of a panel that keeps saved views.
 const SavedViewsMenu = lazy(() =>
-    import('@/components/saved-views-menu').then((module) => ({ default: module.SavedViewsMenu })),
+    import('@/components/saved-views-menu').then((module) => ({
+        default: module.SavedViewsMenu,
+    })),
 );
 // The modal of a table whose rows preview their record, which loads as a row first opens it.
 const ViewModal = lazy(() =>
-    import('@/components/actions/view-modal').then((module) => ({ default: module.ViewModal })),
+    import('@/components/actions/view-modal').then((module) => ({
+        default: module.ViewModal,
+    })),
 );
 
 // The empty state and the filters' chips show only on some visits, so the list's first load leaves their code out.
 const DataTableEmpty = lazy(() =>
-    import('@/components/data-table-empty').then((module) => ({ default: module.DataTableEmpty })),
+    import('@/components/data-table-empty').then((module) => ({
+        default: module.DataTableEmpty,
+    })),
 );
 const FilterIndicators = lazy(() =>
-    import('@/components/filters/filter-indicators').then((module) => ({ default: module.FilterIndicators })),
+    import('@/components/filters/filter-indicators').then((module) => ({
+        default: module.FilterIndicators,
+    })),
 );
 const DataTablePolling = lazy(() =>
-    import('@/components/data-table-polling').then((module) => ({ default: module.DataTablePolling })),
+    import('@/components/data-table-polling').then((module) => ({
+        default: module.DataTablePolling,
+    })),
 );
 
 const helper = createColumnHelper<ListFeatures, ResourceRecord>();
@@ -208,15 +247,23 @@ type Props = {
     filterIndicators?: Record<string, FilterIndicator[]> | null;
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
     tabCounts?: Record<string, number> | null;
+    /** Whether the search engine found more records than the list reads of it, so that the search should be refined. */
+    searchCapped?: boolean;
     canCreate?: boolean;
     /** Other props of the page that read the list's query, such as its widgets', which each change of it reloads. */
     queryProps?: string[];
     embedded?: EmbeddedTable;
+    /**
+     * A simple resource's list, which edits its records in its modal: the URL of the list that opens the modal on a
+     * record, which a row that the user may update leads to through a partial reload of `only`, rather than to the
+     * record's edit page.
+     */
+    editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
 };
 type Params = Record<string, FilterValue | number | undefined>;
 
 /** The props that change with the list's query: its records, and what they allow. */
-const RECORD_PROPS = [
+export const RECORD_PROPS = [
     'records',
     'groups',
     'can',
@@ -225,6 +272,7 @@ const RECORD_PROPS = [
     'bulkActions',
     'recordVersions',
     'filterIndicators',
+    'searchCapped',
 ];
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */
@@ -273,7 +321,11 @@ const NO_ACTIONS: ActionItem[] = [];
  */
 const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pe-2';
 
-const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
+const ALIGNMENTS: Record<Alignment, string> = {
+    start: 'text-start',
+    center: 'text-center',
+    end: 'text-end',
+};
 
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     start: 'align-top',
@@ -327,12 +379,16 @@ function ListTable({
     groups,
     filterIndicators,
     tabCounts,
+    searchCapped = false,
     canCreate = false,
     queryProps = NO_QUERY_PROPS,
     embedded,
+    editInModal,
     client,
 }: Props & { client?: ClientTable }) {
-    const { panel, auth, savedViews } = usePage<{ savedViews?: SavedViews | null }>().props;
+    const { panel, auth, savedViews } = usePage<{
+        savedViews?: SavedViews | null;
+    }>().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
@@ -349,6 +405,8 @@ function ListTable({
             return url === null || !isSafeUrl(url) ? null : { url, cacheTags: linkCacheTags(panel.path, url) };
         }
         const cacheTags = [resourceCacheTag(resource.slug), recordCacheTag(resource.slug, rowKey)];
+        if (editInModal && allows(record, 'update'))
+            return { url: editInModal.url(record), cacheTags: [], only: editInModal.only };
         if (allows(record, 'update')) return { url: `${recordUrl(base, resource, record)}/edit`, cacheTags };
         if (allows(record, 'view')) return { url: recordUrl(base, resource, record), cacheTags };
         return null;
@@ -363,7 +421,10 @@ function ListTable({
     const selectable = records.data.some(isSelectable);
     // The searches as the inputs hold them: the list's, under no name, and each column's that searches on its own.
     const querySearches = useMemo(
-        (): Record<string, string> => ({ ...query.searchColumns, [LIST_SEARCH]: query.search ?? '' }),
+        (): Record<string, string> => ({
+            ...query.searchColumns,
+            [LIST_SEARCH]: query.search ?? '',
+        }),
         [query.search, query.searchColumns],
     );
     const [searches, setSearches] = useState<Record<string, string>>(querySearches);
@@ -511,7 +572,7 @@ function ListTable({
         if (!announcing.current) return;
         const timer = setTimeout(() => {
             announcing.current = false;
-            announce(paginationSummary(records, t));
+            announce(paginationSummary(records, t, cappedTotal(records, resource.table.countLimit, searchCapped)));
         }, ANNOUNCE_DELAY);
         return () => clearTimeout(timer);
     }, [records]);
@@ -609,7 +670,7 @@ function ListTable({
                 return;
             }
         }
-        writeStorage(listKey, current);
+        writeStorage(listKey, withoutCarriedTotal(current));
     }, [query]);
 
     // The column definitions change with the schema alone: what a cell needs from the records of a visit, their
@@ -660,7 +721,10 @@ function ListTable({
         [resource.table.columns, selectable, !!expansion, t],
     );
 
-    const sorting: SortingState = query.sort.map((level) => ({ id: level.name, desc: level.descending }));
+    const sorting: SortingState = query.sort.map((level) => ({
+        id: level.name,
+        desc: level.descending,
+    }));
     // A client-side table's options and state of the features that only it loads, which every list's types leave out.
     const { options: clientOptions, state: clientState } = client?.table(resource.table.columns, query) ?? NO_CLIENT;
 
@@ -697,7 +761,10 @@ function ListTable({
                 columnVisibility: functionalUpdate(updater, current.columnVisibility),
             })),
         onColumnSizingChange: (updater) =>
-            setLayout((current) => ({ ...current, columnSizing: functionalUpdate(updater, current.columnSizing) })),
+            setLayout((current) => ({
+                ...current,
+                columnSizing: functionalUpdate(updater, current.columnSizing),
+            })),
         onRowSelectionChange: selection.onRowSelectionChange,
     });
 
@@ -724,7 +791,11 @@ function ListTable({
         title: groupTitle(group, groupSpec, t),
         collapsible: !!groupSpec?.collapsible,
         collapsed: isCollapsed(group),
-        onToggle: () => setCollapsed((current) => ({ ...current, [groupId(group)]: !current[groupId(group)] })),
+        onToggle: () =>
+            setCollapsed((current) => ({
+                ...current,
+                [groupId(group)]: !current[groupId(group)],
+            })),
     });
 
     /** The width that a column keeps whatever its content: the one the viewer gave it, or kept as they pinned it. */
@@ -745,7 +816,11 @@ function ListTable({
         const side = column.getIsPinned();
         if (!side) return {};
         const edge = column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
-        return { 'data-pinned': side, 'data-pin-index': column.getPinnedIndex(), 'data-pin-edge': edge };
+        return {
+            'data-pinned': side,
+            'data-pin-index': column.getPinnedIndex(),
+            'data-pin-edge': edge,
+        };
     };
     /**
      * A pinned column's cells stay in view as the rest scroll under them, on a surface of their own, and the last of
@@ -788,10 +863,14 @@ function ListTable({
                 recordUrl: embedded?.recordUrl(record) ?? recordUrl(base, resource, record),
                 runner: runnerFor(record),
                 selected,
+                tableProp: embedded?.prop,
             },
             t,
         );
     const tableActions = actionsOf(resource.table.recordActions);
+    // The rows' versions as the latest visit sent them, which a write that waited for another sends.
+    const versions = useRef(recordVersions);
+    versions.current = recordVersions;
     const rowsContext: RowsContextValue = {
         target: rowTarget,
         selectRow: (id, selected, range) =>
@@ -811,6 +890,17 @@ function ListTable({
             const { states, run } = recordRun(record);
             if (!action || !states[name] || states[name].disabled) return null;
             return { label: action.label, run: (trigger) => run(action, trigger) };
+        },
+        edit: (record, column) => {
+            if (embedded || resource.table.readOnly === true || !allows(record, 'update')) return null;
+            const rowKey = key(record);
+            return {
+                url: `${recordUrl(base, resource, record)}/columns/${encodeURIComponent(column.name)}`,
+                slug: resource.slug,
+                keyName: resource.recordRouteKeyName,
+                key: rowKey,
+                version: () => versions.current[rowKey],
+            };
         },
         expandToggle: (record) => {
             const rowKey = key(record);
@@ -837,6 +927,7 @@ function ListTable({
                 slots={slots}
                 reserved={reserved}
                 selected={selected}
+                tableProp={embedded?.prop}
             />
         ),
     };
@@ -912,7 +1003,7 @@ function ListTable({
             <DataTableEmpty
                 resource={resource}
                 narrowed={narrowed}
-                createUrl={canCreate && !embedded ? `${base}/create` : null}
+                createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
                 actions={
                     emptyActions.length > 0 && (
                         <ResourceHeaderActions resource={resource} actions={emptyActions} states={toolbarStates} />
@@ -998,7 +1089,10 @@ function ListTable({
                                 groups={tableGroups}
                                 value={query.group}
                                 onChange={(group) =>
-                                    visit({ [GROUP]: groupParam(resource.table, group), page: undefined })
+                                    visit({
+                                        [GROUP]: groupParam(resource.table, group),
+                                        page: undefined,
+                                    })
                                 }
                             />
                         </Suspense>
@@ -1409,7 +1503,9 @@ function ListTable({
                                         <SkeletonRows
                                             rows={SKELETON_ROWS}
                                             columns={visibleColumns}
-                                            label={t('table.loading', { label: resource.pluralModelLabel })}
+                                            label={t('table.loading', {
+                                                label: resource.pluralModelLabel,
+                                            })}
                                         />
                                     ) : (
                                         <TableRow className="hover:bg-transparent">
@@ -1425,8 +1521,19 @@ function ListTable({
                 ),
             )}
 
+            {searchCapped && (
+                <p role="status" className="text-sm text-muted-foreground">
+                    {t('table.search_capped')}
+                </p>
+            )}
+
             {!embedded?.withoutPagination && !infinite && (
-                <DataTablePagination records={records} table={resource.table} onChange={visit} />
+                <DataTablePagination
+                    records={records}
+                    table={resource.table}
+                    searchCapped={searchCapped}
+                    onChange={visit}
+                />
             )}
 
             {filtersBeside && filtersLayout === 'belowContent' && (
@@ -1495,7 +1602,12 @@ function ListTable({
 }
 
 /** A heading over a group of columns, or the cell over a column outside a group, in the header's first row. */
-type GroupSpan = { id: string; group: ColumnGroup | undefined; column: TableColumn; columns: number };
+type GroupSpan = {
+    id: string;
+    group: ColumnGroup | undefined;
+    column: TableColumn;
+    columns: number;
+};
 
 /** A column of the table, with its features. */
 type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
@@ -1594,7 +1706,10 @@ function useStickyHeader(
             frame ||= requestAnimationFrame(update);
         };
         // Any box that scrolls may move the table, so the capture of every scroll on the page.
-        window.addEventListener('scroll', schedule, { capture: true, passive: true });
+        window.addEventListener('scroll', schedule, {
+            capture: true,
+            passive: true,
+        });
         window.addEventListener('resize', schedule, { passive: true });
         update();
         return () => {
@@ -1651,6 +1766,8 @@ type RowsContextValue = {
     focusableLinks: boolean;
     /** Whether the rows' links open in a new tab. */
     newTab: boolean;
+    /** Where an editable column's cell of `record` writes, or `null` where the user may not change the record. */
+    edit: (record: ResourceRecord, column: Column) => CellEdit | null;
     /** The record action named `name` that a click on a column's value runs, unless the record doesn't offer it. */
     columnAction: (
         record: ResourceRecord,
@@ -1692,8 +1809,17 @@ function DataCell({ column, value, record }: { column: Column; value: unknown; r
                 </RowLink>
             )
           : undefined;
-    const cell = <ColumnCell column={column} value={value} record={record} link={wrap} />;
-    const kept = column.withoutClick === true ? <div data-without-click="">{cell}</div> : cell;
+    const editable = isEditableColumn(column);
+    const cell = (
+        <ColumnCell
+            column={column}
+            value={value}
+            record={record}
+            link={wrap}
+            edit={editable ? rows.edit(record, column) : undefined}
+        />
+    );
+    const kept = column.withoutClick === true || editable ? <div data-without-click="">{cell}</div> : cell;
     if (column.name !== rows.title) return kept;
     return <div className="max-w-[min(20rem,40vw)] truncate">{kept}</div>;
 }
@@ -1711,7 +1837,11 @@ type SelectableTable = {
     getIsSomePageRowsSelected: () => boolean;
     toggleAllPageRowsSelected: (value?: boolean) => void;
 };
-type SelectableRow = { id: string; getIsSelected: () => boolean; toggleSelected: (value?: boolean) => void };
+type SelectableRow = {
+    id: string;
+    getIsSelected: () => boolean;
+    toggleSelected: (value?: boolean) => void;
+};
 
 function SelectPageCheckbox({ table }: { table: SelectableTable }) {
     const t = useTranslator();
@@ -1844,7 +1974,8 @@ function isLinkable(column: Column) {
         !column.tooltip &&
         column.html !== true &&
         !column.action &&
-        column.withoutClick !== true
+        column.withoutClick !== true &&
+        !isEditableColumn(column)
     );
 }
 
@@ -1893,8 +2024,11 @@ function isRowClick(event: ReactMouseEvent<HTMLElement>) {
     return event.type === 'mousedown' || document.getSelection()?.isCollapsed !== false;
 }
 
-/** Where a row leads, and the cache tags of its prefetch. */
-type RowTarget = { url: string; cacheTags: string[] };
+/**
+ * Where a row leads, and the cache tags of its prefetch, or the props of the page that it reloads alone, as a simple
+ * resource's row does to open its modal, with no prefetch.
+ */
+type RowTarget = { url: string; cacheTags: string[]; only?: string[] };
 
 type RowLinkProps = {
     target: RowTarget;
@@ -1924,6 +2058,19 @@ function RowLink({ target, panelPath, focusable, newTab, children }: RowLinkProp
             >
                 {children}
             </a>
+        );
+    if (target.only)
+        return (
+            <Link
+                href={target.url}
+                only={target.only}
+                preserveState
+                preserveScroll
+                tabIndex={tabIndex}
+                data-row-link=""
+            >
+                {children}
+            </Link>
         );
     return (
         <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} tabIndex={tabIndex} data-row-link="">

@@ -25,11 +25,16 @@ pub struct EditAction;
 pub struct ViewAction;
 
 /// Deletes a record, after the user confirms, for the users whom the policy's `delete` allows, then
-/// goes to the list. The edit page shows it in its header.
+/// goes to the list. The edit page shows it in its header. On a resource that
+/// [soft-deletes](crate::SoftDeletes) its records, it puts the record in the trash at once, without
+/// asking, and its toast stays until the user closes it, with a Restore for the users whom the
+/// policy's `restore` allows; it doesn't show on a record in the trash.
 pub struct DeleteAction;
 
 /// Deletes the selected records, after the user confirms, each under the policy's `delete`. It is
-/// named `delete` among the bulk actions.
+/// named `delete` among the bulk actions. On a resource that soft-deletes its records, it puts them in
+/// the trash at once, offers to restore them as [`DeleteAction`] does, and refuses a record already
+/// in the trash.
 pub struct DeleteBulkAction;
 
 /// Creates a copy of a record through the resource's create form, for the users whom the policy's
@@ -175,20 +180,29 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
-        definition
-            .icon(Icon::Trash)
-            .color(Color::Danger)
-            .requires_confirmation()
+        let definition = definition.icon(Icon::Trash).color(Color::Danger);
+        // A delete that the trash keeps is undone from its toast, so it doesn't ask first (D40).
+        match R::SOFT_DELETES {
+            true => definition.visible(|record| !R::is_trashed(record)),
+            false => definition.requires_confirmation(),
+        }
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+        if R::is_trashed(record) {
+            return Ok(Access::deny_as_not_found());
+        }
         R::check(user, record, RecordAbility::Delete).await
     }
 
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::delete(user, record).await?;
         let panel = laravel::resolve::<Panel<R::User>>().await?;
-        Ok(ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::index_url()?))
+        let result = ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::index_url()?);
+        Ok(match R::SOFT_DELETES {
+            true => result.undo::<super::RestoreAction>(),
+            false => result,
+        })
     }
 }
 
@@ -215,14 +229,20 @@ impl<R: ModelResource> BulkAction<R> for DeleteBulkAction {
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
-        definition
+        let definition = definition
             .icon(Icon::Trash)
             .color(Color::Danger)
-            .requires_confirmation()
-            .deselect_records_after_completion()
+            .deselect_records_after_completion();
+        match R::SOFT_DELETES {
+            true => definition,
+            false => definition.requires_confirmation(),
+        }
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+        if R::is_trashed(record) {
+            return Ok(Access::deny_as_not_found());
+        }
         R::check(user, record, RecordAbility::Delete).await
     }
 
@@ -303,6 +323,10 @@ pub(super) fn assert_not_builtin<A: 'static>(name: &str) {
         TypeId::of::<DissociateAction>(),
         TypeId::of::<DetachBulkAction>(),
         TypeId::of::<DissociateBulkAction>(),
+        TypeId::of::<super::RestoreAction>(),
+        TypeId::of::<super::RestoreBulkAction>(),
+        TypeId::of::<super::ForceDeleteAction>(),
+        TypeId::of::<super::ForceDeleteBulkAction>(),
     ];
     assert!(
         builtins.contains(&TypeId::of::<A>()) || BuiltinActionName::ALL.iter().all(|builtin| builtin.as_str() != name),

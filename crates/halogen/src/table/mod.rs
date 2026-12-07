@@ -2,6 +2,7 @@
 
 mod column;
 pub(crate) mod columns;
+mod count;
 mod filter;
 pub(crate) mod filters;
 mod group;
@@ -15,10 +16,15 @@ mod tab;
 
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
+pub use columns::checkbox_column::CheckboxColumn;
 pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
+pub use columns::select_column::SelectColumn;
 pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
+pub use columns::text_input_column::TextInputColumn;
+pub use columns::toggle_column::ToggleColumn;
+pub use count::{limited_total, reversed_window};
 pub use filter::{
     Constraint, Filter, FilterValue, FiltersFormPart, FiltersGrid, FiltersSection, IntoFiltersFormParts,
     MAX_FILTER_DEPTH, MAX_FILTER_VALUES,
@@ -35,9 +41,11 @@ pub use filters::query_filter::QueryFilter;
 pub(crate) use filters::select_filter::option_text;
 pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
+pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use search::{MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
 pub use tab::{Is, Tab};
@@ -247,6 +255,8 @@ pub struct Table<M> {
     searched_columns: Vec<&'static str>,
     split_search_terms: bool,
     search_method: Option<&'static str>,
+    search_mode: SearchMode,
+    search_language: Option<&'static str>,
     search_placeholder: Option<Label>,
     search_debounce: Option<Duration>,
     search_on_blur: bool,
@@ -355,6 +365,8 @@ impl<M: 'static> Table<M> {
             searched_columns: Vec::new(),
             split_search_terms: true,
             search_method: None,
+            search_mode: SearchMode::Contains,
+            search_language: None,
             search_placeholder: None,
             search_debounce: None,
             search_on_blur: false,
@@ -1037,6 +1049,12 @@ impl<M: 'static> Table<M> {
         self.shown_columns().map(|column| column.column())
     }
 
+    /// Whether a column's cells write the record, as a `ToggleColumn`'s do, so that each row carries
+    /// its version, which the write sends.
+    pub fn has_editable_columns(&self) -> bool {
+        self.iter_columns().any(Column::is_editable)
+    }
+
     /// Whether the table withholds the model column `name`: whether a column of it is hidden, or
     /// not visible to the user, and no other column shows it. The page receives no value of a
     /// withheld column, and can't search, sort or filter by it.
@@ -1250,6 +1268,14 @@ impl<M: 'static> Table<M> {
     pub fn group_order(&self, query: &TableQuery) -> Option<GroupOrder> {
         self.query_group(query)
             .map(|(group, descending)| group.order(descending))
+    }
+
+    /// Whether the table has a [`TrashedFilter`], which only a resource that soft-deletes its records
+    /// can apply.
+    pub fn has_trashed_filter(&self) -> bool {
+        self.filters
+            .iter()
+            .any(|filter| matches!(filter.constraint(&"1".into()), Some(Constraint::Trashed(_))))
     }
 
     /// Whether the table has groups.
@@ -1503,6 +1529,7 @@ impl<M: 'static> Table<M> {
                 .search_debounce
                 .map(|debounce| u64::try_from(debounce.as_millis()).unwrap_or(u64::MAX)),
             search_on_blur: self.search_on_blur,
+            search_mode: self.search_mode,
             groups: self.shown_groups().map(GroupSpec::to_schema).collect(),
             default_group: self
                 .default_group
@@ -1577,10 +1604,13 @@ impl<M: 'static> Table<M> {
     }
 
     /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
-    /// that it can't have, as a page larger than a selection, and a polling toggle on a table that
-    /// doesn't poll.
+    /// that it can't have, as a page larger than a selection, a count limit on a table that doesn't
+    /// count, a search mode that the table's search method or paging leaves unused, and a polling
+    /// toggle on a table that doesn't poll.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
+        problems.extend(self.count_problems(owner));
+        problems.extend(self.search_problems(owner));
         if self.poll_toggle && self.poll.is_none() {
             problems.push(format!(
                 "{owner}'s `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"
@@ -1638,6 +1668,8 @@ impl<M> Clone for Table<M> {
             searched_columns: self.searched_columns.clone(),
             split_search_terms: self.split_search_terms,
             search_method: self.search_method,
+            search_mode: self.search_mode,
+            search_language: self.search_language,
             search_placeholder: self.search_placeholder.clone(),
             search_debounce: self.search_debounce,
             search_on_blur: self.search_on_blur,
@@ -1686,7 +1718,8 @@ impl TableQuery {
     /// The query as the list of `table`, a table's schema, runs it, parsed from `query_string`, so
     /// that the page shows what the list does:
     ///
-    /// - sorted by the table's default sort when it asks for no sort;
+    /// - sorted by the table's default sort when it asks for no sort, unless it searches a table
+    ///   that orders what its search finds by relevance;
     /// - grouped by the table's default group when it names none, unless an empty `group=` asks for
     ///   no group;
     /// - on the table's default tab, or else its first, when it names none of its tabs;
@@ -1694,7 +1727,9 @@ impl TableQuery {
     ///   as when the list first opens. A list whose filters the user cleared sends an empty
     ///   `filter[]`, which sets none.
     pub fn with_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
-        if self.sort.is_empty() {
+        let by_relevance = table.search_mode.orders_by_relevance()
+            && self.search.as_deref().is_some_and(|search| !search.trim().is_empty());
+        if self.sort.is_empty() && !by_relevance {
             self.sort = table
                 .default_sort
                 .iter()

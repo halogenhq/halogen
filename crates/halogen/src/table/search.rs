@@ -1,8 +1,10 @@
-//! What a table's search sends the database (D41).
+//! What a table's search sends the database (D41), in each [`SearchMode`].
 //!
 //! A search ignores case and accents by default, so that "pho" and "PHỞ" both find "Phở", and a
 //! `without_search_folding()` column matches the exact text. `halogen` builds without a database
-//! driver, so `#[halogen::resource]` compiles each match for the driver of the model's connection:
+//! driver, so `#[halogen::resource]` compiles each match for the driver of the model's connection.
+//!
+//! In [`SearchMode::Contains`], each word is contained in a text column:
 //!
 //! | Engine | Folded | Exact |
 //! |---|---|---|
@@ -11,10 +13,118 @@
 //! | MariaDB | `column collate utf8mb4_uca1400_ai_ci like pattern` | `column like pattern collate utf8mb4_bin` |
 //! | SQLite | `column like pattern`, which folds the case of ASCII letters only (U23) | `instr(column, term) > 0` |
 //!
+//! [`SearchMode::Trigram`] folds through `immutable_unaccent(column)` on Postgres, `unaccent`
+//! marked immutable, which a `gin_trgm_ops` index can hold where `unaccent` can't be indexed, and
+//! matches as `Contains` does elsewhere. [`SearchMode::FullText`] matches the whole search in the full-text index of the text
+//! columns: `db::search` with [`postgres_full_text_query`] or [`mysql_full_text_query`], and on
+//! SQLite, which `db::search` doesn't run on (U30), the FTS5 table that [`fts_table`] names, with
+//! [`fts5_query`], whose column filter keeps the match to the columns that the user may search.
+//!
 //! The pattern is [`contains_pattern`]'s, bound as a parameter, and the column is
-//! [`quote_identifier`]'s. SQLite's exact match names the
-//! term as a literal, which laravel-rust escapes: its case-sensitive `like` becomes a `glob`, whose
-//! pattern can't hold a literal `%` or `_`.
+//! [`quote_identifier`]'s. SQLite's exact match and FTS5's query name the text as a literal, which
+//! laravel-rust escapes: its case-sensitive `like` becomes a `glob`, whose pattern can't hold a
+//! literal `%` or `_`, and a `raw!` fragment built at run time binds nothing.
+
+use super::{PaginationMode, Table};
+pub use crate::schema::SearchMode;
+
+/// The most keys that a [`SearchMode::Engine`] search reads of the search engine. Past it, the list
+/// shows the first ones and asks the user to refine the search.
+pub const MAX_ENGINE_RESULTS: u64 = 1000;
+
+/// The most related records whose keys a search of a relationship's column reads before it filters
+/// the list by them. Past it, the list filters through a subquery instead.
+pub const MAX_RELATED_MATCHES: u64 = 1000;
+
+/// The words that InnoDB's full-text indexes leave out by default (`INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD`),
+/// which a MySQL or MariaDB full-text search can't require.
+const INNODB_STOPWORDS: [&str; 35] = [
+    "a", "about", "an", "are", "as", "at", "be", "by", "com", "de", "en", "for", "from", "how", "i", "in", "is", "it",
+    "la", "of", "on", "or", "that", "the", "this", "to", "was", "what", "when", "where", "who", "will", "with", "und",
+    "www",
+];
+
+/// The shortest word that InnoDB's full-text indexes hold by default (`innodb_ft_min_token_size`).
+const INNODB_MIN_WORD: usize = 3;
+
+impl<M: 'static> Table<M> {
+    /// Sets how the search matches the searchable columns, [`SearchMode::Contains`] by default:
+    ///
+    /// - `Trigram` matches as `Contains` does, through a trigram index on Postgres;
+    /// - `FullText` finds the search's words in a full-text index of the model's searchable text
+    ///   columns, the most relevant records first while the list asks for no sort;
+    /// - `Engine` searches the model's search engine, which `laravel::search::Searchable` sets up,
+    ///   behind Halogen's `search` feature.
+    ///
+    /// In each mode, a relationship's column matches the related records whose column contains a
+    /// word, and any other column a word that decodes as its type and equals its value, as the key
+    /// does.
+    pub fn search_mode(mut self, mode: SearchMode) -> Self {
+        self.search_mode = mode;
+        self
+    }
+
+    /// How the search matches the searchable columns (see [`search_mode`](Self::search_mode)).
+    pub fn searches_with(&self) -> SearchMode {
+        self.search_mode
+    }
+
+    /// Sets the Postgres text search configuration of a [`SearchMode::FullText`] search, `english`
+    /// unless set: the one that the full-text index was created with, such as one that folds accents
+    /// through `unaccent`. MySQL and MariaDB split words with the index's parser, and SQLite with the
+    /// FTS5 table's tokenizer.
+    pub fn search_language(mut self, language: &'static str) -> Self {
+        self.search_language = Some(language);
+        self
+    }
+
+    /// The Postgres text search configuration of a full-text search, if not `english`.
+    pub fn full_text_language(&self) -> Option<&'static str> {
+        self.search_language
+    }
+
+    /// Whether a search of `search` orders the records that it finds by relevance, which a
+    /// full-text search does while the list asks for no sort.
+    pub fn orders_by_relevance(&self, search: Option<&str>) -> bool {
+        self.search_mode.orders_by_relevance()
+            && self.search_method.is_none()
+            && search.is_some_and(|search| !self.search_terms(search).is_empty())
+    }
+
+    /// What the table's search mode asks of it that it can't have, for `owner`'s boot check: a mode
+    /// beside a `search_using` method, which searches instead, or on a client-side table, which
+    /// searches in the browser, and a full-text search, which orders by relevance, on a table that
+    /// pages by cursor, which orders by columns alone.
+    pub(super) fn search_problems(&self, owner: &str) -> Vec<String> {
+        let mode = self.search_mode;
+        if let Some(method) = self.search_method
+            && !mode.is_contains()
+        {
+            return vec![format!(
+                "{owner} searches through `{method}`, which leaves its search mode unused: remove \
+                 `search_using({method:?})` or `search_mode(SearchMode::{mode:?})`"
+            )];
+        }
+        if self.is_client_side() && !mode.is_contains() {
+            return vec![format!(
+                "{owner} searches in the browser, which leaves its search mode unused: remove \
+                 `search_mode(SearchMode::{mode:?})` or `client_side()`"
+            )];
+        }
+        let paging = match self.pagination_mode() {
+            PaginationMode::Cursor => "cursor_paginate()",
+            PaginationMode::Infinite => "infinite_scroll()",
+            PaginationMode::Default | PaginationMode::Simple => return Vec::new(),
+        };
+        if !mode.orders_by_relevance() {
+            return Vec::new();
+        }
+        vec![format!(
+            "{owner} orders what its full-text search finds by relevance, which `{paging}` can't page by: remove \
+             `search_mode(SearchMode::FullText)` or `{paging}`"
+        )]
+    }
+}
 
 /// The `like` pattern that matches the text containing `term`, with `\` escaping the `%`, `_` and
 /// `\` of the term, which then match only themselves. Postgres, MySQL and MariaDB escape with `\`
@@ -53,9 +163,83 @@ pub fn quote_identifier(column: &str, mark: char) -> String {
     quoted
 }
 
+/// The FTS5 table that holds the full-text index of the model table `table` on SQLite.
+pub fn fts_table(table: &str) -> String {
+    format!("{table}_fts")
+}
+
+/// The search's `terms` as a Postgres `websearch_to_tsquery` reads them: each a quoted phrase, all of
+/// which a record must hold. The configuration leaves out its stop words.
+pub fn postgres_full_text_query(terms: &[String]) -> String {
+    quoted_terms(terms)
+}
+
+/// The search's `terms` as MySQL's and MariaDB's boolean mode reads them: each a quoted phrase,
+/// required with `+` unless InnoDB's index can't hold it, as a stop word or a word shorter than its
+/// default `innodb_ft_min_token_size`, which a record then need not hold.
+pub fn mysql_full_text_query(terms: &[String]) -> String {
+    let mut query = String::new();
+    for term in terms {
+        let term = unquoted(term);
+        if term.is_empty() {
+            continue;
+        }
+        if !query.is_empty() {
+            query.push(' ');
+        }
+        let lowercase = term.to_lowercase();
+        let indexed = term.chars().count() >= INNODB_MIN_WORD && !INNODB_STOPWORDS.contains(&lowercase.as_str());
+        if indexed {
+            query.push('+');
+        }
+        query.push('"');
+        query.push_str(&term);
+        query.push('"');
+    }
+    query
+}
+
+/// The search's `terms` as an FTS5 query in `columns` of the FTS5 table alone, which are named after
+/// the model's: each a quoted phrase, all of which a record must hold in those columns. A column of
+/// the index that the user may not search, such as one withheld from them, matches nothing. Empty
+/// without a column or a term.
+pub fn fts5_query(columns: &[&str], terms: &[String]) -> String {
+    let phrases = quoted_terms(terms);
+    if columns.is_empty() || phrases.is_empty() {
+        return String::new();
+    }
+    format!("{{{}}} : ({phrases})", columns.join(" "))
+}
+
+/// `terms`, each between double quotes, without the ones they held, joined by spaces.
+fn quoted_terms(terms: &[String]) -> String {
+    terms
+        .iter()
+        .map(|term| unquoted(term))
+        .filter(|term| !term.is_empty())
+        .map(|term| format!("\"{term}\""))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `term` without the double quotes that would end its phrase.
+fn unquoted(term: &str) -> String {
+    term.chars()
+        .filter(|&character| character != '"')
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model_column::fixtures::Post;
+    use crate::table::TextColumn;
+
+    fn terms(terms: &[&str]) -> Vec<String> {
+        terms.iter().map(|&term| term.to_owned()).collect()
+    }
 
     #[test]
     fn an_identifier_is_quoted_part_by_part() {
@@ -70,5 +254,107 @@ mod tests {
         assert_eq!(contains_pattern("100%_off"), r"%100\%\_off%");
         assert_eq!(contains_pattern(r"C:\docs"), r"%C:\\docs%");
         assert_eq!(contains_pattern(""), "%%");
+    }
+
+    #[test]
+    fn a_full_text_query_requires_each_term_as_a_phrase() {
+        let search = terms(&["rust release", "notes", r#"say "hi""#, "\"\""]);
+        assert_eq!(postgres_full_text_query(&search), r#""rust release" "notes" "say hi""#);
+        assert_eq!(
+            fts5_query(&["title", "content"], &search),
+            r#"{title content} : ("rust release" "notes" "say hi")"#
+        );
+        assert_eq!(mysql_full_text_query(&search), r#"+"rust release" +"notes" +"say hi""#);
+    }
+
+    #[test]
+    fn an_fts5_query_searches_the_columns_that_the_user_may_search_alone() {
+        assert_eq!(fts5_query(&["title"], &terms(&["rust"])), r#"{title} : ("rust")"#);
+        assert_eq!(fts5_query(&[], &terms(&["rust"])), "", "no column, no match");
+        assert_eq!(fts5_query(&["title"], &terms(&["\"\""])), "", "no word, no match");
+    }
+
+    #[test]
+    fn mysql_requires_only_the_words_that_its_index_holds() {
+        assert_eq!(mysql_full_text_query(&terms(&["ha", "noi"])), r#""ha" +"noi""#);
+        assert_eq!(mysql_full_text_query(&terms(&["The", "rust"])), r#""The" +"rust""#);
+        assert_eq!(mysql_full_text_query(&terms(&["phở"])), r#"+"phở""#);
+        assert_eq!(mysql_full_text_query(&terms(&["c++"])), r#"+"c++""#);
+    }
+
+    #[test]
+    fn the_fts5_table_follows_its_model_table() {
+        assert_eq!(fts_table("posts"), "posts_fts");
+    }
+
+    #[test]
+    fn tables_search_the_text_that_columns_contain_unless_set() {
+        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE).searchable(),));
+        assert_eq!(table.searches_with(), SearchMode::Contains);
+        assert!(!table.orders_by_relevance(Some("rust")));
+        let table = table
+            .search_mode(SearchMode::FullText)
+            .search_language("english_unaccent");
+        assert_eq!(table.searches_with(), SearchMode::FullText);
+        assert_eq!(table.full_text_language(), Some("english_unaccent"));
+        assert!(table.orders_by_relevance(Some("rust")));
+        assert!(!table.orders_by_relevance(Some("  ")) && !table.orders_by_relevance(None));
+    }
+
+    #[test]
+    fn a_full_text_search_needs_a_table_that_pages_by_number() {
+        let table = || Table::<Post>::new().search_mode(SearchMode::FullText);
+        assert!(table().search_problems("Posts").is_empty());
+        assert!(table().simple_paginate().search_problems("Posts").is_empty());
+        assert_eq!(
+            table().cursor_paginate().search_problems("Posts"),
+            [
+                "Posts orders what its full-text search finds by relevance, which `cursor_paginate()` can't page by: \
+                 remove `search_mode(SearchMode::FullText)` or `cursor_paginate()`"
+            ]
+        );
+        assert_eq!(table().infinite_scroll().search_problems("Posts").len(), 1);
+        let trigram = Table::<Post>::new().search_mode(SearchMode::Trigram).infinite_scroll();
+        assert!(trigram.search_problems("Posts").is_empty());
+    }
+
+    #[test]
+    fn a_client_side_table_leaves_no_search_mode_to_use() {
+        let table = Table::<Post>::new().search_mode(SearchMode::Trigram).client_side();
+        assert_eq!(
+            table.search_problems("Posts"),
+            [
+                "Posts searches in the browser, which leaves its search mode unused: remove \
+                 `search_mode(SearchMode::Trigram)` or `client_side()`"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_search_method_leaves_no_search_mode_to_use() {
+        let table = Table::<Post>::new()
+            .search_using("full_text")
+            .search_mode(SearchMode::Trigram);
+        assert_eq!(
+            table.search_problems("Posts"),
+            [
+                "Posts searches through `full_text`, which leaves its search mode unused: remove \
+                 `search_using(\"full_text\")` or `search_mode(SearchMode::Trigram)`"
+            ]
+        );
+        assert!(
+            Table::<Post>::new()
+                .search_using("full_text")
+                .search_problems("Posts")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn the_schema_names_a_search_mode_other_than_contains() {
+        let schema = serde_json::to_value(Table::<Post>::new().to_schema()).unwrap();
+        assert!(schema.get("searchMode").is_none());
+        let schema = serde_json::to_value(Table::<Post>::new().search_mode(SearchMode::FullText).to_schema()).unwrap();
+        assert_eq!(schema["searchMode"], "fullText");
     }
 }

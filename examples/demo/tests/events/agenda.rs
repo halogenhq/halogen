@@ -297,6 +297,7 @@ async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Resul
     );
 
     app.halogen()
+        .under::<MeetupResource>(saved.id)
         .update_raw::<AgendaItemResource>(slots[0].id, json!({ "title": "Q&A", "starts_at": "20:02" }))
         .acting_as(&editor)
         .header("accept", "application/json")
@@ -540,8 +541,9 @@ async fn a_save_conflicts_with_a_record_that_changed_since_the_page_opened(app: 
     let keys = (key_of(&saved, "Doors open").await?, key_of(&saved, "Talks").await?);
     let opened = version_on_edit(&app, &saved).await?;
 
-    // The talks' slot changes through its own resource, which leaves the meetup as it was.
+    // The talks' slot changes on its own page under the meetup, which leaves the meetup as it was.
     app.halogen()
+        .under::<MeetupResource>(saved.id)
         .update_raw::<AgendaItemResource>(
             keys.1,
             json!({ "title": "Talks", "starts_at": "18:30", "minutes": 120 }),

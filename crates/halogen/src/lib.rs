@@ -9,6 +9,7 @@ pub mod action;
 pub mod auth;
 mod boot;
 mod branding;
+pub mod cluster;
 mod console;
 pub mod csp;
 #[cfg(feature = "custom-components")]
@@ -46,36 +47,39 @@ mod trace;
 mod url;
 pub mod widgets;
 
-pub use action::{Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, Skip};
+pub use action::{
+    Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RowPatch, Skip,
+};
 pub use branding::{Colors, Font, ThemeColor};
+pub use cluster::Cluster;
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
-    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, database_notification, page,
-    relation_manager, resource, saved_view,
+    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, cluster,
+    database_notification, page, relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
-    Color, DatabaseNotificationsPosition, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Status, ThemeMode,
-    UserMenuPosition, Width,
+    Color, DatabaseNotificationsPosition, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Status,
+    SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
 };
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent,
     Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
-pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
+pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
-pub use page::{Page, PanelPage};
+pub use page::{NestedResource, Page, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use plugin::{AssetModule, ModuleTarget, Plugin};
 #[cfg(feature = "custom-components")]
 pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
 pub use renderer::Renderer;
-pub use resource::{ModelResource, RecordAbility, Resource, ResourceAbility};
+pub use resource::{HeadingPage, ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility, SoftDeletes};
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 #[cfg(feature = "custom-components")]

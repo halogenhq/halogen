@@ -22,6 +22,7 @@ use crate::auth::{
 };
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors, HostTheme};
+use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::console::doctor::is_any_user;
 use crate::console::{PanelDoctor, PanelFiles};
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
@@ -36,7 +37,7 @@ use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::http::handlers::verification::Verification;
 use crate::http::handlers::{auth as login, password_resets};
 use crate::i18n::{self, Translator};
-use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
+use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::renderer::{PanelRenderer, Renderer};
@@ -44,7 +45,9 @@ use crate::resource::{BoxAbility, Resource};
 use crate::resource_url::RedirectPage;
 use crate::saved_views::SavedViewStore;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
-use crate::schema::{self, DatabaseNotificationsPosition, Icon, IconAlias, NotificationsPosition, Width};
+use crate::schema::{
+    self, DatabaseNotificationsPosition, Icon, IconAlias, NotificationsPosition, SubNavigationPosition, Width,
+};
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -86,6 +89,8 @@ pub struct Panel<U> {
     /// Whether `access` is [`any_user`], which `halogen:doctor` flags outside local development.
     pub(crate) admits_any_user: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    /// The slug of each resource, by the resource's type, which a navigation item names it by.
+    pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     /// The home dashboard, at the panel's own path, which [`dashboard`](Self::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
@@ -100,6 +105,9 @@ pub struct Panel<U> {
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
+    /// The navigation that the host builds for each user in place of the panel's, which
+    /// [`navigation_using`](Self::navigation_using) sets.
+    pub(crate) navigation_using: Option<BoxNavigationBuilder<U>>,
     /// The user menu's items, in the groups that `user_menu_items` adds.
     pub(crate) user_menu_groups: Vec<Vec<MenuItem<U>>>,
     pub(crate) user_name: Option<BoxUserName<U>>,
@@ -198,6 +206,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             access: BoxAbility::new(access),
             admits_any_user: is_any_user::<U, F>(),
             resources: Vec::new(),
+            resource_slugs: BTreeMap::new(),
             pages: Vec::new(),
             dashboard: None,
             home_url: None,
@@ -207,6 +216,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             plugins: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
+            navigation_using: None,
             user_menu_groups: Vec::new(),
             user_name: None,
             user_avatar: None,
@@ -570,11 +580,46 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// and title in the form, whose records it chooses among; when its slug is another resource's or
     /// a page's, or one of the panel's own paths, such as `login` or `verify-email`, whose routes
     /// would shadow it; and when building it found a problem, such as a form field it can't save.
-    pub fn resource<R: Resource<U> + Default + 'static>(mut self) -> Self {
-        let resource = R::default();
+    ///
+    /// A resource that joins a [`Cluster`](crate::Cluster) brings the cluster along: its item in the
+    /// navigation, its page at its path, which leads to its first member that the user may open, and
+    /// its sub-navigation on its members' pages. The panel fails to boot when two clusters share a
+    /// slug, and when a nested resource joins one.
+    pub fn resource<R: Resource<U> + Default + 'static>(self) -> Self {
+        self.configured_resource(R::default())
+    }
+
+    /// Adds `resource`, a resource built with a configuration value, as
+    /// `.configured_resource(PostResource::with(Shelf::Archived))` adds the posts again, under the slug,
+    /// labels and query scope that the configuration gives them, beside those that
+    /// [`resource`](Self::resource) adds. Each registration has its own pages, navigation item and
+    /// URLs, which the resource's `url_for(config, page)` links to.
+    ///
+    /// The panel fails to boot as with [`resource`](Self::resource), and when the configuration's
+    /// slug is another registration's.
+    pub fn configured_resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         self.checks.resource(short_name::<R>(), &resource);
+        // The first registration of a type stands for it, as `NavigationItem::resource::<R>()` names it.
+        self.resource_slugs
+            .entry(TypeId::of::<R>())
+            .or_insert_with(|| resource.slug().to_owned());
+        if let Some(cluster) = resource.cluster() {
+            self.join_cluster(cluster);
+        }
         self.resources.push(Arc::new(resource));
         self
+    }
+
+    /// Adds the page of `cluster`, which a resource or a page joins, unless the panel has it.
+    fn join_cluster(&mut self, cluster: ClusterInfo) {
+        let known = self
+            .pages
+            .iter()
+            .any(|page| page.as_cluster().is_some_and(|known| known.slug == cluster.slug));
+        if !known {
+            self.checks.cluster(&cluster);
+            self.pages.push(Arc::new(RegisteredCluster::<U>::new(cluster)));
+        }
     }
 
     /// Adds the schema page `P`, which `#[halogen::page]` declares, at its slug under the panel, with
@@ -587,6 +632,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     pub fn page<P: Page<User = U>>(mut self) -> Self {
         let page = Registered::<P>::new();
         self.checks.page(&page);
+        if let Some(cluster) = P::CLUSTER {
+            self.join_cluster(cluster);
+        }
         self.pages.push(Arc::new(page));
         self
     }
@@ -713,8 +761,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds a link to the sidebar besides the resources', such as to a page of the application. The
-    /// panel fails to boot when the item has no [`url`](NavigationItem::url).
+    /// Adds a link to the sidebar besides the resources', such as to a page of the application, or the
+    /// item of a resource or a page, [`NavigationItem::resource`] or [`NavigationItem::page`], in place
+    /// of the one that it adds itself, as to nest it under another with
+    /// [`parent_item`](NavigationItem::parent_item). The panel fails to boot when the item has no
+    /// [`url`](NavigationItem::url), when it names a resource or a page that the panel doesn't
+    /// register, or one that another item names, and when its parent isn't an item of the panel in
+    /// the same group, or is itself under another.
     pub fn navigation_item(mut self, item: NavigationItem<U>) -> Self {
         if !item.has_url() {
             self.checks.problem(
@@ -723,6 +776,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             );
         }
         self.navigation_items.push(item);
+        self
+    }
+
+    /// Where a record's sub-navigation shows beside its pages, its View and Edit pages and those of
+    /// its relations, as Filament's `subNavigationPosition`: [`SubNavigationPosition::Start`] unless
+    /// set, [`SubNavigationPosition::End`], or [`SubNavigationPosition::Top`], as tabs above the
+    /// page's content.
+    pub fn sub_navigation_position(mut self, position: SubNavigationPosition) -> Self {
+        self.shell.sub_navigation_position = position;
         self
     }
 
@@ -1047,11 +1109,32 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
+    /// The resource at `slug`, other than a nested resource, whose pages live under a parent record
+    /// alone. Under a cluster's prefix, `slug` is the resource's own under the cluster's: a resource of
+    /// a cluster is found under the cluster's prefix alone, and any other outside every prefix.
     pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
+        let path = match crate::cluster::current() {
+            Some(cluster) => format!("{cluster}/{slug}"),
+            None => slug.to_owned(),
+        };
         self.resources
             .iter()
-            .find(|r| r.slug() == slug)
+            .find(|r| r.slug() == path && r.parent_model().is_none())
             .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The resource at `slug` nested under `parent`'s records.
+    pub(crate) fn find_nested(&self, parent: &dyn Resource<U>, slug: &str) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|r| r.slug() == slug && r.parent_model() == Some(parent.model()))
+    }
+
+    /// The resource of the model whose `TypeId` is `model` nested under `parent`'s records.
+    pub(crate) fn nested_resource_of(&self, parent: &dyn Resource<U>, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|r| r.model() == model && r.parent_model() == Some(parent.model()))
     }
 
     /// The panel's resource of the model whose `TypeId` is `model`.
@@ -1217,6 +1300,7 @@ impl<U> Clone for Panel<U> {
             access: self.access.clone(),
             admits_any_user: self.admits_any_user,
             resources: self.resources.clone(),
+            resource_slugs: self.resource_slugs.clone(),
             pages: self.pages.clone(),
             dashboard: self.dashboard.clone(),
             home_url: self.home_url.clone(),
@@ -1226,6 +1310,7 @@ impl<U> Clone for Panel<U> {
             plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
+            navigation_using: self.navigation_using.clone(),
             user_menu_groups: self.user_menu_groups.clone(),
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),

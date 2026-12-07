@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related";
 
 /**
  * The props that every page of the panel shares.
@@ -232,7 +232,34 @@ formActions: { [key in string]: RecordActionState },
  * Whether the page is the panel's profile, which the form that changes the user's password
  * follows.
  */
-isProfile: boolean, };
+isProfile: boolean,
+/**
+ * The labels of the records that the form's relationship selects hold, by field.
+ */
+optionLabels?: OptionLabels | null,
+/**
+ * The page's table, under its form, whose state lives under `table` in the query string: none
+ * when the page has no table.
+ */
+table?: TableWidgetData | null,
+/**
+ * The widgets above the page's content that the user may see.
+ */
+headerWidgets: Array<Widget>,
+/**
+ * The widgets below the page's content that the user may see.
+ */
+footerWidgets: Array<Widget>,
+/**
+ * A record page's breadcrumbs, its resource's list, its record and the page itself, or a cluster's
+ * page's, the cluster and the page.
+ */
+breadcrumbs?: Array<Breadcrumb>,
+/**
+ * A record page's sub-navigation, the pages of its record that the user may open, or a cluster's
+ * page's, the cluster's members that the user may open.
+ */
+subNavigation?: Array<SubNavigationItem>, } & WidgetData;
 
 /**
  * The props of a resource's list, `Halogen/Resources/Index`.
@@ -280,6 +307,11 @@ groups?: Array<RecordGroup> | null,
  */
 query: TableQuery,
 /**
+ * Whether the search engine found more records than the list reads of it, so that the search
+ * should be refined.
+ */
+searchCapped?: boolean,
+/**
  * What the custom filters that the query sets keep, by filter name, as their `indicators`
  * say: none for a filter without them, whose chip shows its label.
  */
@@ -324,7 +356,27 @@ headerWidgets: Array<Widget>,
 /**
  * The widgets below the table that the user may see.
  */
-footerWidgets: Array<Widget>, } & WidgetData;
+footerWidgets: Array<Widget>,
+/**
+ * Whether the resource is simple: the list creates and edits its records in modals, as it has
+ * no create or edit pages.
+ */
+simple?: boolean,
+/**
+ * What the modal that creates a record of a simple resource, or edits the record that the query
+ * string's `edit` names, starts from, which the page asks for as the modal opens.
+ */
+recordModal?: RecordModal | null,
+/**
+ * What the page shows above its content in place of its title, heading, subheading and last
+ * breadcrumb, as the resource sets them.
+ */
+heading?: PageHeading,
+/**
+ * The sub-navigation of the page: a nested resource's parent record's, whose page the list is,
+ * or the cluster's that the resource joins.
+ */
+subNavigation?: Array<SubNavigationItem>, } & WidgetData;
 
 /**
  * The props of a resource's create page, `Halogen/Resources/Create`.
@@ -349,7 +401,16 @@ headerActions: Array<ActionItem>,
 /**
  * What each of the header's actions is for the user, by name.
  */
-actionStates: { [key in string]: RecordActionState }, };
+actionStates: { [key in string]: RecordActionState },
+/**
+ * What the page shows above its content in place of its title, heading, subheading and last
+ * breadcrumb, as the resource sets them.
+ */
+heading?: PageHeading,
+/**
+ * The sub-navigation of the cluster that the resource joins.
+ */
+subNavigation?: Array<SubNavigationItem>, };
 
 /**
  * The props of a record's edit page, `Halogen/Resources/Edit`.
@@ -415,7 +476,17 @@ headerWidgets: Array<Widget>,
 /**
  * The widgets below the form that the user may see.
  */
-footerWidgets: Array<Widget>, } & RelationManagerTables & WidgetData;
+footerWidgets: Array<Widget>,
+/**
+ * What the page shows above its content in place of its title, heading, subheading and last
+ * breadcrumb, as the resource sets them.
+ */
+heading?: PageHeading,
+/**
+ * The record's sub-navigation, the pages of the record that the user may open, or else the
+ * sub-navigation of the cluster that the resource joins.
+ */
+subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's View page, `Halogen/Resources/View`: the record's
@@ -484,7 +555,53 @@ headerWidgets: Array<Widget>,
 /**
  * The widgets below the record that the user may see.
  */
-footerWidgets: Array<Widget>, } & RelationManagerTables & WidgetData;
+footerWidgets: Array<Widget>,
+/**
+ * What the page shows above its content in place of its title, heading, subheading and last
+ * breadcrumb, as the resource sets them.
+ */
+heading?: PageHeading,
+/**
+ * The record's sub-navigation, the pages of the record that the user may open, or else the
+ * sub-navigation of the cluster that the resource joins.
+ */
+subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
+
+/**
+ * The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
+ * manager of the record, alone on a page of its own, whose rows' and header's actions run as the
+ * manager's do in a tab.
+ */
+export type ResourcesRelatedProps = {
+/**
+ * The owner record's resource, as the user may see it.
+ */
+resource: Resource,
+/**
+ * The owner record's route key and title.
+ */
+record: ResourceRecord,
+/**
+ * The manager, whose table the prop `relationManager:{name}` holds.
+ */
+relation: RelationManagerTab,
+/**
+ * The page's title, the manager's label.
+ */
+title: string,
+/**
+ * The page's breadcrumbs: the owner's list, the owner record and the page itself.
+ */
+breadcrumbs: Array<Breadcrumb>,
+/**
+ * The owner record's sub-navigation: the pages of the record that the user may open.
+ */
+subNavigation?: Array<SubNavigationItem>,
+/**
+ * What the modal of the manager's row action that the URL names shows, which the page asks for
+ * when the modal opens.
+ */
+actionModal?: ActionModal | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The data of a page's widgets, each under its prop, which loads apart from the page.
@@ -859,6 +976,24 @@ navigation: Array<NavigationGroup>,
  */
 sidebar: Sidebar,
 /**
+ * Whether the navigation shows in the topbar, each group as a menu of its items, rather than in
+ * the sidebar, which then opens over the page only below its breakpoint.
+ */
+topNavigation?: boolean,
+/**
+ * Whether the panel shows no navigation, in neither the sidebar nor the topbar, so that its pages
+ * take the whole width under the topbar.
+ */
+withoutNavigation?: boolean,
+/**
+ * Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
+ */
+withoutTopbar?: boolean,
+/**
+ * Where a record's sub-navigation shows, at the start of the page's content unless set.
+ */
+subNavigationPosition?: SubNavigationPosition,
+/**
  * The user menu of a logged-in member, or none when the panel has none.
  */
 userMenu?: UserMenu | null,
@@ -1019,6 +1154,10 @@ url: string,
  */
 icon?: Icon | null,
 /**
+ * The icon in place of `icon` while the item is active.
+ */
+activeIcon?: Icon | null,
+/**
  * The item is active on the pages whose URL, path and query string, matches this pattern, in
  * which `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.
  */
@@ -1034,7 +1173,11 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * Refreshes the badge as records change.
  */
-live?: Live | null, };
+live?: Live | null,
+/**
+ * The items under this one, in order, which the navigation nests below it. A child has none.
+ */
+children?: Array<NavigationItem>, };
 
 /**
  * A short text, such as a count, beside a navigation item's label or on the corner of an action's
@@ -1054,6 +1197,41 @@ color?: Color | null,
  * What the badge counts, which a tooltip shows and assistive technology reads with the item.
  */
 tooltip?: string | null, };
+
+/**
+ * A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
+ */
+export type Breadcrumb = {
+/**
+ * The page's name.
+ */
+title: string,
+/**
+ * The page's URL, or none for a page that the user may not open.
+ */
+url?: string | null, };
+
+/**
+ * An item of a record's sub-navigation: one of the record's pages that the user may open, such as
+ * its View page, its edit page, a page of its own or a page of its related records.
+ */
+export type SubNavigationItem = {
+/**
+ * The item's text.
+ */
+label: string,
+/**
+ * The icon before the item's text.
+ */
+icon?: Icon | null,
+/**
+ * The page's URL.
+ */
+url: string,
+/**
+ * Whether the page is the one that shows.
+ */
+isActive?: boolean, };
 
 /**
  * The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for
@@ -1086,6 +1264,12 @@ breakpoint?: Breakpoint | null, };
  * the page.
  */
 export type SidebarCollapsible = "icon" | "offcanvas" | "none";
+
+/**
+ * Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
+ * pages and its custom pages.
+ */
+export type SubNavigationPosition = "start" | "end" | "top";
 
 /**
  * The user menu of the logged-in user: where it shows, and its items in groups, which its theme
@@ -1173,7 +1357,7 @@ export type Icon = "a-arrow-down" | "a-arrow-up" | "a-large-small" | "activity" 
  * A place where the panel shows an icon of its own, which a panel's `icons` replaces, named as
  * Filament's icon aliases are.
  */
-export type IconAlias = "dashboardNavigationItem" | "sidebarGroupCollapseButton" | "topbarOpenDatabaseNotificationsButton" | "themeSwitcherLightButton" | "themeSwitcherDarkButton" | "themeSwitcherSystemButton" | "userMenuLogoutButton" | "tablesSearchField" | "tablesFiltersTriggerButton" | "createAction" | "viewAction" | "editAction" | "deleteAction" | "attachAction" | "detachAction" | "associateAction" | "dissociateAction" | "exportAction" | "importAction";
+export type IconAlias = "dashboardNavigationItem" | "sidebarGroupCollapseButton" | "topbarOpenDatabaseNotificationsButton" | "themeSwitcherLightButton" | "themeSwitcherDarkButton" | "themeSwitcherSystemButton" | "userMenuLogoutButton" | "tablesSearchField" | "tablesFiltersTriggerButton" | "createAction" | "viewAction" | "editAction" | "deleteAction" | "attachAction" | "detachAction" | "associateAction" | "dissociateAction" | "exportAction" | "importAction" | "restoreAction" | "forceDeleteAction";
 
 /**
  * A color from the panel's palette, as Filament names them. The renderer maps each one to a theme
@@ -1433,7 +1617,13 @@ formActionsAreSticky?: boolean,
  * How many milliseconds the edit page waits after the user's last change before it saves the
  * form on its own, when the resource autosaves.
  */
-autosave?: number | null, };
+autosave?: number | null,
+/**
+ * The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
+ * and its parent record. A nested resource's `slug` is then its path under the panel, below its
+ * parent record's, such as `meetups/12/agenda-items`.
+ */
+breadcrumbs?: Array<Breadcrumb>, };
 
 /**
  * A page of the panel besides the resources', such as its settings: a form of fields, entries and
@@ -1453,6 +1643,10 @@ slug: string,
  */
 title: string,
 /**
+ * The line under the page's heading, when it has one.
+ */
+subheading?: string | null,
+/**
  * The page's form, of fields, entries and layouts.
  */
 form: Form,
@@ -1461,6 +1655,11 @@ form: Form,
  */
 hasSubmit?: boolean,
 /**
+ * Why the user may not submit the page's form, which shows above the form, read-only and without
+ * its submit button, when the page submits but its `authorize_submit` denies the user.
+ */
+submitDenial?: string | null,
+/**
  * The actions in the page's header, which run on no record.
  */
 headerActions?: Array<ActionItem>,
@@ -1468,6 +1667,53 @@ headerActions?: Array<ActionItem>,
  * How wide the page's content is at most, or the panel's `maxContentWidth`.
  */
 maxContentWidth?: Width | null, };
+
+/**
+ * What a page shows above its content in place of its defaults, each part that is set: the title
+ * of the browser's tab, the heading, which follows the title unless set, the line under the
+ * heading, and the page's own breadcrumb, the last.
+ */
+export type PageHeading = {
+/**
+ * The title of the browser's tab, and the heading unless the heading is set.
+ */
+title?: string | null,
+/**
+ * The page's heading.
+ */
+heading?: string | null,
+/**
+ * The line under the heading.
+ */
+subheading?: string | null,
+/**
+ * The last breadcrumb, which names the page.
+ */
+breadcrumb?: string | null, };
+
+/**
+ * What the modal of a simple resource's list starts from: blank, for a create, with the labels of
+ * the records that its relationship selects start with, or the record that it edits, without the
+ * fields that the user may not see, with the labels and the files that its fields hold, and the
+ * form of a locked record, which the modal shows read-only.
+ */
+export type RecordModal = {
+/**
+ * The record that the modal edits, or none for a create.
+ */
+record?: ResourceRecord | null,
+/**
+ * The labels of the records that the form's relationship fields hold.
+ */
+optionLabels: OptionLabels,
+/**
+ * The URLs of the files that the record's file fields hold.
+ */
+fileUrls: FileUrls,
+/**
+ * The form of a record that the resource's `form_locked` locks, every field read-only.
+ */
+lockedForm?: Form | null, };
 
 /**
  * A dashboard of the panel: its widgets, and the form of the filters that they read, which the
@@ -9246,6 +9492,10 @@ searchDebounce?: number | null,
  */
 searchOnBlur?: boolean,
 /**
+ * How the search matches the searchable columns, when not by the text that they contain.
+ */
+searchMode?: SearchMode,
+/**
  * The groups that the user may group the records by, `group=name`, each of which keeps its
  * records together under a row of its own.
  */
@@ -9299,6 +9549,11 @@ withoutPagination?: boolean,
  * Whether the pages' links lead to the first and the last page as well.
  */
 extremePaginationLinks?: boolean,
+/**
+ * The most records that the list counts: past it, the total reads as this many and more, and
+ * the list has no last page.
+ */
+countLimit?: number | null,
 /**
  * Whether the list pages by cursor and loads the next page as its end scrolls into view, the
  * records of each joining those above them.
@@ -9648,6 +9903,11 @@ filters: Array<string>, };
 export type TableDensity = "compact" | "comfortable";
 
 /**
+ * How a table's search matches the searchable columns (D41).
+ */
+export type SearchMode = "contains" | "trigram" | "fullText" | "engine";
+
+/**
  * Where a table's column manager opens.
  */
 export type ColumnManagerLayout = "dropdown" | "modal";
@@ -9837,7 +10097,7 @@ grow?: boolean, } & ({ [key in string]: number | string | boolean | Array<JsonVa
  * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
  * carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn | { "component": "ColorColumn" } & ColorColumn;
+export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn | { "component": "ColorColumn" } & ColorColumn | { "component": "ToggleColumn" } & ToggleColumn | { "component": "CheckboxColumn" } & CheckboxColumn | { "component": "SelectColumn" } & SelectColumn | { "component": "TextInputColumn" } & TextInputColumn;
 
 /**
  * The props every built-in column has.
@@ -10496,6 +10756,355 @@ verticalAlignment?: VerticalAlignment | null,
 grow?: boolean, };
 
 /**
+ * A column whose cell is an on/off switch that writes the record's boolean column, through the
+ * column-update endpoint, as it is flipped.
+ */
+export type ToggleColumn = {
+/**
+ * The icon in the switch's thumb while it is on.
+ */
+onIcon?: Icon | null,
+/**
+ * The icon in the switch's thumb while it is off.
+ */
+offIcon?: Icon | null,
+/**
+ * The switch's color while it is on. It defaults to `primary`.
+ */
+onColor?: Color | null,
+/**
+ * The switch's color while it is off. It defaults to `gray`.
+ */
+offColor?: Color | null,
+/**
+ * Whether the cell shows the new value only once the server saved it, rather than at once.
+ */
+withoutOptimistic?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
+ * A column whose cell is a checkbox that writes the record's boolean column, through the
+ * column-update endpoint, as it is checked.
+ */
+export type CheckboxColumn = {
+/**
+ * Whether the cell shows the new value only once the server saved it, rather than at once.
+ */
+withoutOptimistic?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
+ * A column whose cell is a select that writes the record's column, through the column-update
+ * endpoint, as an option is chosen.
+ */
+export type SelectColumn = {
+/**
+ * The options, in the order they are shown.
+ */
+options?: Array<SelectOption>,
+/**
+ * The values of the options that are shown but can't be chosen.
+ */
+disabledOptions?: Array<string>,
+/**
+ * Whether the user can filter the options by typing.
+ */
+searchableOptions?: boolean,
+/**
+ * Whether the column takes `null`, which the cell sends when the choice is cleared.
+ */
+nullable?: boolean,
+/**
+ * The text shown while nothing is chosen, in place of the catalog's.
+ */
+placeholder?: string | null,
+/**
+ * Whether the user can't go back to no choice once one is made, even on a nullable column.
+ */
+withoutSelectablePlaceholder?: boolean,
+/**
+ * Whether the cell shows the new value only once the server saved it, rather than at once.
+ */
+withoutOptimistic?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
+ * A column whose cell is a single-line input that writes the record's column, through the
+ * column-update endpoint, as the input is left or Enter is pressed. A number input's value is a
+ * JSON number, or `null` for an empty input.
+ */
+export type TextInputColumn = {
+/**
+ * The input's `type`. It defaults to `text`.
+ */
+type?: TextInputType | null,
+/**
+ * The keyboard that the browser shows.
+ */
+inputMode?: InputMode | null,
+/**
+ * The interval a number input's arrows step by.
+ */
+step?: number,
+/**
+ * Whether the column takes `null`, which the cell sends for an empty input.
+ */
+nullable?: boolean,
+/**
+ * The text shown while the input is empty.
+ */
+placeholder?: string | null,
+/**
+ * Text shown before the input, such as a currency's sign.
+ */
+prefix?: string | null,
+/**
+ * Text shown after the input, such as a unit.
+ */
+suffix?: string | null,
+/**
+ * An icon shown before the input, after the prefix.
+ */
+prefixIcon?: Icon | null,
+/**
+ * An icon shown after the input, before the suffix.
+ */
+suffixIcon?: Icon | null,
+/**
+ * The color of the prefix icon.
+ */
+prefixIconColor?: Color | null,
+/**
+ * The color of the suffix icon.
+ */
+suffixIconColor?: Color | null,
+/**
+ * Whether the cell shows the new value only once the server saved it, rather than at once.
+ */
+withoutOptimistic?: boolean,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string,
+/**
+ * The header's text.
+ */
+label: string,
+/**
+ * Whether the header sorts the table by the column.
+ */
+sortable: boolean,
+/**
+ * Whether the table's search looks in the column.
+ */
+searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
+ * Whether the user can hide and show the column.
+ */
+toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null,
+/**
+ * Whether the header wraps onto more lines rather than widen the column.
+ */
+wrapHeader?: boolean,
+/**
+ * Where the cells' content sits within the height of their rows. It defaults to the middle.
+ */
+verticalAlignment?: VerticalAlignment | null,
+/**
+ * Whether the column takes the width that the others leave, in the table and in a split.
+ */
+grow?: boolean, };
+
+/**
  * A table filter, read from `filter[name]=value`. `component` names the renderer, for example
  * `TernaryFilter`, and the remaining keys are its props.
  */
@@ -10786,10 +11395,12 @@ export type DropdownPlacement = "top" | "top-start" | "top-end" | "bottom" | "bo
  * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
  * relation manager's table also creates a related record (`CreateAction`), links one
  * (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). A
- * resource's list downloads its records (`export`) and writes them from a file (`import`). Any
+ * resource's list downloads its records (`export`) and writes them from a file (`import`). A
+ * resource that soft-deletes its records restores them (`RestoreAction`, `RestoreBulkAction`) and
+ * deletes them for good (`ForceDeleteAction`, `ForceDeleteBulkAction`). Any
  * other action's name is the host's, which the renderer can't know, and which can't be one of these.
  */
-export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate" | "export" | "import";
+export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate" | "export" | "import" | "restore" | "force-delete";
 
 /**
  * How wide something is at most, a modal or a page's content, by Tailwind's names for the sizes, as
@@ -10913,7 +11524,13 @@ authorizationNotification?: string | null,
  * The record's version as the page or the row shows it, which the run of an action that
  * requires one sends back as `?version=`: an integer, or text.
  */
-version?: number | string, };
+version?: number | string,
+/**
+ * The values that the record's row shows at once, by column name, as the action runs, until the
+ * server answers: what the action writes, for an optimistic action. A refused run puts the row
+ * back.
+ */
+optimistic?: { [key in string]: JsonValue } | null, };
 
 /**
  * How a bulk action's run went on each selected record, which the page receives in the run's

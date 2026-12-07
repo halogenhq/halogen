@@ -107,8 +107,9 @@ export function stringProp(filter: Filter, key: string): string | undefined {
     return typeof value === 'string' ? value : undefined;
 }
 
-/** The label of a filter's choice that doesn't filter: its `placeholder`, or "All". */
+/** The label of a filter's choice that doesn't filter: a trashed filter's "Without deleted records", or its `placeholder`, or "All". */
 export function placeholder(filter: Filter, t: Translator): string {
+    if (filter.component === 'TrashedFilter') return t('table.filters.trashed.without');
     return stringProp(filter, 'placeholder') ?? t('table.filters.all');
 }
 
@@ -171,6 +172,12 @@ export function selectOptions(filter: Filter, t: Translator): FilterOption[] {
 
 /** A ternary filter's choices but the one that doesn't filter. */
 export function ternaryOptions(filter: Filter, t: Translator): FilterOption[] {
+    if (filter.component === 'TrashedFilter') {
+        return [
+            { value: '1', label: t('table.filters.trashed.with') },
+            { value: '0', label: t('table.filters.trashed.only') },
+        ];
+    }
     return [
         { value: '1', label: stringProp(filter, 'trueLabel') ?? t('values.true') },
         { value: '0', label: stringProp(filter, 'falseLabel') ?? t('values.false') },

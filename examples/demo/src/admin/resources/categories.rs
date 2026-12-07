@@ -6,10 +6,12 @@ use halogen::table::{ColorColumn, Table, TextColumn};
 use crate::admin::navigation::Desk;
 use crate::models::{Category, CategoryPolicy};
 
-/// The magazine's sections, in a tree.
+/// The magazine's sections, in a tree. A section is a few fields, so the list creates and edits
+/// them in its modal, with no page of their own.
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
+    simple,
     navigation_icon = Icon::Folder,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,
@@ -71,7 +73,8 @@ impl CategoryResource {
             .client_side()
     }
 
-    /// A category shows little, so its row opens it in a modal rather than on its own page.
+    /// A category shows little, so its row opens it in a modal rather than on its own page, as its
+    /// edit does.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.group(
             ActionGroup::new()

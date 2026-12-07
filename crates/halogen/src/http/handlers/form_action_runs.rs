@@ -101,8 +101,9 @@ pub mod pages {
     }
 
     /// Runs a form action of a schema page's form, `POST {panel}/{slug}/form-actions/{action}`, under
-    /// the page's policy, and answers as a resource's form does (see [`store`](super::store)). A page
-    /// that doesn't submit shows its form read-only, which runs no form action.
+    /// the page's policy and its `authorize_submit`, whose denial is a `403` with its message, and answers
+    /// as a resource's form does (see [`store`](super::store)). A page that doesn't submit shows its form
+    /// read-only, which runs no form action.
     pub async fn store<P: Page>(
         panel: Inject<Panel<P::User>>,
         Authenticated(user): Authenticated<P::User>,
@@ -111,8 +112,9 @@ pub mod pages {
     ) -> laravel::Result<Json<FormActionResult>> {
         let page = panel.find_page::<P>()?;
         P::authorize(&user).await?.authorize()?;
+        P::authorize_submit(&user).await?.authorize()?;
         let (run, _) = input.into_parts();
-        let operation = Registered::<P>::operation(P::mount(&user).await?.is_some());
+        let operation = Registered::<P>::operation(P::mount(&user).await?.is_some(), true);
         let access = page.form().access(&user).await?;
         let fields: Vec<_> = page.form().fields().collect();
         let result = FormActions::new(page.form().actions().collect(), &fields, &access, operation)

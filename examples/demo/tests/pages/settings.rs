@@ -1,7 +1,8 @@
-//! The Settings page (T34.1): the publication's settings, a singular resource that
-//! `#[halogen::page]` reads in `mount` and writes in `submit` under its policy, with the actions in
-//! its header, one without input and one with a repeater that only admins run, and the test email
-//! beside the contact address, a form action that sends from the address as the form holds it.
+//! The Settings page (T34.1, T34.4): the publication's settings, a singular resource that
+//! `#[halogen::page]` reads in `mount` and writes in `submit` under its policy, which viewers and
+//! authors read without changing, with the tools in its header's menu, one without input and one with
+//! a repeater that only admins run, and the test email beside the contact address, a form action that
+//! sends from the address as the form holds it.
 
 use app::admin::pages::{
     InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, Settings, SettingsPage,
@@ -52,7 +53,7 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .assert_ok()
         .assert_halogen()
         .component("Halogen/Pages/Show")
-        .equals("page.slug", "settings")
+        .equals("page.slug", "website/settings")
         .equals("page.title", "Settings")
         .equals("page.hasSubmit", true)
         .equals("page.form.components.0.component", "Section")
@@ -65,11 +66,15 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .equals("page.form.components.1.children.0.name", "structured_data")
         .equals("page.form.components.1.children.0.component", "CodeEditor")
         .equals("page.form.components.1.children.0.language", "json")
+        // The tools share one menu, the invitation first.
+        .equals("page.headerActions.0.label", "Tools")
+        .equals("page.headerActions.0.group.0.name", "invite-staff")
+        .equals("page.headerActions.0.group.0.slideOver", true)
+        .equals("page.headerActions.0.group.1.requiresConfirmation", true)
         .assert_page_action_visible::<PurgeCache>()
         .assert_action_has_label::<PurgeCache>("Purge the website's cache")
-        .equals("page.headerActions.0.requiresConfirmation", true)
         .assert_page_action_visible::<InviteStaff>()
-        .equals("page.headerActions.1.slideOver", true)
+        .missing("page.submitDenial")
         .equals("page.form.components.0.children.2.name", "contact_email")
         .equals(
             "page.form.components.0.children.2.hintActions.0.name",
@@ -83,7 +88,7 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
 }
 
 #[laravel::test]
-async fn the_page_leads_the_administration_group_for_whom_it_lets_in(app: Application) -> laravel::Result<()> {
+async fn the_page_leads_the_website_cluster_for_whom_it_lets_in(app: Application) -> laravel::Result<()> {
     publication().await?;
     let sidebar = async |role: Role| -> laravel::Result<String> {
         let page = app.get("/admin").acting_as(&staff(role).await?).await;
@@ -91,9 +96,13 @@ async fn the_page_leads_the_administration_group_for_whom_it_lets_in(app: Applic
     };
 
     let navigation = sidebar(Role::Editor).await?;
-    assert!(navigation.contains(r#""url":"/admin/settings""#), "{navigation}");
+    assert!(navigation.contains(r#""url":"/admin/website""#), "{navigation}");
     assert!(navigation.contains(r#""label":"Administration""#), "{navigation}");
-    assert!(!sidebar(Role::Moderator).await?.contains("/admin/settings"));
+    assert!(!sidebar(Role::Moderator).await?.contains("/admin/website"));
+    app.get("/admin/website")
+        .acting_as(&staff(Role::Author).await?)
+        .await
+        .assert_redirect_to("/admin/website/settings");
     Ok(())
 }
 
@@ -173,7 +182,7 @@ async fn a_precognition_request_validates_without_submitting(app: Application) -
 #[laravel::test]
 async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel::Result<()> {
     publication().await?;
-    for role in [Role::Author, Role::Contributor, Role::Moderator] {
+    for role in [Role::Contributor, Role::Moderator] {
         let user = staff(role).await?;
         app.halogen()
             .page::<SettingsPage>()
@@ -187,25 +196,28 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
             .assert_forbidden();
     }
 
-    // Viewers read the settings, but change none.
-    let viewer = staff(Role::Viewer).await?;
-    app.halogen()
-        .page::<SettingsPage>()
-        .acting_as(&viewer)
-        .await
-        .assert_ok()
-        .assert_halogen()
-        .assert_page_action_hidden::<PurgeCache>()
-        .assert_page_action_hidden::<InviteStaff>()
-        .missing("formActions.send-test-email");
-    app.halogen()
-        .submit::<SettingsPage>(settings("Nope", "{}"))
-        .acting_as(&viewer)
-        .from(&app.halogen().page_url::<SettingsPage>())
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "Only editors change the settings.");
+    // Viewers and authors read the settings, read-only under the reason, and change none: a submit
+    // that the page doesn't offer them is refused with that reason.
+    for role in [Role::Viewer, Role::Author] {
+        let reader = staff(role).await?;
+        app.halogen()
+            .page::<SettingsPage>()
+            .acting_as(&reader)
+            .await
+            .assert_ok()
+            .assert_halogen()
+            .missing("page.hasSubmit")
+            .equals("page.submitDenial", "Only editors change the settings.")
+            .equals("record.site_name", "The Forge")
+            .missing("page.headerActions.0")
+            .missing("formActions.send-test-email");
+        app.halogen()
+            .submit::<SettingsPage>(settings("Nope", "{}"))
+            .acting_as(&reader)
+            .await
+            .assert_forbidden()
+            .assert_see("Only editors change the settings.");
+    }
     assert_eq!(Setting::current().await?.site_name, "The Forge");
     Ok(())
 }

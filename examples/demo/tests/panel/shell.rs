@@ -110,7 +110,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
         .follow_redirects()
         .await
         .assert_halogen()
-        .component("Halogen/Resources/Edit")
+        .component("Halogen/Resources/Index")
         .assert_notified(Status::Danger, "The page expired, so nothing was saved. Try again.");
 
     // Outside an Inertia visit, the refusal stays the framework's `419`.

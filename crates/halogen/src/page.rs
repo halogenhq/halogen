@@ -3,21 +3,33 @@
 
 use std::any::{Any, TypeId};
 use std::future::Future;
+use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::http::Response;
+use laravel::inertia;
+use laravel::pagination::Paginator;
 use laravel::routing::Router;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::action::{ActionResult, Input, PageActions, form_action};
+use crate::cluster::ClusterInfo;
 use crate::form::state::live_fields_problem;
-use crate::form::{FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, store_files, upload_rules};
+use crate::form::{
+    FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, has_uploads, store_files, upload_rules,
+};
 use crate::http::PanelUser;
 use crate::http::handlers::{form_action_runs, page_action_runs, pages};
 use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
 use crate::navigation::Badge;
 use crate::options::HasLabel;
-use crate::resource::BoxFuture;
+use crate::relation_manager::{ManagesRelation, OwnedBy, Owner, RelationManager, scoped_query};
+use crate::resource::{BoxFuture, Labels, TableQuery, key_segment};
 use crate::schema::{self, Icon, Version, Width};
+use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
+use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, table_page};
+use crate::{ModelResource, Panel, RecordAbility, Resource};
 
 /// A schema page: a page of the panel besides the resources', such as its settings, built from the
 /// same fields, entries and layouts as a resource's form, which needs no Node in the host.
@@ -54,8 +66,14 @@ use crate::schema::{self, Icon, Version, Width};
 /// has an item in the sidebar. Its form is typed by its data, a struct that derives
 /// [`Input`](crate::Input): `mount` fills it, and `submit` receives it validated by the fields' rules.
 /// A page without `mount` starts from its fields' defaults, and one without `submit` shows its form
-/// read-only. A singular resource, such as the user's own profile or an application's settings, is a
-/// page whose `mount` reads the record and whose `submit` writes it.
+/// read-only, as does one whose `authorize_submit` denies the user, under the denial's message. A
+/// singular resource, such as the user's own profile or an application's settings, is a page whose
+/// `mount` reads the record and whose `submit` writes it.
+///
+/// Its heading may follow the user and the data ([`title`](Self::title),
+/// [`subheading`](Self::subheading)), widgets show above and below its content, and a table under its
+/// form, of a resource's records or a [`TableSource`]'s rows ([`table`](Self::table)).
+/// [`url`](Self::url) is its typed URL.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a panel page",
     label = "no `impl halogen::Page` for this type",
@@ -130,10 +148,63 @@ pub trait Page: PanelPage {
 
     /// Handles the form's validated `data`: the toast that the result names, or else "Saved.", and the
     /// page it leads to, or else the page itself. A client error such as `laravel::abort_with(409, "..")`
-    /// shows its message as a danger toast, and the form keeps what the user typed.
+    /// shows its message as a danger toast, and the form keeps what the user typed. It runs in the
+    /// panel's database transaction when the panel has one (see [`PanelPage::transaction`]).
     fn submit(user: &Self::User, data: Self::Data) -> impl Future<Output = laravel::Result<ActionResult>> + Send {
         let _ = (user, data);
         async { Err(laravel::abort(405)) }
+    }
+
+    /// Whether `user`, who may open the page, may also submit its form. A user it denies sees the
+    /// form read-only, without its submit button, under the denial's message, and a submit of theirs
+    /// is a `403` with that message. Every user who may open the page may submit it by default.
+    fn authorize_submit(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send {
+        let _ = user;
+        async { Ok(Access::allow()) }
+    }
+
+    /// The page's heading and the title of its browser tab for `user`, with the data that `mount`
+    /// gave, when it gave some: its [`TITLE`](Self::TITLE) by default.
+    fn title(user: &Self::User, data: Option<&Self::Data>) -> String {
+        let _ = (user, data);
+        Self::TITLE.to_owned()
+    }
+
+    /// The line under the page's heading for `user`, with the data that `mount` gave: none by default.
+    fn subheading(user: &Self::User, data: Option<&Self::Data>) -> Option<String> {
+        let _ = (user, data);
+        None
+    }
+
+    /// The widgets above the page's content, built on `widgets` as a dashboard's are:
+    /// `widgets.add::<NextMeetup>()`. Each shows to the users whom its `can_view` lets see it. None by
+    /// default.
+    fn header_widgets(widgets: Widgets<Self::User>) -> Widgets<Self::User> {
+        widgets
+    }
+
+    /// The widgets below the page's content, built on `widgets`. None by default.
+    fn footer_widgets(widgets: Widgets<Self::User>) -> Widgets<Self::User> {
+        widgets
+    }
+
+    /// The table under the page's form, if any: a resource's records through its own table, or the
+    /// rows of a [`TableSource`], such as a search engine's report. It is built for each request.
+    fn table() -> Option<PageTable<Self::User>> {
+        None
+    }
+
+    /// The page's absolute URL, which follows the panel's path, for a link such as a sidebar item's
+    /// [`url_using`](crate::NavigationItem::url_using) or a notification's.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel registers the page.
+    fn url() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        laravel::url::route(pages::show::<Self>, ())
     }
 }
 
@@ -152,6 +223,161 @@ pub trait PanelPage: Send + Sync + 'static {
 
     /// The page's path segment under the panel, such as `settings`.
     const SLUG: &'static str;
+
+    /// The [`Cluster`](crate::Cluster) that the page joins, as in `cluster = WebsiteCluster` on
+    /// `#[halogen::page]`: the page lives under the cluster's path, as `{panel}/website/settings`,
+    /// and shows in the cluster's sub-navigation rather than the panel's navigation. Custom pages
+    /// and dashboards join none.
+    const CLUSTER: Option<ClusterInfo> = None;
+
+    /// Runs `write`, the page's submit or one of its actions, in a database transaction on the
+    /// default connection when `enabled`, which the panel's
+    /// [`database_transactions`](crate::Panel::database_transactions) sets, so that an error rolls
+    /// back every query that it ran. `#[halogen::page]` implements it. Halogen has no database driver
+    /// of its own, so a custom page that writes implements it as
+    /// `laravel::db::transaction(async move |_| write.await)` when `enabled`. It runs `write` alone by
+    /// default.
+    fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
+        let _ = enabled;
+        write
+    }
+}
+
+/// The table under a schema page's form, which [`Page::table`] gives: a resource's records or a
+/// [`TableSource`]'s rows. Its state lives under `table` in the page's query string, as
+/// `table[page]=2`, and its visits reload it alone.
+pub struct PageTable<U> {
+    content: TableContent<U>,
+}
+
+enum TableContent<U> {
+    Resource(TableDefaults),
+    Source(Box<dyn SourceTable<U>>),
+}
+
+impl<U: PanelUser> PageTable<U> {
+    /// The records of the resource `R` in `R`'s own table, as the [`TableWidget`] narrows them, for
+    /// the users whom `R`'s policy lets list them, as in
+    /// `PageTable::resource(TableWidget::<CommentResource>::new().limit(10))`.
+    pub fn resource<R: ModelResource>(table: TableWidget<R>) -> Self {
+        Self {
+            content: TableContent::Resource(table.into_defaults()),
+        }
+    }
+
+    /// The rows that `source` reads for the user, in `table`. The panel refuses to boot when the
+    /// table sorts, searches or filters in a way that the source doesn't offer (see
+    /// [`source_problems`]). Its rows have no record pages or actions.
+    pub fn source<S: TableSource<U>>(source: S, table: Table<S::Row>) -> Self {
+        Self {
+            content: TableContent::Source(Box::new(Sourced {
+                source,
+                table,
+                user: PhantomData,
+            })),
+        }
+    }
+
+    /// What `owner`'s table claims that its source can't do.
+    fn problems(&self, owner: &str) -> Vec<String> {
+        match &self.content {
+            TableContent::Resource(_) => Vec::new(),
+            TableContent::Source(source) => source.problems(owner),
+        }
+    }
+
+    /// The table's data for `user` on the page at `slug`, from its own query in `query_string`.
+    pub(crate) async fn data(
+        self,
+        panel: &Panel<U>,
+        user: &U,
+        slug: &str,
+        query_string: &str,
+    ) -> laravel::Result<Value> {
+        let query = scoped_query(query_string, TABLE);
+        match self.content {
+            TableContent::Resource(defaults) => {
+                Ok(serde_json::to_value(table_page(panel, user, defaults, &query).await?)?)
+            }
+            TableContent::Source(source) => source.data(user, slug, &query).await,
+        }
+    }
+}
+
+/// The namespace of a page's table in the query string, and its prop.
+pub(crate) const TABLE: &str = "table";
+
+/// A [`TableSource`] with its table, its type erased.
+trait SourceTable<U>: Send + Sync {
+    fn problems(&self, owner: &str) -> Vec<String>;
+
+    fn data<'a>(&'a self, user: &'a U, slug: &'a str, query_string: &'a str) -> BoxFuture<'a, Value>;
+}
+
+struct Sourced<U, S: TableSource<U>> {
+    source: S,
+    table: Table<S::Row>,
+    user: PhantomData<fn(&U)>,
+}
+
+impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
+    fn problems(&self, owner: &str) -> Vec<String> {
+        source_problems::<U, S>(owner, &self.table)
+    }
+
+    /// The page of rows that the query asks for, as a table widget's data: a numbered page when the
+    /// source counts its rows, or else one that offers the next page while this one is full.
+    fn data<'a>(&'a self, user: &'a U, slug: &'a str, query_string: &'a str) -> BoxFuture<'a, Value> {
+        Box::pin(async move {
+            let table = self.table.to_schema();
+            let query = TableQuery::parse(query_string).with_defaults(&table, query_string);
+            let asked = SourceQuery::new(&self.table, &query);
+            let page = self.source.records(&asked, user).await?;
+            let full = page.rows.len() as u64 >= asked.per_page;
+            let rows = page
+                .rows
+                .iter()
+                .map(serde_json::to_value)
+                .collect::<Result<Vec<_>, _>>()?;
+            let records = match page.total {
+                Some(total) => serde_json::to_value(Paginator::new(rows, total, asked.per_page, asked.page))?,
+                // laravel-rust's `SimplePaginator` has no public constructor, so its JSON is written here.
+                None => {
+                    let from = (!rows.is_empty()).then(|| asked.offset() + 1);
+                    let to = from.map(|from| from + rows.len() as u64 - 1);
+                    json!({
+                        "current_page": asked.page,
+                        "data": rows,
+                        "from": from,
+                        "to": to,
+                        "per_page": asked.per_page,
+                        "next_page_url": full.then(|| format!("?{TABLE}[page]={}", asked.page + 1)),
+                        "prev_page_url": (asked.page > 1).then(|| format!("?{TABLE}[page]={}", asked.page - 1)),
+                    })
+                }
+            };
+            let name = std::any::type_name::<S::Row>().rsplit("::").next().unwrap_or_default();
+            let labels = Labels::new(name);
+            let resource = schema::Resource {
+                v: Version,
+                slug: slug.to_owned(),
+                model_label: labels.model_label,
+                plural_model_label: labels.plural_model_label,
+                navigation_label: labels.navigation_label,
+                record_route_key_name: <S::Row as Row>::KEY.to_owned(),
+                table,
+                ..schema::Resource::default()
+            };
+            Ok(json!({
+                "resource": resource,
+                "records": records,
+                "can": {},
+                "recordActions": {},
+                "query": query,
+                "paginated": self.table.is_paginated(),
+            }))
+        })
+    }
 }
 
 /// A page that [`Panel::page`](crate::Panel::page) registered, with its form built once and its type
@@ -162,7 +388,8 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     fn as_any(&self) -> &dyn Any;
 
-    fn slug(&self) -> &'static str;
+    /// The page's path under the panel: its slug, after its cluster's when it joins one.
+    fn slug(&self) -> &str;
 
     /// Its sidebar item, when it has one, before its group and visibility.
     fn navigation(&self) -> Option<Navigation>;
@@ -191,6 +418,16 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The cluster that the page joins, if any.
+    fn cluster(&self) -> Option<ClusterInfo> {
+        None
+    }
+
+    /// The cluster that the page is the own page of, which leads to its members, if it is one.
+    fn as_cluster(&self) -> Option<ClusterInfo> {
+        None
+    }
+
     /// Adds the page's routes to the panel's group of logged-in users.
     fn routes(&self, route: &mut Router);
 }
@@ -203,26 +440,55 @@ pub(crate) struct Navigation {
     pub sort: Option<i32>,
 }
 
-/// The page `P` with its form.
+/// The page `P` with its form, its header actions and its widgets.
 pub(crate) struct Registered<P: Page> {
+    /// The page's path under the panel.
+    path: String,
     form: Form<P::Data>,
     actions: PageActions<P>,
+    header_widgets: Vec<WidgetConfiguration<P::User>>,
+    footer_widgets: Vec<WidgetConfiguration<P::User>>,
 }
 
 impl<P: Page> Registered<P> {
     /// Builds the page's form.
     pub(crate) fn new() -> Self {
-        let form = P::components(Form::new());
-        let actions = P::header_actions(PageActions::new());
-        Self { form, actions }
+        Self {
+            path: P::CLUSTER.map_or_else(|| P::SLUG.to_owned(), |cluster| cluster.path(P::SLUG)),
+            form: P::components(Form::new()),
+            actions: P::header_actions(PageActions::new()),
+            header_widgets: P::header_widgets(Widgets::new()).into_vec(),
+            footer_widgets: P::footer_widgets(Widgets::new()).into_vec(),
+        }
     }
 
     /// What keeps the page from booting, each naming the page `name`: its fields' conditions read one
-    /// another in a cycle, or a field needs what only a resource has: a `unique` rule, which needs a
+    /// another in a cycle, a field needs what only a resource has: a `unique` rule, which needs a
     /// table, or options that a resource's routes serve, as a relationship select or a select whose
-    /// options follow another field.
+    /// options follow another field; a widget in both its header and its footer, or placed on a
+    /// resource's page; or a table that its source can't fill.
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
+        for widget in &self.header_widgets {
+            if self.footer_widgets.iter().any(|below| below.name() == widget.name()) {
+                problems.push(format!(
+                    "{name} shows the widget `{}` in both its header and its footer, whose data would share one prop",
+                    widget.name(),
+                ));
+            }
+        }
+        for widget in self.header_widgets.iter().chain(&self.footer_widgets) {
+            if !widget.pages().is_empty() {
+                problems.push(format!(
+                    "{name}'s widget `{}` is placed on a resource's page with `on`, but a page shows each of its \
+                     widgets: leave `on` to a resource's header and footer widgets",
+                    widget.name(),
+                ));
+            }
+        }
+        if let Some(table) = P::table() {
+            problems.extend(table.problems(&format!("{name}'s table")));
+        }
         if let Err(error) = self.form.check(&[]) {
             problems.push(format!("{name}'s form: {error}"));
         }
@@ -267,19 +533,29 @@ impl<P: Page> Registered<P> {
     pub(crate) fn schema(&self) -> schema::Page {
         schema::Page {
             v: Version,
-            slug: P::SLUG.into(),
+            slug: self.path.clone(),
             title: P::TITLE.into(),
+            subheading: None,
             form: self.form.to_schema(),
             has_submit: P::HAS_SUBMIT,
+            submit_denial: None,
             header_actions: self.actions.to_schema(),
             max_content_width: P::MAX_CONTENT_WIDTH,
         }
     }
 
-    /// The operation of the page's form: a page that submits edits the data that `mount` gave, or
-    /// creates it from its fields' defaults, and one that doesn't shows it read-only.
-    pub(crate) fn operation(mounted: bool) -> Operation {
-        match (P::HAS_SUBMIT, mounted) {
+    pub(crate) fn header_widgets(&self) -> &[WidgetConfiguration<P::User>] {
+        &self.header_widgets
+    }
+
+    pub(crate) fn footer_widgets(&self) -> &[WidgetConfiguration<P::User>] {
+        &self.footer_widgets
+    }
+
+    /// The operation of the page's form: a page that `submits` for the user edits the data that `mount`
+    /// gave, or creates it from its fields' defaults, and one that doesn't shows it read-only.
+    pub(crate) fn operation(mounted: bool, submits: bool) -> Operation {
+        match (P::HAS_SUBMIT && submits, mounted) {
             (false, _) => Operation::View,
             (true, true) => Operation::Edit,
             (true, false) => Operation::Create,
@@ -297,7 +573,7 @@ impl<P: Page> Registered<P> {
         input: Map<String, Value>,
         mounted: Option<Map<String, Value>>,
     ) -> laravel::Result<(P::Data, StoredFiles)> {
-        let operation = Self::operation(mounted.is_some());
+        let operation = Self::operation(mounted.is_some(), true);
         let rules = laravel::validation::Rules::new();
         let unique = |_| -> laravel::validation::Rule { unreachable!("`Registered::new` rejects a unique field") };
         let validated = FormInput::validate(
@@ -317,7 +593,7 @@ impl<P: Page> Registered<P> {
         let stored = mounted.clone().map(Value::Object);
         let files = store_files(
             &self.form,
-            &UploadTarget::Page(P::SLUG.to_owned()),
+            &UploadTarget::Page(self.path.clone()),
             &mut values,
             stored.as_ref(),
         )
@@ -344,8 +620,8 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         self
     }
 
-    fn slug(&self) -> &'static str {
-        P::SLUG
+    fn slug(&self) -> &str {
+        &self.path
     }
 
     fn navigation(&self) -> Option<Navigation> {
@@ -387,14 +663,19 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
             if !P::HAS_SUBMIT {
                 return Err(laravel::abort(404));
             }
-            let operation = Self::operation(P::mount(user).await?.is_some());
+            P::authorize_submit(user).await?.authorize()?;
+            let operation = Self::operation(P::mount(user).await?.is_some(), true);
             let fields: Vec<_> = self.form.fields().collect();
             upload_rules(&fields, &self.form.access(user).await?, path, operation)
         })
     }
 
+    fn cluster(&self) -> Option<ClusterInfo> {
+        P::CLUSTER
+    }
+
     fn routes(&self, route: &mut Router) {
-        let path = format!("/{}", P::SLUG);
+        let path = format!("/{}", self.path);
         route.get(&path, pages::show::<P>);
         if P::HAS_SUBMIT {
             route
@@ -411,4 +692,633 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
             );
         }
     }
+}
+
+/// A page of one record of a resource, such as a post's SEO preview or the contact details of a
+/// member of the staff: a form typed by its data, as a [`Page`]'s is, that `mount` fills from the
+/// record and `submit` writes back to it.
+///
+/// `#[halogen::page(resource = PostResource, record)]` implements it for an `impl` block:
+///
+/// ```ignore
+/// #[halogen::page(resource = PostResource, record, navigation_icon = Icon::Search)]
+/// impl SeoPreviewPage {
+///     fn components(form: Form<SeoPreview>) -> Form<SeoPreview> {
+///         form.components((TextEntry::new(SeoPreview::title), TextEntry::new(SeoPreview::url)))
+///     }
+///
+///     async fn mount(_user: &User, post: &Post) -> laravel::Result<SeoPreview> {
+///         Ok(SeoPreview { title: post.title.clone(), url: format!("/posts/{}", post.slug) })
+///     }
+/// }
+/// ```
+///
+/// The page lives at `{panel}/{resource}/{key}/{slug}` and shows in the record's sub-navigation,
+/// which lists it with [`SubNavigation::page`]. The compiler checks that the page is one of the
+/// resource's own: a page of a post can't be listed under a meetup. The record is the one that the
+/// resource's query scope gives the user, which its policy lets them view, and the page's
+/// [`authorize`](Self::authorize) decides then, by default the policy's `view`. A page without
+/// `submit` shows its form read-only, as does one whose
+/// [`authorize_submit`](Self::authorize_submit), by default the policy's `update`, denies the user.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a record page",
+    label = "no `impl halogen::RecordPage` for this type",
+    note = "add `#[halogen::page(resource = PostResource, record)]` to an `impl {Self}` block with `fn components` \
+            and `fn mount`"
+)]
+pub trait RecordPage: Send + Sync + 'static {
+    /// The resource whose records the page shows.
+    type Resource: ModelResource;
+
+    /// The data of the page's form, a struct that derives [`Input`](crate::Input).
+    type Data: Input;
+
+    /// The page's path segment under its record, such as `seo-preview`.
+    const SLUG: &'static str;
+
+    /// The page's heading.
+    const TITLE: &'static str;
+
+    /// The text of the page's item in the record's sub-navigation.
+    const NAVIGATION_LABEL: &'static str = Self::TITLE;
+
+    /// The icon of the page's item in the record's sub-navigation.
+    const NAVIGATION_ICON: Option<Icon> = None;
+
+    /// Whether the page has a `submit`, without which its form is read-only.
+    const HAS_SUBMIT: bool = false;
+
+    /// The page's content width, or the panel's.
+    const MAX_CONTENT_WIDTH: Option<Width> = None;
+
+    /// Whether `user` may open the page on `record`: the resource's policy's `view` by default.
+    fn authorize(
+        user: &<Self::Resource as ModelResource>::User,
+        record: &<Self::Resource as ModelResource>::Model,
+    ) -> impl Future<Output = laravel::Result<Access>> + Send {
+        <Self::Resource as ModelResource>::check(user, record, RecordAbility::View)
+    }
+
+    /// The page's form.
+    fn components(form: Form<Self::Data>) -> Form<Self::Data>;
+
+    /// The form's data, read from `record`.
+    fn mount(
+        user: &<Self::Resource as ModelResource>::User,
+        record: &<Self::Resource as ModelResource>::Model,
+    ) -> impl Future<Output = laravel::Result<Self::Data>> + Send;
+
+    /// Writes `data`, which the fields' rules validated, to `record`.
+    fn submit(
+        user: &<Self::Resource as ModelResource>::User,
+        record: &<Self::Resource as ModelResource>::Model,
+        data: Self::Data,
+    ) -> impl Future<Output = laravel::Result<ActionResult>> + Send {
+        let _ = (user, record, data);
+        async { Err(laravel::abort(404)) }
+    }
+
+    /// Whether `user` may submit the page's form on `record`: the resource's policy's `update` by
+    /// default. A denial shows the form read-only, under its message.
+    fn authorize_submit(
+        user: &<Self::Resource as ModelResource>::User,
+        record: &<Self::Resource as ModelResource>::Model,
+    ) -> impl Future<Output = laravel::Result<Access>> + Send {
+        <Self::Resource as ModelResource>::check(user, record, RecordAbility::Update)
+    }
+
+    /// The page's heading for `user` on `record`: [`TITLE`](Self::TITLE) by default.
+    fn title(
+        user: &<Self::Resource as ModelResource>::User,
+        record: &<Self::Resource as ModelResource>::Model,
+        data: &Self::Data,
+    ) -> String {
+        let _ = (user, record, data);
+        Self::TITLE.to_owned()
+    }
+
+    /// Runs `write`, the page's submit, in a database transaction when `enabled`, as
+    /// [`PanelPage::transaction`] does. `#[halogen::page]` implements it.
+    fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
+        let _ = enabled;
+        write
+    }
+
+    /// The page's URL on `record`, as in `SeoPreviewPage::url(&post)`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel registers the resource.
+    fn url(record: &<Self::Resource as ModelResource>::Model) -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        let record = <Self::Resource as ModelResource>::record_url(record, crate::resource::RecordPage::View)?;
+        Ok(format!("{record}/{}", Self::SLUG))
+    }
+}
+
+/// The record page `P` with its form, built once.
+pub(crate) struct RegisteredRecordPage<P: RecordPage> {
+    form: Form<P::Data>,
+}
+
+impl<P: RecordPage> RegisteredRecordPage<P> {
+    pub(crate) fn form(&self) -> &Form<P::Data> {
+        &self.form
+    }
+
+    /// Validates `user`'s `input` against the form, starting from `mounted`, the data that the form
+    /// started from, whose values the fields that the user may not change keep, and decodes it into
+    /// the page's data. A Precognition request stops once its fields are valid.
+    pub(crate) async fn validate(
+        &self,
+        user: &<P::Resource as ModelResource>::User,
+        input: Map<String, Value>,
+        mounted: Map<String, Value>,
+    ) -> laravel::Result<P::Data> {
+        let unique = |_| -> laravel::validation::Rule { unreachable!("a record page refuses a unique field") };
+        let validated = FormInput::validate(
+            &self.form,
+            Operation::Edit,
+            user,
+            input,
+            Some(&mounted),
+            laravel::validation::Rules::new(),
+            &[],
+            &[],
+            unique,
+        )
+        .await?;
+        Precognition::stop()?;
+        let mut values = validated.into_values();
+        for (name, value) in mounted {
+            values.entry(name).or_insert(value);
+        }
+        P::Data::decode(values)
+    }
+}
+
+/// A record page, with its form built once and its type erased.
+pub(crate) trait AnyRecordPage<U>: Send + Sync {
+    fn slug(&self) -> &'static str;
+
+    fn label(&self) -> &'static str;
+
+    fn icon(&self) -> Option<Icon>;
+
+    /// What keeps the page from booting, each naming the page under the resource `owner`.
+    fn problems(&self, owner: &str) -> Vec<String>;
+
+    /// Whether `user` may open the page on `record`, a record of its resource's model.
+    fn allows<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, bool>;
+
+    /// The page on `record`, whose version token is `version`, under `frame`'s path, breadcrumbs and
+    /// sub-navigation.
+    fn show<'a>(
+        &'a self,
+        user: &'a U,
+        record: Owner,
+        version: Option<Value>,
+        frame: RecordFrame,
+    ) -> BoxFuture<'a, inertia::Page>;
+
+    /// Submits the page's form on the record of `resource` whose route key is `key`, then goes back to
+    /// `url`, the page.
+    fn update<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        resource: &'a dyn Resource<U>,
+        key: &'a str,
+        input: Map<String, Value>,
+        url: String,
+    ) -> BoxFuture<'a, Response>;
+}
+
+/// Where a record's page shows: its path under the panel, such as `posts/12/seo-preview`, its
+/// breadcrumbs and the record's sub-navigation.
+pub(crate) struct RecordFrame {
+    pub slug: String,
+    pub breadcrumbs: Vec<schema::Breadcrumb>,
+    pub sub_navigation: Vec<schema::SubNavigationItem>,
+}
+
+impl<P: RecordPage> AnyRecordPage<<P::Resource as ModelResource>::User> for RegisteredRecordPage<P>
+where
+    <P::Resource as ModelResource>::User: PanelUser,
+{
+    fn slug(&self) -> &'static str {
+        P::SLUG
+    }
+
+    fn label(&self) -> &'static str {
+        P::NAVIGATION_LABEL
+    }
+
+    fn icon(&self) -> Option<Icon> {
+        P::NAVIGATION_ICON
+    }
+
+    fn problems(&self, owner: &str) -> Vec<String> {
+        let name = format!("{owner}'s record page `{}`", P::SLUG);
+        let mut problems = Vec::new();
+        if let Err(error) = self.form.check(&[]) {
+            problems.push(format!("{name}'s form: {error}"));
+        }
+        problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
+        problems.extend(form_action::form_actions_problem(&self.form, &format!("{name}'s form")));
+        if has_uploads(&self.form) {
+            problems.push(format!(
+                "{name} can't show a file field: a record page takes no uploads, so its record's edit page edits \
+                 the files"
+            ));
+        }
+        if RESERVED_SLUGS.contains(&P::SLUG) {
+            problems.push(format!(
+                "{name} takes the path of one of the record's own routes: give it another slug"
+            ));
+        }
+        for field in self.form.fields() {
+            let need = if field.is_unique() {
+                "a `unique` rule needs a table"
+            } else if field.relationship().is_some() {
+                "a relationship select needs a resource of its records"
+            } else if field.options_from().is_some() {
+                "a select whose options follow another field needs a resource to serve them"
+            } else {
+                continue;
+            };
+            problems.push(format!(
+                "{name} can't show `{}`: {need}, which a page hasn't",
+                field.name()
+            ));
+        }
+        problems
+    }
+
+    fn allows<'a>(
+        &'a self,
+        user: &'a <P::Resource as ModelResource>::User,
+        record: &'a (dyn Any + Send + Sync),
+    ) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let record = record.downcast_ref().ok_or_else(|| laravel::abort(500))?;
+            Ok(P::authorize(user, record).await?.allowed())
+        })
+    }
+
+    fn show<'a>(
+        &'a self,
+        user: &'a <P::Resource as ModelResource>::User,
+        record: Owner,
+        version: Option<Value>,
+        frame: RecordFrame,
+    ) -> BoxFuture<'a, inertia::Page> {
+        Box::pin(async move { pages::record::show(self, user, record.downcast()?, version, frame).await })
+    }
+
+    fn update<'a>(
+        &'a self,
+        panel: &'a Panel<<P::Resource as ModelResource>::User>,
+        user: &'a <P::Resource as ModelResource>::User,
+        resource: &'a dyn Resource<<P::Resource as ModelResource>::User>,
+        key: &'a str,
+        input: Map<String, Value>,
+        url: String,
+    ) -> BoxFuture<'a, Response> {
+        Box::pin(async move { pages::record::update(self, panel, user, resource, key, input, url).await })
+    }
+}
+
+/// The path segment of the relation page of the relationship `relationship` under a record, in kebab
+/// case as every segment of the panel's URLs: `agenda-items` for `agenda_items`.
+pub(crate) fn relation_slug(relationship: &str) -> String {
+    relationship.replace('_', "-")
+}
+
+/// The path segments under a record that its own routes take, which no page of the record may.
+pub(crate) const RESERVED_SLUGS: [&str; 4] = ["edit", "columns", "actions", "relations"];
+
+/// The pages of a record of the resource `R`, in the order of its sub-navigation, which its
+/// `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` lists:
+///
+/// ```ignore
+/// fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+///     pages
+///         .view()
+///         .edit()
+///         .relation::<CommentsRelationManager>()
+///         .page::<SeoPreviewPage>()
+/// }
+/// ```
+///
+/// The record's pages show the items of the pages that the user may open: the View page under the
+/// policy's `view`, the edit page under its `update`, a [`RecordPage`] under its `authorize`, and a
+/// relation page and a nested resource's list under their resource's `view_any`.
+pub struct SubNavigation<R: ModelResource> {
+    pages: Vec<SubNavigationPage<R::User>>,
+    resource: PhantomData<fn() -> R>,
+}
+
+/// A page of a record's [`SubNavigation`], with its type erased.
+pub struct SubNavigationPage<U> {
+    kind: SubPage<U>,
+}
+
+pub(crate) enum SubPage<U> {
+    View,
+    Edit,
+    Page(Arc<dyn AnyRecordPage<U>>),
+    Relation(RelationManager<U>),
+    Nested { model: TypeId },
+}
+
+impl<R: ModelResource> SubNavigation<R>
+where
+    R::User: PanelUser,
+{
+    /// No pages.
+    pub fn new() -> Self {
+        Self {
+            pages: Vec::new(),
+            resource: PhantomData,
+        }
+    }
+
+    /// The record's View page.
+    pub fn view(self) -> Self {
+        self.push(SubPage::View)
+    }
+
+    /// The record's edit page.
+    pub fn edit(self) -> Self {
+        self.push(SubPage::Edit)
+    }
+
+    /// The record page `P`, at its slug under the record.
+    pub fn page<P: RecordPage<Resource = R>>(self) -> Self {
+        let page = RegisteredRecordPage::<P> {
+            form: P::components(Form::new()),
+        };
+        self.push(SubPage::Page(Arc::new(page)))
+    }
+
+    /// The relation manager `M` as a page of its own, at its relation's name under the record, as
+    /// `posts/12/comments`: its table alone, whose rows' and header's actions run as they do in a
+    /// manager's tab. The page's writes need the owner's `view` alone, and the related resource's
+    /// policy authorizes each of them.
+    pub fn relation<M>(self) -> Self
+    where
+        M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
+    {
+        self.push(SubPage::Relation(RelationManager::page::<M>()))
+    }
+
+    /// The list of the nested resource `N`, whose parent is `R`, at its slug under the record, as
+    /// `meetups/12/agenda-items`.
+    pub fn resource<N>(self) -> Self
+    where
+        N: NestedResource<Parent = R>,
+    {
+        self.push(SubPage::Nested {
+            model: TypeId::of::<N::Model>(),
+        })
+    }
+
+    fn push(mut self, kind: SubPage<R::User>) -> Self {
+        self.pages.push(SubNavigationPage { kind });
+        self
+    }
+
+    /// The pages, in order.
+    pub fn into_vec(self) -> Vec<SubNavigationPage<R::User>> {
+        self.pages
+    }
+}
+
+impl<R: ModelResource> Default for SubNavigation<R>
+where
+    R::User: PanelUser,
+{
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<U> SubNavigationPage<U> {
+    pub(crate) fn kind(&self) -> &SubPage<U> {
+        &self.kind
+    }
+
+    /// The relation manager of a relation page, which joins the resource's managers.
+    pub fn relation_manager(&self) -> Option<&RelationManager<U>> {
+        match &self.kind {
+            SubPage::Relation(manager) => Some(manager),
+            _ => None,
+        }
+    }
+}
+
+impl<U: PanelUser> SubNavigationPage<U> {
+    /// What keeps the pages `pages` of the resource `owner` from booting: a page listed twice, a
+    /// record page's own problems, and a relation page whose manager shows for some owners only.
+    pub fn problems(pages: &[Self], owner: &str) -> Vec<String> {
+        let mut problems = Vec::new();
+        let mut seen: Vec<String> = Vec::new();
+        for page in pages {
+            let key = match &page.kind {
+                SubPage::View => "view".to_owned(),
+                SubPage::Edit => "edit".to_owned(),
+                SubPage::Page(page) => {
+                    problems.extend(page.problems(owner));
+                    page.slug().to_owned()
+                }
+                SubPage::Relation(manager) => {
+                    let manager = manager.manager();
+                    if manager.has_visibility() {
+                        problems.push(format!(
+                            "{owner}'s relation page `{}` has `is_visible`, which a page of the record's \
+                             sub-navigation can't follow: show it as a tab of `relation_managers` instead",
+                            manager.relationship(),
+                        ));
+                    }
+                    relation_slug(manager.relationship())
+                }
+                SubPage::Nested { model } => format!("{model:?}"),
+            };
+            if seen.contains(&key) {
+                problems.push(format!("{owner}'s sub-navigation lists `{key}` twice"));
+            }
+            seen.push(key);
+        }
+        problems
+    }
+}
+
+/// A resource nested under the resource [`Parent`](Self::Parent)'s records, which
+/// `#[halogen::resource(parent = MeetupResource, parent_relationship = AgendaItem::meetup)]`
+/// implements: its pages live under a parent record, as `/meetups/12/agenda-items/3`, and reach
+/// only that record's related records.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't nested under a resource",
+    label = "no `parent` in this resource's `#[halogen::resource(..)]`",
+    note = "nest it with `#[halogen::resource(parent = MeetupResource, parent_relationship = AgendaItem::meetup)]`"
+)]
+pub trait NestedResource: ModelResource {
+    /// The resource of the records that the resource's records belong to.
+    type Parent: ModelResource;
+}
+
+/// What a nested resource, `resource` at `slug`, can't hold: its pages live under a parent record,
+/// and the routes that a form or a table calls back by the resource's slug alone, live fields,
+/// form actions, uploads, a relationship select's options and an editable column's save, reach no
+/// parent record.
+pub fn nested_problems<M: 'static>(resource: &str, slug: &str, form: &Form<M>, table: &Table<M>) -> Vec<String> {
+    let mut problems = Vec::new();
+    for field in form.fields() {
+        let need = if field.state_hook().is_some() {
+            "its `after_state_updated` needs the form's state, which a nested resource's form doesn't send"
+        } else if field.relationship().is_some() || field.options_from().is_some() {
+            "its options need a route of the resource's, which a nested resource hasn't"
+        } else {
+            continue;
+        };
+        problems.push(format!("{resource} can't show `{}`: {need}", field.name()));
+    }
+    if form.actions().any(|action| action.runs_on_server()) {
+        problems.push(format!(
+            "{resource}'s form can't run a form action on the server: a nested resource's form doesn't run them"
+        ));
+    }
+    if has_uploads(form) {
+        problems.push(format!(
+            "{resource} can't show a file field: a nested resource takes no uploads"
+        ));
+    }
+    if table.has_editable_columns() {
+        problems.push(format!(
+            "{resource} can't edit its records in its table: a nested resource's records are edited on their pages"
+        ));
+    }
+    if RESERVED_SLUGS.contains(&slug) || slug == "create" {
+        problems.push(format!(
+            "{resource}'s slug `{slug}` is one of its parent record's own routes: give it another"
+        ));
+    }
+    problems
+}
+
+/// Which of a record's pages shows, which its sub-navigation marks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ActivePage<'a> {
+    View,
+    Edit,
+    Slug(&'a str),
+}
+
+/// The items of `resource`'s sub-navigation on `record`, whose route key is `key`, that `user` may
+/// open, with `active` marked.
+pub(crate) async fn sub_navigation<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    record: &(dyn Any + Send + Sync),
+    key: &str,
+    active: ActivePage<'_>,
+) -> laravel::Result<Vec<schema::SubNavigationItem>> {
+    let base = panel.url(&format!("/{}/{}", resource.slug(), key_segment(key)));
+    let mut items = Vec::new();
+    // Every page of the record but its edit page shows the record, which the user must be able to view.
+    let can_view = resource.access(user, record, RecordAbility::View).await?.allowed();
+    for page in resource.sub_navigation() {
+        let (label, icon, url, allowed, is_active) = match &page.kind {
+            SubPage::View => (
+                panel.trans("resources.pages.view.breadcrumb", &[]),
+                Some(Icon::Eye),
+                base.clone(),
+                can_view,
+                active == ActivePage::View,
+            ),
+            SubPage::Edit => (
+                panel.trans("resources.pages.edit.breadcrumb", &[]),
+                Some(Icon::Pencil),
+                format!("{base}/edit"),
+                resource.access(user, record, RecordAbility::Update).await?.allowed(),
+                active == ActivePage::Edit,
+            ),
+            SubPage::Page(page) => (
+                page.label().to_owned(),
+                page.icon(),
+                format!("{base}/{}", page.slug()),
+                can_view && page.allows(user, record).await?,
+                active == ActivePage::Slug(page.slug()),
+            ),
+            SubPage::Relation(manager) => {
+                let manager = manager.manager();
+                let allowed = can_view
+                    && match panel.resource_of(manager.related_model()) {
+                        Some(related) => related.can_view_any(user).await?,
+                        None => false,
+                    };
+                (
+                    manager.label().to_owned(),
+                    manager.icon(),
+                    format!("{base}/{}", relation_slug(manager.relationship())),
+                    allowed,
+                    active == ActivePage::Slug(&relation_slug(manager.relationship())),
+                )
+            }
+            SubPage::Nested { model } => {
+                let Some(nested) = panel.nested_resource_of(resource, *model) else {
+                    continue;
+                };
+                (
+                    nested.navigation_label().to_owned(),
+                    nested.navigation_icon(),
+                    format!("{base}/{}", nested.slug()),
+                    can_view && nested.can_view_any(user).await?,
+                    active == ActivePage::Slug(nested.slug()),
+                )
+            }
+        };
+        if allowed {
+            items.push(schema::SubNavigationItem {
+                label,
+                icon,
+                url,
+                is_active,
+            });
+        }
+    }
+    Ok(items)
+}
+
+/// The breadcrumbs of the page titled `page` of `record`, whose route key is `key`, under
+/// `resource`'s: its cluster's, when it joins one, its list, the record, then the page.
+pub(crate) fn record_breadcrumbs<U: PanelUser>(
+    panel: &Panel<U>,
+    resource: &dyn Resource<U>,
+    record: &(dyn Any + Send + Sync),
+    key: &str,
+    page: String,
+) -> laravel::Result<Vec<schema::Breadcrumb>> {
+    let schema = resource.schema();
+    let list = panel.url(&format!("/{}", schema.slug));
+    let mut breadcrumbs: Vec<_> = resource
+        .cluster()
+        .map(|cluster| cluster.breadcrumb(panel))
+        .into_iter()
+        .chain(schema.breadcrumbs)
+        .collect();
+    breadcrumbs.push(schema::Breadcrumb {
+        title: schema.navigation_label,
+        url: Some(list.clone()),
+    });
+    breadcrumbs.push(schema::Breadcrumb {
+        title: resource.record_title(record)?,
+        url: Some(format!("{list}/{}", key_segment(key))),
+    });
+    breadcrumbs.push(schema::Breadcrumb { title: page, url: None });
+    Ok(breadcrumbs)
 }

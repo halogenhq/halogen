@@ -37,7 +37,11 @@ impl Widget for AudienceOverview {
         }
         stats.push(
             Stat::count::<Comment>()
-                .query(Comment::query().filter(Comment::status.eq(CommentStatus::Pending)))
+                .query(
+                    Comment::query()
+                        .filter(Comment::status.eq(CommentStatus::Pending))
+                        .filter(Comment::deleted_at.is_null()),
+                )
                 .label("Pending comments")
                 .await?
                 .icon(Icon::MessageSquare)

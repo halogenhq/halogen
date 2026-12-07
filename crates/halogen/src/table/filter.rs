@@ -308,6 +308,10 @@ pub enum Constraint {
     /// The resource's `#[ternary(name)]` method constrains the query, given the ternary filter's
     /// choice: yes, no, or either when the filter is blank.
     TernaryQuery(&'static str, Option<bool>),
+    /// The list shows the records in the trash beside the others, or alone, as a
+    /// [`TrashedFilter`](super::TrashedFilter) asks. Without it, a resource that soft-deletes its
+    /// records lists those outside the trash.
+    Trashed(super::Trashed),
 }
 
 /// Gives a filter type the modifiers every filter has. The type must be `$ty<M>` with a

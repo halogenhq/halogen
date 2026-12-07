@@ -15,11 +15,13 @@ use serde_json::{Map, Value};
 
 use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
+use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
+use crate::page::SubNavigationPage;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::props::{RecordGroup, SortLevel};
 use crate::schema::{self, Icon};
@@ -388,6 +390,10 @@ pub trait Resource<U>: Send + Sync {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, Update>;
+    /// Runs `write` in one database transaction on the model's connection, whose own transactions
+    /// inside it, such as an [`update`](Self::update)'s, become savepoints: an error that `write`
+    /// returns rolls it all back, and one that a write inside it returns rolls back that write alone.
+    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
     /// Runs the record action named `action`, one of the rows' or of the edit or View page's
     /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches
     /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the
@@ -530,6 +536,190 @@ pub trait Resource<U>: Send + Sync {
         record: &'a (dyn Any + Send + Sync),
         ability: RecordAbility,
     ) -> BoxFuture<'a, Access>;
+
+    /// The pages of the sub-navigation of the resource's records, in order. None by default.
+    fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
+        &[]
+    }
+
+    /// The title of `record`, a record of the resource's model: what the resource's `record_title`
+    /// gives it, which the record carries under [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else
+    /// the value of its `record_title_attribute`, or its route key. A record of another model is a
+    /// `500`.
+    fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
+        let _ = record;
+        Err(laravel::abort(500))
+    }
+
+    /// The run of the record action named `undo` on the record whose route key is `key`, under the
+    /// toast of a run that it undoes (see [`ActionResult::undo`]): none when the record, as the run
+    /// left it, doesn't offer it to `user`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the resource has no such record action, or one that a toast can't run, which a
+    /// relation manager's rows can't offer.
+    fn undo_offer<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        undo: &'a str,
+    ) -> BoxFuture<'a, Option<crate::NotificationAction>> {
+        let _ = (user, key);
+        Box::pin(async move {
+            Err(laravel::Error::msg(format!(
+                "a run offers to undo it with `{undo}`, which only a resource's own record actions can"
+            )))
+        })
+    }
+
+    /// Deletes `record`, a record of the resource's model, as the resource deletes its records: through
+    /// the model, or into the trash when it [soft-deletes](SoftDeletes) them, as a relation manager of
+    /// the model deletes its rows. The caller runs the hooks and dispatches the events. A record of
+    /// another model is a `500`.
+    fn delete_model<'a>(&'a self, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
+        let _ = record;
+        Box::pin(async { Err(laravel::abort(500)) })
+    }
+
+    /// The version token (D24) of `record`, a record of the resource's model, which a record page
+    /// sends with its form and compares as it saves: none for a resource that checks no versions, or
+    /// isn't a resource of its own, as a relation manager isn't. A record of another model is a `500`.
+    fn record_version(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        let _ = record;
+        Ok(None)
+    }
+
+    /// The record whose route key is `key`, read again inside the transaction of a write, locked until
+    /// it ends, and authorized as [`owner`](Self::owner) authorizes the View page's: as another write
+    /// left it, for a record page's save. A key outside the scope is a `404`, and a denial a `403`.
+    fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
+        self.owner(user, key, RecordPage::View)
+    }
+
+    /// Whether the resource [soft-deletes](SoftDeletes) its records.
+    fn soft_deletes(&self) -> bool {
+        false
+    }
+
+    /// The route keys among `keys` of the records in the trash that the policy's `restore` lets
+    /// `user` restore, within the user's query scope. None for a resource that doesn't soft-delete
+    /// its records.
+    fn restorable<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
+        let _ = (user, keys);
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    /// Restores the record in the trash whose route key is `key`, as
+    /// [`RestoreAction`](crate::action::RestoreAction) does, with the record locked until the
+    /// transaction that the caller runs it in ends (see [`transaction`](Self::transaction)): a record
+    /// outside the user's query scope or the trash is a `404`, and one that the policy's `restore`
+    /// refuses a `403`.
+    fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {
+        let _ = (user, key);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// The model of a nested resource's parent records, or none for a resource that isn't nested.
+    fn parent_model(&self) -> Option<TypeId> {
+        None
+    }
+
+    /// The nested resource bound to `parent`, whose records it reads and writes alone: its slug is
+    /// its path under the panel, below the parent record's. A resource that isn't nested is a `404`.
+    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+        let _ = parent;
+        Err(laravel::abort(404))
+    }
+
+    /// The [`Cluster`](crate::Cluster) that the resource joins, as `cluster = WebsiteCluster` on
+    /// `#[halogen::resource]` sets it, or none. A resource of a cluster has its
+    /// [`slug`](Self::slug) under the cluster's, as `website/redirects`, and shows in the cluster's
+    /// sub-navigation rather than the panel's navigation.
+    fn cluster(&self) -> Option<ClusterInfo> {
+        None
+    }
+
+    /// Whether the resource is simple, as `#[halogen::resource(simple)]` makes it: its list creates
+    /// and edits its records in modals, and it has no create or edit pages, whose URLs are a `404`.
+    fn is_simple(&self) -> bool {
+        false
+    }
+
+    /// What the page `page` of the resource shows above its content for `user` in place of its
+    /// defaults: its title, heading, subheading and last breadcrumb. None by default.
+    fn page_heading<'a>(&'a self, user: &'a U, page: HeadingPage<'a>) -> BoxFuture<'a, schema::PageHeading> {
+        let _ = (user, page);
+        Box::pin(async { Ok(schema::PageHeading::default()) })
+    }
+
+    /// Whether [`page_heading`](Self::page_heading) reads the record on the edit and View pages,
+    /// which those pages then find for it. None does by default.
+    fn has_record_headings(&self) -> bool {
+        false
+    }
+}
+
+/// A page of a resource whose heading [`Resource::page_heading`] sets.
+#[derive(Clone, Copy)]
+pub enum HeadingPage<'a> {
+    /// The list.
+    Index,
+    /// The create page.
+    Create,
+    /// The edit page of the record, a record of the resource's model.
+    Edit(&'a (dyn Any + Send + Sync)),
+    /// The View page of the record, a record of the resource's model.
+    View(&'a (dyn Any + Send + Sync)),
+}
+
+impl fmt::Debug for HeadingPage<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Index => "Index",
+            Self::Create => "Create",
+            Self::Edit(_) => "Edit",
+            Self::View(_) => "View",
+        })
+    }
+}
+
+/// A nested resource's parent record, which [`Resource::nest`] binds the resource to.
+pub struct ParentRecord {
+    /// The parent record, which its resource found in the user's query scope and authorized.
+    pub record: Owner,
+    /// The path of the parent record's pages under the panel, such as `meetups/12`.
+    pub path: String,
+    /// The breadcrumbs above the nested resource's pages: the parent's list and the parent record.
+    pub breadcrumbs: Vec<schema::Breadcrumb>,
+}
+
+/// The prefix of the keys of the request's context under which a nested resource's parent record is
+/// kept, by the nested resource's slug.
+const NESTED_PARENT: &str = "halogen.nested_parent.";
+
+/// Keeps in the request's context that the nested resource at `slug` is bound to the parent record
+/// whose route key is `key`, so that the URLs of its records' pages name that record.
+pub(crate) fn bind_parent(slug: &str, key: &str) {
+    laravel::context::add_hidden(&format!("{NESTED_PARENT}{slug}"), key);
+}
+
+/// The route key of the parent record that binds the nested resource at `slug` in the current
+/// request, which the URLs of its records' pages name.
+///
+/// # Errors
+///
+/// Fails outside a request under a parent record, where a URL names the parent record itself
+/// through the nested resource's `url`.
+pub fn nested_parent(slug: &str) -> laravel::Result<String> {
+    laravel::context::Context::current()
+        .and_then(|_| laravel::context::get_hidden(&format!("{NESTED_PARENT}{slug}")))
+        .ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the pages of the nested resource `{slug}` are under a parent record: name it with the resource's \
+                 `url(&parent_key, page)`"
+            ))
+        })
 }
 
 type ModifyFn =
@@ -844,8 +1034,42 @@ pub trait ModelResource: Send + Sync + 'static {
     fn record_url(record: &Self::Model, page: RecordPage) -> laravel::Result<String>;
 
     /// Deletes `record` through the model, so that its hooks and events run, and dispatches
-    /// [`RecordDeleted`](crate::events::RecordDeleted).
+    /// [`RecordDeleted`](crate::events::RecordDeleted). A resource that [soft-deletes](SoftDeletes)
+    /// its records sets the record's deletion time instead, which puts it in the trash.
     fn delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Whether the resource [soft-deletes](SoftDeletes) its records, which makes its built-in delete
+    /// actions undoable: they skip their confirmation and offer to restore what they deleted.
+    const SOFT_DELETES: bool = false;
+
+    /// Whether `record` is in the trash: deleted by a resource that soft-deletes its records. Never
+    /// for one that doesn't.
+    fn is_trashed(record: &Self::Model) -> bool {
+        let _ = record;
+        false
+    }
+}
+
+/// A resource that soft-deletes its records, as `#[halogen::resource(soft_deletes = Post::deleted_at)]`
+/// declares it: its delete sets the column to the time of the delete, its lists leave such records out
+/// unless a [`TrashedFilter`](crate::table::TrashedFilter) asks for them, and
+/// [`RestoreAction`](crate::action::RestoreAction) and
+/// [`ForceDeleteAction`](crate::action::ForceDeleteAction) bring a record back or delete it for good,
+/// under the policy's `restore` and `force_delete`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't soft-delete its records",
+    label = "restoring a record and deleting it for good need a resource that soft-deletes its records",
+    note = "name the column of the deletion time, a nullable timestamp, as in \
+            `#[halogen::resource(model = Post, policy = PostPolicy, soft_deletes = Post::deleted_at)]`"
+)]
+pub trait SoftDeletes: ModelResource {
+    /// Takes `record` out of the trash through the model's setter of its deletion time, so that its
+    /// hooks and events run, and dispatches [`RecordUpdated`](crate::events::RecordUpdated).
+    fn restore(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Deletes `record` from the database through the model, so that its hooks and events run, and
+    /// dispatches [`RecordDeleted`](crate::events::RecordDeleted).
+    fn force_delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
 /// What a policy lets a user do with a resource's records as a whole, which [`Resource::can`] asks.
@@ -871,6 +1095,10 @@ pub enum RecordAbility {
     Update,
     /// The policy's `delete`.
     Delete,
+    /// The policy's `restore`, which a resource that soft-deletes its records requires.
+    Restore,
+    /// The policy's `force_delete`, which a resource that soft-deletes its records requires.
+    ForceDelete,
 }
 
 /// The bound that `#[halogen::resource]` puts on a policy that lacks one of the methods a resource
@@ -882,6 +1110,8 @@ pub enum RecordAbility {
     note = "a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, \
             `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with \
             `view = true`, `pub fn view(user: &User, record: &Post)`",
+    note = "a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and \
+            `pub fn force_delete(user: &User, record: &Post)`",
     note = "each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`"
 )]
 pub trait ResourcePolicy: sealed::Sealed {}
@@ -972,6 +1202,8 @@ pub struct IndexRecords {
     /// The cursors of the page before and after this one, for a table that loads its pages as the
     /// list scrolls, whose records the list page sends as an infinite scroll prop.
     pub scroll: Option<laravel::inertia::ScrollMetadata>,
+    /// Whether the search engine found more records than the list reads of it.
+    pub search_capped: bool,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
@@ -1209,6 +1441,10 @@ pub struct TableQuery {
     pub cursor: Option<String>,
     /// The page size, `?per_page=..`.
     pub per_page: Option<u64>,
+    /// The total of records that the list counted before, `?total=..`, which a visit to another of
+    /// its pages carries so that the list doesn't count them again. Only the pager shows it.
+    #[serde(skip)]
+    pub total: Option<u64>,
     /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
     /// `filter[name][]`, or fields for `filter[name][key]`, of at most
     /// [`MAX_FILTER_VALUES`](crate::table::MAX_FILTER_VALUES) values, and the open tab under [`TAB`].
@@ -1231,6 +1467,7 @@ impl TableQuery {
                 "page" => table.page = value.parse().ok(),
                 "cursor" => table.cursor = Some(value.to_owned()),
                 "per_page" => table.per_page = value.parse().ok(),
+                "total" => table.total = value.parse().ok(),
                 TAB => {
                     table.filters.insert(TAB.to_owned(), value.into());
                 }
@@ -1375,6 +1612,7 @@ mod tests {
             max_content_width: None,
             form_actions_are_sticky: true,
             autosave: None,
+            breadcrumbs: Vec::new(),
         }
     }
 

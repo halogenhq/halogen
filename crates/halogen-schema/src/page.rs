@@ -45,6 +45,9 @@ pub enum PageComponent {
     /// A record's View page.
     #[serde(rename = "Halogen/Resources/View")]
     ResourcesView,
+    /// A record's page of its related records, where one of its relation managers shows alone.
+    #[serde(rename = "Halogen/Resources/Related")]
+    ResourcesRelated,
 }
 
 impl PageComponent {
@@ -62,6 +65,7 @@ impl PageComponent {
             Self::ResourcesCreate => "Halogen/Resources/Create",
             Self::ResourcesEdit => "Halogen/Resources/Edit",
             Self::ResourcesView => "Halogen/Resources/View",
+            Self::ResourcesRelated => "Halogen/Resources/Related",
         }
     }
 }
@@ -101,6 +105,7 @@ mod tests {
             PageComponent::ResourcesCreate,
             PageComponent::ResourcesEdit,
             PageComponent::ResourcesView,
+            PageComponent::ResourcesRelated,
         ] {
             assert_eq!(round_trip(page), json!(page.as_str()));
             assert_eq!(String::from(page), page.to_string());

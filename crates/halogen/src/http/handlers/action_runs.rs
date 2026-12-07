@@ -6,10 +6,11 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::action::undo;
 use crate::export::owner;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
-use crate::schema::Status;
+use crate::schema::{BuiltinActionName, Status};
 use crate::{Notification, Panel, Resource};
 
 /// How long the link to a download action's file works, once.
@@ -59,14 +60,30 @@ pub async fn store<U: PanelUser>(
     Params((slug, key, action)): Params<(String, String, String)>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let input: Map<String, Value> = request.json()?;
     let resource = panel.find(&slug)?;
-    super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::Record).await?;
+    run(&panel, &user, resource, key, action, request).await
+}
+
+/// Runs the record action `action` of `resource` on the record whose route key is `key`, as
+/// [`store`] describes it. A nested resource's action that downloads a file or offers an undo is
+/// refused, since its link would name the resource without its parent record.
+pub(super) async fn run<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: String,
+    action: String,
+    request: Request,
+) -> laravel::Result<Response> {
+    let slug = resource.slug().to_owned();
+    let nested = resource.parent_model().is_some();
+    let input: Map<String, Value> = request.json()?;
+    super::resources::refuse_read_only(&**resource, user, &action, super::resources::Run::Record).await?;
     let related = panel.related_resources(&**resource);
     let version = sent_version(&request);
     let ran = resource
         .run_action(
-            &user,
+            user,
             &key,
             &action,
             input,
@@ -80,10 +97,14 @@ pub async fn store<U: PanelUser>(
     }
     match ran {
         Ok(mut result) => match result.take_pending_download() {
+            Some(_) if nested => Err(laravel::Error::msg(
+                "a nested resource's action can't download a file: its link would name the resource without its \
+                 parent record",
+            )),
             Some(input) => {
                 let token = laravel::str::ulid().to_string();
                 let pending = PendingDownload {
-                    owner: owner(&user),
+                    owner: owner(user),
                     resource: slug.clone(),
                     key,
                     action,
@@ -95,7 +116,28 @@ pub async fn store<U: PanelUser>(
                 let link = url::temporary_signed_route(downloads::show::<U>, lifetime, (slug, token))?;
                 Ok(inertia::location(link)?.into_response())
             }
-            None => result.respond(&*panel, request.header("referer")),
+            None => {
+                let undo = match nested {
+                    true => None,
+                    false => undo::offer(panel, user, &**resource, &slug, |ran| ran == key).await?,
+                };
+                let undo_run =
+                    match result.take_undo() {
+                        Some(name) => resource.undo_offer(user, &key, name).await?.map(|action| {
+                            match builtin_label(panel, name) {
+                                Some(label) => action.label(label),
+                                None => action,
+                            }
+                        }),
+                        None => None,
+                    };
+                let result = match (undo, undo_run) {
+                    (Some(undo), _) => result.with_toast_action(undo, panel),
+                    (None, Some(undo)) => result.with_undo_action(undo, panel),
+                    (None, None) => result,
+                };
+                result.respond(panel, request.header("referer"))
+            }
         },
         Err(error)
             if error.status().is_client_error()
@@ -154,6 +196,12 @@ pub(super) fn modal_prop<U: PanelUser>(
         let related = panel.related_resources(&*resource);
         resource.action_modal(&user, &key, &action, input, &related).await
     })
+}
+
+/// The label in the panel's words of the built-in action named `name` that undoes a run from its
+/// toast, which the renderer can't word there as it words the action's own trigger.
+fn builtin_label<U: PanelUser>(panel: &Panel<U>, name: &str) -> Option<String> {
+    (name == BuiltinActionName::Restore.as_str()).then(|| panel.trans("actions.restore", &[]))
 }
 
 /// The cache key of the download action's run that the link `token` names.

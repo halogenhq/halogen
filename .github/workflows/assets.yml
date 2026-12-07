@@ -47,6 +47,72 @@ jobs:
             echo "::error::The demo's theme is stale. Run 'npm --prefix examples/demo run build:theme' and commit the result."
             exit 1
           fi
+      # The demo's asset module is built from its TSX sources by the pipeline that `make:halogen-component` writes,
+      # and committed, so that the demo runs without Node.
+      - run: npm run build:halogen
+        working-directory: examples/demo
+      - name: Check that the demo's asset module matches its sources
+        run: |
+          if [ -n "$(git status --porcelain -- examples/demo/public/build)" ]; then
+            git status --porcelain -- examples/demo/public/build
+            echo "::error::The demo's asset module is stale. Run 'npm --prefix examples/demo run build:halogen' and commit the result."
+            exit 1
+          fi
       # size-limit fails above the gzip budgets in package.json.
       - run: npm run size
         working-directory: packages/react
+
+  # A host's TSX extension, the demo's components and Calendar, type-checked and built in a project of its own against
+  # the packages as npm would install them, so that a host's build works with what Halogen publishes, not only with the
+  # workspace's sources.
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @halogenhq/core
+      - run: npm run build:lib --workspace @halogenhq/react
+      - run: npm pack --workspace @halogenhq/core --workspace @halogenhq/react --pack-destination "$RUNNER_TEMP"
+      - name: Set up the host project with the demo's sources
+        run: |
+          mkdir -p "$RUNNER_TEMP/host"
+          cp -R examples/demo/resources examples/demo/vite.halogen.config.ts "$RUNNER_TEMP/host/"
+          cat > "$RUNNER_TEMP/host/package.json" <<'JSON'
+          { "name": "host", "private": true, "type": "module" }
+          JSON
+          cat > "$RUNNER_TEMP/host/tsconfig.json" <<'JSON'
+          {
+              "compilerOptions": {
+                  "target": "ES2022",
+                  "module": "ESNext",
+                  "moduleResolution": "bundler",
+                  "jsx": "react-jsx",
+                  "lib": ["ESNext", "DOM", "DOM.Iterable"],
+                  "strict": true,
+                  "noEmit": true,
+                  "skipLibCheck": true
+              },
+              "include": ["resources/js"]
+          }
+          JSON
+      - name: Install the packed packages and the build's
+        working-directory: ${{ runner.temp }}/host
+        run: >
+          npm install --save-dev "$RUNNER_TEMP"/halogenhq-core-*.tgz "$RUNNER_TEMP"/halogenhq-react-*.tgz
+          vite @vitejs/plugin-react typescript @types/react @types/react-dom
+      - run: npx tsc
+        working-directory: ${{ runner.temp }}/host
+      - run: npx vite build --config vite.halogen.config.ts
+        working-directory: ${{ runner.temp }}/host
+      - name: Check that the build leaves the panel's modules external
+        working-directory: ${{ runner.temp }}/host
+        run: |
+          test -f public/build/halogen-extensions.js
+          if grep -l -F -e react.transitional.element -e '"@ui-sdk/' public/build/halogen-extensions.js public/build/halogen/*.js; then
+            echo "::error::The extension bundles React or imports UI SDK, which the panel's import map leaves out."
+            exit 1
+          fi

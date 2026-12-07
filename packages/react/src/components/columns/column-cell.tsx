@@ -1,13 +1,22 @@
 import type { BuiltinColumn, Column, CustomColumn, CustomColumnProps, ResourceRecord } from '@halogenhq/core';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
+import type { CellEdit, CellWrite } from '@/components/columns/cell-write';
 import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { TextColumnCell } from '@/components/columns/text-column';
 import { HostComponent } from '@/components/host-component';
+import { Skeleton } from '@/components/ui/skeleton';
 
-/** The props of a cell in `components/columns`: its column's schema, the record's value and the record. */
-export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRecord };
+const EditableCell = lazy(() =>
+    import('@/components/columns/editable-cell').then((module) => ({ default: module.EditableCell })),
+);
+
+/**
+ * The props of a cell in `components/columns`: its column's schema, the record's value and the record, and for an
+ * editable column, the write of its value, which a cell that the user may not change has none of.
+ */
+export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRecord; write?: CellWrite | null };
 
 /**
  * Any column a table holds: a built-in, or one that no built-in renders, such as a plugin's, whose props are
@@ -20,7 +29,19 @@ const builtins: Record<BuiltinColumn['component'], true> = {
     IconColumn: true,
     ImageColumn: true,
     ColorColumn: true,
+    ToggleColumn: true,
+    CheckboxColumn: true,
+    SelectColumn: true,
+    TextInputColumn: true,
 };
+
+/** The columns whose cells write their record. */
+const editables = new Set<string>(['ToggleColumn', 'CheckboxColumn', 'SelectColumn', 'TextInputColumn']);
+
+/** Whether the column's cells write their record, which holds no link and takes its own clicks. */
+export function isEditableColumn(column: AnyColumn) {
+    return editables.has(column.component);
+}
 
 function isBuiltin(column: AnyColumn): column is BuiltinColumn {
     return Object.hasOwn(builtins, column.component);
@@ -37,9 +58,15 @@ export type RowLinkWrapper = (content: ReactNode) => ReactNode;
 /**
  * Renders a cell with its column's built-in, or the component that the host's asset module registers for it, or as
  * text when neither renders it. `link` wraps a text cell's value in its row's link, which its description and buttons
- * stay out of, and any other cell whole.
+ * stay out of, and any other cell whole. An editable column's cell writes to `edit`, and only shows its value without
+ * one.
  */
-export function ColumnCell({ column, link, ...cell }: ColumnCellProps<AnyColumn> & { link?: RowLinkWrapper }) {
+export function ColumnCell({
+    column,
+    link,
+    edit,
+    ...cell
+}: Omit<ColumnCellProps<AnyColumn>, 'write'> & { link?: RowLinkWrapper; edit?: CellEdit | null }) {
     const whole = (content: ReactNode) => (link ? link(content) : content);
     if (isCustomColumn(column)) {
         return whole(<HostComponent<CustomColumnProps> name={column.component} props={{ column, ...cell }} />);
@@ -57,5 +84,15 @@ export function ColumnCell({ column, link, ...cell }: ColumnCellProps<AnyColumn>
             return whole(<ImageColumnCell column={column} {...cell} />);
         case 'ColorColumn':
             return whole(<ColorColumnCell column={column} {...cell} />);
+        case 'ToggleColumn':
+        case 'CheckboxColumn':
+        case 'SelectColumn':
+        case 'TextInputColumn':
+            // The controls load with the first table that edits its cells, and a bar holds their place meanwhile.
+            return (
+                <Suspense fallback={<Skeleton className="h-(--control-h-sm) w-16" />}>
+                    <EditableCell column={column} edit={edit} {...cell} />
+                </Suspense>
+            );
     }
 }

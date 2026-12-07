@@ -1,0 +1,28 @@
+use halogen::Input;
+use halogen::entries::TextEntry;
+use halogen::form::Form;
+use serde::{Deserialize, Serialize};
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+/// What the {{ title }} page shows.
+#[derive(Input, Serialize, Deserialize)]
+pub struct {{ name }} {
+    pub title: String,
+}
+
+/// A read-only schema page, whose entries show what `mount` reads, which needs no Node. Add what the
+/// page shows to `{{ name }}` and the form, and read it in `mount`.
+#[halogen::page(policy = AdminPolicy::view_panel)]
+impl {{ page }} {
+    fn components(form: Form<{{ name }}>) -> Form<{{ name }}> {
+        form.components((TextEntry::new({{ name }}::title),))
+    }
+
+    async fn mount(_user: &User) -> laravel::Result<{{ name }}> {
+        Ok({{ name }} {
+            title: "{{ title }}".to_owned(),
+        })
+    }
+}

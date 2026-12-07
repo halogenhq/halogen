@@ -1,0 +1,199 @@
+{
+    "description": "ToggleColumn, CheckboxColumn, SelectColumn and TextInputColumn.",
+    "cases": [
+        {
+            "name": "a switch, a checkbox, a select with a disabled option, a searchable select, and number inputs with affixes",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "ToggleColumn",
+                            "name": "featured",
+                            "label": "Featured",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "onIcon": "star",
+                            "onColor": "success"
+                        },
+                        {
+                            "component": "CheckboxColumn",
+                            "name": "published",
+                            "label": "Published",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "withoutOptimistic": true
+                        },
+                        {
+                            "component": "SelectColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "options": [
+                                {
+                                    "value": "draft",
+                                    "label": "Draft"
+                                },
+                                {
+                                    "value": "published",
+                                    "label": "Published"
+                                },
+                                {
+                                    "value": "archived",
+                                    "label": "Archived"
+                                }
+                            ],
+                            "disabledOptions": [
+                                "archived"
+                            ],
+                            "placeholder": "No status"
+                        },
+                        {
+                            "component": "SelectColumn",
+                            "name": "author_id",
+                            "label": "Author",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "options": [
+                                {
+                                    "value": "3",
+                                    "label": "Ada"
+                                },
+                                {
+                                    "value": "4",
+                                    "label": "Linus"
+                                }
+                            ],
+                            "searchableOptions": true
+                        },
+                        {
+                            "component": "TextInputColumn",
+                            "name": "reading_time",
+                            "label": "Reading time",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "type": "number",
+                            "nullable": true,
+                            "placeholder": "0",
+                            "suffix": "min"
+                        },
+                        {
+                            "component": "TextInputColumn",
+                            "name": "fee",
+                            "label": "Fee",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "type": "number",
+                            "step": 0.01,
+                            "nullable": true,
+                            "prefix": "$",
+                            "suffixIcon": "tag",
+                            "suffixIconColor": "gray"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "switch",
+                    "name": "Featured"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "Published"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Status"
+                },
+                {
+                    "role": "button",
+                    "name": "Author"
+                },
+                {
+                    "role": "spinbutton",
+                    "name": "Reading time"
+                },
+                {
+                    "role": "spinbutton",
+                    "name": "Fee"
+                }
+            ]
+        }
+    ]
+}

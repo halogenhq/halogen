@@ -268,6 +268,11 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         without_sticky_form_actions: false,
         autosave: None,
         input,
+        parent: None,
+        parent_relationship: None,
+        soft_deletes: None,
+        simple: false,
+        cluster: None,
     };
     Ok((
         args,
@@ -578,7 +583,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     let conditions = options
                         .search_columns()
                         .iter()
-                        .map(|name| text_matches(&qualified(name), term, true))
+                        .map(|name| text_matches(&qualified(name), term, true, ::halogen::table::SearchMode::Contains))
                         .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
                     builder = builder.filter(::laravel::db::any(conditions));
                 }
@@ -1100,5 +1105,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             ));
         },
         doctor: quote!(::core::option::Option::None),
+        resource_methods: TokenStream::new(),
+        nested: None,
     })
 }

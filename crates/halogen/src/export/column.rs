@@ -509,7 +509,15 @@ impl Format {
         match serde_json::to_value(column).and_then(serde_json::from_value::<BuiltinColumn>) {
             Ok(BuiltinColumn::TextColumn(text)) => Some(Self::Text(Box::new(text))),
             Ok(BuiltinColumn::ImageColumn(_)) => None,
-            Ok(BuiltinColumn::IconColumn(_) | BuiltinColumn::ColorColumn(_)) | Err(_) => Some(Self::Raw),
+            Ok(
+                BuiltinColumn::IconColumn(_)
+                | BuiltinColumn::ColorColumn(_)
+                | BuiltinColumn::ToggleColumn(_)
+                | BuiltinColumn::CheckboxColumn(_)
+                | BuiltinColumn::SelectColumn(_)
+                | BuiltinColumn::TextInputColumn(_),
+            )
+            | Err(_) => Some(Self::Raw),
         }
     }
 

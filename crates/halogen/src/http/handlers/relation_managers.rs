@@ -43,7 +43,9 @@ async fn bind<'a, U: PanelUser>(
 }
 
 /// The manager of `relation`, bound to its owner as `page` authorizes it: the View page's managers
-/// only read.
+/// only read. A relation page is a page of the owner's that the user may view, so its manager needs
+/// the owner's `view` alone, and the related policy authorizes each of its writes, as every
+/// manager's does.
 async fn bind_on<'a, U: PanelUser>(
     panel: &'a Panel<U>,
     user: &U,
@@ -53,12 +55,16 @@ async fn bind_on<'a, U: PanelUser>(
     page: RecordPage,
 ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
     let resource = panel.find(slug)?;
-    let manager = resource
+    let registered = resource
         .relation_managers()
         .iter()
-        .map(RelationManager::manager)
-        .find(|manager| manager.relationship() == relation)
+        .find(|registered| registered.manager().relationship() == relation)
         .ok_or_else(|| laravel::abort(404))?;
+    let manager = registered.manager();
+    let page = match registered.is_page() {
+        true => RecordPage::View,
+        false => page,
+    };
     let related = related_resource(panel, user, manager.related_model()).await?;
     let owner = resource.owner(user, key, page).await?;
     let bound = manager.bind(owner, related)?;
@@ -69,7 +75,7 @@ async fn bind_on<'a, U: PanelUser>(
 }
 
 /// The panel's resource of a manager's related model, which must let `user` list its records.
-async fn related_resource<'a, U: PanelUser>(
+pub(super) async fn related_resource<'a, U: PanelUser>(
     panel: &'a Panel<U>,
     user: &U,
     model: std::any::TypeId,
@@ -107,7 +113,11 @@ pub(super) async fn manager_props<U: PanelUser>(
     let mut props = Props::new();
     let mut badged = Vec::new();
     let mut combined = false;
-    for registered in resource.relation_managers() {
+    for registered in resource
+        .relation_managers()
+        .iter()
+        .filter(|registered| !registered.is_page())
+    {
         let manager = registered.manager();
         let Some(related) = panel.resource_of(manager.related_model()) else {
             continue;
@@ -226,7 +236,7 @@ pub(super) fn modal_prop<U: PanelUser>(
 /// and a page of its records, with what the user may do to each.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ManagerPage {
+pub(super) struct ManagerPage {
     resource: schema::Resource,
     option_labels: Map<String, Value>,
     records: Value,
@@ -244,7 +254,7 @@ struct ManagerPage {
 }
 
 /// `manager`'s table for `query_string`, its own query string.
-async fn manager_page<U: PanelUser>(
+pub(super) async fn manager_page<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
     manager: &dyn BoundRelation<U>,
@@ -581,7 +591,14 @@ pub mod bulk_actions {
                 panel.database_transactions,
             )
             .await?;
-        bulk_response(&panel, &action, &definition.label, outcome, request.header("referer"))
+        bulk_response(
+            &panel,
+            &action,
+            &definition.label,
+            outcome,
+            None,
+            request.header("referer"),
+        )
     }
 }
 

@@ -10,20 +10,24 @@
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{InputOf, Normalize, decode_input};
+pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::state::live_fields_problem;
 pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueRule, KeyOf};
+pub use crate::page::nested_problems;
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
     RecordOptions, RecordPage, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key,
-    edit_attributes, index_attributes, parse_key, version_token,
+    edit_attributes, index_attributes, nested_parent, parse_key, version_token,
 };
 pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::filters::select_filter::option_text;
-pub use crate::table::search::{contains_pattern, quote_identifier};
+pub use crate::table::search::{
+    contains_pattern, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query, quote_identifier,
+};
 pub use crate::trace::Trace;
 
 use laravel::auth::Authenticatable;

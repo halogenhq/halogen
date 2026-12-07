@@ -1,4 +1,4 @@
-use halogen::action::{FormAction, PageAction, PageActions};
+use halogen::action::{FormAction, PageAction, PageActionGroup, PageActions};
 use halogen::form::{CodeEditor, Form, FormState, Language, Repeater, Section, Select, TextInput, Toggle};
 use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input, Notification, Status};
 use laravel::auth::Access;
@@ -13,7 +13,7 @@ use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::admin::navigation::Desk;
+use crate::admin::navigation::WebsiteCluster;
 use crate::models::{Role, Setting, User};
 use crate::policies::AdminPolicy;
 
@@ -33,7 +33,7 @@ pub struct Settings {
 #[halogen::page(
     policy = AdminPolicy::view_settings,
     navigation_icon = Icon::Settings,
-    navigation_group = Desk::Administration
+    cluster = WebsiteCluster
 )]
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
@@ -73,14 +73,24 @@ impl SettingsPage {
         })
     }
 
+    // The upkeep of the website and its staff, which the settings' editors reach for less often than the form.
     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
-        actions.add::<PurgeCache>().add::<InviteStaff>()
+        actions.group(
+            PageActionGroup::new()
+                .label("Tools")
+                .icon(Icon::Wrench)
+                .button()
+                .outlined()
+                .add::<InviteStaff>()
+                .add::<PurgeCache>(),
+        )
     }
 
-    async fn submit(user: &User, settings: Settings) -> laravel::Result<ActionResult> {
-        if !AdminPolicy::update_settings(user) {
-            return Err(laravel::abort_with(403, "Only editors change the settings."));
-        }
+    fn authorize_submit(user: &User) -> Access {
+        editors(user)
+    }
+
+    async fn submit(_user: &User, settings: Settings) -> laravel::Result<ActionResult> {
         Setting::current()
             .await?
             .update()

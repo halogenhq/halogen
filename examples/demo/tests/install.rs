@@ -28,6 +28,18 @@ mod sales_overview;
 #[path = "fixtures/resources/users.rs"]
 mod users;
 
+// The pages that `make:halogen-page --form` and `--read-only` write, compiled against the demo's `User` and the
+// installed policy.
+#[path = "fixtures/pages/newsletter.rs"]
+mod newsletter;
+#[path = "fixtures/pages/usage.rs"]
+mod usage;
+
+/// `crate::policies`, which the generated pages import the installed policy from.
+mod policies {
+    pub use super::installed_policy::AdminPolicy;
+}
+
 /// `crate::models`, which the installed policy, the generated widgets and the staff resource import
 /// `User` and its policy from.
 mod models {
@@ -211,12 +223,15 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take,
 /// and what it writes.
-const GENERATORS: [&str; 22] = [
+const GENERATORS: [&str; 25] = [
     "make:halogen-resource --model User -G -F",
     "make:halogen-exporter --model User -G -F",
     "make:halogen-importer --model User -F",
     "make:halogen-relation-manager User posts --model User -F --path src/models/user.rs",
+    "make:halogen-cluster Website -F",
     "make:halogen-page Reports -F",
+    "make:halogen-page Newsletter --form -F",
+    "make:halogen-page Usage --read-only -F",
     "make:halogen-page Calendar --custom -F",
     "make:halogen-page Agenda --custom --element -F",
     "make:halogen-widget UsersOverview --model User -F",
@@ -271,6 +286,7 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
     }
     // The generators that write no model's code refuse the model flags, which they parse as the others do.
     for generator in [
+        "make:halogen-cluster Website -F --model User",
         "make:halogen-page Reports -F --model User",
         "make:halogen-component MapPicker -F -G",
         "make:halogen-action Reindex --page Reports -F --model User",
@@ -339,6 +355,30 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
     );
     assert!(extensions.contains("registerHalogenPage('Calendar', () => import('./halogen/pages/calendar'));"));
     assert!(!extensions.contains("react"), "{extensions}");
+    // Built by the renderer's Vite configuration through the project's scripts, and loaded in the panel.
+    let config = skeleton.read("vite.halogen.config.ts");
+    assert!(config.contains("import react from '@vitejs/plugin-react';"), "{config}");
+    assert!(
+        config.contains("external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', 'react',"),
+        "{config}"
+    );
+    let package: serde_json::Value = serde_json::from_str(&skeleton.read("package.json")).unwrap();
+    assert_eq!(
+        package["scripts"]["build:halogen"],
+        "vite build --config vite.halogen.config.ts"
+    );
+    assert_eq!(
+        package["scripts"]["watch:halogen"],
+        "vite build --config vite.halogen.config.ts --watch"
+    );
+    let panel = skeleton.read("src/admin/mod.rs");
+    assert_eq!(
+        panel.matches(".asset_module(AssetModule::new::<").count() + panel.matches(".asset_module(halogen::").count(),
+        2,
+        "{panel}"
+    );
+    assert!(panel.contains("\"/build/halogen-extensions.js\""), "{panel}");
+    assert!(panel.contains("\"/halogen/elements.js\""), "{panel}");
     // One compile of the renderer's stylesheet and the host's sources, its components and custom elements, with no
     // second `tailwindcss` import, whose utilities would come after Halogen's and beat its variants.
     let theme = skeleton.read("resources/css/halogen/theme.css");
@@ -419,7 +459,7 @@ async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
     app.command("halogen:stubs")
         .await
         .assert_successful()
-        .assert_error_output_contains("Copied 37 templates to stubs/halogen.");
+        .assert_error_output_contains("Copied 42 templates to stubs/halogen.");
     assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
     assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
     for stub in [
@@ -518,6 +558,51 @@ async fn make_halogen_widget_writes_each_kind_of_widget() {
         .add::<sales_chart::SalesChart>()
         .add::<recent_posts::RecentPosts>();
     assert_eq!(widgets.into_vec().len(), 3);
+}
+
+#[laravel::test]
+async fn make_halogen_page_writes_a_form_and_a_read_only_page_with_their_tests() {
+    use halogen::Page;
+
+    let base = std::env::temp_dir().join(format!("halogen-make-page-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    fs::write(base.join("rustfmt.toml"), "max_width = 120\n").unwrap();
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("APP_BASE_PATH", base.to_string_lossy())
+        .with_providers(|providers| {
+            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
+        })
+        .create();
+    let read = |file: &str| fs::read_to_string(base.join(file)).unwrap();
+
+    app.command("make:halogen-page Newsletter --form")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Created tests/newsletter_page.rs.");
+    app.command("make:halogen-page Usage --read-only")
+        .await
+        .assert_successful();
+    app.command("make:halogen-page Broken --form --read-only")
+        .await
+        .assert_failed();
+
+    assert_eq!(
+        read("src/admin/pages/newsletter.rs"),
+        include_str!("fixtures/pages/newsletter.rs")
+    );
+    assert_eq!(
+        read("src/admin/pages/usage.rs"),
+        include_str!("fixtures/pages/usage.rs")
+    );
+    let test = read("tests/newsletter_page.rs");
+    assert!(test.contains(".submit::<NewsletterPage>("), "{test}");
+    assert!(!read("tests/usage_page.rs").contains(".submit::<"));
+    let _ = fs::remove_dir_all(&base);
+    // The panel takes them as its pages: the form's with a submit, the read-only one's without.
+    const { assert!(<newsletter::NewsletterPage as Page>::HAS_SUBMIT) };
+    const { assert!(!<usage::UsagePage as Page>::HAS_SUBMIT) };
 }
 
 /// A resource of the skeleton's users, whose table shows their name and email, as a host writes it.

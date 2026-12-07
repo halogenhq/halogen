@@ -9,9 +9,9 @@ import {
     type CustomPageProps,
     type SharedProps,
 } from '@halogenhq/core';
-import { loadAssetModules, registeredElement, registeredPage } from '@halogenhq/core/registry';
+import { describeMissing, loadAssetModules, registeredElement, registeredPage } from '@halogenhq/core/registry';
 import type { Page } from '@inertiajs/core';
-import { createInertiaApp, router, setLayoutProps } from '@inertiajs/react';
+import { createInertiaApp, router, setLayoutProps, usePage } from '@inertiajs/react';
 import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { HostElement } from '@/components/host-element';
 import { initializeAppearance } from '@/hooks/use-appearance';
@@ -82,7 +82,8 @@ const hostLayout =
  * The host's page `name`, which an asset module registers as a component (`registerHalogenPage`) or a custom element
  * (`registerHalogenElement`), in a wrapper made once, so that a visit back to the page keeps it mounted. The wrapper
  * passes the panel's layout the page's header with the actions that the server gives it; an element's page passes it
- * what its `halogen-layout` says too.
+ * what its `halogen-layout` says too. A page that no asset module registers, or whose code fails to load, is the
+ * panel's error page (`missingPage`).
  */
 async function hostPage(name: string): Promise<ComponentType> {
     const made = hostPages.get(name);
@@ -99,14 +100,38 @@ async function hostPage(name: string): Promise<ComponentType> {
         );
     } else {
         const load = registeredPage(name);
-        if (!load) throw new Error(`Page not found: ${name}`);
-        const page = (await load()).default as CustomPage<never>;
+        if (!load) return missingPage(name, false);
+        let page: CustomPage<never>;
+        try {
+            page = (await load()).default as CustomPage<never>;
+        } catch (error) {
+            console.error(`halogen: the code of the page ${name} failed to load:`, error);
+            return missingPage(name, true);
+        }
         wrapper = Object.assign((props: CustomPageProps<never>) => createElement(page, props), {
             layout: hostLayout(page.layout),
         });
     }
     hostPages.set(name, wrapper);
     return wrapper as ComponentType;
+}
+
+/**
+ * The panel's error page in place of the host's page `name`, in the panel's layout, which names the page and says why
+ * it doesn't render (`describeMissing`): no asset module registers it, its module failed to load, or its own code did
+ * when `isBroken`.
+ */
+async function missingPage(name: string, isBroken: boolean): Promise<ComponentType> {
+    const { default: ErrorPage } = await pages['Halogen/Error']();
+    const error = { status: 404, message: '' };
+    return Object.assign(
+        () => {
+            const { props } = usePage<SharedProps>();
+            const description = describeMissing(translator(props), name, props.panel.assetModules ?? [], isBroken);
+            return <ErrorPage error={error} description={description} />;
+        },
+        { layout: (props: SharedProps) => ErrorPage.layout({ ...props, error }) },
+    );
 }
 
 /** The shared props of the page shown, which a failed visit's toast is worded in. */

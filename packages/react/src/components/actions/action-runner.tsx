@@ -1,8 +1,16 @@
-import { failed, resourceCacheTag, type Action, type ActionItem } from '@halogenhq/core';
-import type { FormDataConvertible } from '@inertiajs/core';
+import {
+    afterRequests,
+    failed,
+    refusedWriteToasts,
+    resourceCacheTag,
+    type Action,
+    type ActionItem,
+} from '@halogenhq/core';
+import type { FormDataConvertible, OptimisticCallback } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
+import { toast } from '@/lib/toast';
 
 // Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
 const ActionModal = lazy(() =>
@@ -32,6 +40,8 @@ export type RunOptions = {
     record?: string;
     /** The record's version as the page showed it, which the run of an action that requires one sends back. */
     version?: number | string;
+    /** What the page shows at once as an optimistic action runs, such as the record's row with the action's outcome. */
+    optimistic?: OptimisticCallback;
     /** What the run posts beside the modal's input, such as the selected records an action reads. */
     input?: Record<string, FormDataConvertible>;
     /** Runs once the action has run without failing. */
@@ -129,6 +139,7 @@ export function useActionRunner(
             setOpen(true);
             return;
         }
+        if (options.optimistic) return runOptimistic(url, slug, options);
         router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
             preserveScroll: true,
@@ -170,6 +181,29 @@ function opensModal(action: Action) {
         action.modalContent ||
         action.extraFooterActions?.length ||
         action.hasRecordModal,
+    );
+}
+
+/**
+ * Runs an optimistic action at `url`, whose outcome the page shows at once (`options.optimistic`), so that nothing waits
+ * for it: no spinner, and a modal that closed as the run started. The run waits for the requests in flight, as every
+ * write does (see `isRequesting`). A run that the server refuses, such as one that the policy denies since the page
+ * loaded, leaves the page where it is rather than showing the error page: Inertia puts the row back as it restores an
+ * optimistic visit, and the refusal shows as a toast. One that goes through lands with the record as saved.
+ */
+export function runOptimistic(url: string, slug: string, options: RunOptions) {
+    void afterRequests().then(() =>
+        router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
+            ...(options.only && { only: options.only }),
+            preserveScroll: true,
+            invalidateCacheTags: resourceCacheTag(slug),
+            optimistic: options.optimistic,
+            onHttpException: (response) => {
+                refusedWriteToasts(response).forEach((notification) => void toast(notification));
+                return false;
+            },
+            onSuccess: (page) => !failed(page) && options.onSuccess?.(),
+        }),
     );
 }
 

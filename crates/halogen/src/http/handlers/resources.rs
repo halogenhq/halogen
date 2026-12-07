@@ -10,14 +10,16 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs, saved_views};
+use crate::cluster::member_sub_navigation;
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
+use crate::page::{ActivePage, sub_navigation};
 use crate::resource::{
-    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage, SavedRecord,
-    TableQuery, Update, key_segment,
+    FormRecord, HeadingPage, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage,
+    SavedRecord, TableQuery, Update, key_segment,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
@@ -41,8 +43,20 @@ pub async fn index<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
-    let (schema, _, schema_prop) = page_schema(&user, &resource).await?;
-    if let Some(default_view) = saved_views::default_view(&panel, &user, &*resource, &schema.table, &request).await? {
+    list(&panel, user, resource, &request, Vec::new()).await
+}
+
+/// `resource`'s list for `user`, as [`index`] describes it, with `sub_navigation`, the
+/// sub-navigation of the parent record that a nested resource's list is a page of.
+async fn list<U: PanelUser>(
+    panel: &Panel<U>,
+    user: U,
+    resource: Arc<dyn Resource<U>>,
+    request: &Request,
+    sub_navigation: Vec<schema::SubNavigationItem>,
+) -> laravel::Result<Response> {
+    let (schema, _, schema_prop) = page_schema(panel, &user, &resource).await?;
+    if let Some(default_view) = saved_views::default_view(panel, &user, &*resource, &schema.table, request).await? {
         return Ok(default_view.into_response());
     }
     let query_string = request.uri().query().unwrap_or_default();
@@ -65,12 +79,19 @@ pub async fn index<U: PanelUser>(
             inertia::defer(async move || tab_counts(&*resource, &user, counted).await)
         }
     };
-    let widgets = resource_props(&panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
-    let filters = filters_prop(&panel, &user, &resource, &schema);
-    let action_modal = action_runs::modal_prop(&panel, &user, &resource, query_string);
+    let widgets = resource_props(panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
+    let filters = filters_prop(panel, &user, &resource, &schema);
+    let action_modal = action_runs::modal_prop(panel, &user, &resource, query_string);
     let expansion = expansion_prop(&user, &resource, query_string);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
-    let saved_views = saved_views::prop(&panel, &user, &resource, &schema.table);
+    let saved_views = saved_views::prop(panel, &user, &resource, &schema.table);
+    let simple = resource.is_simple();
+    let record_modal = match simple {
+        true => record_modal_prop(panel, &user, &resource, query_string),
+        false => inertia::null(),
+    };
+    let heading = heading_prop(&user, &resource, HeadingPage::Index);
+    let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, sub_navigation.is_empty());
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
     let page = (&resource, &user, &query);
@@ -110,6 +131,7 @@ pub async fn index<U: PanelUser>(
                 async move || page.await.map(|page| with_current_page(query, &page))
             }),
             filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
+            searchCapped => records_prop(page, |page| page.search_capped),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
             headerActions => header_actions,
@@ -117,8 +139,16 @@ pub async fn index<U: PanelUser>(
             actionModal => action_modal,
             expansion => expansion,
             savedViews => saved_views,
+            simple => simple,
+            recordModal => record_modal,
+            heading => heading,
     };
-    let props = props.into_iter().chain(widgets).collect::<Props>();
+    let mut props = props.into_iter().chain(widgets).collect::<Props>();
+    if let Some(items) = cluster_navigation {
+        props.insert("subNavigation", items);
+    } else if !sub_navigation.is_empty() {
+        props.insert("subNavigation", sub_navigation);
+    }
     Ok(inertia::render(PageComponent::ResourcesIndex, props)
         .without_ssr()
         .into_response())
@@ -284,6 +314,81 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
     )
 }
 
+/// What the page `page` of `resource` shows above its content in place of its defaults for `user`,
+/// as the resource's `page_heading` sets it.
+fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: HeadingPage<'static>) -> Prop {
+    let (user, resource) = (user.clone(), Arc::clone(resource));
+    inertia::lazy(async move || resource.page_heading(&user, page).await)
+}
+
+/// The sub-navigation of the cluster that `resource` joins, on its page, when the page shows no
+/// sub-navigation of its own (`free`): none for a resource outside a cluster.
+fn cluster_navigation_prop<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    free: bool,
+) -> Option<Prop> {
+    let cluster = resource.cluster().filter(|_| free)?;
+    let (panel, user, path) = (panel.clone(), user.clone(), resource.slug().to_owned());
+    Some(inertia::lazy(async move || {
+        member_sub_navigation(&panel, &user, Some(cluster), &path).await
+    }))
+}
+
+/// What the modal of a simple resource's list starts from: the record that the query string's `edit`
+/// names, under the policy's `update`, or else a blank create, under its `create`. A visit to a URL
+/// that opens the modal, with `edit` or `create`, sends it with the list, and a partial reload asks
+/// for it alone as the modal opens; any other visit leaves it out.
+fn record_modal_prop<U: PanelUser>(panel: &Panel<U>, user: &U, resource: &Arc<dyn Resource<U>>, query: &str) -> Prop {
+    let (mut key, mut opens) = (None, false);
+    for (name, value) in form_urlencoded::parse(query.as_bytes()) {
+        match &*name {
+            "edit" => key = Some(value.into_owned()),
+            "create" => opens = true,
+            _ => {}
+        }
+    }
+    let opens = opens || key.is_some();
+    let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
+    let modal = async move || {
+        let Some(key) = key else {
+            if !resource.can_create(&user).await? {
+                return Err(laravel::abort(403));
+            }
+            let form = resource.create_form_for(&user, Map::new()).await?;
+            let (schema, access) = with_form(&*resource, &user, form).await?;
+            let labels = default_labels(&panel, &user, &*resource, &schema, &access).await?;
+            return Ok(schema::props::RecordModal {
+                option_labels: serde_json::from_value(Value::Object(labels))?,
+                ..schema::props::RecordModal::default()
+            });
+        };
+        let FormRecord {
+            mut record,
+            can_view,
+            locked_form,
+            ..
+        } = resource.edit_record(&user, &key).await?;
+        hydrate_extra_inputs(&resource.form_fields(), &mut record)?;
+        let (schema, access) = visible_schema(&*resource, &user).await?;
+        hide_fields(&access, &mut record);
+        let labels = option_labels(&panel, &user, &*resource, &schema, &record, Operation::Edit).await?;
+        let urls = file_urls(resource.form_fields(), &record, can_view).await?;
+        Ok(schema::props::RecordModal {
+            record: Some(serde_json::from_value(record)?),
+            option_labels: serde_json::from_value(Value::Object(labels))?,
+            file_urls: serde_json::from_value(Value::Object(urls))?,
+            locked_form: locked_form.map(|(form, _)| form),
+        })
+    };
+    if opens {
+        inertia::lazy(modal)
+    } else {
+        inertia::optional(modal)
+    }
+}
+
 /// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
 /// which lists no records, however the table pages.
 async fn tab_counts<U: PanelUser>(
@@ -312,27 +417,44 @@ pub async fn create<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = Arc::clone(panel.find(&slug)?);
+    create_page(&panel, user, resource, &request).await
+}
+
+/// `resource`'s create page for `user`, as [`create`] describes it.
+async fn create_page<U: PanelUser>(
+    panel: &Panel<U>,
+    user: U,
+    resource: Arc<dyn Resource<U>>,
+    request: &Request,
+) -> laravel::Result<Page> {
+    // A simple resource creates its records in its list's modal.
+    if resource.is_simple() {
+        return Err(laravel::abort(404));
+    }
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
     let form = resource.create_form_for(&user, fill).await?;
-    let (schema, access, schema_prop) = once_schema(with_form(&*resource, &user, form).await?)?;
+    let (schema, access, schema_prop) = once_schema(panel, &*resource, with_form(&*resource, &user, form).await?)?;
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
+    let heading = heading_prop(&user, &resource, HeadingPage::Create);
+    let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, true);
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
-    Ok(inertia::render(
-        PageComponent::ResourcesCreate,
-        props! {
-            resource => schema_prop,
-            optionLabels => option_labels,
-            formActions => form_actions,
-            headerActions => header_actions,
-            actionStates => action_states,
-        },
-    )
-    .without_ssr())
+    let mut props = props! {
+        resource => schema_prop,
+        optionLabels => option_labels,
+        formActions => form_actions,
+        headerActions => header_actions,
+        actionStates => action_states,
+        heading => heading,
+    };
+    if let Some(items) = cluster_navigation {
+        props.insert("subNavigation", items);
+    }
+    Ok(inertia::render(PageComponent::ResourcesCreate, props).without_ssr())
 }
 
 /// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
@@ -354,19 +476,34 @@ pub async fn store<U: PanelUser>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
-    let related = panel.related_resources(&**resource);
-    let stored = resource
-        .store(&user, input, &related, panel.database_transactions)
-        .await;
+    store_record(&panel, &user, &**resource, query, input).await
+}
+
+/// Creates a record of `resource` from `input`, as [`store`] describes it, then goes to its page
+/// under the resource's slug.
+async fn store_record<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    query: StoreQuery,
+    input: Map<String, Value>,
+) -> laravel::Result<Response> {
+    let slug = resource.slug();
+    let related = panel.related_resources(resource);
+    let stored = resource.store(user, input, &related, panel.database_transactions).await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
-    let toast = |saved: &SavedRecord| saved_toast(&panel, &**resource, saved, "resources.notifications.created");
-    respond_with(&panel, stored, toast, |saved| {
+    let toast = |saved: &SavedRecord| saved_toast(panel, resource, saved, "resources.notifications.created");
+    // A simple resource's modal saved from the list, which it goes back to, or creates another in.
+    if resource.is_simple() {
+        return respond_with(panel, stored, toast, |_| Redirect::back());
+    }
+    respond_with(panel, stored, toast, |saved| {
         Redirect::to(match (query.another, saved.redirect.clone()) {
             (true, _) => panel.url(&format!("/{slug}/create")),
             (false, Some(redirect)) => redirect,
-            (false, None) => saved_url(&panel, &slug, &saved, panel.create_page_redirect),
+            (false, None) => saved_url(panel, slug, &saved, panel.create_page_redirect),
         })
     })
 }
@@ -416,6 +553,10 @@ async fn record_page<U: PanelUser>(
     record: FormRecord,
     operation: Operation,
 ) -> laravel::Result<Page> {
+    // A simple resource edits its records in its list's modal.
+    if operation == Operation::Edit && resource.is_simple() {
+        return Err(laravel::abort(404));
+    }
     let FormRecord {
         mut record,
         entry_urls,
@@ -433,7 +574,7 @@ async fn record_page<U: PanelUser>(
     if infolist.is_some() {
         visible.infolist = infolist;
     }
-    let (schema, access, schema_prop) = once_schema((visible, access))?;
+    let (schema, access, schema_prop) = once_schema(panel, &**resource, (visible, access))?;
     let mut props = Props::new();
     match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
         Some(infolist) => {
@@ -480,6 +621,32 @@ async fn record_page<U: PanelUser>(
         RecordPage::Edit => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
     let widgets = resource_props(panel, user, &**resource, location, query_string).await?;
+    if !resource.sub_navigation().is_empty() {
+        let active = match page {
+            RecordPage::View => ActivePage::View,
+            RecordPage::Edit => ActivePage::Edit,
+        };
+        let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
+        let items = inertia::lazy(async move || {
+            let owner = resource.owner(&user, &key, page).await?;
+            sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
+        });
+        props = props.with("subNavigation", items);
+    } else if let Some(items) = cluster_navigation_prop(panel, user, resource, true) {
+        props = props.with("subNavigation", items);
+    }
+    if resource.has_record_headings() {
+        let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());
+        let heading = inertia::lazy(async move || {
+            let owner = resource.owner(&user, &key, page).await?;
+            let page = match page {
+                RecordPage::View => HeadingPage::View(owner.record()),
+                RecordPage::Edit => HeadingPage::Edit(owner.record()),
+            };
+            resource.page_heading(&user, page).await
+        });
+        props = props.with("heading", heading);
+    }
     let props = props
         .with("resource", schema_prop)
         .with("record", record)
@@ -608,20 +775,27 @@ pub(super) async fn refuse_read_only<U: PanelUser>(
 
 /// The resource's [`visible_schema`] for `user`, with what they may do with its fields, and the
 /// schema as a `once` prop (see [`once_schema`]).
-async fn page_schema<U: PanelUser>(
+pub(super) async fn page_schema<U: PanelUser>(
+    panel: &Panel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
-    once_schema(visible_schema(&**resource, user).await?)
+    once_schema(panel, &**resource, visible_schema(&**resource, user).await?)
 }
 
 /// The schema, with what the user may do with its fields, and the schema as a `once` prop that the
 /// browser keeps from page to page, under a key that tells apart what each user may see in each
 /// locale with no query: a hash of the visible schema. The list, the create and the record pages
-/// send the same schema, so that a visit between them sends it once.
-fn once_schema(
-    (schema, access): (schema::Resource, FieldAccess),
+/// send the same schema, so that a visit between them sends it once. The breadcrumbs of a resource
+/// of a cluster start with the cluster's.
+fn once_schema<U: PanelUser>(
+    panel: &Panel<U>,
+    resource: &dyn Resource<U>,
+    (mut schema, access): (schema::Resource, FieldAccess),
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
+    if let Some(cluster) = resource.cluster() {
+        schema.breadcrumbs.insert(0, cluster.breadcrumb(panel));
+    }
     let mut hasher = DefaultHasher::new();
     serde_json::to_string(&schema)?.hash(&mut hasher);
     let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());
@@ -779,10 +953,24 @@ pub async fn update<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
     Query(query): Query<UpdateQuery>,
-    Json(mut input): Json<Map<String, Value>>,
+    Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
-    let related = panel.related_resources(&**resource);
+    update_record(&panel, &user, &**resource, &key, query, input).await
+}
+
+/// Updates the record of `resource` whose route key is `key` from `input`, as [`update`] describes
+/// it, then goes to its page under the resource's slug.
+async fn update_record<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    key: &str,
+    query: UpdateQuery,
+    mut input: Map<String, Value>,
+) -> laravel::Result<Response> {
+    let slug = resource.slug();
+    let related = panel.related_resources(resource);
     if query.section {
         save_alone(input.keys().cloned().collect());
     }
@@ -790,19 +978,19 @@ pub async fn update<U: PanelUser>(
         // Validating isn't saving, so a save since the page opened is no conflict yet.
         input.remove("version");
         let updated = resource
-            .update(&user, &key, input, &related, panel.database_transactions)
+            .update(user, key, input, &related, panel.database_transactions)
             .await;
         return precognition::respond(updated);
     }
     let updated = resource
-        .update(&user, &key, input, &related, panel.database_transactions)
+        .update(user, key, input, &related, panel.database_transactions)
         .await;
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
     // version or location change, and any other status that isn't a page opens its error modal.
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
         Ok(Update::Conflict(mut conflict)) => {
-            resource.form_for(&user).await?.1.hide_in(&mut conflict.theirs);
+            resource.form_for(user).await?.1.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
         }
@@ -810,13 +998,16 @@ pub async fn update<U: PanelUser>(
     };
     let toast = |saved: &SavedRecord| match query.autosave {
         true => None,
-        false => saved_toast(&panel, &**resource, saved, "resources.notifications.saved"),
+        false => saved_toast(panel, resource, saved, "resources.notifications.saved"),
     };
-    respond_with(&panel, saved, toast, |saved| {
+    if resource.is_simple() {
+        return respond_with(panel, saved, toast, |_| Redirect::back());
+    }
+    respond_with(panel, saved, toast, |saved| {
         Redirect::to(match (query.section || query.autosave, saved.redirect.clone()) {
-            (true, _) => saved_url(&panel, &slug, &saved, RedirectPage::Edit),
+            (true, _) => saved_url(panel, slug, &saved, RedirectPage::Edit),
             (false, Some(redirect)) => redirect,
-            (false, None) => saved_url(&panel, &slug, &saved, panel.edit_page_redirect),
+            (false, None) => saved_url(panel, slug, &saved, panel.edit_page_redirect),
         })
     })
 }
@@ -939,6 +1130,150 @@ pub(super) fn respond_with<U: PanelUser, T>(
     }
     toast.send()?;
     Ok(Redirect::back().into_response())
+}
+
+/// The pages of a nested resource, under a parent record: `{panel}/{resource}/{key}/{page}`, its list,
+/// which [`relation_pages::show`](super::relation_pages::show) routes to, and the create, edit and
+/// View pages and the writes below it.
+///
+/// Each request finds the parent record as its View page does, in the user's query scope of the
+/// parent's resource and under its policy's `view`, then binds the nested resource to it, whose
+/// reads and writes reach the parent record's related records alone: a record of another parent is a
+/// `404`, as an unknown one is.
+pub mod nested {
+    use super::*;
+    use crate::relation_manager::Owner;
+    use crate::resource::ParentRecord;
+
+    /// The nested resource `nested` bound to `owner`, the record of `parent` whose route key is
+    /// `key`, which its resource found and authorized.
+    pub(crate) fn nest<U: PanelUser>(
+        panel: &Panel<U>,
+        parent: &dyn Resource<U>,
+        key: &str,
+        nested: &Arc<dyn Resource<U>>,
+        owner: Owner,
+    ) -> laravel::Result<Arc<dyn Resource<U>>> {
+        crate::resource::bind_parent(nested.slug(), key);
+        let path = format!("{}/{}", parent.slug(), key_segment(key));
+        let cluster = parent.cluster().map(|cluster| cluster.breadcrumb(panel));
+        let breadcrumbs = cluster.into_iter().chain([
+            schema::Breadcrumb {
+                title: parent.navigation_label().to_owned(),
+                url: Some(panel.url(&format!("/{}", parent.slug()))),
+            },
+            schema::Breadcrumb {
+                title: parent.record_title(owner.record())?,
+                url: Some(panel.url(&format!("/{path}"))),
+            },
+        ]);
+        Arc::clone(nested).nest(ParentRecord {
+            record: owner,
+            path,
+            breadcrumbs: breadcrumbs.collect(),
+        })
+    }
+
+    /// The resource at `page` nested under the record of the resource at `slug` whose route key is
+    /// `key`, bound to that record.
+    async fn bound<U: PanelUser>(
+        panel: &Panel<U>,
+        user: &U,
+        slug: &str,
+        key: &str,
+        page: &str,
+    ) -> laravel::Result<Arc<dyn Resource<U>>> {
+        let parent = panel.find(slug)?;
+        let nested = panel.find_nested(&**parent, page).ok_or_else(|| laravel::abort(404))?;
+        let owner = parent.owner(user, key, RecordPage::View).await?;
+        nest(panel, &**parent, key, nested, owner)
+    }
+
+    /// The nested resource's list under its parent record, with the parent record's sub-navigation.
+    pub(crate) async fn index<U: PanelUser>(
+        panel: &Panel<U>,
+        user: U,
+        nested: Arc<dyn Resource<U>>,
+        request: &Request,
+        sub_navigation: Vec<schema::SubNavigationItem>,
+    ) -> laravel::Result<Response> {
+        list(panel, user, nested, request, sub_navigation).await
+    }
+
+    /// The nested resource's create page, `GET {panel}/{resource}/{key}/{page}/create`.
+    pub async fn create<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, page)): Params<(String, String, String)>,
+        request: Request,
+    ) -> laravel::Result<Page> {
+        let nested = bound(&panel, &user, &slug, &key, &page).await?;
+        create_page(&panel, user, nested, &request).await
+    }
+
+    /// Creates a record of the nested resource under its parent record, `POST
+    /// {panel}/{resource}/{key}/{page}`, whose relation to the parent the create fills in.
+    pub async fn store<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, page)): Params<(String, String, String)>,
+        Query(query): Query<StoreQuery>,
+        Json(input): Json<Map<String, Value>>,
+    ) -> laravel::Result<Response> {
+        let nested = bound(&panel, &user, &slug, &key, &page).await?;
+        store_record(&panel, &user, &*nested, query, input).await
+    }
+
+    /// The View page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}`.
+    pub async fn show<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, page, record)): Params<(String, String, String, String)>,
+        request: Request,
+    ) -> laravel::Result<Page> {
+        let nested = bound(&panel, &user, &slug, &key, &page).await?;
+        let shown = nested
+            .view_record(&user, &record, &panel.entry_resources(&*nested))
+            .await?;
+        record_page(&panel, &user, &nested, &record, &request, shown, Operation::View).await
+    }
+
+    /// The edit page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}/edit`.
+    pub async fn edit<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, page, record)): Params<(String, String, String, String)>,
+        request: Request,
+    ) -> laravel::Result<Page> {
+        let nested = bound(&panel, &user, &slug, &key, &page).await?;
+        let edited = nested.edit_record(&user, &record).await?;
+        record_page(&panel, &user, &nested, &record, &request, edited, Operation::Edit).await
+    }
+
+    /// Updates a record of the nested resource, `PATCH {panel}/{resource}/{key}/{page}/{record}`.
+    pub async fn update<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, page, record)): Params<(String, String, String, String)>,
+        Query(query): Query<UpdateQuery>,
+        Json(input): Json<Map<String, Value>>,
+    ) -> laravel::Result<Response> {
+        let nested = bound(&panel, &user, &slug, &key, &page).await?;
+        update_record(&panel, &user, &*nested, &record, query, input).await
+    }
+
+    /// Runs a record action on a record of the nested resource,
+    /// `POST {panel}/{resource}/{key}/{page}/{record}/actions/{action}`, as
+    /// [`action_runs::store`](super::action_runs::store) runs one.
+    pub async fn run_action<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, page, record, action)): Params<(String, String, String, String, String)>,
+        request: Request,
+    ) -> laravel::Result<Response> {
+        let nested = bound(&panel, &user, &slug, &key, &page).await?;
+        action_runs::run(&panel, &user, &nested, record, action, request).await
+    }
 }
 
 #[cfg(test)]
