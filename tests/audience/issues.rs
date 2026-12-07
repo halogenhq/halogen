@@ -1,6 +1,7 @@
 //! The newsletter's issues: a wizard whose steps the server validates over Precognition on the
 //! resource's own `store` and `update` routes (D29), a builder of heading, story and sponsor blocks,
-//! the editor's note, which greets each reader through its merge tags, the test send, and the send from
+//! whose stories pick the magazine's posts and whose one sponsor at most uploads its logo, the
+//! editor's note, which greets each reader through its merge tags, the test send, and the send from
 //! the View page.
 
 use app::admin::actions::{SendIssue, SendTestIssue};
@@ -13,14 +14,16 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Resource, Status};
 use laravel::db::Json;
+use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};
 use laravel::model::create;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Map, Value, json};
 
-use crate::support::staff;
+use crate::support::{draft, staff};
 
 fn heading(content: &str) -> IssueSection {
     IssueSection::Heading(HeadingBlock {
@@ -30,6 +33,7 @@ fn heading(content: &str) -> IssueSection {
 
 fn story(title: &str) -> IssueSection {
     IssueSection::Story(StoryBlock {
+        post_id: None,
         title: title.into(),
         summary: "What happened, in two lines.".into(),
         url: "https://theforge.example/posts/1".into(),
@@ -260,6 +264,11 @@ async fn the_builder_describes_each_block_to_the_page(app: Application) -> larav
         (&sections["maxItems"], &sections["cloneable"], &sections["collapsed"]),
         (&json!(20), &json!(true), &json!(true))
     );
+    assert_eq!(
+        (&sections["addBetween"], &sections["requiresDeleteConfirmation"]),
+        (&json!(true), &json!(true)),
+        "a late story goes in between two sections, and a written one is deleted once confirmed"
+    );
     let blocks: Vec<_> = sections["blocks"]
         .as_array()
         .unwrap()
@@ -270,6 +279,18 @@ async fn the_builder_describes_each_block_to_the_page(app: Application) -> larav
         blocks,
         [("heading", "Heading"), ("story", "Story"), ("sponsor", "Sponsor")]
     );
+    let icons: Vec<_> = sections["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|block| &block["icon"])
+        .collect();
+    assert_eq!(
+        icons,
+        [&json!("heading-2"), &json!("newspaper"), &json!("badge-dollar-sign")]
+    );
+    assert_eq!(sections["blockIcons"], json!(true));
+    assert_eq!(sections["blocks"][2]["maxItems"], json!(1));
     assert_eq!(sections["blocks"][0]["children"][0]["hiddenLabel"], json!(true));
     let story_fields: Vec<_> = sections["blocks"][1]["children"]
         .as_array()
@@ -277,7 +298,11 @@ async fn the_builder_describes_each_block_to_the_page(app: Application) -> larav
         .iter()
         .map(|child| child["name"].as_str().unwrap())
         .collect();
-    assert_eq!(story_fields, ["title", "summary", "url"]);
+    assert_eq!(story_fields, ["post_id", "title", "summary", "url"]);
+    assert_eq!(
+        sections["blocks"][1]["children"][0]["relationship"]["titleAttribute"],
+        "title"
+    );
     Ok(())
 }
 
@@ -357,6 +382,129 @@ async fn each_block_is_validated_with_its_type_form_and_its_errors_name_it(app: 
         json!(["The name field is required."])
     );
     assert_eq!(Issue::query().count().await?, 0, "nothing is written");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&staff(Role::Author).await?, "Ownership in practice").await?;
+    draft(&editor, "Lifetimes, gently").await?;
+
+    // The story's select searches the posts under the block field's path.
+    let options = app
+        .halogen()
+        .search("Ownership")
+        .options::<IssueResource>("sections.story.post_id")
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(
+        options,
+        json!([{ "value": post.id.to_string(), "label": "Ownership in practice" }])
+    );
+
+    let mut chosen = story("Ownership in practice");
+    if let IssueSection::Story(block) = &mut chosen {
+        block.post_id = Some(post.id);
+    }
+    app.halogen()
+        .store::<IssueResource>(
+            FormData::new()
+                .set(Issue::number, 14)
+                .set(Issue::subject, "Ownership")
+                .set(Issue::sections, Json(vec![chosen.clone(), story("Rust 1.92")])),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    let saved = Issue::first_where(Issue::number.eq(14)).await?.expect("created");
+    assert_eq!(saved.sections.0, [chosen, story("Rust 1.92")]);
+
+    // The edit page labels the posts that the stories chose, under the same path.
+    app.halogen()
+        .edit::<IssueResource>(saved.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals(
+            "optionLabels",
+            json!({ "sections.story.post_id": [{ "value": post.id.to_string(), "label": "Ownership in practice" }] }),
+        );
+
+    // A story names a post that exists.
+    let invalid = app
+        .halogen()
+        .store_raw::<IssueResource>(issue(
+            15,
+            json!([
+                { "type": "heading", "data": { "content": "This week" } },
+                { "type": "story", "data": {
+                    "post_id": post.id + 1_000,
+                    "title": "Gone",
+                    "summary": "What happened, in two lines.",
+                    "url": "https://theforge.example/posts/1",
+                } },
+            ]),
+        ))
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(error_names(&invalid), ["sections.1.data.post_id"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) -> laravel::Result<()> {
+    let public = storage::fake("public")?;
+    let editor = staff(Role::Editor).await?;
+    let sponsor = |logo: Value| {
+        json!({ "type": "sponsor", "data": {
+            "name": "Ferris Hosting",
+            "url": "https://ferris.example",
+            "blurb": "Fast hosting",
+            "logo": logo,
+        } })
+    };
+
+    let twice = app
+        .halogen()
+        .store_raw::<IssueResource>(issue(16, json!([sponsor(Value::Null), sponsor(Value::Null)])))
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(error_names(&twice), ["sections"]);
+    assert_eq!(
+        twice.json()["errors"]["sections"],
+        json!(["The sections field holds at most 1 Sponsor block."])
+    );
+
+    let uploaded = app
+        .post("/admin/uploads")
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .form([("resource", "issues"), ("field", "sections.sponsor.logo")])
+        .attach("file", Attachment::fake_image("ferris.png", 120, 40))
+        .await;
+    uploaded.assert_ok();
+    let logo = uploaded.json()["token"]
+        .as_str()
+        .expect("the upload's token")
+        .to_owned();
+    app.halogen()
+        .store_raw::<IssueResource>(issue(16, json!([heading("This week"), sponsor(json!(logo))])))
+        .acting_as(&editor)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_redirect_contains("/edit");
+    let saved = Issue::first_where(Issue::number.eq(16)).await?.expect("created");
+    let Some(IssueSection::Sponsor(block)) = saved.sections.0.get(1) else {
+        panic!("the sponsor block");
+    };
+    let path = block.logo.clone().expect("the sponsor's logo");
+    assert!(path.starts_with("sponsors/") && path.ends_with(".png"), "{path}");
+    public.assert_exists(&path).await;
     Ok(())
 }
 

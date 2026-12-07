@@ -1,4 +1,5 @@
-use laravel::db::seeder;
+use halogen::schema::props::TableState;
+use laravel::db::{Json, seeder};
 use laravel::model::{IntoRow, create, row};
 use laravel::storage;
 use laravel::str::Str;
@@ -8,7 +9,7 @@ use super::at;
 use super::staff::member;
 use crate::admin::plugins::redirects::RedirectsConfig;
 use crate::models::{
-    Category, Comment, CommentStatus, Post, Redirect, RedirectStatus, Role, Stage, Tag, User, Visibility,
+    Category, Comment, CommentStatus, Post, Redirect, RedirectStatus, Role, SavedView, Stage, Tag, User, Visibility,
 };
 
 /// The sections, parents first: name, parent and accent.
@@ -243,6 +244,37 @@ pub async fn newsroom() -> laravel::Result<()> {
         from_path: "/rss",
         to_path: "/feed",
         status: RedirectStatus::PermanentRedirect,
+    })
+    .await?;
+
+    // The moderator opens the comments on their spam sweep, the newest first and ungrouped, and the
+    // editor shares the week's tutorials, by stage, with the newsroom.
+    let moderator = member("moderator@example.com").await?;
+    create!(SavedView {
+        user_id: moderator.id,
+        panel: "/admin",
+        resource: "comments",
+        name: "My spam sweep",
+        state: Json(TableState {
+            query: "tab=spam&group=".to_owned(),
+            layout: None,
+        }),
+        shared: false,
+        is_default: true,
+    })
+    .await?;
+    let tutorials = id_of("Tutorials").expect("the Tutorials section is seeded");
+    create!(SavedView {
+        user_id: editor.id,
+        panel: "/admin",
+        resource: "posts",
+        name: "This week's tutorials",
+        state: Json(TableState {
+            query: format!("group=stage&filter%5Bcategory%5D={tutorials}"),
+            layout: None,
+        }),
+        shared: true,
+        is_default: false,
     })
     .await?;
 

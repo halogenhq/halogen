@@ -7,6 +7,7 @@ mod issue;
 mod meetup;
 mod post;
 mod redirect;
+mod saved_view;
 mod setting;
 mod subscriber;
 mod tag;
@@ -22,6 +23,7 @@ pub use issue::{HeadingBlock, Issue, IssueFactory, IssuePolicy, IssueSection, Is
 pub use meetup::{Audience, Level, Meetup, MeetupFactory, MeetupKind, MeetupPolicy, Speaker};
 pub use post::{Post, PostFactory, PostPolicy, Stage, Visibility};
 pub use redirect::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
+pub use saved_view::SavedView;
 pub use setting::{Setting, SettingFactory};
 pub use subscriber::{EDITIONS, Subscriber, SubscriberFactory, SubscriberPolicy, SubscriberStatus, SubscriberTag};
 pub use tag::{Tag, TagFactory, TagPolicy};

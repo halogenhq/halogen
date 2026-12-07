@@ -78,8 +78,8 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await pending.getByRole('button', { name: 'Next' }).click();
     await page.waitForURL((url) => url.search.includes('pending-comments'));
     const query = new URL(page.url()).searchParams;
-    expect(query.has('page'), "the table's page keeps out of the page's query").toBe(false);
-    expect(query.get('pending-comments[page]'), "the table's page keeps under its own name").toBe('2');
+    expect(query.has('cursor'), "the table's page keeps out of the page's query").toBe(false);
+    expect(query.get('pending-comments[cursor]'), "the table's page keeps under its own name").toBeTruthy();
 
     const meetup = page.getByRole('region', { name: 'Next meetup' });
     await expect(

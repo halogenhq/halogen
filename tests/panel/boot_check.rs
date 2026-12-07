@@ -14,7 +14,7 @@ use app::models::{Category, CategoryPolicy, Post, PostPolicy, User};
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{Group, Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::{Action, ActionDefinition, ActionResult, Input, Key, KeyBinding, MenuItem, Panel, any_user};
 use halogen_react::React;
@@ -79,7 +79,11 @@ impl CategoryTreeResource {
                 TextColumn::computed("accent", |category: &Category| category.color.clone())
                     .sortable_by([Category::color]),
             ))
-            .cursor_paginate()
+            .groups((
+                Group::new(Category::parent_id),
+                Group::new(Category::name).labels([("News", "News first")]),
+            ))
+            .infinite_scroll()
     }
 }
 
@@ -178,10 +182,14 @@ fn every_misuse_fails_the_boot_in_one_report() {
         "the panel at `/admin` can't boot:
 - UnlabeledCategoryResource has an empty label on the form's `name` (TextInput), the column `slug`: give each a \
          label, as in `.label(\"Title\")`
+- CategoryTreeResource can't group by `parent_id`: a cursor-paginated table can't order by a column that holds \
+         NULL. Remove the group or `infinite_scroll()`
+- CategoryTreeResource can't order its `name` groups by their labels: a cursor-paginated table orders by columns \
+         alone. Remove the group's `labels(..)` or `infinite_scroll()`
 - CategoryTreeResource can't sort by `parent_id`: a cursor-paginated table can't sort by a column that holds NULL. \
-         Remove `sortable()` or `cursor_paginate()`
+         Remove `sortable()` or `infinite_scroll()`
 - CategoryTreeResource can't sort `accent` by `color`: a cursor-paginated table can't sort by a column that holds \
-         NULL. Sort it by columns that hold none, or remove `cursor_paginate()`
+         NULL. Sort it by columns that hold none, or remove `infinite_scroll()`
 - RuledCategoryResource's `rules` checks `parent_id`, which the form has no field for, so the rule never sees a \
          value that the form writes: add the field, or remove the rule
 - PaidPostResource's relationship select of `fee` writes a related record's key in a column that no \

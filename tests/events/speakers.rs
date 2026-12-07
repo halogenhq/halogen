@@ -1,12 +1,16 @@
 //! The Repeater, on a meetup's guest speakers: a JSON list of `Speaker`s, each item validated with
-//! its own form's rules and conditions, and the default cap on the items a save processes.
+//! its own form's rules and conditions, GitHub accounts distinct across the items, headshots that
+//! upload inside an item, and the default cap on the items a save processes.
 
 use app::admin::resources::MeetupResource;
-use app::models::{Meetup, Role, Speaker};
+use app::models::{Meetup, Role, Speaker, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
+use laravel::http::client::Attachment;
 use laravel::model::create;
+use laravel::storage;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
@@ -22,6 +26,7 @@ fn speaker(name: &str) -> Speaker {
         email: None,
         keynote: false,
         github: None,
+        headshot: None,
     }
 }
 
@@ -53,13 +58,29 @@ async fn a_repeater_describes_its_item_form_to_the_page(app: Application) -> lar
         (&speakers["cloneable"], &speakers["collapsible"], &speakers["columns"]),
         (&json!(true), &json!(true), &json!({ "sm": 2 }))
     );
+    assert!(
+        speakers.get("reorderable").is_none(),
+        "the organisers drag the speakers into their running order"
+    );
+    assert_eq!(speakers["itemNumbers"], json!(true));
+    assert_eq!(
+        (
+            &speakers["extraItemActions"][0]["label"],
+            &speakers["extraItemActions"][0]["transform"]
+        ),
+        (&json!("Copy email"), &json!({ "type": "copy", "field": "email" }))
+    );
     let children: Vec<_> = speakers["children"]
         .as_array()
         .unwrap()
         .iter()
         .map(|child| child["name"].as_str().unwrap())
         .collect();
-    assert_eq!(children, ["name", "topic", "minutes", "github", "keynote", "email"]);
+    assert_eq!(
+        children,
+        ["name", "topic", "minutes", "github", "keynote", "email", "headshot"]
+    );
+    assert_eq!(speakers["children"][6]["component"], "FileUpload");
     assert_eq!(speakers["children"][3]["prefix"], "github.com/");
     assert_eq!(
         speakers["children"][5]["requiredWhen"],
@@ -253,5 +274,103 @@ async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -
         .equals("record.speakers.1.values.minutes", 30)
         // A row holds what its cells show, never the speaker's email.
         .missing("record.speakers.0.values.email");
+    Ok(())
+}
+
+#[laravel::test]
+async fn two_speakers_can_not_share_a_github_account(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let invalid = app
+        .halogen()
+        .store_raw::<MeetupResource>(speakers(json!([
+            { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "github": "linh-tran" },
+            { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "github": null },
+            { "name": "Minh", "topic": "Kernels", "minutes": 30, "keynote": false, "github": "" },
+            { "name": "Lan", "topic": "Parsers", "minutes": 30, "keynote": false, "github": "linh-tran" },
+        ])))
+        .acting_as(&moderator)
+        .header("accept", "application/json")
+        .await;
+    // The later speaker holds the duplicate; speakers without an account don't count.
+    assert_eq!(error_names(&invalid), ["speakers.3.github"]);
+    assert_eq!(
+        invalid.json()["errors"]["speakers.3.github"],
+        json!(["The GitHub account field has a duplicate value."])
+    );
+    assert_eq!(Meetup::query().count().await?, 0, "nothing is written");
+    Ok(())
+}
+
+/// Uploads a portrait for the file field at `field` of `resource`'s create form, as `user`.
+async fn portrait(app: &Application, user: &User, resource: &str, field: &str) -> TestResponse {
+    let uploaded = app
+        .post("/admin/uploads")
+        .acting_as(user)
+        .header("accept", "application/json")
+        .form([("resource", resource), ("field", field)])
+        .attach("file", Attachment::fake_image("portrait.png", 64, 64))
+        .await;
+    uploaded.assert_ok();
+    uploaded
+}
+
+fn token(upload: &TestResponse) -> String {
+    upload.json()["token"].as_str().expect("the upload's token").to_owned()
+}
+
+#[laravel::test]
+async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> laravel::Result<()> {
+    let public = storage::fake("public")?;
+    let admin = staff(Role::Admin).await?;
+    let uploaded = portrait(&app, &admin, "meetups", "speakers.headshot").await;
+    let headshot = token(&uploaded);
+    app.halogen()
+        .store_raw::<MeetupResource>(speakers(json!([
+            { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "headshot": headshot },
+            { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "headshot": null },
+        ])))
+        .acting_as(&admin)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_redirect_contains("/edit");
+    let saved = saved("Rust Hanoi").await?;
+    let path = saved.speakers.0[0].headshot.clone().expect("Linh's headshot");
+    assert!(path.starts_with("speakers/") && path.ends_with(".png"), "{path}");
+    public.assert_exists(&path).await;
+    assert_eq!(saved.speakers.0[1].headshot, None);
+
+    // The edit page previews it from its public URL, under the item field's path.
+    let edit = app
+        .halogen()
+        .edit::<MeetupResource>(saved.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    let urls = edit.prop("fileUrls").expect("the files' URLs").clone();
+    let url = urls["speakers.headshot"][path.as_str()]
+        .as_str()
+        .expect("the headshot's URL");
+    assert!(url.ends_with(&path), "{url}");
+
+    // A token uploaded for the items of another list, or a path the record doesn't hold, fills no
+    // headshot.
+    let logo = portrait(&app, &admin, "issues", "sections.sponsor.logo").await;
+    for forged in [token(&logo), "speakers/someone-else.png".to_owned()] {
+        let refused = app
+            .halogen()
+            .update_raw::<MeetupResource>(
+                saved.id,
+                speakers(json!([
+                    { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "headshot": path },
+                    { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "headshot": forged },
+                ])),
+            )
+            .acting_as(&admin)
+            .with_cookies_from(&logo)
+            .header("accept", "application/json")
+            .await;
+        assert_eq!(error_names(&refused), ["speakers.1.headshot"], "{forged}");
+    }
+    assert_eq!(Meetup::find_or_fail(saved.id).await?.speakers.0[1].headshot, None);
     Ok(())
 }

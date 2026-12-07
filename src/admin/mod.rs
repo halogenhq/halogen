@@ -25,7 +25,7 @@ use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
 use self::navigation::Desk;
 use self::resources::PostResource;
-use crate::models::{DatabaseNotification, PostPolicy, User};
+use crate::models::{DatabaseNotification, PostPolicy, SavedView, User};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
@@ -102,6 +102,8 @@ pub fn panel() -> Panel<User> {
             "Images must be under 16 MB: export a smaller one and try again.",
         )
         .database_notifications::<DatabaseNotification>()
+        // Moderators keep their sweeps of the comments, and editors share their slices of the posts with the newsroom.
+        .saved_views::<SavedView>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

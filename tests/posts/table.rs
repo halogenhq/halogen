@@ -1,7 +1,7 @@
 //! The posts table: its columns and their formats, its search, its sorts and its filters.
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Comment, Post, Stage, User};
+use app::models::{Category, Comment, Post, Role, Stage, User};
 use halogen::form::OPTIONS_LIMIT;
 use halogen::table::EMPTY_OPTION;
 use halogen::testing::prelude::*;
@@ -288,7 +288,18 @@ async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()>
     let index = index(&app, &editor).await;
     index
         .equals("resource.table.filtersLayout", "aboveContent")
-        .equals("resource.table.filtersFormColumns", json!({ "sm": 2, "lg": 3 }))
+        .equals(
+            "resource.table.filtersFormSchema.0",
+            json!({
+                "kind": "grid",
+                "columns": { "sm": 2, "lg": 3, "xl": 6 },
+                "filters": ["published", "cover", "stage", "user", "category", "mine"],
+            }),
+        )
+        .equals(
+            "resource.table.filtersFormSchema.1.filters",
+            json!(["has_comments", "reading_time"]),
+        )
         .assert_table_filter_exists("published")
         .assert_table_filter_exists("mine");
     assert_eq!(
@@ -311,6 +322,58 @@ async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()>
         filter(&index, "mine"),
         &json!({ "component": "QueryFilter", "name": "mine", "label": "My posts", "toggle": true })
     );
+    Ok(())
+}
+
+/// The reading time's form takes the shortest and the longest read, which its method receives
+/// validated, and each bound shows as a chip that clears it alone.
+#[laravel::test]
+async fn the_reading_time_filter_keeps_the_posts_read_in_its_minutes(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let quick = create!(Post::factory() { user: &editor, reading_time: Some(3) }).await?;
+    let usual = create!(Post::factory() { user: &editor, reading_time: Some(8) }).await?;
+    let long = create!(Post::factory() { user: &editor, reading_time: Some(25) }).await?;
+    let list = |value: Value| {
+        app.halogen()
+            .filter_named("reading_time", value)
+            .index::<PostResource>()
+            .acting_as(&editor)
+    };
+
+    let index = index(&app, &editor).await;
+    let form = &filter(&index, "reading_time")["form"];
+    assert_eq!(
+        (
+            &form["columns"],
+            &form["components"][0]["name"],
+            &form["components"][1]["minValue"]
+        ),
+        (&json!({ "sm": 2 }), &json!("min"), &json!(1))
+    );
+
+    list(json!({ "min": 5, "max": 10 }))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([usual.id])
+        .assert_can_not_see_table_records([quick.id, long.id])
+        .equals(
+            "filterIndicators.reading_time",
+            json!([
+                { "label": "Reads in 5 min or more", "removable": true, "field": "min" },
+                { "label": "Reads in 10 min or less", "removable": true, "field": "max" },
+            ]),
+        );
+    list(json!({ "max": 5 }))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([quick.id])
+        .assert_can_not_see_table_records([usual.id, long.id]);
+    // A value that the form's rules refuse leaves the list unfiltered, without a chip.
+    list(json!({ "min": 0 }))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([quick.id, usual.id, long.id])
+        .missing("filterIndicators.reading_time");
     Ok(())
 }
 
@@ -638,12 +701,14 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("query.sort", Value::Null)
-        .equals("query.descending", false)
+        .equals(
+            "query.sort",
+            json!([{ "name": "stage", "descending": false }, { "name": "published_at", "descending": true }]),
+        )
         .equals("query.perPage", 10)
         .equals("query.page", 2)
         .equals("records.current_page", 2)
-        .equals("query.filters", json!({}));
+        .equals("query.filters", json!({ "tab": "all" }));
     // What the list does apply comes back as it was asked.
     app.halogen()
         .query([("sort", "-title"), ("per_page", "25"), ("search", "the")])
@@ -651,9 +716,186 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals("query.sort", "title")
-        .equals("query.descending", true)
+        .equals("query.sort", json!([{ "name": "title", "descending": true }]))
         .equals("query.perPage", 25)
         .equals("query.search", "the");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().role(Role::Editor).create().await?;
+    for (title, stage) in [
+        ("Ready one", Stage::Ready),
+        ("Pitch one", Stage::Pitch),
+        ("Draft one", Stage::Draft),
+        ("Review one", Stage::InReview),
+        ("Pitch two", Stage::Pitch),
+    ] {
+        create!(Post::factory() { user: &editor, title: title, stage: stage }).await?;
+    }
+    let grouped = |page: &'static str| {
+        app.halogen()
+            .query([("group", "stage"), ("sort", "title"), ("per_page", "5"), ("page", page)])
+            .index::<PostResource>()
+            .acting_as(&editor)
+    };
+
+    let page = grouped("1").await.assert_halogen();
+    page.equals(
+        "resource.table.groups",
+        json!([{ "name": "stage", "label": "Stage", "collapsible": true }]),
+    )
+    .equals("query.group", json!({ "name": "stage", "descending": false }))
+    .equals(
+        "groups",
+        json!([
+            { "key": "pitch", "title": "Pitch", "start": 0, "count": 2 },
+            { "key": "draft", "title": "Draft", "start": 2, "count": 1 },
+            { "key": "in_review", "title": "In review", "start": 3, "count": 1 },
+            { "key": "ready", "title": "Ready", "start": 4, "count": 1 },
+        ]),
+    );
+    // The group orders first, then the sort within each group.
+    assert_eq!(
+        titles(&page),
+        ["Pitch one", "Pitch two", "Draft one", "Review one", "Ready one"]
+    );
+
+    // A group's rows stay together across pages, from the highest stage down too.
+    for n in 0..6 {
+        create!(Post::factory() { user: &editor, title: format!("Pitch {n}"), stage: Stage::Pitch }).await?;
+    }
+    let order = ["pitch", "draft", "in_review", "ready"];
+    let mut stages = Vec::new();
+    for page in ["1", "2"] {
+        let page = app
+            .halogen()
+            .query([("group", "-stage"), ("page", page)])
+            .index::<PostResource>()
+            .acting_as(&editor)
+            .await
+            .assert_halogen();
+        for row in page
+            .prop("records.data")
+            .and_then(Value::as_array)
+            .expect("the list's rows")
+        {
+            stages.push(order.iter().position(|stage| row["stage"] == *stage).expect("a stage"));
+        }
+    }
+    assert_eq!(stages.len(), 11);
+    assert!(
+        stages.is_sorted_by(|a, b| a >= b),
+        "each stage's posts together: {stages:?}"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().role(Role::Editor).create().await?;
+    let now = Timestamp::now();
+    for (title, stage, published_at) in [
+        ("Older ready", Stage::Ready, Some(now - 48.hours())),
+        ("Newer ready", Stage::Ready, Some(now - 24.hours())),
+        ("A draft", Stage::Draft, None),
+    ] {
+        create!(Post::factory() { user: &editor, title: title, stage: stage, published_at: published_at }).await?;
+    }
+
+    let page = app
+        .halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    page.equals(
+        "resource.table.defaultSortThen",
+        json!([{ "column": "published_at", "descending": true }]),
+    );
+    assert_eq!(titles(&page), ["A draft", "Newer ready", "Older ready"]);
+
+    // Every level of a multi-sort is whitelisted: an unknown one is dropped, the others kept.
+    let page = app
+        .halogen()
+        .query([("sort", "-password,-stage,title")])
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    page.equals(
+        "query.sort",
+        json!([{ "name": "stage", "descending": true }, { "name": "title", "descending": false }]),
+    );
+    assert_eq!(titles(&page), ["Newer ready", "Older ready", "A draft"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().role(Role::Editor).create().await?;
+    let unclaimed = create!(Post::factory() { user: &editor, title: "Unclaimed", stage: Stage::InReview }).await?;
+    create!(Post::factory() { user: &editor, title: "Claimed", stage: Stage::InReview, reviewer_id: Some(editor.id) })
+        .await?;
+    let scheduled = create!(Post::factory() {
+        user: &editor,
+        title: "Tomorrow",
+        stage: Stage::Ready,
+        published_at: Some(Timestamp::now() + 24.hours()),
+    })
+    .await?;
+    create!(Post::factory() { user: &editor, title: "Yesterday", stage: Stage::Ready, published_at: Some(Timestamp::now() - 24.hours()) }).await?;
+
+    let tab = |name: &'static str| {
+        app.halogen()
+            .query([("tab", name)])
+            .index::<PostResource>()
+            .acting_as(&editor)
+    };
+    tab("needs_review")
+        .await
+        .assert_halogen()
+        .equals("resource.table.tabs.1.badgeColor", "warning")
+        .assert_can_see_table_records([unclaimed.id])
+        .assert_count_table_records(1);
+    tab("scheduled")
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([scheduled.id])
+        .assert_count_table_records(1);
+    tab("all")
+        .await
+        .assert_halogen()
+        .deferred("default", &["tabCounts"])
+        .load_deferred_props()
+        .await
+        .equals("tabCounts", json!({ "needs_review": 1, "scheduled": 1 }));
+    Ok(())
+}
+
+#[laravel::test]
+async fn has_comments_keeps_the_posts_that_readers_answered_or_the_others(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().role(Role::Editor).create().await?;
+    let answered = create!(Post::factory() { user: &editor, title: "Answered" }).await?;
+    pending_comment(&answered).await?;
+    let quiet = create!(Post::factory() { user: &editor, title: "Quiet" }).await?;
+
+    for (value, kept) in [("1", answered.id), ("0", quiet.id)] {
+        app.halogen()
+            .query([("filter[has_comments]", value)])
+            .index::<PostResource>()
+            .acting_as(&editor)
+            .await
+            .assert_halogen()
+            .assert_can_see_table_records([kept])
+            .assert_count_table_records(1);
+    }
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(2);
     Ok(())
 }

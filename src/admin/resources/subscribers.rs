@@ -3,7 +3,10 @@ use halogen::entries::{Infolist, TextEntry};
 use halogen::export::{ExportAction, ExportBulkAction, ExportFormat};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{
+    DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SelectConstraint, SelectFilter, Table,
+    TernaryFilter, TextColumn, TextConstraint,
+};
 use halogen::widgets::Widgets;
 use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
 use laravel::mail::{self, Message};
@@ -18,6 +21,9 @@ use crate::models::{EDITIONS, Subscriber, SubscriberPolicy, SubscriberStatus, Us
 
 /// The languages the newsletter is written in.
 const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
+
+/// Where readers subscribe from: the website's form, the panel, and the imported sign-up sheets.
+const SOURCES: [(&str, &str); 3] = [("website", "Website"), ("panel", "Panel"), ("import", "Import")];
 
 /// What the create form asks besides the reader's columns.
 #[derive(halogen::Input, Serialize, Deserialize)]
@@ -147,15 +153,26 @@ impl SubscriberResource {
     /// first name and the address, which every reader has, rather than the last name, which some
     /// lack. Staff search it by readers' email addresses, which the browser doesn't keep once they
     /// leave the list. Its rows are striped, which keeps the eye on one reader across the row.
+    ///
+    /// The filters sit in a sidebar beside the list, which the team collapses to read wide rows. A
+    /// sponsor's report or a cleanup starts from a segment that the query builder puts together, such
+    /// as the readers who subscribed from an import last year and never confirmed. The team sets
+    /// several filters before looking at the list, so the list waits for Apply. The status and the
+    /// segment always show, and the others as the team adds them.
     fn table(table: Table<Subscriber>) -> Table<Subscriber> {
         table
             .columns((
-                TextColumn::new(Subscriber::email).sortable().searchable(),
+                // A bounced address or a reader who wrote in is looked up by the address alone, and by
+                // name apart from it.
+                TextColumn::new(Subscriber::email).sortable().searchable_individually(),
                 TextColumn::computed("name", |subscriber: &Subscriber| match &subscriber.last_name {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),
                 })
-                .sortable_by([Subscriber::first_name, Subscriber::email]),
+                .sortable_by([Subscriber::first_name, Subscriber::email])
+                .searchable_by([Subscriber::first_name])
+                .searchable_by([Subscriber::last_name])
+                .searchable_individually(),
                 TextColumn::new(Subscriber::status)
                     .badge()
                     .labels(SubscriberStatus::options())
@@ -165,23 +182,46 @@ impl SubscriberResource {
                     .date()
                     .sortable(),
             ))
-            .searchable((Subscriber::first_name, Subscriber::last_name))
             .filters((
                 SelectFilter::new(Subscriber::status)
                     .options(SubscriberStatus::options())
-                    .default(SubscriberStatus::Subscribed),
+                    .default(SubscriberStatus::Subscribed)
+                    .always_on(),
                 TernaryFilter::new(Subscriber::confirmed_at)
                     .label("Confirmed")
                     .default(true),
                 DateFilter::new(Subscriber::created_at).label("Subscribed"),
+                QueryBuilder::new().label("Segment").always_on().constraints((
+                    TextConstraint::new(Subscriber::email),
+                    TextConstraint::new(Subscriber::first_name),
+                    TextConstraint::new(Subscriber::last_name),
+                    SelectConstraint::new(Subscriber::status).options(SubscriberStatus::options()),
+                    SelectConstraint::new(Subscriber::locale)
+                        .label("Language")
+                        .options(LOCALES),
+                    SelectConstraint::new(Subscriber::source)
+                        .label("Subscribed from")
+                        .options(SOURCES),
+                    DateConstraint::new(Subscriber::created_at).label("Subscribed"),
+                    DateConstraint::new(Subscriber::confirmed_at).label("Confirmed"),
+                )),
             ))
-            .filters_layout(FiltersLayout::Dropdown)
+            .filters_layout(FiltersLayout::BeforeContentCollapsible)
+            .defer_filters()
+            .filters_form_schema((
+                FiltersSection::new("Subscription").filters(["status", "confirmed_at", "created_at"]),
+                FiltersSection::new("Segment")
+                    .description("Readers who match every rule, or any rule of an Or group.")
+                    .collapsible()
+                    .filters(["builder"]),
+            ))
             .striped()
-            .cursor_paginate()
-            .select_current_page_only()
+            .extreme_pagination_links()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
+            // A search names a reader by their email, which neither the browser nor a saved view keeps.
             .without_query_persistence()
+            .without_saved_views()
     }
 
     /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports,

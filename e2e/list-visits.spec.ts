@@ -38,8 +38,8 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
             expect.stringMatching(new RegExp(`^/vendor/halogen-${renderer}/assets/icons/newspaper-[\\w-]+\\.js$`)),
         );
 
-    // A search keystroke reloads only the records, their abilities, URLs, actions and versions, the query, and the
-    // header widget, which follows the list's search.
+    // A search keystroke reloads only the records, their groups, abilities, URLs, actions and versions, the filters'
+    // indicators, the query, and the header widget, which follows the list's search.
     await page.goto('/admin/posts');
     await page.getByLabel('Search').waitFor();
     const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
@@ -48,7 +48,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     const headers = request.headers();
     expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
     expect(headers['x-inertia-partial-data'], 'the search asks for the table and the widget alone').toBe(
-        'records,can,recordUrls,recordActions,bulkActions,recordVersions,query,widget:posts-per-week',
+        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,filterIndicators,query,widget:posts-per-week',
     );
     const { props } = await (await request.response())!.json();
     expect(Object.keys(props), 'the search response holds the records and the query').toEqual(
@@ -97,12 +97,14 @@ test("a list returns to the user's last search, which a logout forgets for the n
 
     // Subscribers are searched by their email addresses, which the browser never keeps.
     await page.goto('/admin/subscribers?search=example.net');
-    await page.getByLabel('Search').waitFor();
+    await page.getByLabel('Search', { exact: true }).waitFor();
     await sidebarLink(page, 'Dashboard').click();
     await page.waitForURL('/admin');
     await sidebarLink(page, 'Subscribers').click();
     await page.waitForURL('/admin/subscribers');
-    await expect(page.getByLabel('Search'), 'the subscribers list forgets its search').toHaveValue('');
+    await expect(page.getByLabel('Search', { exact: true }), 'the subscribers list forgets its search').toHaveValue(
+        '',
+    );
 
     await page.getByRole('button', { name: 'Linh Tran' }).click();
     await page.getByRole('menuitem', { name: 'Log out' }).click();

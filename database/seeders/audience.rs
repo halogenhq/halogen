@@ -149,11 +149,13 @@ fn sections(subject: &str) -> Vec<IssueSection> {
             content: subject.to_owned(),
         }),
         IssueSection::Story(StoryBlock {
+            post_id: None,
             title: format!("{subject}: the full story"),
             summary: "The week's lead story, from the magazine.".to_owned(),
             url: "https://theforge.example/posts".to_owned(),
         }),
         IssueSection::Story(StoryBlock {
+            post_id: None,
             title: "From the community".to_owned(),
             summary: "What readers built, asked and shared.".to_owned(),
             url: "https://theforge.example/community".to_owned(),
@@ -162,6 +164,7 @@ fn sections(subject: &str) -> Vec<IssueSection> {
             name: "Anvil Cloud".to_owned(),
             url: "https://anvil.example".to_owned(),
             blurb: "Hosting for teams who ship on Fridays.".to_owned(),
+            logo: None,
         }),
     ]
 }

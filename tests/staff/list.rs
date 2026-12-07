@@ -58,13 +58,14 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .equals("resource.pluralModelLabel", "staff")
         .assert_table_column_exists(User::email)
         .assert_table_filter_exists("verified")
+        .equals("resource.table.filtersLayout", "dropdown")
         .assert_can_see_table_records([anna.id])
         .assert_can_not_see_table_records([ann.id, admin.id])
         .assert_count_table_records(12)
         .equals("records.data.0.name", "Annie")
         .equals("records.data.1.name", "Anna")
         .missing("records.data.0.password")
-        .equals("query.descending", true)
+        .equals("query.sort", json!([{ "name": "name", "descending": true }]))
         .equals("canCreate", true);
 
     app.halogen()

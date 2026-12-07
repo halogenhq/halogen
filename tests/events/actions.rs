@@ -32,6 +32,7 @@ fn speaker(name: &str, minutes: i32, email: Option<&str>) -> Speaker {
         email: email.map(Into::into),
         keynote: email.is_some(),
         github: None,
+        headshot: None,
     }
 }
 

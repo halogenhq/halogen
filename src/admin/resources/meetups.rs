@@ -1,16 +1,18 @@
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction};
+use halogen::action::{
+    ActionGroup, Actions, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction,
+};
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
-    Actions as FormActions, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload,
+    self, Actions as FormActions, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload,
     FileVisibility, Form, FormState, Group, Hidden, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
     TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{
-    Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, SortDirection, Table, TextColumn,
-    TextSize,
+    Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, Sort, SortDirection, Table,
+    TextColumn, TextSize,
 };
 use halogen::{Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Status, Width};
-use laravel::db::Builder;
+use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
 
@@ -189,7 +191,10 @@ impl MeetupResource {
                     .helper_text("The speakers' decks, after the meetup.")
                     .column_span_full(),
                 Hidden::new(Meetup::slide_names),
-                // Guest speakers have no account; a keynote speaker leaves an email.
+                // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
+                // share a GitHub account, and the event page shows each one's headshot. The organisers
+                // drag the speakers into the order they take the stage, which their numbers show, and copy a
+                // keynote speaker's email to write to them about the night.
                 Repeater::new(Meetup::speakers)
                     .schema(|speaker: Form<Speaker>| {
                         speaker.columns(2).components((
@@ -198,30 +203,47 @@ impl MeetupResource {
                             TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
                             TextInput::new(Speaker::github)
                                 .label("GitHub")
+                                .validation_attribute("GitHub account")
                                 .alpha_dash()
                                 .max_length(39)
-                                .prefix("github.com/"),
+                                .prefix("github.com/")
+                                .distinct(),
                             Toggle::new(Speaker::keynote),
                             TextInput::new(Speaker::email)
                                 .email()
                                 .required_if_accepted(Speaker::keynote),
+                            FileUpload::new(Speaker::headshot)
+                                .avatar()
+                                .disk("public")
+                                .directory("speakers")
+                                .visibility(FileVisibility::Public)
+                                .max_size_kb(1024),
                         ))
                     })
                     .item_label(Speaker::name)
+                    .item_numbers()
+                    .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)])
                     .add_action_label("Add speaker")
                     .max_items(8)
                     .cloneable()
                     .collapsible()
                     .column_span_full(),
-                // The agenda's slots are records of their own, which the meetup's save writes in order.
+                // The agenda's slots are records of their own, which the meetup's save writes in order. A
+                // slot is three short values, so the agenda reads as a running order: one tight row each.
                 Repeater::has_many(Meetup::agenda_items)
                     .schema(|slot: Form<AgendaItem>| {
-                        slot.columns(3).components((
+                        slot.components((
                             TextInput::new(AgendaItem::title).required().max_length(255),
                             TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
                             TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                         ))
                     })
+                    .table([
+                        form::TableColumn::new("Title").mark_as_required(),
+                        form::TableColumn::new("Starts at").mark_as_required().width("10rem"),
+                        form::TableColumn::new("Minutes").width("8rem"),
+                    ])
+                    .compact()
                     .label("Agenda")
                     .item_label(AgendaItem::title)
                     .add_action_label("Add slot")
@@ -370,7 +392,17 @@ impl MeetupResource {
                     .toggleable_hidden_by_default(),
             ))
             .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
-            .default_sort(Meetup::starts_at, SortDirection::Asc)
+            .default_sort_by([Sort::using("next_occurrence", SortDirection::Asc)])
+    }
+
+    /// The meetups by their next occurrence: those still to come, the soonest first, then the
+    /// cancelled ones, then those past.
+    #[sort("next_occurrence")]
+    fn next_occurrence(query: Builder<Meetup>, direction: Direction) -> Builder<Meetup> {
+        query
+            .order_by(expr(Meetup::starts_at.lt(Timestamp::now())).order(direction))
+            .order_by(expr(Meetup::cancelled_at.is_not_null()).order(direction))
+            .order_by(Meetup::starts_at.expr().order(direction))
     }
 
     /// The "Upcoming" toggle, on by default: organisers plan ahead.

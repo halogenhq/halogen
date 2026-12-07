@@ -27,6 +27,9 @@ pub struct HeadingBlock {
 /// A story the issue links to, usually one of the magazine's posts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
 pub struct StoryBlock {
+    /// The magazine's post that the story is, if it is one.
+    #[serde(default)]
+    pub post_id: Option<i64>,
     pub title: String,
     pub summary: String,
     pub url: String,
@@ -38,6 +41,9 @@ pub struct SponsorBlock {
     pub name: String,
     pub url: String,
     pub blurb: String,
+    /// The path of the sponsor's logo on the public disk.
+    #[serde(default)]
+    pub logo: Option<String>,
 }
 
 /// The blocks an issue is composed from, in order.

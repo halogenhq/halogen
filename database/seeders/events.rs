@@ -482,5 +482,6 @@ fn speaker(&(name, topic, minutes, email, github): &SpeakerRow) -> Speaker {
         email: email.map(str::to_owned),
         keynote: email.is_some(),
         github: github.map(str::to_owned),
+        headshot: None,
     }
 }

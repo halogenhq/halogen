@@ -58,13 +58,17 @@ impl CategoryResource {
     }
 
     /// The section's accent shows as its swatch, and a designer copies it into the website's theme.
+    /// The magazine has a handful of sections, so the list shows them all on one page, and the
+    /// browser sorts and searches them without asking the server.
     fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((
-            TextColumn::new(Category::name).sortable().searchable(),
-            TextColumn::new(Category::slug),
-            ColorColumn::new(Category::color).label("Accent").copyable(),
-            TextColumn::count(Category::posts).label("Posts").sortable(),
-        ))
+        table
+            .columns((
+                TextColumn::new(Category::name).sortable().searchable(),
+                TextColumn::new(Category::slug),
+                ColorColumn::new(Category::color).label("Accent").copyable(),
+                TextColumn::count(Category::posts).label("Posts").sortable(),
+            ))
+            .client_side()
     }
 
     /// A category shows little, so its row opens it in a modal rather than on its own page.
