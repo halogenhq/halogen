@@ -71,6 +71,8 @@ test('no page is wider than the window at any width', async ({ page }) => {
     await page.reload();
     const pages = ['/admin', ...(await panelPages(page))];
     for (const list of [...pages]) {
+        // The dashboard's links lead to the lists, not to records of its own.
+        if (list === '/admin') continue;
         await page.goto(list);
         await page.waitForLoadState('networkidle');
         for (const record of await recordPages(page, list)) if (!pages.includes(record)) pages.push(record);

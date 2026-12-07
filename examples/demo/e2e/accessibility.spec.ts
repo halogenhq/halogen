@@ -546,7 +546,12 @@ test.describe('with reduced motion', () => {
 
         // The charts draw at once: no animation runs on the dashboard once it has loaded.
         await page.goto('/admin');
-        await page.getByRole('region', { name: 'New subscribers' }).getByRole('img', { includeHidden: true }).waitFor();
+        // A chart loads once it scrolls into view.
+        for (const name of ['New subscribers', 'Published posts by section']) {
+            const chart = page.getByRole('region', { name });
+            await chart.scrollIntoViewIfNeeded();
+            await chart.getByRole('img', { includeHidden: true }).waitFor();
+        }
         // A widget that is still loading pulses its skeletons, which the page shows until each widget has drawn.
         await expect(page.getByRole('status', { name: /^Loading / })).toHaveCount(0);
         expect(

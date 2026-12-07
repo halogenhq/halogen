@@ -162,7 +162,8 @@ test('the posts table', async ({ page, browser, run }) => {
     await visit(page, /\/admin\/posts\?(?!.*filter\[published\])/, () => choose(page, 'Published', 'All'));
 
     // The select filter, with the staff as options.
-    await page.getByRole('combobox', { name: 'Author' }).click();
+    // The page carries the staff while they are few, and else the filter searches them as the user types.
+    await page.getByRole('group', { name: 'Filters' }).getByLabel(/^Author/).click();
     await page.getByRole('option', { name: 'An Pham', exact: true }).waitFor();
     const authors = await page.getByRole('option').allInnerTexts();
     expect(authors, 'the author filter offers the staff').toEqual(
@@ -307,10 +308,10 @@ test('the posts toolbar keeps its search and Columns on its first row with every
         '/admin/posts?filter[published]=1&filter[cover]=1&filter[stage][]=pitch&filter[stage][]=ready' +
             '&filter[category]=__empty&filter[mine]=1',
     );
-    await page.getByRole('combobox', { name: 'Author' }).click();
+    const filters = page.getByRole('group', { name: 'Filters' });
+    await filters.getByLabel(/^Author/).click();
     await visit(page, /filter\[user\]=\d+/, () => page.getByRole('option', { name: 'An Pham', exact: true }).click());
 
-    const filters = page.getByRole('group', { name: 'Filters' });
     await expect(filters.getByRole('combobox', { name: 'Stage' }), 'the stage filter counts its two stages').toHaveText(
         /2 selected/,
     );
