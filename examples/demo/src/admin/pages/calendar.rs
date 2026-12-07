@@ -69,7 +69,8 @@ pub struct CalendarEvent {
     pub at: String,
     /// The record's page that the user may open, or none.
     pub url: Option<String>,
-    /// The meetup's key, when the user may move it to another day.
+    /// The meetup's key, when the user may move it to another day: a JSON number.
+    #[ts(type = "number | null")]
     pub meetup: Option<i64>,
 }
 
@@ -210,7 +211,9 @@ impl CustomPage for CalendarPage {
     export_to = "../resources/js/halogen/calendar.gen.ts"
 )]
 pub struct MoveMeetupInput {
+    /// The meetup's key, a JSON number.
     #[validate(required)]
+    #[ts(type = "number")]
     pub meetup: i64,
     /// The day, as `2026-12-10`.
     #[validate(required, date)]
