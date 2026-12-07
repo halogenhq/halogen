@@ -814,7 +814,8 @@ Every phase in the table below lands its features at the places that its row nam
 - "New post" rather than "New" on the Staff → Posts manager's create button (P9 T9.4, which the frozen schema corpus v1's `relation-manager-actions` case holds at `actions.create`);
 - the comment's post chosen from a table of the posts, with its search, filters and sort: Comment `post_id` (P28 T28.4's `table_select::<R>()`);
 - Publish in the header of the post View's "Publishing" section, where it sits as the suffix action of "Published" until then, and the post View's fee in a section that only admins receive (P33 T33.5's layouts in infolists);
-- the post View's fee in `vi-VN`, the article's private images on the post View, and the Meetups list's online column with its labels (P33 T33.6).
+- the post View's fee in `vi-VN`, the article's private images on the post View, and the Meetups list's online column with its labels (P33 T33.6);
+- the history of exports and imports, where the posts import's failed rows wait, the import dialog's drop zone with the columns it expects before a file is chosen, and Staff → Posts exporting one writer's posts for their fee review (P17 T17.8).
 
 | Phase | Place in the domain |
 |---|---|
