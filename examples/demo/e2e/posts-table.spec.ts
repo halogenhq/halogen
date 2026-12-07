@@ -252,7 +252,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await expect(manager, 'Apply closes the manager').toHaveCount(0);
 
     const layout = async () => ({
-        labels: (await headers().allInnerTexts()).map((text) => text.trim()),
+        labels: (await headers().allTextContents()).map((text) => text.trim()),
         titlePosition: await headers()
             .first()
             .evaluate((cell) => getComputedStyle(cell).position),
