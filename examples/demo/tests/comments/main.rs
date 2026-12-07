@@ -5,6 +5,7 @@
 mod support;
 
 mod form;
+mod inline_status;
 mod moderation;
 mod queue;
 mod saved_views;
