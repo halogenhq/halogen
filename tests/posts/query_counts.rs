@@ -91,7 +91,8 @@ async fn the_weekly_chart_counts_only_its_posts(app: Application) -> laravel::Re
     list.reload_only(&["widget:posts-per-week"])
         .await
         .has("widget:posts-per-week");
-    log.assert_read(&["posts"]);
+    // The chart stacks its weeks by section, so it reads the sections, and then their posts.
+    log.assert_read(&["categories", "posts"]);
     Ok(())
 }
 
