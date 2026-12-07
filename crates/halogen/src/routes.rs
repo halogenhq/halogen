@@ -136,6 +136,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     page.routes(route);
                 }
                 resource_routes::<U>(route, has_saved_views, import_uploads);
+                signed_resource_routes::<U>(route);
                 // A cluster's resources answer under its prefix, whose fixed segment beats `/{resource}`.
                 for &slug in &clusters {
                     route
@@ -148,22 +149,29 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         });
 }
 
-/// The routes of the resources' pages and writes, at `/{resource}` under the panel's path or a
-/// cluster's prefix.
-fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
-    route.get("/{resource}", resources::index::<U>);
-    route.get("/{resource}/create", resources::create::<U>);
-    route.post("/{resource}/exports", exports::store::<U>);
+/// The routes of the signed links to a resource's files, at `/{resource}` under the panel's path
+/// alone: a link to a cluster's resource carries its whole slug, as `website%2Fredirects`, in that
+/// one segment, since a handler that answered under each cluster's prefix too would have no single
+/// URL to sign.
+fn signed_resource_routes<U: PanelUser>(route: &mut Router) {
     route
         .get("/{resource}/exports/streams/{token}", exports::streams::show::<U>)
         .middleware(ValidateSignature);
-    route.get("/{resource}/exports/{file}", exports::files::show::<U>);
     route
         .get(
             "/{resource}/action-downloads/{token}",
             action_runs::downloads::show::<U>,
         )
         .middleware(ValidateSignature);
+}
+
+/// The routes of the resources' pages and writes, at `/{resource}` under the panel's path or a
+/// cluster's prefix.
+fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
+    route.get("/{resource}", resources::index::<U>);
+    route.get("/{resource}/create", resources::create::<U>);
+    route.post("/{resource}/exports", exports::store::<U>);
+    route.get("/{resource}/exports/{file}", exports::files::show::<U>);
     route
         .post("/{resource}/import", imports::store::<U>)
         .middleware(import_uploads);

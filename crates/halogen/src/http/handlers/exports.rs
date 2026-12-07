@@ -64,6 +64,8 @@ pub async fn store<U: PanelUser>(
     mut request: Request,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
+    // A cluster's resource answers under the cluster's prefix, and its links carry its whole slug.
+    let slug = resource.slug().to_owned();
     if !resource.can(&user, ResourceAbility::Export).await? {
         return Err(laravel::abort(403));
     }
@@ -168,7 +170,8 @@ pub mod streams {
             file: None,
         })
         .await;
-        Ok(export.download(format!("{slug}.csv")).into_response())
+        let name = slug.rsplit('/').next().unwrap_or(&slug);
+        Ok(export.download(format!("{name}.csv")).into_response())
     }
 }
 

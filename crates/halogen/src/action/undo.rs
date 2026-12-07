@@ -193,7 +193,7 @@ pub(crate) async fn offer_restore<U: PanelUser>(
         restores,
     };
     cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
-    let url = url::route(undo::store::<U>, (slug, id))?;
+    let url = panel.url(&format!("/{slug}/undo/{id}"));
     Ok(Some(NotificationAction::undo(panel.trans("actions.restore", &[]), url)))
 }
 
