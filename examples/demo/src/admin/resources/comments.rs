@@ -1,11 +1,14 @@
 use std::time::Duration;
 
-use halogen::action::{ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::action::{
+    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ForceDeleteAction,
+    ForceDeleteBulkAction, RestoreAction, RestoreBulkAction,
+};
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
 use halogen::table::{
     DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab, Table,
-    TableDensity, TextColumn, VerticalAlignment,
+    TableDensity, TextColumn, TrashedFilter, VerticalAlignment,
 };
 use halogen::{Badge, Color, Icon};
 
@@ -13,20 +16,23 @@ use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAs
 use crate::admin::navigation::Desk;
 use crate::models::{Comment, CommentPolicy, CommentStatus, Post, User};
 
-/// Readers' comments, in the moderation queue.
+/// Readers' comments, in the moderation queue. A deleted comment goes to the trash, where an editor
+/// restores it and an admin deletes it for good.
 #[halogen::resource(
     model = Comment,
     policy = CommentPolicy,
     navigation_icon = Icon::MessageSquare,
     navigation_group = Desk::Newsroom,
     navigation_sort = 2,
-    record_title_attribute = Comment::author_name
+    record_title_attribute = Comment::author_name,
+    soft_deletes = Comment::deleted_at
 )]
 impl CommentResource {
     /// The comments waiting for a moderator.
     async fn navigation_badge(_user: &User) -> laravel::Result<Option<Badge>> {
         let pending = Comment::query()
             .filter(Comment::status.eq(CommentStatus::Pending))
+            .filter(Comment::deleted_at.is_null())
             .count()
             .await?;
         Ok((pending > 0).then(|| Badge::new(pending).color(Color::Warning)))
@@ -100,6 +106,8 @@ impl CommentResource {
                     .searchable(),
                 // The moderators narrow a burst of spam to the minutes it arrived in.
                 DateFilter::new(Comment::created_at).label("Received").time(),
+                // The trash, where an editor finds a comment that a moderator deleted by mistake.
+                TrashedFilter::new(),
             ))
             .tabs([
                 Tab::new("pending")
@@ -138,7 +146,13 @@ impl CommentResource {
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
             .group(ActionGroup::new().button_group().add::<Approve>().add::<MarkAsSpam>())
-            .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+            .group(
+                ActionGroup::new()
+                    .add::<EditAction>()
+                    .add::<DeleteAction>()
+                    .add::<RestoreAction>()
+                    .add::<ForceDeleteAction>(),
+            )
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
@@ -146,7 +160,9 @@ impl CommentResource {
             BulkActionGroup::new()
                 .add::<ApproveSelected>()
                 .add::<MarkSelectedAsSpam>()
-                .add::<DeleteBulkAction>(),
+                .add::<DeleteBulkAction>()
+                .add::<RestoreBulkAction>()
+                .add::<ForceDeleteBulkAction>(),
         )
     }
 }

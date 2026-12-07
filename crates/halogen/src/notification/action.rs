@@ -68,6 +68,17 @@ impl NotificationAction {
         }
     }
 
+    /// The run of the record action named `name` at `url`, labelled `label`, under the toast of a run
+    /// that it undoes, which it closes (see [`ActionResult::undo`](crate::ActionResult::undo)).
+    pub(crate) fn undo_run(label: String, name: &str, url: String) -> Self {
+        Self {
+            name: name.to_owned(),
+            run_url: Some(url),
+            close: true,
+            ..Self::new(label)
+        }
+    }
+
     /// The URL the action opens.
     pub fn url(mut self, url: impl Into<String>) -> Self {
         self.url = Some(url.into());

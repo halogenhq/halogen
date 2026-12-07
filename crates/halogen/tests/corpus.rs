@@ -18,7 +18,8 @@ use std::time::Duration;
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, DetachAction,
-    DissociateAction, EditAction, FormAction, SaveSectionAction, UrlAction, ViewAction,
+    DissociateAction, EditAction, ForceDeleteAction, ForceDeleteBulkAction, FormAction, RestoreAction,
+    RestoreBulkAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{
     CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TableColumn,
@@ -47,12 +48,12 @@ use halogen::table::{
     CheckboxColumn, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection,
     FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
     RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Table,
-    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn,
+    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::widgets::{ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue};
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, HasLabel, HasOptions, HasRelation, Icon, ModelResource,
-    RecordAbility, Status, Width,
+    RecordAbility, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
@@ -254,6 +255,46 @@ impl ModelResource for Posts {
     }
 
     async fn delete(_: &Editor, _: &Post) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+/// The posts' resource that soft-deletes them, which the trash's actions are typed by.
+struct TrashedPosts;
+
+impl ModelResource for TrashedPosts {
+    type Model = Post;
+    type User = Editor;
+
+    const SOFT_DELETES: bool = true;
+
+    async fn check(_: &Editor, _: &Post, _: RecordAbility) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn check_create(_: &Editor) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn index_url() -> laravel::Result<String> {
+        Ok("/admin/posts".into())
+    }
+
+    fn record_url(_: &Post, _: RecordPage) -> laravel::Result<String> {
+        Ok("/admin/posts/1".into())
+    }
+
+    async fn delete(_: &Editor, _: &Post) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+impl SoftDeletes for TrashedPosts {
+    async fn restore(_: &Editor, _: &Post) -> laravel::Result<()> {
+        Ok(())
+    }
+
+    async fn force_delete(_: &Editor, _: &Post) -> laravel::Result<()> {
         Ok(())
     }
 }
@@ -3741,6 +3782,60 @@ fn relation_manager_actions() -> Vec<Value> {
     ]
 }
 
+fn soft_deletes() -> Vec<Value> {
+    let table = |actions: Actions<TrashedPosts>, bulk: BulkActions<TrashedPosts>| {
+        let mut table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .filters((TrashedFilter::new(),))
+            .to_schema();
+        table.record_actions = actions.to_schema();
+        table.toolbar_actions = bulk.to_schema();
+        table
+    };
+    let first = || json!([posts()[0].clone()]);
+    vec![
+        clicking(
+            list(
+                "the trash's filter, the restore in the row, and a delete without confirmation beside the delete for good",
+                table(
+                    Actions::new()
+                        .add::<DeleteAction>()
+                        .add::<RestoreAction>()
+                        .add::<ForceDeleteAction>(),
+                    BulkActions::new(),
+                ),
+                first(),
+                vec![
+                    role("combobox", "Deleted records"),
+                    role_named("button", "actions.restore"),
+                    role_named("menuitem", "actions.delete"),
+                    role_named("menuitem", "actions.force_delete"),
+                ],
+            ),
+            role_named("button", "table.actions.open"),
+        ),
+        clicking(
+            list(
+                "the selected records' delete, restore and delete for good",
+                table(
+                    Actions::new(),
+                    BulkActions::new()
+                        .add::<DeleteBulkAction>()
+                        .add::<RestoreBulkAction>()
+                        .add::<ForceDeleteBulkAction>(),
+                ),
+                first(),
+                vec![
+                    role_named("button", "table.selection.delete"),
+                    role_named("button", "table.selection.restore"),
+                    role_named("button", "table.selection.force_delete"),
+                ],
+            ),
+            role_named("checkbox", "table.selection.select_row"),
+        ),
+    ]
+}
+
 fn select_choices() -> Vec<Value> {
     vec![
         form(
@@ -4230,6 +4325,12 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "editable-columns",
             "ToggleColumn, CheckboxColumn, SelectColumn and TextInputColumn.",
             editable_columns(),
+        ),
+        (
+            "soft-deletes",
+            "A resource that soft-deletes its records: the trash's filter, and the built-in restore and delete for good \
+             on a record and on the selected records.",
+            soft_deletes(),
         ),
     ]
 }

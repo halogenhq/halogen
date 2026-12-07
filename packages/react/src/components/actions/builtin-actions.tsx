@@ -5,6 +5,7 @@ import {
     LinkIcon,
     PencilIcon,
     PlusIcon,
+    RotateCcwIcon,
     Trash2Icon,
     UnlinkIcon,
     UploadIcon,
@@ -24,8 +25,14 @@ const LABELS: Record<BuiltinActionName, MessageKey> = {
     dissociate: 'actions.dissociate',
     export: 'table.export',
     import: 'table.import',
+    restore: 'actions.restore',
+    'force-delete': 'actions.force_delete',
 };
-const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = { delete: 'table.selection.delete' };
+const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = {
+    delete: 'table.selection.delete',
+    restore: 'table.selection.restore',
+    'force-delete': 'table.selection.force_delete',
+};
 
 /**
  * The built-in actions' icons, which the renderer always shows, so they aren't loaded as icon chunks, with the place
@@ -42,6 +49,8 @@ const ICONS: Record<BuiltinActionName, [IconAlias, LucideIcon]> = {
     dissociate: ['dissociateAction', UnlinkIcon],
     export: ['exportAction', DownloadIcon],
     import: ['importAction', UploadIcon],
+    restore: ['restoreAction', RotateCcwIcon],
+    'force-delete': ['forceDeleteAction', Trash2Icon],
 };
 
 /** The name of a built-in action, such as `delete`, or `undefined` for one of the host's. */

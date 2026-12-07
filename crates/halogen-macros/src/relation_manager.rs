@@ -270,6 +270,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         input,
         parent: None,
         parent_relationship: None,
+        soft_deletes: None,
     };
     Ok((
         args,

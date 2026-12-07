@@ -10,7 +10,7 @@ use crate::action::undo;
 use crate::export::owner;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
-use crate::schema::Status;
+use crate::schema::{BuiltinActionName, Status};
 use crate::{Notification, Panel, Resource};
 
 /// How long the link to a download action's file works, once.
@@ -121,9 +121,20 @@ pub(super) async fn run<U: PanelUser>(
                     true => None,
                     false => undo::offer(panel, user, &**resource, &slug, |ran| ran == key).await?,
                 };
-                let result = match undo {
-                    Some(undo) => result.with_toast_action(undo, panel),
-                    None => result,
+                let undo_run =
+                    match result.take_undo() {
+                        Some(name) => resource.undo_offer(user, &key, name).await?.map(|action| {
+                            match builtin_label(panel, name) {
+                                Some(label) => action.label(label),
+                                None => action,
+                            }
+                        }),
+                        None => None,
+                    };
+                let result = match (undo, undo_run) {
+                    (Some(undo), _) => result.with_toast_action(undo, panel),
+                    (None, Some(undo)) => result.with_undo_action(undo, panel),
+                    (None, None) => result,
                 };
                 result.respond(panel, request.header("referer"))
             }
@@ -185,6 +196,12 @@ pub(super) fn modal_prop<U: PanelUser>(
         let related = panel.related_resources(&*resource);
         resource.action_modal(&user, &key, &action, input, &related).await
     })
+}
+
+/// The label in the panel's words of the built-in action named `name` that undoes a run from its
+/// toast, which the renderer can't word there as it words the action's own trigger.
+fn builtin_label<U: PanelUser>(panel: &Panel<U>, name: &str) -> Option<String> {
+    (name == BuiltinActionName::Restore.as_str()).then(|| panel.trans("actions.restore", &[]))
 }
 
 /// The cache key of the download action's run that the link `token` names.

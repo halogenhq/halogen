@@ -196,7 +196,9 @@ pub struct ActionModal {
 /// `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
 /// relation manager's table also creates a related record (`CreateAction`), links one
 /// (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). A
-/// resource's list downloads its records (`export`) and writes them from a file (`import`). Any
+/// resource's list downloads its records (`export`) and writes them from a file (`import`). A
+/// resource that soft-deletes its records restores them (`RestoreAction`, `RestoreBulkAction`) and
+/// deletes them for good (`ForceDeleteAction`, `ForceDeleteBulkAction`). Any
 /// other action's name is the host's, which the renderer can't know, and which can't be one of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
@@ -222,11 +224,18 @@ pub enum BuiltinActionName {
     Export,
     /// Writes records from a CSV file, through the import's dialog.
     Import,
+    /// Takes a record out of the trash of a resource that soft-deletes its records, or among the bulk
+    /// actions the selected records.
+    Restore,
+    /// Deletes a record in the trash for good, or among the bulk actions the selected records. Its name
+    /// is in kebab case, as every action's that a type names.
+    #[serde(rename = "force-delete")]
+    ForceDelete,
 }
 
 impl BuiltinActionName {
     /// Every built-in action.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Edit,
         Self::View,
         Self::Delete,
@@ -237,6 +246,8 @@ impl BuiltinActionName {
         Self::Dissociate,
         Self::Export,
         Self::Import,
+        Self::Restore,
+        Self::ForceDelete,
     ];
 
     /// The action's name, as the schema writes it.
@@ -252,6 +263,8 @@ impl BuiltinActionName {
             Self::Dissociate => "dissociate",
             Self::Export => "export",
             Self::Import => "import",
+            Self::Restore => "restore",
+            Self::ForceDelete => "force-delete",
         }
     }
 }

@@ -77,7 +77,7 @@ pub use plugin::{AssetModule, ModuleTarget, Plugin};
 pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
 pub use renderer::Renderer;
-pub use resource::{ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility};
+pub use resource::{ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility, SoftDeletes};
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 #[cfg(feature = "custom-components")]

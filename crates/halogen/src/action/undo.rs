@@ -45,12 +45,15 @@ struct Write {
     changes: Vec<FieldChange>,
 }
 
-/// A run that its toast offers to undo, which the undo's ID names in the cache.
+/// A run that its toast offers to undo, which the undo's ID names in the cache: the records whose
+/// values it puts back, or for a delete on a resource that soft-deletes its records, the route keys
+/// of the records that it restores.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct PendingUndo {
     owner: String,
     resource: String,
     records: Vec<UndoRecord>,
+    restores: Vec<String>,
 }
 
 /// What puts one record back: its route key, its version as the run left it, and the values of the
@@ -156,6 +159,7 @@ pub(crate) async fn offer<U: PanelUser>(
         owner: owner(user),
         resource: slug.to_owned(),
         records,
+        restores: Vec::new(),
     };
     cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
     let url = url::route(undo::store::<U>, (slug, id))?;
@@ -163,6 +167,36 @@ pub(crate) async fn offer<U: PanelUser>(
         panel.trans("actions.undo.label", &[]),
         url,
     )))
+}
+
+/// The "Restore" under the toast of a delete of the records of `resource`, at `slug`, whose route keys
+/// are `deleted`: none unless the resource soft-deletes its records and the policy's `restore` lets
+/// `user` restore some of them. The undo restores those, until its toast forgets it, for
+/// [`LIFETIME_MINUTES`] at most.
+pub(crate) async fn offer_restore<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    slug: &str,
+    deleted: &[String],
+) -> laravel::Result<Option<NotificationAction>> {
+    if !resource.soft_deletes() {
+        return Ok(None);
+    }
+    let restores = resource.restorable(user, deleted).await?;
+    if restores.is_empty() {
+        return Ok(None);
+    }
+    let id = laravel::str::ulid().to_string();
+    let pending = PendingUndo {
+        owner: owner(user),
+        resource: slug.to_owned(),
+        records: Vec::new(),
+        restores,
+    };
+    cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
+    let url = url::route(undo::store::<U>, (slug, id))?;
+    Ok(Some(NotificationAction::undo(panel.trans("actions.restore", &[]), url)))
 }
 
 /// The undo `id` of a run on the resource at `slug`, once: a `404` when it expired, was used or
@@ -182,8 +216,9 @@ pub(crate) async fn take<U: PanelUser>(user: &U, slug: &str, id: &str) -> larave
 
 /// Puts back each record of `pending` through `resource`'s update of the fields that the run changed
 /// alone, under the policy's `update`, the fields' rules and the version that the run left: a record
-/// that changed since keeps its values, unless the resource checks no versions. Run it in one
-/// transaction (see [`Resource::transaction`]).
+/// that changed since keeps its values, unless the resource checks no versions. A delete's undo
+/// restores each of its records instead, under the policy's `restore`. Run it in one transaction (see
+/// [`Resource::transaction`]).
 pub(crate) async fn restore<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -200,6 +235,13 @@ pub(crate) async fn restore<U: PanelUser>(
         match resource.update(user, &record.key, input, related, true).await {
             Ok(Update::Saved(_)) => undone.restored += 1,
             Ok(Update::Conflict(_)) => undone.kept += 1,
+            Err(error) if error.status().is_client_error() => undone.refused += 1,
+            Err(error) => return Err(error),
+        }
+    }
+    for key in pending.restores {
+        match resource.restore(user, &key).await {
+            Ok(()) => undone.restored += 1,
             Err(error) if error.status().is_client_error() => undone.refused += 1,
             Err(error) => return Err(error),
         }

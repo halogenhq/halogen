@@ -1109,6 +1109,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(manager) => crate::relation_manager::mode(&args, &context, manager)?,
     };
     let title_column = title_name(args.record_title_attribute.as_ref());
+    let SoftDeleting {
+        items: trash_items,
+        delete: delete_write,
+        ..
+    } = soft_deleting(&args, &context, |_| TokenStream::new());
+    let soft_deletes = args.soft_deletes.is_some();
+    // A relation manager deletes its rows as the related resource deletes its records.
+    let delete_write = match &manager {
+        None => delete_write,
+        Some(_) => quote!(related_resource().await?.delete_model(&record)),
+    };
     // A relation manager's tab has no widgets of its own.
     let widget_methods = match &manager {
         None => quote! {
@@ -2583,6 +2594,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                     let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                     #relation_checks
+                    if !#soft_deletes && table.has_trashed_filter() {
+                        problems.push(::std::format!(
+                            "{}'s `TrashedFilter` lists the trash, and the resource deletes its records for good: \
+                             soft-delete them with `soft_deletes = {}::deleted_at`",
+                            ::core::stringify!(#resource),
+                            ::core::stringify!(#model_name),
+                        ));
+                    }
                     let relation_filters: &[&str] = &[#(#relation_filter_names),*];
                     for filter in table.to_schema().filters {
                         let relation = filter.props.get("relationship").and_then(|relationship| relationship.get("name"));
@@ -2831,6 +2850,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 for (columns, search) in table.individual_searches(query) {
                     builder = searched(builder, table, &columns, search, mode).await?;
                 }
+                let mut trashed = ::core::option::Option::None;
                 for constraint in table.constraints(&query.filters) {
                     builder = match constraint {
                         ::halogen::table::Constraint::Query(name, value) => query_filter(builder, name, &value, user),
@@ -2838,13 +2858,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         ::halogen::table::Constraint::TernaryQuery(name, value) => {
                             ternary_method(builder, name, user, value)
                         }
+                        ::halogen::table::Constraint::Trashed(which) => {
+                            trashed = ::core::option::Option::Some(which);
+                            builder
+                        }
                         constraint => match condition(constraint) {
                             ::core::option::Option::Some(condition) => builder.filter(condition),
                             ::core::option::Option::None => builder,
                         },
                     };
                 }
-                ::core::result::Result::Ok((builder, capped))
+                ::core::result::Result::Ok((trashed_scope(builder, trashed), capped))
             }
 
             /// `builder`'s records that match each term of `search` in one of `columns`, in `mode`.
@@ -3836,7 +3860,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
                 let key = key_value(&record)?;
                 #keep_deleted
-                ::halogen::macro_support::Trace::new(slug, "delete").write(record.delete()).await?;
+                ::halogen::macro_support::Trace::new(slug, "delete").write(#delete_write).await?;
                 let (panel, actor) = ::halogen::macro_support::origin(user)?;
                 ::laravel::event::dispatch(::halogen::events::RecordDeleted {
                     panel,
@@ -4090,6 +4114,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             #current_version
 
+            #trash_items
+
             #link_fns
 
             #child_fns
@@ -4147,7 +4173,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 scope: Scope<'_>,
                 options: &::halogen::macro_support::RecordOptions,
             ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-                let mut builder = scoped(user, scope);
+                let mut builder = untrashed(scoped(user, scope));
                 if let ::core::option::Option::Some(key) =
                     options.except().and_then(|key| ::halogen::macro_support::parse_key::<RouteKey>(key).ok())
                 {
@@ -4508,7 +4534,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         constraints.into_iter().map(condition).collect::<::core::option::Option<::std::vec::Vec<_>>>()?,
                     ),
                     Constraint::Not(constraint) => !condition(*constraint)?,
-                    Constraint::Query(..) | Constraint::TabQuery(..) | Constraint::TernaryQuery(..) => {
+                    Constraint::Query(..) | Constraint::TabQuery(..) | Constraint::TernaryQuery(..) | Constraint::Trashed(..) => {
                         return ::core::option::Option::None;
                     }
                 })
@@ -4866,14 +4892,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     // scope in these paths alone, so that it never stands in for another type's function.
     // The checks share the policy's span too, so that the bound that a missing method fails is one
     // error at the policy rather than another at each check.
-    let [view_any, create_ability, update_ability, delete_ability, view_ability] = [
-        ("view_any", false),
-        ("create", false),
-        ("update", true),
-        ("delete", true),
-        ("view", true),
-    ]
-    .map(|(method, takes_record)| {
+    let policy_check = |method: &str, takes_record: bool| {
         let method = format_ident!("{method}", span = policy.span());
         let check = if takes_record {
             quote_spanned!(policy.span()=> check_record)
@@ -4886,7 +4905,24 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                     use policy_fallback::PolicyFallback as _;
                     #policy::#method
                 }, user #record))
-    });
+    };
+    let [view_any, create_ability, update_ability, delete_ability, view_ability] = [
+        ("view_any", false),
+        ("create", false),
+        ("update", true),
+        ("delete", true),
+        ("view", true),
+    ]
+    .map(|(method, takes_record)| policy_check(method, takes_record));
+    let SoftDeleting {
+        delete: delete_write,
+        model_resource: trash_model_resource,
+        soft_deletes_impl,
+        resource_methods: trash_methods,
+        abilities: trash_abilities,
+        hidden_actions,
+        ..
+    } = soft_deleting(args, context, |method| policy_check(method, true));
     // Without `view = true`, the View page falls back to `update`.
     let (view_ability, can_view) = if args.view {
         let can_view = quote!(
@@ -4940,7 +4976,11 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
                 delete_record(&#labels.slug, user, ::core::clone::Clone::clone(record)).await
             }
+
+            #trash_model_resource
         }
+
+        #soft_deletes_impl
 
         mod policy_fallback {
             #[allow(dead_code)]
@@ -4974,6 +5014,20 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 }
 
                 fn delete(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn restore(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn force_delete(_: &U, _: &R) -> bool
                 where
                     Self: ::halogen::macro_support::ResourcePolicy,
                 {
@@ -5094,6 +5148,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 ::halogen::RecordAbility::View => #view_ability.await,
                 ::halogen::RecordAbility::Update => #update_ability.await,
                 ::halogen::RecordAbility::Delete => #delete_ability.await,
+                #trash_abilities
             }
         }
 
@@ -5177,6 +5232,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             footer_widgets: ::std::vec::Vec<::halogen::widgets::WidgetConfiguration<#user>>,
             /// The pages of a record's sub-navigation.
             sub_navigation: ::std::vec::Vec<::halogen::SubNavigationPage<#user>>,
+            /// The built-in actions that run without a place of their own, such as the Restore under
+            /// a delete's toast.
+            hidden_actions: ::halogen::action::Actions<#resource>,
         },
         construct_fields: quote!(
             record_actions,
@@ -5189,6 +5247,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             header_widgets,
             footer_widgets,
             sub_navigation,
+            hidden_actions: #hidden_actions,
         ),
         table_actions_schema: quote! {
             record_actions: resource.record_actions.to_schema(),
@@ -5258,7 +5317,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 .record_actions
                 .find(action)
                 .or_else(|_| self.edit_actions.find(action))
-                .or_else(|_| self.view_actions.find(action))?;
+                .or_else(|_| self.view_actions.find(action))
+                .or_else(|_| self.hidden_actions.find(action))?;
             let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
             let record = trace.query(find(user, key, scope)).await?;
             trace.authorize(action.authorize(user, &record)).await?;
@@ -5314,14 +5374,47 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         },
         scope: quote! {
             let _ = scope;
-            ::halogen::relation_manager::ModelQuery::new(narrow(query.downcast(), user))
+            ::halogen::relation_manager::ModelQuery::new(untrashed(narrow(query.downcast(), user)))
         },
         access: quote! {
             let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
             allows(scope, user, record, ability).await
         },
         boot_checks,
-        resource_methods,
+        resource_methods: quote! {
+            #resource_methods
+            #trash_methods
+
+            fn delete_model<'a>(
+                &'a self,
+                record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                    let record = ::core::clone::Clone::clone(record);
+                    #delete_write.await?;
+                    ::core::result::Result::Ok(())
+                })
+            }
+
+            fn undo_offer<'a>(
+                &'a self,
+                user: &'a #user,
+                key: &'a str,
+                undo: &'a str,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::NotificationAction>> {
+                ::std::boxed::Box::pin(async move {
+                    let action = self
+                        .record_actions
+                        .find(undo)
+                        .or_else(|_| self.edit_actions.find(undo))
+                        .or_else(|_| self.view_actions.find(undo))
+                        .or_else(|_| self.hidden_actions.find(undo))?;
+                    let record = find(user, key, self.current_scope()).await?;
+                    action.undo_offer(user, &record).await
+                })
+            }
+        },
         nested: bound,
         doctor: doctor(args),
     }
@@ -5578,6 +5671,196 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
             write_target: quote!(Nested),
             methods: parent_model_method,
         }),
+    }
+}
+
+/// What a resource that soft-deletes its records (`soft_deletes = Comment::deleted_at`) generates,
+/// and what stands for it in one that doesn't.
+struct SoftDeleting {
+    /// `untrashed` and `trashed_scope`, which every resource and relation manager has.
+    items: TokenStream,
+    /// The write that deletes a record: an update of its deletion time, or the model's delete.
+    delete: TokenStream,
+    /// The items of `impl ModelResource` that say whether a record is in the trash.
+    model_resource: TokenStream,
+    /// `impl SoftDeletes`, with the writes that restore a record and delete it for good.
+    soft_deletes_impl: TokenStream,
+    /// The methods of the resource's `impl Resource` that restore its records.
+    resource_methods: TokenStream,
+    /// The arms of `allows` for `restore` and `force_delete`.
+    abilities: TokenStream,
+    /// The built-in actions that the resource runs without listing them: the `RestoreAction` that a
+    /// delete's toast offers.
+    hidden_actions: TokenStream,
+}
+
+fn soft_deleting(args: &Args, context: &Context, policy_check: impl Fn(&str) -> TokenStream) -> SoftDeleting {
+    let Context {
+        resource, user, labels, ..
+    } = *context;
+    let Some(column) = &args.soft_deletes else {
+        return SoftDeleting {
+            items: quote! {
+                /// `builder`, whose records no trash holds.
+                fn untrashed(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+                    builder
+                }
+
+                /// `builder`, whose records no trash holds, whatever a `TrashedFilter` asks.
+                fn trashed_scope(
+                    builder: ::laravel::db::Builder<ResourceModel>,
+                    trashed: ::core::option::Option<::halogen::table::Trashed>,
+                ) -> ::laravel::db::Builder<ResourceModel> {
+                    let _ = trashed;
+                    builder
+                }
+            },
+            delete: quote!(record.delete()),
+            model_resource: TokenStream::new(),
+            soft_deletes_impl: TokenStream::new(),
+            resource_methods: TokenStream::new(),
+            abilities: quote! {
+                ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
+                    ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
+                }
+            },
+            hidden_actions: quote!(::halogen::action::Actions::new()),
+        };
+    };
+    let (restore, force_delete) = (policy_check("restore"), policy_check("force_delete"));
+    let deleted_at = quote_spanned!(column.span()=> ResourceModel::#column);
+    SoftDeleting {
+        items: quote! {
+            // The trash's column is a nullable time, which a delete sets and a restore clears.
+            const _: fn() = || {
+                let _: ::laravel::model::Column<ResourceModel, ::core::option::Option<::laravel::time::Timestamp>> =
+                    #deleted_at;
+            };
+
+            /// `builder` without the records in the trash.
+            fn untrashed(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+                builder.filter(#deleted_at.is_null())
+            }
+
+            /// `builder`'s records outside the trash, or as a `TrashedFilter` asks, with them or only them.
+            fn trashed_scope(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                trashed: ::core::option::Option<::halogen::table::Trashed>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                match trashed {
+                    ::core::option::Option::None => builder.filter(#deleted_at.is_null()),
+                    ::core::option::Option::Some(::halogen::table::Trashed::With) => builder,
+                    ::core::option::Option::Some(::halogen::table::Trashed::Only) => builder.filter(#deleted_at.is_not_null()),
+                }
+            }
+
+            /// Puts `record` in the trash through the model's setter.
+            async fn trash_record(mut record: ResourceModel) -> ::laravel::Result<()> {
+                record.update().#column(::laravel::now()).await
+            }
+
+            /// Takes `record` out of the trash through the model's setter, and dispatches `RecordUpdated`.
+            async fn restore_record(slug: &str, user: &#user, record: ResourceModel) -> ::laravel::Result<()> {
+                let before = ::core::clone::Clone::clone(&record);
+                let mut restored = record;
+                ::halogen::macro_support::Trace::new(slug, "restore")
+                    .write(restored.update().#column(::core::option::Option::None::<::laravel::time::Timestamp>))
+                    .await?;
+                let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                ::laravel::event::dispatch(::halogen::events::RecordUpdated {
+                    panel,
+                    resource: slug.into(),
+                    key: key_value(&restored)?,
+                    actor,
+                    changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&restored))?,
+                })
+                .await
+            }
+
+            /// Deletes `record` from the database through the model, and dispatches `RecordDeleted`.
+            async fn force_delete_record(slug: &str, user: &#user, record: ResourceModel) -> ::laravel::Result<()> {
+                let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
+                let key = key_value(&record)?;
+                ::halogen::macro_support::Trace::new(slug, "force-delete").write(record.delete()).await?;
+                let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                ::laravel::event::dispatch(::halogen::events::RecordDeleted {
+                    panel,
+                    resource: slug.into(),
+                    key,
+                    actor,
+                    changes,
+                })
+                .await
+            }
+        },
+        delete: quote!(trash_record(record)),
+        model_resource: quote! {
+            const SOFT_DELETES: bool = true;
+
+            fn is_trashed(record: &ResourceModel) -> bool {
+                record.#column.is_some()
+            }
+        },
+        soft_deletes_impl: quote! {
+            impl ::halogen::SoftDeletes for #resource {
+                async fn restore(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
+                    restore_record(&(#labels).slug, user, ::core::clone::Clone::clone(record)).await
+                }
+
+                async fn force_delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
+                    force_delete_record(&(#labels).slug, user, ::core::clone::Clone::clone(record)).await
+                }
+            }
+        },
+        resource_methods: quote! {
+            fn soft_deletes(&self) -> bool {
+                true
+            }
+
+            fn restorable<'a>(
+                &'a self,
+                user: &'a #user,
+                keys: &'a [::std::string::String],
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
+                ::std::boxed::Box::pin(async move {
+                    let scope = self.current_scope();
+                    let wanted: ::std::vec::Vec<RouteKey> = keys
+                        .iter()
+                        .filter_map(|key| ::halogen::macro_support::parse_key::<RouteKey>(key).ok())
+                        .collect();
+                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                    let records: ::std::vec::Vec<ResourceModel> = scoped(user, scope)
+                        .filter(column(route_key_name).is_in(wanted))
+                        .filter(#deleted_at.is_not_null())
+                        .get()
+                        .await?;
+                    let mut restorable = ::std::vec::Vec::new();
+                    for record in &records {
+                        if allows(scope, user, record, ::halogen::RecordAbility::Restore).await?.allowed() {
+                            restorable.push(route_key(&to_json(record)?)?);
+                        }
+                    }
+                    ::core::result::Result::Ok(restorable)
+                })
+            }
+
+            fn restore<'a>(&'a self, user: &'a #user, key: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let scope = self.current_scope();
+                    let record = find_locked(user, key, scope)
+                        .await?
+                        .filter(|record| record.#column.is_some())
+                        .ok_or_else(|| ::laravel::abort(404))?;
+                    allows(scope, user, &record, ::halogen::RecordAbility::Restore).await?.authorize()?;
+                    restore_record(&self.labels.slug, user, record).await
+                })
+            }
+        },
+        abilities: quote! {
+            ::halogen::RecordAbility::Restore => #restore.await,
+            ::halogen::RecordAbility::ForceDelete => #force_delete.await,
+        },
+        hidden_actions: quote!(::halogen::action::Actions::new().add::<::halogen::action::RestoreAction>()),
     }
 }
 

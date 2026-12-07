@@ -213,6 +213,11 @@ pub enum IconAlias {
     ExportAction,
     /// A resource's import action.
     ImportAction,
+    /// The restore action of a resource that soft-deletes its records, of a record and of the selected
+    /// records.
+    RestoreAction,
+    /// The action that deletes a record in the trash for good, of a record and of the selected records.
+    ForceDeleteAction,
 }
 
 macro_rules! icons {

@@ -1,0 +1,248 @@
+{
+    "description": "A resource that soft-deletes its records: the trash's filter, and the built-in restore and delete for good on a record and on the selected records.",
+    "cases": [
+        {
+            "name": "the trash's filter, the restore in the row, and a delete without confirmation beside the delete for good",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "TernaryFilter",
+                            "name": "trashed",
+                            "label": "Deleted records",
+                            "placeholder": "Without deleted records",
+                            "trueLabel": "With deleted records",
+                            "falseLabel": "Only deleted records"
+                        }
+                    ],
+                    "recordActions": [
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "restore",
+                            "label": "Restore",
+                            "icon": "rotate-ccw",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "force-delete",
+                            "label": "Force delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Deleted records"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.restore"
+                    }
+                },
+                {
+                    "role": "menuitem",
+                    "name": {
+                        "message": "actions.delete"
+                    }
+                },
+                {
+                    "role": "menuitem",
+                    "name": {
+                        "message": "actions.force_delete"
+                    }
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.actions.open"
+                }
+            }
+        },
+        {
+            "name": "the selected records' delete, restore and delete for good",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "TernaryFilter",
+                            "name": "trashed",
+                            "label": "Deleted records",
+                            "placeholder": "Without deleted records",
+                            "trueLabel": "With deleted records",
+                            "falseLabel": "Only deleted records"
+                        }
+                    ],
+                    "recordActions": [],
+                    "toolbarActions": [
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": false,
+                            "deselectRecordsAfterCompletion": true
+                        },
+                        {
+                            "name": "restore",
+                            "label": "Restore",
+                            "icon": "rotate-ccw",
+                            "requiresConfirmation": false,
+                            "deselectRecordsAfterCompletion": true
+                        },
+                        {
+                            "name": "force-delete",
+                            "label": "Force delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "deselectRecordsAfterCompletion": true
+                        }
+                    ],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.selection.delete"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.selection.restore"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.selection.force_delete"
+                    }
+                }
+            ],
+            "click": {
+                "role": "checkbox",
+                "name": {
+                    "message": "table.selection.select_row"
+                }
+            }
+        }
+    ]
+}
