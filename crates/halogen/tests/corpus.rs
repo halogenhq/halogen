@@ -1476,6 +1476,55 @@ fn builder() -> Vec<Value> {
         ),
     ]
 }
+fn list_items() -> Vec<Value> {
+    vec![
+        form(
+            "a block picker of icons in groups and columns, searchable, with one quote at most",
+            Operation::Edit,
+            Form::<Post>::new().components((Builder::new(Post::blocks)
+                .block(
+                    ContentBlock::quote.icon(Icon::Quote).group("Text").max_items(1),
+                    |block| block.components((TextInput::new(Quote::text),)),
+                )
+                .block(ContentBlock::figure.icon(Icon::Image).group("Media"), |block| {
+                    block.components((TextInput::new(Figure::caption),))
+                })
+                .block_picker_columns(2)
+                .block_picker_width(Width::Large)
+                .searchable()
+                .block_icons()
+                .without_block_numbers()
+                .add_action_label("Add a block"),)),
+            json!({ "blocks": [{ "type": "quote", "data": { "text": "Ship it." } }] }),
+            vec![role("textbox", "Text"), role("button", "Add a block")],
+        ),
+        form(
+            "blocks that show a preview until the user edits them",
+            Operation::Edit,
+            Form::<Post>::new().components((Builder::new(Post::blocks)
+                .block(ContentBlock::figure, |block| {
+                    block.components((TextInput::new(Figure::caption),))
+                })
+                .block_previews(),)),
+            json!({ "blocks": [{ "type": "figure", "data": { "caption": "The team at RustConf" } }] }),
+            vec![text("The team at RustConf")],
+        ),
+        form(
+            "items whose role options that another item chose can't be chosen",
+            Operation::Edit,
+            Form::<Post>::new().components((Repeater::new(Post::credits).schema(|item: Form<Credit>| {
+                item.components((
+                    TextInput::new(Credit::name).distinct(),
+                    Select::new(Credit::role)
+                        .options([("photo", "Photography"), ("edit", "Editing")])
+                        .disable_options_when_selected_in_sibling_repeater_items(),
+                ))
+            }),)),
+            json!({ "credits": [{ "name": "Ada Lovelace", "role": "edit" }, { "name": "Grace Hopper", "role": null }] }),
+            vec![role("textbox", "Name"), role("combobox", "Role")],
+        ),
+    ]
+}
 fn section_actions() -> Vec<Value> {
     vec![form(
         "a section that saves alone on the edit page",
@@ -3526,6 +3575,12 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ),
         ("repeater", "Repeater.", repeater()),
         ("builder", "Builder.", builder()),
+        (
+            "list-items",
+            "A Builder's block picker, block icons, previews and per-block limits, and a Repeater's items whose \
+             options another item chose.",
+            list_items(),
+        ),
         (
             "form-layouts",
             "A form's Section, Grid, Group, Fieldset, Callout, Tabs and Tab, Wizard and Step, and an entry in a form.",

@@ -617,14 +617,15 @@ export type BulkActionNames = { [key in string]: Array<string> };
 export type RecordVersions = Record<string, number | string>;
 
 /**
- * The labels of the records that a record's relationship fields have chosen, by field, which the
- * edit and View pages preload.
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload.
  */
 export type OptionLabels = { [key in string]: OptionLabel };
 
 /**
- * What a relationship field has chosen: a record's label, or a `belongs_to_many` field's records
- * as options.
+ * What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
+ * field's records, or the records that a select in a list's items chose across the items.
  */
 export type OptionLabel = string | Array<SelectOption>;
 
@@ -2705,6 +2706,11 @@ optionGroups?: Array<OptionGroup>,
  * The values of the options that are shown but can't be chosen.
  */
 disabledOptions?: Array<string>,
+/**
+ * Whether, in a list's items, the options that another item of the list chose are shown but
+ * can't be chosen.
+ */
+disableOptionsWhenSelectedInSiblingRepeaterItems?: boolean,
 /**
  * Whether the options are `true` and `false`, which the renderer labels with the catalog's
  * `values.true` and `values.false` and sends as booleans.
@@ -7692,6 +7698,31 @@ collapsible?: boolean,
  */
 collapsed?: boolean,
 /**
+ * The columns that the picker of the types of block lays them out in, one when unset.
+ */
+blockPickerColumns?: Breakpoints<number> | null,
+/**
+ * How wide the picker of the types of block is at most.
+ */
+blockPickerWidth?: Width | null,
+/**
+ * Whether the picker filters the types of block by label as the user types.
+ */
+searchable?: boolean,
+/**
+ * Whether each block's heading carries its position in the list.
+ */
+blockNumbers?: boolean,
+/**
+ * Whether each block's heading carries its type's icon, which the picker shows anyway.
+ */
+blockIcons?: boolean,
+/**
+ * Whether each block shows its values as a View page would, and its form only once the user
+ * edits it.
+ */
+blockPreviews?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -7856,6 +7887,19 @@ name: string,
  * The block's name in the menu that adds one, and on its items.
  */
 label: string,
+/**
+ * The icon beside the block's name in the picker, and with `blockIcons`, on its items.
+ */
+icon?: Icon | null,
+/**
+ * The heading of the picker's group that offers the block, none for the blocks that the picker
+ * offers first, under no heading.
+ */
+group?: string | null,
+/**
+ * The most blocks of this type the list takes, past which the picker no longer offers it.
+ */
+maxItems?: number | null,
 /**
  * The columns that each block lays its children out in.
  */

@@ -26,6 +26,10 @@ pub struct Select {
     /// The values of the options that are shown but can't be chosen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disabled_options: Vec<String>,
+    /// Whether, in a list's items, the options that another item of the list chose are shown but
+    /// can't be chosen.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disable_options_when_selected_in_sibling_repeater_items: bool,
     /// Whether the options are `true` and `false`, which the renderer labels with the catalog's
     /// `values.true` and `values.false` and sends as booleans.
     #[serde(default, skip_serializing_if = "is_false")]

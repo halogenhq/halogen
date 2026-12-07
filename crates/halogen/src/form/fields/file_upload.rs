@@ -11,9 +11,11 @@ use laravel::validation::{self, InputValue, InvalidInput, Message, Rule, RuleErr
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::repeater::{item_fields, located};
 use super::rich_editor::Content;
 use crate::form::{Field, FieldAccess, Form, FormValue, List, Operation, RuleKind, field};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
+use crate::resource::BoxFuture;
 use crate::schema::{self, AspectRatio, ImageDimensions, PanelLayout};
 
 /// Where uploads wait on the panel's files disk until a save stores them, as Livewire's `livewire-tmp`.
@@ -1040,13 +1042,15 @@ fn file_names(value: &Value, uploaded: &BTreeMap<String, String>, previous: BTre
     }
 }
 
-/// Stores the uploads that the file fields of `form`, and those of its repeaters' items, submit in
+/// Stores the uploads that the file fields of `form`, and those of its lists' items, submit in
 /// `values` for `target`, and puts their paths in place of their tokens. A file field may submit only
-/// `null`, the paths that `record`, the record being edited as stored, holds in its column, and tokens
-/// that this session uploaded for it within a day, whose uploads still wait and still pass its rules:
-/// any other value is a `422`, before anything is stored. A rich editor's files are the attachments of
-/// its content, which take the same paths and tokens. A field that keeps its files' names writes them
-/// into its names column.
+/// `null`, the paths that `record`, the record being edited as stored, holds for it, and tokens that
+/// this session uploaded for it within a day, whose uploads still wait and still pass its rules: any
+/// other value is a `422`, before anything is stored. A token binds to the field's path, so an item
+/// field takes only the uploads made for that field of that list, as `speakers.headshot`, and a
+/// builder's, for its type of block, as `sections.sponsor.logo`. A rich editor's files are the
+/// attachments of its content, which take the same paths and tokens. A field that keeps its files'
+/// names writes them into its names column.
 pub(crate) async fn store_files<M: 'static>(
     form: &Form<M>,
     target: &UploadTarget,
@@ -1064,52 +1068,39 @@ pub(crate) async fn store_files<M: 'static>(
         replaced: Vec::new(),
     };
     for field in form.fields() {
-        if let Some(upload) = field.upload() {
-            if let Some(column) = upload.names {
-                // The names come from what the record held and from the uploads, never from the input.
-                let held = record.map_or(Value::Null, |record| record[column].clone());
-                values.insert(column.to_owned(), held);
-            }
-            if values.contains_key(field.name()) {
-                let base = upload.base().await?;
-                let stored = record
-                    .map(|record| upload.paths(&record[field.name()], base.as_deref()))
-                    .unwrap_or_default();
-                let mut kept = BTreeSet::new();
-                settling
-                    .field(field, field.name(), field.name(), values, &stored, &mut kept)
-                    .await?;
-                replace(&mut settling, upload, stored, &kept);
-            }
+        let Some(upload) = field.upload() else {
+            continue;
+        };
+        if let Some(column) = upload.names {
+            // The names come from what the record held and from the uploads, never from the input.
+            let held = record.map_or(Value::Null, |record| record[column].clone());
+            values.insert(column.to_owned(), held);
         }
-        let Some(item_fields) = item_uploads(field) else {
-            continue;
-        };
-        let Some(Value::Array(items)) = values.get_mut(field.name()) else {
-            continue;
-        };
-        let stored_items = record.and_then(|record| record[field.name()].as_array());
-        for item_field in item_fields {
-            let upload = item_field.upload().expect("`item_uploads` keeps file fields");
+        if values.contains_key(field.name()) {
             let base = upload.base().await?;
-            let stored: BTreeSet<String> = stored_items
-                .into_iter()
-                .flatten()
-                .flat_map(|item| upload.paths(&item[item_field.name()], base.as_deref()))
-                .collect();
+            let stored = record
+                .map(|record| upload.paths(&record[field.name()], base.as_deref()))
+                .unwrap_or_default();
             let mut kept = BTreeSet::new();
-            let path = format!("{}.{}", field.name(), item_field.name());
-            for (index, item) in items.iter_mut().enumerate() {
-                let Value::Object(item) = item else {
-                    continue;
-                };
-                let key = format!("{}.{index}.{}", field.name(), item_field.name());
-                settling
-                    .field(item_field, &path, &key, item, &stored, &mut kept)
-                    .await?;
-            }
+            settling
+                .field(field, field.name(), field.name(), values, &stored, &mut kept)
+                .await?;
             replace(&mut settling, upload, stored, &kept);
         }
+    }
+    let lists: Vec<&Field> = form
+        .fields()
+        .filter(|field| field.items().is_some() && values.contains_key(field.name()))
+        .collect();
+    let held = match record.and_then(Value::as_object) {
+        Some(record) => held_item_files(lists.iter().copied(), record).await?,
+        None => BTreeMap::new(),
+    };
+    let mut kept = BTreeMap::new();
+    settle_items(&mut settling, lists, values, "", "", &held, &mut kept).await?;
+    for (path, held) in held {
+        let kept = kept.remove(&path).unwrap_or_default();
+        replace(&mut settling, held.upload, held.paths, &kept);
     }
     if !settling.errors.is_empty() {
         return Err(settling.errors.into());
@@ -1148,51 +1139,137 @@ fn replace(settling: &mut Settling<'_>, upload: &Upload, stored: BTreeSet<String
     );
 }
 
-/// The file fields of a repeater's items, when `field` is a repeater whose items have some.
-fn item_uploads(field: &Field) -> Option<Vec<&Field>> {
-    let fields = field.items()?.upload_fields();
-    (!fields.is_empty()).then_some(fields)
+/// What the items of a record's lists hold for one file field of theirs: the field's upload, every
+/// path the items hold, and the name of each, from the field's names column.
+struct HeldFiles<'a> {
+    upload: &'a Upload,
+    paths: BTreeSet<String>,
+    names: Map<String, Value>,
 }
 
-/// Whether a field of `form`, or of its repeaters' items, uploads files.
+/// The files that the items of `lists`, as `record` holds them, hold, by the path of their field, as
+/// `speakers.headshot`.
+async fn held_item_files<'a>(
+    lists: impl IntoIterator<Item = &'a Field>,
+    record: &'a Map<String, Value>,
+) -> laravel::Result<BTreeMap<String, HeldFiles<'a>>> {
+    let mut held: BTreeMap<String, HeldFiles<'a>> = BTreeMap::new();
+    for item in item_fields(lists, record) {
+        let Some(upload) = item.field.upload() else {
+            continue;
+        };
+        let base = upload.base().await?;
+        let paths = upload.paths(&item.values[item.field.name()], base.as_deref());
+        let entry = held.entry(item.path).or_insert_with(|| HeldFiles {
+            upload,
+            paths: BTreeSet::new(),
+            names: Map::new(),
+        });
+        if let Some(column) = upload.names {
+            let retained: Vec<String> = paths.iter().cloned().collect();
+            for (path, name) in stored_names(&item.values[column], &retained) {
+                entry.names.insert(path, Value::String(name));
+            }
+        }
+        entry.paths.extend(paths);
+    }
+    Ok(held)
+}
+
+/// Settles the values of the file fields of the items of `lists` that `values` holds, whose paths
+/// in the form start with `path` and whose errors' keys start with `key`, and of the lists within
+/// those items. `held` holds what the record's items held, and `kept` gathers what the save keeps,
+/// both by the path of their field.
+fn settle_items<'a>(
+    settling: &'a mut Settling<'_>,
+    lists: Vec<&'a Field>,
+    values: &'a mut Map<String, Value>,
+    path: &'a str,
+    key: &'a str,
+    held: &'a BTreeMap<String, HeldFiles<'_>>,
+    kept: &'a mut BTreeMap<String, BTreeSet<String>>,
+) -> BoxFuture<'a, ()> {
+    Box::pin(async move {
+        for list in lists {
+            let (Some(items), Some(Value::Array(entries))) = (list.items(), values.get_mut(list.name())) else {
+                continue;
+            };
+            for (index, entry) in entries.iter_mut().enumerate() {
+                let item_key = items.item_path(&format!("{key}{}", list.name()), index);
+                let Some((kind, item)) = items.kind_of_mut(entry) else {
+                    continue;
+                };
+                let kind_path = match kind.block {
+                    Some(block) => format!("{path}{}.{block}.", list.name()),
+                    None => format!("{path}{}.", list.name()),
+                };
+                for field in kind.form.fields() {
+                    let Some(upload) = field.upload() else {
+                        continue;
+                    };
+                    let field_path = format!("{kind_path}{}", field.name());
+                    let held = held.get(&field_path);
+                    if let Some(column) = upload.names {
+                        // The names come from what the record's items held and from the uploads.
+                        let names = held.map_or_else(Map::new, |held| held.names.clone());
+                        item.insert(column.to_owned(), Value::Object(names));
+                    }
+                    let stored = held.map(|held| held.paths.clone()).unwrap_or_default();
+                    let error_key = format!("{item_key}.{}", field.name());
+                    let kept = kept.entry(field_path.clone()).or_default();
+                    settling
+                        .field(field, &field_path, &error_key, item, &stored, kept)
+                        .await?;
+                }
+                let nested = kind
+                    .form
+                    .fields()
+                    .into_iter()
+                    .filter(|field| field.items().is_some())
+                    .collect();
+                settle_items(settling, nested, item, &kind_path, &format!("{item_key}."), held, kept).await?;
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Whether a field of `form`, or of its lists' items, uploads files.
 pub(crate) fn has_uploads<M: 'static>(form: &Form<M>) -> bool {
-    form.fields()
-        .any(|field| field.upload().is_some() || item_uploads(field).is_some())
+    form.fields().any(uploads)
 }
 
-/// The rules of the file field at `path` among `fields`, such as `cover` or a repeater item's
-/// `speakers.photo`, for an upload on `operation` by a user with `access`: a `404` for a path that
-/// names no file field, and a `403` for a field that the user may not change.
+/// Whether `field`, or a field of its items, uploads files.
+fn uploads(field: &Field) -> bool {
+    field.upload().is_some()
+        || field.items().is_some_and(|items| {
+            items
+                .kinds()
+                .iter()
+                .any(|kind| kind.form.fields().into_iter().any(uploads))
+        })
+}
+
+/// The rules of the file field at `path` among `fields`, such as `cover`, a repeater item's
+/// `speakers.headshot` or a builder block's `sections.sponsor.logo`, for an upload on `operation` by
+/// a user with `access`: a `404` for a path that names no file field, and a `403` for a field that
+/// the user may not change.
 pub(crate) fn upload_rules(
     fields: &[&Field],
     access: &FieldAccess,
     path: &str,
     operation: Operation,
 ) -> laravel::Result<FileRules> {
-    let field = upload_field_in(fields.iter().copied(), path).ok_or_else(|| laravel::abort(404))?;
+    let (field, locked) = located(fields.iter().copied(), access, path)
+        .filter(|(field, _)| field.upload().is_some())
+        .ok_or_else(|| laravel::abort(404))?;
     let name = path.split('.').next().unwrap_or(path);
     let owner = fields.iter().copied().find(|field| field.name() == name);
     let writable = |field: &Field| field.is_writable_on(operation);
-    if access.is_hidden(name) || access.is_read_only(name) || !owner.is_some_and(writable) || !writable(field) {
+    if locked || !owner.is_some_and(writable) || !writable(field) {
         return Err(laravel::abort(403));
     }
     Ok(field.upload().map(Upload::rules).cloned().unwrap_or_default())
-}
-
-/// The file field at `path` among `fields` and their repeaters' items, such as `cover` or
-/// `speakers.photo`.
-fn upload_field_in<'a>(fields: impl IntoIterator<Item = &'a Field>, path: &str) -> Option<&'a Field> {
-    let (name, item) = match path.split_once('.') {
-        Some((name, item)) => (name, Some(item)),
-        None => (path, None),
-    };
-    let field = fields.into_iter().find(|field| field.name() == name)?;
-    match item {
-        None => field.upload().is_some().then_some(field),
-        Some(item) => item_uploads(field)?
-            .into_iter()
-            .find(|candidate| candidate.name() == item),
-    }
 }
 
 /// The paths a file column's JSON `value` holds.
@@ -1205,17 +1282,17 @@ fn paths(value: &Value) -> BTreeSet<&str> {
 }
 
 /// The URLs of the files that `record` holds in the columns of its file `fields`, and in those of its
-/// repeaters' items, by field path, such as `cover` or `speakers.photo`, and then by path, which the
-/// edit and View pages preview them with. A private file has a URL only when the user may `view` the
-/// record, as `can_view` says: the edit page requires only `update`.
+/// lists' items, by field path, such as `cover`, `speakers.headshot` or `sections.sponsor.logo`, and
+/// then by path, which the edit and View pages preview them with. A private file has a URL only when
+/// the user may `view` the record, as `can_view` says: the edit page requires only `update`.
 pub(crate) async fn file_urls<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     record: &Value,
     can_view: bool,
 ) -> laravel::Result<Map<String, Value>> {
-    let mut urls = Map::new();
-    for field in fields {
-        let mut found: Vec<(String, &Upload, BTreeSet<String>)> = Vec::new();
+    let fields: Vec<&Field> = fields.into_iter().collect();
+    let mut found: Vec<(String, &Upload, BTreeSet<String>)> = Vec::new();
+    for field in &fields {
         if let Some(upload) = field.upload() {
             let base = upload.base().await?;
             found.push((
@@ -1224,29 +1301,23 @@ pub(crate) async fn file_urls<'a>(
                 upload.paths(&record[field.name()], base.as_deref()),
             ));
         }
-        for item_field in item_uploads(field).into_iter().flatten() {
-            let upload = item_field.upload().expect("`item_uploads` keeps file fields");
-            let base = upload.base().await?;
-            let paths = record[field.name()]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .flat_map(|item| upload.paths(&item[item_field.name()], base.as_deref()))
-                .collect();
-            found.push((format!("{}.{}", field.name(), item_field.name()), upload, paths));
+    }
+    if let Some(record) = record.as_object() {
+        let held = held_item_files(fields.iter().copied(), record).await?;
+        found.extend(held.into_iter().map(|(path, held)| (path, held.upload, held.paths)));
+    }
+    let mut urls = Map::new();
+    for (path, upload, paths) in found {
+        if !(can_view || upload.storage.is_public()) {
+            continue;
         }
-        for (path, upload, paths) in found {
-            if !(can_view || upload.storage.is_public()) {
-                continue;
-            }
-            let mut by_path = Map::new();
-            for stored in paths {
-                let url = upload.storage.url(&stored).await?;
-                by_path.insert(stored, Value::String(url));
-            }
-            if !by_path.is_empty() {
-                urls.insert(path, Value::Object(by_path));
-            }
+        let mut by_path = Map::new();
+        for stored in paths {
+            let url = upload.storage.url(&stored).await?;
+            by_path.insert(stored, Value::String(url));
+        }
+        if !by_path.is_empty() {
+            urls.insert(path, Value::Object(by_path));
         }
     }
     Ok(urls)
@@ -1532,13 +1603,25 @@ mod tests {
         ));
         assert!(has_uploads(&form));
         let fields: Vec<&Field> = form.fields().collect();
-        let image = upload_field_in(fields.iter().copied(), "gallery.image").expect("the item's file field");
-        assert_eq!(image.name(), "image");
-        assert!(image.upload().is_some_and(|upload| upload.rules().image));
-        assert!(upload_field_in(fields.iter().copied(), "body").is_some());
-        for path in ["gallery", "gallery.caption", "gallery.missing", "title"] {
-            assert!(upload_field_in(fields.iter().copied(), path).is_none(), "{path}");
+        let rules = |access: &FieldAccess, path: &str| upload_rules(&fields, access, path, Operation::Create);
+        let anyone = FieldAccess::default();
+        assert!(rules(&anyone, "gallery.image").expect("the item's file field").image);
+        assert!(rules(&anyone, "body").is_ok());
+        for path in [
+            "gallery",
+            "gallery.caption",
+            "gallery.missing",
+            "gallery.image.more",
+            "title",
+        ] {
+            assert_eq!(rules(&anyone, path).unwrap_err().status(), 404, "{path}");
         }
+        let read_only = FieldAccess {
+            read_only: vec!["gallery"],
+            ..FieldAccess::default()
+        };
+        assert_eq!(rules(&read_only, "gallery.image").unwrap_err().status(), 403);
+        assert!(rules(&read_only, "body").is_ok());
     }
 
     #[test]

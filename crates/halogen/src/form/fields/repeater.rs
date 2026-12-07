@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -44,6 +45,11 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
 /// errors under its path, such as `members.0.name`, labelled as the item form labels the field.
 /// Each item keeps only the values of its form's fields, which then decode into `T` with serde, so
 /// a field of `T` that the form doesn't hold takes its `#[serde(default)]`.
+///
+/// An item's fields are fields like any other: a file upload, which uploads for the item, a
+/// relationship select, whose options the panel serves by the field's path in the item, such as
+/// `members.team_id`, a select whose options come from the item's other fields, a field with a
+/// policy, and a field that is [`distinct`](crate::form::TextInput::distinct) across the items.
 ///
 /// A list of more than [`MAX_ITEMS_FOR_PROCESSING`] items fails with a `413` before any item is
 /// validated, whether a save submits it or the edit page loads it: change the limit with
@@ -116,15 +122,14 @@ impl<M, I: 'static> Repeater<M, I> {
     ///
     /// # Panics
     ///
-    /// When a field of the item form is `unique`, chooses related records, takes its options from
-    /// another field, has `visible_to` or `editable_by`, repeats related records itself or is live,
-    /// which only a form's own fields can, or when its conditions read one another in a cycle, so
-    /// that the panel fails to boot. A file upload is a field of a JSON list's items alone: the items
-    /// of a has-many repeater, which are records of their own, upload nothing.
+    /// When a field of the item form is `unique`, which only a model's column can be, is live with
+    /// `after_state_updated`, or shows a form action, both of which run on a form's own state, when
+    /// it is a has-many repeater, whose items are records of their own, or when its conditions read
+    /// one another in a cycle, so that the panel fails to boot.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = build(Form::new().columns(1));
-        check_item_form(&form, &format!("`{}` repeater's items", self.field.name()), true);
+        check_item_form(&form, &format!("`{}` repeater's items", self.field.name()));
         self.form = Arc::new(form);
         self.with_items()
     }
@@ -213,17 +218,7 @@ impl<M, I: 'static> Repeater<M, I> {
 
     /// Gives the field the items that the write path resolves and validates, and a has-many
     /// repeater's field what the resource writes them with.
-    #[track_caller]
     pub(super) fn with_items(mut self) -> Self {
-        if self.relation.is_some()
-            && let Some(upload) = self.form.fields().find(|field| field.upload().is_some())
-        {
-            panic!(
-                "the `{}` field of the `{}` repeater's items can't be a file upload: its items are related records",
-                upload.name(),
-                self.field.name(),
-            );
-        }
         let has_many = self.relation.map(|relation| HasMany {
             relation,
             fields: self.form.fields().map(Field::name).collect(),
@@ -238,7 +233,7 @@ impl<M, I: 'static> Repeater<M, I> {
             max_items_for_processing: self.max_items_for_processing,
         });
         self.field.set_items(Items {
-            form: self.form.clone(),
+            form: Arc::new(ItemsOf(self.form.clone())),
             max_items_for_processing: self.max_items_for_processing,
             has_many,
         });
@@ -267,35 +262,29 @@ impl<M, I: 'static> Repeater<M, I> {
 
 field!(Repeater<I>);
 
+/// Whether `field` repeats a model's related records.
+fn is_has_many(field: &Field) -> bool {
+    field.items().is_some_and(|items| items.has_many.is_some())
+}
+
 /// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
-/// as "`members` repeater's items", is one that only a form's own fields can be, a file upload among
-/// them unless `uploads`, when it shows a form action, which runs on the form's own state, or when
-/// its conditions read one another in a cycle, so that the panel fails to boot.
+/// as "`members` repeater's items", is one that only a form's own fields can be, when it shows a
+/// form action, which runs on the form's own state, or when its conditions read one another in a
+/// cycle, so that the panel fails to boot.
 #[track_caller]
-pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str, uploads: bool) {
+pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
     for item in form.fields() {
         let unsupported = if item.is_unique() {
-            Some("`unique`")
-        } else if item.upload().is_some() && !uploads {
-            Some("a file upload")
-        } else if item.relationship().is_some() {
-            Some("a relationship")
-        } else if item.options_from().is_some() {
-            Some("`options_from`")
-        } else if item.has_policy() {
-            Some("`visible_to` or `editable_by`")
-        } else if item.items().is_some_and(|items| items.has_many.is_some()) {
-            Some("a has-many repeater")
+            Some("`unique`, which only a model's column can be")
         } else if item.state_hook().is_some() {
-            Some("live, with `after_state_updated`")
+            Some("live, with `after_state_updated`, which runs on a form's own state")
+        } else if is_has_many(item) {
+            Some("a has-many repeater: only a form's own fields can")
         } else {
             None
         };
         if let Some(unsupported) = unsupported {
-            panic!(
-                "the `{}` field of the {items} can't be {unsupported}: only a form's own fields can",
-                item.name()
-            );
+            panic!("the `{}` field of the {items} can't be {unsupported}", item.name());
         }
     }
     if let Some(action) = form.actions().next() {
@@ -337,14 +326,21 @@ impl<T: Input + FormValue<Input = T>> ItemList for Option<Json<Vec<T>>> {
     const NULLABLE: bool = true;
 }
 
-/// What the field of a list of items, such as a repeater's or a builder's, holds of them: the form
-/// that each item fills, and how many items it processes. The write path resolves and validates each
+/// What the field of a list of items, such as a repeater's or a builder's, holds of them: the forms
+/// that the items fill, and how many items it processes. The write path resolves and validates each
 /// item with its form, and the edit page formats it.
 #[derive(Clone)]
 pub(crate) struct Items {
     form: Arc<dyn ItemForm>,
     max_items_for_processing: Option<usize>,
     has_many: Option<HasMany>,
+}
+
+/// One kind of item of a list: a repeater's only one, or a builder's blocks of one type.
+pub(crate) struct ItemKind<'a> {
+    /// The type of block, for a builder's.
+    pub(crate) block: Option<&'static str>,
+    pub(crate) form: &'a dyn AnyForm,
 }
 
 impl Items {
@@ -356,14 +352,119 @@ impl Items {
         }
     }
 
-    /// The file fields of each item.
-    pub(crate) fn upload_fields(&self) -> Vec<&Field> {
-        self.form.upload_fields()
-    }
-
     /// A has-many repeater's relation, whose related records the items are.
     pub(crate) fn has_many(&self) -> Option<&HasMany> {
         self.has_many.as_ref()
+    }
+
+    /// The kinds of item of the list, each with the form it fills.
+    pub(crate) fn kinds(&self) -> Vec<ItemKind<'_>> {
+        self.form.kinds()
+    }
+
+    /// The kind of `item`, and the values that its form fills: the item itself, or a block's `data`.
+    /// None for an item that no form fills, such as a block of no declared type.
+    pub(crate) fn kind_of<'a>(&'a self, item: &'a Value) -> Option<(ItemKind<'a>, &'a Map<String, Value>)> {
+        let item = item.as_object()?;
+        let kind = self.form.kind_of(item)?;
+        let values = match self.form.values_key() {
+            Some(key) => item.get(key)?.as_object()?,
+            None => item,
+        };
+        Some((kind, values))
+    }
+
+    /// [`kind_of`](Self::kind_of), with the values to change.
+    pub(crate) fn kind_of_mut<'a, 'v>(
+        &'a self,
+        item: &'v mut Value,
+    ) -> Option<(ItemKind<'a>, &'v mut Map<String, Value>)> {
+        let item = item.as_object_mut()?;
+        let kind = self.form.kind_of(item)?;
+        let values = match self.form.values_key() {
+            Some(key) => item.get_mut(key)?.as_object_mut()?,
+            None => item,
+        };
+        Some((kind, values))
+    }
+
+    /// The path that the errors of the item at `index` of the list `list` start with: `speakers.1`,
+    /// or a block's `sections.2.data`.
+    pub(crate) fn item_path(&self, list: &str, index: usize) -> String {
+        match self.form.values_key() {
+            Some(key) => format!("{list}.{index}.{key}"),
+            None => format!("{list}.{index}"),
+        }
+    }
+
+    /// The field at `path` within an item of the list `list`, such as `photo`, or within a block, its
+    /// type and name, as `sponsor.logo`, deeper for a list inside the items, as `links.url`, with
+    /// whether it is locked for a user with `access` to the list's form.
+    fn field<'a>(&'a self, list: &str, path: &str, access: &'a FieldAccess) -> Option<(&'a Field, bool)> {
+        let (kind, rest) = match self.form.values_key() {
+            Some(_) => {
+                let (block, rest) = path.split_once('.')?;
+                (self.kinds().into_iter().find(|kind| kind.block == Some(block))?, rest)
+            }
+            None => (self.kinds().into_iter().next()?, path),
+        };
+        located(kind.form.fields(), access.items(&item_key(list, kind.block)), rest)
+    }
+
+    /// Puts what `user` may do with the items' fields into `access`, under the list's name, and for a
+    /// builder, under the list's name and each type of block. A JSON list is written whole, so a user
+    /// who may not see or change one of its items' fields may not change the list: it shows
+    /// read-only. A has-many repeater's items are records, whose updates write only what the user
+    /// may change.
+    pub(crate) async fn access(
+        &self,
+        field: &Field,
+        user: &(dyn Any + Send + Sync),
+        access: &mut FieldAccess,
+    ) -> laravel::Result<()> {
+        let mut restricted = false;
+        for kind in self.kinds() {
+            let items = kind.form.access(user).await?;
+            if items == FieldAccess::default() {
+                continue;
+            }
+            restricted |= is_restricted(&items);
+            access.items.insert(item_key(field.name(), kind.block), items);
+        }
+        if restricted && self.has_many.is_none() && !access.read_only.contains(&field.name()) {
+            access.read_only.push(field.name());
+        }
+        Ok(())
+    }
+
+    /// The schema of the items as a user with `access` to the list `name` sees them, in place of
+    /// the item forms in `props`, the list's props: a repeater's `children`, or each block's.
+    pub(crate) fn show_for(&self, name: &str, access: &FieldAccess, props: &mut Map<String, Value>) {
+        for kind in self.kinds() {
+            let key = item_key(name, kind.block);
+            let Some(items) = access.items.get(&key) else {
+                continue;
+            };
+            let children = Value::Array(
+                kind.form
+                    .schema_for(items)
+                    .components
+                    .into_iter()
+                    .filter_map(|component| serde_json::to_value(component).ok())
+                    .collect(),
+            );
+            let target = match kind.block {
+                None => props.get_mut("children"),
+                Some(block) => props
+                    .get_mut("blocks")
+                    .and_then(Value::as_array_mut)
+                    .and_then(|blocks| blocks.iter_mut().find(|candidate| candidate["name"] == block))
+                    .and_then(|block| block.get_mut("children")),
+            };
+            if let Some(target) = target {
+                *target = children;
+            }
+        }
     }
 
     /// Fails with a `413` when `value`, the field `field`'s, holds more items than the field
@@ -379,23 +480,35 @@ impl Items {
     }
 
     /// Resolves and validates each item of `value`, the field `field`'s input, with the item form,
-    /// over its own values, and puts in its place the values that it writes. Each item's errors are
-    /// added to `errors` under its path, such as `members.0.name`. A value that isn't a list is
-    /// left to the field's `list` rule.
+    /// over its own values, as a user with `access` to the form may write it, and puts in its place
+    /// the values that it writes. Each item's errors are added to `errors` under its path, such as
+    /// `members.0.name`, as are the values of a [`distinct`](crate::form::TextInput::distinct)
+    /// field that an earlier item holds already. A value that isn't a list is left to the field's
+    /// `list` rule.
     async fn resolve(
         &self,
         field: &Field,
         operation: Operation,
         value: &mut Value,
+        access: &FieldAccess,
         errors: &mut InvalidInput,
     ) -> laravel::Result<()> {
         let Value::Array(items) = value else {
             return Ok(());
         };
+        if let Some(error) = self
+            .form
+            .check_list(items, &field.field_rules().attribute(&field.label()))
+        {
+            errors.add(field.name(), error);
+        }
         for (index, item) in items.iter_mut().enumerate() {
             let path = format!("{}.{index}", field.name());
             let values = match item.take() {
-                Value::Object(values) => self.form.validate(operation, values, &path, errors).await?,
+                Value::Object(values) => {
+                    let access = self.item_access(field.name(), &values, access);
+                    self.form.validate(operation, values, &path, access, errors).await?
+                }
                 _ => None,
             };
             match values {
@@ -406,7 +519,47 @@ impl Items {
                 }
             }
         }
+        self.check_distinct(field.name(), items, errors);
         Ok(())
+    }
+
+    /// What a user with `access` to the list `list`'s form may do with the fields of `item`.
+    fn item_access<'a>(&self, list: &str, item: &Map<String, Value>, access: &'a FieldAccess) -> &'a FieldAccess {
+        let block = self.form.kind_of(item).and_then(|kind| kind.block);
+        access.items(&item_key(list, block))
+    }
+
+    /// Adds an error under the path of each value of a distinct field of `items`, the list `list`'s,
+    /// that an earlier item of the same kind holds already: a `true` that one did, or any other value
+    /// that isn't empty, or for a list of values, one of them.
+    fn check_distinct(&self, list: &str, items: &[Value], errors: &mut InvalidInput) {
+        for kind in self.kinds() {
+            for field in kind.form.fields().into_iter().filter(|field| field.is_distinct()) {
+                let mut seen: Vec<&Value> = Vec::new();
+                for (index, item) in items.iter().enumerate() {
+                    let Some((of, values)) = self.kind_of(item) else {
+                        continue;
+                    };
+                    if of.block != kind.block {
+                        continue;
+                    }
+                    let held: Vec<&Value> = match values.get(field.name()) {
+                        Some(Value::Array(values)) => values.iter().collect(),
+                        Some(Value::Bool(false) | Value::Null) | None => Vec::new(),
+                        Some(Value::String(text)) if text.trim().is_empty() => Vec::new(),
+                        Some(value) => vec![value],
+                    };
+                    if held.iter().any(|value| seen.contains(value)) {
+                        let attribute = field.field_rules().attribute(&field.label());
+                        errors.add(
+                            format!("{}.{}", self.item_path(list, index), field.name()),
+                            format!("The {attribute} field has a duplicate value."),
+                        );
+                    }
+                    seen.extend(held);
+                }
+            }
+        }
     }
 
     /// The items of `value`, the record's value of the field `field`, as the edit and View pages
@@ -434,79 +587,207 @@ impl fmt::Debug for Items {
     }
 }
 
-/// The form that each item fills, whatever the type of its items.
+/// The key of the access to a list's items in [`FieldAccess`]: the list's name, or for a builder's
+/// blocks of a type, the list's name and the type, as `sections.sponsor`.
+fn item_key(list: &str, block: Option<&str>) -> String {
+    match block {
+        Some(block) => format!("{list}.{block}"),
+        None => list.to_owned(),
+    }
+}
+
+/// Whether `access` keeps a user from seeing or changing a field, there or in its lists' items.
+fn is_restricted(access: &FieldAccess) -> bool {
+    !access.hidden.is_empty() || !access.read_only.is_empty() || access.items.values().any(is_restricted)
+}
+
+/// The field at `path` among `fields`, such as `cover`, or a field of a list's items, the list's name
+/// and the field's path within its items, as `speakers.photo` or `sections.sponsor.logo`, with
+/// whether a user with `access` to `fields` may not change it: it, or the list that holds it, is
+/// hidden from them or read-only.
+pub(crate) fn located<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    access: &'a FieldAccess,
+    path: &str,
+) -> Option<(&'a Field, bool)> {
+    let (name, rest) = match path.split_once('.') {
+        Some((name, rest)) => (name, Some(rest)),
+        None => (path, None),
+    };
+    let field = fields.into_iter().find(|field| field.name() == name)?;
+    let locked = access.is_locked(name);
+    match rest {
+        None => Some((field, locked)),
+        Some(rest) => {
+            let (found, item_locked) = field.items()?.field(name, rest, access)?;
+            Some((found, locked || item_locked))
+        }
+    }
+}
+
+/// The forms that a list's items fill, whatever their types.
 pub(super) trait ItemForm: Send + Sync {
-    /// Resolves `item`, the item at `path`, as the form resolves a page's input, validates what it
-    /// writes with its fields' rules, and returns it. Its errors are added to `errors` under `path`.
-    /// `None` when the item isn't one that the form fills, such as a block of no known type.
+    /// The kinds of item, each with the form it fills.
+    fn kinds(&self) -> Vec<ItemKind<'_>>;
+
+    /// The kind of `item`, by its type for a builder's. None for an item that no form fills.
+    fn kind_of(&self, item: &Map<String, Value>) -> Option<ItemKind<'_>>;
+
+    /// The key of an item that holds the values its form fills, `data` for a builder's blocks, or
+    /// none when the item is its values.
+    fn values_key(&self) -> Option<&'static str>;
+
+    /// Resolves `item`, the item at `path`, as its form resolves a page's input for a user with
+    /// `access` to it, validates what it writes with its fields' rules, and returns it. Its errors
+    /// are added to `errors` under `path`. `None` when the item isn't one that a form fills, such as
+    /// a block of no known type.
     fn validate<'a>(
         &'a self,
         operation: Operation,
         item: Map<String, Value>,
         path: &'a str,
+        access: &'a FieldAccess,
         errors: &'a mut InvalidInput,
     ) -> BoxFuture<'a, Option<Map<String, Value>>>;
 
     /// `item` as the edit and View pages show it.
     fn format(&self, item: Value) -> laravel::Result<Value>;
 
-    /// The fields of the form that upload files, which a save stores.
-    fn upload_fields(&self) -> Vec<&Field>;
+    /// The error of `items`, a list whose field `attribute` names, that its kinds refuse, such as a
+    /// builder's that holds more blocks of a type than the type takes.
+    fn check_list(&self, items: &[Value], attribute: &str) -> Option<String> {
+        let _ = (items, attribute);
+        None
+    }
 }
 
-impl<I: 'static> ItemForm for Form<I> {
+/// The items of a repeater, which all fill its form.
+struct ItemsOf<I>(Arc<Form<I>>);
+
+impl<I: 'static> ItemForm for ItemsOf<I> {
+    fn kinds(&self) -> Vec<ItemKind<'_>> {
+        vec![ItemKind {
+            block: None,
+            form: self.0.as_ref(),
+        }]
+    }
+
+    fn kind_of(&self, _item: &Map<String, Value>) -> Option<ItemKind<'_>> {
+        self.kinds().pop()
+    }
+
+    fn values_key(&self) -> Option<&'static str> {
+        None
+    }
+
     fn validate<'a>(
         &'a self,
         operation: Operation,
         item: Map<String, Value>,
         path: &'a str,
+        access: &'a FieldAccess,
         errors: &'a mut InvalidInput,
     ) -> BoxFuture<'a, Option<Map<String, Value>>> {
-        Box::pin(async move {
-            let mut item_errors = InvalidInput::new();
-            let item = match self.resolve(operation, item, None, &FieldAccess::default(), &[]) {
-                Ok((states, mut item)) => {
-                    if let Err(invalid) = item_rules(self, operation, &states).validate(&item).await {
-                        match invalid {
-                            ValidationError::Invalid(invalid) => item_errors = invalid,
-                            ValidationError::Failed(error) => return Err(error),
-                        }
-                    }
-                    self.resolve_items(operation, &mut item, &mut item_errors).await?;
-                    item
-                }
-                Err(error) => {
-                    item_errors = error.downcast_ref::<InvalidInput>().cloned().ok_or(error)?;
-                    Map::new()
-                }
-            };
-            for (key, messages) in item_errors.errors() {
-                for message in messages {
-                    errors.add(format!("{path}.{key}"), message);
-                }
-            }
-            Ok(Some(item))
-        })
+        Box::pin(async move { Ok(Some(self.0.validate_item(operation, item, path, access, errors).await?)) })
     }
 
     fn format(&self, item: Value) -> laravel::Result<Value> {
-        self.format_states(item)
-    }
-
-    fn upload_fields(&self) -> Vec<&Field> {
-        self.fields().filter(|field| field.upload().is_some()).collect()
+        self.0.format_states(item)
     }
 }
 
-/// The rules of an item's fields over their `states`. `Repeater::schema` rejects a `unique` field,
-/// whose rule only a model's column has.
-fn item_rules<I: 'static>(form: &Form<I>, operation: Operation, states: &FieldStates) -> Rules {
-    form.extend_rules(Rules::new(), operation, states, |name| -> Rule {
-        unreachable!("the item field `{name}` can't be unique")
-    })
+/// A form of any model's type, which an item fills.
+pub(crate) trait AnyForm: Send + Sync {
+    /// Every field of the form, in order.
+    fn fields(&self) -> Vec<&Field>;
+
+    /// What `user` may do with the form's fields.
+    fn access<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, FieldAccess>;
+
+    /// The form as a user with `access` to it sees it.
+    fn schema_for(&self, access: &FieldAccess) -> schema::Form;
+
+    /// Resolves and validates `item`, the values at `path`, as [`ItemForm::validate`] does.
+    fn validate<'a>(
+        &'a self,
+        operation: Operation,
+        item: Map<String, Value>,
+        path: &'a str,
+        access: &'a FieldAccess,
+        errors: &'a mut InvalidInput,
+    ) -> BoxFuture<'a, Map<String, Value>>;
+
+    /// `values` as the edit and View pages show them.
+    fn format(&self, values: Value) -> laravel::Result<Value>;
+}
+
+impl<I: 'static> AnyForm for Form<I> {
+    fn fields(&self) -> Vec<&Field> {
+        Form::fields(self).collect()
+    }
+
+    fn access<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(self.access_of(user))
+    }
+
+    fn schema_for(&self, access: &FieldAccess) -> schema::Form {
+        self.to_schema_for(access)
+    }
+
+    fn validate<'a>(
+        &'a self,
+        operation: Operation,
+        item: Map<String, Value>,
+        path: &'a str,
+        access: &'a FieldAccess,
+        errors: &'a mut InvalidInput,
+    ) -> BoxFuture<'a, Map<String, Value>> {
+        Box::pin(self.validate_item(operation, item, path, access, errors))
+    }
+
+    fn format(&self, values: Value) -> laravel::Result<Value> {
+        self.format_states(values)
+    }
 }
 
 impl<M: 'static> Form<M> {
+    /// Resolves `item`, the values at `path`, as the form resolves a page's input for a user with
+    /// `access` to it, validates what it writes with its fields' rules and its lists' items with
+    /// theirs, and returns it, with its errors added to `errors` under `path`.
+    async fn validate_item(
+        &self,
+        operation: Operation,
+        item: Map<String, Value>,
+        path: &str,
+        access: &FieldAccess,
+        errors: &mut InvalidInput,
+    ) -> laravel::Result<Map<String, Value>> {
+        let mut item_errors = InvalidInput::new();
+        let item = match self.resolve(operation, item, None, access, &[]) {
+            Ok((states, mut item)) => {
+                if let Err(invalid) = item_rules(self, operation, &states).validate(&item).await {
+                    match invalid {
+                        ValidationError::Invalid(invalid) => item_errors = invalid,
+                        ValidationError::Failed(error) => return Err(error),
+                    }
+                }
+                self.resolve_items(operation, &mut item, access, &mut item_errors)
+                    .await?;
+                item
+            }
+            Err(error) => {
+                item_errors = error.downcast_ref::<InvalidInput>().cloned().ok_or(error)?;
+                Map::new()
+            }
+        };
+        for (key, messages) in item_errors.errors() {
+            for message in messages {
+                errors.add(format!("{path}.{key}"), message);
+            }
+        }
+        Ok(item)
+    }
+
     /// Fails with a `413` when the input of one of the form's lists of items holds more items than
     /// it processes.
     pub(crate) fn check_items_for_processing(&self, input: &Map<String, Value>) -> laravel::Result<()> {
@@ -519,20 +800,30 @@ impl<M: 'static> Form<M> {
     }
 
     /// Resolves and validates the items of each list of items that `input`, a resolved input, writes,
-    /// in place, and adds their errors to `errors` (see [`Repeater`]).
+    /// in place, for a user with `access` to the form, and adds their errors to `errors` (see
+    /// [`Repeater`]).
     pub(crate) async fn resolve_items(
         &self,
         operation: Operation,
         input: &mut Map<String, Value>,
+        access: &FieldAccess,
         errors: &mut InvalidInput,
     ) -> laravel::Result<()> {
         for field in self.fields() {
             if let (Some(items), Some(value)) = (field.items(), input.get_mut(field.name())) {
-                items.resolve(field, operation, value, errors).await?;
+                items.resolve(field, operation, value, access, errors).await?;
             }
         }
         Ok(())
     }
+}
+
+/// The rules of an item's fields over their `states`. `Repeater::schema` rejects a `unique` field,
+/// whose rule only a model's column has.
+fn item_rules<I: 'static>(form: &Form<I>, operation: Operation, states: &FieldStates) -> Rules {
+    form.extend_rules(Rules::new(), operation, states, |name| -> Rule {
+        unreachable!("the item field `{name}` can't be unique")
+    })
 }
 
 /// `value`, the record's value of `field`, with its items as the edit and View pages show them, when
@@ -541,6 +832,92 @@ pub(crate) fn format_items(field: &Field, value: Value) -> laravel::Result<Value
     match field.items() {
         Some(items) => items.format(field.name(), value),
         None => Ok(value),
+    }
+}
+
+/// Every field of the items of the lists among `fields`, those of the lists in the items included,
+/// with its path in the form, as `speakers.headshot` or `sections.story.post_id`.
+pub(crate) fn item_form_fields<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Vec<(String, &'a Field)> {
+    let mut found = Vec::new();
+    for field in fields {
+        let Some(items) = field.items() else {
+            continue;
+        };
+        for kind in items.kinds() {
+            let path = match kind.block {
+                Some(block) => format!("{}.{block}.", field.name()),
+                None => format!("{}.", field.name()),
+            };
+            let fields = kind.form.fields();
+            found.extend(fields.iter().map(|item| (format!("{path}{}", item.name()), *item)));
+            found.extend(
+                item_form_fields(fields)
+                    .into_iter()
+                    .map(|(nested, item)| (format!("{path}{nested}"), item)),
+            );
+        }
+    }
+    found
+}
+
+/// A field of an item of one of a form's lists, in an input or a record: the field, its path in the
+/// form, as `speakers.photo` or `sections.sponsor.logo`, the path of the item's values, as
+/// `speakers.1` or `sections.2.data`, and those values.
+pub(crate) struct ItemField<'a> {
+    pub(crate) field: &'a Field,
+    pub(crate) path: String,
+    pub(crate) item: String,
+    pub(crate) values: &'a Map<String, Value>,
+}
+
+/// The fields of the items of each list among `fields` that `values` holds, item by item, those of
+/// the lists in the items included.
+pub(crate) fn item_fields<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    values: &'a Map<String, Value>,
+) -> Vec<ItemField<'a>> {
+    let mut found = Vec::new();
+    collect_item_fields(fields, values, "", "", &mut found);
+    found
+}
+
+fn collect_item_fields<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    values: &'a Map<String, Value>,
+    path: &str,
+    item: &str,
+    found: &mut Vec<ItemField<'a>>,
+) {
+    for field in fields {
+        let (Some(items), Some(Value::Array(list))) = (field.items(), values.get(field.name())) else {
+            continue;
+        };
+        let list_path = format!("{path}{}", field.name());
+        for (index, value) in list.iter().enumerate() {
+            let Some((kind, item_values)) = items.kind_of(value) else {
+                continue;
+            };
+            let kind_path = match kind.block {
+                Some(block) => format!("{list_path}.{block}."),
+                None => format!("{list_path}."),
+            };
+            let item_path = items.item_path(&format!("{item}{}", field.name()), index);
+            for item_field in kind.form.fields() {
+                found.push(ItemField {
+                    field: item_field,
+                    path: format!("{kind_path}{}", item_field.name()),
+                    item: item_path.clone(),
+                    values: item_values,
+                });
+            }
+            collect_item_fields(
+                kind.form.fields(),
+                item_values,
+                &kind_path,
+                &format!("{item_path}."),
+                found,
+            );
+        }
     }
 }
 
@@ -555,7 +932,7 @@ mod tests {
     use super::*;
     use crate::action::InputField;
     use crate::action::input::decode_input;
-    use crate::form::{FormComponent, Select, TextInput, field};
+    use crate::form::{FileUpload, FormComponent, Select, TextInput, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -574,12 +951,18 @@ mod tests {
         role: String,
         #[serde(default)]
         email: Option<String>,
+        #[serde(default)]
+        lead: bool,
+        #[serde(default)]
+        photo: Option<String>,
     }
 
     impl Member {
         const NAME: InputField<Self, String> = InputField::new("name");
         const ROLE: InputField<Self, String> = InputField::new("role");
         const EMAIL: InputField<Self, Option<String>> = InputField::new("email");
+        const LEAD: InputField<Self, bool> = InputField::new("lead");
+        const PHOTO: InputField<Self, Option<String>> = InputField::new("photo");
     }
 
     impl Input for Member {
@@ -644,6 +1027,14 @@ mod tests {
 
     fn member(name: &str) -> Value {
         json!({ "name": name, "role": "member" })
+    }
+
+    struct Editor {
+        admin: bool,
+    }
+
+    fn is_admin(editor: &Editor) -> bool {
+        editor.admin
     }
 
     #[test]
@@ -778,10 +1169,107 @@ mod tests {
             [Member {
                 name: "Ann".into(),
                 role: "member".into(),
-                email: None
+                email: None,
+                lead: false,
+                photo: None,
             }]
         );
         assert!(<Json<Vec<Member>> as FormValue>::decode(json!([{ "name": "Ann" }])).is_none());
+    }
+
+    #[test]
+    fn a_distinct_field_reports_each_value_that_an_earlier_item_holds() {
+        let form = Form::<Post>::new().components((Repeater::new(Members).schema(|item| {
+            item.components((
+                TextInput::new(Member::NAME).distinct(),
+                Select::new(Member::ROLE).options([("member", "Member"), ("owner", "Owner")]),
+                Toggle::new(Member::LEAD).distinct(),
+            ))
+        }),));
+        let members = json!({ "members": [
+            { "name": "Ann", "role": "owner", "lead": true },
+            { "name": "", "role": "owner", "lead": false },
+            { "name": "Ann", "role": "member", "lead": false },
+            { "name": "", "role": "member", "lead": true },
+        ] });
+        assert_eq!(
+            errors(validate(&form, members)),
+            [
+                (
+                    "members.2.name".to_owned(),
+                    vec!["The name field has a duplicate value.".to_owned()]
+                ),
+                (
+                    "members.3.lead".to_owned(),
+                    vec!["The lead field has a duplicate value.".to_owned()]
+                ),
+            ],
+            "blank names and `false` repeat freely, and the role isn't distinct"
+        );
+    }
+
+    #[test]
+    fn an_item_field_with_a_policy_locks_a_json_list_for_the_users_it_denies() {
+        let form = Form::<Post>::new().components((Repeater::new(Members).schema(|item| {
+            item.components((
+                TextInput::new(Member::NAME),
+                TextInput::new(Member::EMAIL).visible_to(is_admin),
+            ))
+        }),));
+        let admin = ready(form.access(&Editor { admin: true })).unwrap();
+        assert!(!admin.is_locked("members"));
+        let editor = ready(form.access(&Editor { admin: false })).unwrap();
+        assert!(editor.is_read_only("members") && editor.items("members").is_hidden("email"));
+
+        let schema = serde_json::to_value(form.to_schema_for(&editor)).unwrap();
+        let children = schema["components"][0]["children"].as_array().unwrap();
+        assert_eq!(children.len(), 1, "the email is left out of the items");
+        assert_eq!(schema["components"][0]["readOnly"], json!(true));
+
+        let mut record = input(json!({ "members": [{ "name": "Ann", "email": "ann@example.com" }] }));
+        editor.hide_in(&mut record);
+        assert_eq!(Value::Object(record), json!({ "members": [{ "name": "Ann" }] }));
+    }
+
+    #[test]
+    fn an_item_field_is_found_by_its_path_with_whether_it_is_locked() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            Repeater::new(Members).schema(|item| {
+                item.components((
+                    TextInput::new(Member::NAME),
+                    FileUpload::new(Member::PHOTO).image().editable_by(is_admin),
+                ))
+            }),
+        ));
+        let fields: Vec<&Field> = form.fields().collect();
+        let admin = ready(form.access(&Editor { admin: true })).unwrap();
+        let (photo, locked) = located(fields.iter().copied(), &admin, "members.photo").unwrap();
+        assert!(photo.upload().is_some() && !locked);
+        let editor = ready(form.access(&Editor { admin: false })).unwrap();
+        assert!(located(fields.iter().copied(), &editor, "members.photo").unwrap().1);
+        assert!(!located(fields.iter().copied(), &admin, "title").unwrap().1);
+        for missing in ["members.missing", "title.name", "members", "gallery.photo"] {
+            assert!(
+                located(fields.iter().copied(), &admin, missing).is_none_or(|(field, _)| field.items().is_some()),
+                "{missing}"
+            );
+        }
+
+        let values = input(json!({ "members": [member("Ann"), { "name": "Bo", "photo": "a.png" }] }));
+        let found: Vec<(String, String)> = item_fields(fields.iter().copied(), &values)
+            .into_iter()
+            .map(|item| (item.path, item.item))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("members.name".to_owned(), "members.0".to_owned()),
+                ("members.photo".to_owned(), "members.0".to_owned()),
+                ("members.name".to_owned(), "members.1".to_owned()),
+                ("members.photo".to_owned(), "members.1".to_owned()),
+            ]
+        );
     }
 
     #[test]

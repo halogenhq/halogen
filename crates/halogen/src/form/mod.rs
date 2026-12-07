@@ -36,8 +36,8 @@ pub use fields::radio::Radio;
 pub use fields::relation::OPTIONS_LIMIT;
 pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
-pub(crate) use fields::repeater::format_items;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater};
+pub(crate) use fields::repeater::{format_items, item_fields, item_form_fields, located};
 pub use fields::repeater_relationship::{Child, ChildPolicy, ChildWrite, ChildWrites, Children, HasMany, Position};
 pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::rich_editor::{
@@ -303,7 +303,12 @@ impl<M: 'static> Form<M> {
     /// `editable_by` called with `user`, and the values their `default_with` starts `user`'s create
     /// page with.
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
-        let user: &(dyn Any + Send + Sync) = user;
+        self.access_of(user).await
+    }
+
+    /// [`access`](Self::access) for a user of any type, with what they may do with the fields of each
+    /// list's items.
+    pub(crate) async fn access_of(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<FieldAccess> {
         let mut access = FieldAccess::default();
         for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
             if restriction.ability.allows(user).await? {
@@ -329,6 +334,9 @@ impl<M: 'static> Form<M> {
             }
             if let Some(default) = field.hydrated_default(user)? {
                 access.defaults.insert(field.name(), default);
+            }
+            if let Some(items) = field.items() {
+                items.access(field, user, &mut access).await?;
             }
         }
         Ok(access)
@@ -396,6 +404,9 @@ pub struct FieldAccess {
     /// The relationship selects whose option forms the user may open, with whether they may create
     /// a related record and edit the chosen one, which the related model's resource allows.
     option_forms: BTreeMap<&'static str, OptionFormGrant>,
+    /// What the user may do with the fields of each list's items, by the list's name, or for a
+    /// builder's blocks of a type, the list's name and the type, as `sections.sponsor`.
+    items: BTreeMap<String, FieldAccess>,
 }
 
 /// What a relationship select's option forms let one user do, which the related model's resource
@@ -427,6 +438,14 @@ impl FieldAccess {
     /// Whether the user may not write the field: it is hidden from them, or read-only.
     pub fn is_locked(&self, field: &str) -> bool {
         self.is_hidden(field) || self.is_read_only(field)
+    }
+
+    /// What the user may do with the fields of the items of the list `items`, such as `speakers`, or
+    /// of a builder's blocks of one type, as `sections.sponsor`: anything, when no policy of theirs
+    /// denies the user.
+    pub fn items(&self, items: &str) -> &FieldAccess {
+        static ANYTHING: std::sync::LazyLock<FieldAccess> = std::sync::LazyLock::new(FieldAccess::default);
+        self.items.get(items).unwrap_or(&ANYTHING)
     }
 
     /// The value that the field's `default_with`, or the create page's URL, starts the user's create
@@ -484,6 +503,27 @@ impl FieldAccess {
     pub fn hide_in(&self, record: &mut Map<String, Value>) {
         for field in &self.hidden {
             record.remove(*field);
+        }
+        for (items, access) in &self.items {
+            let (list, block) = match items.split_once('.') {
+                Some((list, block)) => (list, Some(block)),
+                None => (items.as_str(), None),
+            };
+            let Some(Value::Array(list)) = record.get_mut(list) else {
+                continue;
+            };
+            for item in list.iter_mut().filter_map(Value::as_object_mut) {
+                let values = match block {
+                    None => Some(item),
+                    Some(block) if item.get("type").and_then(Value::as_str) == Some(block) => {
+                        item.get_mut("data").and_then(Value::as_object_mut)
+                    }
+                    Some(_) => None,
+                };
+                if let Some(values) = values {
+                    access.hide_in(values);
+                }
+            }
         }
     }
 }

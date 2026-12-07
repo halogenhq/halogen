@@ -16,6 +16,7 @@ use sqlx::types::Json;
 
 use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
+use super::fields::repeater::item_fields;
 use super::fields::tree_select::nests_under;
 use super::{Form, Operation};
 use crate::Resource;
@@ -588,7 +589,7 @@ impl FormInput {
             None => result,
         };
         only(
-            form.validate_resolved(operation, &states, &mut input, rules, unique)
+            form.validate_resolved(operation, &states, &mut input, &access, rules, unique)
                 .await,
         )?;
         only(form.check_dependent_options(operation, &input, record).await)?;
@@ -636,6 +637,11 @@ impl FormInput {
     /// aren't checked. A `#[belongs_to_many]` field's value is a list, whose keys that `record`
     /// doesn't link yet are checked with one query.
     ///
+    /// A relationship select in a list's items, such as a story block's post, is checked item by
+    /// item, against the resource of its related model, which `related` holds by model too. Without
+    /// one, only a value that one of `record`'s items holds for the select already passes. Its errors
+    /// go under the item's path, as `sections.2.data.post_id`.
+    ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
     pub async fn check_relationships<M: 'static, U: Sync + 'static>(
@@ -681,6 +687,48 @@ impl FormInput {
             };
             if !allowed {
                 add_invalid_choice(&mut errors, form, name);
+            }
+        }
+        let held = record
+            .map(|record| item_fields(form.fields(), record))
+            .unwrap_or_default();
+        for item in item_fields(form.fields(), &self.values) {
+            let name = item.field.name();
+            let (Some(options), Some(value)) = (
+                item.field.relationship(),
+                item.values.get(name).filter(|value| !value.is_null()),
+            ) else {
+                continue;
+            };
+            let kept = held.iter().any(|stored| {
+                stored.path == item.path
+                    && stored.values.get(name).and_then(option_text).is_some()
+                    && stored.values.get(name).and_then(option_text) == option_text(value)
+            });
+            if kept {
+                continue;
+            }
+            let resource = related
+                .iter()
+                .map(|(_, resource)| *resource)
+                .find(|resource| options.model() == Some(resource.model()));
+            let allowed = match resource {
+                Some(resource) => {
+                    resource.can_view_any(user).await?
+                        && resource
+                            .record_options_for(user, options, std::slice::from_ref(value))
+                            .await?
+                            .iter()
+                            .all(Option::is_some)
+                }
+                None => false,
+            };
+            if !allowed {
+                let label = item.field.field_rules().attribute(&item.field.label());
+                errors.add(
+                    format!("{}.{name}", item.item),
+                    format!("The selected {label} is invalid."),
+                );
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

@@ -417,14 +417,15 @@ pub struct BulkActionNames(pub BTreeMap<String, Vec<String>>);
 #[cfg_attr(test, derive(TS))]
 pub struct RecordVersions(#[cfg_attr(test, ts(type = "Record<string, number | string>"))] pub BTreeMap<String, Value>);
 
-/// The labels of the records that a record's relationship fields have chosen, by field, which the
-/// edit and View pages preload.
+/// The labels of the records that a record's relationship fields have chosen, by field, or for a
+/// select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+/// preload.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct OptionLabels(pub BTreeMap<String, OptionLabel>);
 
-/// What a relationship field has chosen: a record's label, or a `belongs_to_many` field's records
-/// as options.
+/// What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
+/// field's records, or the records that a select in a list's items chose across the items.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(untagged)]

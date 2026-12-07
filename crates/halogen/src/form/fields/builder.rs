@@ -5,12 +5,12 @@ use laravel::validation::{InvalidInput, Rule};
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
-use super::repeater::{ItemForm, Items, MAX_ITEMS_FOR_PROCESSING, check_item_form};
+use super::repeater::{AnyForm, ItemForm, ItemKind, Items, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
-use crate::form::{Field, Form, FormValue, Operation, RuleKind, field};
+use crate::form::{Breakpoints, Field, FieldAccess, Form, FormValue, Operation, RuleKind, Width, field};
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
-use crate::schema;
+use crate::{Icon, schema};
 
 /// A list of blocks of several types, each filling the form of its type, bound to a `Json<Vec<E>>`
 /// column, or an `Option` of one, of an enum `E` that derives [`halogen::Blocks`](crate::Blocks).
@@ -26,7 +26,7 @@ use crate::schema;
 /// }
 ///
 /// Builder::new(Page::content)
-///     .block(ContentBlock::heading, |block| {
+///     .block(ContentBlock::heading.icon(Icon::Heading2), |block| {
 ///         block.columns(2).components((
 ///             TextInput::new(HeadingBlock::content).required(),
 ///             Select::new(HeadingBlock::level).options([("h2", "Heading 2"), ("h3", "Heading 3")]),
@@ -43,11 +43,15 @@ use crate::schema;
 /// [`Repeater`](crate::form::Repeater): the server validates each block's `data` with its type's
 /// form, whose conditions read the block's own values, and reports its errors under its path, such
 /// as `content.0.data.content`. A block of a type that the builder doesn't declare fails as
-/// `content.0`. A list of more than [`MAX_ITEMS_FOR_PROCESSING`] blocks fails with a `413` before any
-/// is validated.
+/// `content.0`, and one of a type past its [`Block::max_items`] fails as `content`. A list of more
+/// than [`MAX_ITEMS_FOR_PROCESSING`] blocks fails with a `413` before any is validated.
+///
+/// A block's fields are fields like any other, as a repeater item's are: a file upload, a
+/// relationship select, whose options the panel serves by the field's path, the list's name, the
+/// type of block and the field's name, as `content.story.post_id`, and fields with policies.
 pub struct Builder<M, E> {
     field: Field,
-    blocks: Vec<(&'static str, Arc<dyn ItemForm>)>,
+    blocks: Vec<BlockForm>,
     schemas: Vec<schema::BuilderBlock>,
     max_items_for_processing: Option<usize>,
     min_items: Option<u32>,
@@ -59,6 +63,12 @@ pub struct Builder<M, E> {
     cloneable: bool,
     collapsible: bool,
     collapsed: bool,
+    block_picker_columns: Option<Breakpoints<u8>>,
+    block_picker_width: Option<Width>,
+    searchable: bool,
+    block_numbers: bool,
+    block_icons: bool,
+    block_previews: bool,
     types: PhantomData<fn() -> (M, E)>,
 }
 
@@ -87,6 +97,12 @@ impl<M, E: Blocks> Builder<M, E> {
             cloneable: false,
             collapsible: false,
             collapsed: false,
+            block_picker_columns: None,
+            block_picker_width: None,
+            searchable: false,
+            block_numbers: true,
+            block_icons: false,
+            block_previews: false,
             types: PhantomData,
         }
         .with_items()
@@ -94,7 +110,8 @@ impl<M, E: Blocks> Builder<M, E> {
 
     /// Declares the type of block `block`, whose `data` fills the form that `build` makes from an
     /// empty form of one column, as in `block(ContentBlock::heading, |block| block.components((..)))`.
-    /// The renderer offers the types in the order they are declared.
+    /// The picker offers the types in the order they are declared, those of a
+    /// [`group`](Block::group) under its heading.
     ///
     /// # Panics
     ///
@@ -103,24 +120,32 @@ impl<M, E: Blocks> Builder<M, E> {
     #[track_caller]
     pub fn block<B>(mut self, block: Block<E, B>, build: impl FnOnce(Form<B>) -> Form<B>) -> Self
     where
-        B: Input + FormValue<Input = B>,
+        B: Input + FormValue<Input = B> + 'static,
     {
         let name = self.field.name();
         assert!(
-            self.blocks.iter().all(|(declared, _)| *declared != block.name),
+            self.blocks.iter().all(|declared| declared.name != block.name),
             "the `{name}` builder declares its `{}` block twice",
             block.name
         );
         let form = build(Form::new().columns(1));
-        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name), false);
+        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name));
         let schema = form.to_schema();
         self.schemas.push(schema::BuilderBlock {
             name: block.name.into(),
             label: block.label.into(),
+            icon: block.icon,
+            group: block.group.map(Into::into),
+            max_items: block.max_items,
             columns: schema.columns,
             children: schema.components,
         });
-        self.blocks.push((block.name, Arc::new(form)));
+        self.blocks.push(BlockForm {
+            name: block.name,
+            label: block.label,
+            max_items: block.max_items,
+            form: Arc::new(form),
+        });
         self.with_items()
     }
 }
@@ -201,6 +226,46 @@ impl<M, E> Builder<M, E> {
         self
     }
 
+    /// Lays the picker's types of block out in `columns`, as in `block_picker_columns(2)`, rather
+    /// than one under another. Groups stay whole, each in one column.
+    pub fn block_picker_columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.block_picker_columns = Some(columns.into());
+        self
+    }
+
+    /// Lets the picker grow as wide as `width`, for its columns.
+    pub fn block_picker_width(mut self, width: Width) -> Self {
+        self.block_picker_width = Some(width);
+        self
+    }
+
+    /// Lets the user filter the picker's types of block by label as they type, for a builder of
+    /// many types. The browser filters them; no request is made.
+    pub fn searchable(mut self) -> Self {
+        self.searchable = true;
+        self
+    }
+
+    /// Leaves each block's position out of its heading, which shows its type's label alone.
+    pub fn without_block_numbers(mut self) -> Self {
+        self.block_numbers = false;
+        self
+    }
+
+    /// Shows each block's type's icon in its heading, beside its label, as the picker does.
+    pub fn block_icons(mut self) -> Self {
+        self.block_icons = true;
+        self
+    }
+
+    /// Shows each block's values as a View page would, rather than its form, which opens once the
+    /// user edits the block: a compact list of long blocks, which reads as the issue or the page
+    /// that they make.
+    pub fn block_previews(mut self) -> Self {
+        self.block_previews = true;
+        self
+    }
+
     /// Gives the field the blocks that the write path resolves and validates.
     fn with_items(mut self) -> Self {
         let blocks = BlockForms(self.blocks.clone());
@@ -222,6 +287,12 @@ impl<M, E> Builder<M, E> {
             cloneable: self.cloneable,
             collapsible: self.collapsible,
             collapsed: self.collapsed,
+            block_picker_columns: self.block_picker_columns,
+            block_picker_width: self.block_picker_width,
+            searchable: self.searchable,
+            block_numbers: self.block_numbers,
+            block_icons: self.block_icons,
+            block_previews: self.block_previews,
         }
     }
 }
@@ -230,10 +301,14 @@ field!(Builder<E>);
 
 /// A type of block of the enum `E`, whose blocks hold a `B`: the typed key of a variant, which
 /// `#[derive(halogen::Blocks)]` declares, as `ContentBlock::heading` for `Heading(HeadingBlock)`, and
-/// which [`Builder::block`] takes.
+/// which [`Builder::block`] takes, with what the picker shows of it, as in
+/// `ContentBlock::sponsor.icon(Icon::Megaphone).max_items(1)`.
 pub struct Block<E, B> {
     name: &'static str,
     label: &'static str,
+    icon: Option<Icon>,
+    group: Option<&'static str>,
+    max_items: Option<u32>,
     types: PhantomData<fn() -> (E, B)>,
 }
 
@@ -244,18 +319,38 @@ impl<E, B> Block<E, B> {
         Self {
             name,
             label,
+            icon: None,
+            group: None,
+            max_items: None,
             types: PhantomData,
         }
     }
 
-    /// The type that its blocks carry, which serde tags the variant with.
-    pub fn name(&self) -> &'static str {
-        self.name
+    /// Names the block `label` in the picker and on its items, rather than the variant's label.
+    pub fn label(mut self, label: &'static str) -> Self {
+        self.label = label;
+        self
     }
 
-    /// The block's name in the menu that adds one, and on its items.
-    pub fn label(&self) -> &'static str {
-        self.label
+    /// Shows `icon` beside the block's label in the picker, and with
+    /// [`Builder::block_icons`], on its items.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Offers the block under the heading `group` in the picker, after the blocks of no group,
+    /// with the other blocks of that group, in the order the groups are first named.
+    pub fn group(mut self, group: &'static str) -> Self {
+        self.group = Some(group);
+        self
+    }
+
+    /// Takes at most `count` blocks of this type: the picker stops offering it once the list holds
+    /// `count`, and a save with more fails on the list.
+    pub fn max_items(mut self, count: u32) -> Self {
+        self.max_items = Some(count);
+        self
     }
 }
 
@@ -296,18 +391,39 @@ impl<E: Blocks> BlockList for Option<Json<Vec<E>>> {
     const NULLABLE: bool = true;
 }
 
-/// The forms of a builder's types of block, by the type each block names.
-struct BlockForms(Vec<(&'static str, Arc<dyn ItemForm>)>);
-
-impl BlockForms {
-    fn form(&self, item: &Map<String, Value>) -> Option<&dyn ItemForm> {
-        let name = item.get("type")?.as_str()?;
-        let (_, form) = self.0.iter().find(|(declared, _)| *declared == name)?;
-        Some(form.as_ref())
-    }
+/// A builder's type of block: its type, its label, how many blocks of it the list takes at most,
+/// and the form that its blocks' `data` fills.
+#[derive(Clone)]
+struct BlockForm {
+    name: &'static str,
+    label: &'static str,
+    max_items: Option<u32>,
+    form: Arc<dyn AnyForm>,
 }
 
+/// The forms of a builder's types of block, by the type each block names.
+struct BlockForms(Vec<BlockForm>);
+
 impl ItemForm for BlockForms {
+    fn kinds(&self) -> Vec<ItemKind<'_>> {
+        self.0
+            .iter()
+            .map(|block| ItemKind {
+                block: Some(block.name),
+                form: block.form.as_ref(),
+            })
+            .collect()
+    }
+
+    fn kind_of(&self, item: &Map<String, Value>) -> Option<ItemKind<'_>> {
+        let name = item.get("type")?.as_str()?;
+        self.kinds().into_iter().find(|kind| kind.block == Some(name))
+    }
+
+    fn values_key(&self) -> Option<&'static str> {
+        Some("data")
+    }
+
     /// Validates the block's `data` with its type's form, reporting its errors under `data`. A block
     /// without `data` fills its form with no values, and one of no declared type, or whose `data`
     /// isn't an object, isn't a block.
@@ -316,10 +432,11 @@ impl ItemForm for BlockForms {
         operation: Operation,
         mut item: Map<String, Value>,
         path: &'a str,
+        access: &'a FieldAccess,
         errors: &'a mut InvalidInput,
     ) -> BoxFuture<'a, Option<Map<String, Value>>> {
         Box::pin(async move {
-            let Some(form) = self.form(&item) else {
+            let Some(kind) = self.kind_of(&item) else {
                 return Ok(None);
             };
             let data = match item.remove("data") {
@@ -327,9 +444,10 @@ impl ItemForm for BlockForms {
                 Some(Value::Object(data)) => data,
                 Some(_) => return Ok(None),
             };
-            let Some(data) = form.validate(operation, data, &format!("{path}.data"), errors).await? else {
-                return Ok(None);
-            };
+            let data = kind
+                .form
+                .validate(operation, data, &format!("{path}.data"), access, errors)
+                .await?;
             let mut block = Map::new();
             block.insert("type".into(), item.remove("type").unwrap_or_default());
             block.insert("data".into(), Value::Object(data));
@@ -343,16 +461,25 @@ impl ItemForm for BlockForms {
         let Value::Object(mut item) = item else {
             return Ok(item);
         };
-        if let (Some(form), Some(data)) = (self.form(&item), item.get("data")) {
-            let data = form.format(data.clone())?;
+        if let (Some(kind), Some(data)) = (self.kind_of(&item), item.get("data")) {
+            let data = kind.form.format(data.clone())?;
             item.insert("data".into(), data);
         }
         Ok(Value::Object(item))
     }
 
-    /// None: a block's fields upload nothing, which `Builder::blocks` checks.
-    fn upload_fields(&self) -> Vec<&Field> {
-        Vec::new()
+    /// The error of a list that holds more blocks of a type than its `max_items`.
+    fn check_list(&self, items: &[Value], attribute: &str) -> Option<String> {
+        self.0.iter().find_map(|block| {
+            let max = block.max_items?;
+            let count = items
+                .iter()
+                .filter(|item| item.get("type").and_then(Value::as_str) == Some(block.name))
+                .count();
+            let blocks = if max == 1 { "block" } else { "blocks" };
+            (count > max as usize)
+                .then(|| format!("The {attribute} field holds at most {max} {} {blocks}.", block.label))
+        })
     }
 }
 
@@ -367,7 +494,7 @@ mod tests {
     use super::*;
     use crate::action::InputField;
     use crate::action::input::decode_input;
-    use crate::form::{FormComponent, Select, TextInput, field};
+    use crate::form::{FileUpload, FormComponent, Select, TextInput, field};
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -423,10 +550,13 @@ mod tests {
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Spacer {
         height: i64,
+        #[serde(default)]
+        image: Option<String>,
     }
 
     impl Spacer {
         const HEIGHT: InputField<Self, i64> = InputField::new("height");
+        const IMAGE: InputField<Self, Option<String>> = InputField::new("image");
     }
 
     macro_rules! input {
@@ -540,6 +670,73 @@ mod tests {
     }
 
     #[test]
+    fn the_picker_and_each_block_show_what_the_builder_tells() {
+        let builder = Builder::<Post, ContentBlock>::new(Content)
+            .block(
+                ContentBlock::HEADING.label("Title").icon(Icon::Heading2).group("Text"),
+                |block| block,
+            )
+            .block(ContentBlock::SPACER.max_items(2), |block| block)
+            .block_picker_columns(2)
+            .block_picker_width(Width::TwoExtraLarge)
+            .searchable()
+            .without_block_numbers()
+            .block_icons()
+            .block_previews();
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&builder)).unwrap();
+        assert_eq!(
+            (
+                &schema["blocks"][0]["label"],
+                &schema["blocks"][0]["icon"],
+                &schema["blocks"][0]["group"]
+            ),
+            (&json!("Title"), &json!("heading-2"), &json!("Text"))
+        );
+        assert_eq!(schema["blocks"][1]["maxItems"], json!(2));
+        assert_eq!(
+            (
+                &schema["blockPickerColumns"],
+                &schema["blockPickerWidth"],
+                &schema["searchable"],
+                &schema["blockNumbers"],
+                &schema["blockIcons"],
+                &schema["blockPreviews"],
+            ),
+            (
+                &json!({ "sm": 2 }),
+                &json!("2xl"),
+                &json!(true),
+                &json!(false),
+                &json!(true),
+                &json!(true)
+            )
+        );
+    }
+
+    #[test]
+    fn a_block_type_past_its_most_fails_the_list() {
+        let form = Form::<Post>::new().components((Builder::<Post, ContentBlock>::new(Content)
+            .block(ContentBlock::HEADING.max_items(1), |block| {
+                block.components((TextInput::new(Heading::CONTENT),))
+            })
+            .block(ContentBlock::SPACER, |block| block),));
+        assert!(
+            validate(
+                &form,
+                json!({ "content": [heading("A"), { "type": "spacer" }, { "type": "spacer" }] })
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            errors(validate(&form, json!({ "content": [heading("A"), heading("B")] }))),
+            [(
+                "content".to_owned(),
+                vec!["The content field holds at most 1 Heading block.".to_owned()]
+            )]
+        );
+    }
+
+    #[test]
     fn each_block_is_validated_with_its_type_form_and_reported_under_its_data() {
         let form = Form::<Post>::new().components((content(),));
         let result = validate(
@@ -649,6 +846,25 @@ mod tests {
                 { "type": "quote", "data": { "height": 2 } },
             ] })
         );
+    }
+
+    #[test]
+    fn a_block_field_is_found_by_the_lists_name_the_blocks_type_and_its_name() {
+        let form = Form::<Post>::new().components((Builder::<Post, ContentBlock>::new(Content)
+            .block(ContentBlock::HEADING, |block| {
+                block.components((TextInput::new(Heading::CONTENT),))
+            })
+            .block(ContentBlock::SPACER, |block| {
+                block.components((FileUpload::new(Spacer::IMAGE).image(),))
+            }),));
+        let fields: Vec<&Field> = form.fields().collect();
+        let access = FieldAccess::default();
+        let located = |path| super::super::repeater::located(fields.iter().copied(), &access, path);
+        assert!(located("content.spacer.image").is_some_and(|(field, _)| field.upload().is_some()));
+        assert!(located("content.heading.content").is_some());
+        for missing in ["content.image", "content.heading.image", "content.quote.image"] {
+            assert!(located(missing).is_none(), "{missing}");
+        }
     }
 
     #[test]

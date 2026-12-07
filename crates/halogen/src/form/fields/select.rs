@@ -10,7 +10,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::Icon;
-use crate::form::{Field, Form, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field};
+use crate::form::{
+    Field, FieldAccess, Form, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field, item_fields,
+    located,
+};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::BoxFuture;
@@ -157,6 +160,16 @@ impl<M, V: FormValue> Select<M, V> {
         self.disabled = Some(Arc::new(disabled));
         self.allow_options();
         self
+    }
+
+    /// In a list's items, shows the options that another item of the list chose but keeps them from
+    /// being chosen, such as a speaker who already holds a slot. The field is
+    /// [`distinct`](Self::distinct) too, so a write that chooses one option in two items is a `422`
+    /// on the later item.
+    pub fn disable_options_when_selected_in_sibling_repeater_items(mut self) -> Self {
+        self.presentation
+            .disable_options_when_selected_in_sibling_repeater_items = true;
+        self.distinct()
     }
 
     /// Gets the options from the value of another field of the form, `parents`, such as the cities
@@ -769,14 +782,14 @@ impl fmt::Debug for OptionsFrom {
 }
 
 impl<M: 'static> Form<M> {
-    /// The options of the select on `field` for `parent`, the value of the field they depend on, or
+    /// The options of the select at `field` for `parent`, the value of the field they depend on, or
     /// a list of the values of the fields they depend on, in order (see [`Select::options_from`]),
-    /// which the field-options endpoint serves. `None` when `field` isn't such a select.
+    /// which the field-options endpoint serves. A select in a list's items is at its path, as
+    /// `speakers.track`, and depends on the fields of its own item. `None` when `field` isn't such a
+    /// select.
     pub async fn dependent_options(&self, field: &str, parent: Value) -> laravel::Result<Option<Vec<SelectOption>>> {
-        let options = self
-            .fields()
-            .find(|candidate| candidate.name() == field)
-            .and_then(Field::options_from);
+        let access = FieldAccess::default();
+        let options = located(self.fields(), &access, field).and_then(|(field, _)| field.options_from());
         match options {
             Some(options) => Ok(Some(options.options(parent).await?)),
             None => Ok(None),
@@ -790,6 +803,10 @@ impl<M: 'static> Form<M> {
     /// changes a parent, so that a category can't change under a subcategory of another. A select
     /// without a value isn't checked, and neither is an edit that keeps both the choice and every
     /// parent that `record` holds.
+    ///
+    /// A select in a list's items depends on the fields of its own item, and is checked item by item,
+    /// but for an item that one of `record`'s items matches, choice and parents, with its errors
+    /// under the item's path, as `speakers.1.track`.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
@@ -843,6 +860,49 @@ impl<M: 'static> Form<M> {
             {
                 let label = field.field_rules().attribute(&field.label());
                 errors.add(field.name(), format!("The selected {label} is invalid."));
+            }
+        }
+        let held = match (operation, record) {
+            (Operation::Edit | Operation::View, Some(record)) => item_fields(self.fields(), record),
+            _ => Vec::new(),
+        };
+        for item in item_fields(self.fields(), input) {
+            let field = item.field;
+            let (Some(options), Some(value)) = (field.options_from(), item.values.get(field.name())) else {
+                continue;
+            };
+            let chosen = texts(value);
+            if chosen.is_empty() {
+                continue;
+            }
+            let parent = |values: &Map<String, Value>, name: &str| values.get(name).cloned().unwrap_or(Value::Null);
+            let parents: Vec<Value> = options.parents.iter().map(|name| parent(item.values, name)).collect();
+            // An item that one of the record's items matches, choice and parents, keeps its choice.
+            let kept = held.iter().any(|stored| {
+                stored.path == item.path
+                    && stored
+                        .values
+                        .get(field.name())
+                        .is_some_and(|stored| texts(stored) == chosen)
+                    && options
+                        .parents
+                        .iter()
+                        .zip(&parents)
+                        .all(|(name, value)| texts(&parent(stored.values, name)) == texts(value))
+            });
+            if kept {
+                continue;
+            }
+            let offered = (options.load)(parents).await?;
+            if chosen
+                .iter()
+                .any(|value| offered.iter().all(|option| option.value != *value))
+            {
+                let label = field.field_rules().attribute(&field.label());
+                errors.add(
+                    format!("{}.{}", item.item, field.name()),
+                    format!("The selected {label} is invalid."),
+                );
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
@@ -1129,6 +1189,21 @@ mod tests {
         assert_eq!(schema(closed())["disabledOptions"], json!(["true"]));
         assert!(errors(closed(), json!(false)).is_empty());
         assert_eq!(errors(closed(), json!(true)).len(), 1);
+    }
+
+    #[test]
+    fn options_that_a_sibling_item_chose_are_disabled_and_distinct() {
+        let select = status().disable_options_when_selected_in_sibling_repeater_items();
+        assert!(select.field.is_distinct());
+        assert_eq!(
+            schema(select)["disableOptionsWhenSelectedInSiblingRepeaterItems"],
+            json!(true)
+        );
+        assert!(
+            schema(status())
+                .get("disableOptionsWhenSelectedInSiblingRepeaterItems")
+                .is_none()
+        );
     }
 
     #[test]

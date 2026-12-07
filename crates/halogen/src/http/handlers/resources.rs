@@ -11,13 +11,13 @@ use serde_json::{Map, Value};
 use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs};
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, save_alone};
+use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::resource::{
-    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update,
-    key_segment,
+    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage, SavedRecord,
+    TableQuery, Update, key_segment,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
@@ -602,7 +602,8 @@ fn filters_prop<U: PanelUser>(
 /// The labels of the related records that the record's relationship selects have chosen, keyed by
 /// field, so that `operation`'s page shows them before any search: a `#[belongs_to_many]` field's
 /// as a list of options. A field the page hides or leaves out, or whose related records the user may
-/// not see, has none.
+/// not see, has none. A relationship select in a list's items has the options that its items chose,
+/// as a list too, under its path, as `sections.story.post_id`, which each item picks its own from.
 pub(super) async fn option_labels<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -649,6 +650,35 @@ pub(super) async fn option_labels<U: PanelUser>(
         } else if let Some(option) = options.next() {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
+    }
+    let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
+    if let Some(record) = record.as_object() {
+        for item in item_fields(resource.form_fields(), record) {
+            let (Some(options), Some(value)) = (item.field.relationship(), item.values.get(item.field.name())) else {
+                continue;
+            };
+            let (_, values) = chosen.entry(item.path).or_insert_with(|| (options, Vec::new()));
+            if !value.is_null() && !values.contains(value) {
+                values.push(value.clone());
+            }
+        }
+    }
+    for (path, (options, values)) in chosen {
+        let related = options.model().and_then(|model| panel.resource_of(model));
+        let Some(related) = related else {
+            continue;
+        };
+        if values.is_empty() || !related.can_view_any(user).await? {
+            continue;
+        }
+        let options = related
+            .record_options_for(user, options, &values)
+            .await?
+            .into_iter()
+            .flatten()
+            .map(serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()?;
+        labels.insert(path, Value::Array(options));
     }
     Ok(labels)
 }
