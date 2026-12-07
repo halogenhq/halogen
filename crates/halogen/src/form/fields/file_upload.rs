@@ -1240,7 +1240,7 @@ pub(crate) fn has_uploads<M: 'static>(form: &Form<M>) -> bool {
 }
 
 /// Whether `field`, or a field of its items, uploads files.
-fn uploads(field: &Field) -> bool {
+pub(super) fn uploads(field: &Field) -> bool {
     field.upload().is_some()
         || field.items().is_some_and(|items| {
             items

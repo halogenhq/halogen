@@ -7,6 +7,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
+use super::file_upload::uploads;
 use super::repeater_relationship::{HasMany, Relation};
 use crate::action::Input;
 use crate::form::expr::FieldStates;
@@ -56,7 +57,8 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
 /// [`max_items_for_processing`](Self::max_items_for_processing). It is separate from
 /// [`max_items`](Self::max_items), which validates the list.
 ///
-/// A repeater of a model's related records is [`has_many`](Self::has_many).
+/// A repeater of a model's related records is [`has_many`](Self::has_many). Its items are records of
+/// their own, which upload no files.
 pub struct Repeater<M, I> {
     field: Field,
     form: Arc<Form<I>>,
@@ -124,8 +126,9 @@ impl<M, I: 'static> Repeater<M, I> {
     ///
     /// When a field of the item form is `unique`, which only a model's column can be, is live with
     /// `after_state_updated`, or shows a form action, both of which run on a form's own state, when
-    /// it is a has-many repeater, whose items are records of their own, or when its conditions read
-    /// one another in a cycle, so that the panel fails to boot.
+    /// it is a has-many repeater or a select with option forms, which only a form's own fields can
+    /// be, when its conditions read one another in a cycle, or when it uploads files in the items of
+    /// a has-many repeater, which are records of their own, so that the panel fails to boot.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = build(Form::new().columns(1));
@@ -218,7 +221,17 @@ impl<M, I: 'static> Repeater<M, I> {
 
     /// Gives the field the items that the write path resolves and validates, and a has-many
     /// repeater's field what the resource writes them with.
+    #[track_caller]
     pub(super) fn with_items(mut self) -> Self {
+        if self.relation.is_some()
+            && let Some(upload) = self.form.fields().find(|field| uploads(field))
+        {
+            panic!(
+                "the `{}` field of the `{}` repeater's items can't upload files: its items are related records",
+                upload.name(),
+                self.field.name(),
+            );
+        }
         let has_many = self.relation.map(|relation| HasMany {
             relation,
             fields: self.form.fields().map(Field::name).collect(),
