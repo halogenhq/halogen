@@ -56,6 +56,7 @@ use halogen::{
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
+use laravel::pagination::Paginator;
 use laravel::time::{Timestamp, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -3168,6 +3169,74 @@ fn table_layout() -> Vec<Value> {
     ]
 }
 
+/// `case` on page `page` of `total` posts, ten to a page, as the paginator of a numbered page sends it, which the
+/// scene's records fill.
+fn on_page(case: Value, page: u64, total: u64) -> Value {
+    let mut paginator =
+        serde_json::to_value(Paginator::new(posts().as_array().unwrap().clone(), total, 10, page)).unwrap();
+    paginator.as_object_mut().unwrap().remove("data");
+    with_props(case, json!({ "paginator": paginator }))
+}
+
+fn table_pagination() -> Vec<Value> {
+    let bulk = |table: Table<Post>| {
+        let mut table = table.columns((TextColumn::new(Post::title),)).to_schema();
+        table.toolbar_actions = BulkActions::<Posts>::new().add::<PublishSelected>().to_schema();
+        table
+    };
+    vec![
+        on_page(
+            list(
+                "links to the first and last pages, and a field that goes to a typed page",
+                Table::<Post>::new()
+                    .columns((TextColumn::new(Post::title),))
+                    .extreme_pagination_links()
+                    .to_schema(),
+                posts(),
+                vec![
+                    role_named("button", "table.pagination.first"),
+                    role_named("button", "table.pagination.last"),
+                    role_named("spinbutton", "table.pagination.jump"),
+                ],
+            ),
+            15,
+            300,
+        ),
+        clicking(
+            list(
+                "a page size of every record a selection holds",
+                Table::<Post>::new()
+                    .columns((TextColumn::new(Post::title),))
+                    .paginated([10, 25])
+                    .all_pagination_page_option()
+                    .to_schema(),
+                posts(),
+                vec![role_named("option", "table.pagination.all")],
+            ),
+            role_named("combobox", "table.pagination.per_page"),
+        ),
+        on_page(
+            clicking_through(
+                list(
+                    "every matching record selected but one",
+                    bulk(Table::new()),
+                    posts(),
+                    vec![json!({
+                        "text": { "message": "table.selection.all_matching_except", "replace": { "count": "119", "records": "120 posts" } }
+                    })],
+                ),
+                vec![
+                    role_named("checkbox", "table.selection.select_page"),
+                    json!({ "role": "button", "name": { "message": "table.selection.select_all", "replace": { "records": "120 posts" } } }),
+                    role_named("checkbox", "table.selection.select_row"),
+                ],
+            ),
+            1,
+            120,
+        ),
+    ]
+}
+
 fn table_chrome() -> Vec<Value> {
     let table = |position: RecordActionsPosition| {
         let mut table = Table::<Post>::new()
@@ -3850,6 +3919,12 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "table-layout",
             "A table's selection without bulk actions, density, query persistence and column manager.",
             table_layout(),
+        ),
+        (
+            "table-pagination",
+            "A table's links to its first and last pages with the field that goes to a typed page, its page size of \
+             every record, and a selection of every matching record but some.",
+            table_pagination(),
         ),
         (
             "table-chrome",

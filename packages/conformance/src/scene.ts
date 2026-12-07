@@ -5,6 +5,7 @@ import type {
     LiveEndpoint,
     Operation,
     OptionLabels,
+    Paginator,
     RecordActionState,
     RecordGroup,
     RenderHook,
@@ -20,7 +21,9 @@ import type {
  * The page's props beside a form's, an infolist's or a list's schema: the entries' URLs, the labels of the options
  * that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user,
  * and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first
- * page and the page size, the groups of its records, and how many records each tab with a badge keeps.
+ * page and the page size, the groups of its records, how many records each tab with a badge keeps, and the numbered
+ * page that its records are, as Laravel for Rust's `Paginator` sends it without its `data`, when they aren't all the
+ * records on one page.
  */
 export type SceneProps = {
     entryUrls?: Record<string, string>;
@@ -31,6 +34,7 @@ export type SceneProps = {
     query?: Partial<TableQuery>;
     groups?: RecordGroup[];
     tabCounts?: Record<string, number>;
+    paginator?: Omit<Paginator<ResourceRecord>, 'data'>;
 };
 
 /** A resource's form, on the page of `operation`, over `record`. */

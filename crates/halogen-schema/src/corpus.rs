@@ -184,8 +184,9 @@ fn every_corpus_renders_one_page_and_expects_what_it_shows() {
 }
 
 /// Whether `query` finds what a page shows: an element of a `role`, named or not, a control by its `label`, a `text`,
-/// or an element with its `text` that carries a `data-halogen-*` `hook` of the renderer contract. A name is the text
-/// the page shows, or in the panel's own words the key of its `message`, which hosts translate by that key.
+/// or an element with its `text` that carries a `data-halogen-*` `hook` of the renderer contract. A name, and a text
+/// that no hook carries, is what the page shows, or in the panel's own words the key of its `message`, which hosts
+/// translate by that key.
 fn is_query(query: &Value) -> bool {
     let Some(query) = query.as_object() else {
         return false;
@@ -203,7 +204,7 @@ fn is_query(query: &Value) -> bool {
         ["role"] => query["role"].is_string(),
         ["name", "role"] | ["role", "name"] => query["role"].is_string() && is_name(&query["name"]),
         ["label"] => query["label"].is_string(),
-        ["text"] => query["text"].is_string(),
+        ["text"] => is_name(&query["text"]),
         ["hook", "text"] | ["text", "hook"] => {
             query["hook"]
                 .as_str()
