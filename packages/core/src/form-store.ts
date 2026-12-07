@@ -356,6 +356,10 @@ function startValue(component: FormField): FormDataConvertible | undefined {
         const count = Math.max(component.defaultItems ?? 0, component.minItems ?? 0);
         if (count > 0) return Array.from({ length: count }, () => initialValues(shownFields(component.children)));
     }
+    // A password never starts from a record's value, but it does from a default that the form's code gives it.
+    if (isBuiltin(component) && component.component === 'TextInput' && component.type === 'password') {
+        return textValue(component, typeof component.default === 'string' ? component.default : '');
+    }
     return initialValue(component, component.default);
 }
 
@@ -397,7 +401,7 @@ export function runTransform(
 
 /**
  * The value a field starts with, as it submits it: a switch is a boolean, a number input a number, a multiple select
- * a list, and no value `null`. A password starts empty, and a `Hidden` field without a value submits nothing. A host's
+ * a list, and no value `null`. A password starts empty, whatever the record holds, and a `Hidden` field without a value submits nothing. A host's
  * field starts from its JSON as it is, which its component reads.
  */
 export function initialValue(component: FormField, value: unknown): FormDataConvertible | undefined {

@@ -96,6 +96,12 @@ describe('initialValues', () => {
         expect(initialValues(fields)).toEqual({ title: 'Untitled', published: false });
     });
 
+    it('starts a password from its default, never from the record', () => {
+        const password = [field('TextInput', { name: 'password', type: 'password', default: 'secret' })];
+        expect(initialValues(password)).toEqual({ password: 'secret' });
+        expect(initialValues(password, { password: 'hash' })).toEqual({ password: '' });
+    });
+
     it("starts from the record's values", () => {
         const record = { title: 'Hello', published: true, token: 'abc', views: 3 };
         expect(initialValues(fields, record)).toEqual({ title: 'Hello', published: true, token: 'abc' });

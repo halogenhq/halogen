@@ -121,8 +121,9 @@ impl<M, V> TextInput<M, V> {
 }
 
 impl<M, V> TextInput<M, V, Unmasked> {
-    /// Masks the input, and never fills it with the record's value. A blank password isn't written,
-    /// so leaving it empty on the edit page keeps the current one.
+    /// Masks the input, and never fills it with the record's value, though a form without a record
+    /// starts it from its [`default`](Self::default), as a public demo's login does. A blank password
+    /// isn't written, so leaving it empty on the edit page keeps the current one.
     pub fn password(mut self) -> TextInput<M, V, Masked>
     where
         V: Text,
