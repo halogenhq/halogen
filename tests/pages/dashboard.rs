@@ -282,7 +282,8 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
     }
     create!(Comment::factory().status(CommentStatus::Approved) { post: &post }).await?;
 
-    // The page's own `sort` isn't the widget's.
+    // The page's own `sort` isn't the widget's. The widget pages as the moderation queue's table does,
+    // by cursor, under its own name in the query string.
     let page = reload(&app, &moderator, "sort=author_name", "widget:pending-comments")
         .await
         .assert_halogen();
@@ -292,20 +293,26 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
     )
     .equals("widget:pending-comments.query.filters.tab", "pending")
     .equals("widget:pending-comments.records.per_page", 10)
-    .equals("widget:pending-comments.records.total", 11)
+    .equals("widget:pending-comments.records.prev_cursor", Value::Null)
     .has_count("widget:pending-comments.records.data", 10)
     .equals("widget:pending-comments.resource.table.toolbarActions", json!([]))
     .equals("widget:pending-comments.paginated", true);
+    let next = page
+        .prop("widget:pending-comments.records.next_cursor")
+        .and_then(Value::as_str)
+        .expect("the widget's first page leads to the next")
+        .to_owned();
 
-    reload(&app, &moderator, "pending-comments[page]=2", "widget:pending-comments")
+    reload(&app, &moderator, &format!("pending-comments[cursor]={next}"), "widget:pending-comments")
         .await
         .assert_halogen()
-        .has_count("widget:pending-comments.records.data", 1);
-    // Nor is the page's own `page`.
-    reload(&app, &moderator, "page=2", "widget:pending-comments")
+        .has_count("widget:pending-comments.records.data", 1)
+        .equals("widget:pending-comments.records.next_cursor", Value::Null);
+    // Nor is the page's own `cursor`.
+    reload(&app, &moderator, &format!("cursor={next}"), "widget:pending-comments")
         .await
         .assert_halogen()
-        .equals("widget:pending-comments.records.current_page", 1)
+        .equals("widget:pending-comments.records.prev_cursor", Value::Null)
         .has_count("widget:pending-comments.records.data", 10);
     Ok(())
 }
