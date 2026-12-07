@@ -57,15 +57,15 @@ pub use halogen_macros::{
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
-    Color, DatabaseNotificationsPosition, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Status, ThemeMode,
-    UserMenuPosition, Width,
+    Color, DatabaseNotificationsPosition, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Status,
+    SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
 };
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent,
     Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
-pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
+pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
 pub use page::{Page, PageTable, PanelPage};

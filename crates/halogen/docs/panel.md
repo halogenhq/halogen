@@ -88,6 +88,7 @@ pub fn panel() -> Panel<User> {
                 .sort(1)
                 .visible(PostPolicy::create),
         )
+        .navigation_item(NavigationItem::resource::<resources::CategoryResource>().parent_item::<PostResource>())
         .navigation_item(
             NavigationItem::new("Analytics")
                 .url("https://analytics.theforge.example")
@@ -292,7 +293,7 @@ The panel marks its main parts with attributes whose names and places hold from 
 | Attribute | Marks |
 |---|---|
 | `data-halogen-layout` | The root of the layout, around the sidebar and the page. |
-| `data-halogen-navigation` | The sidebar's navigation. |
+| `data-halogen-navigation` | The navigation, in the sidebar or the topbar. |
 | `data-halogen-page-header` | A page's heading, with its header actions. |
 | `data-halogen-table` | A table with its tabs, search, filters and pagination: a resource's list, a relation manager's, or a table widget's. |
 | `data-halogen-form` | A form's grid of fields. |
@@ -343,7 +344,7 @@ The sidebar opens with the home dashboard, followed by the resources, pages and 
 
 `navigation_groups([..])` declares the groups in the order they show, each a `NavigationGroup` with an optional `icon`. `collapsible()` lets a group fold under its heading, `collapsed()` starts it folded, and the browser remembers which groups each user folded. A group with an icon shows it beside its heading, and its items then go without theirs. A group that a resource names but `navigation_groups` doesn't declare comes after the declared ones, with no icon. Within a group, the items with a `navigation_sort` come first, the lowest first. `navigation = false` keeps a resource or a page out of the sidebar, and its URLs go on working.
 
-`navigation_item(NavigationItem::new("Analytics").url(..))` links to something that is neither a resource nor a page, with an `icon`, a `group`, a `sort` and `open_url_in_new_tab()`. `visible(AdminPolicy::view_analytics)` shows the item only to the users whom the policy method allows. `url_using(|user| ..)` works the URL out for each user, or from a typed target, as The Forge's "New post" item does with `PostResource::url(ResourcePage::Create)`. An item without a URL fails the boot.
+`navigation_item(NavigationItem::new("Analytics").url(..))` links to something that is neither a resource nor a page, with an `icon`, a `group`, a `sort` and `open_url_in_new_tab()`. `visible(AdminPolicy::view_analytics)` shows the item only to the users whom the policy method allows. `url_using(|user| ..)` works the URL out for each user, or from a typed target, as The Forge's "New post" item does with `PostResource::url(ResourcePage::Create)`. An item without a URL fails the boot. `active_icon(..)` gives an item another icon while its page is open, such as a filled shape of its icon.
 
 Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema or custom page's `navigation_badge`, and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts.
 
@@ -351,9 +352,81 @@ The sidebar is a navigation landmark, and the link to the current page is marked
 
 `sidebar(Sidebar::new()..)` changes how the sidebar behaves: `fully_collapsible()` hides it entirely instead of narrowing it, `without_collapsing()` keeps it open without a toggle, `width(..)` and `collapsed_width(..)` take CSS lengths, and `breakpoint(..)` sets the window width under which the sidebar opens over the page (see [Layout](#layout)).
 
+### Items under items
+
+An item may stand under another, which the sidebar shows as the parent's children, indented below it and always open. The Forge files its posts under categories, so its newsroom finds Categories under Posts:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{NavigationItem, Panel};
+
+use crate::admin::resources::{CategoryResource, PostResource};
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+/// The Forge's newsroom, with Categories under Posts.
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .resource::<PostResource>()
+        .resource::<CategoryResource>()
+        .navigation_item(NavigationItem::resource::<CategoryResource>().parent_item::<PostResource>())
+}
+# fn main() {}
+```
+
+`NavigationItem::resource::<CategoryResource>()` is the item of a resource that the panel registers, and `NavigationItem::page::<SettingsPage>()` that of a page or a dashboard. Added with `navigation_item`, it takes the place of the item that the resource or the page shows by itself, with its label, icon, group, sort and badge unless the item sets its own, and it still shows only to the users whom the resource's `view_any`, or the page's policy, allows. `parent_item::<PostResource>()` puts any item under the item of a resource or a page, whether that item is the resource's own or one that `navigation_item` gives it.
+
+A child sits in its parent's group, and the navigation nests one level, so a parent is under no other item. Each of these fails the boot with the item's name: a parent that the panel doesn't register, a parent in another group, a parent that is itself a child, an item that is its own parent, and two items for one resource or page. A user whom the parent's policy hides it from sees the child in its own place in the group. On the rail of a narrowed sidebar, the children have no room, so the parent shows as current while a child's page is open, and a group's menu lists each parent's children after it.
+
+### The navigation in the topbar
+
+`top_navigation()` moves the navigation into the bar above the page, as a row after the brand: the Dashboard and the items without a group as links, then each group as a button that opens a panel of its items, a parent's children under it. The button of the group that holds the current page shows as current. Under the sidebar's breakpoint, the row gives way to the toggle, which opens the sidebar over the page with the same navigation. The breadcrumbs, which the bar has no room for, head the page's content above its heading, and the user menu and the bell sit at the end of the bar.
+
+### Without navigation, and the navigation of each user
+
+`without_navigation()` leaves the navigation out altogether: there is no sidebar, and the bar above the page holds the brand, the breadcrumbs, the bell and the user menu. The pages keep their URLs and their policies, for a panel of a few pages that link to each other.
+
+`navigation_using(|builder, user| ..)` builds the navigation for each user in place of the one that the panel builds from its resources, pages, groups and items. `builder.items([..])` adds items without a group, which lead, and `builder.group(NavigationGroup::new(Desk::Newsroom), [..])` a group with its items, in the order the closure adds them:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{NavigationGroup, NavigationItem, Panel};
+
+use crate::admin::navigation::Desk;
+use crate::admin::pages::SettingsPage;
+use crate::admin::resources::{PostResource, StaffResource};
+use crate::models::{Role, User};
+use crate::policies::AdminPolicy;
+
+/// A panel whose administrators alone find the Administration desk in their navigation.
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .resource::<PostResource>()
+        .resource::<StaffResource>()
+        .page::<SettingsPage>()
+        .navigation_using(|builder, user: &User| {
+            let builder = builder.items([NavigationItem::resource::<PostResource>()]);
+            match user.role {
+                Role::Admin => builder.group(
+                    NavigationGroup::new(Desk::Administration),
+                    [NavigationItem::resource::<StaffResource>(), NavigationItem::page::<SettingsPage>()],
+                ),
+                _ => builder,
+            }
+        })
+}
+# fn main() {}
+```
+
+The items of resources and pages keep their policies, and every item its `visible`, so the closure decides what a user's navigation offers and never who may open a page. It runs once for each user, role and language, and the browser keeps what it built from page to page, as it does the panel's own navigation.
+
+### The topbar
+
+`without_topbar()` leaves out the bar above the pages. The breadcrumbs then head the page's content, after the sidebar's toggle, and the user menu and the bell sit at the foot of the sidebar. A panel can't leave out both its topbar and its navigation, which would leave the user menu no place, nor put its navigation in a topbar that it leaves out; either fails the boot.
+
 ### The user menu
 
-The user menu, at the foot of the sidebar, shows the user's name and avatar, the choice of theme and the logout. `user_name` shows another name than the model's `name`, and `user_avatar` gives the URL of an image to show instead of the user's initials. `user_menu_position(UserMenuPosition::Topbar)` moves the menu into the bar above the page, and `without_user_menu()` removes it.
+The user menu, at the foot of the sidebar, shows the user's name and avatar, the choice of theme and the logout. `user_name` shows another name than the model's `name`, and `user_avatar` gives the URL of an image to show instead of the user's initials. `user_menu_position(UserMenuPosition::Topbar)` moves the menu into the bar above the page, where it always is when the navigation is in the topbar or left out, and `without_user_menu()` removes it.
 
 `user_menu_items([..])` adds a group of items above the choice of theme, one group for each call, with a divider between groups. An item is either a link, with an `icon`, a `color`, `open_url_in_new_tab()` and a `visible` of its own, or a typed `UserMenuAction`, added with `MenuItem::action::<ClearMyDrafts>()`. Such an action runs for the user at `{panel}/user-menu/actions/{name}`, after its confirmation or its modal if it has one (see [User menu actions](actions.md#user-menu-actions)); The Forge's writers clear their drafts with one when they start their pitches again. A [profile](#authentication-pages) page heads the menu under its navigation label, and the [translations](#languages) word the theme choice and the logout.
 
@@ -365,9 +438,11 @@ In a wide window, a page's content stays centered under a bar that spans the who
 
 Every page of the layout has the same header: the page's heading, with its actions beside it. The actions belong to a resource, a [schema page](#schema-pages), a [dashboard](#more-dashboards) or a [custom page](plugins.md#header-actions); the server authorizes them for the user and the renderer draws them, whatever renders the rest of the page.
 
+`sub_navigation_position(SubNavigationPosition::Top)` says where a record's sub-navigation shows beside its pages, at the start of the content unless set, or at its end or above it. The panel sends the position with its layout, for the record pages that link to each other.
+
 The layout adapts from a desktop to a phone:
 
-- Under the `lg` breakpoint (1024 px), the sidebar leaves the page and opens over it from its toggle, with a close button, so a tablet held upright gets the page at its full width. `sidebar(Sidebar::new().breakpoint(Breakpoint::Md))` moves that point, with a `halogen::table::Breakpoint`, whether or not the sidebar collapses.
+- Under the `lg` breakpoint (1024 px), the sidebar leaves the page and opens over it from its toggle, with a close button, so a tablet held upright gets the page at its full width. `sidebar(Sidebar::new().breakpoint(Breakpoint::Md))` moves that point, with a `halogen::table::Breakpoint`, whether or not the sidebar collapses. A navigation in the topbar gives way to the same sidebar under that point.
 - The bar above the page sticks to the top as the page scrolls, and a table wider than the window scrolls sideways within its own box.
 - A heading too long for one line wraps, and the header actions move under it when they don't fit beside it. The [breadcrumbs](#errors-and-breadcrumbs) end in an ellipsis rather than wrap.
 - Under `sm` (640 px), the breadcrumbs give way to a single link back to the first crumb that leads somewhere, such as "Back to Posts". A page header with three or more actions keeps the first as a button and folds the others into a menu. Dialogs rise from the bottom of the screen as sheets, on a phone and in a narrow desktop window alike, toasts center along their edge, and the [database notifications](#database-notifications) drawer spans the screen's width.
@@ -376,7 +451,7 @@ The layout adapts from a desktop to a phone:
 
 A page paints before the renderer's script has loaded. The server writes a frame of the layout into the page's HTML from the props it already holds: the sidebar, with the brand name and the navigation the user may see, narrowed if the user left it narrowed, at the sidebar's widths and breakpoint; the bar above the page; and pulsing placeholders where the content goes. The login pages get a card of placeholders instead. The frame uses Precision's tokens and nothing else, so it looks the same whichever renderer takes over. On a slow connection, the user sees the frame while the script downloads, and the page takes its place as soon as the script renders. Screen readers skip the frame, its placeholders hold still when the system asks for reduced motion, and an error page has no frame, since its layout depends on whether the panel admits the user.
 
-From then on, a visit loads only the next page's props. A sidebar link prefetches its page while the pointer rests on it, and a table row prefetches its record's page as the mouse button goes down, so a pointer that sweeps across a list starts nothing. A list's Create button paints the empty create form at once, from the resource's form that the list already holds, while the server sends the rest, such as the header's actions, and anything the user types in the meantime stays in the form. After a visit to another page, the focus moves to its heading and screen readers announce its title, as after a full page load. A visit that keeps the URL, such as a sort or a save that fails validation, leaves the focus where it was.
+From then on, a visit loads only the next page's props. A navigation link prefetches its page while the pointer rests on it, and a table row prefetches its record's page as the mouse button goes down, so a pointer that sweeps across a list starts nothing. A list's Create button paints the empty create form at once, from the resource's form that the list already holds, while the server sends the rest, such as the header's actions, and anything the user types in the meantime stays in the form. After a visit to another page, the focus moves to its heading and screen readers announce its title, as after a full page load. A visit that keeps the URL, such as a sort or a save that fails validation, leaves the focus where it was. The navigation in the topbar loads the first time a page shows it, so a panel with its navigation in the sidebar never downloads it.
 
 ## Command palette
 
@@ -405,7 +480,7 @@ The panel checks key bindings as it boots. Two actions of one page with the same
 
 ## Errors and breadcrumbs
 
-A user whom the panel admits sees a failed page inside the panel's layout: a record that doesn't exist (`404`), an edit page that the policy refuses (`403`), or a download that has [expired](#uploads-exports-and-imports) (`410`). The sidebar stays, the breadcrumbs lead to the sidebar item that the URL falls under, and the page shows a message for the status, which for a `403` is the policy's own message and for a `410` says what expired, with links back and to the panel's [home page](#the-home-page). Anyone else gets a standalone error page, which offers a guest the login.
+A user whom the panel admits sees a failed page inside the panel's layout: a record that doesn't exist (`404`), an edit page that the policy refuses (`403`), or a download that has [expired](#uploads-exports-and-imports) (`410`). The navigation stays, the breadcrumbs lead to the navigation item that the URL falls under, and the page shows a message for the status, which for a `403` is the policy's own message and for a `410` says what expired, with links back and to the panel's [home page](#the-home-page). Anyone else gets a standalone error page, which offers a guest the login.
 
 ### Toasts
 
@@ -419,7 +494,7 @@ Toasts stack at the bottom of the window, at its end from `sm` up, which is the 
 
 ### Breadcrumbs
 
-The bar above each page holds the breadcrumbs, a trail that ends at the current page; on a phone, a link back to the first crumb stands in for them (see [Layout](#layout)). On an edit page, the record's crumb leads to its View page when the user may view it, and a lone crumb that would only repeat the heading is dropped. `without_breadcrumbs()` removes them from every page.
+The bar above each page holds the breadcrumbs, a trail that ends at the current page, and the head of the page's content holds them when the bar holds the [navigation](#the-navigation-in-the-topbar) or the panel has [no bar](#the-topbar); on a phone, a link back to the first crumb stands in for them (see [Layout](#layout)). On an edit page, the record's crumb leads to its View page when the user may view it, and a lone crumb that would only repeat the heading is dropped. `without_breadcrumbs()` removes them from every page.
 
 ## Drafts and network failures
 
@@ -1153,7 +1228,7 @@ A notification sent inside a write's transaction is stored only when the write c
 
 The bell refreshes its count every 30 seconds. `database_notifications_polling_interval` sets another interval, and `without_database_notifications_polling()` refreshes the count only as pages load. A store that fails to count, as when its table is missing, goes to Laravel for Rust's error reporting, and the pages render without the bell rather than failing; [`halogen:doctor`](deployment.md#checking-a-release) names the missing table.
 
-`database_notifications_position(DatabaseNotificationsPosition::Sidebar)` moves the bell from the bar above the page into the sidebar, above the user menu, with the unread count beside it; a narrowed sidebar shows the bell alone, whose label still gives the count. The application's own components open the drawer as the bell does, with `openDatabaseNotifications()` from `@halogenhq/core`, such as from a widget that says something waits there.
+`database_notifications_position(DatabaseNotificationsPosition::Sidebar)` moves the bell from the bar above the page into the sidebar, above the user menu, with the unread count beside it; a narrowed sidebar shows the bell alone, whose label still gives the count. The bell stays in the bar when the navigation is in the bar or left out, and sits in the sidebar of a panel without the bar. The application's own components open the drawer as the bell does, with `openDatabaseNotifications()` from `@halogenhq/core`, such as from a widget that says something waits there.
 
 ## Saved views
 
@@ -1204,8 +1279,8 @@ A list that nobody returns to in the same state, or whose searches are private i
 | `colors`, `font`, `mono_font`, `serif_font`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme): brand colors, fonts, and light and dark mode. |
 | `theme` | Loads the application's [custom theme](#custom-theme) instead of the renderer's stylesheet. |
 | `icons` | Replaces the panel's own [icons](#icons). |
-| `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
-| `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
+| `navigation_groups`, `navigation_item`, `navigation_using`, `top_navigation`, `without_navigation`, `without_topbar`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
+| `max_content_width`, `simple_page_max_content_width`, `sub_navigation_position` | The [layout](#layout). |
 | `notifications_position`, `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Toasts](#toasts) and [breadcrumbs](#breadcrumbs). |
 | `form_defaults` | The [defaults](#form-defaults) of every form's fields: seconds, trimming and live validation. |
 | `translations`, `locale`, `locale_using`, `catalog` | [Languages](#languages). |
@@ -1224,4 +1299,4 @@ A list that nobody returns to in the same state, or whose searches are private i
 
 Every panel has the command palette, the keyboard shortcuts, the drafts and the handling of network failures, which take no option.
 
-As the application boots, the panel checks its renderer, resources, pages, dashboards, login pages, theme, catalogs, key bindings and plugins. When any of them has a problem, the boot fails with a list of every problem rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+As the application boots, the panel checks its renderer, resources, pages, dashboards, login pages, navigation, theme, catalogs, key bindings and plugins. When any of them has a problem, the boot fails with a list of every problem rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

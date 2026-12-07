@@ -436,6 +436,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
+        problems.extend(crate::navigation::problems(self));
         let auth = &self.auth_slugs;
         problems.extend(
             self.checks

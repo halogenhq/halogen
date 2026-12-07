@@ -36,7 +36,7 @@ use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::http::handlers::verification::Verification;
 use crate::http::handlers::{auth as login, password_resets};
 use crate::i18n::{self, Translator};
-use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
+use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::renderer::{PanelRenderer, Renderer};
@@ -44,7 +44,9 @@ use crate::resource::{BoxAbility, Resource};
 use crate::resource_url::RedirectPage;
 use crate::saved_views::SavedViewStore;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
-use crate::schema::{self, DatabaseNotificationsPosition, Icon, IconAlias, NotificationsPosition, Width};
+use crate::schema::{
+    self, DatabaseNotificationsPosition, Icon, IconAlias, NotificationsPosition, SubNavigationPosition, Width,
+};
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -86,6 +88,8 @@ pub struct Panel<U> {
     /// Whether `access` is [`any_user`], which `halogen:doctor` flags outside local development.
     pub(crate) admits_any_user: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    /// The slug of each resource, by the resource's type, which a navigation item names it by.
+    pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     /// The home dashboard, at the panel's own path, which [`dashboard`](Self::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
@@ -100,6 +104,9 @@ pub struct Panel<U> {
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
+    /// The navigation that the host builds for each user in place of the panel's, which
+    /// [`navigation_using`](Self::navigation_using) sets.
+    pub(crate) navigation_using: Option<BoxNavigationBuilder<U>>,
     /// The user menu's items, in the groups that `user_menu_items` adds.
     pub(crate) user_menu_groups: Vec<Vec<MenuItem<U>>>,
     pub(crate) user_name: Option<BoxUserName<U>>,
@@ -198,6 +205,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             access: BoxAbility::new(access),
             admits_any_user: is_any_user::<U, F>(),
             resources: Vec::new(),
+            resource_slugs: BTreeMap::new(),
             pages: Vec::new(),
             dashboard: None,
             home_url: None,
@@ -207,6 +215,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             plugins: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
+            navigation_using: None,
             user_menu_groups: Vec::new(),
             user_name: None,
             user_avatar: None,
@@ -573,6 +582,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     pub fn resource<R: Resource<U> + Default + 'static>(mut self) -> Self {
         let resource = R::default();
         self.checks.resource(short_name::<R>(), &resource);
+        self.resource_slugs
+            .insert(TypeId::of::<R>(), resource.slug().to_owned());
         self.resources.push(Arc::new(resource));
         self
     }
@@ -713,8 +724,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds a link to the sidebar besides the resources', such as to a page of the application. The
-    /// panel fails to boot when the item has no [`url`](NavigationItem::url).
+    /// Adds a link to the sidebar besides the resources', such as to a page of the application, or the
+    /// item of a resource or a page, [`NavigationItem::resource`] or [`NavigationItem::page`], in place
+    /// of the one that it adds itself, as to nest it under another with
+    /// [`parent_item`](NavigationItem::parent_item). The panel fails to boot when the item has no
+    /// [`url`](NavigationItem::url), when it names a resource or a page that the panel doesn't
+    /// register, or one that another item names, and when its parent isn't an item of the panel in
+    /// the same group, or is itself under another.
     pub fn navigation_item(mut self, item: NavigationItem<U>) -> Self {
         if !item.has_url() {
             self.checks.problem(
@@ -723,6 +739,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             );
         }
         self.navigation_items.push(item);
+        self
+    }
+
+    /// Where a record's sub-navigation shows beside its pages, its View and Edit pages and those of
+    /// its relations, as Filament's `subNavigationPosition`: [`SubNavigationPosition::Start`] unless
+    /// set, [`SubNavigationPosition::End`], or [`SubNavigationPosition::Top`], as tabs above the
+    /// page's content.
+    pub fn sub_navigation_position(mut self, position: SubNavigationPosition) -> Self {
+        self.shell.sub_navigation_position = position;
         self
     }
 
@@ -1217,6 +1242,7 @@ impl<U> Clone for Panel<U> {
             access: self.access.clone(),
             admits_any_user: self.admits_any_user,
             resources: self.resources.clone(),
+            resource_slugs: self.resource_slugs.clone(),
             pages: self.pages.clone(),
             dashboard: self.dashboard.clone(),
             home_url: self.home_url.clone(),
@@ -1226,6 +1252,7 @@ impl<U> Clone for Panel<U> {
             plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
+            navigation_using: self.navigation_using.clone(),
             user_menu_groups: self.user_menu_groups.clone(),
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
